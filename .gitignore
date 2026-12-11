@@ -43,3 +43,6 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 .local-pending/
+test-results/
+playwright-report/
+blob-report/
