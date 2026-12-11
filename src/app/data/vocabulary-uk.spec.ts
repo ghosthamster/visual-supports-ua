@@ -17,13 +17,9 @@ const ALL_CATEGORIES: VocabularyCategory[] = [
 /**
  * Pictogram ids that are deliberately used by more than one entry (id -> labels).
  * Everything else must map to a unique pictogram, so the same symbol never means two things.
- *
- * - 7158 ("my turn"): ARASAAC has no separate "your turn" pictogram, so both turn-taking
- *   phrases share it; the printed label tells them apart.
+ * Currently there are none.
  */
-const DELIBERATELY_SHARED_IDS: Record<number, string[]> = {
-  7158: ['моя черга', 'твоя черга'],
-};
+const DELIBERATELY_SHARED_IDS: Record<number, string[]> = {};
 
 /** Lower-case Ukrainian letters, apostrophe (ASCII or typographic), hyphen and spaces. */
 const UK_TEXT = /^[а-щьюяєіїґ'’ -]+$/;
@@ -36,9 +32,9 @@ const allForms = (entry: VocabularyEntry): string[] => [
 ];
 
 describe('VOCABULARY_UK', () => {
-  it('has between 150 and 200 entries', () => {
+  it('has between 150 and 250 entries', () => {
     expect(VOCABULARY_UK.length).toBeGreaterThanOrEqual(150);
-    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(200);
+    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(250);
   });
 
   it('has no duplicate uk labels', () => {
