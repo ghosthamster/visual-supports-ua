@@ -425,6 +425,9 @@ describe('Board routes', () => {
       expect(el('.board-title')).toBeNull();
       await vi.advanceTimersByTimeAsync(5000);
       expect(repo.save).toHaveBeenCalledTimes(1);
+      const unload = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(unload);
+      expect(unload.defaultPrevented).toBe(false);
     });
 
     it('reloads silently on return when another tab saved and nothing is pending', async () => {

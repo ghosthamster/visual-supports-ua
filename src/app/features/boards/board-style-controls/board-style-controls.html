@@ -1,4 +1,8 @@
-<form class="style-controls" aria-label="Налаштування вигляду дошки" (submit)="$event.preventDefault()">
+<form
+  class="style-controls"
+  aria-label="Налаштування вигляду дошки"
+  (submit)="$event.preventDefault()"
+>
   <h3 class="panel-title">Налаштування дошки</h3>
 
   @if (board().type === 'choice' || board().type === 'token' || board().type === 'schedule') {

@@ -95,9 +95,16 @@ export class BoardSession {
     const board = this.board();
     if (!board) return;
     try {
-      await this.saving;
-      const stored = await this.repository.get(board.id);
-      if (generation !== this.generation) return;
+      let stored: Board | undefined;
+      let saving: Promise<boolean>;
+      // Re-read if a write started while we were reading, so our own save is not
+      // mistaken for a change from another tab.
+      do {
+        saving = this.saving;
+        await saving;
+        stored = await this.repository.get(board.id);
+        if (generation !== this.generation) return;
+      } while (this.saving !== saving);
       if (!stored) this.deleted();
       else if (stored.updatedAt > this.lastSavedAt) {
         if (this.pending.length) this.conflict();
@@ -118,6 +125,7 @@ export class BoardSession {
     clearTimeout(this.timer);
     this.pending = [];
     this.saving = Promise.resolve(true);
+    this.status.set('saved');
     this.board.set(undefined);
     this.releaseUnused(new Set());
     this.error.set('Цю дошку видалено');

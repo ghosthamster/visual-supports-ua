@@ -70,7 +70,9 @@
   font-size: 0.9rem;
   font-weight: var(--weight-bold, 700);
   cursor: pointer;
-  transition: background var(--duration-fast, 120ms) ease, color var(--duration-fast, 120ms) ease;
+  transition:
+    background var(--duration-fast, 120ms) ease,
+    color var(--duration-fast, 120ms) ease;
 }
 
 .pill-btn {

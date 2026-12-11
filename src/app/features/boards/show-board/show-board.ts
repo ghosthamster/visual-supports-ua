@@ -25,6 +25,11 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   readonly title = input<string>('');
   readonly highContrast = input<boolean>(false);
   readonly boardColor = input<string>('');
+  /**
+   * Close the dialog as soon as exit is requested. Hosts whose navigation can be
+   * cancelled (e.g. an unsaved-changes guard) pass false; ngOnDestroy closes it.
+   */
+  readonly closeOnExit = input<boolean>(true);
 
   readonly exit = output<void>();
 
@@ -86,7 +91,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
         // Ignore fullscreen exit errors and still close show mode.
       }
     }
-    this.closeDialogAndRestoreFocus();
+    if (this.closeOnExit()) this.closeDialogAndRestoreFocus();
     this.exit.emit();
   }
 

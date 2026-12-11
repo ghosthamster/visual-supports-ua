@@ -112,7 +112,11 @@
           <button
             #card
             type="button"
-            [attr.aria-label]="'Картка ' + (i + 1) + ': ' + caption + '. Редагувати'"
+            [attr.aria-label]="
+              (board.type === 'token' ? 'Нагорода: ' : 'Картка ' + (i + 1) + ': ') +
+              caption +
+              '. Редагувати'
+            "
             class="vs-btn vs-btn--secondary card-action"
             (click)="openTools(board.type === 'token' ? 'reward' : i, tools)"
             aria-haspopup="dialog"

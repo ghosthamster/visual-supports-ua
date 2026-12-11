@@ -76,9 +76,9 @@ describe('BoardStyleControls', () => {
     fixture.componentRef.setInput('board', makeBoard('token'));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Форма жетона');
-    const tenBtn = Array.from(
-      fixture.nativeElement.querySelectorAll('button.seg-btn'),
-    ).find((b) => (b as HTMLElement).textContent?.trim() === '10') as HTMLButtonElement;
+    const tenBtn = Array.from(fixture.nativeElement.querySelectorAll('button.seg-btn')).find(
+      (b) => (b as HTMLElement).textContent?.trim() === '10',
+    ) as HTMLButtonElement;
     tenBtn.click();
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange.mock.calls[0][0].style.tokenCount).toBe(10);

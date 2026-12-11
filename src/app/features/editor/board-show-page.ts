@@ -17,6 +17,7 @@ import { BoardSession } from './board-session';
         [title]="board.title"
         [highContrast]="board.style.highContrast"
         [boardColor]="board.style.boardColor"
+        [closeOnExit]="false"
         (exit)="session.goBack()"
       >
         @if (session.status() === 'failed') {
