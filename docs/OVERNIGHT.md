@@ -8,7 +8,7 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 - [~] feat/data-layer: services (Codex GPT-6.3 Astra). PR #1 reviewed by Sonnet: merge after fixes (data loss on merge import, search resilience, apostrophes, object URL leaks). Codex fixing.
 - [~] feat/board-ui: PR #2 done by Gemini (18 tests, screenshots look good); Codex reviewing.
 - [ ] feat/vocabulary-uk: 150–200 Ukrainian words with pictogram ids (Claude Sonnet 5.5)
-- [ ] feat/themes: day / night / calm / contrast themes, /themes showcase (Gemini 4 Neon)
+- [~] feat/themes: PR #3 done by Gemini (day/night/calm/contrast, /themes showcase); Sonnet reviewing.
 
 ## Backlog (next, in order)
 1. Integration: library page, board editor with symbol picker (search, recent, favourites, photos), show + print routes wired to Dexie.
