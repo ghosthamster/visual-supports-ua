@@ -69,7 +69,7 @@
                 <span class="token-piece">
                   @if (tokenImageUrl()) {
                     <span class="token-img-tile">
-                      <img [src]="tokenImageUrl()!" [alt]="tokenShapeLabel()" class="token-img" />
+                      <img crossorigin="anonymous" [src]="tokenImageUrl()!" [alt]="tokenShapeLabel()" class="token-img" />
                     </span>
                   } @else if (tokenShape() === 'smiley') {
                     <svg viewBox="0 0 64 64" class="token-svg token-svg--smiley" aria-hidden="true">
@@ -114,7 +114,7 @@
             <div class="cutout-token">
               @if (tokenImageUrl()) {
                 <span class="token-img-tile">
-                  <img [src]="tokenImageUrl()!" [alt]="tokenShapeLabel()" class="token-img" />
+                  <img crossorigin="anonymous" [src]="tokenImageUrl()!" [alt]="tokenShapeLabel()" class="token-img" />
                 </span>
               } @else if (tokenShape() === 'smiley') {
                 <svg viewBox="0 0 64 64" class="token-svg token-svg--smiley" aria-hidden="true">

@@ -25,7 +25,7 @@
           @if (pendingRecord(); as record) {
             <app-symbol-image [symbol]="record" />
           } @else {
-            <img [src]="pendingUrl()" alt="" (error)="onPreviewError()" />
+            <img crossorigin="anonymous" [src]="pendingUrl()" alt="" (error)="onPreviewError()" />
           }
         </div>
         <div class="fields">

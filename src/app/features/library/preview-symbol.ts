@@ -5,7 +5,7 @@ import { SymbolLibraryService } from '../../core/services/symbol-library.service
   selector: 'app-preview-symbol',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@if (src()) {
-    <img [src]="src()" alt="" (error)="src.set('')" />
+    <img crossorigin="anonymous" [src]="src()" alt="" (error)="src.set('')" />
   }`,
   styles: `
     :host {

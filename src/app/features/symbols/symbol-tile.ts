@@ -18,7 +18,7 @@ import { SymbolImage } from './symbol-image';
         @if (symbol(); as record) {
           <app-symbol-image [symbol]="record" />
         } @else {
-          <img [src]="src()" alt="" loading="lazy" />
+          <img crossorigin="anonymous" [src]="src()" alt="" loading="lazy" />
         }
       </span>
       <span class="cap" [class.blank]="!label().trim()">{{ shown() }}</span>
