@@ -12,10 +12,10 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 
 - [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
 
-- [~] feat/kid-show-mode: kid-facing show mode (fill screen, tap-to-done animation, now/next, token celebration), theme-aware board colours, high-contrast print on white (Gemini)
+- [~] feat/kid-show-mode: PR #9 (Gemini) kid show mode, celebrations, now/next, theme-aware colours, HC print on white. Codex reviewing; merges after #8.
 
 - [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
-- [~] feat/board-editor: PR #8 (Codex) editor, show, print, new; 204 tests. Sonnet reviewing.
+- [~] feat/board-editor: PR #8 (Codex). Sonnet review: two-tab/deleted-board overwrite, back history, undo granularity, header overflow. Codex fixing.
 - [x] Search labels: translated hits stay unlabelled unless pinned (was labelling a car wash «мити руки"). Fixed on main myself.
 
 - [x] feat/library-settings: PR #6 merged after Sonnet review; I fixed the findings (typed confirm for replace, orphan profile ids, load error state) and resolved conflicts.
