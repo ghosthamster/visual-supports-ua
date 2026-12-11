@@ -7,7 +7,7 @@
 export type SymbolSource = 'arasaac' | 'photo' | 'dyvogra' | 'mulberry';
 
 export interface SymbolRecord {
-  /** Local id, e.g. `arasaac:2248` or `photo:<uuid>`. */
+  /** Local id, e.g. `arasaac:2248`, `arasaac:2248:black:red` or `photo:<uuid>`. */
   id: string;
   source: SymbolSource;
   /** Id in the source library (ARASAAC pictogram id); empty for photos. */
@@ -16,6 +16,8 @@ export interface SymbolRecord {
   keywords: string[];
   /** Cached PNG for offline use and printing. */
   imageBlob?: Blob;
+  /** Stable across IndexedDB reads and edits that leave the cached image intact. */
+  imageVersion?: string;
   /** Remote URL, used until the blob is cached. */
   imageUrl?: string;
   attribution: string;
@@ -80,6 +82,17 @@ export interface ChildProfile {
   boardColor: string;
 }
 
+export const SKIN_OPTIONS = ['white', 'black', 'assian', 'mulatto', 'aztec'] as const;
+export const HAIR_OPTIONS = [
+  'blonde',
+  'brown',
+  'darkBrown',
+  'gray',
+  'darkGray',
+  'red',
+  'black',
+] as const;
+
 export interface AppSettings {
   id: 'app';
   fontFamily: string;
@@ -88,8 +101,8 @@ export interface AppSettings {
   pageMarginMm: number;
   attributionText: string;
   /** ARASAAC skin/hair options for people pictograms. */
-  skin?: 'white' | 'black' | 'assian' | 'mulatto' | 'aztec';
-  hair?: 'blonde' | 'brown' | 'darkBrown' | 'gray' | 'darkGray' | 'red' | 'black';
+  skin?: (typeof SKIN_OPTIONS)[number];
+  hair?: (typeof HAIR_OPTIONS)[number];
 }
 
 export const ARASAAC_ATTRIBUTION =

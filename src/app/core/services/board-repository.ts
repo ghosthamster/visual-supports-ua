@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { Board, BoardItem, BoardType } from '../models';
 import { APP_DB } from './app-db';
+import { newId } from './record-utils';
 import { SettingsService } from './settings.service';
 
 const titles: Record<BoardType, string> = {
@@ -15,6 +16,16 @@ function emptyItem(): BoardItem {
   return { symbolId: null, done: false };
 }
 
+export function resizeTokens(board: Board, count: 3 | 5 | 10): Board {
+  return {
+    ...board,
+    style: { ...board.style, tokenCount: count },
+    items: Array.from({ length: count }, (_, i) =>
+      board.items[i] ? { ...board.items[i] } : emptyItem(),
+    ),
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class BoardRepository {
   private readonly db = inject(APP_DB);
@@ -24,8 +35,8 @@ export class BoardRepository {
   async create(type: BoardType): Promise<Board> {
     const { fontFamily, letterCase, labelPosition } = await this.settings.load();
     const now = Date.now();
-    const board: Board = {
-      id: crypto.randomUUID(),
+    let board: Board = {
+      id: newId(),
       type,
       title: titles[type],
       items: [],
@@ -53,7 +64,7 @@ export class BoardRepository {
         board.style.showDoneColumn = true;
         break;
       case 'token':
-        board.style.tokenCount = 5;
+        board = resizeTokens(board, 5);
         board.style.tokenShape = 'star';
         board.reward = emptyItem();
         break;
@@ -75,7 +86,9 @@ export class BoardRepository {
   }
 
   async save(board: Board): Promise<Board> {
-    const saved = { ...board, updatedAt: Math.max(Date.now(), board.updatedAt + 1) };
+    const title = board.title.trim();
+    if (!title) throw new Error('Введіть назву дошки.');
+    const saved = { ...board, title, updatedAt: Math.max(Date.now(), board.updatedAt + 1) };
     await this.db.boards.put(saved);
     return saved;
   }
@@ -85,8 +98,8 @@ export class BoardRepository {
     const now = Date.now();
     const copy = {
       ...board,
-      id: crypto.randomUUID(),
-      title: board.title + ' (копія)',
+      id: newId(),
+      title: board.title.trimEnd().replace(/(?:\s+\(копія\))+$/, '') + ' (копія)',
       createdAt: now,
       updatedAt: now,
     };

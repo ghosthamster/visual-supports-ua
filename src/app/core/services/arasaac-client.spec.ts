@@ -33,8 +33,59 @@ describe('ArasaacClient', () => {
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(new Response(null, { status: 404 }));
     expect(await client.search('en', 'unknown')).toEqual([]);
-    await expect(client.search('en', 'water')).rejects.toThrow('503');
+    await expect(client.search('en', 'water')).rejects.toThrow('Немає з’єднання з ARASAAC.');
     await expect(client.fetchImageBlob(client.imageUrl(9))).rejects.toThrow('404');
+  });
+
+  it('translates network failures and image server errors, without caching failures', async () => {
+    request
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }));
+    await expect(client.search('uk', 'вода')).rejects.toThrow('Немає з’єднання з ARASAAC.');
+    expect(await client.search('uk', 'вода')).toEqual([]);
+    await expect(client.fetchImageBlob(client.imageUrl(1))).rejects.toThrow(
+      'Немає з’єднання з ARASAAC.',
+    );
+  });
+
+  it('translates a disconnect while reading the body', async () => {
+    const response = new Response();
+    vi.spyOn(response, 'blob').mockRejectedValue(new TypeError('connection reset'));
+    request.mockResolvedValueOnce(response);
+    await expect(client.fetchImageBlob(client.imageUrl(9))).rejects.toThrow(
+      'Немає з’єднання з ARASAAC.',
+    );
+  });
+
+  it('passes abort errors through unchanged', async () => {
+    const error = new DOMException('cancelled', 'AbortError');
+    request.mockRejectedValue(error);
+    await expect(client.search('uk', 'вода')).rejects.toBe(error);
+    await expect(client.fetchImageBlob(client.imageUrl(1))).rejects.toBe(error);
+  });
+
+  it('rejects non-image responses', async () => {
+    request.mockResolvedValue(Response.json({ error: 'no image' }));
+    await expect(client.fetchImageBlob(client.imageUrl(1))).rejects.toThrow('не є зображенням');
+  });
+
+  it('caches successful and missing responses per language and evicts the least recently used', async () => {
+    request
+      .mockImplementation(async () => Response.json([]))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await client.search('uk', '1');
+    for (let i = 1; i < 100; i++) await client.search('en', String(i));
+    expect(request).toHaveBeenCalledTimes(100);
+    await client.search('uk', '1');
+    await client.search('en', '100');
+    await client.search('uk', '1');
+    expect(request).toHaveBeenCalledTimes(101);
+    await client.search('en', '1');
+    expect(request).toHaveBeenCalledTimes(102);
+    await expect(client.search('uk', '1', AbortSignal.abort())).rejects.toMatchObject({
+      name: 'AbortError',
+    });
   });
 
   it('uses static PNGs by default and builds variant URLs', () => {

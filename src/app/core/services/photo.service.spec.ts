@@ -22,7 +22,7 @@ describe('PhotoService', () => {
     }).blob();
     const crop = vi.fn().mockResolvedValue(jpeg);
     TestBed.overrideProvider(PHOTO_CROP, { useValue: crop });
-    const photo = await TestBed.inject(PhotoService).add(file, 'дім');
+    const photo = await TestBed.inject(PhotoService).add(file, '  дім  ');
     expect(crop).toHaveBeenCalledWith(file);
     expect(photo.id).toMatch(/^photo:[0-9a-f-]{36}$/);
     const saved = await db.symbols.get(photo.id);
@@ -30,6 +30,15 @@ describe('PhotoService', () => {
     expect(await saved?.imageBlob?.text()).toBe('processed');
     expect(saved?.imageBlob?.type).toBe('image/jpeg');
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects a blank label before processing the photo', async () => {
+    const crop = vi.fn();
+    TestBed.overrideProvider(PHOTO_CROP, { useValue: crop });
+    await expect(TestBed.inject(PhotoService).add(new File([], 'a.jpg'), '  ')).rejects.toThrow(
+      'Введіть підпис.',
+    );
+    expect(crop).not.toHaveBeenCalled();
   });
 
   it('reports unreadable photos without adding a record', async () => {
@@ -56,7 +65,9 @@ describe('PhotoService', () => {
     const output = vi
       .spyOn(HTMLCanvasElement.prototype, 'toBlob')
       .mockImplementation((callback) => callback(jpeg));
-    const blob = await TestBed.inject(PHOTO_CROP)(new File([], 'test.jpg'));
+    const file = new File([], 'test.jpg');
+    const blob = await TestBed.inject(PHOTO_CROP)(file);
+    expect(createImageBitmap).toHaveBeenCalledWith(file, { imageOrientation: 'from-image' });
     expect(blob).toBe(jpeg);
     expect(drawImage).toHaveBeenCalledWith(bitmap, x, y, 800, 800, 0, 0, 600, 600);
     expect(output).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.9);

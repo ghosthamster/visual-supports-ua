@@ -1,11 +1,12 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import type { SymbolRecord } from '../models';
 import { APP_DB } from './app-db';
+import { newId, requiredLabel } from './record-utils';
 
 async function cropPhoto(file: File): Promise<Blob> {
   let image: ImageBitmap;
   try {
-    image = await createImageBitmap(file);
+    image = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
     throw new Error('Не вдалося відкрити фото. Виберіть інше зображення.');
   }
@@ -50,13 +51,15 @@ export class PhotoService {
   private readonly crop = inject(PHOTO_CROP);
 
   async add(file: File, labelUk: string): Promise<SymbolRecord> {
+    const label = requiredLabel(labelUk);
     const imageBlob = await this.crop(file);
     const photo: SymbolRecord = {
-      id: 'photo:' + crypto.randomUUID(),
+      id: 'photo:' + newId(),
       source: 'photo',
       sourceId: '',
-      labelUk,
-      keywords: [labelUk],
+      labelUk: label,
+      keywords: [label],
+      imageVersion: newId(),
       imageBlob,
       attribution: '',
       lastUsedAt: Date.now(),

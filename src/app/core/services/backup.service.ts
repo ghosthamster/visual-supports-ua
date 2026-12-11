@@ -1,6 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import {
   BACKUP_SCHEMA_VERSION,
+  HAIR_OPTIONS,
+  SKIN_OPTIONS,
   type AppSettings,
   type BackupFile,
   type Board,
@@ -9,6 +11,7 @@ import {
   type SymbolRecord,
 } from '../models';
 import { APP_DB } from './app-db';
+import { newId } from './record-utils';
 
 const invalidBackup = 'Файл резервної копії пошкоджено або має неправильний формат.';
 
@@ -100,7 +103,10 @@ function validSymbol(symbol: BackupFile['symbols'][number]): boolean {
     strings(symbol.keywords) &&
     !('imageBlob' in symbol) &&
     optionalString(symbol.imageBase64) &&
-    optionalString(symbol.imageUrl) &&
+    optionalString(symbol.imageVersion) &&
+    (symbol.imageUrl === undefined ||
+      symbol.imageUrl.startsWith('https://static.arasaac.org/') ||
+      symbol.imageUrl.startsWith('https://api.arasaac.org/')) &&
     (symbol.lastUsedAt === undefined || Number.isFinite(symbol.lastUsedAt)) &&
     (symbol.favourite === undefined || typeof symbol.favourite === 'boolean')
   );
@@ -114,6 +120,18 @@ function validRecords<T extends { id: string }>(items: T[], valid: (value: T) =>
   );
 }
 
+// Key each upgrade by its input version. Version 1 currently needs no conversion.
+const migrations = new Map<number, (file: BackupFile) => BackupFile>();
+
+function migrate(backup: BackupFile): BackupFile {
+  for (let version = backup.schemaVersion; version < BACKUP_SCHEMA_VERSION; version++) {
+    const upgrade = migrations.get(version);
+    if (!upgrade) throw new Error(invalidBackup);
+    backup = upgrade(backup);
+  }
+  return backup;
+}
+
 function parseBackup(text: string) {
   let backup: BackupFile;
   try {
@@ -124,10 +142,14 @@ function parseBackup(text: string) {
   if (backup?.app !== 'visual-supports-ua') {
     throw new Error('Цей файл не є резервною копією застосунку «Візуальні підтримки».');
   }
+  if (!Number.isInteger(backup.schemaVersion) || backup.schemaVersion < 1) {
+    throw new Error(invalidBackup);
+  }
   if (backup.schemaVersion > BACKUP_SCHEMA_VERSION) {
-    throw new Error('Резервну копію створено в новішій версії застосунку. Оновіть застосунок.');
+    throw new Error('Файл створено новішою версією застосунку.');
   }
   try {
+    backup = migrate(backup);
     const { settings, boards, childProfiles } = backup;
     if (
       backup.schemaVersion !== BACKUP_SCHEMA_VERSION ||
@@ -139,6 +161,8 @@ function parseBackup(text: string) {
       (settings !== undefined &&
         (settings.id !== 'app' ||
           !validTextStyle(settings) ||
+          (settings.skin !== undefined && !SKIN_OPTIONS.includes(settings.skin)) ||
+          (settings.hair !== undefined && !HAIR_OPTIONS.includes(settings.hair)) ||
           !Number.isFinite(settings.pageMarginMm) ||
           typeof settings.attributionText !== 'string'))
     ) {
@@ -146,12 +170,36 @@ function parseBackup(text: string) {
     }
 
     const symbols: SymbolRecord[] = backup.symbols.map(({ imageBase64, ...symbol }) =>
-      imageBase64 === undefined ? symbol : { ...symbol, imageBlob: decodeImage(imageBase64) },
+      imageBase64 === undefined
+        ? symbol
+        : {
+            ...symbol,
+            imageBlob: decodeImage(imageBase64),
+            imageVersion: symbol.imageVersion ?? newId(),
+          },
     );
     return { symbols, boards, childProfiles, settings };
   } catch {
     throw new Error(invalidBackup);
   }
+}
+
+function mergeSymbol(incoming: SymbolRecord, local?: SymbolRecord): SymbolRecord {
+  if (!local) return incoming;
+  const merged = { ...incoming };
+  if (!incoming.imageBlob && local.imageBlob) {
+    merged.imageBlob = local.imageBlob;
+    merged.imageVersion = local.imageVersion;
+    merged.imageUrl = local.imageUrl ?? incoming.imageUrl;
+  }
+  // Renames don't change lastUsedAt. Preserve a teacher's local label even
+  // when the imported symbol was used more recently on another device.
+  if (local.labelUk.trim()) merged.labelUk = local.labelUk;
+  if ((local.lastUsedAt ?? 0) >= (incoming.lastUsedAt ?? 0)) {
+    merged.favourite = local.favourite;
+    merged.lastUsedAt = local.lastUsedAt;
+  }
+  return merged;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -191,11 +239,23 @@ export class BackupService {
     await db.transaction('rw', db.tables, async () => {
       if (mode === 'replace') {
         await Promise.all(db.tables.map((table) => table.clear()));
+        await db.symbols.bulkPut(symbols);
+        await db.boards.bulkPut(boards);
+        if (settings) await db.settings.put(settings);
+      } else {
+        // Read and resolve conflicts under the same write lock. Local settings
+        // (including implicit defaults) are only changed by a full restore.
+        const localSymbols = await db.symbols.bulkGet(symbols.map(({ id }) => id));
+        const localBoards = await db.boards.bulkGet(boards.map(({ id }) => id));
+        await db.symbols.bulkPut(symbols.map((symbol, i) => mergeSymbol(symbol, localSymbols[i])));
+        await db.boards.bulkPut(
+          boards.filter((board, i) => {
+            const local = localBoards[i];
+            return !local || board.updatedAt > local.updatedAt;
+          }),
+        );
       }
-      await db.symbols.bulkPut(symbols);
-      await db.boards.bulkPut(boards);
       await db.childProfiles.bulkPut(childProfiles);
-      if (settings) await db.settings.put(settings);
     });
   }
 }

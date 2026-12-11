@@ -5,6 +5,12 @@ import { ARASAAC_ATTRIBUTION } from '../models';
 import { SymbolLibraryService } from './symbol-library.service';
 import type { SymbolSearchResult } from './symbol-search.service';
 
+// Dexie captures the Blob constructor at module load. It must recognize the
+// native Blobs returned by fetch and structuredClone when updating a record.
+await vi.hoisted(async () => {
+  vi.stubGlobal('Blob', (await new Response().blob()).constructor);
+});
+
 describe('SymbolLibraryService', () => {
   let db: AppDb;
   let library: SymbolLibraryService;
@@ -20,7 +26,11 @@ describe('SymbolLibraryService', () => {
     library = TestBed.inject(SymbolLibraryService);
     vi.stubGlobal(
       'fetch',
-      request.mockReset().mockImplementation(async () => new Response('png')),
+      request
+        .mockReset()
+        .mockImplementation(
+          async () => new Response('png', { headers: { 'Content-Type': 'image/png' } }),
+        ),
     );
   });
   afterEach(async () => {
@@ -29,7 +39,7 @@ describe('SymbolLibraryService', () => {
     await db.delete();
   });
 
-  it('caches the image, keeps edits on reselection, and refreshes a changed variant', async () => {
+  it('caches the image, keeps edits on reselection, and stores distinct variants', async () => {
     const symbol = await library.save(pick);
     expect(symbol).toMatchObject({
       id: 'arasaac:2248',
@@ -40,21 +50,29 @@ describe('SymbolLibraryService', () => {
       imageUrl: pick.imageUrl,
     });
     expect(await (await library.get(symbol.id))?.imageBlob?.text()).toBe('png');
-    await library.rename(symbol.id, 'водичка');
+    await library.rename(symbol.id, ' водичка ');
     await library.toggleFavourite(symbol.id);
     const again = await library.save(pick);
     expect(request).toHaveBeenCalledOnce();
+    expect(await again.imageBlob?.text()).toBe('png');
+    expect(again.imageVersion).toBe(symbol.imageVersion);
     expect(again.labelUk).toBe('водичка');
     expect((await library.favourites()).map((record) => record.id)).toEqual([symbol.id]);
     await library.toggleFavourite(symbol.id);
     expect(await library.favourites()).toEqual([]);
     const updated = await library.save(
-      { ...pick, imageUrl: pick.imageUrl + '?skin=white' },
-      'пити',
+      { ...pick, imageUrl: 'https://api.arasaac.org/v1/pictograms/2248?hair=red&skin=black' },
+      ' пити  ',
     );
     expect(updated.labelUk).toBe('пити');
     expect(request).toHaveBeenCalledTimes(2);
-    expect(await db.symbols.count()).toBe(1);
+    expect(updated.id).toBe('arasaac:2248:black:red');
+    expect((await library.get(symbol.id))?.labelUk).toBe('водичка');
+    const skin = await library.save({ ...pick, imageUrl: pick.imageUrl + '?skin=black' });
+    const hair = await library.save({ ...pick, imageUrl: pick.imageUrl + '?hair=black' });
+    expect(skin.id).toBe('arasaac:2248:black:default');
+    expect(hair.id).toBe('arasaac:2248:default:black');
+    expect(await db.symbols.count()).toBe(4);
   });
 
   it('returns the 20 most recently used records, including photos', async () => {
@@ -77,20 +95,43 @@ describe('SymbolLibraryService', () => {
     expect(await library.photos()).toHaveLength(22);
   });
 
-  it('memoises URLs and releases a replaced blob without revoking its successor', async () => {
+  it('rejects blank labels without downloading or overwriting existing data', async () => {
+    await expect(library.save(pick, '  ')).rejects.toThrow('Введіть підпис.');
+    await expect(library.save({ ...pick, labelUk: '' })).rejects.toThrow('Введіть підпис.');
+    expect(request).not.toHaveBeenCalled();
     const symbol = await library.save(pick);
+    await expect(library.rename(symbol.id, '  ')).rejects.toThrow('Введіть підпис.');
+    expect((await library.get(symbol.id))?.labelUk).toBe('вода');
+  });
+
+  it('shares one URL across recent reads until the final release', async () => {
+    const symbol = await library.save(pick);
+    const createObjectURL = vi.fn().mockReturnValue('blob:1');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+    expect(library.acquireObjectUrl({ ...symbol, imageBlob: undefined })).toBe(pick.imageUrl);
+    expect(library.acquireObjectUrl((await library.recent())[0])).toBe('blob:1');
+    await db.symbols.update(symbol.id, { lastUsedAt: 1 });
+    await library.touch(symbol.id);
+    expect(library.acquireObjectUrl((await library.recent())[0])).toBe('blob:1');
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    library.releaseObjectUrl(symbol.id);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    library.releaseObjectUrl(symbol.id);
+    library.releaseObjectUrl(symbol.id);
+    expect(revokeObjectURL.mock.calls).toEqual([['blob:1']]);
+  });
+
+  it('replaces an equal-size image on version change and cleans up on destruction', async () => {
+    const symbol = await library.save(pick);
+    const changed = await library.save({ ...pick, imageUrl: pick.imageUrl.replace('500', '300') });
+    expect(changed.imageVersion).not.toBe(symbol.imageVersion);
     const createObjectURL = vi.fn().mockReturnValueOnce('blob:1').mockReturnValueOnce('blob:2');
     const revokeObjectURL = vi.fn();
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
-    expect(library.objectUrl({ ...symbol, imageBlob: undefined })).toBe(pick.imageUrl);
-    expect(library.objectUrl(symbol)).toBe('blob:1');
-    expect(library.objectUrl(symbol)).toBe('blob:1');
-    const next = { ...symbol, imageBlob: new Blob(['new']) };
-    expect(library.objectUrl(next)).toBe('blob:2');
-    expect(library.objectUrl(symbol)).toBe('blob:1');
-    expect(revokeObjectURL).not.toHaveBeenCalled();
-    library.revokeObjectUrl(symbol);
-    library.revokeObjectUrl(symbol);
+    expect(library.acquireObjectUrl(symbol)).toBe('blob:1');
+    expect(library.acquireObjectUrl(changed)).toBe('blob:2');
+    library.releaseObjectUrl(symbol.id);
     expect(revokeObjectURL.mock.calls).toEqual([['blob:1']]);
     library.ngOnDestroy();
     expect(revokeObjectURL.mock.calls).toEqual([['blob:1'], ['blob:2']]);

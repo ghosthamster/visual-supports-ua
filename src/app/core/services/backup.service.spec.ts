@@ -111,11 +111,11 @@ describe('BackupService', () => {
     const original = await boards.create('choice');
     const file = await backups.exportBackup();
     const extra = await boards.create('token');
-    await boards.rename(original.id, 'Зміна');
+    const newer = await boards.rename(original.id, 'Зміна');
     await db.symbols.add(photo);
     await db.settings.add(await TestBed.inject(SettingsService).load());
     await backups.importBackup(file, 'merge');
-    expect(await boards.get(original.id)).toEqual(original);
+    expect(await boards.get(original.id)).toEqual(newer);
     expect(await boards.get(extra.id)).toEqual(extra);
     expect(await db.settings.count()).toBe(1);
     expect(await db.symbols.count()).toBe(1);
@@ -125,10 +125,82 @@ describe('BackupService', () => {
     expect(await db.symbols.count()).toBe(0);
   });
 
+  it('takes newer imported boards and keeps the local board on ties', async () => {
+    const local = await boards.create('token');
+    const newer = { ...local, title: 'Імпорт', updatedAt: local.updatedAt + 1 };
+    const file = (board: typeof local) => new Blob([JSON.stringify({ ...empty, boards: [board] })]);
+    await backups.importBackup(file(newer), 'merge');
+    expect(await boards.get(local.id)).toEqual(newer);
+    await backups.importBackup(file({ ...newer, title: 'Інша назва' }), 'merge');
+    expect(await boards.get(local.id)).toEqual(newer);
+  });
+
+  it('keeps the local image and newer local edits on a matching symbol', async () => {
+    const imageBlob = new Blob(['cached'], { type: 'image/png' });
+    const local = { ...photo, labelUk: 'дім', favourite: false, lastUsedAt: 501 };
+    await db.symbols.add({ ...local, imageBlob, imageVersion: 'cached' });
+    const file = new Blob([JSON.stringify({ ...empty, symbols: [photo] })]);
+    await backups.importBackup(file, 'merge');
+    const merged = await db.symbols.get(local.id);
+    expect(merged).toMatchObject({ ...local, imageVersion: 'cached' });
+    expect(await merged?.imageBlob?.text()).toBe('cached');
+  });
+
+  it('keeps a local rename while taking newer imported usage, favourite and image', async () => {
+    await db.symbols.add({ ...photo, labelUk: 'дім', favourite: false, lastUsedAt: 499 });
+    const incoming = { ...photo, imageBase64: 'data:image/jpeg;base64,YWJj' };
+    const file = new Blob([JSON.stringify({ ...empty, symbols: [incoming] })]);
+    await backups.importBackup(file, 'merge');
+    const merged = await db.symbols.get(photo.id);
+    expect(merged).toMatchObject({ ...photo, labelUk: 'дім', imageVersion: expect.any(String) });
+    expect(await merged?.imageBlob?.text()).toBe('abc');
+  });
+
+  it('keeps local settings on merge and restores imported settings on replace', async () => {
+    const settings = TestBed.inject(SettingsService);
+    const local = await settings.load();
+    const imported = { ...local, skin: 'black', hair: 'darkBrown', pageMarginMm: 25 };
+    const file = new Blob([JSON.stringify({ ...empty, settings: imported })]);
+    await settings.save(local);
+    await backups.importBackup(file, 'merge');
+    expect(await settings.load()).toEqual(local);
+    await backups.importBackup(file, 'replace');
+    expect(await settings.load()).toEqual(imported);
+  });
+
+  it.each([{ skin: 'pink' }, { hair: 'purple' }, { skin: null }])(
+    'rejects invalid appearance settings %o',
+    async (options) => {
+      const settings = { ...(await TestBed.inject(SettingsService).load()), ...options };
+      const file = new Blob([JSON.stringify({ ...empty, settings })]);
+      await expect(backups.importBackup(file, 'merge')).rejects.toThrow('пошкоджено');
+    },
+  );
+
+  it.each([
+    'https://static.arasaac.org.evil.test/',
+    'http://api.arasaac.org/x',
+    'javascript:alert(1)',
+  ])('rejects untrusted image URL %s', async (imageUrl) => {
+    const file = new Blob([JSON.stringify({ ...empty, symbols: [{ ...photo, imageUrl }] })]);
+    await expect(backups.importBackup(file, 'merge')).rejects.toThrow('пошкоджено');
+  });
+
+  it.each([undefined, null, '1', 0, -1, 1.5])(
+    'rejects invalid schema version %s',
+    async (schemaVersion) => {
+      const file = new Blob([JSON.stringify({ ...empty, schemaVersion })]);
+      await expect(backups.importBackup(file, 'replace')).rejects.toThrow('пошкоджено');
+    },
+  );
+
   it.each([
     ['{', 'пошкоджено'],
     [JSON.stringify({ ...empty, app: 'other' }), 'не є резервною копією'],
-    [JSON.stringify({ ...empty, schemaVersion: BACKUP_SCHEMA_VERSION + 1 }), 'новішій версії'],
+    [
+      JSON.stringify({ ...empty, schemaVersion: BACKUP_SCHEMA_VERSION + 1 }),
+      'Файл створено новішою версією застосунку',
+    ],
     [JSON.stringify({ ...empty, boards: [{ id: 'broken' }] }), 'пошкоджено'],
     [
       JSON.stringify({

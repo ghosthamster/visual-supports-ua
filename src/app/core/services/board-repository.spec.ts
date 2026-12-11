@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { setupTestDb } from './test-db';
 import type { AppDb } from '../db';
 import type { Board } from '../models';
-import { BoardRepository } from './board-repository';
+import { BoardRepository, resizeTokens } from './board-repository';
 import { SettingsService } from './settings.service';
 
 describe('BoardRepository', () => {
@@ -57,6 +57,43 @@ describe('BoardRepository', () => {
     await repo.delete(copy.id);
     expect(await repo.get(copy.id)).toBeUndefined();
     await expect(repo.rename(copy.id, 'нова')).rejects.toThrow('Дошку не знайдено');
+  });
+
+  it('seeds independent token slots and resizes them without mutating the original', async () => {
+    const board = await repo.create('token');
+    expect(board.items).toHaveLength(5);
+    expect(board.items.every((item) => !item.done && item.symbolId === null)).toBe(true);
+    board.items[0].done = true;
+    const smaller = resizeTokens(board, 3);
+    expect(smaller.items).toEqual(board.items.slice(0, 3));
+    expect(smaller.style.tokenCount).toBe(3);
+    const larger = resizeTokens(smaller, 10);
+    expect(larger.items).toHaveLength(10);
+    expect(larger.style.tokenCount).toBe(10);
+    expect(larger.items[0].done).toBe(true);
+    larger.items[0].done = false;
+    larger.items[8].done = true;
+    expect(larger.items[9].done).toBe(false);
+    expect(board.items[0].done).toBe(true);
+    expect(board.items[1].done).toBe(false);
+    expect(board.items).toHaveLength(5);
+    expect(board.style.tokenCount).toBe(5);
+  });
+
+  it('adds only one copy suffix even to older repeated copies', async () => {
+    const board = await repo.create('choice');
+    const copy = await repo.duplicate(board.id);
+    expect((await repo.duplicate(copy.id)).title).toBe(copy.title);
+    await repo.rename(copy.id, '  Вибір (копія) (копія)  ');
+    expect((await repo.duplicate(copy.id)).title).toBe('Вибір (копія)');
+  });
+
+  it('trims titles and rejects blank titles on save and rename', async () => {
+    const board = await repo.create('choice');
+    expect((await repo.rename(board.id, '  Вибір ')).title).toBe('Вибір');
+    await expect(repo.save({ ...board, title: '  ' })).rejects.toThrow('Введіть назву дошки.');
+    await expect(repo.rename(board.id, '')).rejects.toThrow('Введіть назву дошки.');
+    expect((await repo.get(board.id))?.title).toBe('Вибір');
   });
 
   it('publishes live library changes', async () => {
