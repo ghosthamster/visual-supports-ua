@@ -12,10 +12,10 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 
 - [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
 
-- [~] feat/kid-show-mode: PR #9 (Gemini). Codex review cut off by quota; Sonnet re-reviewing incl. integration with #8.
+- [~] feat/kid-show-mode: PR #9 reviewed by Claude (approve w/ 11 fixes: night print, Safari fallback, single-write reset, celebration on open…). Gemini applying + rebasing.
 
 - [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
-- [~] feat/board-editor: PR #8 (Codex). Sonnet review findings; Codex hit its usage limit at 00:05 (resets 04:06) mid-fix. Partial work saved on wip/editor-fixes; Sonnet finishing.
+- [x] feat/board-editor: PR #8 merged (Codex → Claude review → Codex/Sonnet fixes → Gemini review → my fixes). Editor with undo, autosave + cross-tab conflict detection, show route, A4 print.
 - [x] Search labels: translated hits stay unlabelled unless pinned (was labelling a car wash «мити руки"). Fixed on main myself.
 
 - [x] feat/library-settings: PR #6 merged after Sonnet review; I fixed the findings (typed confirm for replace, orphan profile ids, load error state) and resolved conflicts.
