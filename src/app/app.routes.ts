@@ -10,5 +10,11 @@ export const routes: Routes = [
   { path: 'board/:id/print', component: Placeholder, data: { title: 'Друк' } },
   { path: 'symbols', component: Placeholder, data: { title: 'Символи' } },
   { path: 'settings', component: Placeholder, data: { title: 'Налаштування' } },
+  {
+    path: 'themes',
+    loadComponent: () =>
+      import('./pages/themes-showcase/themes-showcase').then((m) => m.ThemesShowcase),
+    data: { title: 'Теми' },
+  },
   { path: '**', redirectTo: '' },
 ];

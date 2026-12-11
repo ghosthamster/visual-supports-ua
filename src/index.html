@@ -5,7 +5,37 @@
   <title>Візуальні підтримки</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <script>
+    (function () {
+      var key = 'vs-ua-theme';
+      var valid = ['auto', 'day', 'night', 'calm', 'contrast'];
+      var pref = 'auto';
+      try {
+        var stored = localStorage.getItem(key);
+        if (stored && valid.indexOf(stored) !== -1) {
+          pref = stored;
+        }
+      } catch (e) {}
+      var resolved = pref;
+      if (pref === 'auto') {
+        var dark =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches;
+        resolved = dark ? 'night' : 'day';
+      }
+      var root = document.documentElement;
+      root.setAttribute('data-theme', resolved);
+      root.setAttribute('data-theme-preference', pref);
+      var colors = { day: '#ffffff', night: '#1e2532', calm: '#f5f7f3', contrast: '#000000' };
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta && colors[resolved]) {
+        meta.setAttribute('content', colors[resolved]);
+      }
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>
