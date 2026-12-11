@@ -1,0 +1,141 @@
+import { inject, Injectable, type OnDestroy } from '@angular/core';
+import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
+import { APP_DB } from './app-db';
+import { ArasaacClient } from './arasaac-client';
+import { newId, requiredLabel } from './record-utils';
+import type { SymbolSearchResult } from './symbol-search.service';
+
+interface CachedUrl {
+  url: string;
+  size: number;
+  type: string;
+  version?: string;
+  refs: number;
+}
+
+function pictogramId(pick: SymbolSearchResult): string {
+  const base = 'arasaac:' + pick.arasaacId;
+  const params = new URL(pick.imageUrl).searchParams;
+  const skin = params.get('skin');
+  const hair = params.get('hair');
+  return skin || hair ? [base, skin || 'default', hair || 'default'].join(':') : base;
+}
+
+@Injectable({ providedIn: 'root' })
+export class SymbolLibraryService implements OnDestroy {
+  private readonly db = inject(APP_DB);
+  private readonly client = inject(ArasaacClient);
+  private readonly urls = new Map<string, CachedUrl>();
+
+  async save(pick: SymbolSearchResult, labelUk?: string): Promise<SymbolRecord> {
+    const sourceId = String(pick.arasaacId);
+    const id = pictogramId(pick);
+    const cached = await this.get(id);
+    const label = requiredLabel(labelUk ?? cached?.labelUk ?? pick.labelUk);
+    const cachedBlob = cached?.imageUrl === pick.imageUrl ? cached.imageBlob : undefined;
+    const imageBlob = cachedBlob ?? (await this.client.fetchImageBlob(pick.imageUrl));
+    const imageVersion = cachedBlob && cached?.imageVersion ? cached.imageVersion : newId();
+
+    // Fetch outside the transaction, then retain edits made during the download.
+    return this.db.transaction('rw', this.db.symbols, async () => {
+      const existing = await this.get(id);
+      const savedLabel =
+        labelUk === undefined && existing ? requiredLabel(existing.labelUk) : label;
+      const record: SymbolRecord = {
+        ...existing,
+        id,
+        source: 'arasaac',
+        sourceId,
+        labelUk: savedLabel,
+        keywords: [
+          ...new Set(
+            [savedLabel, pick.labelUk.trim(), ...(existing?.keywords ?? [])].filter(Boolean),
+          ),
+        ],
+        imageUrl: pick.imageUrl,
+        imageBlob,
+        imageVersion,
+        attribution: ARASAAC_ATTRIBUTION,
+        lastUsedAt: Date.now(),
+      };
+      await this.db.symbols.put(record);
+      return record;
+    });
+  }
+
+  async get(id: string): Promise<SymbolRecord | undefined> {
+    return this.db.symbols.get(id);
+  }
+
+  async rename(id: string, labelUk: string): Promise<void> {
+    await this.db.symbols.update(id, { labelUk: requiredLabel(labelUk) });
+  }
+
+  async toggleFavourite(id: string): Promise<void> {
+    await this.db.symbols
+      .where('id')
+      .equals(id)
+      .modify((record) => {
+        record.favourite = !record.favourite;
+      });
+  }
+
+  async touch(id: string): Promise<void> {
+    await this.db.symbols.update(id, { lastUsedAt: Date.now() });
+  }
+
+  async recent(limit = 20): Promise<SymbolRecord[]> {
+    return this.db.symbols.orderBy('lastUsedAt').reverse().limit(limit).toArray();
+  }
+
+  async favourites(): Promise<SymbolRecord[]> {
+    // Booleans are not valid IndexedDB index keys.
+    return this.db.symbols.filter((record) => !!record.favourite).toArray();
+  }
+
+  async photos(): Promise<SymbolRecord[]> {
+    return this.db.symbols.where('source').equals('photo').toArray();
+  }
+
+  /** Pair each acquisition of a cached image with releaseObjectUrl(symbol.id). */
+  acquireObjectUrl(symbol: SymbolRecord): string {
+    const { id, imageBlob: blob, imageVersion } = symbol;
+    if (!blob) return symbol.imageUrl ?? '';
+    const cached = this.urls.get(id);
+    // IndexedDB creates a fresh Blob on each read, even for the same image.
+    if (
+      cached &&
+      cached.size === blob.size &&
+      cached.type === blob.type &&
+      cached.version === imageVersion
+    ) {
+      cached.refs++;
+      return cached.url;
+    }
+
+    const url = URL.createObjectURL(blob);
+    if (cached) URL.revokeObjectURL(cached.url);
+    // Releases are by id, so outstanding views still count after a replacement.
+    this.urls.set(id, {
+      url,
+      size: blob.size,
+      type: blob.type,
+      version: imageVersion,
+      refs: (cached?.refs ?? 0) + 1,
+    });
+    return url;
+  }
+
+  releaseObjectUrl(id: string): void {
+    const cached = this.urls.get(id);
+    if (cached && --cached.refs === 0) {
+      URL.revokeObjectURL(cached.url);
+      this.urls.delete(id);
+    }
+  }
+
+  ngOnDestroy(): void {
+    for (const { url } of this.urls.values()) URL.revokeObjectURL(url);
+    this.urls.clear();
+  }
+}
