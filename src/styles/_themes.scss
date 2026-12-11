@@ -1,6 +1,6 @@
 /* Semantic colour themes applied via data-theme on <html> or any scoped preview container.
  * Contrast targets:
- *   - day, night, calm: WCAG AA (>= 4.5:1 normal text, >= 3:1 UI/large text)
+ *   - day, night, calm: WCAG AA (>= 4.5:1 normal text, >= 3:1 interactive & card borders)
  *   - contrast (CVI / low vision): WCAG AAA (>= 7:1 normal text, thick outlines)
  */
 
@@ -26,32 +26,41 @@
   --color-danger: #b42828;
   --color-on-danger: #ffffff;
 
+  /* Decorative vs interactive borders:
+   * --color-border: subtle structural dividers only
+   * --color-border-strong: interactive control edges (>= 4.2:1 against all surfaces)
+   * --color-card-border: card boundaries (>= 3.4:1 against bg & card)
+   */
   --color-border: #cdc5b7;
-  --color-border-strong: #857d70;
+  --color-border-strong: #756d60;
   --color-focus-ring: #0f5ec4;
 
   --color-card-bg: #ffffff;
-  --color-card-border: #d6cfc2;
+  --color-card-border: #8c8375;
   --color-pictogram-bg: #ffffff;
 
   --color-step-1: #b8332a;
   --color-step-1-bg: #fdeceb;
   --color-step-1-text: #7c1c16;
+  --color-step-1-border: #b8332a;
   --color-on-step-1: #ffffff;
 
   --color-step-2: #246b42;
   --color-step-2-bg: #e7f5ec;
   --color-step-2-text: #16472b;
+  --color-step-2-border: #246b42;
   --color-on-step-2: #ffffff;
 
   --color-step-3: #1f5c99;
   --color-step-3-bg: #e8f1fb;
   --color-step-3-text: #143d66;
+  --color-step-3-border: #1f5c99;
   --color-on-step-3: #ffffff;
 
   --color-step-4: #8c5a0b;
   --color-step-4-bg: #fcf3de;
   --color-step-4-text: #5c3a04;
+  --color-step-4-border: #8c5a0b;
   --color-on-step-4: #ffffff;
 
   --border-width: 1.5px;
@@ -85,31 +94,35 @@
   --color-on-danger: #2b0b0b;
 
   --color-border: #374459;
-  --color-border-strong: #687994;
+  --color-border-strong: #7c90af;
   --color-focus-ring: #8cc4ff;
 
   --color-card-bg: #202836;
-  --color-card-border: #3a475d;
+  --color-card-border: #6c7e9a;
   --color-pictogram-bg: #eef2f6;
 
   --color-step-1: #ef8a80;
   --color-step-1-bg: #362024;
   --color-step-1-text: #ffd6d1;
+  --color-step-1-border: #ef8a80;
   --color-on-step-1: #2b0b0a;
 
   --color-step-2: #6ed194;
   --color-step-2-bg: #1c3227;
   --color-step-2-text: #cbf5d9;
+  --color-step-2-border: #6ed194;
   --color-on-step-2: #0a2415;
 
   --color-step-3: #7cb6f2;
   --color-step-3-bg: #1d2c3f;
   --color-step-3-text: #d4e8ff;
+  --color-step-3-border: #7cb6f2;
   --color-on-step-3: #0b1e33;
 
   --color-step-4: #ebbf67;
   --color-step-4-bg: #352b1a;
   --color-step-4-text: #fce8bd;
+  --color-step-4-border: #ebbf67;
   --color-on-step-4: #241905;
 
   --border-width: 1.5px;
@@ -143,31 +156,35 @@
   --color-on-danger: #faf6f6;
 
   --color-border: #c5cec2;
-  --color-border-strong: #7c8a79;
+  --color-border-strong: #687766;
   --color-focus-ring: #3f5f8a;
 
   --color-card-bg: #f6f8f4;
-  --color-card-border: #ccd4c9;
+  --color-card-border: #778674;
   --color-pictogram-bg: #fafbf9;
 
   --color-step-1: #964f4f;
   --color-step-1-bg: #f2e4e4;
   --color-step-1-text: #592a2a;
+  --color-step-1-border: #964f4f;
   --color-on-step-1: #faf7f7;
 
   --color-step-2: #3d6b52;
   --color-step-2-bg: #e1ede6;
   --color-step-2-text: #224231;
+  --color-step-2-border: #3d6b52;
   --color-on-step-2: #f7faf8;
 
   --color-step-3: #466185;
   --color-step-3-bg: #e2eaf3;
   --color-step-3-text: #243752;
+  --color-step-3-border: #466185;
   --color-on-step-3: #f7f9fc;
 
   --color-step-4: #7d5f2b;
   --color-step-4-bg: #f1ead8;
   --color-step-4-text: #4a3714;
+  --color-step-4-border: #7d5f2b;
   --color-on-step-4: #fbf9f4;
 
   --border-width: 1.5px;
@@ -211,21 +228,25 @@
   --color-step-1: #ff8585;
   --color-step-1-bg: #000000;
   --color-step-1-text: #ff9e9e;
+  --color-step-1-border: #ff8585;
   --color-on-step-1: #000000;
 
   --color-step-2: #52ff7a;
   --color-step-2-bg: #000000;
   --color-step-2-text: #7dff9b;
+  --color-step-2-border: #52ff7a;
   --color-on-step-2: #000000;
 
   --color-step-3: #5cd6ff;
   --color-step-3-bg: #000000;
   --color-step-3-text: #8ce3ff;
+  --color-step-3-border: #5cd6ff;
   --color-on-step-3: #000000;
 
   --color-step-4: #ffea00;
   --color-step-4-bg: #000000;
   --color-step-4-text: #ffea00;
+  --color-step-4-border: #ffea00;
   --color-on-step-4: #000000;
 
   --border-width: 3px;
@@ -255,43 +276,36 @@
   @include theme-contrast;
 }
 
-[data-theme='auto'] {
-  @include theme-day;
-
-  @media (prefers-color-scheme: dark) {
-    @include theme-night;
-  }
-}
-
-/* Paper output is always plain, crisp white/black regardless of active screen theme. */
+/* Paper output is always ink-saving white background with black text and black borders.
+ * Step identity is preserved through distinct border styles rather than colour fills.
+ */
 @media print {
   :root,
   [data-theme],
   [data-theme='day'],
   [data-theme='night'],
   [data-theme='calm'],
-  [data-theme='contrast'],
-  [data-theme='auto'] {
+  [data-theme='contrast'] {
     color-scheme: light;
 
     --color-bg: #ffffff;
     --color-surface: #ffffff;
     --color-surface-raised: #ffffff;
     --color-text: #000000;
-    --color-text-muted: #222222;
+    --color-text-muted: #000000;
 
-    --color-primary: #000000;
-    --color-primary-hover: #000000;
-    --color-on-primary: #ffffff;
+    --color-primary: #ffffff;
+    --color-primary-hover: #ffffff;
+    --color-on-primary: #000000;
 
-    --color-accent: #000000;
-    --color-on-accent: #ffffff;
+    --color-accent: #ffffff;
+    --color-on-accent: #000000;
 
-    --color-success: #000000;
-    --color-on-success: #ffffff;
+    --color-success: #ffffff;
+    --color-on-success: #000000;
 
-    --color-danger: #000000;
-    --color-on-danger: #ffffff;
+    --color-danger: #ffffff;
+    --color-on-danger: #000000;
 
     --color-border: #000000;
     --color-border-strong: #000000;
@@ -301,28 +315,37 @@
     --color-card-border: #000000;
     --color-pictogram-bg: #ffffff;
 
-    --color-step-1: #000000;
+    --color-step-1: #ffffff;
     --color-step-1-bg: #ffffff;
     --color-step-1-text: #000000;
-    --color-on-step-1: #ffffff;
+    --color-step-1-border: #000000;
+    --color-on-step-1: #000000;
 
-    --color-step-2: #000000;
+    --color-step-2: #ffffff;
     --color-step-2-bg: #ffffff;
     --color-step-2-text: #000000;
-    --color-on-step-2: #ffffff;
+    --color-step-2-border: #000000;
+    --color-on-step-2: #000000;
 
-    --color-step-3: #000000;
+    --color-step-3: #ffffff;
     --color-step-3-bg: #ffffff;
     --color-step-3-text: #000000;
-    --color-on-step-3: #ffffff;
+    --color-step-3-border: #000000;
+    --color-on-step-3: #000000;
 
-    --color-step-4: #000000;
+    --color-step-4: #ffffff;
     --color-step-4-bg: #ffffff;
     --color-step-4-text: #000000;
-    --color-on-step-4: #ffffff;
+    --color-step-4-border: #000000;
+    --color-on-step-4: #000000;
+
+    --step-1-border-style: solid;
+    --step-2-border-style: dashed;
+    --step-3-border-style: double;
+    --step-4-border-style: dotted;
 
     --border-width: 1.5px;
-    --border-width-card: 2px;
+    --border-width-card: 3px;
     --shadow-sm: none;
     --shadow-md: none;
     --shadow-lg: none;

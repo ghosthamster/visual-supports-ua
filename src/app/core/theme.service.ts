@@ -11,6 +11,21 @@ export interface ThemeOption {
 
 export const THEME_STORAGE_KEY = 'vs-ua-theme';
 
+export const VALID_THEME_PREFERENCES: readonly ThemePreference[] = [
+  'auto',
+  'day',
+  'night',
+  'calm',
+  'contrast',
+] as const;
+
+export const THEME_META_COLORS: Readonly<Record<ResolvedTheme, string>> = {
+  day: '#ffffff',
+  night: '#1e2532',
+  calm: '#f5f7f3',
+  contrast: '#000000',
+};
+
 export const THEME_OPTIONS: readonly ThemeOption[] = [
   {
     id: 'auto',
@@ -39,7 +54,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   },
 ] as const;
 
-const VALID_PREFERENCES = new Set<ThemePreference>(['auto', 'day', 'night', 'calm', 'contrast']);
+const VALID_PREFERENCES = new Set<ThemePreference>(VALID_THEME_PREFERENCES);
 
 function isThemePreference(value: string | null): value is ThemePreference {
   return value !== null && VALID_PREFERENCES.has(value as ThemePreference);
@@ -71,6 +86,7 @@ export class ThemeService {
   constructor() {
     this.applyToDocument();
     this.listenToSystemColorScheme();
+    this.listenToStorageSync();
   }
 
   /** Set and persist the user's theme preference. */
@@ -83,19 +99,29 @@ export class ThemeService {
     this.applyToDocument();
   }
 
-  /** Quick toggle between Day and Night modes. */
-  toggleDayNight(): void {
-    const next: ResolvedTheme = this.resolvedTheme() === 'night' ? 'day' : 'night';
-    this.setTheme(next);
-  }
-
   private applyToDocument(): void {
     const root = this.document?.documentElement;
     if (!root) {
       return;
     }
-    root.setAttribute('data-theme', this.resolvedTheme());
+    const resolved = this.resolvedTheme();
+    root.setAttribute('data-theme', resolved);
     root.setAttribute('data-theme-preference', this.currentTheme());
+    this.updateThemeColorMeta(resolved);
+  }
+
+  private updateThemeColorMeta(resolved: ResolvedTheme): void {
+    const head = this.document?.head;
+    if (!head) {
+      return;
+    }
+    let meta = head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) {
+      meta = this.document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      head.appendChild(meta);
+    }
+    meta.setAttribute('content', THEME_META_COLORS[resolved]);
   }
 
   private readStoredTheme(): ThemePreference {
@@ -146,5 +172,26 @@ export class ThemeService {
       mediaQuery.addListener(onChange);
       this.destroyRef.onDestroy(() => mediaQuery.removeListener(onChange));
     }
+  }
+
+  private listenToStorageSync(): void {
+    const win = this.document?.defaultView;
+    if (!win || typeof win.addEventListener !== 'function') {
+      return;
+    }
+
+    const onStorage = (event: StorageEvent): void => {
+      if (event.key !== null && event.key !== THEME_STORAGE_KEY) {
+        return;
+      }
+      const next: ThemePreference = isThemePreference(event.newValue) ? event.newValue : 'auto';
+      if (next !== this.currentTheme()) {
+        this.currentTheme.set(next);
+        this.applyToDocument();
+      }
+    };
+
+    win.addEventListener('storage', onStorage);
+    this.destroyRef.onDestroy(() => win.removeEventListener('storage', onStorage));
   }
 }

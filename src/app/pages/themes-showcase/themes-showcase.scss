@@ -43,7 +43,7 @@
   padding: var(--space-6);
   background: var(--color-bg);
   color: var(--color-text);
-  border: var(--border-width-card) solid var(--color-border);
+  border: var(--border-width-card) solid var(--color-card-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-md);
 }
@@ -77,12 +77,17 @@
   }
 }
 
+.wcag-badge,
+.swatch-name,
+.attribution {
+  font-size: var(--text-sm);
+}
+
 .wcag-badge {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   border: var(--border-width) solid var(--color-border);
   background: var(--color-surface-raised);
-  font-size: var(--text-sm);
   font-weight: var(--weight-bold);
 }
 
@@ -111,7 +116,6 @@
 }
 
 .swatch-name {
-  font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
 }
 
@@ -153,29 +157,31 @@
 }
 
 .symbol-card {
-  --s: var(--color-card-border);
+  --sb: var(--color-card-border);
+  --ss: solid;
   --sbg: var(--color-surface-raised);
   --sfg: var(--color-text);
   gap: var(--space-3);
   padding: var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--color-card-bg);
-  border: var(--border-width-card) solid var(--s);
+  border: var(--border-width-card) var(--ss) var(--sb);
   box-shadow: var(--shadow-card);
   cursor: pointer;
   text-align: center;
+}
 
-  &.step-1 { --s: var(--color-step-1); --sbg: var(--color-step-1-bg); --sfg: var(--color-step-1-text); }
-  &.step-2 { --s: var(--color-step-2); --sbg: var(--color-step-2-bg); --sfg: var(--color-step-2-text); }
-  &.step-3 { --s: var(--color-step-3); --sbg: var(--color-step-3-bg); --sfg: var(--color-step-3-text); }
+.step-1 { --sb: var(--color-step-1-border); --sbg: var(--color-step-1-bg); --sfg: var(--color-step-1-text); }
+.step-2 { --sb: var(--color-step-2-border); --ss: var(--step-2-border-style); --sbg: var(--color-step-2-bg); --sfg: var(--color-step-2-text); }
+.step-3 { --sb: var(--color-step-3-border); --ss: var(--step-3-border-style); --sbg: var(--color-step-3-bg); --sfg: var(--color-step-3-text); }
 
-  &.is-done {
-    border-color: var(--color-success);
+.is-done {
+  border-color: var(--color-success);
 
-    .card-label {
-      background: var(--color-success);
-      color: var(--color-on-success);
-    }
+  .card-label {
+    background: var(--color-success);
+    color: var(--color-on-success);
+    border: var(--border-width) solid var(--color-border-strong);
   }
 }
 
@@ -188,16 +194,15 @@
 }
 
 .card-heading {
-  border: var(--border-width) solid var(--s);
+  border: var(--border-width) var(--ss) var(--sb);
   background: var(--sbg);
   color: var(--sfg);
   font-size: var(--text-lg);
 }
 
 .card-picture {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   aspect-ratio: 1;
   padding: var(--space-2);
   border-radius: var(--radius-md);
@@ -218,6 +223,5 @@
 
 .attribution {
   margin: var(--space-6) 0 0;
-  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }

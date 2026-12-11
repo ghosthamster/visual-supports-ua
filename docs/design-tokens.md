@@ -8,15 +8,18 @@ All feature components — especially board renderers and editors under `src/app
 
 ## Themes
 
-Themes are activated by setting `data-theme` on `<html>` (managed by `ThemeService` in `src/app/core/theme.service.ts`) or on any scoped preview container (as used in `/themes`).
+Themes are activated by setting `data-theme` on `<html>` (managed by the inline no-flash script in `src/index.html` before first paint, then kept in sync by `ThemeService` in `src/app/core/theme.service.ts`) or on any scoped preview container (as used in `/themes`).
+
+`data-theme` always holds a **concrete resolved theme** (`day`, `night`, `calm`, or `contrast`). The user's selected preference (including `auto`) is stored separately in `data-theme-preference` and persisted in `localStorage` under `'vs-ua-theme'` (synced across browser tabs via the `storage` event).
 
 | `data-theme` | Ukrainian label | Purpose | Contrast standard |
 |---|---|---|---|
-| `day` | День | Warm, calm light palette for standard classroom lighting (default) | WCAG AA (≥ 4.5:1) |
-| `night` | Ніч | Low-glare dark slate palette (not pure black) for dim classrooms / projectors | WCAG AA (≥ 4.5:1) |
-| `calm` | Спокійна | Soft muted pastels with low sensory load for autistic learners | WCAG AA (≥ 4.5:1) |
-| `contrast` | Контраст | CVI / low-vision palette: `#000000` background, `#ffea00` yellow & `#ffffff` white, thick 3–4px outlines | WCAG AAA (≥ 7:1) |
-| `auto` | Авто | Follows `prefers-color-scheme` (`day` for light, `night` for dark) | WCAG AA (≥ 4.5:1) |
+| `day` | День | Warm, calm light palette for standard classroom lighting (default) | WCAG AA (≥ 4.5:1 text, ≥ 3:1 UI/cards) |
+| `night` | Ніч | Low-glare dark slate palette (not pure black) for dim classrooms / projectors | WCAG AA (≥ 4.5:1 text, ≥ 3:1 UI/cards) |
+| `calm` | Спокійна | Soft muted pastels with low sensory load for autistic learners | WCAG AA (≥ 4.5:1 text, ≥ 3:1 UI/cards) |
+| `contrast` | Контраст | CVI / low-vision palette: `#000000` background, `#ffea00` yellow & `#ffffff` white, thick 3–4px outlines | WCAG AAA (≥ 7:1 text, ≥ 17:1 UI) |
+
+Preference `auto` (**Авто**) resolves to `day` or `night` via `prefers-color-scheme`.
 
 ### Using `ThemeService`
 
@@ -28,8 +31,9 @@ const themeService = inject(ThemeService);
 themeService.theme();         // Signal<'auto' | 'day' | 'night' | 'calm' | 'contrast'>
 themeService.resolvedTheme(); // Signal<'day' | 'night' | 'calm' | 'contrast'>
 themeService.setTheme('calm');
-themeService.toggleDayNight();
 ```
+
+`ThemeService` also updates `<meta name="theme-color">` to match the resolved theme.
 
 ---
 
@@ -40,16 +44,16 @@ themeService.toggleDayNight();
 | Token | Usage |
 |---|---|
 | `--color-bg` | Page background canvas |
-| `--color-surface` | Primary elevated containers: header, panels, inputs, sheets |
-| `--color-surface-raised` | Secondary interactive tracks: segmented controls, badges, subtle fills |
+| `--color-surface` | Primary elevated containers: header, panels, inputs, sheets, popovers |
+| `--color-surface-raised` | Secondary interactive tracks: icon buttons, badges, subtle hover fills |
 | `--color-text` | Primary body copy, headings, labels |
-| `--color-text-muted` | Secondary descriptions, helper text, inactive navigation items |
+| `--color-text-muted` | Secondary descriptions and helper text |
 
 ### Brand & Semantic Actions
 
 | Token | Usage |
 |---|---|
-| `--color-primary` | Primary action buttons, active toggles, links |
+| `--color-primary` | Primary action buttons, active navigation pills, links |
 | `--color-primary-hover` | Hover state for primary interactive elements |
 | `--color-on-primary` | Text/icons placed on `--color-primary` |
 | `--color-accent` | Secondary highlight actions (e.g., Print A4, callouts) |
@@ -59,31 +63,120 @@ themeService.toggleDayNight();
 | `--color-danger` | Destructive actions (delete), validation errors |
 | `--color-on-danger` | Text/icons placed on `--color-danger` |
 
-### Borders, Focus & Cards
+### Borders: Decorative vs. Interactive (WCAG 1.4.11 Non-Text Contrast)
 
-| Token | Usage |
-|---|---|
-| `--color-border` | Subtle structural dividers and container borders |
-| `--color-border-strong` | Interactive form control borders and secondary button outlines |
-| `--color-focus-ring` | Keyboard `:focus-visible` outline colour |
-| `--color-card-bg` | Background of symbol cards and board containers |
-| `--color-card-border` | Default border colour of symbol cards |
-| `--color-pictogram-bg` | Backdrop behind ARASAAC/symbol PNGs (stays light in dark/contrast themes so black line-art pictograms remain crisp) |
+Always choose the right border token based on whether the boundary is purely decorative or defines an interactive control / card edge:
+
+| Token | Role | Contrast guarantee | When to use |
+|---|---|---|---|
+| `--color-border` | **Decorative / structural** | Subtle (< 3:1 in day/night/calm) | Non-interactive section hairlines, internal rules, decorative framing around pictograms. **Never** use as the sole visible boundary of a button, input, menu, or clickable card. |
+| `--color-border-strong` | **Interactive boundary** | **≥ 3.7:1** against `--color-bg`, `--color-surface`, `--color-surface-raised`, and `--color-card-bg` in `day`, `night`, and `calm` (21:1 in `contrast`) | Form inputs (`.vs-control`), secondary buttons (`.vs-btn--secondary`), icon buttons, popovers, bottom tab bar / header dividers, active focus containers. |
+| `--color-card-border` | **Card boundary** | **≥ 3.3:1** against `--color-bg` and `--color-card-bg` in `day`, `night`, and `calm` (17:1 in `contrast`) | Default outline for symbol cards, board panels, and clickable tile boundaries. |
+| `--color-focus-ring` | **Keyboard focus** | High-contrast focus indicator | `:focus-visible` outlines (`--focus-ring-width` / `--focus-ring-offset`). |
+| `--color-card-bg` | Card surface | — | Background of symbol cards and board containers |
+| `--color-pictogram-bg` | Pictogram backdrop | Always light | Backdrop behind ARASAAC/symbol PNGs so black line-art pictograms remain crisp even in `night` and `contrast` themes |
 
 ### Step Colours (1–4)
 
 Use step tokens for multi-step boards (e.g., *First → Then*, 3- or 4-step schedules, choice boards):
 
-| Step | Solid border / badge | Soft banner background | Banner text | Text on solid |
-|---|---|---|---|---|
-| Step 1 (e.g. Спочатку) | `--color-step-1` | `--color-step-1-bg` | `--color-step-1-text` | `--color-on-step-1` |
-| Step 2 (e.g. Потім) | `--color-step-2` | `--color-step-2-bg` | `--color-step-2-text` | `--color-on-step-2` |
-| Step 3 (e.g. Далі) | `--color-step-3` | `--color-step-3-bg` | `--color-step-3-text` | `--color-on-step-3` |
-| Step 4 (e.g. Нагорода) | `--color-step-4` | `--color-step-4-bg` | `--color-step-4-text` | `--color-on-step-4` |
+| Step | Solid fill / badge | Text on solid | Soft banner background | Banner text | Step border colour | Print border style |
+|---|---|---|---|---|---|---|
+| Step 1 (e.g. Спочатку) | `--color-step-1` | `--color-on-step-1` | `--color-step-1-bg` | `--color-step-1-text` | `--color-step-1-border` | `--step-1-border-style` (`solid`) |
+| Step 2 (e.g. Потім) | `--color-step-2` | `--color-on-step-2` | `--color-step-2-bg` | `--color-step-2-text` | `--color-step-2-border` | `--step-2-border-style` (`dashed`) |
+| Step 3 (e.g. Далі) | `--color-step-3` | `--color-on-step-3` | `--color-step-3-bg` | `--color-step-3-text` | `--color-step-3-border` | `--step-3-border-style` (`double`) |
+| Step 4 (e.g. Нагорода) | `--color-step-4` | `--color-on-step-4` | `--color-step-4-bg` | `--color-step-4-text` | `--color-step-4-border` | `--step-4-border-style` (`dotted`) |
+
+---
+
+## `--step-*` Mapping for Board Components
+
+Board renderers (First → Then, Visual Schedule, Choice Board, Token Board) should bind their local component properties directly to the global design tokens rather than defining standalone palettes or per-board contrast classes.
+
+### Recommended Mapping
+
+| Board concern | Global token(s) |
+|---|---|
+| Step accent fill (header bar, number pill, active badge) | `--color-step-1` .. `--color-step-4` |
+| Text / icon on a filled step bar or badge | `--color-on-step-1` .. `--color-on-step-4` |
+| Soft tinted step header (optional alternative to solid fill) | `--color-step-N-bg` + `--color-step-N-text` |
+| Step card / slot border | `--border-width-card` + `--step-N-border-style` + `--color-step-N-border` |
+| Default card surface & border | `--color-card-bg`, `--color-card-border` |
+| Pictogram frame background | `--color-pictogram-bg` |
+| Board typography | `--font-board`, `--text-board-label`, `--text-board-heading` |
+
+```scss
+/* Example: mapping local --step-* properties in a board component */
+:host {
+  --step-1: var(--color-step-1);
+  --step-1-fg: var(--color-on-step-1);
+  --step-1-border: var(--color-step-1-border);
+
+  --step-2: var(--color-step-2);
+  --step-2-fg: var(--color-on-step-2);
+  --step-2-border: var(--color-step-2-border);
+
+  --step-3: var(--color-step-3);
+  --step-3-fg: var(--color-on-step-3);
+  --step-3-border: var(--color-step-3-border);
+
+  --step-4: var(--color-step-4);
+  --step-4-fg: var(--color-on-step-4);
+  --step-4-border: var(--color-step-4-border);
+}
+
+.board-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background-color: var(--color-card-bg);
+  color: var(--color-text);
+  border: var(--border-width-card) var(--step-border-style, solid) var(--step-border, var(--color-card-border));
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.board-card.step-1 {
+  --step-border: var(--color-step-1-border);
+  --step-border-style: var(--step-1-border-style);
+}
+
+.board-card__header {
+  background-color: var(--color-step-1);
+  color: var(--color-on-step-1);
+  border: var(--border-width) var(--step-1-border-style) var(--color-step-1-border);
+  font-family: var(--font-board);
+  font-size: var(--text-board-heading);
+  font-weight: var(--weight-extrabold);
+}
+
+.board-card__image {
+  background-color: var(--color-pictogram-bg);
+  border-radius: var(--radius-md);
+}
+
+.board-card__label {
+  font-family: var(--font-board);
+  font-size: var(--text-board-label);
+  font-weight: var(--weight-extrabold);
+}
+```
+
+### `[data-theme='contrast']` Replaces Board `.is-hc` Mode
+
+> **Important:** Global `[data-theme='contrast']` (selected via the header theme menu or `ThemeService.setTheme('contrast')`) **replaces** any board-specific `.is-hc` high-contrast class or per-board HC toggle.
+
+Board components must **not** duplicate `.is-hc` colour overrides:
+
+- Switching to `contrast` automatically switches `--color-bg`, `--color-card-bg`, `--color-card-border`, `--color-step-1..4`, `--color-on-step-1..4`, `--border-width` (`3px`), `--border-width-card` (`4px`), and `--shadow-*` (`none`) to WCAG AAA black/yellow/white styling across the entire application.
+- Keeping high contrast in one global theme avoids broken mixed states (e.g., a board stuck in HC while the shell is in day/night) and preserves a single source of truth for CVI / low-vision learners.
 
 ---
 
 ## Typography Tokens (`src/styles/_tokens.scss`)
+
+Fonts are **self-hosted** via `@fontsource/nunito` (weights 400, 600, 700, 800; Cyrillic + Latin subsets) and `@fontsource/andika` (weights 400, 700; Cyrillic + Latin subsets) bundled in `angular.json` — there is no external `fonts.googleapis.com` / `fonts.gstatic.com` network dependency.
 
 Sized for classroom tablets and interactive whiteboards: base UI copy is **18px** (`1.125rem`) and board labels scale larger for reading from across a room.
 
@@ -124,13 +217,13 @@ Sized for classroom tablets and interactive whiteboards: base UI copy is **18px*
 
 ### Radii
 
-| Token | Value |
-|---|---|
-| `--radius-sm` | `0.5rem` (8px) |
-| `--radius-md` | `0.875rem` (14px) |
-| `--radius-lg` | `1.25rem` (20px) |
-| `--radius-xl` | `1.75rem` (28px) |
-| `--radius-pill` | `9999px` |
+| Token | Value | Usage |
+|---|---|---|
+| `--radius-sm` | `0.5rem` (8px) | Compact inputs, chips, badges |
+| `--radius-md` | `0.875rem` (14px) | Buttons, controls, nav pills |
+| `--radius-lg` | `1.25rem` (20px) | Symbol cards, popovers |
+| `--radius-xl` | `1.75rem` (28px) | Board panels |
+| `--radius-pill` | `9999px` | Pill badges & nav links |
 
 ### Borders, Focus & Elevation
 
@@ -154,47 +247,15 @@ Sized for classroom tablets and interactive whiteboards: base UI copy is **18px*
 | `--ease-standard` | `cubic-bezier(0.2, 0, 0, 1)` | — |
 | `--ease-out` | `cubic-bezier(0, 0, 0.2, 1)` | — |
 
-Always reference `--duration-*` for CSS transitions so reduced-motion preferences are automatically respected.
+In addition to collapsing `--duration-*` tokens, `src/styles/_tokens.scss` includes a global `*, *::before, *::after` safety net under `@media (prefers-reduced-motion: reduce)` that clamps all animation and transition durations to `0.01ms !important` and disables smooth scrolling.
 
 ---
 
 ## Print Behaviour (`@media print`)
 
-Regardless of which screen theme is active (including `night` or `contrast`), `@media print` in `src/styles/_themes.scss` resets all colour tokens to plain `#ffffff` backgrounds, `#000000` ink/borders, and `none` shadows. Elements carrying the `.no-print` class (such as the app header) are hidden automatically.
+Regardless of which screen theme is active (including `night` or `contrast`), `@media print` in `src/styles/_themes.scss` and `src/styles.scss` enforces ink-saving black-and-white output:
 
----
-
-## Board Renderer Adoption Example
-
-```scss
-.board-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background-color: var(--color-card-bg);
-  color: var(--color-text);
-  border: var(--border-width-card) solid var(--color-step-1);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-}
-
-.board-card__header {
-  background-color: var(--color-step-1-bg);
-  color: var(--color-step-1-text);
-  font-family: var(--font-board);
-  font-size: var(--text-board-heading);
-  font-weight: var(--weight-extrabold);
-}
-
-.board-card__image {
-  background-color: var(--color-pictogram-bg);
-  border-radius: var(--radius-md);
-}
-
-.board-card__label {
-  font-family: var(--font-board);
-  font-size: var(--text-board-label);
-  font-weight: var(--weight-extrabold);
-}
-```
+- **Filled tokens → white background with black text and black borders**: `--color-primary`, `--color-accent`, `--color-success`, `--color-danger`, and `--color-step-1..4` reset to `#ffffff`, while their `--color-on-*` foreground tokens and `--color-*-border` / `--color-card-border` tokens reset to `#000000`.
+- **Step identity via border styles (not colour)**: `--step-1-border-style: solid`, `--step-2-border-style: dashed`, `--step-3-border-style: double`, `--step-4-border-style: dotted` (also enforced on `.step-1`..`.step-4` and `[data-step='1'..'4']`), with `--border-width-card: 3px` so double borders print distinctly.
+- **Interactive UI hidden**: `.no-print`, `.vs-btn`, `.vs-control`, `input`, `select`, `textarea`, and `[popover]` are automatically hidden in print.
+- **Full-width layout**: `.app-main` resets `max-width: none`, `margin: 0`, and `padding: 0` so A4 board print layouts own the full page width.

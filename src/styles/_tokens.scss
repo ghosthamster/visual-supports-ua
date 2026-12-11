@@ -3,7 +3,7 @@
  */
 
 :root {
-  /* Fonts */
+  /* Fonts (self-hosted via @fontsource/nunito and @fontsource/andika) */
   --font-ui: 'Nunito', 'Andika', system-ui, -apple-system, sans-serif;
   --font-board: 'Nunito', 'Andika', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
@@ -55,6 +55,12 @@
   --focus-ring-width: 3px;
   --focus-ring-offset: 2px;
 
+  /* Step border styles (solid on screen; differentiated in @media print) */
+  --step-1-border-style: solid;
+  --step-2-border-style: solid;
+  --step-3-border-style: solid;
+  --step-4-border-style: solid;
+
   /* Elevation */
   --shadow-sm: 0 1px 2px rgb(28 36 43 / 0.07);
   --shadow-md: 0 4px 12px rgb(28 36 43 / 0.08);
@@ -78,5 +84,14 @@
 
   html {
     scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
