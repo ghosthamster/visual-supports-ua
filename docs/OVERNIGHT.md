@@ -20,5 +20,5 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 7. PWA offline, accessibility pass, e2e smoke test.
 
 ## Needs the owner
-- `gh auth refresh -h github.com -s workflow` so CI (.local-pending/ci.yml) can be pushed.
+- ~~workflow scope~~ done, CI pushed.
 - Hosting choice, product name, code licence.
