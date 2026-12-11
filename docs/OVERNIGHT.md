@@ -12,7 +12,9 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 
 - [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
 
-- [~] feat/kid-show-mode: PR #9 — Gemini applied all 11 review fixes + rebased (256 tests). Claude re-review running.
+- [~] feat/kid-show-mode: PR #9 — Claude re-review approved all 11 fixes (verified in-browser, single DB writes counted). Claude Sonnet rebasing on main + 6 nits (375px now/next overlap, choice label wrap, dark board colour print, hold-tap, focus).
+- [~] test/e2e-a11y: Playwright smoke flows + axe scans + CI job + 320px overflow fix (Claude Sonnet).
+- [ ] After 04:10 (Codex/Gemini quota reset): cross-provider post-merge review of Claude-written fixes in #10 (481045c) and #9 nits.
 
 - [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
 - [x] feat/board-editor: PR #8 merged (Codex → Claude review → Codex/Sonnet fixes → Gemini review → my fixes). Editor with undo, autosave + cross-tab conflict detection, show route, A4 print.
