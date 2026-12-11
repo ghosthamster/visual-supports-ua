@@ -104,6 +104,19 @@ describe('SymbolLibraryService', () => {
     expect((await library.get(symbol.id))?.labelUk).toBe('вода');
   });
 
+  it('lists every symbol and deletes one without touching the others', async () => {
+    const water = await library.save(pick);
+    const juice = await library.save({ ...pick, arasaacId: 1, labelUk: 'сік' });
+    expect((await library.all()).map((record) => record.id).sort()).toEqual(
+      [juice.id, water.id].sort(),
+    );
+    await library.delete(water.id);
+    expect(await library.get(water.id)).toBeUndefined();
+    expect((await library.all()).map((record) => record.id)).toEqual([juice.id]);
+    await library.delete('missing');
+    expect(await library.all()).toHaveLength(1);
+  });
+
   it('shares one URL across recent reads until the final release', async () => {
     const symbol = await library.save(pick);
     const createObjectURL = vi.fn().mockReturnValue('blob:1');

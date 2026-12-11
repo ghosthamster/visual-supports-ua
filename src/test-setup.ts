@@ -1,3 +1,7 @@
+// Dexie reads the global indexedDB when it first loads, so install the fake before any spec
+// (or the services a spec imports) can pull Dexie in.
+import 'fake-indexeddb/auto';
+
 /**
  * Runs before any spec imports (so before Dexie loads).
  *
@@ -12,3 +16,16 @@ const nodeBuffer = nodeProcess?.getBuiltinModule?.('node:buffer') as
   | { Blob: typeof Blob }
   | undefined;
 if (nodeBuffer) globalThis.Blob = nodeBuffer.Blob;
+
+// jsdom has no modal <dialog>. A minimal stand-in keeps open state and close events.
+const dialog = globalThis.HTMLDialogElement?.prototype;
+if (dialog) {
+  dialog.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  dialog.close = function (this: HTMLDialogElement) {
+    if (!this.hasAttribute('open')) return;
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  };
+}
