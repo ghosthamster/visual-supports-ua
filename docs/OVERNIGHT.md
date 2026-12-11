@@ -11,13 +11,15 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 - [x] feat/themes: PR #3 merged. Compact header with theme menu, bottom tab bar on phones, no flash, self-hosted fonts, print reset.
 
 - [~] feat/symbol-picker: picker dialog, /symbols, /vocabulary review page (Sonnet)
-- [~] feat/library-settings: library home, settings, child profiles, backup UI (Codex)
 
 - [~] feat/kid-show-mode: kid-facing show mode (fill screen, tap-to-done animation, now/next, token celebration), theme-aware board colours, high-contrast print on white (Gemini)
 
-- [~] feat/symbol-picker: PR #5 (Sonnet) picker, /symbols, /vocabulary; Codex reviewing
+- [~] feat/symbol-picker: PR #5 (Sonnet). Codex review: async race bugs, delete-in-use guard, photo validation. Sonnet fixing.
 - [~] feat/board-editor: editor, show, print, new routes (Codex), based on PR #5
 - [x] Search labels: translated hits stay unlabelled unless pinned (was labelling a car wash «мити руки"). Fixed on main myself.
+
+- [~] feat/library-settings: PR #6 (Codex) library home, settings, profiles, backup. Sonnet reviewing.
+- [~] feat/pwa: offline service worker, manifest, app icon, update banner (Sonnet)
 
 ## Backlog (next, in order)
 1. Integration: library page, board editor with symbol picker (search, recent, favourites, photos), show + print routes wired to Dexie.
