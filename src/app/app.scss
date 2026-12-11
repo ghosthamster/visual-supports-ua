@@ -239,12 +239,26 @@
     padding: var(--space-2) var(--space-3);
   }
 
+  // The nav is fixed to the bottom here, so the brand and the theme button share the row:
+  // let the title wrap rather than push the button past the viewport edge.
+  .brand {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .brand-text {
+    white-space: normal;
+    line-height: 1.15;
+  }
+
   .main-nav {
     position: fixed;
     inset: auto 0 0;
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    // Columns share the width equally but never get narrower than their label,
+    // so the long «Налаштування» fits at 320px instead of spilling past the edge.
+    grid-template-columns: repeat(4, minmax(min-content, 1fr));
     padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
     background: var(--color-surface);
     border-top: var(--border-width) solid var(--color-border-strong);

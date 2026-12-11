@@ -12,7 +12,6 @@
       <a
         class="set-tile"
         [routerLink]="['/sets', item.preset.id]"
-        [attr.aria-label]="item.preset.titleUk + ' — ' + item.countLabel + '. Відкрити набір'"
       >
         <div class="preview-grid" aria-hidden="true">
           @for (card of item.previewCards; track card.id) {
