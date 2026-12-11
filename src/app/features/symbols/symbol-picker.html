@@ -1,0 +1,270 @@
+<dialog
+  #dialog
+  class="picker"
+  aria-labelledby="picker-title"
+  (close)="onClosed()"
+  (cancel)="onCancel($event)"
+>
+  <div class="shell">
+    <header class="top">
+      <h2 id="picker-title">Вибір символу</h2>
+      <button
+        type="button"
+        class="btn"
+        aria-label="Закрити вікно вибору символу"
+        [disabled]="busy()"
+        (click)="close()"
+      >
+        Закрити ✕
+      </button>
+    </header>
+
+    @if (pending()) {
+      <form class="confirm" novalidate (submit)="$event.preventDefault(); confirm()">
+        <div class="big" [class.square]="isPhoto()">
+          @if (pendingRecord(); as record) {
+            <app-symbol-image [symbol]="record" />
+          } @else {
+            <img [src]="pendingUrl()" alt="" (error)="onPreviewError()" />
+          }
+        </div>
+        <div class="fields">
+          <label for="picker-label">Підпис під символом</label>
+          <input
+            #labelInput
+            id="picker-label"
+            type="text"
+            required
+            autocomplete="off"
+            placeholder="Напишіть підпис, наприклад «мити руки»"
+            [value]="label()"
+            [readOnly]="busy()"
+            [attr.aria-invalid]="error() ? 'true' : null"
+            (input)="onLabel($event)"
+          />
+          @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+          }
+          @if (previewError()) {
+            <p class="error" role="alert">{{ previewError() }}</p>
+          }
+          <button
+            type="button"
+            class="btn star"
+            [attr.aria-pressed]="favourite()"
+            [disabled]="busy()"
+            (click)="toggleFavourite()"
+          >
+            {{ favourite() ? '★ В улюблених' : '☆ Додати в улюблені' }}
+          </button>
+          @if (isPhoto()) {
+            <p class="privacy">Фото зберігається лише на цьому пристрої</p>
+          }
+          <div class="actions">
+            <button type="button" class="btn" [disabled]="busy()" (click)="back()">Назад</button>
+            <button
+              type="submit"
+              class="btn primary"
+              [disabled]="busy() || (isPhoto() && !!previewError())"
+            >
+              {{ busy() ? 'Зберігаю…' : isPhoto() ? 'Зберегти і додати' : 'Додати' }}
+            </button>
+          </div>
+        </div>
+      </form>
+    } @else {
+      <div class="tabs" role="tablist" aria-label="Звідки взяти символ">
+        @for (t of tabs; track t.id) {
+          <button
+            type="button"
+            role="tab"
+            class="tab"
+            [id]="'picker-tab-' + t.id"
+            aria-controls="picker-panel"
+            [attr.aria-selected]="tab() === t.id"
+            [tabindex]="tab() === t.id ? 0 : -1"
+            [class.active]="tab() === t.id"
+            (click)="selectTab(t.id)"
+            (keydown)="onTabKeydown($event)"
+          >
+            {{ t.label }}
+          </button>
+        }
+      </div>
+
+      <div
+        class="panel"
+        role="tabpanel"
+        id="picker-panel"
+        [attr.aria-labelledby]="'picker-tab-' + tab()"
+      >
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+
+        @if (tab() === 'search') {
+          <form class="search" role="search" (submit)="$event.preventDefault(); searchNow()">
+            <label class="sr-only" for="picker-query">Що шукати</label>
+            <input
+              #queryInput
+              id="picker-query"
+              type="search"
+              autofocus
+              autocomplete="off"
+              enterkeyhint="search"
+              placeholder="Що шукаємо? Наприклад: мити руки"
+              [value]="query()"
+              (input)="onQueryInput($event)"
+            />
+          </form>
+          <div class="looks">
+            <label>
+              Колір шкіри
+              <select (change)="onSkin($event)">
+                <option value="" [selected]="!skin()">Стандартний</option>
+                @for (o of skinOptions; track o.value) {
+                  <option [value]="o.value" [selected]="skin() === o.value">{{ o.label }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Колір волосся
+              <select (change)="onHair($event)">
+                <option value="" [selected]="!hair()">Стандартний</option>
+                @for (o of hairOptions; track o.value) {
+                  <option [value]="o.value" [selected]="hair() === o.value">{{ o.label }}</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          @if (partial()) {
+            <p class="notice" role="status">Немає з’єднання — показано лише збережені слова</p>
+          }
+          @if (searchError()) {
+            <p class="error" role="alert">{{ searchError() }}</p>
+          }
+          @if (searching()) {
+            <p class="hint" role="status">Шукаємо…</p>
+          }
+
+          @if (results().length) {
+            <ul class="grid" aria-label="Знайдені символи">
+              @for (r of results(); track r.arasaacId) {
+                <li>
+                  <app-symbol-tile
+                    [attr.data-tile]="'search:' + r.arasaacId"
+                    [label]="r.labelUk"
+                    [src]="r.imageUrl"
+                    (chosen)="choosePick(r)"
+                  />
+                </li>
+              }
+            </ul>
+          } @else if (searched() && !searching() && !searchError()) {
+            <div class="empty">
+              <p><strong>Нічого не знайдено</strong></p>
+              <ul>
+                <li>Спробуйте одне просте слово: «вода», «мити», «школа».</li>
+                <li>Спробуйте іншу форму слова: «їсти» замість «їм».</li>
+                <li>Не знайшли — додайте власне фото на вкладці «Мої фото».</li>
+              </ul>
+              <button type="button" class="btn" (click)="selectTab('photos')">Додати фото</button>
+            </div>
+          } @else if (!searched() && !searching()) {
+            <div class="empty">
+              <p>Напишіть слово українською, і ми знайдемо піктограму. Спробуйте:</p>
+              <div class="chips">
+                @for (example of examples; track example) {
+                  <button type="button" class="btn" (click)="useExample(example)">
+                    {{ example }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        } @else {
+          @if (tab() === 'photos') {
+            <div class="upload">
+              <button
+                type="button"
+                class="btn primary"
+                [disabled]="checking()"
+                (click)="fileInput.click()"
+              >
+                Обрати фото
+              </button>
+              <button
+                type="button"
+                class="btn"
+                [disabled]="checking()"
+                (click)="cameraInput.click()"
+              >
+                Зробити фото
+              </button>
+              <input
+                #fileInput
+                type="file"
+                accept="image/*"
+                hidden
+                aria-label="Файл із фото"
+                (change)="onFile($event)"
+              />
+              <input
+                #cameraInput
+                type="file"
+                accept="image/*"
+                capture="environment"
+                hidden
+                aria-label="Фото з камери"
+                (change)="onFile($event)"
+              />
+              <p class="privacy">Фото зберігається лише на цьому пристрої</p>
+              @if (checking()) {
+                <p class="hint" role="status">Перевіряємо фото…</p>
+              }
+            </div>
+          }
+          @if (records().length) {
+            <ul
+              class="grid"
+              [attr.aria-label]="
+                'Символи: ' +
+                (tab() === 'recent'
+                  ? 'нещодавні'
+                  : tab() === 'favourites'
+                    ? 'улюблені'
+                    : 'мої фото')
+              "
+            >
+              @for (r of records(); track r.id) {
+                <li>
+                  <app-symbol-tile
+                    [attr.data-tile]="'record:' + r.id"
+                    [label]="r.labelUk"
+                    [symbol]="r"
+                    (chosen)="chooseRecord(r)"
+                  />
+                </li>
+              }
+            </ul>
+          } @else if (recordsLoaded()) {
+            <div class="empty">
+              @switch (tab()) {
+                @case ('recent') {
+                  <p>Тут з’являться символи, які ви вже використали.</p>
+                }
+                @case ('favourites') {
+                  <p>Позначте символ зірочкою ☆ — і він буде тут.</p>
+                }
+                @default {
+                  <p>Ви ще не додавали власних фото.</p>
+                }
+              }
+            </div>
+          }
+        }
+      </div>
+    }
+  </div>
+</dialog>

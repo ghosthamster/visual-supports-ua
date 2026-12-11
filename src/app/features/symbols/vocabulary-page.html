@@ -1,0 +1,70 @@
+<section class="page">
+  <header class="head">
+    <div>
+      <h1>Словник</h1>
+      <p class="lead">
+        Слова, які знає пошук, і піктограми, закріплені за ними. Перегляньте, чи правильні слова й
+        картинки.
+      </p>
+    </div>
+    <a class="btn" routerLink="/symbols">Мої символи</a>
+  </header>
+
+  <div class="tools">
+    <label class="sr-only" for="vocab-filter">Пошук у словнику</label>
+    <input
+      id="vocab-filter"
+      type="search"
+      autocomplete="off"
+      placeholder="Знайти слово у словнику"
+      [value]="filter()"
+      (input)="onFilter($event)"
+    />
+    <label class="check">
+      <input type="checkbox" [checked]="onlyMissing()" (change)="onOnlyMissing($event)" />
+      Лише без піктограми ({{ missing }})
+    </label>
+  </div>
+  <p class="count" role="status">Показано слів: {{ shown() }} з {{ total }}</p>
+
+  @for (group of groups(); track group.category) {
+    <section
+      class="group"
+      [attr.aria-labelledby]="'cat-' + group.category"
+      [attr.data-category]="group.category"
+    >
+      <h2 [id]="'cat-' + group.category">
+        {{ group.label }} <span class="n">{{ group.entries.length }}</span>
+      </h2>
+      <ul class="grid">
+        @for (entry of group.entries; track entry.uk) {
+          <li class="tile" [class.missing]="!entry.arasaacId">
+            <div class="pic">
+              @if (entry.arasaacId) {
+                <img
+                  [src]="imageUrl(entry.arasaacId)"
+                  alt=""
+                  width="300"
+                  height="300"
+                  loading="lazy"
+                  decoding="async"
+                />
+              } @else {
+                <span class="none">немає піктограми</span>
+              }
+            </div>
+            <strong class="uk">{{ entry.uk }}</strong>
+            @if (entry.aliases?.length) {
+              <small class="aliases">також: {{ entry.aliases?.join(', ') }}</small>
+            }
+            @if (entry.arasaacId) {
+              <small class="pid">№ {{ entry.arasaacId }}</small>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    <p class="empty">Нічого не знайдено. Спробуйте інше слово.</p>
+  }
+</section>

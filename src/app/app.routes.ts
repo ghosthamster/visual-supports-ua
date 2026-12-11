@@ -8,7 +8,16 @@ export const routes: Routes = [
   { path: 'board/:id/edit', component: Placeholder, data: { title: 'Редактор' } },
   { path: 'board/:id/show', component: Placeholder, data: { title: 'Показ' } },
   { path: 'board/:id/print', component: Placeholder, data: { title: 'Друк' } },
-  { path: 'symbols', component: Placeholder, data: { title: 'Символи' } },
+  {
+    path: 'symbols',
+    loadComponent: () => import('./features/symbols/symbols-page').then((m) => m.SymbolsPage),
+    data: { title: 'Мої символи' },
+  },
+  {
+    path: 'vocabulary',
+    loadComponent: () => import('./features/symbols/vocabulary-page').then((m) => m.VocabularyPage),
+    data: { title: 'Словник' },
+  },
   { path: 'settings', component: Placeholder, data: { title: 'Налаштування' } },
   {
     path: 'themes',

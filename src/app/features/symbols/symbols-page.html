@@ -1,0 +1,139 @@
+<section class="page">
+  <header class="head">
+    <div>
+      <h1>Мої символи</h1>
+      <p class="lead">
+        Усе, що ви вже зберегли: піктограми та власні фото. Усе лежить лише на цьому пристрої.
+      </p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn primary" (click)="picker().open()">Додати символ</button>
+      <a class="btn" routerLink="/vocabulary">Словник</a>
+    </div>
+  </header>
+
+  <div class="filters" role="group" aria-label="Фільтр символів">
+    @for (f of filters; track f.id) {
+      <button
+        type="button"
+        class="btn"
+        [attr.aria-pressed]="filter() === f.id"
+        (click)="setFilter(f.id)"
+      >
+        {{ f.label }} ({{ counts()[f.id] }})
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  @if (visible().length) {
+    <ul class="grid" aria-label="Збережені символи">
+      @for (record of visible(); track record.id) {
+        <li class="tile">
+          <div class="pic"><app-symbol-image [symbol]="record" /></div>
+          @if (editingId() === record.id) {
+            <form class="rename" (submit)="$event.preventDefault(); saveRename(record)">
+              <label class="sr-only" [for]="'rename-' + record.id">Новий підпис</label>
+              <input
+                [id]="'rename-' + record.id"
+                type="text"
+                required
+                autocomplete="off"
+                placeholder="Підпис"
+                [value]="editLabel()"
+                (input)="onEditLabel($event)"
+              />
+              <div class="row">
+                <button type="submit" class="btn primary">Зберегти</button>
+                <button type="button" class="btn" (click)="cancelRename()">Скасувати</button>
+              </div>
+            </form>
+          } @else {
+            <strong class="cap">{{ record.labelUk }}</strong>
+            <div class="row">
+              <button
+                type="button"
+                class="btn icon"
+                [attr.aria-pressed]="!!record.favourite"
+                [attr.aria-label]="
+                  (record.favourite ? 'Прибрати з улюблених: ' : 'Додати в улюблені: ') +
+                  record.labelUk
+                "
+                [title]="record.favourite ? 'Прибрати з улюблених' : 'Додати в улюблені'"
+                (click)="toggleFavourite(record)"
+              >
+                {{ record.favourite ? '★' : '☆' }}
+              </button>
+              <button
+                type="button"
+                class="btn icon"
+                [attr.aria-label]="'Змінити підпис: ' + record.labelUk"
+                title="Змінити підпис"
+                (click)="startRename(record)"
+              >
+                ✎
+              </button>
+              <button
+                type="button"
+                class="btn icon danger"
+                [attr.aria-label]="'Видалити: ' + record.labelUk"
+                title="Видалити"
+                (click)="askDelete(record)"
+              >
+                🗑
+              </button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  } @else if (loaded()) {
+    <div class="empty">
+      @switch (filter()) {
+        @case ('favourites') {
+          <p>Улюблених символів ще немає. Натисніть ☆ під символом, щоб додати його сюди.</p>
+        }
+        @case ('photos') {
+          <p>Власних фото ще немає. Їх можна додати через «Додати символ» → «Мої фото».</p>
+        }
+        @default {
+          <p>Тут буде все, що ви збережете. Натисніть «Додати символ», щоб почати.</p>
+        }
+      }
+    </div>
+  }
+
+  <dialog
+    #deleteDialog
+    class="confirm-delete"
+    aria-labelledby="delete-title"
+    (close)="toDelete.set(null)"
+  >
+    @if (toDelete(); as record) {
+      <h2 id="delete-title">Видалити «{{ record.labelUk }}»?</h2>
+      @if (usedOnBoards() > 0) {
+        <p class="warning" role="alert">
+          Цей символ використовується на {{ usedOnBoards() }} {{ boardsWord(usedOnBoards()) }}. Якщо
+          видалити його, на дошках залишаться порожні місця.
+        </p>
+      } @else {
+        <p>Символ зникне з вашої бібліотеки.</p>
+      }
+      <div class="row">
+        <button type="button" class="btn" autofocus (click)="closeDelete()">Скасувати</button>
+        @if (usedOnBoards() > 0) {
+          <button type="button" class="btn danger solid" (click)="confirmDelete(true)">
+            Видалити й прибрати з дошок
+          </button>
+        } @else {
+          <button type="button" class="btn danger solid" (click)="confirmDelete()">Видалити</button>
+        }
+      </div>
+    }
+  </dialog>
+
+  <app-symbol-picker (picked)="onPicked()" (closed)="onPicked()" />
+</section>

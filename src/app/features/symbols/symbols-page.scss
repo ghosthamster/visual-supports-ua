@@ -1,0 +1,171 @@
+:host {
+  display: block;
+  font-family: var(--font-ui, var(--font-board, Nunito, sans-serif));
+  font-size: var(--text-base, 1.125rem);
+  color: var(--color-text, #1c2430);
+}
+.page {
+  max-width: var(--container-max, 84rem);
+  margin: 0 auto;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  h1 {
+    margin: 0 0 0.25rem;
+    font-size: var(--text-2xl, 2rem);
+  }
+}
+.lead {
+  max-width: 44rem;
+  margin: 0;
+  color: var(--color-text-muted, #4a5563);
+}
+.head-actions,
+.filters,
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.filters {
+  margin: 1.25rem 0;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target-min, 56px);
+  padding: 0 1.25rem;
+  border: var(--border-width, 2px) solid var(--color-border-strong, #8793a1);
+  border-radius: var(--radius-md, 12px);
+  background: var(--color-surface, #fff);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  &.primary {
+    border-color: var(--color-primary, #2f6b5f);
+    background: var(--color-primary, #2f6b5f);
+    color: var(--color-on-primary, #fff);
+  }
+  &[aria-pressed='true'] {
+    background: var(--color-surface-raised, #fff4c2);
+  }
+  &.primary[aria-pressed='true'] {
+    background: var(--color-primary, #2f6b5f);
+  }
+  &.icon {
+    min-width: var(--touch-target-min, 56px);
+    padding: 0;
+    font-size: 1.5rem;
+  }
+  &.danger {
+    border-color: var(--color-danger, #b3261e);
+    color: var(--color-danger, #b3261e);
+  }
+  &.danger.solid {
+    background: var(--color-danger, #b3261e);
+    color: var(--color-on-danger, #fff);
+  }
+}
+:is(.btn, input):focus-visible {
+  outline: var(--focus-ring-width, 3px) solid var(--color-focus-ring, #1a56db);
+  outline-offset: var(--focus-ring-offset, 2px);
+}
+.error {
+  padding: 0.75rem 1rem;
+  border: var(--border-width, 2px) solid var(--color-danger, #b3261e);
+  border-radius: var(--radius-md, 12px);
+  color: var(--color-danger, #b3261e);
+  font-weight: 700;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: var(--border-width-card, 2px) solid var(--color-card-border, #c9d1da);
+  border-radius: var(--radius-lg, 16px);
+  background: var(--color-card-bg, #fff);
+  .row {
+    justify-content: center;
+    margin-top: auto;
+  }
+}
+.pic {
+  aspect-ratio: 1;
+  border-radius: var(--radius-md, 12px);
+  background: var(--color-pictogram-bg, #fff);
+}
+.cap {
+  font-family: var(--font-board, Nunito, sans-serif);
+  font-size: var(--text-lg, 1.25rem);
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.rename {
+  display: grid;
+  gap: 0.5rem;
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--touch-target-min, 56px);
+    padding: 0 0.75rem;
+    border: var(--border-width, 2px) solid var(--color-border-strong, #8793a1);
+    border-radius: var(--radius-md, 12px);
+    background: var(--color-surface, #fff);
+    color: inherit;
+    font: inherit;
+  }
+}
+.empty {
+  padding: 2rem 0;
+  color: var(--color-text-muted, #4a5563);
+}
+.confirm-delete {
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 0;
+  border-radius: var(--radius-lg, 16px);
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #1c2430);
+  font: inherit;
+  &::backdrop {
+    background: rgb(20 30 40 / 55%);
+  }
+  .warning {
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-md, 12px);
+    background: var(--color-warning-bg, #fff4d6);
+    color: var(--color-text, #1c2430);
+    font-weight: 700;
+  }
+  h2 {
+    margin-top: 0;
+  }
+  .row {
+    justify-content: flex-end;
+  }
+}

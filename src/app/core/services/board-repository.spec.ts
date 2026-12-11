@@ -109,4 +109,53 @@ describe('BoardRepository', () => {
       sub.unsubscribe();
     }
   });
+
+  describe('symbol references', () => {
+    async function boardsUsing(id: string) {
+      const schedule = await repo.create('schedule');
+      schedule.items[0] = { symbolId: id, done: true };
+      schedule.items[1] = { symbolId: id, done: true };
+      schedule.items[2] = { symbolId: 'arasaac:other', done: true };
+      await repo.save(schedule);
+      const token = await repo.create('token');
+      token.reward = { symbolId: id, done: false };
+      token.style.tokenShape = id;
+      await repo.save(token);
+      const unrelated = await repo.create('choice');
+      unrelated.items[0] = { symbolId: 'arasaac:other', done: false };
+      await repo.save(unrelated);
+      return { schedule, token, unrelated };
+    }
+
+    it('counts each board once, whichever slot refers to the symbol', async () => {
+      await boardsUsing('arasaac:1');
+      const reward = await repo.create('token');
+      reward.reward = { symbolId: 'arasaac:1', done: false };
+      await repo.save(reward);
+      const shape = await repo.create('token');
+      shape.style.tokenShape = 'arasaac:1';
+      await repo.save(shape);
+      expect(await repo.countBoardsUsingSymbol('arasaac:1')).toBe(4);
+      expect(await repo.countBoardsUsingSymbol('arasaac:other')).toBe(2);
+      expect(await repo.countBoardsUsingSymbol('arasaac:none')).toBe(0);
+    });
+
+    it('clears steps, reward and token shape on every board that used the symbol', async () => {
+      const { schedule, token, unrelated } = await boardsUsing('arasaac:1');
+      expect(await repo.removeSymbolReferences('arasaac:1')).toBe(2);
+
+      const cleaned = await repo.get(schedule.id);
+      expect(cleaned?.items[0]).toEqual({ symbolId: null, done: false });
+      expect(cleaned?.items[1]).toEqual({ symbolId: null, done: false });
+      expect(cleaned?.items[2]).toEqual({ symbolId: 'arasaac:other', done: true });
+      expect(cleaned?.updatedAt).toBeGreaterThan(schedule.updatedAt);
+
+      const tokenAfter = await repo.get(token.id);
+      expect(tokenAfter?.reward).toEqual({ symbolId: null, done: false });
+      expect(tokenAfter?.style.tokenShape).toBe('star');
+      expect((await repo.get(unrelated.id))?.items[0].symbolId).toBe('arasaac:other');
+      expect(await repo.countBoardsUsingSymbol('arasaac:1')).toBe(0);
+      expect(await repo.removeSymbolReferences('arasaac:1')).toBe(0);
+    });
+  });
 });

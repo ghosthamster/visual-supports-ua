@@ -13,7 +13,8 @@ interface CachedUrl {
   refs: number;
 }
 
-function pictogramId(pick: SymbolSearchResult): string {
+/** Local record id for a search pick; skin/hair variants get their own id. */
+export function pictogramId(pick: SymbolSearchResult): string {
   const base = 'arasaac:' + pick.arasaacId;
   const params = new URL(pick.imageUrl).searchParams;
   const skin = params.get('skin');
@@ -91,6 +92,15 @@ export class SymbolLibraryService implements OnDestroy {
   async favourites(): Promise<SymbolRecord[]> {
     // Booleans are not valid IndexedDB index keys.
     return this.db.symbols.filter((record) => !!record.favourite).toArray();
+  }
+
+  async all(): Promise<SymbolRecord[]> {
+    return this.db.symbols.toArray();
+  }
+
+  /** Removes the symbol from the library. Boards that still reference it keep working without a picture. */
+  async delete(id: string): Promise<void> {
+    await this.db.symbols.delete(id);
   }
 
   async photos(): Promise<SymbolRecord[]> {
