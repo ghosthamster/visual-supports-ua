@@ -1,0 +1,135 @@
+import { VOCABULARY_UK, VocabularyCategory, VocabularyEntry } from './vocabulary-uk';
+
+const ALL_CATEGORIES: VocabularyCategory[] = [
+  'routine',
+  'hygiene',
+  'food',
+  'school',
+  'play',
+  'emotions',
+  'requests',
+  'people',
+  'places',
+  'actions',
+  'rewards',
+];
+
+/**
+ * Pictogram ids that are deliberately used by more than one entry (id -> labels).
+ * Everything else must map to a unique pictogram, so the same symbol never means two things.
+ *
+ * - 7158 ("my turn"): ARASAAC has no separate "your turn" pictogram, so both turn-taking
+ *   phrases share it; the printed label tells them apart.
+ */
+const DELIBERATELY_SHARED_IDS: Record<number, string[]> = {
+  7158: ['моя черга', 'твоя черга'],
+};
+
+/** Lower-case Ukrainian letters, apostrophe (ASCII or typographic), hyphen and spaces. */
+const UK_TEXT = /^[а-щьюяєіїґ'’ -]+$/;
+
+/** Teachers type the apostrophe in several ways; compare them as one. */
+const normalize = (text: string): string => text.replaceAll('’', "'").replaceAll('ʼ', "'");
+
+const allForms = (entry: VocabularyEntry): string[] => [
+  ...new Set([entry.uk, ...(entry.aliases ?? [])].map(normalize)),
+];
+
+describe('VOCABULARY_UK', () => {
+  it('has between 150 and 200 entries', () => {
+    expect(VOCABULARY_UK.length).toBeGreaterThanOrEqual(150);
+    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(200);
+  });
+
+  it('has no duplicate uk labels', () => {
+    const labels = VOCABULARY_UK.map((e) => normalize(e.uk));
+    const duplicates = labels.filter((label, i) => labels.indexOf(label) !== i);
+    expect(duplicates).toEqual([]);
+  });
+
+  it('has no alias that collides with another entry (label or alias)', () => {
+    const owner = new Map<string, string>();
+    const collisions: string[] = [];
+    for (const entry of VOCABULARY_UK) {
+      for (const form of allForms(entry)) {
+        const other = owner.get(form);
+        if (other !== undefined && other !== entry.uk) {
+          collisions.push(`"${form}" is used by both "${other}" and "${entry.uk}"`);
+        }
+        owner.set(form, entry.uk);
+      }
+    }
+    expect(collisions).toEqual([]);
+  });
+
+  it('uses every category at least once', () => {
+    const used = new Set(VOCABULARY_UK.map((e) => e.category));
+    expect(ALL_CATEGORIES.filter((c) => !used.has(c))).toEqual([]);
+  });
+
+  it('only uses known categories', () => {
+    const unknown = VOCABULARY_UK.filter((e) => !ALL_CATEGORIES.includes(e.category));
+    expect(unknown.map((e) => e.uk)).toEqual([]);
+  });
+
+  it('gives every entry at least one clean English search term', () => {
+    for (const entry of VOCABULARY_UK) {
+      expect(entry.en.length, entry.uk).toBeGreaterThanOrEqual(1);
+      for (const term of entry.en) {
+        expect(term, entry.uk).toBe(term.trim());
+        expect(term.length, entry.uk).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('writes labels and aliases lower case and trimmed', () => {
+    for (const entry of VOCABULARY_UK) {
+      for (const text of [entry.uk, ...(entry.aliases ?? [])]) {
+        expect(text, `"${text}" in "${entry.uk}"`).toBe(text.trim().toLocaleLowerCase('uk'));
+        expect(text, `"${text}" in "${entry.uk}"`).not.toMatch(/\s{2,}/);
+      }
+    }
+  });
+
+  it('uses only Ukrainian letters (no Latin or Cyrillic look-alikes), and ASCII apostrophe in labels', () => {
+    for (const entry of VOCABULARY_UK) {
+      expect(entry.uk, entry.uk).toMatch(UK_TEXT);
+      expect(entry.uk, entry.uk).not.toContain('’');
+      for (const alias of entry.aliases ?? []) {
+        expect(alias, `alias of "${entry.uk}"`).toMatch(UK_TEXT);
+      }
+    }
+  });
+
+  it('does not repeat an alias within an entry or list the label as its own alias', () => {
+    // A typographic-apostrophe variant (м’яч next to м'яч) is intentional, so compare raw text.
+    for (const entry of VOCABULARY_UK) {
+      const aliases = entry.aliases ?? [];
+      expect(new Set(aliases).size, entry.uk).toBe(aliases.length);
+      expect(aliases, entry.uk).not.toContain(entry.uk);
+    }
+  });
+
+  it('pins positive integer ARASAAC ids', () => {
+    for (const entry of VOCABULARY_UK) {
+      if (entry.arasaacId !== undefined) {
+        expect(Number.isInteger(entry.arasaacId), entry.uk).toBe(true);
+        expect(entry.arasaacId, entry.uk).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('pins a unique pictogram per entry, except the documented shared ids', () => {
+    const byId = new Map<number, string[]>();
+    for (const entry of VOCABULARY_UK) {
+      if (entry.arasaacId !== undefined) {
+        byId.set(entry.arasaacId, [...(byId.get(entry.arasaacId) ?? []), entry.uk]);
+      }
+    }
+    const shared = new Map([...byId].filter(([, labels]) => labels.length > 1));
+    const expected = new Map(
+      Object.entries(DELIBERATELY_SHARED_IDS).map(([id, labels]) => [Number(id), labels]),
+    );
+    expect([...shared].sort()).toEqual([...expected].sort());
+  });
+});
