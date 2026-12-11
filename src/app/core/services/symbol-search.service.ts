@@ -83,7 +83,7 @@ export class SymbolSearchService {
       .map((entry) => ({ entry, rank: rank(entry, query) }))
       .filter((match) => Number.isFinite(match.rank))
       .sort((a, b) => a.rank - b.rank);
-    const terms = new Map<string, { term: string; label: string }>();
+    const terms = new Map<string, { term: string }>();
     const results = new Map<number, SymbolSearchResult>();
     const client = this.client;
     let partial = false;
@@ -119,7 +119,7 @@ export class SymbolSearchService {
       for (const term of entry.en) {
         if (terms.size === mappedTermLimit) break;
         const key = dictionaryKey(term);
-        if (key && !terms.has(key)) terms.set(key, { term: term.trim(), label: entry.uk });
+        if (key && !terms.has(key)) terms.set(key, { term: term.trim() });
       }
     }
 
@@ -135,9 +135,9 @@ export class SymbolSearchService {
     if (results.size < resultLimit) {
       const mapped = [...terms.values()];
       const hits = await Promise.all(mapped.map(({ term }) => lookup('en', term)));
-      hits.forEach((group, index) => {
+      for (const group of hits) {
         for (const { id } of group) add(id, 'mapped', pinnedLabel(id));
-      });
+      }
     }
 
     if (results.size < resultLimit && !/\p{Script=Cyrillic}/u.test(typed) && !terms.has(query)) {
