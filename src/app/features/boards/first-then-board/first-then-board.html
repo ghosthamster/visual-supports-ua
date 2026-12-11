@@ -1,0 +1,49 @@
+<section
+  class="first-then-board"
+  [class.is-hc]="style().highContrast"
+  [class.mode-print]="mode() === 'print'"
+  [class.mode-show]="mode() === 'show'"
+  [style.background]="style().highContrast ? '#000000' : style().boardColor || '#eef5fc'"
+  [style.font-family]="fontStack()"
+  [attr.aria-label]="board().title || 'Дошка Спочатку — Потім'"
+>
+  @if (board().header?.trim()) {
+    <h2 class="board-header">{{ board().header }}</h2>
+  }
+
+  <div class="steps-row" [class.steps-3]="steps().length >= 3">
+    @for (step of steps(); track step.index; let last = $last) {
+      <div class="step-cell">
+        <app-symbol-card
+          [imageUrl]="step.imageUrl"
+          [label]="step.label"
+          [labelPosition]="style().labelPosition"
+          [letterCase]="style().letterCase"
+          [size]="cardSize()"
+          [heading]="step.heading"
+          [stepColor]="step.color"
+          [done]="step.item.done"
+          [empty]="step.isEmpty"
+          [highContrast]="style().highContrast"
+          [mode]="mode()"
+          [fontFamily]="style().fontFamily"
+          [showVelcroDot]="mode() === 'print'"
+          (pick)="onPick(step.index)"
+          (activate)="onToggleDone(step.index)"
+        />
+      </div>
+
+      @if (!last) {
+        <div class="step-arrow" aria-hidden="true">
+          <svg viewBox="0 0 48 48" focusable="false">
+            <path d="M6 24 H38 M27 12 L40 24 L27 36" />
+          </svg>
+        </div>
+      }
+    }
+  </div>
+
+  @if (mode() === 'edit' && printLayout().hintUk) {
+    <p class="print-fit-hint no-print" role="status">{{ printLayout().hintUk }}</p>
+  }
+</section>

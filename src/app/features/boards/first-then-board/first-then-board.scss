@@ -1,0 +1,133 @@
+:host {
+  display: block;
+}
+
+.first-then-board {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.75rem 1.5rem;
+  border-radius: var(--radius-lg, 22px);
+  border: var(--border-width-card, 2px) solid var(--color-border, rgb(28 36 48 / 12%));
+  color: var(--color-text, #1c2430);
+
+  &.is-hc {
+    border: 4px solid #ffea00;
+    color: #ffea00;
+  }
+
+  &.mode-show {
+    padding: 2rem;
+    gap: 1.75rem;
+  }
+
+  &.mode-print {
+    padding: 4.5mm;
+    gap: 4mm;
+    border-radius: 4mm;
+    border: 0.6mm solid var(--color-card-border, #2b3a4a);
+    break-inside: avoid;
+
+    &.is-hc {
+      border: 1.2mm solid #ffea00;
+    }
+  }
+}
+
+.board-header {
+  margin: 0;
+  font-size: var(--text-xl, 1.5rem);
+  font-weight: var(--weight-extrabold, 800);
+  text-align: center;
+}
+
+.steps-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  width: 100%;
+
+  .mode-print & {
+    flex-wrap: nowrap;
+    gap: 2mm;
+  }
+}
+
+.step-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.step-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-card-border, #2b3a4a);
+  flex-shrink: 0;
+
+  svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .is-hc & {
+    color: #ffea00;
+  }
+
+  .mode-print & {
+    width: 6mm;
+    height: 6mm;
+  }
+}
+
+.print-fit-hint {
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--color-surface, rgb(255 255 255 / 85%));
+  border: 1px solid var(--color-border-strong, #cbd5e1);
+  color: var(--color-text-muted, #4c5a6b);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+
+  .is-hc & {
+    background: #000000;
+    border: 2px solid #ffea00;
+    color: #ffea00;
+  }
+}
+
+@media print {
+  .first-then-board {
+    padding: 4.5mm;
+    gap: 4mm;
+    border-radius: 4mm;
+    break-inside: avoid;
+  }
+
+  .steps-row {
+    flex-wrap: nowrap;
+    gap: 2mm;
+  }
+
+  .step-arrow {
+    width: 6mm;
+    height: 6mm;
+  }
+}

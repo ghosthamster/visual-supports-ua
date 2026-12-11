@@ -1,0 +1,182 @@
+<div class="demo-page">
+  <section class="demo-bar no-print" aria-label="Керування демо-переглядом">
+    <div class="demo-bar-top">
+      <div>
+        <h1 class="demo-title">Демо візуальних дошок</h1>
+        <p class="demo-subtitle">
+          Оберіть шаблон, змініть стиль і натисніть «Друк» або Ctrl+P для перевірки верстки на A4.
+        </p>
+      </div>
+
+      <div class="demo-actions">
+        <div class="mode-switch" role="group" aria-label="Режим перегляду">
+          @for (m of modes; track m.id) {
+            <button
+              type="button"
+              class="pill-btn"
+              [class.is-active]="mode() === m.id"
+              [attr.aria-pressed]="mode() === m.id"
+              (click)="selectMode(m.id)"
+            >
+              {{ m.labelUk }}
+            </button>
+          }
+        </div>
+
+        <button type="button" class="print-btn" (click)="triggerPrint()">
+          Друкувати / PDF
+        </button>
+      </div>
+    </div>
+
+    <nav class="board-tabs" aria-label="Типи дошок">
+      @for (tab of tabs; track tab.id) {
+        <button
+          type="button"
+          class="tab-btn"
+          [class.is-active]="activeTab() === tab.id"
+          [attr.aria-pressed]="activeTab() === tab.id"
+          (click)="selectTab(tab.id)"
+        >
+          {{ tab.labelUk }}
+        </button>
+      }
+    </nav>
+  </section>
+
+  @if (mode() === 'print') {
+    @if (activeTab() === 'all') {
+      <div class="print-preview-stack">
+        <app-board-print-pages
+          [boards]="printableBoards()"
+          [symbolImages]="symbolImages"
+          [symbolLabels]="symbolLabels"
+          [attribution]="attribution"
+        />
+      </div>
+    } @else {
+      <div class="workspace">
+        <div class="canvas">
+          <app-board-print-pages
+            [boards]="printableBoards()"
+            [symbolImages]="symbolImages"
+            [symbolLabels]="symbolLabels"
+            [attribution]="attribution"
+          />
+        </div>
+
+        <aside class="controls-rail no-print" aria-label="Панель стилю">
+          <app-board-style-controls
+            [board]="activeBoard()"
+            [availableTokenSymbols]="tokenSymbolOptions"
+            (boardChange)="onBoardChange($event)"
+          />
+        </aside>
+      </div>
+    }
+  } @else {
+    <div class="screen-only no-print">
+      @if (mode() === 'show') {
+        <app-show-board
+          [title]="activeBoard().title"
+          [highContrast]="activeBoard().style.highContrast"
+          [boardColor]="activeBoard().style.boardColor"
+          (exit)="exitShowMode()"
+        >
+          <app-board-view
+            [board]="activeBoard()"
+            [symbolImages]="symbolImages"
+            [symbolLabels]="symbolLabels"
+            mode="show"
+            (toggleDone)="onToggleDone(activeBoard().id, $event)"
+          />
+        </app-show-board>
+      } @else if (activeTab() === 'all') {
+        <div class="all-boards-grid">
+          @for (board of boards(); track board.id) {
+            <div class="all-board-card">
+              <h2 class="all-board-heading">{{ board.title }}</h2>
+              <app-board-view
+                [board]="board"
+                [symbolImages]="symbolImages"
+                [symbolLabels]="symbolLabels"
+                mode="edit"
+                (itemPick)="openPicker(board.id, $event)"
+                (rewardPick)="openPicker(board.id, 'reward')"
+                (toggleDone)="onToggleDone(board.id, $event)"
+              />
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="workspace">
+          <div class="canvas">
+            <app-board-view
+              [board]="activeBoard()"
+              [symbolImages]="symbolImages"
+              [symbolLabels]="symbolLabels"
+              mode="edit"
+              (itemPick)="openPicker(activeBoard().id, $event)"
+              (rewardPick)="openPicker(activeBoard().id, 'reward')"
+              (toggleDone)="onToggleDone(activeBoard().id, $event)"
+            />
+          </div>
+
+          <aside class="controls-rail" aria-label="Панель стилю">
+            <app-board-style-controls
+              [board]="activeBoard()"
+              [availableTokenSymbols]="tokenSymbolOptions"
+              (boardChange)="onBoardChange($event)"
+            />
+          </aside>
+        </div>
+      }
+    </div>
+
+    <!-- Hidden print-only tree so native Ctrl+P from edit/show prints full A4 sheets. -->
+    <div class="print-only" aria-hidden="true">
+      <app-board-print-pages
+        [boards]="printableBoards()"
+        [symbolImages]="symbolImages"
+        [symbolLabels]="symbolLabels"
+        [attribution]="attribution"
+      />
+    </div>
+  }
+
+  <dialog
+    #pickerDialog
+    class="picker-dialog no-print"
+    aria-label="Обрати символ"
+    (cancel)="onPickerCancel($event)"
+  >
+    <div class="picker-modal">
+      <header class="picker-header">
+        <h2 class="picker-title">Оберіть символ</h2>
+        <button
+          #pickerCloseBtn
+          type="button"
+          class="picker-close"
+          aria-label="Закрити вибір символу"
+          (click)="closePicker()"
+        >
+          ✕
+        </button>
+      </header>
+
+      <div class="picker-grid">
+        <button type="button" class="picker-item picker-item--empty" (click)="assignSymbol(null)">
+          <span class="picker-empty-icon">∅</span>
+          <span>Очистити слот</span>
+        </button>
+
+        @for (sym of demoSymbols; track sym.id) {
+          <button type="button" class="picker-item" (click)="assignSymbol(sym.id)">
+            <img [src]="sym.url" [alt]="sym.labelUk" loading="lazy" />
+            <span>{{ sym.labelUk }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  </dialog>
+</div>

@@ -1,0 +1,182 @@
+@use '../board-print';
+
+:host {
+  display: block;
+}
+
+.sheet {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2.5mm;
+  width: 210mm;
+  max-width: 100%;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 10mm;
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #1c2430);
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: var(--shadow-lg, 0 8px 32px rgb(20 35 55 / 12%));
+
+  &.is-hc {
+    background: #000000;
+    color: #ffea00;
+  }
+}
+
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.crop-mark {
+  position: absolute;
+  width: 5mm;
+  height: 5mm;
+  pointer-events: none;
+  border-color: var(--color-text-muted, #64748b);
+  border-style: solid;
+  border-width: 0;
+
+  .is-hc & {
+    border-color: #ffea00;
+  }
+
+  &--tl {
+    top: 4mm;
+    left: 4mm;
+    border-top-width: 0.35mm;
+    border-left-width: 0.35mm;
+  }
+
+  &--tr {
+    top: 4mm;
+    right: 4mm;
+    border-top-width: 0.35mm;
+    border-right-width: 0.35mm;
+  }
+
+  &--bl {
+    bottom: 4mm;
+    left: 4mm;
+    border-bottom-width: 0.35mm;
+    border-left-width: 0.35mm;
+  }
+
+  &--br {
+    bottom: 4mm;
+    right: 4mm;
+    border-bottom-width: 0.35mm;
+    border-right-width: 0.35mm;
+  }
+}
+
+.print-attribution {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5mm 4mm;
+  padding-top: 2mm;
+  border-top: 0.3mm solid var(--color-border-strong, #cbd5e1);
+  font-size: 7.5pt;
+  line-height: 1.25;
+  color: var(--color-text-muted, #4c5a6b);
+
+  .is-hc & {
+    border-top-color: #ffea00;
+    color: #ffea00;
+  }
+}
+
+.velcro-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5mm;
+  white-space: nowrap;
+}
+
+.velcro-legend-dot {
+  display: inline-block;
+  width: 3.5mm;
+  height: 3.5mm;
+  border-radius: 50%;
+  border: 0.35mm dashed currentColor;
+}
+
+.attribution-text {
+  flex: 1 1 220px;
+}
+
+@media print {
+  :host {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .sheet {
+    width: 190mm;
+    max-width: 190mm;
+    height: 275mm;
+    min-height: 275mm;
+    max-height: 275mm;
+    margin: 0;
+    padding: 2mm 2mm 1mm;
+    border-radius: 0;
+    box-shadow: none !important;
+    overflow: hidden;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: page;
+    page-break-after: always;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+
+    &.is-last {
+      break-after: auto;
+      page-break-after: auto;
+    }
+  }
+
+  :host(:last-child) .sheet {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .sheet-body {
+    overflow: hidden;
+  }
+
+  .print-attribution {
+    margin-inline: 4.5mm;
+    padding-bottom: 1.5mm;
+  }
+
+  .crop-mark {
+    &--tl {
+      top: 0;
+      left: 0;
+    }
+
+    &--tr {
+      top: 0;
+      right: 0;
+    }
+
+    &--bl {
+      bottom: 0;
+      left: 0;
+    }
+
+    &--br {
+      bottom: 0;
+      right: 0;
+    }
+  }
+}

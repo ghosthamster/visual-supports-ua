@@ -1,0 +1,99 @@
+import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { SymbolCard } from './symbol-card';
+
+describe('SymbolCard', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SymbolCard],
+    }).compileComponents();
+  });
+
+  it('renders empty slot with "+" and emits pick on click', () => {
+    const fixture = TestBed.createComponent(SymbolCard);
+    const onPick = vi.fn();
+    fixture.componentInstance.pick.subscribe(onPick);
+    fixture.detectChanges();
+
+    const btn = fixture.nativeElement.querySelector('button.symbol-card') as HTMLButtonElement;
+    expect(btn).toBeTruthy();
+    expect(btn.classList.contains('is-empty')).toBe(true);
+    expect(btn.textContent).toContain('+');
+
+    btn.click();
+    expect(onPick).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders picture, formatted label above/below/none, heading strip, and done state', () => {
+    const fixture = TestBed.createComponent(SymbolCard);
+    fixture.componentRef.setInput('imageUrl', 'https://static.arasaac.org/pictograms/2248/2248_500.png');
+    fixture.componentRef.setInput('label', 'Вода');
+    fixture.componentRef.setInput('letterCase', 'upper');
+    fixture.componentRef.setInput('labelPosition', 'below');
+    fixture.componentRef.setInput('heading', 'Спочатку');
+    fixture.componentRef.setInput('stepColor', '#d64545');
+    fixture.componentRef.setInput('size', 'L');
+    fixture.componentRef.setInput('done', true);
+    fixture.componentRef.setInput('highContrast', true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains('size-l')).toBe(true);
+    expect(host.classList.contains('high-contrast')).toBe(true);
+    expect(host.querySelector('.card-heading')?.textContent?.trim()).toBe('СПОЧАТКУ');
+    expect(host.querySelector('.card-label--below')?.textContent?.trim()).toBe('ВОДА');
+    expect(host.querySelector('.done-overlay')).toBeTruthy();
+
+    fixture.componentRef.setInput('labelPosition', 'above');
+    fixture.componentRef.setInput('letterCase', 'lower');
+    fixture.detectChanges();
+    expect(host.querySelector('.card-label--above')?.textContent?.trim()).toBe('вода');
+    expect(host.querySelector('.card-label--below')).toBeNull();
+
+    fixture.componentRef.setInput('labelPosition', 'none');
+    fixture.detectChanges();
+    expect(host.querySelector('.card-label')).toBeNull();
+  });
+
+  it('emits activate in show mode and renders static div in print mode', () => {
+    const fixture = TestBed.createComponent(SymbolCard);
+    const onActivate = vi.fn();
+    fixture.componentInstance.activate.subscribe(onActivate);
+    fixture.componentRef.setInput('imageUrl', 'https://static.arasaac.org/pictograms/2248/2248_500.png');
+    fixture.componentRef.setInput('label', 'Вода');
+    fixture.componentRef.setInput('mode', 'show');
+    fixture.detectChanges();
+
+    const btn = fixture.nativeElement.querySelector('button.symbol-card') as HTMLButtonElement;
+    btn.click();
+    expect(onActivate).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput('mode', 'print');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button.symbol-card')).toBeNull();
+    expect(fixture.nativeElement.querySelector('div.symbol-card--static')).toBeTruthy();
+  });
+
+  it('makes empty cards non-activatable in show mode and wraps pictograms in .pictogram-tile', () => {
+    const fixture = TestBed.createComponent(SymbolCard);
+    const onActivate = vi.fn();
+    fixture.componentInstance.activate.subscribe(onActivate);
+    fixture.componentRef.setInput('mode', 'show');
+    fixture.componentRef.setInput('empty', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('button.symbol-card')).toBeNull();
+    const staticEmpty = fixture.nativeElement.querySelector(
+      'div.symbol-card--static.is-empty',
+    ) as HTMLElement;
+    expect(staticEmpty).toBeTruthy();
+    staticEmpty.click();
+    expect(onActivate).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('empty', false);
+    fixture.componentRef.setInput('imageUrl', 'https://example.test/water.png');
+    fixture.componentRef.setInput('highContrast', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.pictogram-tile img.card-image')).toBeTruthy();
+  });
+});

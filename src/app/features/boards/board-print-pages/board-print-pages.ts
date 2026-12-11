@@ -1,0 +1,102 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ARASAAC_ATTRIBUTION, Board } from '../../../core/models';
+import { SymbolImageMap, SymbolLabelMap } from '../board-ui.types';
+import { ChoiceBoard } from '../choice-board/choice-board';
+import { FirstThenBoard } from '../first-then-board/first-then-board';
+import { buildBoardsPrintPages } from '../print-layout';
+import { PrintSheet } from '../print-sheet/print-sheet';
+import { ScheduleBoard } from '../schedule-board/schedule-board';
+import { TokenBoard } from '../token-board/token-board';
+
+/**
+ * Renders one or more boards as an explicit stack of A4 PrintSheet pages.
+ * Each board starts on a new sheet, and multi-page boards (schedules, token boards)
+ * emit one PrintSheet per physical page with its own crop marks and attribution footer.
+ */
+@Component({
+  selector: 'app-board-print-pages',
+  imports: [PrintSheet, FirstThenBoard, ScheduleBoard, TokenBoard, ChoiceBoard],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    @media print {
+      :host {
+        display: block;
+        gap: 0;
+      }
+    }
+  `,
+  template: `
+    @for (page of pages(); track page.key; let last = $last) {
+      <app-print-sheet
+        [attribution]="attribution()"
+        [showCutMarks]="showCutMarks()"
+        [showVelcroDots]="showVelcroDots()"
+        [highContrast]="page.board.style.highContrast"
+        [isLast]="last"
+      >
+        @switch (page.kind) {
+          @case ('firstThen') {
+            <app-first-then-board
+              [board]="page.board"
+              [symbolImages]="symbolImages()"
+              [symbolLabels]="symbolLabels()"
+              mode="print"
+            />
+          }
+          @case ('choice') {
+            <app-choice-board
+              [board]="page.board"
+              [symbolImages]="symbolImages()"
+              [symbolLabels]="symbolLabels()"
+              mode="print"
+            />
+          }
+          @case ('schedule') {
+            <app-schedule-board
+              [board]="page.board"
+              [symbolImages]="symbolImages()"
+              [symbolLabels]="symbolLabels()"
+              mode="print"
+              [printSlice]="page.slice"
+              [printColumns]="page.columns"
+            />
+          }
+          @case ('token-board') {
+            <app-token-board
+              [board]="page.board"
+              [symbolImages]="symbolImages()"
+              [symbolLabels]="symbolLabels()"
+              mode="print"
+              printSection="board"
+            />
+          }
+          @case ('token-cutouts') {
+            <app-token-board
+              [board]="page.board"
+              [symbolImages]="symbolImages()"
+              [symbolLabels]="symbolLabels()"
+              mode="print"
+              printSection="cutouts"
+            />
+          }
+        }
+      </app-print-sheet>
+    }
+  `,
+})
+export class BoardPrintPages {
+  readonly boards = input.required<readonly Board[]>();
+  readonly symbolImages = input<SymbolImageMap>({});
+  readonly symbolLabels = input<SymbolLabelMap>({});
+  readonly attribution = input<string>(ARASAAC_ATTRIBUTION);
+  readonly showCutMarks = input<boolean>(true);
+  readonly showVelcroDots = input<boolean>(true);
+
+  protected readonly pages = computed(() => buildBoardsPrintPages(this.boards()));
+}
