@@ -1,0 +1,175 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ARASAAC_ATTRIBUTION } from '../../core/models';
+import { CARD_SETS_PRESETS, CARD_SETS_PRINT_SETTINGS_KEY } from './card-sets.data';
+import { CARD_SETS_ROUTES } from './card-sets.routes';
+
+describe('Card sets feature', () => {
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: 'sets', children: CARD_SETS_ROUTES }])],
+    }).compileComponents();
+    harness = await RouterTestingHarness.create();
+  });
+
+  it('renders all preset sets on /sets with 4 lazy crossorigin preview images each', async () => {
+    await harness.navigateByUrl('/sets');
+    const el = harness.routeNativeElement as HTMLElement;
+
+    const tiles = Array.from(el.querySelectorAll<HTMLAnchorElement>('.set-tile'));
+    expect(tiles).toHaveLength(CARD_SETS_PRESETS.length);
+
+    for (const tile of tiles) {
+      const imgs = Array.from(tile.querySelectorAll<HTMLImageElement>('img'));
+      expect(imgs).toHaveLength(4);
+      for (const img of imgs) {
+        expect(img.getAttribute('crossorigin')).toBe('anonymous');
+        expect(img.getAttribute('loading')).toBe('lazy');
+      }
+    }
+  });
+
+  it('toggles cards on and off and updates selected count and print cards', async () => {
+    await harness.navigateByUrl('/sets/requests');
+    const el = harness.routeNativeElement as HTMLElement;
+
+    const cardButtons = Array.from(el.querySelectorAll<HTMLButtonElement>('.card-tile'));
+    expect(cardButtons).toHaveLength(12);
+    expect(el.querySelectorAll('.print-only .print-card')).toHaveLength(12);
+    expect(el.querySelector('.summary-badge')?.textContent).toContain('Обрано 12 із 12');
+
+    // Toggle first card off
+    cardButtons[0]?.click();
+    harness.detectChanges();
+
+    expect(cardButtons[0]?.getAttribute('aria-pressed')).toBe('false');
+    expect(el.querySelector('.summary-badge')?.textContent).toContain('Обрано 11 із 12');
+    expect(el.querySelectorAll('.print-only .print-card')).toHaveLength(11);
+
+    // Toggle first card back on
+    cardButtons[0]?.click();
+    harness.detectChanges();
+
+    expect(cardButtons[0]?.getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelectorAll('.print-only .print-card')).toHaveLength(12);
+  });
+
+  it('searches VOCABULARY_UK by label and alias and adds a word to the set', async () => {
+    await harness.navigateByUrl('/sets/requests');
+    const el = harness.routeNativeElement as HTMLElement;
+
+    const input = el.querySelector<HTMLInputElement>('.search-input');
+    expect(input).not.toBeNull();
+
+    // Search by alias ("сирена" -> "повітряна тривога")
+    input!.value = 'сирена';
+    input!.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+
+    const results = Array.from(el.querySelectorAll<HTMLButtonElement>('.search-result-btn'));
+    expect(results.length).toBeGreaterThan(0);
+    const alarmResult = results.find((btn) => btn.textContent?.includes('повітряна тривога'));
+    expect(alarmResult).toBeDefined();
+
+    // Add it — 12 -> 13 cards, which paginates M (3x4) into 2 A4 sheets
+    alarmResult!.click();
+    harness.detectChanges();
+
+    expect(el.querySelectorAll('.card-tile')).toHaveLength(13);
+    expect(el.querySelectorAll('.print-only app-print-sheet')).toHaveLength(2);
+    expect(el.querySelector('.summary-badge')?.textContent).toContain('Обрано 13 із 13');
+    expect(el.querySelector('.summary-badge')?.textContent).toContain('2 арк. A4');
+  });
+
+  it('renders attribution footer and crop marks on every paginated A4 PrintSheet', async () => {
+    await harness.navigateByUrl('/sets/requests');
+    const el = harness.routeNativeElement as HTMLElement;
+
+    // Default M (3x4 = 12) -> 1 sheet
+    expect(el.querySelectorAll('.print-only app-print-sheet')).toHaveLength(1);
+
+    // Switch card size to L (2x3 = 6) -> 12 cards become 2 sheets
+    const sizeLButton = Array.from(el.querySelectorAll<HTMLButtonElement>('.seg-btn')).find((btn) =>
+      btn.textContent?.includes('L (2×3)'),
+    );
+    expect(sizeLButton).toBeDefined();
+    sizeLButton!.click();
+    harness.detectChanges();
+
+    const sheets = Array.from(el.querySelectorAll('.print-only app-print-sheet'));
+    expect(sheets).toHaveLength(2);
+
+    for (const sheet of sheets) {
+      const footer = sheet.querySelector('.print-attribution');
+      expect(footer?.textContent).toContain(ARASAAC_ATTRIBUTION);
+      expect(sheet.querySelectorAll('.crop-mark')).toHaveLength(4);
+      expect(sheet.querySelectorAll('.print-card')).toHaveLength(6);
+    }
+  });
+
+  it('supports keyring hole-punch circles and Fitzgerald coloured borders', async () => {
+    await harness.navigateByUrl('/sets/requests');
+    const el = harness.routeNativeElement as HTMLElement;
+
+    expect(el.querySelectorAll('.print-only .keyring-hole')).toHaveLength(0);
+    expect(el.querySelector('.fitzgerald-legend')).toBeNull();
+
+    const switches = Array.from(el.querySelectorAll<HTMLButtonElement>('button[role="switch"]'));
+    const borderSwitch = switches[0];
+    const keyringSwitch = switches[1];
+
+    borderSwitch?.click();
+    keyringSwitch?.click();
+    harness.detectChanges();
+
+    expect(el.querySelector('.fitzgerald-legend')).not.toBeNull();
+    expect(el.querySelectorAll('.legend-chip')).toHaveLength(5);
+    expect(el.querySelectorAll('.print-only .print-card.has-colored-border')).toHaveLength(12);
+    expect(el.querySelectorAll('.print-only .keyring-hole')).toHaveLength(12);
+    expect(el.querySelectorAll('.screen-keyring-hole')).toHaveLength(12);
+
+    // Each printed sheet carries a colour legend of the groups used on it.
+    const legend = el.querySelector('.print-only .print-legend');
+    expect(legend).not.toBeNull();
+    expect(legend?.textContent).toContain('Прохання');
+  });
+
+  it('remembers print settings between visits but not the card selection', async () => {
+    await harness.navigateByUrl('/sets/requests');
+    const el = harness.routeNativeElement as HTMLElement;
+
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.seg-btn'))
+      .find((btn) => btn.textContent?.includes('L (2×3)'))!
+      .click();
+    el.querySelectorAll<HTMLButtonElement>('button[role="switch"]')[0]?.click();
+    el.querySelector<HTMLButtonElement>('.card-tile')!.click();
+    harness.detectChanges();
+
+    const stored = JSON.parse(localStorage.getItem(CARD_SETS_PRINT_SETTINGS_KEY) ?? '{}');
+    expect(stored.size).toBe('L');
+    expect(stored.coloredBorder).toBe(true);
+
+    // A fresh visit restores the settings, while every card is selected again.
+    await harness.navigateByUrl('/sets');
+    await harness.navigateByUrl('/sets/requests');
+    const fresh = harness.routeNativeElement as HTMLElement;
+    const active = fresh.querySelector('.seg-btn.is-active .seg-main');
+    expect(active?.textContent).toContain('L (2×3)');
+    expect(fresh.querySelector('.fitzgerald-legend')).not.toBeNull();
+    expect(fresh.querySelectorAll('.card-tile[aria-pressed="true"]')).toHaveLength(12);
+  });
+
+  it('shows a not-found state for an unknown set id', async () => {
+    await harness.navigateByUrl('/sets/nonexistent-set');
+    const el = harness.routeNativeElement as HTMLElement;
+    expect(el.querySelector('.not-found')?.textContent).toContain('Набір не знайдено');
+
+    const router = TestBed.inject(Router);
+    expect(router.url).toBe('/sets/nonexistent-set');
+  });
+});

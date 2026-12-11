@@ -42,8 +42,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
       'іти до школи',
       'прийти до школи',
     ],
-    en: ['go to school', 'move', 'go'],
-    arasaacId: 36473,
+    en: ['school route', 'go to school', 'walk to school'],
+    arasaacId: 38917,
     category: 'routine',
   },
   {
@@ -77,8 +77,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'перерва',
     aliases: ['велика перерва', 'перерви', 'перерву'],
-    en: ['break', 'recess', 'playtime'],
-    arasaacId: 27339,
+    en: ['rest', 'pause', 'break', 'recess'],
+    arasaacId: 36109,
     category: 'routine',
   },
   {
@@ -119,8 +119,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'додому',
     aliases: ['піти додому', 'іти додому', 'їхати додому', 'повертатися додому', 'йти додому'],
-    en: ['return from school'],
-    arasaacId: 39738,
+    en: ['return', 'come back', 'go home'],
+    arasaacId: 29714,
     category: 'routine',
   },
   {
@@ -170,8 +170,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
       'я закінчив',
       'я закінчила',
     ],
-    en: ['finished', 'finish', 'i have finished'],
-    arasaacId: 28429,
+    en: ['finish', 'end', 'finished'],
+    arasaacId: 32814,
     category: 'routine',
   },
   {
@@ -1719,6 +1719,13 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['повільніше', 'не поспішай', 'не поспішати'],
     en: ['slow', 'slowly'],
     arasaacId: 4676,
+    category: 'actions',
+  },
+  {
+    uk: 'сховатися',
+    aliases: ['ховатися', 'сховайся', 'сховайтеся', 'у безпечне місце', 'прикритися'],
+    en: ['hide under the table', 'shelter under the table', 'hide'],
+    arasaacId: 38310,
     category: 'actions',
   },
   // Rewards

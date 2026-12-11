@@ -24,6 +24,13 @@
         <span class="nav-label--full">Мої дошки</span>
         <span class="nav-label--short">Дошки</span>
       </a>
+      <a routerLink="/sets" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <svg class="nav-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <rect x="3" y="5" width="14" height="14" rx="2" />
+          <path d="M17 8h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-2" />
+        </svg>
+        <span class="nav-label">Набори</span>
+      </a>
       <a routerLink="/symbols" routerLinkActive="active" ariaCurrentWhenActive="page">
         <svg class="nav-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
           <rect x="3" y="3" width="7" height="7" rx="1.5" />
@@ -33,7 +40,7 @@
         </svg>
         <span class="nav-label">Символи</span>
       </a>
-      <a routerLink="/themes" routerLinkActive="active" ariaCurrentWhenActive="page">
+      <a routerLink="/themes" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link--themes">
         <svg class="nav-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
           <circle cx="12" cy="12" r="9" />
           <circle cx="9" cy="10" r="1.2" fill="currentColor" />
@@ -160,6 +167,15 @@
             </span>
           </button>
         }
+        <hr class="theme-popover-divider" />
+        <a
+          routerLink="/themes"
+          role="menuitem"
+          class="theme-showcase-link"
+          (click)="closeThemeMenu(false)"
+        >
+          Огляд тем
+        </a>
       </div>
     </div>
   </div>

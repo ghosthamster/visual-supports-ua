@@ -1,0 +1,82 @@
+@for (page of pages(); track page.pageIndex; let last = $last) {
+  <app-print-sheet
+    [attribution]="attribution()"
+    [showCutMarks]="true"
+    [showVelcroDots]="false"
+    [highContrast]="false"
+    [isLast]="last"
+  >
+    <div
+      class="print-sheet-content"
+      lang="uk"
+      [class.size-s]="size() === 'S'"
+      [class.size-m]="size() === 'M'"
+      [class.size-l]="size() === 'L'"
+      [style.font-family]="fontStack()"
+    >
+      @if (setTitle().trim()) {
+        <header class="print-sheet-header">
+          <span class="print-sheet-title">{{ setTitle() }}</span>
+          @if (coloredBorder() && page.legend.length) {
+            <span class="print-legend" aria-label="Кольори рамок">
+              @for (spec of page.legend; track spec.group) {
+                <span class="print-legend-item">
+                  <span class="print-legend-swatch" [style.background-color]="spec.color"></span>
+                  {{ spec.shortLabelUk }}
+                </span>
+              }
+            </span>
+          }
+          <span class="print-sheet-meta">
+            {{ size() }} ({{ page.cols }}×{{ page.rows }})
+            @if (page.pageCount > 1) {
+              · Аркуш {{ page.pageIndex + 1 }} із {{ page.pageCount }}
+            }
+          </span>
+        </header>
+      }
+
+      <div
+        class="print-card-grid"
+        [style.--grid-cols]="page.cols"
+        [style.--grid-rows]="page.rows"
+      >
+        @for (card of page.cards; track card.id) {
+          <div class="print-card-cell">
+            <div
+              class="print-card"
+              [class.has-colored-border]="coloredBorder()"
+              [class.is-keyring]="keyring()"
+              [style.--fitzgerald-color]="borderColorFor(card)"
+            >
+              @if (keyring()) {
+                <span class="keyring-hole" aria-hidden="true"></span>
+              }
+
+              @if (labelPosition() === 'above') {
+                <span class="print-card-label print-card-label--above">
+                  {{ formatLabel(card.label) }}
+                </span>
+              }
+
+              <div class="print-card-media">
+                <img
+                  crossorigin="anonymous"
+                  class="print-card-img"
+                  [src]="card.imageUrl"
+                  [alt]="card.label"
+                />
+              </div>
+
+              @if (labelPosition() === 'below') {
+                <span class="print-card-label print-card-label--below">
+                  {{ formatLabel(card.label) }}
+                </span>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </app-print-sheet>
+}
