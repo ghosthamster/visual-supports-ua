@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { Board } from '../../../core/models';
+import { relativeLuminance } from '../color-contrast';
 import { FirstThenBoard } from './first-then-board';
 
 function makeFirstThenBoard(count: 2 | 3): Board {
@@ -98,6 +99,23 @@ describe('FirstThenBoard', () => {
     cards.forEach((card: Element) => {
       expect(card.classList.contains('size-m')).toBe(true);
     });
+  });
+
+  it('lightens a dark custom board colour in print mode but keeps it on screen', () => {
+    const board = makeFirstThenBoard(2);
+    board.style.boardColor = '#222a38';
+    const fixture = TestBed.createComponent(FirstThenBoard);
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput('mode', 'show');
+    fixture.detectChanges();
+    const boardEl = fixture.nativeElement.querySelector('.first-then-board') as HTMLElement;
+    expect(boardEl.style.getPropertyValue('--board-raw-color')).toBe('#222a38');
+
+    fixture.componentRef.setInput('mode', 'print');
+    fixture.detectChanges();
+    const printed = boardEl.style.getPropertyValue('--board-raw-color');
+    expect(printed).not.toBe('#222a38');
+    expect(relativeLuminance(printed)).toBeGreaterThan(0.7);
   });
 
   it('highlights "Потім", celebrates on false->true transition, focuses reset button, and emits single resetAll', () => {

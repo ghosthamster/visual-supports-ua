@@ -25,7 +25,8 @@
 }
 
 @mixin board-canvas-surface($fallback-color) {
-  background: var(--board-raw-color, #{$fallback-color});
+  /* Old browsers without color-mix: use the themed surface so text stays readable in night/calm/contrast. */
+  background: var(--color-surface, #ffffff);
 
   @supports (color: color-mix(in srgb, red, blue)) {
     background: color-mix(

@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { Board } from '../../../core/models';
+import { printSafeBoardColor } from '../color-contrast';
 import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
 import { reducedMotionSignal } from '../board-motion';
 import {
@@ -63,6 +64,11 @@ export class TokenBoard implements OnDestroy {
   protected readonly poppingIndices = signal<ReadonlySet<number>>(new Set());
 
   protected readonly style = computed(() => this.board().style);
+  /** Board canvas colour; dark custom colours are lightened in print so black text stays readable on white paper. */
+  protected readonly canvasColor = computed(() => {
+    const color = this.style().boardColor || '#fdf6e7';
+    return this.mode() === 'print' ? printSafeBoardColor(color, '#fdf6e7') : color;
+  });
   protected readonly fontStack = computed(() => resolveBoardFontStack(this.style().fontFamily));
 
   protected readonly showBoardSection = computed(

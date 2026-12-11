@@ -163,3 +163,34 @@ export function pickReadableTextColor(
 
   return darkContrast >= lightContrast ? darkText : lightText;
 }
+
+/** Boards with canvas luminance below this are too dark for black text on white paper. */
+const PRINT_MIN_CANVAS_LUMINANCE = 0.4;
+/** Share of the original colour kept when a dark colour is lightened for print (rest is white). */
+const PRINT_DARK_TINT_SHARE = 0.12;
+
+function toHexChannel(value: number): string {
+  return Math.round(Math.min(255, Math.max(0, value)))
+    .toString(16)
+    .padStart(2, '0');
+}
+
+/**
+ * Returns a board canvas colour that is safe to print on white paper. Light colours pass through;
+ * dark or unreadable-on-paper colours are lightened to a faint tint so black text and pictograms stay readable.
+ * Falls back to `fallback` when `color` is empty or unparseable.
+ */
+export function printSafeBoardColor(color: string | undefined | null, fallback: string): string {
+  const rgb = parseCssColor(color);
+  const luminance = relativeLuminance(color);
+  if (!rgb || luminance === null || !color) {
+    return fallback;
+  }
+  if (luminance >= PRINT_MIN_CANVAS_LUMINANCE) {
+    return color;
+  }
+  const alpha = rgb.a ?? 1;
+  const keep = PRINT_DARK_TINT_SHARE * alpha;
+  const mix = (channel: number) => channel * keep + 255 * (1 - keep);
+  return `#${toHexChannel(mix(rgb.r))}${toHexChannel(mix(rgb.g))}${toHexChannel(mix(rgb.b))}`;
+}

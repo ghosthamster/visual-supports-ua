@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Board, BoardItem } from '../../../core/models';
+import { printSafeBoardColor } from '../color-contrast';
 import {
   BoardMode,
   resolveBoardFontStack,
@@ -45,6 +46,11 @@ export class ChoiceBoard {
   readonly choiceSelect = output<number | null>();
 
   protected readonly style = computed(() => this.board().style);
+  /** Board canvas colour; dark custom colours are lightened in print so black text stays readable on white paper. */
+  protected readonly canvasColor = computed(() => {
+    const color = this.style().boardColor || '#f5effb';
+    return this.mode() === 'print' ? printSafeBoardColor(color, '#f5effb') : color;
+  });
   protected readonly fontStack = computed(() => resolveBoardFontStack(this.style().fontFamily));
   protected readonly printLayout = computed(() => computeBoardPrintLayout(this.board()));
   protected readonly cardSize = computed(() =>

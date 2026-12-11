@@ -14,6 +14,7 @@
       @if (showReset()) {
         <div class="guarded-wrap">
           <button
+            #resetBtn
             type="button"
             class="corner-btn corner-btn--reset"
             [class.is-holding]="holdingAction() === 'reset'"
@@ -23,7 +24,7 @@
             (pointerdown)="onActionPointerDown('reset', $event)"
             (pointerup)="onActionPointerUp()"
             (pointerleave)="onActionPointerCancel()"
-            (pointercancel)="onActionPointerCancel()"
+            (pointercancel)="onActionPointerCancelled()"
             (click)="onActionClick('reset')"
           >
             <span
@@ -133,7 +134,7 @@
           (pointerdown)="onActionPointerDown('exit', $event)"
           (pointerup)="onActionPointerUp()"
           (pointerleave)="onActionPointerCancel()"
-          (pointercancel)="onActionPointerCancel()"
+          (pointercancel)="onActionPointerCancelled()"
           (click)="onActionClick('exit')"
         >
           <span

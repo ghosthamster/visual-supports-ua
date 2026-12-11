@@ -3,7 +3,7 @@
   [class.mode-print]="mode() === 'print'"
   [class.mode-show]="mode() === 'show'"
   [class.has-selection]="!!selectedOption()"
-  [style.--board-raw-color]="style().boardColor || '#f5effb'"
+  [style.--board-raw-color]="canvasColor()"
   [style.font-family]="fontStack()"
   [attr.aria-label]="board().title || 'Дошка вибору'"
 >

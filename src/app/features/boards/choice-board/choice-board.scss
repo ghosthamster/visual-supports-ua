@@ -122,8 +122,8 @@
     align-content: center;
     justify-content: center;
     gap: clamp(0.85rem, 2.4vmin, 2.75rem);
-    --show-card-font: clamp(1.5rem, 4.4vh, 10rem);
-    --show-heading-font: clamp(1.35rem, 4vh, 8.5rem);
+    --show-card-font: clamp(1rem, min(4.4vh, calc(var(--show-card-size) * 0.115)), 10rem);
+    --show-heading-font: clamp(0.95rem, min(4vh, calc(var(--show-card-size) * 0.1)), 8.5rem);
 
     &.count-2 {
       --show-card-size: clamp(220px, min(42cqi, 64cqb), 1600px);

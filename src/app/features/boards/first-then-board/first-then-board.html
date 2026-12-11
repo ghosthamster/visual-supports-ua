@@ -2,7 +2,7 @@
   class="first-then-board"
   [class.mode-print]="mode() === 'print'"
   [class.mode-show]="mode() === 'show'"
-  [style.--board-raw-color]="style().boardColor || '#eef5fc'"
+  [style.--board-raw-color]="canvasColor()"
   [style.font-family]="fontStack()"
   [attr.aria-label]="board().title || 'Дошка Спочатку — Потім'"
 >

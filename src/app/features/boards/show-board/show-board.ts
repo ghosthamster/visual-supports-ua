@@ -19,6 +19,10 @@ export const SHOW_EXIT_HOLD_MS = 1000;
 export const SHOW_EXIT_DOUBLE_TAP_MS = 450;
 const EXIT_HINT_HIDE_MS = 2600;
 const HOLD_PROGRESS_STEPS = 3;
+/** How long after pointerup a hold-completion marker may swallow the trailing click. */
+const HOLD_CLICK_GRACE_MS = 400;
+/** Safety expiry while the finger is still down after a completed hold (button may unmount, so no pointerup). */
+const HOLD_COMPLETE_SAFETY_MS = 3000;
 
 type GuardedAction = 'exit' | 'reset';
 
@@ -53,6 +57,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   private readonly stageRef = viewChild<ElementRef<HTMLElement>>('stage');
   private readonly exitBtnRef = viewChild<ElementRef<HTMLButtonElement>>('exitBtn');
+  private readonly resetBtnRef = viewChild<ElementRef<HTMLButtonElement>>('resetBtn');
 
   private openerElement: HTMLElement | null = null;
   private focusRestored = false;
@@ -61,6 +66,8 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   private hintTimer: ReturnType<typeof setTimeout> | null = null;
   private lastTapByAction: Record<GuardedAction, number> = { exit: 0, reset: 0 };
   private completedViaHold: GuardedAction | null = null;
+  private completedViaHoldTimer: ReturnType<typeof setTimeout> | null = null;
+  private pointerIsDown = false;
 
   protected readonly isFullscreen = signal(false);
   protected readonly fullscreenSupported = signal(
@@ -116,7 +123,8 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
     if (event.pointerType === 'mouse' && event.button !== 0) {
       return;
     }
-    this.completedViaHold = null;
+    this.clearCompletedViaHold();
+    this.pointerIsDown = true;
     this.clearHoldTimers();
     this.holdingAction.set(action);
     this.holdStep.set(1);
@@ -131,26 +139,44 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
       this.clearHoldTimers();
       this.holdingAction.set(null);
       this.holdStep.set(0);
-      this.completedViaHold = action;
+      this.armCompletedViaHold(action, HOLD_COMPLETE_SAFETY_MS);
       this.executeAction(action);
     }, SHOW_EXIT_HOLD_MS);
   }
 
   protected onActionPointerUp(): void {
+    this.pointerIsDown = false;
     this.clearHoldTimers();
     this.holdingAction.set(null);
     this.holdStep.set(0);
+    if (this.completedViaHold !== null) {
+      // The trailing click (if any) fires right after pointerup; if none comes (e.g. the button
+      // unmounted), expire the marker so it cannot swallow the next genuine tap.
+      this.armCompletedViaHold(this.completedViaHold, HOLD_CLICK_GRACE_MS);
+    }
   }
 
   protected onActionPointerCancel(): void {
     this.clearHoldTimers();
     this.holdingAction.set(null);
     this.holdStep.set(0);
+    // Touch pointers fire pointerleave right after pointerup but before click, so only treat a
+    // leave as "no click will follow" while the pointer is still pressed.
+    if (this.pointerIsDown) {
+      this.pointerIsDown = false;
+      this.clearCompletedViaHold();
+    }
+  }
+
+  protected onActionPointerCancelled(): void {
+    this.pointerIsDown = false;
+    this.clearCompletedViaHold();
+    this.onActionPointerCancel();
   }
 
   protected onActionClick(action: GuardedAction): void {
     if (this.completedViaHold === action) {
-      this.completedViaHold = null;
+      this.clearCompletedViaHold();
       return;
     }
 
@@ -218,6 +244,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.clearCompletedViaHold();
     this.clearHoldTimers();
     this.clearHintTimer();
     if (this.isOwnFullscreen() && typeof this.document.exitFullscreen === 'function') {
@@ -233,7 +260,27 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
     }
     this.clearHintTimer();
     this.hintAction.set(null);
+    // The reset button unmounts once nothing is left to reset: keep keyboard focus inside the dialog.
+    const resetBtn = this.resetBtnRef()?.nativeElement;
+    const resetHadFocus = resetBtn !== undefined && this.document.activeElement === resetBtn;
     this.resetBoard.emit();
+    if (resetHadFocus) {
+      this.exitBtnRef()?.nativeElement.focus();
+    }
+  }
+
+  private armCompletedViaHold(action: GuardedAction, ttlMs: number): void {
+    this.clearCompletedViaHold();
+    this.completedViaHold = action;
+    this.completedViaHoldTimer = setTimeout(() => this.clearCompletedViaHold(), ttlMs);
+  }
+
+  private clearCompletedViaHold(): void {
+    this.completedViaHold = null;
+    if (this.completedViaHoldTimer !== null) {
+      clearTimeout(this.completedViaHoldTimer);
+      this.completedViaHoldTimer = null;
+    }
   }
 
   private showActionHint(action: GuardedAction): void {

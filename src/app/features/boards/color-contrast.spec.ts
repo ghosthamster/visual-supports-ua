@@ -4,6 +4,7 @@ import {
   contrastRatio,
   parseCssColor,
   pickReadableTextColor,
+  printSafeBoardColor,
   relativeLuminance,
 } from './color-contrast';
 
@@ -58,5 +59,21 @@ describe('color-contrast helpers', () => {
       expect(ratio).not.toBeNull();
       expect(ratio!).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('printSafeBoardColor', () => {
+  it('keeps light colours and lightens dark ones so black text stays readable on white paper', () => {
+    expect(printSafeBoardColor('#f5effb', '#ffffff')).toBe('#f5effb');
+    const dark = printSafeBoardColor('#222a38', '#ffffff');
+    expect(dark).not.toBe('#222a38');
+    expect(contrastRatio('#1c2430', dark)).toBeGreaterThanOrEqual(7);
+    expect(relativeLuminance(dark)).toBeGreaterThan(0.7);
+    expect(contrastRatio('#000000', printSafeBoardColor('#000000', '#ffffff'))).toBeGreaterThanOrEqual(12);
+  });
+
+  it('falls back when the colour is empty or unparseable', () => {
+    expect(printSafeBoardColor('', '#eef5fc')).toBe('#eef5fc');
+    expect(printSafeBoardColor('rebeccapurple', '#eef5fc')).toBe('#eef5fc');
   });
 });

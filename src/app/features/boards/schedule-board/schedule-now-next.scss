@@ -38,46 +38,64 @@
   color: var(--color-text-muted, #4e5964);
 }
 
+/* The stage is its own size container: card sizes derive from the space actually left after the
+ * header and progress strip (not from the whole show stage), so slots can never overlap. If the
+ * minimum sizes still do not fit (very small phones), the stage scrolls instead of overlapping. */
 .now-next-stage {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: flex-start;
   gap: clamp(0.75rem, 2.5vw, 3rem);
   width: 100%;
+  container-type: size;
+  container-name: now-next-stage;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem 0.25rem; /* room for the highlighted card's ring/shadow inside the scroll area */
+
+  /* Auto margins on the ends = "safe" centring: centred when it fits, scrollable from the start when not. */
+  > :first-child { margin-inline-start: auto; }
+  > :last-child { margin-inline-end: auto; }
 }
 
 .now-next-slot {
+  --nn-pill-font: clamp(1.05rem, 3.4vh, 4rem);
+  /* Pill height (font × line-height + padding) plus the gap below it. */
+  --nn-pill-space: calc(var(--nn-pill-font) * 1.65 + clamp(0.3rem, 1.2vh, 1.25rem));
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(0.45rem, 1.2vh, 1.25rem);
+  gap: clamp(0.3rem, 1.2vh, 1.25rem);
   min-height: 0;
 
   &--now {
-    --show-card-size: clamp(230px, min(44cqi, 64cqb), 1200px);
-    --show-card-height: min(68cqb, 1100px);
-    --show-card-font: clamp(1.75rem, 4.8vh, 11rem);
-    --show-heading-font: clamp(1.5rem, 4.2vh, 9rem);
+    --show-card-height: max(9rem, calc(100cqb - var(--nn-pill-space) - 1rem));
+    --show-card-size: clamp(9rem, min(46cqi, calc(var(--show-card-height) * 0.82)), 1200px);
+    --show-card-font: clamp(1rem, min(4.8vh, calc(var(--show-card-size) * 0.12)), 11rem);
+    --show-heading-font: clamp(0.95rem, min(4.2vh, calc(var(--show-card-size) * 0.1)), 9rem);
   }
 
   &--next {
     opacity: 0.9;
-    --show-card-size: clamp(180px, min(33cqi, 52cqb), 920px);
-    --show-card-height: min(56cqb, 880px);
-    --show-card-font: clamp(1.5rem, 4.2vh, 9.5rem);
-    --show-heading-font: clamp(1.35rem, 4vh, 8.5rem);
+    --show-card-height: max(7.5rem, calc((100cqb - var(--nn-pill-space) - 1rem) * 0.82));
+    --show-card-size: clamp(7.5rem, min(34cqi, calc(var(--show-card-height) * 0.82)), 920px);
+    --show-card-font: clamp(0.95rem, min(4.2vh, calc(var(--show-card-size) * 0.12)), 9.5rem);
+    --show-heading-font: clamp(0.9rem, min(4vh, calc(var(--show-card-size) * 0.1)), 8.5rem);
   }
 }
 
 .now-next-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0.25em 0.9em;
+  padding: 0.2em 0.8em;
   border-radius: var(--radius-pill, 9999px);
-  font-size: clamp(1.35rem, 3.6vh, 4rem);
+  font-size: var(--nn-pill-font, clamp(1.05rem, 3.4vh, 4rem));
+  line-height: 1.2;
   font-weight: var(--weight-extrabold, 800);
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -134,8 +152,34 @@
 .strip-dot-marker { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4em; font-weight: 800; }
 
 @container show-stage (max-aspect-ratio: 1/1) {
-  .now-next-stage { flex-direction: column; gap: clamp(0.45rem, 1.2cqb, 1.25rem); }
-  .now-next-slot--now { --show-card-size: clamp(220px, min(78cqi, 38cqb), 800px); --show-card-height: min(37cqb, 560px); }
-  .now-next-slot--next { --show-card-size: clamp(170px, min(64cqi, 28cqb), 620px); --show-card-height: min(27cqb, 420px); }
-  .now-next-arrow { transform: rotate(90deg); width: clamp(30px, 4vmin, 56px); height: clamp(30px, 4vmin, 56px); }
+  .now-next-stage {
+    flex-direction: column;
+    gap: clamp(0.3rem, 1.2cqb, 1.25rem);
+    > :first-child { margin-inline-start: 0; margin-block-start: auto; }
+    > :last-child { margin-inline-end: 0; margin-block-end: auto; }
+  }
+  /* Both slots plus the arrow and gaps share the stage height: 60% / 40%. */
+  .now-next-slot--now {
+    --show-card-height: max(8rem, calc((100cqb - 2 * var(--nn-pill-space) - 4rem) * 0.6));
+    --show-card-size: clamp(8rem, min(78cqi, calc(var(--show-card-height) * 1.05)), 800px);
+  }
+  .now-next-slot--next {
+    --show-card-height: max(6.5rem, calc((100cqb - 2 * var(--nn-pill-space) - 4rem) * 0.4));
+    --show-card-size: clamp(6.5rem, min(64cqi, calc(var(--show-card-height) * 1.05)), 620px);
+  }
+  .now-next-arrow { transform: rotate(90deg); width: clamp(24px, 4vmin, 56px); height: clamp(24px, 4vmin, 56px); }
+}
+
+/* Narrow phones: keep the progress strip to one scrollable line so it never eats the stage. */
+@container show-stage (max-width: 640px) {
+  .now-next-strip {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding-bottom: 0.15rem;
+    max-width: 100%;
+    > :first-child { margin-inline-start: auto; }
+    > :last-child { margin-inline-end: auto; }
+  }
+  .strip-dot { flex: 0 0 auto; white-space: nowrap; padding: 0.2rem 0.6rem; font-size: 0.9rem; border-width: 1.5px; }
 }

@@ -149,6 +149,88 @@ describe('ShowBoard', () => {
     expect(onReset).toHaveBeenCalledTimes(1);
   });
 
+  describe('stale hold-completion marker', () => {
+    function setup() {
+      vi.useFakeTimers();
+      const fixture = TestBed.createComponent(ShowBoard);
+      const onReset = vi.fn();
+      fixture.componentInstance.resetBoard.subscribe(onReset);
+      fixture.componentRef.setInput('showReset', true);
+      fixture.detectChanges();
+      const resetBtn = fixture.nativeElement.querySelector(
+        'button.corner-btn--reset',
+      ) as HTMLButtonElement;
+      // Complete a 1s hold; the reset action fires once.
+      resetBtn.dispatchEvent(new Event('pointerdown'));
+      vi.advanceTimersByTime(SHOW_EXIT_HOLD_MS);
+      expect(onReset).toHaveBeenCalledTimes(1);
+      return { resetBtn, onReset };
+    }
+
+    it('swallows the click that trails a completed hold', () => {
+      const { resetBtn, onReset } = setup();
+      resetBtn.dispatchEvent(new Event('pointerup'));
+      resetBtn.click(); // swallowed
+      resetBtn.click(); // first real tap: only primes the double-tap
+      expect(onReset).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not swallow the next tap after the finger leaves the button while still held', () => {
+      const { resetBtn, onReset } = setup();
+      resetBtn.dispatchEvent(new Event('pointerleave'));
+      resetBtn.dispatchEvent(new Event('pointerup'));
+      resetBtn.click();
+      resetBtn.click();
+      expect(onReset).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not swallow the next tap after pointercancel', () => {
+      const { resetBtn, onReset } = setup();
+      resetBtn.dispatchEvent(new Event('pointercancel'));
+      resetBtn.click();
+      resetBtn.click();
+      expect(onReset).toHaveBeenCalledTimes(2);
+    });
+
+    it('expires the marker on a timer when no click follows pointerup', () => {
+      const { resetBtn, onReset } = setup();
+      resetBtn.dispatchEvent(new Event('pointerup'));
+      vi.advanceTimersByTime(1000);
+      resetBtn.click();
+      resetBtn.click();
+      expect(onReset).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('moves focus to the exit button when keyboard reset fires from the reset button', () => {
+    vi.useFakeTimers();
+    const doc = TestBed.inject(DOCUMENT);
+    const fixture = TestBed.createComponent(ShowBoard);
+    fixture.componentRef.setInput('showReset', true);
+    fixture.detectChanges();
+
+    const resetBtn = fixture.nativeElement.querySelector(
+      'button.corner-btn--reset',
+    ) as HTMLButtonElement;
+    const exitBtn = fixture.nativeElement.querySelector(
+      'button.show-btn--exit',
+    ) as HTMLButtonElement;
+    fixture.componentInstance.resetBoard.subscribe(() => {
+      // Mirrors the editor page: nothing left to reset, so the reset button unmounts.
+      fixture.componentRef.setInput('showReset', false);
+      fixture.detectChanges();
+    });
+
+    resetBtn.focus();
+    expect(doc.activeElement).toBe(resetBtn);
+    resetBtn.click();
+    resetBtn.click(); // double Enter/tap
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('button.corner-btn--reset')).toBeNull();
+    expect(doc.activeElement).toBe(exitBtn);
+  });
+
   it('reacts live to prefers-reduced-motion changes and gives a non-animated stepped hold cue', () => {
     vi.useFakeTimers();
     const doc = TestBed.inject(DOCUMENT);

@@ -6,7 +6,7 @@
   [class.is-now-next]="isNowNextMode()"
   [class.mode-print]="mode() === 'print'"
   [class.mode-show]="mode() === 'show'"
-  [style.--board-raw-color]="style().boardColor || '#edf7f1'"
+  [style.--board-raw-color]="canvasColor()"
   [style.font-family]="fontStack()"
   [attr.aria-label]="board().title || 'Візуальний розклад'"
 >

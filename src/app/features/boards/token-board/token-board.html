@@ -9,7 +9,7 @@
       class="token-board"
       [class.mode-print]="mode() === 'print'"
       [class.mode-show]="mode() === 'show'"
-      [style.--board-raw-color]="style().boardColor || '#fdf6e7'"
+      [style.--board-raw-color]="canvasColor()"
       [attr.aria-label]="board().title || 'Жетонна дошка'"
     >
       <div class="token-board-inner" [attr.inert]="showCelebration() ? '' : null">

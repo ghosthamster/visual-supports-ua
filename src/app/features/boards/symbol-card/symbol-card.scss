@@ -136,6 +136,8 @@
   line-height: 1.15;
   overflow-wrap: anywhere;
   flex-shrink: 0;
+  /* Show mode: never split a word mid-letter; boards size the font so a whole word fits, else hyphenate (uk). */
+  :host(.mode-show) & { overflow-wrap: normal; word-break: normal; hyphens: auto; }
   .is-done & { color: var(--color-text-muted, #6b7785); text-decoration: line-through; }
 }
 

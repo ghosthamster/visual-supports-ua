@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { Board, BoardItem } from '../../../core/models';
+import { printSafeBoardColor } from '../color-contrast';
 import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
 import { reducedMotionSignal } from '../board-motion';
 import {
@@ -67,6 +68,11 @@ export class FirstThenBoard implements OnDestroy {
   protected readonly pulsingIndex = signal<number | null>(null);
 
   protected readonly style = computed(() => this.board().style);
+  /** Board canvas colour; dark custom colours are lightened in print so black text stays readable on white paper. */
+  protected readonly canvasColor = computed(() => {
+    const color = this.style().boardColor || '#eef5fc';
+    return this.mode() === 'print' ? printSafeBoardColor(color, '#eef5fc') : color;
+  });
   protected readonly fontStack = computed(() => resolveBoardFontStack(this.style().fontFamily));
   protected readonly printLayout = computed(() => computeBoardPrintLayout(this.board()));
   protected readonly cardSize = computed(() =>
