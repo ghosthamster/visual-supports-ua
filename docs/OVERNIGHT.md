@@ -6,12 +6,14 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 ## Running / done
 - [x] M0 scaffold, shared models, Dexie schema, ARASAAC spike (main)
 - [x] feat/data-layer: PR #1 merged after Sonnet review + Codex fixes (73 tests). Fixed a Linux-only CI failure myself (Dexie vs Node Blob constructor; src/test-setup.ts).
-- [~] feat/board-ui: PR #2 reviewed by Codex: merge after fixes (A4 clipping at L/XL, Ctrl+P skips print tree, pagination, dialog focus). Gemini fixing.
+- [x] feat/board-ui: PR #2 merged after Codex review + Gemini fixes (60/60 print-to-PDF matrix). I rebased it onto themes and resolved conflicts.
 - [x] feat/vocabulary-uk: PR #4 merged. 231 words, all with verified pictograms, after Gemini language review.
 - [x] feat/themes: PR #3 merged. Compact header with theme menu, bottom tab bar on phones, no flash, self-hosted fonts, print reset.
 
 - [~] feat/symbol-picker: picker dialog, /symbols, /vocabulary review page (Sonnet)
 - [~] feat/library-settings: library home, settings, child profiles, backup UI (Codex)
+
+- [~] feat/kid-show-mode: kid-facing show mode (fill screen, tap-to-done animation, now/next, token celebration), theme-aware board colours, high-contrast print on white (Gemini)
 
 ## Backlog (next, in order)
 1. Integration: library page, board editor with symbol picker (search, recent, favourites, photos), show + print routes wired to Dexie.
