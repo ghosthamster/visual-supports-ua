@@ -29,22 +29,27 @@
   ],
   "dataGroups": [
     {
-      "name": "arasaac-pictograms",
-      "urls": ["https://static.arasaac.org/pictograms/**"],
-      "cacheConfig": {
-        "strategy": "performance",
-        "maxSize": 2000,
-        "maxAge": "365d"
-      }
-    },
-    {
-      "name": "arasaac-api",
-      "urls": ["https://api.arasaac.org/v1/pictograms/**"],
+      "name": "arasaac-search",
+      "urls": [
+        "https://api.arasaac.org/v1/pictograms/*/search/**"
+      ],
       "cacheConfig": {
         "strategy": "freshness",
         "timeout": "4s",
         "maxSize": 500,
         "maxAge": "30d"
+      }
+    },
+    {
+      "name": "arasaac-pictograms",
+      "urls": [
+        "https://static.arasaac.org/pictograms/**",
+        "https://api.arasaac.org/v1/pictograms/**"
+      ],
+      "cacheConfig": {
+        "strategy": "performance",
+        "maxSize": 2000,
+        "maxAge": "365d"
       }
     }
   ]

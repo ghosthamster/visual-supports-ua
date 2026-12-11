@@ -5,7 +5,7 @@
 .app-update {
   position: fixed;
   inset-inline: var(--space-4);
-  bottom: var(--space-4);
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
   z-index: 40;
   display: flex;
   flex-wrap: wrap;
@@ -42,6 +42,27 @@
   border-radius: var(--radius-lg);
 }
 
+.later-button {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--color-border);
+  }
+
+  &:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+}
+
 .update-button {
   min-height: var(--touch-target-min);
   padding: 0 var(--space-6);
@@ -60,5 +81,19 @@
   &:disabled {
     opacity: 0.7;
     cursor: progress;
+  }
+}
+
+/* Below 640px the main nav is a fixed bottom bar: sit above it (and the home indicator). */
+@media (max-width: 639.98px) {
+  .app-update {
+    bottom: calc(var(--touch-target-min) + var(--space-5) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .update-banner {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-inline-start: 0;
+    padding-inline-start: var(--space-4);
   }
 }

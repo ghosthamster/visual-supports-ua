@@ -1,21 +1,23 @@
 import { TestBed } from '@angular/core/testing';
-import { SwUpdate, VersionEvent } from '@angular/service-worker';
+import { SwUpdate, UnrecoverableStateEvent, VersionEvent } from '@angular/service-worker';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppUpdate, RELOAD_PAGE } from './app-update';
 
 describe('AppUpdate', () => {
   let versionUpdates: Subject<VersionEvent>;
+  let unrecoverable: Subject<UnrecoverableStateEvent>;
   let activateUpdate: ReturnType<typeof vi.fn>;
   let reload: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     versionUpdates = new Subject<VersionEvent>();
+    unrecoverable = new Subject<UnrecoverableStateEvent>();
     activateUpdate = vi.fn().mockResolvedValue(true);
     reload = vi.fn();
     TestBed.configureTestingModule({
       providers: [
-        { provide: SwUpdate, useValue: { versionUpdates, activateUpdate } },
+        { provide: SwUpdate, useValue: { versionUpdates, unrecoverable, activateUpdate } },
         { provide: RELOAD_PAGE, useValue: reload },
       ],
     });
@@ -92,6 +94,41 @@ describe('AppUpdate', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const { el } = create();
     expect(el.querySelector('.offline-chip')).not.toBeNull();
+  });
+
+  it('lets the user dismiss the update banner and shows it again for a newer version', () => {
+    const { fixture, el } = create();
+    versionUpdates.next(readyEvent);
+    fixture.detectChanges();
+    expect(el.querySelector('.update-banner')).not.toBeNull();
+
+    const later = [...el.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === 'Пізніше',
+    );
+    later?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.update-banner')).toBeNull();
+    expect(activateUpdate).not.toHaveBeenCalled();
+
+    versionUpdates.next(readyEvent);
+    fixture.detectChanges();
+    expect(el.querySelector('.update-banner')).not.toBeNull();
+  });
+
+  it('asks for a reload when the worker is in an unrecoverable state', () => {
+    const { fixture, el } = create();
+    unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'hash mismatch' });
+    fixture.detectChanges();
+
+    const banner = el.querySelector('.update-banner');
+    expect(banner?.textContent).toContain('Потрібно перезавантажити застосунок');
+    const button = el.querySelector<HTMLButtonElement>('.update-button');
+    expect(button?.textContent?.trim()).toBe('Перезавантажити');
+    expect(el.textContent).not.toContain('Пізніше');
+
+    button?.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(activateUpdate).not.toHaveBeenCalled();
   });
 
   it('works without a service worker provider', () => {

@@ -172,7 +172,7 @@
 
         @for (sym of demoSymbols; track sym.id) {
           <button type="button" class="picker-item" (click)="assignSymbol(sym.id)">
-            <img [src]="sym.url" [alt]="sym.labelUk" loading="lazy" />
+            <img crossorigin="anonymous" [src]="sym.url" [alt]="sym.labelUk" loading="lazy" />
             <span>{{ sym.labelUk }}</span>
           </button>
         }

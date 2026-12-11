@@ -13,8 +13,9 @@ export const RELOAD_PAGE = new InjectionToken<() => void>('RELOAD_PAGE', {
 });
 
 /**
- * Shows an "offline" chip while the browser has no network and a small banner when the service
- * worker has downloaded a new app version. Both sit at the bottom edge and are hidden in print.
+ * Shows an "offline" chip while the browser has no network, a small banner when the service
+ * worker has downloaded a new app version (dismissable), and a reload prompt when the worker
+ * reports an unrecoverable state. Both sit at the bottom edge and are hidden in print.
  */
 @Component({
   selector: 'app-update',
@@ -34,6 +35,8 @@ export class AppUpdate {
   protected readonly online = signal(navigator.onLine);
   protected readonly updateReady = signal(false);
   protected readonly updating = signal(false);
+  /** The worker's caches are broken (e.g. a missing hashed file); only a reload recovers. */
+  protected readonly unrecoverable = signal(false);
 
   constructor() {
     this.swUpdate?.versionUpdates
@@ -42,6 +45,19 @@ export class AppUpdate {
         takeUntilDestroyed(),
       )
       .subscribe(() => this.updateReady.set(true));
+
+    this.swUpdate?.unrecoverable
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.unrecoverable.set(true));
+  }
+
+  /** Hides the update banner; a later VERSION_READY shows it again. */
+  protected dismissUpdate(): void {
+    this.updateReady.set(false);
+  }
+
+  protected reloadNow(): void {
+    this.reloadPage();
   }
 
   protected async applyUpdate(): Promise<void> {

@@ -10,7 +10,7 @@ import { SymbolLibraryService } from '../../core/services/symbol-library.service
   selector: 'app-symbol-image',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@if (src()) {
-    <img [src]="src()" alt="" loading="lazy" decoding="async" />
+    <img crossorigin="anonymous" [src]="src()" alt="" loading="lazy" decoding="async" />
   }`,
   styles: `
     :host {

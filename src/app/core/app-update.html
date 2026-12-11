@@ -8,11 +8,19 @@
       Офлайн
     </span>
   }
-  @if (updateReady()) {
+  @if (unrecoverable()) {
+    <div class="update-banner" role="alert">
+      <span>Потрібно перезавантажити застосунок</span>
+      <button type="button" class="update-button" (click)="reloadNow()">Перезавантажити</button>
+    </div>
+  } @else if (updateReady()) {
     <div class="update-banner">
       <span>Доступна нова версія</span>
       <button type="button" class="update-button" [disabled]="updating()" (click)="applyUpdate()">
         Оновити
+      </button>
+      <button type="button" class="later-button" [disabled]="updating()" (click)="dismissUpdate()">
+        Пізніше
       </button>
     </div>
   }
