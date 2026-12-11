@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Board, BoardItem } from '../../../core/models';
 import {
   BoardMode,
@@ -9,6 +9,7 @@ import {
   SymbolLabelMap,
 } from '../board-ui.types';
 import { computeBoardPrintLayout } from '../print-layout';
+import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
 
 interface ChoiceOption {
@@ -25,8 +26,14 @@ interface ChoiceOption {
   templateUrl: './choice-board.html',
   styleUrl: './choice-board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.mode-show]': 'mode() === "show"',
+    '[attr.data-theme]': 'style().highContrast ? "contrast" : null',
+  },
 })
 export class ChoiceBoard {
+  private readonly sound = inject(ShowSoundService, { optional: true });
+
   readonly board = input.required<Board>();
   readonly symbolImages = input<SymbolImageMap>({});
   readonly symbolLabels = input<SymbolLabelMap>({});
@@ -63,14 +70,40 @@ export class ChoiceBoard {
     }));
   });
 
+  protected readonly selectedOption = computed<ChoiceOption | null>(() => {
+    if (this.mode() !== 'show') {
+      return null;
+    }
+    return this.options().find((opt) => !opt.isEmpty && opt.item.done) ?? null;
+  });
+
   protected onPick(index: number): void {
     this.itemPick.emit(index);
   }
 
   protected onToggleDone(index: number): void {
-    if (!this.board().items[index]?.symbolId) {
+    const target = this.board().items[index];
+    if (!target?.symbolId) {
       return;
     }
+    if (this.mode() === 'show') {
+      if (!target.done) {
+        for (const opt of this.options()) {
+          if (opt.index !== index && !opt.isEmpty && opt.item.done) {
+            this.toggleDone.emit(opt.index);
+          }
+        }
+        this.sound?.playStepChime();
+      }
+    }
     this.toggleDone.emit(index);
+  }
+
+  protected clearSelection(): void {
+    for (const opt of this.options()) {
+      if (!opt.isEmpty && opt.item.done) {
+        this.toggleDone.emit(opt.index);
+      }
+    }
   }
 }

@@ -93,4 +93,56 @@ describe('TokenBoard', () => {
     (slots[3] as HTMLButtonElement).click();
     expect(onToggle).toHaveBeenCalledWith(3);
   });
+
+  it('triggers celebration screen with reward, static stars under reduced motion, and "Ще раз" reset', () => {
+    const win = window;
+    const originalMatchMedia = win.matchMedia;
+    Object.defineProperty(win, 'matchMedia', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({ matches: true }),
+    });
+
+    try {
+      const board = makeTokenBoard(3, 'star');
+      const fixture = TestBed.createComponent(TokenBoard);
+      const toggled: number[] = [];
+      fixture.componentInstance.toggleDone.subscribe((idx) => toggled.push(idx));
+      fixture.componentRef.setInput('board', board);
+      fixture.componentRef.setInput('symbolImages', {
+        'arasaac:28099': 'https://example.test/tablet.png',
+      });
+      fixture.componentRef.setInput('symbolLabels', { 'arasaac:28099': 'Планшет' });
+      fixture.componentRef.setInput('mode', 'show');
+      fixture.detectChanges();
+
+      // 2 of 3 earned -> no celebration yet.
+      expect(fixture.nativeElement.querySelector('.token-celebration')).toBeNull();
+
+      // Award final token -> all 3 earned -> celebration screen triggers.
+      const completed: Board = {
+        ...board,
+        items: board.items.map((item) => ({ ...item, done: true })),
+      };
+      fixture.componentRef.setInput('board', completed);
+      fixture.detectChanges();
+
+      const celebration = fixture.nativeElement.querySelector('.token-celebration') as HTMLElement;
+      expect(celebration).toBeTruthy();
+      expect(celebration.classList.contains('is-reduced-motion')).toBe(true);
+      expect(celebration.textContent).toContain('Молодець!');
+      expect(celebration.textContent).toContain('ПЛАНШЕТ');
+      expect(celebration.querySelectorAll('.celebration-star').length).toBe(3);
+
+      // Clicking "Ще раз" emits toggleDone for every earned token slot so parent resets them.
+      const resetBtn = celebration.querySelector('.celebration-reset-btn') as HTMLButtonElement;
+      expect(resetBtn.textContent?.trim()).toBe('Ще раз');
+      resetBtn.click();
+      expect(toggled).toEqual([0, 1, 2]);
+    } finally {
+      Object.defineProperty(win, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
+  });
 });

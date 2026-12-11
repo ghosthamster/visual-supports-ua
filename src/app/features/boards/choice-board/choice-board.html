@@ -1,17 +1,36 @@
 <section
   class="choice-board"
-  [class.is-hc]="style().highContrast"
   [class.mode-print]="mode() === 'print'"
   [class.mode-show]="mode() === 'show'"
-  [style.background]="style().highContrast ? '#000000' : style().boardColor || '#f5effb'"
+  [class.has-selection]="!!selectedOption()"
+  [style.--board-raw-color]="style().boardColor || '#f5effb'"
   [style.font-family]="fontStack()"
   [attr.aria-label]="board().title || 'Дошка вибору'"
 >
-  <h2 class="choice-header">{{ headerText() }}</h2>
+  @if (selectedOption(); as chosen) {
+    <div class="choice-confirmation" role="status" aria-live="polite">
+      <span class="choice-confirmation-text">Я обрав(ла): {{ chosen.label || 'цей варіант' }}</span>
+      <button type="button" class="choice-reset-btn" (click)="clearSelection()">Обрати інше</button>
+    </div>
+  } @else {
+    <h2 class="choice-header">{{ headerText() }}</h2>
+  }
 
-  <div class="choice-grid" [class.cols-2]="gridCols() === 2" [class.cols-3]="gridCols() === 3">
+  <div
+    class="choice-grid"
+    [class.cols-2]="gridCols() === 2"
+    [class.cols-3]="gridCols() === 3"
+    [class.count-2]="options().length === 2"
+    [class.count-3]="options().length === 3"
+    [class.count-4]="options().length >= 4"
+  >
     @for (option of options(); track option.index) {
-      <div class="choice-cell" [class.has-cut-border]="mode() === 'print'">
+      <div
+        class="choice-cell"
+        [class.has-cut-border]="mode() === 'print'"
+        [class.is-chosen]="selectedOption()?.index === option.index"
+        [class.is-dimmed]="!!selectedOption() && selectedOption()?.index !== option.index"
+      >
         <app-symbol-card
           [imageUrl]="option.imageUrl"
           [label]="option.label"
@@ -20,7 +39,8 @@
           [size]="cardSize()"
           [heading]="option.item.heading ?? ''"
           [stepColor]="option.item.color ?? '#7a4eb8'"
-          [done]="option.item.done"
+          [done]="mode() !== 'show' && option.item.done"
+          [selected]="mode() === 'show' && option.item.done"
           [empty]="option.isEmpty"
           [highContrast]="style().highContrast"
           [mode]="mode()"

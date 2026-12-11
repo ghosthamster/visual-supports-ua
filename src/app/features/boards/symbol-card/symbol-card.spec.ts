@@ -101,5 +101,43 @@ describe('SymbolCard', () => {
     fixture.componentRef.setInput('highContrast', true);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.pictogram-tile img.card-image')).toBeTruthy();
+    expect((fixture.nativeElement as HTMLElement).getAttribute('data-theme')).toBe('contrast');
+  });
+
+  it('computes readable on-colour for step headings and skips done animation under reduced motion', () => {
+    const win = window;
+    const originalMatchMedia = win.matchMedia;
+    Object.defineProperty(win, 'matchMedia', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({ matches: true }),
+    });
+
+    try {
+      const fixture = TestBed.createComponent(SymbolCard);
+      fixture.componentRef.setInput('imageUrl', 'https://example.test/water.png');
+      fixture.componentRef.setInput('label', 'Вода');
+      fixture.componentRef.setInput('heading', 'Спочатку');
+      fixture.componentRef.setInput('stepColor', '#d97b29');
+      fixture.componentRef.setInput('mode', 'show');
+      fixture.componentRef.setInput('done', false);
+      fixture.detectChanges();
+
+      const btn = fixture.nativeElement.querySelector('button.symbol-card') as HTMLButtonElement;
+      expect(btn.style.getPropertyValue('--step-on-color')).toBe('#000000');
+      expect(btn.classList.contains('is-reduced-motion')).toBe(true);
+
+      fixture.componentRef.setInput('stepColor', '#2f6fb8');
+      fixture.componentRef.setInput('done', true);
+      fixture.detectChanges();
+      expect(btn.style.getPropertyValue('--step-on-color')).toBe('#ffffff');
+      // Under prefers-reduced-motion: reduce, state changes instantaneously with no animating class.
+      expect(btn.classList.contains('is-done')).toBe(true);
+      expect(btn.classList.contains('is-animating-done')).toBe(false);
+    } finally {
+      Object.defineProperty(win, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
   });
 });

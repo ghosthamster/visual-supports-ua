@@ -63,4 +63,35 @@ describe('ChoiceBoard', () => {
     (showBtns[2] as HTMLButtonElement).click();
     expect(onToggle).toHaveBeenCalledWith(2);
   });
+
+  it('dims unselected options and renders "Я обрав(ла): ..." confirmation in show mode', () => {
+    const board = makeChoiceBoard(3);
+    board.items[1].done = true;
+
+    const fixture = TestBed.createComponent(ChoiceBoard);
+    const toggled: number[] = [];
+    fixture.componentInstance.toggleDone.subscribe((idx) => toggled.push(idx));
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput('symbolLabels', {
+      'sym:0': 'Вода',
+      'sym:1': 'Яблуко',
+      'sym:2': 'Пазл',
+    });
+    fixture.componentRef.setInput('mode', 'show');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.choice-confirmation-text')?.textContent?.trim()).toBe(
+      'Я обрав(ла): Яблуко',
+    );
+    const cells = el.querySelectorAll('.choice-cell');
+    expect(cells[0].classList.contains('is-dimmed')).toBe(true);
+    expect(cells[1].classList.contains('is-chosen')).toBe(true);
+    expect(cells[2].classList.contains('is-dimmed')).toBe(true);
+
+    // Tapping a different option deselects the old one (1) and selects the new one (0).
+    const btns = el.querySelectorAll('button.symbol-card');
+    (btns[0] as HTMLButtonElement).click();
+    expect(toggled).toEqual([1, 0]);
+  });
 });

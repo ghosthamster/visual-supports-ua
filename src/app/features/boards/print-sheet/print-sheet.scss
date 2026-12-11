@@ -4,6 +4,7 @@
   display: block;
 }
 
+/* Print sheets always represent white paper — even for high-contrast boards/themes. */
 .sheet {
   position: relative;
   box-sizing: border-box;
@@ -16,15 +17,16 @@
   min-height: 297mm;
   margin: 0 auto;
   padding: 10mm;
-  background: var(--color-surface, #ffffff);
-  color: var(--color-text, #1c2430);
+  background: #ffffff;
+  color: #1c2430;
   border-radius: var(--radius-sm, 6px);
   box-shadow: var(--shadow-lg, 0 8px 32px rgb(20 35 55 / 12%));
+}
 
-  &.is-hc {
-    background: #000000;
-    color: #ffea00;
-  }
+:host-context([data-theme='contrast']) .sheet {
+  background: #ffffff;
+  color: #000000;
+  border: 2px solid #000000;
 }
 
 .sheet-body {
@@ -39,13 +41,9 @@
   width: 5mm;
   height: 5mm;
   pointer-events: none;
-  border-color: var(--color-text-muted, #64748b);
+  border-color: #64748b;
   border-style: solid;
   border-width: 0;
-
-  .is-hc & {
-    border-color: #ffea00;
-  }
 
   &--tl {
     top: 4mm;
@@ -76,6 +74,10 @@
   }
 }
 
+:host-context([data-theme='contrast']) .crop-mark {
+  border-color: #000000;
+}
+
 .print-attribution {
   flex-shrink: 0;
   display: flex;
@@ -84,15 +86,16 @@
   justify-content: space-between;
   gap: 1.5mm 4mm;
   padding-top: 2mm;
-  border-top: 0.3mm solid var(--color-border-strong, #cbd5e1);
+  border-top: 0.3mm solid #cbd5e1;
   font-size: 7.5pt;
   line-height: 1.25;
-  color: var(--color-text-muted, #4c5a6b);
+  color: #4c5a6b;
+}
 
-  .is-hc & {
-    border-top-color: #ffea00;
-    color: #ffea00;
-  }
+:host-context([data-theme='contrast']) .print-attribution {
+  border-top: 0.6mm solid #000000;
+  color: #000000;
+  font-weight: 700;
 }
 
 .velcro-legend {
@@ -128,7 +131,10 @@
     max-height: 275mm;
     margin: 0;
     padding: 2mm 2mm 1mm;
+    border: 0;
     border-radius: 0;
+    background: #ffffff !important;
+    color: #000000 !important;
     box-shadow: none !important;
     overflow: hidden;
     break-inside: avoid;
@@ -156,9 +162,13 @@
   .print-attribution {
     margin-inline: 4.5mm;
     padding-bottom: 1.5mm;
+    color: #000000;
+    border-top-color: #000000;
   }
 
   .crop-mark {
+    border-color: #000000;
+
     &--tl {
       top: 0;
       left: 0;

@@ -92,4 +92,49 @@ describe('ScheduleBoard', () => {
     expect(el.querySelectorAll('button.symbol-card').length).toBe(1);
     expect(el.querySelectorAll('button.done-slot-btn').length).toBe(1);
   });
+
+  it('supports "nowNext" focus mode and celebrates when all steps are completed', () => {
+    const board = makeScheduleBoard(4, { showMode: 'nowNext' });
+    // item 0 is done, item 1 is current ("Зараз"), item 2 is next ("Далі"), item 3 is upcoming.
+    const fixture = TestBed.createComponent(ScheduleBoard);
+    const toggled: number[] = [];
+    fixture.componentInstance.toggleDone.subscribe((idx) => toggled.push(idx));
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput('symbolLabels', {
+      'sym:0': 'Читати',
+      'sym:1': 'Малювати',
+      'sym:2': 'Туалет',
+      'sym:3': 'Їсти',
+    });
+    fixture.componentRef.setInput('mode', 'show');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.now-next-stage')).toBeTruthy();
+    expect(el.querySelector('.now-next-slot--now')?.textContent).toContain('Зараз');
+    expect(el.querySelector('.now-next-slot--now')?.textContent).toContain('МАЛЮВАТИ');
+    expect(el.querySelector('.now-next-slot--next')?.textContent).toContain('Далі');
+    expect(el.querySelector('.now-next-slot--next')?.textContent).toContain('ТУАЛЕТ');
+
+    // Tapping the current "Зараз" card emits toggleDone(1).
+    const nowCardBtn = el.querySelector('.now-next-slot--now button.symbol-card') as HTMLButtonElement;
+    nowCardBtn.click();
+    expect(toggled).toEqual([1]);
+
+    // When all filled items are done, calm celebration overlay appears and resets via toggleDone.
+    const finishedBoard: Board = {
+      ...board,
+      items: board.items.map((item) => ({ ...item, done: true })),
+    };
+    fixture.componentRef.setInput('board', finishedBoard);
+    fixture.detectChanges();
+
+    const celebration = el.querySelector('.celebration-overlay') as HTMLElement;
+    expect(celebration).toBeTruthy();
+    expect(celebration.textContent).toContain('Усе зроблено! Молодець!');
+
+    toggled.length = 0;
+    (celebration.querySelector('.celebration-reset-btn') as HTMLButtonElement).click();
+    expect(toggled).toEqual([0, 1, 2, 3]);
+  });
 });

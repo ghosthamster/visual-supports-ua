@@ -11,6 +11,21 @@ import { TokenBoard } from '../token-board/token-board';
   selector: 'app-board-view',
   imports: [FirstThenBoard, ScheduleBoard, TokenBoard, ChoiceBoard],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.mode-show]': 'mode() === "show"',
+  },
+  styles: `
+    :host {
+      display: block;
+      width: 100%;
+    }
+
+    :host(.mode-show) {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+  `,
   template: `
     @switch (board().type) {
       @case ('firstThen') {

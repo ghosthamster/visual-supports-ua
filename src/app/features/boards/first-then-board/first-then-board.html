@@ -1,9 +1,8 @@
 <section
   class="first-then-board"
-  [class.is-hc]="style().highContrast"
   [class.mode-print]="mode() === 'print'"
   [class.mode-show]="mode() === 'show'"
-  [style.background]="style().highContrast ? '#000000' : style().boardColor || '#eef5fc'"
+  [style.--board-raw-color]="style().boardColor || '#eef5fc'"
   [style.font-family]="fontStack()"
   [attr.aria-label]="board().title || 'Дошка Спочатку — Потім'"
 >
@@ -11,9 +10,13 @@
     <h2 class="board-header">{{ board().header }}</h2>
   }
 
-  <div class="steps-row" [class.steps-3]="steps().length >= 3">
+  <div class="steps-row" [class.steps-3]="steps().length >= 3" [attr.inert]="allDone() ? '' : null">
     @for (step of steps(); track step.index; let last = $last) {
-      <div class="step-cell">
+      <div
+        class="step-cell"
+        [class.is-next-highlight]="highlightedNextIndex() === step.index"
+        [class.is-step-done]="mode() === 'show' && !step.isEmpty && step.item.done"
+      >
         <app-symbol-card
           [imageUrl]="step.imageUrl"
           [label]="step.label"
@@ -23,6 +26,8 @@
           [heading]="step.heading"
           [stepColor]="step.color"
           [done]="step.item.done"
+          [highlighted]="highlightedNextIndex() === step.index"
+          [pulseOnce]="pulsingIndex() === step.index"
           [empty]="step.isEmpty"
           [highContrast]="style().highContrast"
           [mode]="mode()"
@@ -42,6 +47,10 @@
       }
     }
   </div>
+
+  @if (allDone()) {
+    <app-board-celebration heading="Усе зроблено! Молодець!" (resetBoard)="resetAllDone()" />
+  }
 
   @if (mode() === 'edit' && printLayout().hintUk) {
     <p class="print-fit-hint no-print" role="status">{{ printLayout().hintUk }}</p>

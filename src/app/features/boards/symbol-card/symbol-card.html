@@ -2,12 +2,18 @@
   <button
     type="button"
     class="symbol-card"
+    [class.mode-print]="mode() === 'print'"
     [class.is-empty]="isEmpty()"
     [class.is-done]="done() && !isEmpty()"
-    [class.is-hc]="highContrast()"
+    [class.is-selected]="selected() && !isEmpty()"
+    [class.is-highlighted]="highlighted() && !isEmpty()"
+    [class.is-pulse-once]="pulseOnce() && !reducedMotion && !isEmpty()"
+    [class.is-animating-done]="justCompleted() && !reducedMotion"
+    [class.is-reduced-motion]="reducedMotion"
     [style.--step-color]="stepColor() || null"
+    [style.--step-on-color]="stepOnColor()"
     [attr.aria-label]="computedAriaLabel()"
-    [attr.aria-pressed]="mode() === 'show' && !isEmpty() ? done() : null"
+    [attr.aria-pressed]="mode() === 'show' && !isEmpty() ? done() || selected() : null"
     (click)="handleClick()"
   >
     @if (heading().trim()) {
@@ -59,10 +65,14 @@
 } @else {
   <div
     class="symbol-card symbol-card--static"
+    [class.mode-print]="mode() === 'print'"
     [class.is-empty]="isEmpty()"
     [class.is-done]="done() && !isEmpty()"
-    [class.is-hc]="highContrast()"
+    [class.is-selected]="selected() && !isEmpty()"
+    [class.is-highlighted]="highlighted() && !isEmpty()"
+    [class.is-reduced-motion]="reducedMotion"
     [style.--step-color]="stepColor() || null"
+    [style.--step-on-color]="stepOnColor()"
     [attr.aria-hidden]="mode() === 'show' && isEmpty() ? 'true' : null"
   >
     @if (heading().trim()) {

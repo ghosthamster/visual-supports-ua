@@ -1,0 +1,33 @@
+/* Theme-aware board canvas tinting.
+ * Imported by board components and ShowBoard.
+ */
+
+@mixin board-theme-host {
+  :host {
+    --board-tint-strength: 100%;
+  }
+
+  :host-context([data-theme='day']) {
+    --board-tint-strength: 100%;
+  }
+
+  :host-context([data-theme='night']) {
+    --board-tint-strength: 18%;
+  }
+
+  :host-context([data-theme='calm']) {
+    --board-tint-strength: 40%;
+  }
+
+  :host-context([data-theme='contrast']) {
+    --board-tint-strength: 0%;
+  }
+}
+
+@mixin board-canvas-surface($fallback-color) {
+  background: color-mix(
+    in srgb,
+    var(--board-raw-color, #{$fallback-color}) var(--board-tint-strength, 100%),
+    var(--color-surface, #ffffff)
+  );
+}

@@ -112,6 +112,10 @@ export class BoardStyleControls {
     this.updateStyle({ orientation });
   }
 
+  protected setShowMode(showMode: 'all' | 'nowNext'): void {
+    this.updateStyle({ showMode });
+  }
+
   protected toggleDoneColumn(): void {
     this.updateStyle({ showDoneColumn: !this.style().showDoneColumn });
   }

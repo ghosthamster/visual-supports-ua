@@ -98,4 +98,37 @@ describe('FirstThenBoard', () => {
       expect(card.classList.contains('size-m')).toBe(true);
     });
   });
+
+  it('highlights "Потім" when "Спочатку" is done and celebrates when all steps are done', () => {
+    const board = makeFirstThenBoard(2);
+    board.items[0].done = true;
+
+    const fixture = TestBed.createComponent(FirstThenBoard);
+    const toggled: number[] = [];
+    fixture.componentInstance.toggleDone.subscribe((idx) => toggled.push(idx));
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput('mode', 'show');
+    fixture.detectChanges();
+
+    const cells = fixture.nativeElement.querySelectorAll('.step-cell');
+    expect(cells[0].classList.contains('is-step-done')).toBe(true);
+    expect(cells[1].classList.contains('is-next-highlight')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.celebration-overlay')).toBeNull();
+
+    // Mark all steps done -> celebration overlay appears with reset button.
+    const allDoneBoard: Board = {
+      ...board,
+      items: board.items.map((item) => ({ ...item, done: true })),
+    };
+    fixture.componentRef.setInput('board', allDoneBoard);
+    fixture.detectChanges();
+
+    const celebration = fixture.nativeElement.querySelector('.celebration-overlay') as HTMLElement;
+    expect(celebration).toBeTruthy();
+    expect(celebration.textContent).toContain('Усе зроблено! Молодець!');
+
+    const resetBtn = celebration.querySelector('.celebration-reset-btn') as HTMLButtonElement;
+    resetBtn.click();
+    expect(toggled).toEqual([0, 1]);
+  });
 });

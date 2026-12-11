@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
-import { ShowBoard } from './show-board';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SHOW_EXIT_HOLD_MS, ShowBoard } from './show-board';
 
 describe('ShowBoard', () => {
   beforeEach(async () => {
@@ -10,7 +10,13 @@ describe('ShowBoard', () => {
     }).compileComponents();
   });
 
-  it('renders native dialog, moves initial focus inside, emits exit, and restores opener focus', async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('requires a 1s long-press or double-tap to exit and shows hint on single tap', async () => {
+    vi.useFakeTimers();
     const doc = TestBed.inject(DOCUMENT);
     const opener = doc.createElement('button');
     opener.textContent = 'Open';
@@ -33,8 +39,27 @@ describe('ShowBoard', () => {
     expect(exitBtn).toBeTruthy();
     expect(doc.activeElement).toBe(exitBtn);
 
+    // Single quick tap must NOT exit and must reveal the Ukrainian hint.
     exitBtn.click();
-    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(onExit).not.toHaveBeenCalled();
+    const hint = fixture.nativeElement.querySelector('.exit-hint') as HTMLElement;
+    expect(hint.textContent?.trim()).toBe('Утримуйте, щоб вийти');
+    expect(hint.classList.contains('is-visible')).toBe(true);
+
+    // Short press (< 1s) cancelled on pointerup must NOT exit.
+    exitBtn.dispatchEvent(new Event('pointerdown'));
+    vi.advanceTimersByTime(600);
+    exitBtn.dispatchEvent(new Event('pointerup'));
+    vi.advanceTimersByTime(600);
+    fixture.detectChanges();
+    expect(onExit).not.toHaveBeenCalled();
+
+    // Holding for 1s MUST exit and restore focus to opener.
+    exitBtn.dispatchEvent(new Event('pointerdown'));
+    vi.advanceTimersByTime(SHOW_EXIT_HOLD_MS);
+    await Promise.resolve();
+    fixture.detectChanges();
     expect(onExit).toHaveBeenCalledTimes(1);
     expect(doc.activeElement).toBe(opener);
 
@@ -48,12 +73,67 @@ describe('ShowBoard', () => {
     fixture.componentRef.setInput('closeOnExit', false);
     fixture.detectChanges();
     const dialog = fixture.nativeElement.querySelector('dialog.show-dialog') as HTMLDialogElement;
-    (fixture.nativeElement.querySelector('button.show-btn--exit') as HTMLButtonElement).click();
+    const exitBtn = fixture.nativeElement.querySelector(
+      'button.show-btn--exit',
+    ) as HTMLButtonElement;
+    exitBtn.click();
+    exitBtn.click();
     await fixture.whenStable();
     expect(onExit).toHaveBeenCalledTimes(1);
     expect(dialog.hasAttribute('open')).toBe(true);
     fixture.destroy();
     expect(dialog.hasAttribute('open')).toBe(false);
+  });
+
+  it('exits on double-tap within 450ms and keeps soft sound OFF by default', async () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(ShowBoard);
+    const onExit = vi.fn();
+    fixture.componentInstance.exit.subscribe(onExit);
+    fixture.detectChanges();
+
+    const soundBtn = fixture.nativeElement.querySelector(
+      'button.corner-btn--sound',
+    ) as HTMLButtonElement;
+    expect(soundBtn).toBeTruthy();
+    expect(soundBtn.getAttribute('aria-pressed')).toBe('false');
+
+    soundBtn.click();
+    fixture.detectChanges();
+    expect(soundBtn.getAttribute('aria-pressed')).toBe('true');
+
+    const exitBtn = fixture.nativeElement.querySelector(
+      'button.show-btn--exit',
+    ) as HTMLButtonElement;
+    exitBtn.click();
+    vi.advanceTimersByTime(200);
+    exitBtn.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('respects prefers-reduced-motion on the show stage', () => {
+    const doc = TestBed.inject(DOCUMENT);
+    const win = doc.defaultView!;
+    const originalMatchMedia = win.matchMedia;
+    Object.defineProperty(win, 'matchMedia', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({ matches: true }),
+    });
+
+    try {
+      const fixture = TestBed.createComponent(ShowBoard);
+      fixture.detectChanges();
+      const stage = fixture.nativeElement.querySelector('.show-stage') as HTMLElement;
+      expect(stage.classList.contains('is-reduced-motion')).toBe(true);
+    } finally {
+      Object.defineProperty(win, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
   });
 
   it('only exits fullscreen when document.fullscreenElement is its own stage element', async () => {
@@ -80,10 +160,11 @@ describe('ShowBoard', () => {
       fixture.componentRef.setInput('title', 'Дошка');
       fixture.detectChanges();
 
-      // Clicking exit while an UNRELATED element is fullscreen must NOT call exitFullscreen.
+      // Double-tapping exit while an UNRELATED element is fullscreen must NOT call exitFullscreen.
       const exitBtn = fixture.nativeElement.querySelector(
         'button.show-btn--exit',
       ) as HTMLButtonElement;
+      exitBtn.click();
       exitBtn.click();
       await fixture.whenStable();
       expect(exitFullscreenSpy).not.toHaveBeenCalled();
@@ -102,6 +183,7 @@ describe('ShowBoard', () => {
       const exitBtn2 = fixture2.nativeElement.querySelector(
         'button.show-btn--exit',
       ) as HTMLButtonElement;
+      exitBtn2.click();
       exitBtn2.click();
       await fixture2.whenStable();
       expect(exitFullscreenSpy).toHaveBeenCalledTimes(1);

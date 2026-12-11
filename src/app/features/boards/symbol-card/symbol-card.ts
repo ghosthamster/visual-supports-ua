@@ -1,6 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  OnDestroy,
+  output,
+  signal,
+} from '@angular/core';
 import { LabelPosition, LetterCase, SymbolSize } from '../../../core/models';
+import { prefersReducedMotion } from '../board-motion';
 import { BoardMode, formatLabelCase, resolveBoardFontStack } from '../board-ui.types';
+import { pickReadableTextColor } from '../color-contrast';
 
 @Component({
   selector: 'app-symbol-card',
@@ -14,11 +27,15 @@ import { BoardMode, formatLabelCase, resolveBoardFontStack } from '../board-ui.t
     '[class.size-xl]': 'size() === "XL"',
     '[class.mode-print]': 'mode() === "print"',
     '[class.mode-show]': 'mode() === "show"',
+    '[class.layout-horizontal]': 'layout() === "horizontal"',
     '[class.high-contrast]': 'highContrast()',
+    '[attr.data-theme]': 'highContrast() ? "contrast" : null',
     '[style.font-family]': 'resolvedFontFamily()',
   },
 })
-export class SymbolCard {
+export class SymbolCard implements OnDestroy {
+  private readonly document = inject(DOCUMENT);
+
   readonly imageUrl = input<string | null>(null);
   readonly label = input<string>('');
   readonly labelPosition = input<LabelPosition>('below');
@@ -27,6 +44,10 @@ export class SymbolCard {
   readonly heading = input<string>('');
   readonly stepColor = input<string>('');
   readonly done = input<boolean>(false);
+  readonly selected = input<boolean>(false);
+  readonly highlighted = input<boolean>(false);
+  readonly pulseOnce = input<boolean>(false);
+  readonly layout = input<'vertical' | 'horizontal'>('vertical');
   readonly highContrast = input<boolean>(false);
   readonly mode = input<BoardMode>('edit');
   readonly interactive = input<boolean>(true);
@@ -41,6 +62,39 @@ export class SymbolCard {
   readonly pick = output<void>();
   /** Emitted when a filled card is activated in show mode. */
   readonly activate = output<void>();
+
+  private initializedDone = false;
+  private prevDone = false;
+  private animTimer: ReturnType<typeof setTimeout> | null = null;
+
+  protected readonly reducedMotion = prefersReducedMotion(this.document);
+  protected readonly justCompleted = signal(false);
+
+  constructor() {
+    effect(() => {
+      const currentDone = this.done();
+      if (!this.initializedDone) {
+        this.initializedDone = true;
+        this.prevDone = currentDone;
+        return;
+      }
+      if (!this.prevDone && currentDone) {
+        if (!this.reducedMotion) {
+          this.justCompleted.set(true);
+          if (this.animTimer !== null) {
+            clearTimeout(this.animTimer);
+          }
+          this.animTimer = setTimeout(() => {
+            this.animTimer = null;
+            this.justCompleted.set(false);
+          }, 420);
+        }
+      } else if (!currentDone) {
+        this.justCompleted.set(false);
+      }
+      this.prevDone = currentDone;
+    });
+  }
 
   protected readonly isEmpty = computed(() => {
     const explicit = this.empty();
@@ -58,6 +112,8 @@ export class SymbolCard {
   protected readonly resolvedFontFamily = computed(() =>
     this.fontFamily().trim() ? resolveBoardFontStack(this.fontFamily()) : null,
   );
+
+  protected readonly stepOnColor = computed(() => pickReadableTextColor(this.stepColor()));
 
   protected readonly formattedLabel = computed(() =>
     formatLabelCase(this.label().trim(), this.letterCase()),
@@ -80,14 +136,18 @@ export class SymbolCard {
       parts.push(this.emptyHint());
     } else {
       parts.push(this.label().trim() || 'Символ');
-      if (this.done()) {
+      if (this.selected()) {
+        parts.push('обрано');
+      } else if (this.done()) {
         parts.push('виконано');
       }
       if (this.mode() === 'edit') {
         parts.push('натисніть, щоб змінити символ');
       } else if (this.mode() === 'show') {
         parts.push(
-          this.done() ? 'натисніть, щоб зняти позначку' : 'натисніть, щоб позначити виконаним',
+          this.done() || this.selected()
+            ? 'натисніть, щоб зняти позначку'
+            : 'натисніть, щоб позначити виконаним',
         );
       }
     }
@@ -105,5 +165,12 @@ export class SymbolCard {
       return;
     }
     this.pick.emit();
+  }
+
+  ngOnDestroy(): void {
+    if (this.animTimer !== null) {
+      clearTimeout(this.animTimer);
+      this.animTimer = null;
+    }
   }
 }
