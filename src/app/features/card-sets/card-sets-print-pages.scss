@@ -1,0 +1,249 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.print-sheet-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+  padding: 3.5mm 3.5mm 2mm;
+  background: #ffffff;
+  color: #000000;
+}
+
+.print-sheet-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4mm;
+  padding: 0 0.5mm;
+  font-size: 8.5pt;
+  line-height: 1.2;
+  color: #334155;
+}
+
+.print-sheet-title {
+  font-weight: 700;
+  color: #000000;
+}
+
+.print-sheet-meta {
+  white-space: nowrap;
+}
+
+.print-card-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols, 3), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--grid-rows, 4), minmax(0, 1fr));
+}
+
+.print-card-cell {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 2mm;
+  border: 0.35mm dashed #475569;
+  margin-right: -0.35mm;
+  margin-bottom: -0.35mm;
+  display: flex;
+  background: #ffffff;
+}
+
+.print-card {
+  position: relative;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5mm;
+  padding: 2.5mm;
+  background: #ffffff;
+  color: #000000;
+  border: 0.5mm solid #94a3b8;
+  border-radius: 2.5mm;
+
+  &.has-colored-border {
+    border-width: 1.6mm;
+    border-color: var(--fitzgerald-color, #000000);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  &.is-keyring {
+    padding-top: 3.5mm;
+  }
+}
+
+.keyring-hole {
+  position: absolute;
+  top: 1.8mm;
+  left: 1.8mm;
+  width: 5mm;
+  height: 5mm;
+  border-radius: 50%;
+  border: 0.4mm solid #1e293b;
+  background: #ffffff;
+  pointer-events: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 0.9mm;
+    height: 0.9mm;
+    border-radius: 50%;
+    background: #1e293b;
+    transform: translate(-50%, -50%);
+  }
+}
+
+.print-card-media {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5mm;
+}
+
+.print-card-img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.print-card-label {
+  flex-shrink: 0;
+  width: 100%;
+  text-align: center;
+  font-size: 11pt;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #000000;
+  overflow-wrap: anywhere;
+}
+
+/* Card size typography and spacing refinements */
+.size-s {
+  .print-card-cell {
+    padding: 1.4mm;
+  }
+
+  .print-card {
+    gap: 1mm;
+    padding: 1.6mm;
+    border-radius: 2mm;
+
+    &.has-colored-border {
+      border-width: 1.1mm;
+    }
+
+    &.is-keyring {
+      padding-top: 2.8mm;
+    }
+  }
+
+  .keyring-hole {
+    top: 1.2mm;
+    left: 1.2mm;
+    width: 4mm;
+    height: 4mm;
+  }
+
+  .print-card-label {
+    font-size: 8pt;
+    line-height: 1.1;
+  }
+}
+
+.size-l {
+  .print-card-cell {
+    padding: 2.5mm;
+  }
+
+  .print-card {
+    gap: 2.5mm;
+    padding: 3.5mm;
+    border-radius: 3mm;
+
+    &.has-colored-border {
+      border-width: 2mm;
+    }
+
+    &.is-keyring {
+      padding-top: 5mm;
+    }
+  }
+
+  .keyring-hole {
+    top: 2.4mm;
+    left: 2.4mm;
+    width: 6mm;
+    height: 6mm;
+  }
+
+  .print-card-label {
+    font-size: 14.5pt;
+    line-height: 1.18;
+  }
+}
+
+@media print {
+  :host {
+    display: block;
+    gap: 0;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .print-sheet-content,
+  .print-card-cell,
+  .print-card {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .print-sheet-title,
+  .print-card-label {
+    color: #000000 !important;
+  }
+
+  .print-card-cell {
+    border-color: #334155 !important;
+  }
+
+  .print-card {
+    border-color: #94a3b8;
+
+    &.has-colored-border {
+      border-color: var(--fitzgerald-color, #000000) !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+  }
+
+  .keyring-hole {
+    border-color: #000000 !important;
+    background: #ffffff !important;
+
+    &::after {
+      background: #000000 !important;
+    }
+  }
+}

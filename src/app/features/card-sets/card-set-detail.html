@@ -1,0 +1,310 @@
+@if (preset(); as current) {
+  <div class="set-detail-page screen-only no-print">
+    <header class="detail-header">
+      <div class="header-copy">
+        <a routerLink="/sets" class="back-link" aria-label="Повернутися до всіх наборів карток">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M19 12H5M11 18l-6-6 6-6" />
+          </svg>
+          Усі набори
+        </a>
+        <h1 class="detail-title">{{ current.titleUk }}</h1>
+        <p class="detail-subtitle">{{ current.descriptionUk }}</p>
+      </div>
+
+      <div class="header-actions">
+        <span class="summary-badge" aria-live="polite">{{ summaryText() }}</span>
+        <button
+          type="button"
+          class="vs-btn vs-btn--accent print-action-btn"
+          [disabled]="enabledCount() === 0"
+          [attr.aria-label]="'Друкувати набір «' + current.titleUk + '»'"
+          (click)="triggerPrint()"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M6 9V3h12v6" />
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect x="6" y="14" width="12" height="7" rx="1" />
+          </svg>
+          Друкувати
+        </button>
+      </div>
+    </header>
+
+    <section class="controls-panel" aria-label="Налаштування карток і друку">
+      <div class="controls-grid">
+        <fieldset class="control-group">
+          <legend class="control-label">Розмір карток (на A4)</legend>
+          <div class="segmented" role="group" aria-label="Розмір карток">
+            @for (spec of sizes; track spec.size) {
+              <button
+                type="button"
+                class="seg-btn"
+                [class.is-active]="size() === spec.size"
+                [attr.aria-pressed]="size() === spec.size"
+                [attr.title]="spec.labelUk + ', приблизно ' + spec.approxMm"
+                (click)="setSize(spec.size)"
+              >
+                <span class="seg-main">{{ spec.shortLabelUk }}</span>
+                <span class="seg-sub">{{ spec.approxMm }}</span>
+              </button>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset class="control-group">
+          <legend class="control-label">Підпис на картці</legend>
+          <div class="segmented" role="group" aria-label="Розташування підпису">
+            @for (pos of labelPositions; track pos.value) {
+              <button
+                type="button"
+                class="seg-btn"
+                [class.is-active]="labelPosition() === pos.value"
+                [attr.aria-pressed]="labelPosition() === pos.value"
+                (click)="setLabelPosition(pos.value)"
+              >
+                {{ pos.labelUk }}
+              </button>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset class="control-group">
+          <legend class="control-label">Регістр літер</legend>
+          <div class="segmented" role="group" aria-label="Регістр літер">
+            @for (lc of letterCases; track lc.value) {
+              <button
+                type="button"
+                class="seg-btn"
+                [class.is-active]="letterCase() === lc.value"
+                [attr.aria-pressed]="letterCase() === lc.value"
+                (click)="setLetterCase(lc.value)"
+              >
+                {{ lc.labelUk }}
+              </button>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset class="control-group">
+          <legend class="control-label">Шрифт</legend>
+          <div class="segmented" role="group" aria-label="Шрифт на картках">
+            @for (f of fonts; track f.value) {
+              <button
+                type="button"
+                class="seg-btn"
+                [class.is-active]="font() === f.value"
+                [attr.aria-pressed]="font() === f.value"
+                (click)="setFont(f.value)"
+              >
+                {{ f.labelUk }}
+              </button>
+            }
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="toggles-row">
+        <div class="switch-card">
+          <div class="switch-copy">
+            <span class="switch-title" id="fitzgerald-border-label">Кольорова рамка за категорією</span>
+            <span class="switch-hint">Ключ Фіцджеральда для швидкого пошуку очима</span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            class="toggle-switch"
+            aria-labelledby="fitzgerald-border-label"
+            [class.is-on]="coloredBorder()"
+            [attr.aria-checked]="coloredBorder()"
+            (click)="toggleColoredBorder()"
+          >
+            <span class="toggle-thumb"></span>
+          </button>
+        </div>
+
+        <div class="switch-card">
+          <div class="switch-copy">
+            <span class="switch-title" id="keyring-mode-label">Брелок</span>
+            <span class="switch-hint">Додає позначку отвору під діркопробивач у кутку картки</span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            class="toggle-switch"
+            aria-labelledby="keyring-mode-label"
+            [class.is-on]="keyring()"
+            [attr.aria-checked]="keyring()"
+            (click)="toggleKeyring()"
+          >
+            <span class="toggle-thumb"></span>
+          </button>
+        </div>
+      </div>
+
+      @if (coloredBorder()) {
+        <div class="fitzgerald-legend" aria-label="Пояснення кольорів рамок за ключем Фіцджеральда">
+          @for (spec of fitzgeraldKey; track spec.group) {
+            <span class="legend-chip">
+              <span
+                class="legend-dot"
+                [style.background-color]="spec.color"
+                aria-hidden="true"
+              ></span>
+              {{ spec.labelUk }}
+            </span>
+          }
+        </div>
+      }
+    </section>
+
+    <app-card-set-word-search
+      [existingCards]="cards()"
+      [statusMessage]="statusMessage()"
+      (wordSelect)="addWord($event)"
+    />
+
+    <section class="cards-section" aria-labelledby="set-cards-heading">
+      <div class="cards-toolbar">
+        <div>
+          <h2 id="set-cards-heading" class="section-title">Картки набору</h2>
+          <p class="section-hint">Натисніть на картку, щоб увімкнути або вимкнути її перед друком.</p>
+        </div>
+
+        <div class="bulk-actions">
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary bulk-btn"
+            [disabled]="enabledCount() === totalCount()"
+            (click)="setAllEnabled(true)"
+          >
+            Обрати всі
+          </button>
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary bulk-btn"
+            [disabled]="enabledCount() === 0"
+            (click)="setAllEnabled(false)"
+          >
+            Зняти всі
+          </button>
+        </div>
+      </div>
+
+      <div class="cards-grid" [style.font-family]="fontStack()">
+        @for (card of cards(); track card.id) {
+          <div class="card-slot">
+            <button
+              type="button"
+              class="card-tile"
+              [class.is-disabled]="!card.enabled"
+              [class.has-colored-border]="coloredBorder()"
+              [style.--fitzgerald-color]="borderColorFor(card)"
+              [attr.aria-pressed]="card.enabled"
+              [attr.aria-label]="cardAriaLabel(card)"
+              (click)="toggleCard(card.id)"
+            >
+              @if (keyring()) {
+                <span class="screen-keyring-hole" aria-hidden="true"></span>
+              }
+
+              <span class="card-check" [class.is-checked]="card.enabled" aria-hidden="true">
+                @if (card.enabled) {
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    focusable="false"
+                  >
+                    <path d="M5 13l4 4L19 7" />
+                  </svg>
+                }
+              </span>
+
+              @if (labelPosition() === 'above') {
+                <span class="card-label">{{ formatLabel(card.label) }}</span>
+              }
+
+              <span class="card-media">
+                <img
+                  crossorigin="anonymous"
+                  loading="lazy"
+                  class="card-img"
+                  [src]="card.imageUrl"
+                  [alt]="card.label"
+                />
+              </span>
+
+              @if (labelPosition() === 'below') {
+                <span class="card-label">{{ formatLabel(card.label) }}</span>
+              }
+
+              @if (coloredBorder()) {
+                <span class="card-category-tag">{{ fitzgeraldLabelFor(card) }}</span>
+              }
+            </button>
+
+            @if (card.isCustom) {
+              <button
+                type="button"
+                class="remove-custom-btn"
+                [attr.aria-label]="'Прибрати додану картку «' + card.label + '»'"
+                title="Прибрати додану картку"
+                (click)="removeCustomCard(card.id)"
+              >
+                ✕
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+
+  <div class="print-only">
+    <app-card-sets-print-pages
+      [cards]="enabledCards()"
+      [setTitle]="current.titleUk"
+      [size]="size()"
+      [labelPosition]="labelPosition()"
+      [letterCase]="letterCase()"
+      [font]="font()"
+      [coloredBorder]="coloredBorder()"
+      [keyring]="keyring()"
+      [attribution]="attribution"
+    />
+  </div>
+} @else {
+  <section class="not-found" aria-labelledby="set-not-found-heading">
+    <h1 id="set-not-found-heading">Набір не знайдено</h1>
+    <p>Такого набору карток немає. Оберіть один із готових наборів.</p>
+    <a routerLink="/sets" class="vs-btn">До всіх наборів</a>
+  </section>
+}

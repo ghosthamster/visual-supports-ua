@@ -33,6 +33,12 @@ export const routes: Routes = [
     data: { title: 'Друк' },
   },
   {
+    path: 'sets',
+    loadChildren: () =>
+      import('./features/card-sets/card-sets.routes').then((m) => m.CARD_SETS_ROUTES),
+    data: { title: 'Набори карток' },
+  },
+  {
     path: 'symbols',
     loadComponent: () => import('./features/symbols/symbols-page').then((m) => m.SymbolsPage),
     data: { title: 'Мої символи' },

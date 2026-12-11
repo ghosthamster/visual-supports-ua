@@ -1,0 +1,42 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ARASAAC_ATTRIBUTION, LabelPosition, LetterCase } from '../../core/models';
+import { PrintSheet } from '../boards/print-sheet/print-sheet';
+import {
+  CardFont,
+  CardSetItem,
+  CardSize,
+  formatCardLabel,
+  getFitzgeraldSpec,
+  resolveCardFontStack,
+} from './card-sets.data';
+import { paginateCards } from './card-sets.print';
+
+@Component({
+  selector: 'app-card-sets-print-pages',
+  imports: [PrintSheet],
+  templateUrl: './card-sets-print-pages.html',
+  styleUrl: './card-sets-print-pages.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CardSetsPrintPages {
+  readonly cards = input.required<readonly CardSetItem[]>();
+  readonly setTitle = input<string>('');
+  readonly size = input<CardSize>('M');
+  readonly labelPosition = input<LabelPosition>('below');
+  readonly letterCase = input<LetterCase>('upper');
+  readonly font = input<CardFont>('Nunito');
+  readonly coloredBorder = input<boolean>(false);
+  readonly keyring = input<boolean>(false);
+  readonly attribution = input<string>(ARASAAC_ATTRIBUTION);
+
+  protected readonly pages = computed(() => paginateCards(this.cards(), this.size()));
+  protected readonly fontStack = computed(() => resolveCardFontStack(this.font()));
+
+  protected formatLabel(label: string): string {
+    return formatCardLabel(label, this.letterCase());
+  }
+
+  protected borderColorFor(card: CardSetItem): string | null {
+    return this.coloredBorder() ? getFitzgeraldSpec(card.category).color : null;
+  }
+}

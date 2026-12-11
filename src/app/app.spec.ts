@@ -25,9 +25,11 @@ describe('App', () => {
     expect(el.querySelector('.brand')?.textContent).toContain('Візуальні підтримки');
 
     const navLinks = Array.from(el.querySelectorAll<HTMLAnchorElement>('.main-nav a'));
-    expect(navLinks).toHaveLength(4);
+    expect(navLinks).toHaveLength(5);
     expect(navLinks[0]?.getAttribute('aria-current')).toBe('page');
     expect(navLinks[1]?.getAttribute('aria-current')).toBeNull();
+    expect(navLinks.some((a) => a.textContent?.includes('Набори'))).toBe(true);
+    expect(el.querySelector<HTMLAnchorElement>('#theme-popover a.theme-showcase-link')).not.toBeNull();
 
     // Single 56px theme trigger button; no separate day/night quick toggle or segmented bar
     expect(el.querySelectorAll('.theme-trigger')).toHaveLength(1);
