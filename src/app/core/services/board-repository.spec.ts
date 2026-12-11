@@ -1,0 +1,75 @@
+import { TestBed } from '@angular/core/testing';
+import { setupTestDb } from './test-db';
+import type { AppDb } from '../db';
+import type { Board } from '../models';
+import { BoardRepository } from './board-repository';
+import { SettingsService } from './settings.service';
+
+describe('BoardRepository', () => {
+  let db: AppDb;
+  let repo: BoardRepository;
+  beforeEach(() => {
+    db = setupTestDb();
+    repo = TestBed.inject(BoardRepository);
+  });
+  afterEach(async () => {
+    await db.delete();
+  });
+
+  it('persists template defaults with independent slots and current settings', async () => {
+    const settings = TestBed.inject(SettingsService);
+    await settings.save({ ...(await settings.load()), fontFamily: 'Andika', letterCase: 'lower' });
+    const first = await repo.create('firstThen');
+    expect(first.items).toEqual([
+      { symbolId: null, done: false, heading: 'Спочатку', color: '#dc2626' },
+      { symbolId: null, done: false, heading: 'Потім', color: '#16a34a' },
+    ]);
+    expect(first.style).toMatchObject({ fontFamily: 'Andika', letterCase: 'lower' });
+    const schedule = await repo.create('schedule');
+    expect(schedule.items).toHaveLength(5);
+    expect(schedule.style.orientation).toBe('vertical');
+    schedule.items[0].done = true;
+    expect(schedule.items[1].done).toBe(false);
+    expect(await repo.create('token')).toMatchObject({
+      style: { tokenCount: 5, tokenShape: 'star' },
+      reward: { symbolId: null, done: false },
+    });
+    const choice = await repo.create('choice');
+    expect(choice.header).toBe('Я хочу...');
+    expect(choice.items).toHaveLength(3);
+    expect(await repo.get(choice.id)).toEqual(choice);
+    expect(await repo.list()).toHaveLength(4);
+  });
+
+  it('updates timestamps and lists newest first, keeping copies independent', async () => {
+    const original = await repo.create('choice');
+    const copy = await repo.duplicate(original.id);
+    expect(copy.title).toBe(original.title + ' (копія)');
+    expect(copy.id).not.toBe(original.id);
+    copy.items[0].label = 'так';
+    const saved = await repo.save(copy);
+    expect(saved.updatedAt).toBeGreaterThan(copy.updatedAt);
+    expect(await repo.list()).toEqual([saved, original]);
+    const renamed = await repo.rename(copy.id, 'Вибір');
+    expect(renamed.title).toBe('Вибір');
+    expect(renamed.items[0].label).toBe('так');
+    expect(await repo.get(original.id)).toEqual(original);
+    await repo.delete(copy.id);
+    expect(await repo.get(copy.id)).toBeUndefined();
+    await expect(repo.rename(copy.id, 'нова')).rejects.toThrow('Дошку не знайдено');
+  });
+
+  it('publishes live library changes', async () => {
+    const seen: Board[][] = [];
+    const sub = repo.boards.subscribe((boards) => seen.push(boards));
+    try {
+      await vi.waitFor(() => expect(seen).toEqual([[]]));
+      const board = await repo.create('schedule');
+      await vi.waitFor(() => expect(seen.at(-1)).toEqual([board]));
+      await repo.delete(board.id);
+      await vi.waitFor(() => expect(seen.at(-1)).toEqual([]));
+    } finally {
+      sub.unsubscribe();
+    }
+  });
+});
