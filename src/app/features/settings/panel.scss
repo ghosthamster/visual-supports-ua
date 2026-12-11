@@ -1,0 +1,31 @@
+section,
+form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4, 16px);
+}
+section {
+  padding: clamp(16px, 2.5vw, 28px);
+  border: var(--line);
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm, 0 2px 6px #16372f0a);
+}
+h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 12px);
+}
+h2 svg {
+  width: 30px;
+  flex: none;
+  fill: none;
+  stroke: var(--primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+.divided {
+  border-top: var(--line);
+  padding-top: var(--space-4, 16px);
+}

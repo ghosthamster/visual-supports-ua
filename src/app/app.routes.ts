@@ -3,7 +3,11 @@ import { Placeholder } from './pages/placeholder';
 
 // Feature branches replace the placeholders with lazy-loaded components.
 export const routes: Routes = [
-  { path: '', component: Placeholder, data: { title: 'Мої дошки' } },
+  {
+    path: '',
+    loadComponent: () => import('./features/library/library').then((m) => m.Library),
+    data: { title: 'Мої дошки' },
+  },
   { path: 'board/new/:type', component: Placeholder, data: { title: 'Нова дошка' } },
   { path: 'board/:id/edit', component: Placeholder, data: { title: 'Редактор' } },
   { path: 'board/:id/show', component: Placeholder, data: { title: 'Показ' } },
@@ -18,7 +22,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/symbols/vocabulary-page').then((m) => m.VocabularyPage),
     data: { title: 'Словник' },
   },
-  { path: 'settings', component: Placeholder, data: { title: 'Налаштування' } },
+  {
+    path: 'settings',
+    loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
+    data: { title: 'Налаштування' },
+  },
   {
     path: 'themes',
     loadComponent: () =>

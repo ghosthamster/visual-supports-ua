@@ -1,0 +1,199 @@
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { ARASAAC_ATTRIBUTION, type AppSettings } from '../../core/models';
+import { BackupService } from '../../core/services/backup.service';
+import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { SettingsService } from '../../core/services/settings.service';
+import { button, enter, setupDialogs } from '../library/test-controls';
+import { Settings } from './settings';
+
+describe('Settings', () => {
+  let fixture: ComponentFixture<Settings>;
+  let root: HTMLElement;
+  const settings = { load: vi.fn(), save: vi.fn() };
+  const defaults: AppSettings = {
+    id: 'app',
+    fontFamily: 'Nunito',
+    labelPosition: 'below',
+    letterCase: 'asTyped',
+    pageMarginMm: 10,
+    attributionText: ARASAAC_ATTRIBUTION,
+  };
+  const profile = { id: 'p', displayName: 'Лев', boardColor: '#abcdef', preferredSymbolSize: 'S' };
+  const profiles = { profiles: of([profile]), create: vi.fn(), update: vi.fn(), delete: vi.fn() };
+  const backup = {
+    exportBackup: vi.fn(),
+    inspectBackup: vi.fn(),
+    localCounts: vi.fn(),
+    importBackup: vi.fn(),
+    clearAll: vi.fn(),
+  };
+  const file = new File(['{}'], 'copy.json');
+
+  async function click(name: string, parent = root) {
+    button(parent, name).click();
+    await fixture.whenStable();
+  }
+
+  function dialog() {
+    return root.querySelector<HTMLDialogElement>('dialog[open]')!;
+  }
+
+  async function pickFile() {
+    const input = root.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    vi.resetAllMocks();
+    settings.load.mockImplementation(async () => ({ ...defaults }));
+    backup.inspectBackup.mockResolvedValue({ boards: 3, profiles: 2, symbols: 45 });
+    backup.localCounts.mockResolvedValue({ boards: 7, profiles: 1, symbols: 12 });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SettingsService, useValue: settings },
+        { provide: ChildProfileRepository, useValue: profiles },
+        { provide: BackupService, useValue: backup },
+      ],
+    });
+    fixture = TestBed.createComponent(Settings);
+    root = fixture.nativeElement;
+    await fixture.whenStable();
+    setupDialogs(root);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('saves typography and pictogram settings with the read-only credit and a valid margin', async () => {
+    expect(root.textContent).toContain(ARASAAC_ATTRIBUTION);
+    enter(root, '[name=font]', 'Andika');
+    enter(root, '[name=letterCase]', 'upper');
+    enter(root, '[name=labelPosition]', 'none');
+    enter(root, '[name=skin]', 'aztec');
+    enter(root, '[name=hair]', 'red');
+    enter(root, '[name=margin]', '-1');
+    await fixture.whenStable();
+    expect(button(root, 'Зберегти налаштування').disabled).toBe(true);
+    enter(root, '[name=margin]', '15');
+    await fixture.whenStable();
+    await click('Зберегти налаштування');
+    expect(settings.save).toHaveBeenCalledWith({
+      ...defaults,
+      fontFamily: 'Andika',
+      letterCase: 'upper',
+      labelPosition: 'none',
+      skin: 'aztec',
+      hair: 'red',
+      pageMarginMm: 15,
+    });
+  });
+
+  it('adds, edits and confirms deletion of profiles without mutating the live profile', async () => {
+    await click('Додати профіль');
+    expect(button(dialog(), 'Зберегти').disabled).toBe(true);
+    enter(dialog(), '[name=displayName]', 'Кіт');
+    enter(dialog(), '[name=color]', '#ccddff');
+    enter(dialog(), '[name=size]', 'XL');
+    await fixture.whenStable();
+    await click('Зберегти');
+    expect(profiles.create).toHaveBeenCalledWith({
+      displayName: 'Кіт',
+      boardColor: '#ccddff',
+      preferredSymbolSize: 'XL',
+    });
+    await click('Редагувати');
+    enter(dialog(), '[name=displayName]', 'Рись');
+    await click('Зберегти');
+    expect(profiles.update).toHaveBeenCalledWith(
+      'p',
+      expect.objectContaining({ displayName: 'Рись' }),
+    );
+    expect(profile.displayName).toBe('Лев');
+    await click('Видалити');
+    expect(profiles.delete).not.toHaveBeenCalled();
+    await click('Видалити', dialog());
+    expect(profiles.delete).toHaveBeenCalledWith('p');
+  });
+
+  it('downloads a dated JSON file from a local object URL', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const revoke = vi.fn();
+    const blob = new Blob(['data']);
+    backup.exportBackup.mockResolvedValue(blob);
+    const createObjectURL = vi.fn().mockReturnValue('blob:download');
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static override createObjectURL = createObjectURL;
+        static override revokeObjectURL = revoke;
+      },
+    );
+    const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+    button(root, 'Зберегти резервну копію').click();
+    await vi.advanceTimersByTimeAsync(1000);
+    const link = download.mock.contexts[0] as HTMLAnchorElement;
+    expect(createObjectURL).toHaveBeenCalledWith(blob);
+    expect(link?.href).toBe('blob:download');
+    expect(revoke).toHaveBeenCalledWith('blob:download');
+    expect(link?.download).toMatch(/^vizualni-pidtrymky-\d{4}-\d{2}-\d{2}\.json$/);
+  });
+
+  it('shows validated counts before merging and keeps local defaults', async () => {
+    await pickFile();
+    expect(backup.inspectBackup).toHaveBeenCalledWith(file);
+    expect(dialog().textContent).toMatch(/Дошок — 3, символів — 45, профілів —\s*2/);
+    expect(backup.importBackup).not.toHaveBeenCalled();
+    await click('Об’єднати');
+    expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
+    expect(settings.load).toHaveBeenCalledTimes(1);
+    expect(dialog()).toBeNull();
+  });
+
+  it('allows cancellation and requires a separate confirmation for replacement', async () => {
+    await pickFile();
+    await click('Замінити все');
+    await click('Скасувати');
+    await pickFile();
+    await click('Замінити все');
+    expect(dialog().textContent).toMatch(/дошок — 7, символів —\s*12, профілів — 1/);
+    expect(button(dialog(), 'Підтвердити заміну').disabled).toBe(true);
+    expect(backup.importBackup).not.toHaveBeenCalled();
+    enter(dialog(), 'input', ' заміниТи ');
+    await fixture.whenStable();
+    settings.load.mockResolvedValueOnce({ ...defaults, fontFamily: 'Andika' });
+    await click('Підтвердити заміну');
+    expect(backup.importBackup).toHaveBeenCalledWith(file, 'replace');
+    expect(root.querySelector<HTMLSelectElement>('[name=font]')?.value).toBe('Andika');
+  });
+
+  it('shows Ukrainian errors for validation and failed imports', async () => {
+    backup.inspectBackup.mockRejectedValueOnce(new Error('Файл пошкоджено.'));
+    await pickFile();
+    expect(dialog()).toBeNull();
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('Файл пошкоджено.');
+    await pickFile();
+    backup.importBackup.mockRejectedValueOnce(new Error('Не вдалося відновити файл.'));
+    await click('Об’єднати');
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('Не вдалося відновити файл.');
+  });
+
+  it('only clears all data after typed confirmation and reloads defaults', async () => {
+    await click('Видалити всі дані');
+    enter(dialog(), 'input', 'видали');
+    await fixture.whenStable();
+    expect(button(dialog(), 'Видалити всі дані').disabled).toBe(true);
+    expect(backup.clearAll).not.toHaveBeenCalled();
+    enter(dialog(), 'input', 'видалити');
+    await fixture.whenStable();
+    await click('Видалити всі дані', dialog());
+    expect(backup.clearAll).toHaveBeenCalledOnce();
+    expect(settings.load).toHaveBeenCalledTimes(2);
+    expect(dialog()).toBeNull();
+  });
+});

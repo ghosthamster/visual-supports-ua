@@ -1,0 +1,97 @@
+<h1>Налаштування</h1>
+<section aria-labelledby="defaults">
+  <h2 id="defaults">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 7h4m4 0h10M3 17h10m4 0h4" />
+      <circle cx="9" cy="7" r="2.5" />
+      <circle cx="15" cy="17" r="2.5" />
+    </svg>
+    Нові дошки
+  </h2>
+  @if (draft(); as current) {
+    <form
+      #form="ngForm"
+      (ngSubmit)="form.valid && save(current)"
+      (change)="saved.set(false)"
+      (input)="saved.set(false)"
+    >
+      <div class="fields">
+        <label
+          >Шрифт
+          <select name="font" [(ngModel)]="current.fontFamily">
+            <option>Nunito</option>
+            <option>Andika</option>
+          </select>
+        </label>
+        <label
+          >Регістр літер
+          <select name="letterCase" [(ngModel)]="current.letterCase">
+            <option value="asTyped">Як введено</option>
+            <option value="upper">Усі великі</option>
+            <option value="lower">Усі малі</option>
+          </select>
+        </label>
+        <label
+          >Підпис
+          <select name="labelPosition" [(ngModel)]="current.labelPosition">
+            <option value="above">Над символом</option>
+            <option value="below">Під символом</option>
+            <option value="none">Без підпису</option>
+          </select>
+        </label>
+        <label
+          >Поля сторінки, мм
+          <input
+            type="number"
+            name="margin"
+            min="0"
+            step="any"
+            required
+            [(ngModel)]="current.pageMarginMm"
+            #margin="ngModel"
+          />
+          @if (margin.invalid) {
+            <small role="alert">Введіть число від 0.</small>
+          }
+        </label>
+        <label
+          >Тон шкіри на піктограмах
+          <select name="skin" [(ngModel)]="current.skin">
+            <option [ngValue]="undefined">За замовчуванням</option>
+            @for (key of skins; track key) {
+              <option [value]="key">{{ skinNames[key] }}</option>
+            }
+          </select>
+        </label>
+        <label
+          >Колір волосся на піктограмах
+          <select name="hair" [(ngModel)]="current.hair">
+            <option [ngValue]="undefined">За замовчуванням</option>
+            @for (key of hair; track key) {
+              <option [value]="key">{{ hairNames[key] }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <div class="credit">
+        <h3>Авторство ARASAAC</h3>
+        <p>{{ current.attributionText }}</p>
+        <p>
+          Цей підпис обов’язковий на кожній друкованій сторінці. Ліцензія дозволяє некомерційне
+          використання із зазначенням автора та поширення змінених матеріалів на тих самих умовах.
+        </p>
+      </div>
+      <div class="row">
+        <button class="primary" [disabled]="form.invalid || busy()">Зберегти налаштування</button>
+        @if (saved()) {
+          <p role="status">Налаштування збережено.</p>
+        }
+      </div>
+    </form>
+  }
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+</section>
+<app-profile-panel />
+<app-backup-panel (resetSettings)="load()" />

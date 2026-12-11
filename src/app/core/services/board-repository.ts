@@ -58,7 +58,10 @@ export class BoardRepository {
   private readonly settings = inject(SettingsService);
   readonly boards = liveQuery(() => this.list());
 
-  async create(type: BoardType): Promise<Board> {
+  async create(
+    type: BoardType,
+    { childProfileId }: { childProfileId?: string } = {},
+  ): Promise<Board> {
     const { fontFamily, letterCase, labelPosition } = await this.settings.load();
     const now = Date.now();
     let board: Board = {
@@ -99,7 +102,17 @@ export class BoardRepository {
         board.header = 'Я хочу...';
         break;
     }
-    await this.db.boards.add(board);
+    const { boards, childProfiles } = this.db;
+    await this.db.transaction('rw', boards, childProfiles, async () => {
+      if (childProfileId) {
+        const profile = await childProfiles.get(childProfileId);
+        if (!profile) throw new Error('Профіль не знайдено.');
+        board.childProfileId = profile.id;
+        board.style.boardColor = profile.boardColor;
+        board.style.symbolSize = profile.preferredSymbolSize;
+      }
+      await boards.add(board);
+    });
     return board;
   }
 

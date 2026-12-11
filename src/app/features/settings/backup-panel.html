@@ -1,0 +1,110 @@
+<section aria-labelledby="backup">
+  <h2 id="backup">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4" />
+    </svg>
+    Резервна копія
+  </h2>
+  <p>
+    Копія містить дошки, символи, фотографії, профілі дітей і налаштування. Зберігайте файл у
+    безпечному місці.
+  </p>
+  <div class="row">
+    <button class="primary" [disabled]="busy()" (click)="download()">
+      Зберегти резервну копію
+    </button>
+    <button [disabled]="busy()" (click)="picker.click()">Відновити</button>
+    <input
+      #picker
+      hidden
+      type="file"
+      accept=".json,application/json"
+      aria-label="Файл резервної копії"
+      (change)="inspect(picker, review)"
+    />
+  </div>
+  @if (busy()) {
+    <p role="status">Обробляємо дані…</p>
+  }
+  @if (status()) {
+    <p role="status">{{ status() }}</p>
+  }
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  <div class="row between divided">
+    <p>Перед видаленням даних збережіть резервну копію.</p>
+    <button class="remove" [disabled]="busy()" (click)="typed.set(''); erase.showModal()">
+      Видалити всі дані
+    </button>
+  </div>
+</section>
+
+<dialog #review aria-labelledby="restore-title" (close)="pending.set(undefined)">
+  <h2 id="restore-title">Відновити дані</h2>
+  @if (pending(); as backup) {
+    <p>{{ backup.file.name }}</p>
+    <strong
+      >Дошок — {{ backup.counts.boards }}, символів — {{ backup.counts.symbols }}, профілів —
+      {{ backup.counts.profiles }}</strong
+    >
+    @if (replacing()) {
+      <p>
+        На цьому пристрої буде видалено: дошок — {{ backup.local.boards }}, символів —
+        {{ backup.local.symbols }}, профілів — {{ backup.local.profiles }}. Цю дію неможливо
+        скасувати.
+      </p>
+      <button [disabled]="busy()" (click)="download()">Спершу зберегти поточні дані</button>
+      <label
+        >Введіть ЗАМІНИТИ для підтвердження
+        <input
+          #replaceWord
+          autocomplete="off"
+          [value]="typedReplace()"
+          (input)="typedReplace.set(replaceWord.value)"
+        />
+      </label>
+      <div class="row">
+        <button (click)="replacing.set(false)">Назад</button>
+        <button
+          class="danger"
+          [disabled]="!confirmed(typedReplace(), 'ЗАМІНИТИ') || busy()"
+          (click)="restore('replace', review)"
+        >
+          Підтвердити заміну
+        </button>
+      </div>
+    } @else {
+      <p>
+        Під час об’єднання залишаться новіші версії дошок, поточні налаштування та наявні профілі.
+        Нові профілі з копії буде додано.
+      </p>
+      <div class="row">
+        <button class="primary" (click)="restore('merge', review)">Об’єднати</button>
+        <button class="remove" (click)="replacing.set(true)">Замінити все</button>
+      </div>
+    }
+  }
+  <button (click)="review.close()">Скасувати</button>
+</dialog>
+
+<dialog #erase aria-labelledby="erase-title">
+  <h2 id="erase-title">Видалити всі дані?</h2>
+  <p>
+    Усі дошки, символи, фотографії, профілі та налаштування в цьому браузері буде видалено назавжди.
+  </p>
+  <label
+    >Введіть ВИДАЛИТИ для підтвердження
+    <input #word autocomplete="off" [value]="typed()" (input)="typed.set(word.value)" />
+  </label>
+  <div class="row">
+    <button (click)="erase.close()">Скасувати</button>
+    <button
+      class="danger"
+      [disabled]="!confirmed(typed(), 'ВИДАЛИТИ') || busy()"
+      (click)="clear(erase)"
+    >
+      Видалити всі дані
+    </button>
+  </div>
+</dialog>
