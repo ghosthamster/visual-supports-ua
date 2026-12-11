@@ -172,6 +172,17 @@
   padding: var(--space-6) var(--space-5);
 }
 
+@media (max-width: 899.98px) and (min-width: 640px) {
+  .brand-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 780px) and (min-width: 640px) {
   .main-nav a {
     padding: 0 var(--space-2);

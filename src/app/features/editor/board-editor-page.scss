@@ -1,0 +1,220 @@
+@use 'responsive-board' as board;
+
+// Scope touch sizing and layout adjustments to the editor's projected board and controls.
+app-board-editor-page {
+  .canvas {
+    @include board.responsive-board;
+    @container (min-width: 40rem) {
+      .first-then-board app-symbol-card,
+      .choice-board app-symbol-card {
+        width: calc(var(--card-size) * 1.35);
+        --card-font: var(--text-lg);
+        --heading-font: var(--text-base);
+      }
+    }
+  }
+  display: block;
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .editor-bar,
+  .cards-bar,
+  .item-tools .actions,
+  .card-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .editor-bar {
+    margin-bottom: var(--space-5);
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target-min);
+    font-weight: var(--weight-bold);
+  }
+  a {
+    text-decoration: none;
+  }
+  .status {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    margin-right: auto;
+  }
+  .vs-btn {
+    min-width: var(--touch-target-min);
+    padding-inline: var(--space-4);
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    &:enabled:hover,
+    &[href]:hover {
+      box-shadow: var(--shadow-md);
+    }
+  }
+  .undo {
+    padding: 0;
+  }
+  .workspace {
+    display: grid;
+    gap: var(--space-6);
+    grid-template-columns: minmax(0, 1fr) minmax(23rem, 30%);
+    align-items: start;
+  }
+  .canvas {
+    min-width: 0;
+  }
+  .board-title {
+    width: 100%;
+    font-weight: var(--weight-extrabold);
+    font-size: var(--text-xl);
+    margin-bottom: var(--space-4);
+  }
+  app-board-view .print-fit-hint {
+    display: none;
+  }
+  .fit {
+    margin: 0 0 var(--space-3);
+    padding: var(--space-3);
+    background: var(--color-surface-raised);
+    border-radius: var(--radius-md);
+  }
+  .cards-bar {
+    justify-content: space-between;
+    margin: var(--space-5) 0 var(--space-3);
+  }
+  .cards-bar h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+  .card-action {
+    overflow-wrap: anywhere;
+    svg {
+      flex-shrink: 0;
+    }
+  }
+  .index {
+    display: grid;
+    place-items: center;
+    background: var(--color-surface-raised);
+    border-radius: var(--radius-pill);
+    min-width: var(--space-8);
+    height: var(--space-8);
+  }
+  .workspace > aside {
+    max-height: calc(100dvh - 7rem);
+    overflow: auto;
+    position: sticky;
+    top: 6rem;
+  }
+  .workspace app-board-style-controls .style-controls {
+    :is(button, input, select) {
+      min-width: var(--touch-target-min);
+      min-height: var(--touch-target-min);
+    }
+    .control-group,
+    .step-editor-row {
+      min-width: 0;
+    }
+    .toggle-switch {
+      width: var(--space-14);
+      padding-inline: var(--space-2);
+      border-block: var(--space-3) solid transparent;
+      background-clip: padding-box;
+      border-radius: var(--radius-xl);
+    }
+    .control-label,
+    .seg-btn {
+      font-size: var(--text-sm);
+    }
+  }
+  .item-tools,
+  .settings-sheet {
+    color: var(--color-text);
+    background: var(--color-surface);
+    padding: var(--space-5);
+    border-radius: var(--radius-lg);
+    border: var(--border-width) solid var(--color-border-strong);
+    width: min(26rem, 96vw);
+    max-width: 100%;
+    max-height: 90dvh;
+    overscroll-behavior: contain;
+    &::backdrop {
+      background: rgb(0 0 0 / 40%);
+    }
+  }
+  .item-tools {
+    .cards-bar {
+      margin-top: 0;
+    }
+    input {
+      margin-top: var(--space-2);
+      width: 100%;
+    }
+    .actions {
+      margin-block: var(--space-4);
+    }
+    .actions button {
+      flex: auto;
+    }
+  }
+  .settings-sheet {
+    width: min(40rem, 100vw);
+    margin: auto auto 0;
+    padding: 0 var(--space-2) var(--space-4);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+  .sheet-top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: var(--space-2);
+    background: var(--color-surface);
+    text-align: right;
+  }
+  @media (max-width: 64rem) {
+    .workspace {
+      display: flex;
+      flex-direction: column;
+    }
+    .canvas {
+      width: 100%;
+    }
+    .open-sheet {
+      position: sticky;
+      bottom: var(--space-3);
+      align-self: stretch;
+      box-shadow: var(--shadow-md);
+    }
+  }
+  @media (max-width: 40rem) {
+    .open-sheet {
+      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    }
+    .editor-bar {
+      gap: var(--space-2);
+    }
+    .status {
+      margin-left: auto;
+      margin-right: 0;
+    }
+    .editor-bar .vs-btn:not(.undo) {
+      flex: auto;
+    }
+    .show {
+      width: 100%;
+    }
+    .board-title {
+      font-size: var(--text-lg);
+    }
+  }
+}

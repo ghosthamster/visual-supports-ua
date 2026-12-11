@@ -26,7 +26,10 @@ describe('SymbolCard', () => {
 
   it('renders picture, formatted label above/below/none, heading strip, and done state', () => {
     const fixture = TestBed.createComponent(SymbolCard);
-    fixture.componentRef.setInput('imageUrl', 'https://static.arasaac.org/pictograms/2248/2248_500.png');
+    fixture.componentRef.setInput(
+      'imageUrl',
+      'https://static.arasaac.org/pictograms/2248/2248_500.png',
+    );
     fixture.componentRef.setInput('label', 'Вода');
     fixture.componentRef.setInput('letterCase', 'upper');
     fixture.componentRef.setInput('labelPosition', 'below');
@@ -59,7 +62,10 @@ describe('SymbolCard', () => {
     const fixture = TestBed.createComponent(SymbolCard);
     const onActivate = vi.fn();
     fixture.componentInstance.activate.subscribe(onActivate);
-    fixture.componentRef.setInput('imageUrl', 'https://static.arasaac.org/pictograms/2248/2248_500.png');
+    fixture.componentRef.setInput(
+      'imageUrl',
+      'https://static.arasaac.org/pictograms/2248/2248_500.png',
+    );
     fixture.componentRef.setInput('label', 'Вода');
     fixture.componentRef.setInput('mode', 'show');
     fixture.detectChanges();

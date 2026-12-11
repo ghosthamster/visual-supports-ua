@@ -92,7 +92,9 @@
   font-size: 0.86rem;
   font-weight: var(--weight-bold, 700);
   cursor: pointer;
-  transition: background var(--duration-fast, 120ms) ease, border-color var(--duration-fast, 120ms) ease;
+  transition:
+    background var(--duration-fast, 120ms) ease,
+    border-color var(--duration-fast, 120ms) ease;
 
   &:hover {
     border-color: var(--color-primary, #93b4d8);
@@ -153,9 +155,17 @@
   padding: 0;
   transition: transform var(--duration-fast, 100ms) ease;
 
-  &:hover { transform: scale(1.1); }
-  &.is-selected { border: 3px solid var(--color-text, #1c2430); box-shadow: 0 0 0 2px #ffffff inset; }
-  &--sm { width: 22px; height: 22px; }
+  &:hover {
+    transform: scale(1.1);
+  }
+  &.is-selected {
+    border: 3px solid var(--color-text, #1c2430);
+    box-shadow: 0 0 0 2px #ffffff inset;
+  }
+  &--sm {
+    width: 22px;
+    height: 22px;
+  }
 }
 
 .toggle-switch {
@@ -171,7 +181,9 @@
   transition: background var(--duration-fast, 150ms) ease;
   flex-shrink: 0;
 
-  &.is-on { background: var(--color-primary, #2f6fb8); }
+  &.is-on {
+    background: var(--color-primary, #2f6fb8);
+  }
 }
 
 .toggle-thumb {
@@ -183,7 +195,9 @@
   box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
   transition: transform var(--duration-fast, 150ms) ease;
 
-  .is-on & { transform: translateX(20px); }
+  .is-on & {
+    transform: translateX(20px);
+  }
 }
 
 .steps-editor {
@@ -209,4 +223,6 @@
   color: var(--color-text-muted, #4c5a6b);
 }
 
-.mini-swatches { grid-column: 1 / -1; }
+.mini-swatches {
+  grid-column: 1 / -1;
+}

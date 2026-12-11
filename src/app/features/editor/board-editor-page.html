@@ -1,0 +1,248 @@
+@if (session.board(); as board) {
+  <div class="editor-bar">
+    <a class="back" routerLink="/">← Мої дошки</a>
+    <span class="status" role="status">
+      @switch (session.status()) {
+        @case ('saved') {
+          ✓ Збережено
+        }
+        @case ('saving') {
+          Зберігаю…
+        }
+        @case ('failed') {
+          Не вдалося зберегти
+        }
+        @case ('conflict') {
+          Не збережено
+        }
+      }
+    </span>
+    @if (session.status() === 'failed') {
+      <button type="button" class="vs-btn" (click)="session.flush()">Повторити</button>
+    }
+    <button
+      class="vs-btn vs-btn--secondary undo"
+      type="button"
+      aria-label="Скасувати останню зміну"
+      title="Скасувати (Ctrl+Z)"
+      [disabled]="!history().length"
+      (click)="undo()"
+    >
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2" />
+      </svg>
+    </button>
+    <button
+      type="button"
+      class="vs-btn vs-btn--secondary"
+      [disabled]="copying()"
+      (click)="duplicate()"
+    >
+      Дублювати
+    </button>
+    <a class="vs-btn vs-btn--secondary" [routerLink]="['/board', board.id, 'print']">Друк</a>
+    <a class="vs-btn show" [routerLink]="['/board', board.id, 'show']">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path d="M4 2 18 10 4 18Z" />
+      </svg>
+      Показати дітям
+    </a>
+  </div>
+  @if (session.status() === 'conflict') {
+    <div class="conflict" role="alert">
+      Дошку змінено в іншій вкладці
+      <button type="button" class="vs-btn" (click)="session.reload()">
+        Завантажити нову версію
+      </button>
+    </div>
+  }
+  @if (copyError()) {
+    <p role="alert">Не вдалося створити копію дошки.</p>
+  }
+  @if (session.error()) {
+    <p role="alert">{{ session.error() }}</p>
+  }
+  <div class="workspace">
+    <section class="canvas" aria-label="Редактор дошки">
+      <input
+        class="vs-control board-title"
+        #title
+        aria-label="Назва дошки"
+        [value]="board.title"
+        (input)="rename(title.value)"
+        (blur)="title.value = board.title.trim()"
+        (keydown.enter)="title.blur()"
+      />
+      <app-board-view
+        [board]="session.preview()!"
+        [symbolLabels]="session.labels()"
+        [symbolImages]="session.images()"
+        mode="edit"
+        (itemPick)="pick($event)"
+        (rewardPick)="pick('reward')"
+        (toggleDone)="toggle($event)"
+      />
+
+      <div class="cards-bar">
+        <h2>{{ board.type === 'token' ? 'Нагорода' : 'Картки' }}</h2>
+        @if (board.type !== 'token' && board.items.length < limits[board.type][1]) {
+          <button #addCard type="button" class="vs-btn vs-btn--secondary" (click)="add()">
+            + Додати картку
+          </button>
+        }
+      </div>
+      <span class="sr-only" role="status">{{ deleteStatus() }}</span>
+      <div class="card-list">
+        @for (
+          entry of board.type === 'token' ? [board.reward] : board.items;
+          track $index;
+          let i = $index
+        ) {
+          @let caption = entry ? label(entry) : 'Обрати винагороду';
+          <button
+            #card
+            type="button"
+            [attr.aria-label]="
+              (board.type === 'token' ? 'Нагорода: ' : 'Картка ' + (i + 1) + ': ') +
+              caption +
+              '. Редагувати'
+            "
+            class="vs-btn vs-btn--secondary card-action"
+            (click)="openTools(board.type === 'token' ? 'reward' : i, tools)"
+            aria-haspopup="dialog"
+          >
+            @if (board.type !== 'token') {
+              <span class="index">{{ i + 1 }}</span>
+            }
+            <span>{{ caption }}</span>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4" />
+            </svg>
+          </button>
+        }
+      </div>
+    </section>
+
+    <ng-template #settings>
+      @if (hint()) {
+        <p class="fit" role="status">{{ hint() }}</p>
+      }
+      <app-board-style-controls
+        [board]="board"
+        [availableTokenSymbols]="tokenOptions()"
+        (boardChange)="settingsChange($event)"
+      />
+    </ng-template>
+    @if (compact()) {
+      <button
+        class="vs-btn vs-btn--secondary open-sheet"
+        type="button"
+        aria-haspopup="dialog"
+        (click)="sheet.showModal()"
+      >
+        Налаштування дошки
+      </button>
+      <dialog #sheet class="settings-sheet" aria-label="Налаштування дошки">
+        <div class="sheet-top">
+          <button type="button" class="vs-btn" (click)="sheet.close()">Готово</button>
+        </div>
+        <ng-container *ngTemplateOutlet="settings" />
+      </dialog>
+    } @else {
+      <aside><ng-container *ngTemplateOutlet="settings" /></aside>
+    }
+  </div>
+
+  <dialog #tools class="item-tools" aria-labelledby="edit-card">
+    <div class="cards-bar">
+      <h2 id="edit-card">{{ target() === 'reward' ? 'Нагорода' : 'Картка ' + (+target() + 1) }}</h2>
+      <button type="button" class="vs-btn" (click)="tools.close()">Готово</button>
+    </div>
+    <span class="sr-only" role="status">{{ moveStatus() }}</span>
+    @if (item(); as current) {
+      @if (current.symbolId && !session.missing(current)) {
+        <label for="card-label">Підпис на цій дошці</label>
+        <input
+          class="vs-control"
+          id="card-label"
+          #caption
+          [value]="current.label ?? ''"
+          [placeholder]="session.labels()[current.symbolId]"
+          (input)="patch({ label: caption.value || undefined })"
+          (keydown.enter)="tools.close()"
+        />
+      }
+      <div class="actions">
+        <button
+          type="button"
+          class="vs-btn vs-btn--secondary"
+          (click)="tools.close(); pick(target())"
+        >
+          {{ current.symbolId ? 'Змінити символ' : 'Обрати символ' }}
+        </button>
+        @if (current.symbolId) {
+          <button type="button" class="vs-btn vs-btn--secondary" (click)="assign(); tools.close()">
+            Очистити
+          </button>
+        }
+      </div>
+      @if (target() !== 'reward') {
+        @let vertical = board.type === 'schedule' && board.style.orientation !== 'horizontal';
+        <div class="actions">
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary"
+            #earlier
+            [disabled]="target() === 0"
+            (click)="move(-1, later)"
+          >
+            {{ vertical ? '↑ Раніше' : '← Раніше' }}
+          </button>
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary"
+            #later
+            [disabled]="target() === board.items.length - 1"
+            (click)="move(1, earlier)"
+          >
+            {{ vertical ? 'Пізніше ↓' : 'Пізніше →' }}
+          </button>
+        </div>
+        <button
+          type="button"
+          class="vs-btn vs-btn--danger"
+          [disabled]="board.items.length <= limits[board.type][0]"
+          (click)="remove(); tools.close()"
+        >
+          Видалити картку
+        </button>
+      }
+    } @else if (target() === 'reward') {
+      <button type="button" class="vs-btn" (click)="tools.close(); pick('reward')">
+        Обрати винагороду
+      </button>
+    }
+  </dialog>
+  <app-symbol-picker (picked)="assign($event)" />
+} @else {
+  <app-board-load-state />
+}

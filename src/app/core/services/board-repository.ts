@@ -5,6 +5,9 @@ import { APP_DB } from './app-db';
 import { newId } from './record-utils';
 import { SettingsService } from './settings.service';
 
+export class BoardDeletedError extends Error {}
+export class BoardConflictError extends Error {}
+
 const titles: Record<BoardType, string> = {
   firstThen: 'Спочатку / Потім',
   schedule: 'Візуальний розклад',
@@ -124,12 +127,37 @@ export class BoardRepository {
     return this.db.boards.orderBy('updatedAt').reverse().toArray();
   }
 
-  async save(board: Board): Promise<Board> {
+  async save(board: Board, expectedUpdatedAt = board.updatedAt): Promise<Board> {
     const title = board.title.trim();
     if (!title) throw new Error('Введіть назву дошки.');
-    const saved = { ...board, title, updatedAt: Math.max(Date.now(), board.updatedAt + 1) };
-    await this.db.boards.put(saved);
-    return saved;
+    return this.update(board.id, (stored) => {
+      // Check inside the write transaction, even if the tab never lost visibility.
+      if (stored.updatedAt !== expectedUpdatedAt) throw new BoardConflictError();
+      return { ...board, title };
+    });
+  }
+
+  setDone(id: string, index: number, done: boolean): Promise<Board> {
+    return this.update(id, (stored) => ({
+      ...stored,
+      items: stored.items.map((item, i) => (i === index ? { ...item, done } : item)),
+    }));
+  }
+
+  resetDone(id: string): Promise<Board> {
+    return this.update(id, (stored) => ({
+      ...stored,
+      items: stored.items.map((item) => ({ ...item, done: false })),
+    }));
+  }
+
+  private update(id: string, patch: (stored: Board) => Board): Promise<Board> {
+    return this.db.transaction('rw', this.db.boards, async () => {
+      const stored = await this.requireBoard(id);
+      const saved = { ...patch(stored), updatedAt: Math.max(Date.now(), stored.updatedAt + 1) };
+      await this.db.boards.put(saved);
+      return saved;
+    });
   }
 
   async duplicate(id: string): Promise<Board> {
@@ -181,7 +209,7 @@ export class BoardRepository {
 
   private async requireBoard(id: string): Promise<Board> {
     const board = await this.get(id);
-    if (!board) throw new Error('Дошку не знайдено.');
+    if (!board) throw new BoardDeletedError('Дошку не знайдено.');
     return board;
   }
 }

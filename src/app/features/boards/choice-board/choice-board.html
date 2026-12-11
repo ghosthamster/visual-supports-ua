@@ -9,11 +9,7 @@
 >
   <h2 class="choice-header">{{ headerText() }}</h2>
 
-  <div
-    class="choice-grid"
-    [class.cols-2]="gridCols() === 2"
-    [class.cols-3]="gridCols() === 3"
-  >
+  <div class="choice-grid" [class.cols-2]="gridCols() === 2" [class.cols-3]="gridCols() === 3">
     @for (option of options(); track option.index) {
       <div class="choice-cell" [class.has-cut-border]="mode() === 'print'">
         <app-symbol-card

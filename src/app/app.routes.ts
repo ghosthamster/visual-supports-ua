@@ -1,17 +1,37 @@
-import { Routes } from '@angular/router';
-import { Placeholder } from './pages/placeholder';
+import { type CanDeactivateFn, Routes } from '@angular/router';
+import type { BoardSession } from './features/editor/board-session';
 
-// Feature branches replace the placeholders with lazy-loaded components.
+const saveBoard: CanDeactivateFn<{ session: BoardSession }> = (page) => page.session.canLeave();
+
 export const routes: Routes = [
   {
     path: '',
     loadComponent: () => import('./features/library/library').then((m) => m.Library),
     data: { title: 'Мої дошки' },
   },
-  { path: 'board/new/:type', component: Placeholder, data: { title: 'Нова дошка' } },
-  { path: 'board/:id/edit', component: Placeholder, data: { title: 'Редактор' } },
-  { path: 'board/:id/show', component: Placeholder, data: { title: 'Показ' } },
-  { path: 'board/:id/print', component: Placeholder, data: { title: 'Друк' } },
+  {
+    path: 'board/new/:type',
+    loadComponent: () => import('./features/editor/new-board-page').then((m) => m.NewBoardPage),
+    data: { title: 'Нова дошка' },
+  },
+  {
+    path: 'board/:id/edit',
+    loadComponent: () =>
+      import('./features/editor/board-editor-page').then((m) => m.BoardEditorPage),
+    canDeactivate: [saveBoard],
+    data: { title: 'Редактор' },
+  },
+  {
+    path: 'board/:id/show',
+    loadComponent: () => import('./features/editor/board-show-page').then((m) => m.BoardShowPage),
+    canDeactivate: [saveBoard],
+    data: { title: 'Показ' },
+  },
+  {
+    path: 'board/:id/print',
+    loadComponent: () => import('./features/editor/board-print-page').then((m) => m.BoardPrintPage),
+    data: { title: 'Друк' },
+  },
   {
     path: 'symbols',
     loadComponent: () => import('./features/symbols/symbols-page').then((m) => m.SymbolsPage),

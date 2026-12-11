@@ -52,9 +52,7 @@ export class SymbolCard {
 
   protected readonly isInteractive = computed(
     () =>
-      this.interactive() &&
-      this.mode() !== 'print' &&
-      !(this.mode() === 'show' && this.isEmpty()),
+      this.interactive() && this.mode() !== 'print' && !(this.mode() === 'show' && this.isEmpty()),
   );
 
   protected readonly resolvedFontFamily = computed(() =>
@@ -88,7 +86,9 @@ export class SymbolCard {
       if (this.mode() === 'edit') {
         parts.push('натисніть, щоб змінити символ');
       } else if (this.mode() === 'show') {
-        parts.push(this.done() ? 'натисніть, щоб зняти позначку' : 'натисніть, щоб позначити виконаним');
+        parts.push(
+          this.done() ? 'натисніть, щоб зняти позначку' : 'натисніть, щоб позначити виконаним',
+        );
       }
     }
     return parts.join(', ');

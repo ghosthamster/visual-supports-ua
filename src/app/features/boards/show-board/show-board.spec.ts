@@ -41,6 +41,21 @@ describe('ShowBoard', () => {
     opener.remove();
   });
 
+  it('keeps the dialog open on exit when closeOnExit is false, so a cancelled navigation is not blank', async () => {
+    const fixture = TestBed.createComponent(ShowBoard);
+    const onExit = vi.fn();
+    fixture.componentInstance.exit.subscribe(onExit);
+    fixture.componentRef.setInput('closeOnExit', false);
+    fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector('dialog.show-dialog') as HTMLDialogElement;
+    (fixture.nativeElement.querySelector('button.show-btn--exit') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(onExit).toHaveBeenCalledTimes(1);
+    expect(dialog.hasAttribute('open')).toBe(true);
+    fixture.destroy();
+    expect(dialog.hasAttribute('open')).toBe(false);
+  });
+
   it('only exits fullscreen when document.fullscreenElement is its own stage element', async () => {
     const doc = TestBed.inject(DOCUMENT);
     const externalEl = doc.createElement('div');
