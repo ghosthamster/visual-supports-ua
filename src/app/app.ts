@@ -1,9 +1,10 @@
 import { Component, computed, DOCUMENT, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AppUpdate } from './core/app-update';
 import { ThemePreference, ThemeService } from './core/theme.service';
 
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppUpdate],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',

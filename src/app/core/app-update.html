@@ -1,0 +1,19 @@
+<div class="app-update" aria-live="polite">
+  @if (!online()) {
+    <span class="offline-chip">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.2a5 5 0 0 1 7 0" />
+        <path d="M3 3l18 18" />
+      </svg>
+      Офлайн
+    </span>
+  }
+  @if (updateReady()) {
+    <div class="update-banner">
+      <span>Доступна нова версія</span>
+      <button type="button" class="update-button" [disabled]="updating()" (click)="applyUpdate()">
+        Оновити
+      </button>
+    </div>
+  }
+</div>

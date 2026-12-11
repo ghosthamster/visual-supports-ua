@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Візуальні підтримки</title>
+  <rect width="512" height="512" rx="112" fill="#f7f4ee"/>
+  <g>
+    <rect x="72" y="136" width="124" height="240" rx="32" fill="#b8332a"/>
+    <circle cx="134" cy="214" r="28" fill="#ffffff"/>
+    <rect x="102" y="296" width="64" height="22" rx="11" fill="#ffffff"/>
+    <rect x="316" y="136" width="124" height="240" rx="32" fill="#246b42"/>
+    <circle cx="378" cy="214" r="28" fill="#ffffff"/>
+    <rect x="346" y="296" width="64" height="22" rx="11" fill="#ffffff"/>
+    <path d="M222 256h68M262 224l32 32-32 32" fill="none" stroke="#1c242b" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
