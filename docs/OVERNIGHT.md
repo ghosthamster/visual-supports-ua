@@ -7,7 +7,7 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 - [x] M0 scaffold, shared models, Dexie schema, ARASAAC spike (main)
 - [x] feat/data-layer: PR #1 merged after Sonnet review + Codex fixes (73 tests). Fixed a Linux-only CI failure myself (Dexie vs Node Blob constructor; src/test-setup.ts).
 - [~] feat/board-ui: PR #2 reviewed by Codex: merge after fixes (A4 clipping at L/XL, Ctrl+P skips print tree, pagination, dialog focus). Gemini fixing.
-- [~] feat/vocabulary-uk: PR #4 reviewed by Gemini (Spanish text in 4 pictograms, calques, better ids, +32 words incl. укриття/повітряна тривога, sensory). Sonnet applying.
+- [x] feat/vocabulary-uk: PR #4 merged. 231 words, all with verified pictograms, after Gemini language review.
 - [~] feat/themes: PR #3 reviewed by Sonnet (header too tall on phones, white flash on load, contrast toggle bug, border contrast). Gemini fixing. Merges before PR #2.
 
 - [~] feat/symbol-picker: picker dialog, /symbols, /vocabulary review page (Sonnet)
