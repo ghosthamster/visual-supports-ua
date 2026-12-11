@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { Board } from '../../../core/models';
@@ -99,13 +100,16 @@ describe('FirstThenBoard', () => {
     });
   });
 
-  it('highlights "Потім" when "Спочатку" is done and celebrates when all steps are done', () => {
+  it('highlights "Потім", celebrates on false->true transition, focuses reset button, and emits single resetAll', () => {
+    const doc = TestBed.inject(DOCUMENT);
     const board = makeFirstThenBoard(2);
     board.items[0].done = true;
 
     const fixture = TestBed.createComponent(FirstThenBoard);
-    const toggled: number[] = [];
-    fixture.componentInstance.toggleDone.subscribe((idx) => toggled.push(idx));
+    const onToggle = vi.fn();
+    const onResetAll = vi.fn();
+    fixture.componentInstance.toggleDone.subscribe(onToggle);
+    fixture.componentInstance.resetAll.subscribe(onResetAll);
     fixture.componentRef.setInput('board', board);
     fixture.componentRef.setInput('mode', 'show');
     fixture.detectChanges();
@@ -115,7 +119,7 @@ describe('FirstThenBoard', () => {
     expect(cells[1].classList.contains('is-next-highlight')).toBe(true);
     expect(fixture.nativeElement.querySelector('.celebration-overlay')).toBeNull();
 
-    // Mark all steps done -> celebration overlay appears with reset button.
+    // Mark all steps done -> false->true transition shows celebration overlay and focuses «Ще раз».
     const allDoneBoard: Board = {
       ...board,
       items: board.items.map((item) => ({ ...item, done: true })),
@@ -125,10 +129,33 @@ describe('FirstThenBoard', () => {
 
     const celebration = fixture.nativeElement.querySelector('.celebration-overlay') as HTMLElement;
     expect(celebration).toBeTruthy();
-    expect(celebration.textContent).toContain('Усе зроблено! Молодець!');
+    expect(celebration.getAttribute('aria-live')).toBeNull();
+    const heading = celebration.querySelector('.celebration-heading') as HTMLElement;
+    expect(heading.getAttribute('aria-live')).toBe('polite');
+    expect(heading.textContent?.trim()).toBe('Усе зроблено! Молодець!');
 
     const resetBtn = celebration.querySelector('.celebration-reset-btn') as HTMLButtonElement;
+    expect(doc.activeElement).toBe(resetBtn);
     resetBtn.click();
-    expect(toggled).toEqual([0, 1]);
+    expect(onResetAll).toHaveBeenCalledTimes(1);
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+
+  it('does not show celebration when opening an already-complete board and keeps reset available', () => {
+    const board = makeFirstThenBoard(2);
+    board.items.forEach((item) => (item.done = true));
+
+    const fixture = TestBed.createComponent(FirstThenBoard);
+    const onResetAll = vi.fn();
+    fixture.componentInstance.resetAll.subscribe(onResetAll);
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput('mode', 'show');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.celebration-overlay')).toBeNull();
+    const resetBtn = fixture.nativeElement.querySelector('.board-finished-btn') as HTMLButtonElement;
+    expect(resetBtn).toBeTruthy();
+    resetBtn.click();
+    expect(onResetAll).toHaveBeenCalledTimes(1);
   });
 });

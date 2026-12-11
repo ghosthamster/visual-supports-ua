@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +10,8 @@ import {
   signal,
 } from '@angular/core';
 import { Board, BoardItem } from '../../../core/models';
-import { prefersReducedMotion } from '../board-motion';
+import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
+import { reducedMotionSignal } from '../board-motion';
 import {
   BoardMode,
   DEFAULT_FIRST_THEN_COLORS,
@@ -22,7 +22,6 @@ import {
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
-import { BoardCelebration } from '../board-celebration/board-celebration';
 import { computeBoardPrintLayout } from '../print-layout';
 import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
@@ -49,7 +48,6 @@ interface FirstThenStep {
   },
 })
 export class FirstThenBoard implements OnDestroy {
-  private readonly document = inject(DOCUMENT);
   private readonly sound = inject(ShowSoundService, { optional: true });
 
   readonly board = input.required<Board>();
@@ -59,12 +57,13 @@ export class FirstThenBoard implements OnDestroy {
 
   readonly itemPick = output<number>();
   readonly toggleDone = output<number>();
+  readonly resetAll = output<void>();
 
   private prevHighlight: number | null = null;
   private initializedHighlight = false;
   private pulseTimer: ReturnType<typeof setTimeout> | null = null;
 
-  protected readonly reducedMotion = prefersReducedMotion(this.document);
+  protected readonly reducedMotion = reducedMotionSignal();
   protected readonly pulsingIndex = signal<number | null>(null);
 
   protected readonly style = computed(() => this.board().style);
@@ -113,6 +112,12 @@ export class FirstThenBoard implements OnDestroy {
     return filled.length > 0 && filled.every((s) => s.item.done);
   });
 
+  protected readonly showCelebration = useCelebrationState(
+    computed(() => this.board().id),
+    this.mode,
+    this.allDone,
+  );
+
   constructor() {
     effect(() => {
       const nextIdx = this.highlightedNextIndex();
@@ -121,7 +126,7 @@ export class FirstThenBoard implements OnDestroy {
         this.prevHighlight = nextIdx;
         return;
       }
-      if (nextIdx !== null && nextIdx !== this.prevHighlight && !this.reducedMotion) {
+      if (nextIdx !== null && nextIdx !== this.prevHighlight && !this.reducedMotion()) {
         this.pulsingIndex.set(nextIdx);
         if (this.pulseTimer !== null) {
           clearTimeout(this.pulseTimer);
@@ -158,11 +163,7 @@ export class FirstThenBoard implements OnDestroy {
   }
 
   protected resetAllDone(): void {
-    for (const step of this.steps()) {
-      if (!step.isEmpty && step.item.done) {
-        this.toggleDone.emit(step.index);
-      }
-    }
+    this.resetAll.emit();
   }
 
   ngOnDestroy(): void {

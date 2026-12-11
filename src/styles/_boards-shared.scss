@@ -1,0 +1,426 @@
+/* Shared board styles extracted from board components to avoid duplicating
+ * contrast overrides, print chrome, and finished-state reset controls across components.
+ */
+@use '../app/features/boards/board-theme';
+
+$contrast-board: ":is([data-theme='contrast'] app-first-then-board, app-first-then-board[data-theme='contrast'], [data-theme='contrast'] app-choice-board, app-choice-board[data-theme='contrast'], [data-theme='contrast'] app-schedule-board, app-schedule-board[data-theme='contrast'], [data-theme='contrast'] app-token-board, app-token-board[data-theme='contrast'])";
+$contrast-card: ":is([data-theme='contrast'] app-symbol-card, app-symbol-card[data-theme='contrast'])";
+
+/* Standalone .mode-print boards outside app-print-sheet also stay white-paper light. */
+:is(app-first-then-board, app-choice-board, app-schedule-board, app-token-board, app-symbol-card)
+  .mode-print {
+  @include board-theme.print-light-tokens;
+}
+
+/* Shared finished-board inline reset control (shown when opening an already-complete board). */
+.board-finished-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.6rem, 1.5vw, 1.25rem);
+  flex-shrink: 0;
+}
+
+.board-finished-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(3rem, 6vh, 4.75rem);
+  padding: 0 clamp(1.25rem, 3vw, 2.5rem);
+  border-radius: var(--radius-pill, 9999px);
+  border: var(--border-width-card, 2px) solid var(--color-primary, #1b6b63);
+  background: var(--color-primary, #1b6b63);
+  color: var(--color-on-primary, #ffffff);
+  font: inherit;
+  font-size: clamp(1.1rem, 2.6vh, 2.25rem);
+  font-weight: var(--weight-extrabold, 800);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm, 0 2px 6px rgb(0 0 0 / 10%));
+
+  &:hover {
+    opacity: 0.94;
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Shared print chrome across board components */
+.print-fit-hint {
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border-strong, #cbd5e1);
+  color: var(--color-text-muted, #4c5a6b);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.cut-divider {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  color: var(--color-text-muted, #6b7785);
+}
+
+.cut-divider--vertical {
+  align-self: stretch;
+  margin-inline: 1.5mm;
+}
+
+.cut-line {
+  flex: 1;
+  border-top: 0.4mm dashed var(--color-text-muted, #6b7785);
+}
+
+.cut-line-v {
+  display: block;
+  height: 100%;
+  min-height: 24mm;
+  border-left: 0.4mm dashed var(--color-text-muted, #6b7785);
+}
+
+.cut-scissors {
+  font-size: 8.5pt;
+  line-height: 1;
+}
+
+.velcro-target {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14mm;
+  height: 14mm;
+  border-radius: 50%;
+  border: 0.5mm dashed var(--color-border-strong, #8c9baa);
+}
+
+app-schedule-board {
+  .column-headers {
+    display: grid;
+    grid-template-columns: 2.2rem auto 1fr;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+    padding-inline: 0.25rem;
+    font-weight: 800;
+    font-size: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .mode-print .column-headers {
+    grid-template-columns: 7mm auto 1fr;
+    gap: 3mm;
+    margin-bottom: 2mm;
+    font-size: 9pt;
+  }
+
+  .col-label {
+    grid-column: 2;
+    text-align: center;
+  }
+
+  .col-label--done {
+    grid-column: 3;
+    color: var(--color-success, #2f8f5b);
+  }
+
+  .done-pocket {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 120px;
+    padding: 0.75rem;
+    border-radius: var(--radius-md, 16px);
+    border: 2px dashed var(--color-success, #2f8f5b);
+    @include board-theme.color-mix-bg(
+      var(--color-surface, #ffffff),
+      'var(--color-surface, #ffffff) 82%, transparent'
+    );
+  }
+
+  .mode-print .done-pocket {
+    flex-direction: row;
+    justify-content: center;
+    gap: 5mm;
+    min-width: 0;
+    width: 100%;
+    padding: 3mm 5mm;
+    border-radius: 3mm;
+  }
+
+  .done-pocket-title {
+    font-weight: 800;
+    font-size: 1rem;
+    text-transform: uppercase;
+    color: var(--color-success, #2f8f5b);
+  }
+
+  .done-pocket-box {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 80px;
+  }
+
+  .mode-print .done-pocket-box {
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+
+  .done-pocket-count {
+    font-size: 1.4rem;
+    font-weight: 800;
+  }
+}
+
+/* Unified high-contrast theme for SymbolCard */
+#{$contrast-card} .symbol-card {
+  background: #000000;
+  color: #ffea00;
+  border: 4px solid #ffea00;
+  box-shadow: none;
+}
+#{$contrast-card} .symbol-card.is-done {
+  background: #141414;
+}
+#{$contrast-card} .symbol-card.is-empty {
+  background: #000000;
+  border-color: #ffea00;
+}
+#{$contrast-card} .symbol-card:is(.is-selected, .is-highlighted) {
+  border: 6px solid #ffea00;
+  box-shadow:
+    0 0 0 5px #000000,
+    0 0 0 9px #ffea00;
+}
+#{$contrast-card} .card-heading {
+  background: #000000;
+  color: #ffea00;
+  border-bottom: 4px solid #ffea00;
+}
+#{$contrast-card} .pictogram-tile {
+  background: #ffffff;
+  border: 4px solid #ffea00;
+  border-radius: var(--radius-md, 12px);
+  padding: 5px;
+}
+#{$contrast-card} :is(.card-label, .empty-slot) {
+  color: #ffea00;
+}
+#{$contrast-card} .velcro-dot {
+  border-color: #ffea00;
+}
+#{$contrast-card} .done-check circle {
+  fill: #000000;
+  fill-opacity: 1;
+  stroke: #ffea00;
+  stroke-width: 5;
+}
+#{$contrast-card} .done-check path {
+  stroke: #ffea00;
+}
+
+/* White-paper high-contrast print for SymbolCard */
+#{$contrast-card} .symbol-card.mode-print {
+  background: #ffffff;
+  color: #000000;
+  border: 5px solid #000000;
+}
+#{$contrast-card} .symbol-card.mode-print .card-heading {
+  background: #ffffff;
+  color: #000000;
+  border-bottom: 4px solid #000000;
+}
+#{$contrast-card} .symbol-card.mode-print .pictogram-tile {
+  background: #ffffff;
+  border: 2px solid #000000;
+}
+#{$contrast-card} .symbol-card.mode-print :is(.card-label, .empty-slot) {
+  color: #000000;
+  font-weight: 800;
+}
+#{$contrast-card} .symbol-card.mode-print .velcro-dot {
+  border-color: #000000;
+}
+#{$contrast-card} .symbol-card.mode-print .done-check circle {
+  fill: #ffffff;
+  stroke: #000000;
+}
+#{$contrast-card} .symbol-card.mode-print .done-check path {
+  stroke: #000000;
+}
+
+/* Unified high-contrast theme for boards */
+#{$contrast-board} :is(.first-then-board, .choice-board, .schedule-board, .token-board) {
+  background: #000000;
+  border: 4px solid #ffea00;
+  color: #ffea00;
+}
+#{$contrast-board} .print-fit-hint {
+  background: #000000;
+  border: 2px solid #ffea00;
+  color: #ffea00;
+}
+#{$contrast-board} .board-finished-btn {
+  border: 4px solid #ffea00;
+  background: #000000;
+  color: #ffea00;
+  box-shadow: none;
+}
+#{$contrast-board}
+  :is(.step-arrow, .now-next-arrow, .done-badge, .done-pocket-title, .col-label--done, .page-badge) {
+  color: #ffea00;
+}
+#{$contrast-board} .choice-confirmation {
+  background: #000000;
+  border: 4px solid #ffea00;
+  color: #ffea00;
+}
+#{$contrast-board} .choice-reset-btn {
+  background: #ffea00;
+  color: #000000;
+  border-color: #ffea00;
+}
+#{$contrast-board}
+  :is(.progress-badge, .step-index, .done-slot, .done-pocket, .token-progress, .token-slot, .now-next-empty) {
+  background: #000000;
+  color: #ffea00;
+  border-color: #ffea00;
+}
+#{$contrast-board} .token-slot {
+  border-width: 4px;
+}
+#{$contrast-board} :is(.velcro-center, .velcro-target) {
+  border-color: #ffea00;
+}
+#{$contrast-board} .token-img-tile {
+  background: #ffffff;
+  border: 3px solid #ffea00;
+}
+#{$contrast-board} .token-svg--star path {
+  fill: #ffea00;
+  stroke: #ffea00;
+}
+#{$contrast-board} .token-svg .smiley-bg {
+  fill: #000000;
+  stroke: #ffea00;
+  stroke-width: 4;
+}
+#{$contrast-board} .token-svg .smiley-feature {
+  fill: #ffea00;
+}
+#{$contrast-board} .token-svg .smiley-mouth {
+  stroke: #ffea00;
+}
+#{$contrast-board} .mode-show .is-done-step .step-index {
+  background: #000000;
+  color: #ffea00;
+  border: 2px solid #ffea00;
+}
+#{$contrast-board} .mode-show .is-current .step-index {
+  background: #ffea00;
+  color: #000000;
+}
+
+/* White-paper high-contrast print for boards */
+#{$contrast-board}
+  :is(
+    .first-then-board.mode-print,
+    .choice-board.mode-print,
+    .schedule-board.mode-print,
+    .token-board.mode-print,
+    .token-cutout-sheet
+  ) {
+  background: #ffffff;
+  border: 5px solid #000000;
+  color: #000000;
+}
+#{$contrast-board} .token-cutout-sheet.is-standalone {
+  border: none;
+}
+#{$contrast-board}
+  .mode-print
+  :is(.step-arrow, .done-badge, .done-pocket-title, .col-label--done, .page-badge) {
+  color: #000000;
+}
+#{$contrast-board}
+  :is(.mode-print, .token-cutout-sheet)
+  :is(
+    .choice-cell.has-cut-border,
+    .velcro-center,
+    .velcro-target,
+    .cut-line,
+    .cut-line-v,
+    .cutout-header,
+    .cutout-cell
+  ) {
+  border-color: #000000;
+}
+#{$contrast-board}
+  :is(.mode-print, .token-cutout-sheet)
+  :is(.step-index, .done-slot, .done-pocket, .token-slot, .cutout-token) {
+  background: #ffffff;
+  border-color: #000000;
+  color: #000000;
+}
+#{$contrast-board}
+  :is(.mode-print, .token-cutout-sheet)
+  :is(.done-slot, .done-pocket, .token-slot, .cutout-token) {
+  border-width: 4px;
+}
+#{$contrast-board} :is(.mode-print, .token-cutout-sheet) .token-img-tile {
+  background: #ffffff;
+  border: 2px solid #000000;
+}
+#{$contrast-board} :is(.mode-print, .token-cutout-sheet) :is(.token-svg--star path, .token-svg .smiley-bg) {
+  fill: #ffffff;
+  stroke: #000000;
+  stroke-width: 4;
+}
+#{$contrast-board} :is(.mode-print, .token-cutout-sheet) .token-svg .smiley-feature {
+  fill: #000000;
+}
+#{$contrast-board} :is(.mode-print, .token-cutout-sheet) .token-svg .smiley-mouth {
+  stroke: #000000;
+}
+
+@media print {
+  #{$contrast-card} .symbol-card {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 5px solid #000000 !important;
+  }
+  #{$contrast-card} .symbol-card .card-heading {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-bottom: 4px solid #000000 !important;
+  }
+  #{$contrast-card} .symbol-card .pictogram-tile {
+    background: #ffffff !important;
+    border: 2px solid #000000 !important;
+  }
+  #{$contrast-card} .symbol-card :is(.card-label, .empty-slot) {
+    color: #000000 !important;
+    font-weight: 800 !important;
+  }
+  #{$contrast-board} :is(.first-then-board, .choice-board, .schedule-board, .token-board) {
+    background: #ffffff !important;
+    border: 5px solid #000000 !important;
+    color: #000000 !important;
+  }
+  #{$contrast-board} .step-arrow {
+    color: #000000 !important;
+  }
+  #{$contrast-board} .choice-cell.has-cut-border {
+    border-color: #000000 !important;
+  }
+}

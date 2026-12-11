@@ -73,32 +73,60 @@ describe('ScheduleBoard', () => {
     expect(onToggle).toHaveBeenCalledWith(2);
   });
 
-  it('excludes empty slots from activation and progress count in show mode', () => {
-    const board = makeScheduleBoard(3);
-    board.items[1] = { symbolId: null, done: true };
-    board.items[2] = { symbolId: null, done: false };
+  it('excludes empty slots from activation and numbers filled steps sequentially without gaps', () => {
+    const board = makeScheduleBoard(4);
+    board.items[0] = { symbolId: null, done: false };
+    board.items[1] = { symbolId: 'sym:1', done: false };
+    board.items[2] = { symbolId: null, done: true };
+    board.items[3] = { symbolId: 'sym:3', done: false };
 
     const fixture = TestBed.createComponent(ScheduleBoard);
-    const onToggle = vi.fn();
-    fixture.componentInstance.toggleDone.subscribe(onToggle);
     fixture.componentRef.setInput('board', board);
     fixture.componentRef.setInput('mode', 'show');
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    // Only 1 filled slot (index 0, done: true) -> progress must be 1 / 1, not 2 / 3.
-    expect(el.querySelector('.progress-badge')?.textContent?.trim()).toBe('Готово: 1 / 1');
-    // Only 1 interactive symbol card button and 1 done-column button (for filled slot 0).
-    expect(el.querySelectorAll('button.symbol-card').length).toBe(1);
-    expect(el.querySelectorAll('button.done-slot-btn').length).toBe(1);
+    expect(el.querySelector('.progress-badge')?.textContent?.trim()).toBe('Готово: 0 / 2');
+    expect(el.querySelectorAll('button.symbol-card').length).toBe(2);
+    expect(el.querySelectorAll('button.done-slot-btn').length).toBe(2);
+
+    // Vertical show mode step numbers must be 1, 2 (not 2, 4).
+    const verticalNums = Array.from(el.querySelectorAll('.step-index')).map((n) =>
+      n.textContent?.trim(),
+    );
+    expect(verticalNums).toEqual(['1', '2']);
+
+    // Horizontal show mode step numbers must also be 1, 2.
+    fixture.componentRef.setInput('board', {
+      ...board,
+      style: { ...board.style, orientation: 'horizontal' },
+    });
+    fixture.detectChanges();
+    const horizNums = Array.from(el.querySelectorAll('.step-index')).map((n) =>
+      n.textContent?.trim(),
+    );
+    expect(horizNums).toEqual(['1', '2']);
+
+    // nowNext strip step numbers must also be 1, 2.
+    fixture.componentRef.setInput('board', {
+      ...board,
+      style: { ...board.style, showMode: 'nowNext' },
+    });
+    fixture.detectChanges();
+    const stripNums = Array.from(el.querySelectorAll('.strip-dot-marker')).map((n) =>
+      n.textContent?.trim(),
+    );
+    expect(stripNums).toEqual(['1', '2']);
   });
 
-  it('supports "nowNext" focus mode and celebrates when all steps are completed', () => {
+  it('supports "nowNext" focus mode, celebrates on transition, and emits single resetAll', () => {
     const board = makeScheduleBoard(4, { showMode: 'nowNext' });
     // item 0 is done, item 1 is current ("Зараз"), item 2 is next ("Далі"), item 3 is upcoming.
     const fixture = TestBed.createComponent(ScheduleBoard);
     const toggled: number[] = [];
+    const onResetAll = vi.fn();
     fixture.componentInstance.toggleDone.subscribe((idx) => toggled.push(idx));
+    fixture.componentInstance.resetAll.subscribe(onResetAll);
     fixture.componentRef.setInput('board', board);
     fixture.componentRef.setInput('symbolLabels', {
       'sym:0': 'Читати',
@@ -121,7 +149,7 @@ describe('ScheduleBoard', () => {
     nowCardBtn.click();
     expect(toggled).toEqual([1]);
 
-    // When all filled items are done, calm celebration overlay appears and resets via toggleDone.
+    // When all filled items become done, celebration overlay appears and resets via single resetAll.
     const finishedBoard: Board = {
       ...board,
       items: board.items.map((item) => ({ ...item, done: true })),
@@ -135,6 +163,40 @@ describe('ScheduleBoard', () => {
 
     toggled.length = 0;
     (celebration.querySelector('.celebration-reset-btn') as HTMLButtonElement).click();
-    expect(toggled).toEqual([0, 1, 2, 3]);
+    expect(onResetAll).toHaveBeenCalledTimes(1);
+    expect(toggled).toEqual([]);
+  });
+
+  it('shows a friendly message for an empty nowNext schedule and avoids celebration on already-complete open', () => {
+    const emptyBoard = makeScheduleBoard(3, { showMode: 'nowNext' });
+    emptyBoard.items = emptyBoard.items.map(() => ({ symbolId: null, done: false }));
+
+    const fixture = TestBed.createComponent(ScheduleBoard);
+    fixture.componentRef.setInput('board', emptyBoard);
+    fixture.componentRef.setInput('mode', 'show');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.now-next-empty')?.textContent).toContain('У розкладі ще немає кроків');
+
+    // Opening a different already-complete schedule must NOT show celebration overlay, only reset button.
+    const alreadyDone: Board = {
+      ...makeScheduleBoard(2, { showMode: 'nowNext' }),
+      id: 'sched-done',
+      items: [
+        { symbolId: 'sym:0', done: true },
+        { symbolId: 'sym:1', done: true },
+      ],
+    };
+    const onResetAll = vi.fn();
+    fixture.componentInstance.resetAll.subscribe(onResetAll);
+    fixture.componentRef.setInput('board', alreadyDone);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.celebration-overlay')).toBeNull();
+    const resetBtn = el.querySelector('.board-finished-btn') as HTMLButtonElement;
+    expect(resetBtn).toBeTruthy();
+    resetBtn.click();
+    expect(onResetAll).toHaveBeenCalledTimes(1);
   });
 });

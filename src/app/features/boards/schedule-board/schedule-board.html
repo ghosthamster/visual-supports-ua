@@ -26,79 +26,17 @@
     }
 
     @if (isNowNextMode()) {
-      <div class="now-next-stage">
-        @if (currentStep(); as nowStep) {
-          <div class="now-next-slot now-next-slot--now">
-            <span class="now-next-pill now-next-pill--now">Зараз</span>
-            <app-symbol-card
-              [imageUrl]="nowStep.imageUrl"
-              [label]="nowStep.label"
-              [labelPosition]="style().labelPosition"
-              [letterCase]="style().letterCase"
-              [size]="cardSize()"
-              [heading]="nowStep.item.heading ?? ''"
-              [stepColor]="nowStep.item.color || '#1b6b63'"
-              [done]="nowStep.item.done"
-              [highlighted]="true"
-              [empty]="nowStep.isEmpty"
-              [highContrast]="style().highContrast"
-              mode="show"
-              [fontFamily]="style().fontFamily"
-              (activate)="onToggleDone(nowStep.index)"
-            />
-          </div>
-        }
-
-        @if (nextStep(); as upcomingStep) {
-          <div class="now-next-arrow" aria-hidden="true">
-            <svg viewBox="0 0 48 48" focusable="false">
-              <path d="M6 24 H38 M27 12 L40 24 L27 36" />
-            </svg>
-          </div>
-
-          <div class="now-next-slot now-next-slot--next">
-            <span class="now-next-pill now-next-pill--next">Далі</span>
-            <app-symbol-card
-              [imageUrl]="upcomingStep.imageUrl"
-              [label]="upcomingStep.label"
-              [labelPosition]="style().labelPosition"
-              [letterCase]="style().letterCase"
-              [size]="cardSize()"
-              [heading]="upcomingStep.item.heading ?? ''"
-              [stepColor]="upcomingStep.item.color ?? ''"
-              [done]="upcomingStep.item.done"
-              [empty]="upcomingStep.isEmpty"
-              [highContrast]="style().highContrast"
-              mode="show"
-              [fontFamily]="style().fontFamily"
-              (activate)="onToggleDone(upcomingStep.index)"
-            />
-          </div>
-        }
-      </div>
-
-      @if (filledSteps().length > 0) {
-        <ol class="now-next-strip" aria-label="Прогрес розкладу">
-          @for (step of filledSteps(); track step.index) {
-            <li
-              class="strip-dot"
-              [class.is-done]="step.status === 'done'"
-              [class.is-current]="step.status === 'current'"
-              [class.is-next]="step.status === 'next'"
-              [attr.title]="step.label"
-            >
-              <span class="strip-dot-marker" aria-hidden="true">
-                @if (step.status === 'done') {
-                  ✓
-                } @else {
-                  {{ step.index + 1 }}
-                }
-              </span>
-              <span class="strip-dot-label">{{ step.label }}</span>
-            </li>
-          }
-        </ol>
-      }
+      <app-schedule-now-next
+        [style]="style()"
+        [cardSize]="cardSize()"
+        [filledSteps]="filledSteps()"
+        [currentStep]="currentStep()"
+        [nextStep]="nextStep()"
+        [allDone]="allDone()"
+        [showCelebration]="showCelebration()"
+        (toggleDone)="onToggleDone($event)"
+        (resetAll)="resetAllDone()"
+      />
     } @else if (orientation() === 'vertical') {
       <div class="vertical-layout">
         @if (showDoneColumn() && mode() !== 'show') {
@@ -121,7 +59,7 @@
                   @if (mode() === 'show' && step.status === 'done') {
                     ✓
                   } @else {
-                    {{ step.index + 1 }}
+                    {{ mode() === 'show' ? step.filledNumber : step.index + 1 }}
                   }
                 </span>
 
@@ -159,8 +97,8 @@
                         [attr.aria-pressed]="step.item.done"
                         [attr.aria-label]="
                           step.item.done
-                            ? 'Зняти позначку Готово для кроку ' + (step.index + 1)
-                            : 'Позначити Готово для кроку ' + (step.index + 1)
+                            ? 'Зняти позначку Готово для кроку ' + (step.filledNumber ?? step.index + 1)
+                            : 'Позначити Готово для кроку ' + (step.filledNumber ?? step.index + 1)
                         "
                         (click)="onToggleDone(step.index)"
                       >
@@ -250,7 +188,7 @@
                       @if (mode() === 'show' && step.status === 'done') {
                         ✓
                       } @else {
-                        {{ step.index + 1 }}
+                        {{ mode() === 'show' ? step.filledNumber : step.index + 1 }}
                       }
                     </span>
                     @if (mode() === 'show' && step.status === 'current') {
@@ -293,6 +231,12 @@
             </div>
           </aside>
         }
+      </div>
+    }
+
+    @if (!isNowNextMode() && allDone() && !showCelebration()) {
+      <div class="board-finished-bar">
+        <button type="button" class="board-finished-btn" (click)="resetAllDone()">Ще раз</button>
       </div>
     }
 

@@ -94,7 +94,7 @@ describe('TokenBoard', () => {
     expect(onToggle).toHaveBeenCalledWith(3);
   });
 
-  it('triggers celebration screen with reward, static stars under reduced motion, and "Ще раз" reset', () => {
+  it('triggers celebration screen on false->true transition with reward, static stars under reduced motion, and single resetAll', () => {
     const win = window;
     const originalMatchMedia = win.matchMedia;
     Object.defineProperty(win, 'matchMedia', {
@@ -105,8 +105,10 @@ describe('TokenBoard', () => {
     try {
       const board = makeTokenBoard(3, 'star');
       const fixture = TestBed.createComponent(TokenBoard);
-      const toggled: number[] = [];
-      fixture.componentInstance.toggleDone.subscribe((idx) => toggled.push(idx));
+      const onToggle = vi.fn();
+      const onResetAll = vi.fn();
+      fixture.componentInstance.toggleDone.subscribe(onToggle);
+      fixture.componentInstance.resetAll.subscribe(onResetAll);
       fixture.componentRef.setInput('board', board);
       fixture.componentRef.setInput('symbolImages', {
         'arasaac:28099': 'https://example.test/tablet.png',
@@ -133,16 +135,35 @@ describe('TokenBoard', () => {
       expect(celebration.textContent).toContain('ПЛАНШЕТ');
       expect(celebration.querySelectorAll('.celebration-star').length).toBe(3);
 
-      // Clicking "Ще раз" emits toggleDone for every earned token slot so parent resets them.
+      // Clicking "Ще раз" emits a single resetAll.
       const resetBtn = celebration.querySelector('.celebration-reset-btn') as HTMLButtonElement;
       expect(resetBtn.textContent?.trim()).toBe('Ще раз');
       resetBtn.click();
-      expect(toggled).toEqual([0, 1, 2]);
+      expect(onResetAll).toHaveBeenCalledTimes(1);
+      expect(onToggle).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(win, 'matchMedia', {
         configurable: true,
         value: originalMatchMedia,
       });
     }
+  });
+
+  it('does not show celebration when opening an already-earned token board and offers inline reset', () => {
+    const board = makeTokenBoard(3, 'star');
+    board.items.forEach((item) => (item.done = true));
+
+    const fixture = TestBed.createComponent(TokenBoard);
+    const onResetAll = vi.fn();
+    fixture.componentInstance.resetAll.subscribe(onResetAll);
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput('mode', 'show');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.token-celebration')).toBeNull();
+    const resetBtn = fixture.nativeElement.querySelector('.board-finished-btn') as HTMLButtonElement;
+    expect(resetBtn).toBeTruthy();
+    resetBtn.click();
+    expect(onResetAll).toHaveBeenCalledTimes(1);
   });
 });

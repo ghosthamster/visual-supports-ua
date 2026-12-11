@@ -1,6 +1,57 @@
-import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
-import { prefersReducedMotion } from '../board-motion';
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  ElementRef,
+  input,
+  output,
+  Signal,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { reducedMotionSignal } from '../board-motion';
+import { BoardMode } from '../board-ui.types';
+
+/**
+ * Tracks completion celebration visibility so it only fires on a `false -> true` transition
+ * during an active show session — never when opening an already-complete board or switching boards/modes.
+ * Must be called in an Angular injection context.
+ */
+export function useCelebrationState(
+  boardId: Signal<string>,
+  mode: Signal<BoardMode>,
+  isComplete: Signal<boolean>,
+): Signal<boolean> {
+  const celebrating = signal(false);
+  let prevBoardId: string | null = null;
+  let prevMode: BoardMode | null = null;
+  let prevComplete = false;
+
+  effect(() => {
+    const currentId = boardId();
+    const currentMode = mode();
+    const currentComplete = isComplete();
+
+    if (currentId !== prevBoardId || currentMode !== prevMode) {
+      prevBoardId = currentId;
+      prevMode = currentMode;
+      prevComplete = currentComplete;
+      celebrating.set(false);
+      return;
+    }
+
+    if (currentMode === 'show' && !prevComplete && currentComplete) {
+      celebrating.set(true);
+    } else if (!currentComplete) {
+      celebrating.set(false);
+    }
+
+    prevComplete = currentComplete;
+  });
+
+  return celebrating.asReadonly();
+}
 
 /**
  * Calm, sensory-friendly celebration overlay shared by First-Then, Schedule, and Token boards.
@@ -9,7 +60,7 @@ import { prefersReducedMotion } from '../board-motion';
   selector: 'app-board-celebration',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '[class.is-reduced-motion]': 'reducedMotion',
+    '[class.is-reduced-motion]': 'reducedMotion()',
   },
   styles: `
     :host {
@@ -27,11 +78,15 @@ import { prefersReducedMotion } from '../board-motion';
       gap: clamp(1rem, 3vh, 2.5rem);
       padding: clamp(1.5rem, 4vmin, 3.5rem);
       border-radius: inherit;
-      background: color-mix(in srgb, var(--color-surface, #ffffff) 94%, var(--color-success, #236b3b));
+      background: var(--color-surface, #ffffff);
       color: var(--color-text, #1c242b);
       text-align: center;
       overflow: hidden;
       animation: celebrationFadeIn 320ms var(--ease-out, ease-out) both;
+
+      @supports (color: color-mix(in srgb, red, blue)) {
+        background: color-mix(in srgb, var(--color-surface, #ffffff) 94%, var(--color-success, #236b3b));
+      }
 
       &.is-reduced-motion {
         animation: none;
@@ -156,9 +211,9 @@ import { prefersReducedMotion } from '../board-motion';
   template: `
     <div
       class="celebration-overlay"
-      [class.is-reduced-motion]="reducedMotion"
-      role="status"
-      aria-live="polite"
+      [class.is-reduced-motion]="reducedMotion()"
+      role="region"
+      [attr.aria-label]="heading()"
     >
       <div class="celebration-stars" aria-hidden="true">
         <svg viewBox="0 0 64 64" class="celebration-star">
@@ -171,21 +226,25 @@ import { prefersReducedMotion } from '../board-motion';
           <path d="M32 6 L39.8 22.4 L58 24.8 L44.6 37.4 L48 55.4 L32 46.6 L16 55.4 L19.4 37.4 L6 24.8 L24.2 22.4 Z" />
         </svg>
       </div>
-      <h2 class="celebration-heading">{{ heading() }}</h2>
+      <h2 class="celebration-heading" role="status" aria-live="polite">{{ heading() }}</h2>
       <ng-content />
-      <button type="button" class="celebration-reset-btn" (click)="resetBoard.emit()">
+      <button #resetBtn type="button" class="celebration-reset-btn" (click)="resetBoard.emit()">
         {{ resetLabel() }}
       </button>
     </div>
   `,
 })
-export class BoardCelebration {
-  private readonly document = inject(DOCUMENT);
+export class BoardCelebration implements AfterViewInit {
+  private readonly resetBtnRef = viewChild<ElementRef<HTMLButtonElement>>('resetBtn');
 
   readonly heading = input<string>('Усе зроблено! Молодець!');
   readonly resetLabel = input<string>('Ще раз');
 
   readonly resetBoard = output<void>();
 
-  protected readonly reducedMotion = prefersReducedMotion(this.document);
+  protected readonly reducedMotion = reducedMotionSignal();
+
+  ngAfterViewInit(): void {
+    this.resetBtnRef()?.nativeElement.focus();
+  }
 }

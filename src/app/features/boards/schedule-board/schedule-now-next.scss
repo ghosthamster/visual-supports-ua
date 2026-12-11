@@ -1,0 +1,141 @@
+@use '../board-theme';
+
+:host {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.6rem, 1.5vh, 1.5rem);
+  width: 100%;
+}
+
+.now-next-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  padding: clamp(1.25rem, 3vmin, 2.5rem);
+  border-radius: var(--radius-lg, 20px);
+  border: 2px dashed var(--color-border-strong, #8c9baa);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #1c2430);
+  text-align: center;
+  max-width: 36rem;
+  margin: auto;
+}
+
+.now-next-empty-title {
+  margin: 0;
+  font-size: clamp(1.4rem, 3.6vh, 3rem);
+  font-weight: var(--weight-extrabold, 800);
+}
+
+.now-next-empty-hint {
+  margin: 0;
+  font-size: clamp(1rem, 2.2vh, 1.6rem);
+  color: var(--color-text-muted, #4e5964);
+}
+
+.now-next-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.75rem, 2.5vw, 3rem);
+  width: 100%;
+}
+
+.now-next-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.45rem, 1.2vh, 1.25rem);
+  min-height: 0;
+
+  &--now {
+    --show-card-size: clamp(230px, min(44cqi, 64cqb), 1200px);
+    --show-card-height: min(68cqb, 1100px);
+    --show-card-font: clamp(1.75rem, 4.8vh, 11rem);
+    --show-heading-font: clamp(1.5rem, 4.2vh, 9rem);
+  }
+
+  &--next {
+    opacity: 0.9;
+    --show-card-size: clamp(180px, min(33cqi, 52cqb), 920px);
+    --show-card-height: min(56cqb, 880px);
+    --show-card-font: clamp(1.5rem, 4.2vh, 9.5rem);
+    --show-heading-font: clamp(1.35rem, 4vh, 8.5rem);
+  }
+}
+
+.now-next-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25em 0.9em;
+  border-radius: var(--radius-pill, 9999px);
+  font-size: clamp(1.35rem, 3.6vh, 4rem);
+  font-weight: var(--weight-extrabold, 800);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+
+  &--now { background: var(--color-primary, #1b6b63); color: var(--color-on-primary, #ffffff); }
+  &--next {
+    background: var(--color-surface-raised, #e2e7df);
+    color: var(--color-text, #1c242b);
+    border: 2px solid var(--color-border-strong, #756d60);
+  }
+}
+
+.now-next-arrow {
+  width: clamp(38px, 5vmin, 96px);
+  height: clamp(38px, 5vmin, 96px);
+  color: var(--color-card-border, #2b3a4a);
+  flex-shrink: 0;
+  svg { width: 100%; height: 100%; }
+  path { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+}
+
+.now-next-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.4rem, 1vw, 1rem);
+  flex-shrink: 0;
+}
+
+.strip-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill, 9999px);
+  @include board-theme.color-mix-bg(
+    var(--color-surface, #ffffff),
+    'var(--color-surface, #ffffff) 75%, transparent'
+  );
+  border: 2px solid var(--color-border, #cdc5b7);
+  font-size: clamp(0.95rem, 2vh, 2rem);
+  font-weight: var(--weight-bold, 700);
+  color: var(--color-text-muted, #4e5964);
+
+  &.is-done { opacity: 0.65; text-decoration: line-through; border-color: var(--color-success, #236b3b); color: var(--color-success, #236b3b); }
+  &.is-current { background: var(--color-primary, #1b6b63); border-color: var(--color-primary, #1b6b63); color: var(--color-on-primary, #ffffff); }
+  &.is-next { border-color: var(--color-border-strong, #756d60); color: var(--color-text, #1c242b); }
+}
+
+.strip-dot-marker { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4em; font-weight: 800; }
+
+@container show-stage (max-aspect-ratio: 1/1) {
+  .now-next-stage { flex-direction: column; gap: clamp(0.45rem, 1.2cqb, 1.25rem); }
+  .now-next-slot--now { --show-card-size: clamp(220px, min(78cqi, 38cqb), 800px); --show-card-height: min(37cqb, 560px); }
+  .now-next-slot--next { --show-card-size: clamp(170px, min(64cqi, 28cqb), 620px); --show-card-height: min(27cqb, 420px); }
+  .now-next-arrow { transform: rotate(90deg); width: clamp(30px, 4vmin, 56px); height: clamp(30px, 4vmin, 56px); }
+}

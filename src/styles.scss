@@ -1,6 +1,7 @@
 /* Global styles. Print rules live with each print layout; this handles theme tokens & base typography. */
 @use 'styles/tokens';
 @use 'styles/themes';
+@use 'styles/boards-shared';
 
 *,
 *::before,

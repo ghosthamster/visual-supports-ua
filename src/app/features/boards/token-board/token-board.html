@@ -36,6 +36,11 @@
             <p class="token-progress" aria-live="polite">
               Зібрано: {{ earnedCount() }} з {{ tokenCount() }}
             </p>
+            @if (allEarned() && !showCelebration()) {
+              <div class="board-finished-bar">
+                <button type="button" class="board-finished-btn" (click)="resetTokens()">Ще раз</button>
+              </div>
+            }
           }
         </div>
 
@@ -57,8 +62,8 @@
                 type="button"
                 class="token-slot"
                 [class.is-earned]="slot.earned"
-                [class.is-popping]="poppingIndices().has(slot.index) && !reducedMotion"
-                [class.is-reduced-motion]="reducedMotion"
+                [class.is-popping]="poppingIndices().has(slot.index) && !reducedMotion()"
+                [class.is-reduced-motion]="reducedMotion()"
                 [attr.aria-pressed]="slot.earned"
                 [attr.aria-label]="
                   'Жетон ' +

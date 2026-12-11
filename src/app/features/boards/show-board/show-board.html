@@ -7,10 +7,63 @@
   <div
     #stage
     class="show-stage"
-    [class.is-reduced-motion]="reducedMotion"
+    [class.is-reduced-motion]="reducedMotion()"
     [style.--board-raw-color]="boardColor() || null"
   >
     <div class="corner-controls no-print" role="toolbar" aria-label="Керування показом">
+      @if (showReset()) {
+        <div class="guarded-wrap">
+          <button
+            type="button"
+            class="corner-btn corner-btn--reset"
+            [class.is-holding]="holdingAction() === 'reset'"
+            aria-label="Скинути прогрес дошки. Утримуйте або двічі натисніть"
+            title="Утримуйте або двічі натисніть, щоб скинути"
+            (contextmenu)="$event.preventDefault()"
+            (pointerdown)="onActionPointerDown('reset', $event)"
+            (pointerup)="onActionPointerUp()"
+            (pointerleave)="onActionPointerCancel()"
+            (pointercancel)="onActionPointerCancel()"
+            (click)="onActionClick('reset')"
+          >
+            <span
+              class="hold-fill"
+              aria-hidden="true"
+              [style.transform]="
+                reducedMotion() && holdingAction() === 'reset'
+                  ? 'scaleX(' + holdStepScale() + ')'
+                  : null
+              "
+            ></span>
+            <svg
+              class="btn-icon"
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </button>
+
+          <span
+            class="corner-hint reset-hint"
+            [class.is-visible]="hintAction() === 'reset' || holdingAction() === 'reset'"
+            role="status"
+            aria-live="polite"
+          >
+            {{ resetHintText() }}
+          </span>
+        </div>
+      }
+
       <button
         type="button"
         class="corner-btn corner-btn--sound"
@@ -20,6 +73,7 @@
           sound.enabled() ? 'Вимкнути м’який звук' : 'Увімкнути м’який звук'
         "
         [attr.title]="sound.enabled() ? 'Звук увімкнено' : 'Звук вимкнено'"
+        (contextmenu)="$event.preventDefault()"
         (click)="toggleSound()"
       >
         @if (sound.enabled()) {
@@ -46,6 +100,7 @@
             isFullscreen() ? 'Вийти з повноекранного режиму' : 'Розгорнути на весь екран'
           "
           [attr.title]="isFullscreen() ? 'Звичайний екран' : 'На весь екран'"
+          (contextmenu)="$event.preventDefault()"
           (click)="toggleFullscreen()"
         >
           @if (isFullscreen()) {
@@ -66,34 +121,43 @@
         </button>
       }
 
-      <div class="exit-wrap">
+      <div class="guarded-wrap exit-wrap">
         <button
           #exitBtn
           type="button"
           class="corner-btn show-btn--exit"
-          [class.is-holding]="holdingExit()"
-          aria-label="Вийти з режиму показу. Утримуйте, щоб вийти"
-          title="Утримуйте, щоб вийти"
-          (pointerdown)="onExitPointerDown($event)"
-          (pointerup)="onExitPointerUp()"
-          (pointerleave)="onExitPointerCancel()"
-          (pointercancel)="onExitPointerCancel()"
-          (click)="onExitClick()"
+          [class.is-holding]="holdingAction() === 'exit'"
+          aria-label="Вийти з режиму показу. Утримуйте, двічі натисніть Enter або Esc"
+          title="Утримуйте, щоб вийти (або Esc / двічі Enter)"
+          (contextmenu)="$event.preventDefault()"
+          (pointerdown)="onActionPointerDown('exit', $event)"
+          (pointerup)="onActionPointerUp()"
+          (pointerleave)="onActionPointerCancel()"
+          (pointercancel)="onActionPointerCancel()"
+          (click)="onActionClick('exit')"
         >
-          <span class="exit-hold-fill" aria-hidden="true"></span>
-          <svg class="exit-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false">
+          <span
+            class="hold-fill exit-hold-fill"
+            aria-hidden="true"
+            [style.transform]="
+              reducedMotion() && holdingAction() === 'exit'
+                ? 'scaleX(' + holdStepScale() + ')'
+                : null
+            "
+          ></span>
+          <svg class="btn-icon exit-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false">
             <line x1="6" y1="6" x2="18" y2="18" />
             <line x1="18" y1="6" x2="6" y2="18" />
           </svg>
         </button>
 
         <span
-          class="exit-hint"
-          [class.is-visible]="exitHintVisible() || holdingExit()"
+          class="corner-hint exit-hint"
+          [class.is-visible]="hintAction() === 'exit' || holdingAction() === 'exit'"
           role="status"
           aria-live="polite"
         >
-          Утримуйте, щоб вийти
+          {{ exitHintText() }}
         </span>
       </div>
     </div>

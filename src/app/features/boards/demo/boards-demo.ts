@@ -93,6 +93,10 @@ export class BoardsDemo implements AfterViewInit {
     return list.find((b) => b.type === tab) ?? list[0];
   });
 
+  protected readonly activeBoardHasDone = computed(() =>
+    this.activeBoard().items.some((item) => item.done),
+  );
+
   protected readonly printableBoards = computed<readonly Board[]>(() =>
     this.activeTab() === 'all' ? this.boards() : [this.activeBoard()],
   );
@@ -133,6 +137,37 @@ export class BoardsDemo implements AfterViewInit {
         });
         return { ...board, items, updatedAt: Date.now() };
       }),
+    );
+  }
+
+  protected onResetDone(boardId: string): void {
+    this.boards.update((list) =>
+      list.map((board) =>
+        board.id === boardId
+          ? {
+              ...board,
+              items: board.items.map((item) => ({ ...item, done: false })),
+              updatedAt: Date.now(),
+            }
+          : board,
+      ),
+    );
+  }
+
+  protected onSelectChoice(boardId: string, index: number | null): void {
+    this.boards.update((list) =>
+      list.map((board) =>
+        board.id === boardId
+          ? {
+              ...board,
+              items: board.items.map((item, i) => ({
+                ...item,
+                done: index !== null && i === index && Boolean(item.symbolId),
+              })),
+              updatedAt: Date.now(),
+            }
+          : board,
+      ),
     );
   }
 

@@ -1,17 +1,15 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
-  inject,
   input,
   OnDestroy,
   output,
   signal,
 } from '@angular/core';
 import { LabelPosition, LetterCase, SymbolSize } from '../../../core/models';
-import { prefersReducedMotion } from '../board-motion';
+import { reducedMotionSignal } from '../board-motion';
 import { BoardMode, formatLabelCase, resolveBoardFontStack } from '../board-ui.types';
 import { pickReadableTextColor } from '../color-contrast';
 
@@ -34,8 +32,6 @@ import { pickReadableTextColor } from '../color-contrast';
   },
 })
 export class SymbolCard implements OnDestroy {
-  private readonly document = inject(DOCUMENT);
-
   readonly imageUrl = input<string | null>(null);
   readonly label = input<string>('');
   readonly labelPosition = input<LabelPosition>('below');
@@ -67,7 +63,7 @@ export class SymbolCard implements OnDestroy {
   private prevDone = false;
   private animTimer: ReturnType<typeof setTimeout> | null = null;
 
-  protected readonly reducedMotion = prefersReducedMotion(this.document);
+  protected readonly reducedMotion = reducedMotionSignal();
   protected readonly justCompleted = signal(false);
 
   constructor() {
@@ -79,7 +75,7 @@ export class SymbolCard implements OnDestroy {
         return;
       }
       if (!this.prevDone && currentDone) {
-        if (!this.reducedMotion) {
+        if (!this.reducedMotion()) {
           this.justCompleted.set(true);
           if (this.animTimer !== null) {
             clearTimeout(this.animTimer);

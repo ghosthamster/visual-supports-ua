@@ -10,7 +10,7 @@
     <h2 class="board-header">{{ board().header }}</h2>
   }
 
-  <div class="steps-row" [class.steps-3]="steps().length >= 3" [attr.inert]="allDone() ? '' : null">
+  <div class="steps-row" [class.steps-3]="steps().length >= 3" [attr.inert]="showCelebration() ? '' : null">
     @for (step of steps(); track step.index; let last = $last) {
       <div
         class="step-cell"
@@ -48,7 +48,13 @@
     }
   </div>
 
-  @if (allDone()) {
+  @if (allDone() && !showCelebration()) {
+    <div class="board-finished-bar">
+      <button type="button" class="board-finished-btn" (click)="resetAllDone()">Ще раз</button>
+    </div>
+  }
+
+  @if (showCelebration()) {
     <app-board-celebration heading="Усе зроблено! Молодець!" (resetBoard)="resetAllDone()" />
   }
 

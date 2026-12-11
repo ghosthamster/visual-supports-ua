@@ -41,6 +41,8 @@ export class ChoiceBoard {
 
   readonly itemPick = output<number>();
   readonly toggleDone = output<number>();
+  readonly resetAll = output<void>();
+  readonly choiceSelect = output<number | null>();
 
   protected readonly style = computed(() => this.board().style);
   protected readonly fontStack = computed(() => resolveBoardFontStack(this.style().fontFamily));
@@ -88,22 +90,17 @@ export class ChoiceBoard {
     }
     if (this.mode() === 'show') {
       if (!target.done) {
-        for (const opt of this.options()) {
-          if (opt.index !== index && !opt.isEmpty && opt.item.done) {
-            this.toggleDone.emit(opt.index);
-          }
-        }
         this.sound?.playStepChime();
+        this.choiceSelect.emit(index);
+      } else {
+        this.choiceSelect.emit(null);
       }
+      return;
     }
     this.toggleDone.emit(index);
   }
 
   protected clearSelection(): void {
-    for (const opt of this.options()) {
-      if (!opt.isEmpty && opt.item.done) {
-        this.toggleDone.emit(opt.index);
-      }
-    }
+    this.resetAll.emit();
   }
 }

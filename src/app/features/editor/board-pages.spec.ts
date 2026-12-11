@@ -33,6 +33,7 @@ describe('Board routes', () => {
     save: vi.fn<BoardRepository['save']>(),
     setDone: vi.fn<BoardRepository['setDone']>(),
     resetDone: vi.fn<BoardRepository['resetDone']>(),
+    setChoice: vi.fn<BoardRepository['setChoice']>(),
     duplicate: vi.fn<BoardRepository['duplicate']>(),
   };
   const library = {
@@ -82,6 +83,14 @@ describe('Board routes', () => {
           ...board,
           updatedAt: board.updatedAt + 1,
           items: board.items.map((item) => ({ ...item, done: false })),
+        }),
+    );
+    repo.setChoice.mockImplementation(
+      async (_id, index) =>
+        (board = {
+          ...board,
+          updatedAt: board.updatedAt + 1,
+          items: board.items.map((item, i) => ({ ...item, done: index !== null && i === index })),
         }),
     );
     library.get.mockImplementation(async (id) => (id === water.id ? water : undefined));
@@ -284,26 +293,59 @@ describe('Board routes', () => {
     expect(el<HTMLButtonElement>('.undo').disabled).toBe(true);
   });
 
-  it('patches only done flags from Show and goes back through history from the library', async () => {
+  it('patches only done flags from Show, resets in one write via celebration, and exits on double activation', async () => {
     board.items[0].done = false;
     await harness.navigateByUrl('/');
     await harness.navigateByUrl('/board/a/show');
     await settle();
     const back = vi.spyOn(TestBed.inject(Location), 'back');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    expect(button('Скинути')).toBeUndefined();
     el('button.symbol-card').click();
     await settle();
     expect(repo.setDone).toHaveBeenCalledWith('a', 0, true);
     expect(board.items[0].done).toBe(true);
-    button('Скинути').click();
+    button('Ще раз').click();
     await settle();
+    expect(repo.resetDone).toHaveBeenCalledTimes(1);
     expect(repo.resetDone).toHaveBeenCalledWith('a');
     expect(board.items.every((item) => !item.done)).toBe(true);
     expect(repo.save).not.toHaveBeenCalled();
+    // Single tap on exit does not leave; double activation exits.
+    el('.show-btn--exit').click();
+    await settle();
+    expect(back).not.toHaveBeenCalled();
     el('.show-btn--exit').click();
     await settle();
     expect(back).toHaveBeenCalledOnce();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('writes choice selection in one transaction and allows guarded corner reset in Show', async () => {
+    board.type = 'choice';
+    board.items = [
+      { symbolId: water.id, done: true, label: 'Вода' },
+      { symbolId: water.id, done: false, label: 'Сік' },
+    ];
+    await harness.navigateByUrl('/board/a/show');
+    await settle();
+    const cards = harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('button.symbol-card');
+    cards[1].click();
+    await settle();
+    expect(repo.setChoice).toHaveBeenCalledTimes(1);
+    expect(repo.setChoice).toHaveBeenCalledWith('a', 1);
+    expect(board.items.map((item) => item.done)).toEqual([false, true]);
+    expect(repo.setDone).not.toHaveBeenCalled();
+
+    const cornerReset = el<HTMLButtonElement>('.corner-btn--reset');
+    expect(cornerReset).toBeTruthy();
+    cornerReset.click();
+    await settle();
+    expect(repo.resetDone).not.toHaveBeenCalled();
+    cornerReset.click();
+    await settle();
+    expect(repo.resetDone).toHaveBeenCalledWith('a');
+    expect(board.items.every((item) => !item.done)).toBe(true);
   });
 
   it('goes back through history from Print opened inside the app', async () => {
@@ -322,6 +364,7 @@ describe('Board routes', () => {
     const back = vi.spyOn(TestBed.inject(Location), 'back');
     await harness.navigateByUrl('/board/a/show');
     await settle();
+    el('.show-btn--exit').click();
     el('.show-btn--exit').click();
     await settle();
     expect(back).not.toHaveBeenCalled();

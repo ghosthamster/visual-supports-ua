@@ -1,11 +1,13 @@
 @use '../board-print';
+@use '../board-theme';
 
 :host {
   display: block;
 }
 
-/* Print sheets always represent white paper — even for high-contrast boards/themes. */
+/* Print sheets always represent white paper — even under night, calm, or contrast themes. */
 .sheet {
+  @include board-theme.print-light-tokens;
   position: relative;
   box-sizing: border-box;
   display: flex;

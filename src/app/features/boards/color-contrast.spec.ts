@@ -8,32 +8,42 @@ import {
 } from './color-contrast';
 
 describe('color-contrast helpers', () => {
-  it('parses 3-digit, 6-digit, 8-digit hex and rgb() colours', () => {
+  it('parses 3-, 4-, 6-, 8-digit hex and rgb()/rgba() colours including alpha', () => {
     expect(parseCssColor('#fff')).toEqual({ r: 255, g: 255, b: 255 });
     expect(parseCssColor('#000000')).toEqual({ r: 0, g: 0, b: 0 });
     expect(parseCssColor(' #2f6fb8 ')).toEqual({ r: 47, g: 111, b: 184 });
-    expect(parseCssColor('#2f6fb8cc')).toEqual({ r: 47, g: 111, b: 184 });
+    expect(parseCssColor('#0000')).toEqual({ r: 0, g: 0, b: 0, a: 0 });
+    expect(parseCssColor('#2f6fb8cc')).toEqual({ r: 47, g: 111, b: 184, a: 0.8 });
+    expect(parseCssColor('#00000000')).toEqual({ r: 0, g: 0, b: 0, a: 0 });
+    expect(parseCssColor('#000000ff')).toEqual({ r: 0, g: 0, b: 0, a: 1 });
     expect(parseCssColor('rgb(10, 20, 30)')).toEqual({ r: 10, g: 20, b: 30 });
-    expect(parseCssColor('rgb(10 20 30 / 80%)')).toEqual({ r: 10, g: 20, b: 30 });
+    expect(parseCssColor('rgb(10 20 30 / 80%)')).toEqual({ r: 10, g: 20, b: 30, a: 0.8 });
+    expect(parseCssColor('rgba(10, 20, 30, 0.25)')).toEqual({ r: 10, g: 20, b: 30, a: 0.25 });
     expect(parseCssColor('')).toBeNull();
     expect(parseCssColor('not-a-color')).toBeNull();
     expect(parseCssColor('rgb(300, 0, 0)')).toBeNull();
+    expect(parseCssColor('rgba(10, 20, 30, 1.5)')).toBeNull();
   });
 
-  it('computes WCAG relative luminance and contrast ratio', () => {
+  it('computes WCAG relative luminance and contrast ratio (including alpha compositing)', () => {
     expect(relativeLuminance('#000000')).toBeCloseTo(0, 5);
     expect(relativeLuminance('#ffffff')).toBeCloseTo(1, 5);
+    expect(relativeLuminance('#00000000')).toBeCloseTo(1, 5);
+    expect(relativeLuminance('#000000ff')).toBeCloseTo(0, 5);
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 2);
     expect(contrastRatio('#ffffff', '#ffffff')).toBeCloseTo(1, 2);
     expect(contrastRatio('invalid', '#ffffff')).toBeNull();
   });
 
-  it('picks readable black/white text colour by luminance', () => {
+  it('picks readable black/white text colour by luminance including 8-digit hex alpha', () => {
     expect(pickReadableTextColor('#ffffff')).toBe('#000000');
     expect(pickReadableTextColor('#eef5fc')).toBe('#000000');
     expect(pickReadableTextColor('#ffea00')).toBe('#000000');
     expect(pickReadableTextColor('#d97b29')).toBe('#000000');
     expect(pickReadableTextColor('#000000')).toBe('#ffffff');
+    expect(pickReadableTextColor('#000000ff')).toBe('#ffffff');
+    expect(pickReadableTextColor('#00000000')).toBe('#000000');
+    expect(pickReadableTextColor('#00000033')).toBe('#000000');
     expect(pickReadableTextColor('#2f6fb8')).toBe('#ffffff');
     expect(pickReadableTextColor('#7a4eb8')).toBe('#ffffff');
     expect(pickReadableTextColor('#4c5a6b')).toBe('#ffffff');

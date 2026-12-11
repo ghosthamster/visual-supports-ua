@@ -3,6 +3,7 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
   input,
@@ -11,12 +12,15 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { prefersReducedMotion } from '../board-motion';
+import { reducedMotionSignal } from '../board-motion';
 import { ShowSoundService } from '../show-sound.service';
 
 export const SHOW_EXIT_HOLD_MS = 1000;
 export const SHOW_EXIT_DOUBLE_TAP_MS = 450;
 const EXIT_HINT_HIDE_MS = 2600;
+const HOLD_PROGRESS_STEPS = 3;
+
+type GuardedAction = 'exit' | 'reset';
 
 @Component({
   selector: 'app-show-board',
@@ -38,8 +42,11 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
    * cancelled (e.g. an unsaved-changes guard) pass false; ngOnDestroy closes it.
    */
   readonly closeOnExit = input<boolean>(true);
+  /** Show a long-press / double-tap guarded reset button in the corner controls. */
+  readonly showReset = input<boolean>(false);
 
   readonly exit = output<void>();
+  readonly resetBoard = output<void>();
 
   private readonly document = inject(DOCUMENT);
   protected readonly sound = inject(ShowSoundService);
@@ -50,17 +57,37 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   private openerElement: HTMLElement | null = null;
   private focusRestored = false;
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
+  private holdStepTimer: ReturnType<typeof setInterval> | null = null;
   private hintTimer: ReturnType<typeof setTimeout> | null = null;
-  private lastTapTimestamp = 0;
-  private exitedViaHold = false;
+  private lastTapByAction: Record<GuardedAction, number> = { exit: 0, reset: 0 };
+  private completedViaHold: GuardedAction | null = null;
 
   protected readonly isFullscreen = signal(false);
   protected readonly fullscreenSupported = signal(
     typeof this.document.documentElement?.requestFullscreen === 'function',
   );
-  protected readonly holdingExit = signal(false);
-  protected readonly exitHintVisible = signal(false);
-  protected readonly reducedMotion = prefersReducedMotion(this.document);
+  protected readonly holdingAction = signal<GuardedAction | null>(null);
+  protected readonly hintAction = signal<GuardedAction | null>(null);
+  protected readonly holdStep = signal(0);
+  protected readonly reducedMotion = reducedMotionSignal();
+
+  protected readonly holdStepScale = computed(() =>
+    Math.min(1, this.holdStep() / HOLD_PROGRESS_STEPS),
+  );
+
+  protected readonly exitHintText = computed(() => {
+    if (this.reducedMotion() && this.holdingAction() === 'exit' && this.holdStep() > 0) {
+      return `Утримуйте… ${this.holdStep()}/${HOLD_PROGRESS_STEPS} (або Esc / двічі Enter)`;
+    }
+    return 'Утримуйте, щоб вийти (або Esc / двічі Enter)';
+  });
+
+  protected readonly resetHintText = computed(() => {
+    if (this.reducedMotion() && this.holdingAction() === 'reset' && this.holdStep() > 0) {
+      return `Утримуйте… ${this.holdStep()}/${HOLD_PROGRESS_STEPS}`;
+    }
+    return 'Утримуйте або двічі натисніть, щоб скинути';
+  });
 
   ngAfterViewInit(): void {
     const active = this.document.activeElement;
@@ -85,50 +112,61 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
     }
   }
 
-  protected onExitPointerDown(event: PointerEvent): void {
+  protected onActionPointerDown(action: GuardedAction, event: PointerEvent): void {
     if (event.pointerType === 'mouse' && event.button !== 0) {
       return;
     }
-    this.exitedViaHold = false;
-    this.clearHoldTimer();
-    this.holdingExit.set(true);
-    this.showExitHint();
+    this.completedViaHold = null;
+    this.clearHoldTimers();
+    this.holdingAction.set(action);
+    this.holdStep.set(1);
+    this.showActionHint(action);
+
+    const stepIntervalMs = Math.floor(SHOW_EXIT_HOLD_MS / HOLD_PROGRESS_STEPS);
+    this.holdStepTimer = setInterval(() => {
+      this.holdStep.update((step) => Math.min(HOLD_PROGRESS_STEPS, step + 1));
+    }, stepIntervalMs);
 
     this.holdTimer = setTimeout(() => {
-      this.holdTimer = null;
-      this.holdingExit.set(false);
-      this.exitedViaHold = true;
-      void this.requestExit();
+      this.clearHoldTimers();
+      this.holdingAction.set(null);
+      this.holdStep.set(0);
+      this.completedViaHold = action;
+      this.executeAction(action);
     }, SHOW_EXIT_HOLD_MS);
   }
 
-  protected onExitPointerUp(): void {
-    this.clearHoldTimer();
-    this.holdingExit.set(false);
+  protected onActionPointerUp(): void {
+    this.clearHoldTimers();
+    this.holdingAction.set(null);
+    this.holdStep.set(0);
   }
 
-  protected onExitPointerCancel(): void {
-    this.clearHoldTimer();
-    this.holdingExit.set(false);
+  protected onActionPointerCancel(): void {
+    this.clearHoldTimers();
+    this.holdingAction.set(null);
+    this.holdStep.set(0);
   }
 
-  protected onExitClick(): void {
-    if (this.exitedViaHold) {
-      this.exitedViaHold = false;
+  protected onActionClick(action: GuardedAction): void {
+    if (this.completedViaHold === action) {
+      this.completedViaHold = null;
       return;
     }
 
     const now = Date.now();
-    if (this.lastTapTimestamp > 0 && now - this.lastTapTimestamp <= SHOW_EXIT_DOUBLE_TAP_MS) {
-      this.lastTapTimestamp = 0;
-      this.clearHoldTimer();
-      this.holdingExit.set(false);
-      void this.requestExit();
+    const lastTap = this.lastTapByAction[action];
+    if (lastTap > 0 && now - lastTap <= SHOW_EXIT_DOUBLE_TAP_MS) {
+      this.lastTapByAction[action] = 0;
+      this.clearHoldTimers();
+      this.holdingAction.set(null);
+      this.holdStep.set(0);
+      this.executeAction(action);
       return;
     }
 
-    this.lastTapTimestamp = now;
-    this.showExitHint();
+    this.lastTapByAction[action] = now;
+    this.showActionHint(action);
   }
 
   protected async toggleFullscreen(): Promise<void> {
@@ -153,8 +191,10 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   }
 
   protected async requestExit(): Promise<void> {
-    this.clearHoldTimer();
+    this.clearHoldTimers();
     this.clearHintTimer();
+    this.holdingAction.set(null);
+    this.holdStep.set(0);
     if (this.isOwnFullscreen() && typeof this.document.exitFullscreen === 'function') {
       try {
         await this.document.exitFullscreen();
@@ -178,7 +218,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.clearHoldTimer();
+    this.clearHoldTimers();
     this.clearHintTimer();
     if (this.isOwnFullscreen() && typeof this.document.exitFullscreen === 'function') {
       void this.document.exitFullscreen().catch(() => undefined);
@@ -186,21 +226,35 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
     this.closeDialogAndRestoreFocus();
   }
 
-  private showExitHint(): void {
-    this.exitHintVisible.set(true);
+  private executeAction(action: GuardedAction): void {
+    if (action === 'exit') {
+      void this.requestExit();
+      return;
+    }
+    this.clearHintTimer();
+    this.hintAction.set(null);
+    this.resetBoard.emit();
+  }
+
+  private showActionHint(action: GuardedAction): void {
+    this.hintAction.set(action);
     this.clearHintTimer();
     this.hintTimer = setTimeout(() => {
       this.hintTimer = null;
-      if (!this.holdingExit()) {
-        this.exitHintVisible.set(false);
+      if (this.holdingAction() !== action) {
+        this.hintAction.set(null);
       }
     }, EXIT_HINT_HIDE_MS);
   }
 
-  private clearHoldTimer(): void {
+  private clearHoldTimers(): void {
     if (this.holdTimer !== null) {
       clearTimeout(this.holdTimer);
       this.holdTimer = null;
+    }
+    if (this.holdStepTimer !== null) {
+      clearInterval(this.holdStepTimer);
+      this.holdStepTimer = null;
     }
   }
 

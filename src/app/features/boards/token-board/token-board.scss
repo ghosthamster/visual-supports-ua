@@ -35,6 +35,7 @@
   }
 
   &.mode-print {
+    --board-tint-strength: 100%;
     padding: 4.5mm;
     border-radius: 4mm;
     border: 0.6mm solid var(--color-card-border, #2b3a4a);
@@ -79,7 +80,10 @@
   margin: 0;
   padding: 0.35rem 1rem;
   border-radius: var(--radius-pill, 999px);
-  background: color-mix(in srgb, var(--color-accent, #9e4c10) 16%, var(--color-surface, #ffffff));
+  @include board-theme.color-mix-bg(
+    var(--color-surface, #ffffff),
+    'var(--color-accent, #9e4c10) 16%, var(--color-surface, #ffffff)'
+  );
   color: var(--color-accent, #8f4c12);
   font-weight: var(--weight-extrabold, 800);
   font-size: clamp(1.1rem, 2.6vh, 2.6rem);
@@ -124,13 +128,23 @@
   padding: 0.4rem;
   border-radius: 50%;
   border: 3px dashed var(--color-border-strong, #8a99ad);
-  background: color-mix(in srgb, var(--color-surface, #ffffff) 90%, transparent);
+  @include board-theme.color-mix-bg(
+    var(--color-surface, #ffffff),
+    'var(--color-surface, #ffffff) 90%, transparent'
+  );
   cursor: pointer;
   touch-action: manipulation;
   transition: transform var(--duration-fast, 120ms) ease, border-color var(--duration-fast, 120ms) ease;
 
   &:hover { transform: scale(1.04); border-color: var(--color-accent, #d97b29); }
-  &.is-earned { border-style: solid; border-color: var(--color-accent, #d97b29); background: color-mix(in srgb, var(--color-accent, #d97b29) 14%, var(--color-surface, #ffffff)); }
+  &.is-earned {
+    border-style: solid;
+    border-color: var(--color-accent, #d97b29);
+    @include board-theme.color-mix-bg(
+      var(--color-surface-raised, #fff9eb),
+      'var(--color-accent, #d97b29) 14%, var(--color-surface, #ffffff)'
+    );
+  }
   &.is-popping .token-piece { animation: tokenPop 360ms var(--ease-out, ease-out) both; }
   &.is-reduced-motion, &.is-reduced-motion .token-piece { animation: none; transition: none; }
   &--print { cursor: default; border-width: 0.6mm; &:hover { transform: none; } }
@@ -178,11 +192,13 @@
 }
 
 .token-cutout-sheet {
+  --board-tint-strength: 100%;
   box-sizing: border-box;
   padding: 5mm;
   border: 0.5mm solid var(--color-border-strong, #cbd5e1);
   border-radius: 4mm;
   background: var(--color-surface, #ffffff);
+  color: var(--color-text, #1c2430);
   &.is-standalone { border: none; padding: 2mm 0; }
 }
 
@@ -192,35 +208,6 @@
 .cutout-grid { display: grid; grid-template-columns: repeat(5, 31mm); justify-content: center; gap: 3mm; }
 .cutout-cell { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 31mm; height: 31mm; padding: 2mm; border: 0.45mm dashed var(--color-text-muted, #64748b); break-inside: avoid; }
 .cutout-token { display: flex; align-items: center; justify-content: center; width: 25mm; height: 25mm; border-radius: 50%; border: 0.6mm solid var(--color-accent, #d97b29); background: #fffdf6; }
-
-:host-context([data-theme='contrast']) {
-  .token-board { background: #000000; border: 4px solid #ffea00; color: #ffea00; }
-  .token-progress, .token-slot { background: #000000; color: #ffea00; border-color: #ffea00; }
-  .token-slot { border-width: 4px; }
-  .velcro-center { border-color: #ffea00; }
-  .token-img-tile { background: #ffffff; border: 3px solid #ffea00; }
-  .token-svg {
-    &--star path { fill: #ffea00; stroke: #ffea00; }
-    .smiley-bg { fill: #000000; stroke: #ffea00; stroke-width: 4; }
-    .smiley-feature { fill: #ffea00; }
-    .smiley-mouth { stroke: #ffea00; }
-  }
-  .token-board.mode-print,
-  .token-cutout-sheet {
-    background: #ffffff;
-    border: 5px solid #000000;
-    color: #000000;
-    &.is-standalone { border: none; }
-    .token-slot, .cutout-token { background: #ffffff; border: 4px solid #000000; }
-    .velcro-center, .cutout-header, .cutout-cell { border-color: #000000; }
-    .token-img-tile { background: #ffffff; border: 2px solid #000000; }
-    .token-svg {
-      &--star path, .smiley-bg { fill: #ffffff; stroke: #000000; stroke-width: 4; }
-      .smiley-feature { fill: #000000; }
-      .smiley-mouth { stroke: #000000; }
-    }
-  }
-}
 
 @keyframes tokenPop {
   0% { opacity: 0.3; transform: scale(0.35); }
@@ -247,9 +234,7 @@
 }
 
 @media print {
-  :host-context([data-theme='contrast']) .token-board {
-    background: #ffffff !important;
-    border: 5px solid #000000 !important;
-    color: #000000 !important;
+  .token-board {
+    --board-tint-strength: 100%;
   }
 }

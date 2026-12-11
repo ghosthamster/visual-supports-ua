@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { Board, BoardItem } from '../../../core/models';
-import { BoardCelebration } from '../board-celebration/board-celebration';
+import { Board } from '../../../core/models';
+import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
 import {
   BoardMode,
   resolveBoardFontStack,
@@ -10,22 +10,14 @@ import {
   SymbolLabelMap,
 } from '../board-ui.types';
 import { computeBoardPrintLayout, ScheduleSliceSpec } from '../print-layout';
-import { computeScheduleFocusState, ScheduleStepStatus } from '../schedule-show';
+import { computeScheduleFocusState } from '../schedule-show';
 import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
-
-interface ScheduleStep {
-  index: number;
-  item: BoardItem;
-  imageUrl: string | null;
-  label: string;
-  isEmpty: boolean;
-  status: ScheduleStepStatus;
-}
+import { ScheduleNowNext, ScheduleStep } from './schedule-now-next';
 
 @Component({
   selector: 'app-schedule-board',
-  imports: [SymbolCard, BoardCelebration],
+  imports: [SymbolCard, BoardCelebration, ScheduleNowNext],
   templateUrl: './schedule-board.html',
   styleUrl: './schedule-board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,6 +40,7 @@ export class ScheduleBoard {
 
   readonly itemPick = output<number>();
   readonly toggleDone = output<number>();
+  readonly resetAll = output<void>();
 
   protected readonly style = computed(() => this.board().style);
   protected readonly fontStack = computed(() => resolveBoardFontStack(this.style().fontFamily));
@@ -68,14 +61,19 @@ export class ScheduleBoard {
     const images = this.symbolImages();
     const labels = this.symbolLabels();
     const statuses = this.focusState().statuses;
-    return this.board().items.map((item, index) => ({
-      index,
-      item,
-      imageUrl: resolveItemImage(item, images),
-      label: resolveItemLabel(item, labels),
-      isEmpty: !item.symbolId,
-      status: statuses[index] ?? 'empty',
-    }));
+    let filledRank = 0;
+    return this.board().items.map((item, index) => {
+      const isEmpty = !item.symbolId;
+      return {
+        index,
+        filledNumber: isEmpty ? null : ++filledRank,
+        item,
+        imageUrl: resolveItemImage(item, images),
+        label: resolveItemLabel(item, labels),
+        isEmpty,
+        status: statuses[index] ?? 'empty',
+      };
+    });
   });
 
   protected readonly steps = computed<ScheduleStep[]>(() => {
@@ -99,8 +97,12 @@ export class ScheduleBoard {
     return idx === null ? null : (this.allSteps()[idx] ?? null);
   });
 
-  protected readonly showCelebration = computed(
-    () => this.mode() === 'show' && this.focusState().allDone,
+  protected readonly allDone = computed(() => this.mode() === 'show' && this.focusState().allDone);
+
+  protected readonly showCelebration = useCelebrationState(
+    computed(() => this.board().id),
+    this.mode,
+    this.allDone,
   );
 
   protected readonly horizontalPrintRows = computed<ScheduleStep[][]>(() => {
@@ -157,10 +159,6 @@ export class ScheduleBoard {
   }
 
   protected resetAllDone(): void {
-    for (const step of this.allSteps()) {
-      if (!step.isEmpty && step.item.done) {
-        this.toggleDone.emit(step.index);
-      }
-    }
+    this.resetAll.emit();
   }
 }

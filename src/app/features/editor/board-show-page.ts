@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  ViewEncapsulation,
+} from '@angular/core';
 import { BoardView, ShowBoard } from '../boards';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
@@ -18,7 +24,9 @@ import { BoardSession } from './board-session';
         [highContrast]="board.style.highContrast"
         [boardColor]="board.style.boardColor"
         [closeOnExit]="false"
+        [showReset]="hasDone()"
         (exit)="session.goBack()"
+        (resetBoard)="session.resetDone()"
       >
         @if (session.status() === 'failed') {
           <div class="save-error" role="alert">
@@ -33,10 +41,9 @@ import { BoardSession } from './board-session';
             [symbolLabels]="session.labels()"
             mode="show"
             (toggleDone)="session.toggle($event)"
+            (resetAll)="session.resetDone()"
+            (choiceSelect)="session.selectChoice($event)"
           />
-          <button class="vs-btn vs-btn--secondary" type="button" (click)="session.resetDone()">
-            Скинути
-          </button>
         </div>
       </app-show-board>
     } @else {
@@ -46,4 +53,7 @@ import { BoardSession } from './board-session';
 })
 export class BoardShowPage {
   readonly session = inject(BoardSession);
+  protected readonly hasDone = computed(() =>
+    Boolean(this.session.preview()?.items.some((item) => item.done)),
+  );
 }

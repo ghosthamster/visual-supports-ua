@@ -15,7 +15,7 @@ describe('ShowBoard', () => {
     vi.restoreAllMocks();
   });
 
-  it('requires a 1s long-press or double-tap to exit and shows hint on single tap', async () => {
+  it('requires a 1s long-press or double-tap to exit, prevents contextmenu, and mentions Esc / Enter in hint', async () => {
     vi.useFakeTimers();
     const doc = TestBed.inject(DOCUMENT);
     const opener = doc.createElement('button');
@@ -39,12 +39,19 @@ describe('ShowBoard', () => {
     expect(exitBtn).toBeTruthy();
     expect(doc.activeElement).toBe(exitBtn);
 
-    // Single quick tap must NOT exit and must reveal the Ukrainian hint.
+    // Long-press touch contextmenu must be prevented on corner buttons.
+    const ctxEvent = new MouseEvent('contextmenu', { cancelable: true });
+    exitBtn.dispatchEvent(ctxEvent);
+    expect(ctxEvent.defaultPrevented).toBe(true);
+
+    // Single quick tap must NOT exit and must reveal the Ukrainian hint including Esc / Enter.
     exitBtn.click();
     fixture.detectChanges();
     expect(onExit).not.toHaveBeenCalled();
     const hint = fixture.nativeElement.querySelector('.exit-hint') as HTMLElement;
-    expect(hint.textContent?.trim()).toBe('Утримуйте, щоб вийти');
+    expect(hint.textContent?.trim()).toContain('Утримуйте, щоб вийти');
+    expect(hint.textContent).toContain('Esc');
+    expect(hint.textContent).toContain('Enter');
     expect(hint.classList.contains('is-visible')).toBe(true);
 
     // Short press (< 1s) cancelled on pointerup must NOT exit.
@@ -114,20 +121,79 @@ describe('ShowBoard', () => {
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 
-  it('respects prefers-reduced-motion on the show stage', () => {
+  it('guards corner reset button with the same 1s long-press or double-tap', () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(ShowBoard);
+    const onReset = vi.fn();
+    fixture.componentInstance.resetBoard.subscribe(onReset);
+    fixture.componentRef.setInput('showReset', true);
+    fixture.detectChanges();
+
+    const resetBtn = fixture.nativeElement.querySelector(
+      'button.corner-btn--reset',
+    ) as HTMLButtonElement;
+    expect(resetBtn).toBeTruthy();
+
+    // Single tap does not reset and shows hint.
+    resetBtn.click();
+    fixture.detectChanges();
+    expect(onReset).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.reset-hint')?.classList.contains('is-visible')).toBe(
+      true,
+    );
+
+    // 1s long-press resets once.
+    resetBtn.dispatchEvent(new Event('pointerdown'));
+    vi.advanceTimersByTime(SHOW_EXIT_HOLD_MS);
+    fixture.detectChanges();
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it('reacts live to prefers-reduced-motion changes and gives a non-animated stepped hold cue', () => {
+    vi.useFakeTimers();
     const doc = TestBed.inject(DOCUMENT);
     const win = doc.defaultView!;
     const originalMatchMedia = win.matchMedia;
+    let changeHandler: ((e: MediaQueryListEvent) => void) | null = null;
+    const mql = {
+      matches: false,
+      addEventListener: vi.fn((_ev: string, cb: (e: MediaQueryListEvent) => void) => {
+        changeHandler = cb;
+      }),
+      removeEventListener: vi.fn(),
+    };
     Object.defineProperty(win, 'matchMedia', {
       configurable: true,
-      value: vi.fn().mockReturnValue({ matches: true }),
+      value: vi.fn().mockReturnValue(mql),
     });
 
     try {
       const fixture = TestBed.createComponent(ShowBoard);
       fixture.detectChanges();
       const stage = fixture.nativeElement.querySelector('.show-stage') as HTMLElement;
+      expect(stage.classList.contains('is-reduced-motion')).toBe(false);
+
+      // Live media query change flips reduced motion on.
+      changeHandler!({ matches: true } as MediaQueryListEvent);
+      fixture.detectChanges();
       expect(stage.classList.contains('is-reduced-motion')).toBe(true);
+
+      // Holding exit under reduced motion updates stepped progress cue without CSS animation.
+      const exitBtn = fixture.nativeElement.querySelector(
+        'button.show-btn--exit',
+      ) as HTMLButtonElement;
+      const hint = fixture.nativeElement.querySelector('.exit-hint') as HTMLElement;
+      exitBtn.dispatchEvent(new Event('pointerdown'));
+      fixture.detectChanges();
+      expect(hint.textContent).toContain('1/3');
+
+      vi.advanceTimersByTime(340);
+      fixture.detectChanges();
+      expect(hint.textContent).toContain('2/3');
+
+      exitBtn.dispatchEvent(new Event('pointerup'));
+      fixture.destroy();
+      expect(mql.removeEventListener).toHaveBeenCalled();
     } finally {
       Object.defineProperty(win, 'matchMedia', {
         configurable: true,

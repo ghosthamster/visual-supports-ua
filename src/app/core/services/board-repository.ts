@@ -151,6 +151,13 @@ export class BoardRepository {
     }));
   }
 
+  setChoice(id: string, index: number | null): Promise<Board> {
+    return this.update(id, (stored) => ({
+      ...stored,
+      items: stored.items.map((item, i) => ({ ...item, done: index !== null && i === index })),
+    }));
+  }
+
   private update(id: string, patch: (stored: Board) => Board): Promise<Board> {
     return this.db.transaction('rw', this.db.boards, async () => {
       const stored = await this.requireBoard(id);

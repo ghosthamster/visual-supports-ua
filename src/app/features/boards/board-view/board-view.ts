@@ -36,6 +36,7 @@ import { TokenBoard } from '../token-board/token-board';
           [mode]="mode()"
           (itemPick)="itemPick.emit($event)"
           (toggleDone)="toggleDone.emit($event)"
+          (resetAll)="resetAll.emit()"
         />
       }
       @case ('schedule') {
@@ -46,6 +47,7 @@ import { TokenBoard } from '../token-board/token-board';
           [mode]="mode()"
           (itemPick)="itemPick.emit($event)"
           (toggleDone)="toggleDone.emit($event)"
+          (resetAll)="resetAll.emit()"
         />
       }
       @case ('token') {
@@ -56,6 +58,7 @@ import { TokenBoard } from '../token-board/token-board';
           [mode]="mode()"
           (toggleDone)="toggleDone.emit($event)"
           (rewardPick)="rewardPick.emit()"
+          (resetAll)="resetAll.emit()"
         />
       }
       @case ('choice') {
@@ -66,6 +69,8 @@ import { TokenBoard } from '../token-board/token-board';
           [mode]="mode()"
           (itemPick)="itemPick.emit($event)"
           (toggleDone)="toggleDone.emit($event)"
+          (resetAll)="resetAll.emit()"
+          (choiceSelect)="choiceSelect.emit($event)"
         />
       }
     }
@@ -80,4 +85,6 @@ export class BoardView {
   readonly itemPick = output<number>();
   readonly toggleDone = output<number>();
   readonly rewardPick = output<void>();
+  readonly resetAll = output<void>();
+  readonly choiceSelect = output<number | null>();
 }

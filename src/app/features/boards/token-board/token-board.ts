@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,8 +10,8 @@ import {
   signal,
 } from '@angular/core';
 import { Board } from '../../../core/models';
-import { BoardCelebration } from '../board-celebration/board-celebration';
-import { prefersReducedMotion } from '../board-motion';
+import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
+import { reducedMotionSignal } from '../board-motion';
 import {
   BoardMode,
   resolveBoardFontStack,
@@ -43,7 +42,6 @@ export type TokenPrintSection = 'all' | 'board' | 'cutouts';
   },
 })
 export class TokenBoard implements OnDestroy {
-  private readonly document = inject(DOCUMENT);
   private readonly sound = inject(ShowSoundService, { optional: true });
 
   readonly board = input.required<Board>();
@@ -55,12 +53,13 @@ export class TokenBoard implements OnDestroy {
 
   readonly toggleDone = output<number>();
   readonly rewardPick = output<void>();
+  readonly resetAll = output<void>();
 
   private prevEarned: boolean[] = [];
   private initializedEarned = false;
   private popTimer: ReturnType<typeof setTimeout> | null = null;
 
-  protected readonly reducedMotion = prefersReducedMotion(this.document);
+  protected readonly reducedMotion = reducedMotionSignal();
   protected readonly poppingIndices = signal<ReadonlySet<number>>(new Set());
 
   protected readonly style = computed(() => this.board().style);
@@ -125,8 +124,14 @@ export class TokenBoard implements OnDestroy {
     () => this.slots().filter((slot) => slot.earned).length,
   );
 
-  protected readonly showCelebration = computed(
+  protected readonly allEarned = computed(
     () => this.mode() === 'show' && this.tokenCount() > 0 && this.earnedCount() >= this.tokenCount(),
+  );
+
+  protected readonly showCelebration = useCelebrationState(
+    computed(() => this.board().id),
+    this.mode,
+    this.allEarned,
   );
 
   constructor() {
@@ -138,7 +143,7 @@ export class TokenBoard implements OnDestroy {
         return;
       }
 
-      if (!this.reducedMotion) {
+      if (!this.reducedMotion()) {
         const newlyEarned = new Set<number>();
         for (let i = 0; i < current.length; i++) {
           if (current[i] && !this.prevEarned[i]) {
@@ -182,11 +187,7 @@ export class TokenBoard implements OnDestroy {
   }
 
   protected resetTokens(): void {
-    for (const slot of this.slots()) {
-      if (slot.earned) {
-        this.toggleDone.emit(slot.index);
-      }
-    }
+    this.resetAll.emit();
   }
 
   ngOnDestroy(): void {
