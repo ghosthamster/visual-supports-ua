@@ -1,0 +1,80 @@
+<section aria-labelledby="profiles">
+  <div class="row between">
+    <h2 id="profiles">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="9" cy="7" r="4" />
+        <path d="M2 21v-2q0-5 7-5t7 5v2M16 4q6 3 1 7m1 4q4 1 4 6" />
+      </svg>
+      Профілі дітей
+    </h2>
+    <button (click)="open(editor)">Додати профіль</button>
+  </div>
+  <p>
+    Дані дітей зберігаються лише на цьому пристрої. Виберіть профіль у розділі «Мої дошки», щоб
+    застосувати колір і розмір символів до нової дошки.
+  </p>
+  @for (profile of profiles(); track profile.id) {
+    <div class="row between divided">
+      <div class="row profile">
+        <span class="swatch" [style.background-color]="profile.boardColor"></span>
+        <strong>{{ profile.displayName }}</strong>
+        <small>{{ profile.preferredSymbolSize }}</small>
+      </div>
+      <div class="row">
+        <button
+          (click)="open(editor, profile)"
+          [attr.aria-label]="'Редагувати профіль «' + profile.displayName + '»'"
+        >
+          Редагувати
+        </button>
+        <button
+          class="remove"
+          (click)="open(confirm, profile)"
+          [attr.aria-label]="'Видалити профіль «' + profile.displayName + '»'"
+        >
+          Видалити
+        </button>
+      </div>
+    </div>
+  }
+</section>
+
+<dialog #editor aria-labelledby="profile-heading">
+  <h2 id="profile-heading">{{ current() ? 'Редагувати профіль' : 'Новий профіль' }}</h2>
+  @if (draft(); as value) {
+    <form (ngSubmit)="value.displayName.trim() && submit(editor, value)">
+      <label
+        >Ім’я або псевдонім
+        <input name="displayName" autocomplete="off" required [(ngModel)]="value.displayName" />
+      </label>
+      <label>Колір дошки<input type="color" name="color" [(ngModel)]="value.boardColor" /></label>
+      <label
+        >Розмір символів
+        <select name="size" [(ngModel)]="value.preferredSymbolSize">
+          <option value="S">Малий (S)</option>
+          <option value="M">Середній (M)</option>
+          <option value="L">Великий (L)</option>
+          <option value="XL">Дуже великий (XL)</option>
+        </select>
+      </label>
+      @if (error()) {
+        <p role="alert">{{ error() }}</p>
+      }
+      <div class="row">
+        <button class="primary" [disabled]="busy() || !value.displayName.trim()">Зберегти</button>
+        <button type="button" (click)="editor.close()">Скасувати</button>
+      </div>
+    </form>
+  }
+</dialog>
+<dialog #confirm aria-labelledby="delete-profile">
+  <h2 id="delete-profile">Видалити профіль «{{ current()?.displayName }}»?</h2>
+  <p>Дошки та їхнє оформлення збережуться.</p>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  <div class="row">
+    <button (click)="confirm.close()">Скасувати</button>
+    <button class="danger" [disabled]="busy()" (click)="submit(confirm)">Видалити</button>
+  </div>
+</dialog>

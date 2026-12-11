@@ -233,29 +233,67 @@ export class BackupService {
     return new Blob([JSON.stringify(backup)], { type: 'application/json' });
   }
 
+  async inspectBackup(file: Blob) {
+    const { boards, symbols, childProfiles } = parseBackup(await file.text());
+    return { boards: boards.length, symbols: symbols.length, profiles: childProfiles.length };
+  }
+
+  /** What a full replace would delete on this device. */
+  async localCounts() {
+    const [boards, symbols, profiles] = await Promise.all([
+      this.db.boards.count(),
+      this.db.symbols.count(),
+      this.db.childProfiles.count(),
+    ]);
+    return { boards, symbols, profiles };
+  }
+
+  async clearAll(): Promise<void> {
+    const { tables } = this.db;
+    await this.db.transaction('rw', tables, () =>
+      Promise.all(tables.map((table) => table.clear())),
+    );
+  }
+
   async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<void> {
     const { symbols, boards, childProfiles, settings } = parseBackup(await file.text());
     const db = this.db;
     await db.transaction('rw', db.tables, async () => {
+      // A board may reference a profile that was deleted on the exporting device.
+      const withKnownProfile = (known: Set<string>) => (board: Board) => {
+        if (!board.childProfileId || known.has(board.childProfileId)) return board;
+        const copy = { ...board };
+        delete copy.childProfileId;
+        return copy;
+      };
       if (mode === 'replace') {
         await Promise.all(db.tables.map((table) => table.clear()));
         await db.symbols.bulkPut(symbols);
-        await db.boards.bulkPut(boards);
+        await db.boards.bulkPut(
+          boards.map(withKnownProfile(new Set(childProfiles.map((p) => p.id)))),
+        );
         if (settings) await db.settings.put(settings);
+        await db.childProfiles.bulkPut(childProfiles);
       } else {
         // Read and resolve conflicts under the same write lock. Local settings
         // (including implicit defaults) are only changed by a full restore.
         const localSymbols = await db.symbols.bulkGet(symbols.map(({ id }) => id));
         const localBoards = await db.boards.bulkGet(boards.map(({ id }) => id));
         await db.symbols.bulkPut(symbols.map((symbol, i) => mergeSymbol(symbol, localSymbols[i])));
+        // Profiles have no updatedAt, so local profiles win and only new ones are added.
+        const localProfileIds = new Set((await db.childProfiles.toArray()).map((p) => p.id));
+        const newProfiles = childProfiles.filter((p) => !localProfileIds.has(p.id));
+        await db.childProfiles.bulkAdd(newProfiles);
+        const known = new Set([...localProfileIds, ...newProfiles.map((p) => p.id)]);
         await db.boards.bulkPut(
-          boards.filter((board, i) => {
-            const local = localBoards[i];
-            return !local || board.updatedAt > local.updatedAt;
-          }),
+          boards
+            .filter((board, i) => {
+              const local = localBoards[i];
+              return !local || board.updatedAt > local.updatedAt;
+            })
+            .map(withKnownProfile(known)),
         );
       }
-      await db.childProfiles.bulkPut(childProfiles);
     });
   }
 }

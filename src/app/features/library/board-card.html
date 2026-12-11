@@ -1,0 +1,64 @@
+@let b = board();
+<article [attr.aria-label]="b.title">
+  <div class="preview" aria-hidden="true">
+    @for (id of symbols(); track $index) {
+      <app-preview-symbol [id]="id" />
+    }
+  </div>
+  <div class="body">
+    <div class="row between">
+      <small class="badge">{{ type() }}</small><small>змінено {{ changed() }}</small>
+    </div>
+    @if (editing()) {
+      <form (submit)="$event.preventDefault(); act('rename', title.value)">
+        <input
+          #title
+          [value]="b.title"
+          aria-label="Назва дошки"
+          (keydown.escape)="editing.set(false); error.set('')"
+        />
+        <div class="row">
+          <button class="primary" [disabled]="busy()">Зберегти</button>
+          <button type="button" (click)="editing.set(false); error.set('')">Скасувати</button>
+        </div>
+      </form>
+    } @else {
+      <h3>{{ b.title }}</h3>
+    }
+    @if (profileName()) {
+      <p>{{ profileName() }}</p>
+    }
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    @if (!editing()) {
+      <div class="actions">
+        <a class="primary" [routerLink]="['/board', b.id, 'edit']">Відкрити</a>
+        <button
+          [attr.aria-expanded]="more()"
+          [attr.aria-label]="'Інші дії для «' + b.title + '»'"
+          (click)="more.set(!more())"
+        >
+          •••
+        </button>
+        <a [routerLink]="['/board', b.id, 'show']">Показати</a>
+        <a [routerLink]="['/board', b.id, 'print']">Друк</a>
+      </div>
+      @if (more()) {
+        <button [disabled]="busy()" (click)="act('duplicate')">Дублювати</button>
+        <button (click)="editing.set(true); error.set('')">Перейменувати</button>
+        <button class="remove" (click)="confirm.showModal()">Видалити</button>
+      }
+    }
+  </div>
+</article>
+<dialog #confirm aria-label="Видалити дошку">
+  <h2>Видалити дошку «{{ b.title }}»?</h2>
+  <p>Цю дію неможливо скасувати.</p>
+  <div class="row">
+    <button (click)="confirm.close()">Скасувати</button>
+    <button class="danger" [disabled]="busy()" (click)="confirm.close(); act('delete')">
+      Видалити
+    </button>
+  </div>
+</dialog>

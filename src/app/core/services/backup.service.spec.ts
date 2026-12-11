@@ -107,6 +107,24 @@ describe('BackupService', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('validates and counts a backup without writing, and clears every table on request', async () => {
+    await boards.create('token');
+    await db.symbols.add(photo);
+    await db.settings.add(await TestBed.inject(SettingsService).load());
+    await db.childProfiles.add({
+      id: 'p',
+      displayName: 'Лев',
+      preferredSymbolSize: 'M',
+      boardColor: '#ffffff',
+      favouriteRewardSymbolIds: [],
+    });
+    const file = await backups.exportBackup();
+    await backups.clearAll();
+    expect(await backups.inspectBackup(file)).toEqual({ boards: 1, profiles: 1, symbols: 1 });
+    await expect(backups.inspectBackup(new Blob(['{']))).rejects.toThrow('пошкоджено');
+    for (const table of db.tables) expect(await table.count()).toBe(0);
+  });
+
   it('merges by id, preserves missing settings and clears omitted data on replace', async () => {
     const original = await boards.create('choice');
     const file = await backups.exportBackup();
@@ -123,6 +141,35 @@ describe('BackupService', () => {
     expect(await boards.list()).toEqual([original]);
     expect(await db.settings.count()).toBe(0);
     expect(await db.symbols.count()).toBe(0);
+  });
+
+  it('drops references to missing profiles and keeps local profiles on merge', async () => {
+    const board = { ...(await boards.create('choice')), childProfileId: 'gone' };
+    const profile = {
+      id: 'p1',
+      displayName: 'Сонечко',
+      favouriteRewardSymbolIds: [],
+      preferredSymbolSize: 'L' as const,
+      boardColor: '#fff',
+    };
+    const file = new Blob([
+      JSON.stringify({
+        ...empty,
+        boards: [{ ...board, updatedAt: Date.now() + 1000 }],
+        childProfiles: [
+          { ...profile, displayName: 'Стара назва' },
+          { ...profile, id: 'p2' },
+        ],
+      }),
+    ]);
+    await db.childProfiles.add(profile);
+    await backups.importBackup(file, 'merge');
+    expect((await boards.get(board.id))?.childProfileId).toBeUndefined();
+    expect((await db.childProfiles.get('p1'))?.displayName).toBe('Сонечко');
+    expect(await db.childProfiles.get('p2')).toBeTruthy();
+    await backups.importBackup(file, 'replace');
+    expect((await boards.get(board.id))?.childProfileId).toBeUndefined();
+    expect(await backups.localCounts()).toEqual({ boards: 1, symbols: 0, profiles: 2 });
   });
 
   it('takes newer imported boards and keeps the local board on ties', async () => {

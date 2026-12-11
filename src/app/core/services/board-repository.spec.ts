@@ -41,6 +41,41 @@ describe('BoardRepository', () => {
     expect(await repo.list()).toHaveLength(4);
   });
 
+  it('combines typography settings and the selected profile only for new boards', async () => {
+    const settings = TestBed.inject(SettingsService);
+    await settings.save({
+      ...(await settings.load()),
+      fontFamily: 'Andika',
+      letterCase: 'upper',
+      labelPosition: 'above',
+    });
+    await db.childProfiles.add({
+      id: 'p',
+      displayName: 'Кіт',
+      favouriteRewardSymbolIds: [],
+      preferredSymbolSize: 'XL',
+      boardColor: '#efa321',
+    });
+    const board = await repo.create('token', { childProfileId: 'p' });
+    expect(await repo.get(board.id)).toMatchObject({
+      childProfileId: 'p',
+      style: {
+        fontFamily: 'Andika',
+        letterCase: 'upper',
+        labelPosition: 'above',
+        symbolSize: 'XL',
+        boardColor: '#efa321',
+        tokenCount: 5,
+      },
+    });
+    expect((await repo.create('choice')).style).toMatchObject({
+      symbolSize: 'M',
+      boardColor: '#ffffff',
+    });
+    await expect(repo.create('schedule', { childProfileId: 'gone' })).rejects.toThrow('Профіль');
+    expect(await repo.list()).toHaveLength(2);
+  });
+
   it('updates timestamps and lists newest first, keeping copies independent', async () => {
     const original = await repo.create('choice');
     const copy = await repo.duplicate(original.id);
