@@ -112,19 +112,19 @@
           <button
             #card
             type="button"
-            [attr.aria-label]="
-              (board.type === 'token' ? 'Нагорода: ' : 'Картка ' + (i + 1) + ': ') +
-              caption +
-              '. Редагувати'
-            "
             class="vs-btn vs-btn--secondary card-action"
             (click)="openTools(board.type === 'token' ? 'reward' : i, tools)"
             aria-haspopup="dialog"
           >
             @if (board.type !== 'token') {
+              <span class="sr-only">Картка </span>
               <span class="index">{{ i + 1 }}</span>
+              <span class="sr-only">, </span>
+            } @else {
+              <span class="sr-only">Нагорода: </span>
             }
             <span>{{ caption }}</span>
+            <span class="sr-only">. Редагувати</span>
             <svg
               width="20"
               height="20"

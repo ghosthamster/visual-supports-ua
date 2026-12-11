@@ -13,7 +13,7 @@ async function createFirstThenBoard(page: Page): Promise<string> {
 
 /** Fills card number `n` through the symbol picker with a Ukrainian search query. */
 async function addCard(page: Page, n: number, query: string, label: string): Promise<void> {
-  await page.getByRole('button', { name: new RegExp(`^Картка ${n}:`) }).click();
+  await page.getByRole('button', { name: new RegExp(`^Картка ${n}\\b`) }).click();
   await page
     .getByRole('dialog', { name: `Картка ${n}` })
     .getByRole('button', { name: 'Обрати символ' })
@@ -35,8 +35,8 @@ test.describe('boards', () => {
     await expect(page.getByText('✓ Збережено')).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole('button', { name: /^Картка 1: пити/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Картка 2: їсти/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Картка 1\W+пити/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Картка 2\W+їсти/i })).toBeVisible();
 
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Збережені дошки' })).toBeVisible();
@@ -96,9 +96,7 @@ test.describe('app shell', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
   });
 
-  test('settings: backup export downloads a JSON file with the saved boards', async ({
-    page,
-  }) => {
+  test('settings: backup export downloads a JSON file with the saved boards', async ({ page }) => {
     await createFirstThenBoard(page);
     await expect(page.getByText('✓ Збережено')).toBeVisible();
 

@@ -16,9 +16,7 @@ async function expectNoSeriousViolations(page: Page, skip: string[] = []): Promi
   ]);
   for (const selector of skip) builder.exclude(selector);
   const { violations } = await builder.analyze();
-  const blocking = violations.filter(
-    ({ impact }) => impact === 'serious' || impact === 'critical',
-  );
+  const blocking = violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
   expect(
     blocking.map(({ id, impact, help, nodes }) => ({
       id,
@@ -65,16 +63,12 @@ for (const theme of THEMES) {
     test('board editor', async ({ page }) => {
       await openEditorWithCards(page);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      // Known issue in src/app/features/editor (out of scope for this change): the card
-      // buttons' aria-label «Картка 1: … Редагувати» does not contain their visible text
-      // («1 …»), WCAG 2.5.3 Label in Name (axe: label-content-name-mismatch). Drop the
-      // exclusion once the label starts with the visible caption.
-      await expectNoSeriousViolations(page, ['.card-list .card-action']);
+      await expectNoSeriousViolations(page);
     });
 
     test('symbol picker with search results', async ({ page }) => {
       await openEditorWithCards(page);
-      await page.getByRole('button', { name: /^Картка 1:/ }).click();
+      await page.getByRole('button', { name: /^Картка 1\b/ }).click();
       await page
         .getByRole('dialog', { name: 'Картка 1' })
         .getByRole('button', { name: 'Обрати символ' })

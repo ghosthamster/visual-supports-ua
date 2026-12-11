@@ -559,7 +559,10 @@ describe('Board routes', () => {
   describe('card tools', () => {
     it('describes cards for assistive technology', async () => {
       await edit();
-      expect(el('.card-action').getAttribute('aria-label')).toBe('Картка 1: Пити. Редагувати');
+      expect(el('.card-action').getAttribute('aria-label')).toBeNull();
+      expect(el('.card-action').textContent!.replace(/\s+/g, ' ').trim()).toBe(
+        'Картка 1, Пити. Редагувати',
+      );
     });
 
     it('names move buttons by orientation', async () => {
@@ -613,7 +616,7 @@ describe('Board routes', () => {
       const page = await edit();
       el('.card-action').click();
       harness.detectChanges();
-      expect(el('.card-action').getAttribute('aria-label')).toContain('Обрати винагороду');
+      expect(el('.card-action').textContent).toContain('Обрати винагороду');
       toolButton('Обрати винагороду').click();
       harness.detectChanges();
       expect(el<HTMLDialogElement>('dialog.picker').open).toBe(true);
