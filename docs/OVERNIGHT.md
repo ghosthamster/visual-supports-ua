@@ -10,15 +10,15 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 - [x] feat/vocabulary-uk: PR #4 merged. 231 words, all with verified pictograms, after Gemini language review.
 - [x] feat/themes: PR #3 merged. Compact header with theme menu, bottom tab bar on phones, no flash, self-hosted fonts, print reset.
 
-- [~] feat/symbol-picker: picker dialog, /symbols, /vocabulary review page (Sonnet)
+- [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
 
 - [~] feat/kid-show-mode: kid-facing show mode (fill screen, tap-to-done animation, now/next, token celebration), theme-aware board colours, high-contrast print on white (Gemini)
 
-- [~] feat/symbol-picker: PR #5 (Sonnet). Codex review: async race bugs, delete-in-use guard, photo validation. Sonnet fixing.
+- [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
 - [~] feat/board-editor: editor, show, print, new routes (Codex), based on PR #5
 - [x] Search labels: translated hits stay unlabelled unless pinned (was labelling a car wash «мити руки"). Fixed on main myself.
 
-- [~] feat/library-settings: PR #6 (Codex) library home, settings, profiles, backup. Sonnet reviewing.
+- [x] feat/library-settings: PR #6 merged after Sonnet review; I fixed the findings (typed confirm for replace, orphan profile ids, load error state) and resolved conflicts.
 - [~] feat/pwa: offline service worker, manifest, app icon, update banner (Sonnet)
 
 ## Backlog (next, in order)
