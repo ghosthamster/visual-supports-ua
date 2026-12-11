@@ -69,19 +69,20 @@ describe('SymbolSearchService', () => {
       [4, 'вода з лимоном', 'pinned'],
       [6, 'вода з льодом', 'uk'],
       [9, 'вода', 'uk'],
-      [10, 'вода', 'mapped'],
-      [11, 'пити', 'mapped'],
+      // Translated hits stay unlabelled unless the dictionary pins that picture.
+      [10, '', 'mapped'],
+      [11, '', 'mapped'],
     ]);
     expect(results.every((result) => result.imageUrl.includes('skin=white'))).toBe(true);
   });
 
-  it('uses raw English for Latin queries with dictionary labels where available', async () => {
+  it('uses raw English for Latin queries, labelling only pinned pictures', async () => {
     request
       .mockResolvedValueOnce(Response.json([]))
       .mockResolvedValueOnce(Response.json([hit(5, 'ball'), hit(20, 'water')]));
     expect((await service.search('water')).results).toMatchObject([
       { arasaacId: 5, matchedBy: 'en', labelUk: 'м’яч' },
-      { arasaacId: 20, matchedBy: 'en', labelUk: 'вода' },
+      { arasaacId: 20, matchedBy: 'en', labelUk: '' },
     ]);
   });
 

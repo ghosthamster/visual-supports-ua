@@ -99,6 +99,11 @@ export class SymbolSearchService {
       }
     }
 
+    const vocabulary = this.vocabulary;
+    // A translated hit only gets a Ukrainian label when the dictionary pins that exact picture.
+    // Otherwise "мити руки" would label a car wash; the teacher names it in the confirm step.
+    const pinnedLabel = (id: number) => vocabulary.find((item) => item.arasaacId === id)?.uk ?? '';
+
     function add(id: number, matchedBy: SymbolSearchResult['matchedBy'], labelUk: string) {
       if (results.size >= resultLimit || results.has(id)) return;
       results.set(id, {
@@ -131,20 +136,16 @@ export class SymbolSearchService {
       const mapped = [...terms.values()];
       const hits = await Promise.all(mapped.map(({ term }) => lookup('en', term)));
       hits.forEach((group, index) => {
-        for (const { id } of group) add(id, 'mapped', mapped[index].label);
+        for (const { id } of group) add(id, 'mapped', pinnedLabel(id));
       });
     }
 
     if (results.size < resultLimit && !/\p{Script=Cyrillic}/u.test(typed) && !terms.has(query)) {
       // English terms are ordered best first. Prefer a primary translation
       // over an earlier entry that only lists the query as a synonym.
-      const entry =
-        this.vocabulary.find((item) => item.en.length && dictionaryKey(item.en[0]) === query) ??
-        this.vocabulary.find((item) => item.en.some((term) => dictionaryKey(term) === query));
       for (const { id } of await lookup('en', typed)) {
         if (results.size === resultLimit) break;
-        const pinned = this.vocabulary.find((item) => item.arasaacId === id);
-        add(id, 'en', pinned?.uk ?? entry?.uk ?? '');
+        add(id, 'en', pinnedLabel(id));
       }
     }
 
