@@ -21,7 +21,7 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 - [x] feat/library-settings: PR #6 merged after Sonnet review; I fixed the findings (typed confirm for replace, orphan profile ids, load error state) and resolved conflicts.
 - [x] feat/pwa: PR #7 merged. Offline verified in a real browser: pictograms cached (crossorigin added everywhere + regression spec), banner above mobile nav, split ARASAAC data groups.
 
-- [~] feat/card-sets: PR #10 «Набори карток» — 7 printable sets. Claude review: merge after fixes (header overflow 900–974px, Fitzgerald colours by word type, persisted print settings, confusable pictograms…). Gemini hit quota mid-fix (00:39, resets ~04:10) → partial work saved on wip/card-sets-fixes, Claude Sonnet finishing.
+- [x] feat/card-sets: PR #10 merged — «Набори карток» /sets: 8 printable sets (incl. «Безпека» with сховатися), S/M/L, Fitzgerald colours by word type + printed legend, 6mm key-ring hole, remembered print settings. Gemini → Claude review → Claude fixes; post-merge Codex/Gemini review pending (quota).
 
 ## Backlog (next, in order)
 1. Integration: library page, board editor with symbol picker (search, recent, favourites, photos), show + print routes wired to Dexie.
