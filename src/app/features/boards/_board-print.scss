@@ -1,0 +1,20 @@
+/* Shared A4 print rules for board features. Imported by PrintSheet and printable containers. */
+
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .print-only {
+    display: block !important;
+  }
+
+  .screen-only {
+    display: none !important;
+  }
+}

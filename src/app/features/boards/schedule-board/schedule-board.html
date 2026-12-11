@@ -1,0 +1,190 @@
+<section
+  class="schedule-board"
+  [class.is-horizontal]="orientation() === 'horizontal'"
+  [class.is-vertical]="orientation() === 'vertical'"
+  [class.has-done-col]="showDoneColumn()"
+  [class.is-hc]="style().highContrast"
+  [class.mode-print]="mode() === 'print'"
+  [class.mode-show]="mode() === 'show'"
+  [style.background]="style().highContrast ? '#000000' : style().boardColor || '#edf7f1'"
+  [style.font-family]="fontStack()"
+  [attr.aria-label]="board().title || 'Візуальний розклад'"
+>
+  @if (board().header?.trim() || board().title.trim()) {
+    <header class="schedule-header">
+      <h2 class="schedule-title">{{ board().header?.trim() || board().title }}</h2>
+      @if (pageBadge()) {
+        <span class="page-badge">{{ pageBadge() }}</span>
+      }
+      @if (mode() === 'show') {
+        <span class="progress-badge" aria-live="polite">
+          Готово: {{ doneCount() }} / {{ filledCount() }}
+        </span>
+      }
+    </header>
+  }
+
+  @if (orientation() === 'vertical') {
+    <div class="vertical-layout">
+      @if (showDoneColumn()) {
+        <div class="column-headers" aria-hidden="true">
+          <span class="col-label">План</span>
+          <span class="col-label col-label--done">Готово</span>
+        </div>
+      }
+
+      <ol class="schedule-list schedule-list--vertical">
+        @for (step of steps(); track step.index; let last = $last) {
+          <li class="schedule-row">
+            <span class="step-index" aria-hidden="true">{{ step.index + 1 }}</span>
+
+            <div class="step-card-wrap">
+              <app-symbol-card
+                [imageUrl]="step.imageUrl"
+                [label]="step.label"
+                [labelPosition]="style().labelPosition"
+                [letterCase]="style().letterCase"
+                [size]="cardSize()"
+                [heading]="step.item.heading ?? ''"
+                [stepColor]="step.item.color ?? ''"
+                [done]="step.item.done"
+                [empty]="step.isEmpty"
+                [highContrast]="style().highContrast"
+                [mode]="mode()"
+                [fontFamily]="style().fontFamily"
+                [showVelcroDot]="mode() === 'print'"
+                (pick)="onPick(step.index)"
+                (activate)="onToggleDone(step.index)"
+              />
+            </div>
+
+            @if (showDoneColumn()) {
+              <div class="done-slot" [class.is-filled]="!step.isEmpty && step.item.done">
+                @if (mode() === 'show' && !step.isEmpty) {
+                  <button
+                    type="button"
+                    class="done-slot-btn"
+                    [attr.aria-pressed]="step.item.done"
+                    [attr.aria-label]="
+                      step.item.done
+                        ? 'Зняти позначку Готово для кроку ' + (step.index + 1)
+                        : 'Позначити Готово для кроку ' + (step.index + 1)
+                    "
+                    (click)="onToggleDone(step.index)"
+                  >
+                    @if (step.item.done) {
+                      <span class="done-badge" aria-hidden="true">✓</span>
+                    } @else {
+                      <span class="velcro-target" aria-hidden="true"></span>
+                    }
+                  </button>
+                } @else {
+                  <span class="velcro-target" aria-hidden="true">
+                    @if (!step.isEmpty && step.item.done && mode() === 'edit') {
+                      <span class="done-badge">✓</span>
+                    }
+                  </span>
+                }
+              </div>
+            }
+          </li>
+
+          @if (!last && mode() === 'print') {
+            <li class="cut-divider" aria-hidden="true">
+              <span class="cut-line"></span>
+              <span class="cut-scissors">✂</span>
+              <span class="cut-line"></span>
+            </li>
+          }
+        }
+      </ol>
+    </div>
+  } @else {
+    <div class="horizontal-layout" [class.horizontal-layout--print]="mode() === 'print'">
+      @if (mode() === 'print') {
+        <div class="horizontal-print-rows">
+          @for (row of horizontalPrintRows(); track $index; let lastRow = $last) {
+            <ol class="schedule-list schedule-list--horizontal-row">
+              @for (step of row; track step.index; let lastInRow = $last) {
+                <li class="schedule-col">
+                  <span class="step-index" aria-hidden="true">{{ step.index + 1 }}</span>
+                  <app-symbol-card
+                    [imageUrl]="step.imageUrl"
+                    [label]="step.label"
+                    [labelPosition]="style().labelPosition"
+                    [letterCase]="style().letterCase"
+                    [size]="cardSize()"
+                    [heading]="step.item.heading ?? ''"
+                    [stepColor]="step.item.color ?? ''"
+                    [done]="step.item.done"
+                    [empty]="step.isEmpty"
+                    [highContrast]="style().highContrast"
+                    mode="print"
+                    [fontFamily]="style().fontFamily"
+                    [showVelcroDot]="true"
+                  />
+                </li>
+
+                @if (!lastInRow) {
+                  <li class="cut-divider cut-divider--vertical" aria-hidden="true">
+                    <span class="cut-line-v"></span>
+                  </li>
+                }
+              }
+            </ol>
+
+            @if (!lastRow) {
+              <div class="cut-divider" aria-hidden="true">
+                <span class="cut-line"></span>
+                <span class="cut-scissors">✂</span>
+                <span class="cut-line"></span>
+              </div>
+            }
+          }
+        </div>
+      } @else {
+        <ol class="schedule-list schedule-list--horizontal">
+          @for (step of steps(); track step.index) {
+            <li class="schedule-col">
+              <span class="step-index" aria-hidden="true">{{ step.index + 1 }}</span>
+              <app-symbol-card
+                [imageUrl]="step.imageUrl"
+                [label]="step.label"
+                [labelPosition]="style().labelPosition"
+                [letterCase]="style().letterCase"
+                [size]="cardSize()"
+                [heading]="step.item.heading ?? ''"
+                [stepColor]="step.item.color ?? ''"
+                [done]="step.item.done"
+                [empty]="step.isEmpty"
+                [highContrast]="style().highContrast"
+                [mode]="mode()"
+                [fontFamily]="style().fontFamily"
+                [showVelcroDot]="false"
+                (pick)="onPick(step.index)"
+                (activate)="onToggleDone(step.index)"
+              />
+            </li>
+          }
+        </ol>
+      }
+
+      @if (showDonePocket()) {
+        <aside class="done-pocket" aria-label="Кишеня Готово">
+          <span class="done-pocket-title">Готово</span>
+          <div class="done-pocket-box">
+            @if (mode() === 'show') {
+              <span class="done-pocket-count">{{ doneCount() }} / {{ filledCount() }}</span>
+            } @else {
+              <span class="velcro-target" aria-hidden="true"></span>
+            }
+          </div>
+        </aside>
+      }
+    </div>
+  }
+
+  @if (mode() === 'edit' && printLayout().hintUk) {
+    <p class="print-fit-hint no-print" role="status">{{ printLayout().hintUk }}</p>
+  }
+</section>

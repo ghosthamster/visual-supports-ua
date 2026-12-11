@@ -1,0 +1,51 @@
+<dialog
+  #dialog
+  class="show-dialog no-print"
+  [attr.aria-label]="title().trim() ? 'Режим показу: ' + title() : 'Режим показу дошки'"
+  (cancel)="onDialogCancel($event)"
+>
+  <div
+    #stage
+    class="show-stage"
+    [class.is-hc]="highContrast()"
+    [style.background]="highContrast() ? '#000000' : boardColor() || 'var(--color-bg, #f4f7fb)'"
+  >
+    <header class="show-toolbar no-print">
+      @if (title().trim()) {
+        <h1 class="show-title">{{ title() }}</h1>
+      } @else {
+        <span class="show-title">Режим показу</span>
+      }
+
+      <div class="show-actions">
+        @if (fullscreenSupported()) {
+          <button
+            type="button"
+            class="show-btn show-btn--secondary"
+            [attr.aria-pressed]="isFullscreen()"
+            [attr.aria-label]="
+              isFullscreen() ? 'Вийти з повноекранного режиму' : 'Розгорнути на весь екран'
+            "
+            (click)="toggleFullscreen()"
+          >
+            {{ isFullscreen() ? 'Звичайний екран' : 'На весь екран' }}
+          </button>
+        }
+
+        <button
+          #exitBtn
+          type="button"
+          class="show-btn show-btn--exit"
+          aria-label="Вийти з режиму показу"
+          (click)="requestExit()"
+        >
+          ✕ Вийти
+        </button>
+      </div>
+    </header>
+
+    <div class="show-content">
+      <ng-content />
+    </div>
+  </div>
+</dialog>

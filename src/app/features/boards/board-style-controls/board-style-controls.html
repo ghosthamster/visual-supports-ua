@@ -1,0 +1,343 @@
+<form class="style-controls" aria-label="Налаштування вигляду дошки" (submit)="$event.preventDefault()">
+  <h3 class="panel-title">Налаштування дошки</h3>
+
+  @if (board().type === 'choice' || board().type === 'token' || board().type === 'schedule') {
+    <div class="control-group">
+      <label class="control-label" for="board-header-input">Заголовок дошки</label>
+      <input
+        id="board-header-input"
+        type="text"
+        class="text-input"
+        [value]="board().header ?? ''"
+        [placeholder]="
+          board().type === 'choice'
+            ? 'Я хочу...'
+            : board().type === 'token'
+              ? 'Я працюю на…'
+              : 'Мій розклад'
+        "
+        (input)="onHeaderInput($event)"
+      />
+    </div>
+  }
+
+  <fieldset class="control-group">
+    <legend class="control-label">
+      @switch (board().type) {
+        @case ('firstThen') {
+          Кількість кроків
+        }
+        @case ('schedule') {
+          Кількість пунктів (3–10)
+        }
+        @case ('choice') {
+          Кількість варіантів
+        }
+        @case ('token') {
+          Кількість жетонів
+        }
+      }
+    </legend>
+
+    @if (board().type === 'firstThen') {
+      <div class="segmented" role="group" aria-label="Кількість кроків">
+        @for (n of [2, 3]; track n) {
+          <button
+            type="button"
+            class="seg-btn"
+            [class.is-active]="board().items.length === n"
+            [attr.aria-pressed]="board().items.length === n"
+            (click)="setItemCount(n)"
+          >
+            {{ n }} кроки
+          </button>
+        }
+      </div>
+    } @else if (board().type === 'choice') {
+      <div class="segmented" role="group" aria-label="Кількість варіантів">
+        @for (n of [2, 3, 4]; track n) {
+          <button
+            type="button"
+            class="seg-btn"
+            [class.is-active]="board().items.length === n"
+            [attr.aria-pressed]="board().items.length === n"
+            (click)="setItemCount(n)"
+          >
+            {{ n }}
+          </button>
+        }
+      </div>
+    } @else if (board().type === 'token') {
+      <div class="segmented" role="group" aria-label="Кількість жетонів">
+        @for (n of tokenCounts; track n) {
+          <button
+            type="button"
+            class="seg-btn"
+            [class.is-active]="(style().tokenCount ?? 5) === n"
+            [attr.aria-pressed]="(style().tokenCount ?? 5) === n"
+            (click)="setTokenCount(n)"
+          >
+            {{ n }}
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="stepper">
+        <button
+          type="button"
+          class="stepper-btn"
+          aria-label="Зменшити кількість пунктів"
+          [disabled]="board().items.length <= 3"
+          (click)="setItemCount(board().items.length - 1)"
+        >
+          −
+        </button>
+        <span class="stepper-value" aria-live="polite">{{ board().items.length }}</span>
+        <button
+          type="button"
+          class="stepper-btn"
+          aria-label="Збільшити кількість пунктів"
+          [disabled]="board().items.length >= 10"
+          (click)="setItemCount(board().items.length + 1)"
+        >
+          +
+        </button>
+      </div>
+    }
+  </fieldset>
+
+  @if (board().type === 'schedule') {
+    <fieldset class="control-group">
+      <legend class="control-label">Орієнтація розкладу</legend>
+      <div class="segmented">
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="(style().orientation ?? 'vertical') === 'vertical'"
+          [attr.aria-pressed]="(style().orientation ?? 'vertical') === 'vertical'"
+          (click)="setOrientation('vertical')"
+        >
+          Вертикальна
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="style().orientation === 'horizontal'"
+          [attr.aria-pressed]="style().orientation === 'horizontal'"
+          (click)="setOrientation('horizontal')"
+        >
+          Горизонтальна
+        </button>
+      </div>
+    </fieldset>
+
+    <div class="control-row">
+      <span class="control-label" id="done-col-label">Колонка / кишеня «Готово»</span>
+      <button
+        type="button"
+        role="switch"
+        class="toggle-switch"
+        aria-labelledby="done-col-label"
+        [class.is-on]="!!style().showDoneColumn"
+        [attr.aria-checked]="!!style().showDoneColumn"
+        (click)="toggleDoneColumn()"
+      >
+        <span class="toggle-thumb"></span>
+      </button>
+    </div>
+  }
+
+  @if (board().type === 'token') {
+    <fieldset class="control-group">
+      <legend class="control-label">Форма жетона</legend>
+      <div class="segmented">
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="(style().tokenShape ?? 'star') === 'star'"
+          [attr.aria-pressed]="(style().tokenShape ?? 'star') === 'star'"
+          (click)="setTokenShape('star')"
+        >
+          ★ Зірочка
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="style().tokenShape === 'smiley'"
+          [attr.aria-pressed]="style().tokenShape === 'smiley'"
+          (click)="setTokenShape('smiley')"
+        >
+          ☺ Смайлик
+        </button>
+      </div>
+
+      @if (availableTokenSymbols().length > 0) {
+        <label class="sub-label" for="token-symbol-select">Або символ як жетон</label>
+        <select
+          id="token-symbol-select"
+          class="select-input"
+          [value]="selectedTokenSymbolId()"
+          (change)="onTokenSymbolChange($event)"
+        >
+          <option value="" [selected]="selectedTokenSymbolId() === ''">— Обрати символ —</option>
+          @for (sym of availableTokenSymbols(); track sym.id) {
+            <option [value]="sym.id" [selected]="selectedTokenSymbolId() === sym.id">
+              {{ sym.label }}
+            </option>
+          }
+        </select>
+      }
+    </fieldset>
+  }
+
+  <fieldset class="control-group">
+    <legend class="control-label">Розмір символів</legend>
+    <div class="segmented">
+      @for (s of sizes; track s.size) {
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="style().symbolSize === s.size"
+          [attr.aria-pressed]="style().symbolSize === s.size"
+          [attr.title]="s.labelUk"
+          (click)="setSymbolSize(s.size)"
+        >
+          {{ s.size }}
+        </button>
+      }
+    </div>
+  </fieldset>
+
+  <fieldset class="control-group">
+    <legend class="control-label">Розташування підпису</legend>
+    <div class="segmented">
+      @for (pos of labelPositions; track pos.value) {
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="style().labelPosition === pos.value"
+          [attr.aria-pressed]="style().labelPosition === pos.value"
+          (click)="setLabelPosition(pos.value)"
+        >
+          {{ pos.labelUk }}
+        </button>
+      }
+    </div>
+  </fieldset>
+
+  <fieldset class="control-group">
+    <legend class="control-label">Регістр літер</legend>
+    <div class="segmented">
+      @for (lc of letterCases; track lc.value) {
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="style().letterCase === lc.value"
+          [attr.aria-pressed]="style().letterCase === lc.value"
+          (click)="setLetterCase(lc.value)"
+        >
+          {{ lc.labelUk }}
+        </button>
+      }
+    </div>
+  </fieldset>
+
+  <div class="control-group">
+    <label class="control-label" for="board-font-select">Шрифт</label>
+    <select
+      id="board-font-select"
+      class="select-input"
+      [value]="normalizedFont()"
+      (change)="onFontChange($event)"
+    >
+      @for (font of fonts; track font.value) {
+        <option [value]="font.value" [selected]="normalizedFont() === font.value">
+          {{ font.labelUk }}
+        </option>
+      }
+    </select>
+  </div>
+
+  <fieldset class="control-group">
+    <legend class="control-label">Колір дошки</legend>
+    <div class="swatch-row">
+      @for (swatch of boardSwatches; track swatch.value) {
+        <button
+          type="button"
+          class="swatch"
+          [class.is-selected]="style().boardColor === swatch.value"
+          [style.background]="swatch.value"
+          [attr.aria-label]="'Колір дошки: ' + swatch.labelUk"
+          [attr.aria-pressed]="style().boardColor === swatch.value"
+          (click)="setBoardColor(swatch.value)"
+        ></button>
+      }
+    </div>
+  </fieldset>
+
+  <div class="control-row">
+    <span class="control-label" id="hc-toggle-label">Високий контраст (CVI)</span>
+    <button
+      type="button"
+      role="switch"
+      class="toggle-switch"
+      aria-labelledby="hc-toggle-label"
+      [class.is-on]="style().highContrast"
+      [attr.aria-checked]="style().highContrast"
+      (click)="toggleHighContrast()"
+    >
+      <span class="toggle-thumb"></span>
+    </button>
+  </div>
+
+  @if (canEditStepList()) {
+    <fieldset class="control-group">
+      <legend class="control-label">Заголовки та кольори кроків</legend>
+      <div class="steps-editor">
+        @for (item of board().items; track $index; let i = $index) {
+          <div class="step-editor-row">
+            <label class="step-num" [for]="'step-heading-' + i">{{ i + 1 }}.</label>
+            <input
+              [id]="'step-heading-' + i"
+              type="text"
+              class="text-input text-input--compact"
+              [value]="item.heading ?? ''"
+              [placeholder]="'Заголовок кроку ' + (i + 1)"
+              (input)="onStepHeadingInput(i, $event)"
+            />
+            <div class="mini-swatches" role="group" [attr.aria-label]="'Колір кроку ' + (i + 1)">
+              @for (sw of stepSwatches; track sw.value) {
+                <button
+                  type="button"
+                  class="swatch swatch--sm"
+                  [class.is-selected]="item.color === sw.value"
+                  [style.background]="sw.value"
+                  [attr.aria-label]="'Крок ' + (i + 1) + ': ' + sw.labelUk"
+                  [attr.aria-pressed]="item.color === sw.value"
+                  (click)="updateItemColor(i, sw.value)"
+                ></button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </fieldset>
+  } @else {
+    <fieldset class="control-group">
+      <legend class="control-label">Колір рамки нагороди</legend>
+      <div class="swatch-row">
+        @for (sw of stepSwatches; track sw.value) {
+          <button
+            type="button"
+            class="swatch swatch--sm"
+            [class.is-selected]="board().reward?.color === sw.value"
+            [style.background]="sw.value"
+            [attr.aria-label]="'Колір нагороди: ' + sw.labelUk"
+            [attr.aria-pressed]="board().reward?.color === sw.value"
+            (click)="updateRewardColor(sw.value)"
+          ></button>
+        }
+      </div>
+    </fieldset>
+  }
+</form>

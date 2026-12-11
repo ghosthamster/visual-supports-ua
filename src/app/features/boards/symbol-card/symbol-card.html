@@ -1,0 +1,115 @@
+@if (isInteractive()) {
+  <button
+    type="button"
+    class="symbol-card"
+    [class.is-empty]="isEmpty()"
+    [class.is-done]="done() && !isEmpty()"
+    [class.is-hc]="highContrast()"
+    [style.--step-color]="stepColor() || null"
+    [attr.aria-label]="computedAriaLabel()"
+    [attr.aria-pressed]="mode() === 'show' && !isEmpty() ? done() : null"
+    (click)="handleClick()"
+  >
+    @if (heading().trim()) {
+      <span class="card-heading">{{ formattedHeading() }}</span>
+    }
+
+    <span class="card-body">
+      @if (!isEmpty() && labelPosition() === 'above' && formattedLabel()) {
+        <span class="card-label card-label--above">{{ formattedLabel() }}</span>
+      }
+
+      <span class="card-media">
+        @if (isEmpty()) {
+          <span class="empty-slot" aria-hidden="true">
+            <span class="empty-plus">+</span>
+            @if (mode() === 'edit') {
+              <span class="empty-hint">{{ emptyHint() }}</span>
+            }
+          </span>
+        } @else {
+          <span class="pictogram-tile">
+            @if (imageUrl()) {
+              <img
+                class="card-image"
+                [src]="imageUrl()!"
+                [alt]="label().trim() || heading().trim() || 'Символ'"
+              />
+            } @else {
+              <span class="pictogram-placeholder" aria-hidden="true">?</span>
+            }
+          </span>
+          @if (done()) {
+            <span class="done-overlay" aria-hidden="true">
+              <svg viewBox="0 0 64 64" class="done-check" focusable="false">
+                <circle cx="32" cy="32" r="28" />
+                <path d="M18 33 L28 43 L47 22" />
+              </svg>
+            </span>
+          }
+        }
+      </span>
+
+      @if (!isEmpty() && labelPosition() === 'below' && formattedLabel()) {
+        <span class="card-label card-label--below">{{ formattedLabel() }}</span>
+      }
+    </span>
+  </button>
+} @else {
+  <div
+    class="symbol-card symbol-card--static"
+    [class.is-empty]="isEmpty()"
+    [class.is-done]="done() && !isEmpty()"
+    [class.is-hc]="highContrast()"
+    [style.--step-color]="stepColor() || null"
+    [attr.aria-hidden]="mode() === 'show' && isEmpty() ? 'true' : null"
+  >
+    @if (heading().trim()) {
+      <span class="card-heading">{{ formattedHeading() }}</span>
+    }
+
+    <span class="card-body">
+      @if (!isEmpty() && labelPosition() === 'above' && formattedLabel()) {
+        <span class="card-label card-label--above">{{ formattedLabel() }}</span>
+      }
+
+      <span class="card-media">
+        @if (isEmpty()) {
+          <span class="empty-slot empty-slot--static" aria-hidden="true">
+            @if (showVelcroDot()) {
+              <span class="velcro-dot"></span>
+            }
+          </span>
+        } @else {
+          <span class="pictogram-tile">
+            @if (imageUrl()) {
+              <img
+                class="card-image"
+                [src]="imageUrl()!"
+                [alt]="label().trim() || heading().trim() || 'Символ'"
+              />
+            } @else {
+              <span class="pictogram-placeholder" aria-hidden="true">?</span>
+            }
+          </span>
+          @if (done()) {
+            <span class="done-overlay" aria-hidden="true">
+              <svg viewBox="0 0 64 64" class="done-check" focusable="false">
+                <circle cx="32" cy="32" r="28" />
+                <path d="M18 33 L28 43 L47 22" />
+              </svg>
+            </span>
+          }
+        }
+      </span>
+
+      @if (!isEmpty() && labelPosition() === 'below' && formattedLabel()) {
+        <span class="card-label card-label--below">{{ formattedLabel() }}</span>
+      }
+
+      @if (showVelcroDot() && !isEmpty()) {
+        <span class="velcro-dot velcro-dot--corner" aria-hidden="true"></span>
+      }
+    </span>
+  </div>
+}

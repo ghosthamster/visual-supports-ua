@@ -1,0 +1,29 @@
+<article
+  class="sheet print-sheet"
+  [class.is-hc]="highContrast()"
+  [class.hide-velcro]="!showVelcroDots()"
+  [class.is-last]="isLast()"
+>
+  @if (showCutMarks()) {
+    <span class="crop-mark crop-mark--tl" aria-hidden="true"></span>
+    <span class="crop-mark crop-mark--tr" aria-hidden="true"></span>
+    <span class="crop-mark crop-mark--bl" aria-hidden="true"></span>
+    <span class="crop-mark crop-mark--br" aria-hidden="true"></span>
+  }
+
+  <div class="sheet-body print-content">
+    <ng-content />
+  </div>
+
+  @if (attribution().trim()) {
+    <footer class="print-attribution" aria-label="Атрибуція символів">
+      @if (showVelcroDots()) {
+        <span class="velcro-legend" aria-hidden="true">
+          <span class="velcro-legend-dot"></span>
+          Місце для липучки
+        </span>
+      }
+      <span class="attribution-text">{{ attribution() }}</span>
+    </footer>
+  }
+</article>

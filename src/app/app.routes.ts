@@ -16,5 +16,10 @@ export const routes: Routes = [
       import('./pages/themes-showcase/themes-showcase').then((m) => m.ThemesShowcase),
     data: { title: 'Теми' },
   },
+  {
+    path: 'demo',
+    loadComponent: () => import('./features/boards/demo/boards-demo').then((m) => m.BoardsDemo),
+    data: { title: 'Демо дошок' },
+  },
   { path: '**', redirectTo: '' },
 ];
