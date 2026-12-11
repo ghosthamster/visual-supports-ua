@@ -30,6 +30,16 @@ function record(over: Partial<SymbolRecord> = {}): SymbolRecord {
   };
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 describe('SymbolPicker', () => {
   const search = vi.fn<SymbolSearchService['search']>();
   const library = {
@@ -48,6 +58,7 @@ describe('SymbolPicker', () => {
   let fixture: ComponentFixture<SymbolPicker>;
   let el: HTMLElement;
   let picked: SymbolRecord[];
+  let createBitmap: ReturnType<typeof vi.fn>;
 
   async function settle() {
     await vi.advanceTimersByTimeAsync(0);
@@ -87,6 +98,8 @@ describe('SymbolPicker', () => {
         { provide: SettingsService, useValue: { load: async () => ({ skin: 'black' }) } },
       ],
     }).compileComponents();
+    createBitmap = vi.fn().mockResolvedValue({ close: vi.fn() });
+    vi.stubGlobal('createImageBitmap', createBitmap);
     fixture = TestBed.createComponent(SymbolPicker);
     el = fixture.nativeElement;
     picked = [];
@@ -97,7 +110,25 @@ describe('SymbolPicker', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
+
+  const picker = () => fixture.componentInstance;
+  const dialogEl = () => el.querySelector('dialog')!;
+  const tabButton = (index: number) => el.querySelectorAll<HTMLButtonElement>('[role=tab]')[index];
+  async function chooseFirstTile() {
+    el.querySelector<HTMLButtonElement>('app-symbol-tile button')!.click();
+    await settle();
+  }
+  async function uploadFile(file: File) {
+    const input = el.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await settle();
+  }
+  function keydown(target: Element, key: string) {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  }
 
   it('opens as a modal dialog on the search tab with the saved skin applied', async () => {
     expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
@@ -269,5 +300,310 @@ describe('SymbolPicker', () => {
     expect(text('[role=alert]')).toBe('Немає з’єднання з ARASAAC.');
     expect(picked).toEqual([]);
     expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
+  });
+
+  describe('a save that outlives its dialog', () => {
+    async function startSlowSave(favouriteBefore = false) {
+      library.get.mockResolvedValue(record({ favourite: favouriteBefore }));
+      await searchFor({ results: [water], partial: false });
+      await chooseFirstTile();
+      el.querySelector<HTMLButtonElement>('.star')!.click();
+      await settle();
+      const save = deferred<SymbolRecord>();
+      library.save.mockReturnValue(save.promise);
+      await submitConfirm();
+      return save;
+    }
+
+    it('locks Back, Close and Escape while saving and shows «Зберігаю…»', async () => {
+      await startSlowSave();
+      expect(text('button[type=submit]')).toBe('Зберігаю…');
+      const buttons = [...el.querySelectorAll<HTMLButtonElement>('.top .btn, .actions .btn')];
+      expect(buttons.every((button) => button.disabled)).toBe(true);
+      const cancel = new Event('cancel', { cancelable: true });
+      dialogEl().dispatchEvent(cancel);
+      expect(cancel.defaultPrevented).toBe(true);
+      expect(el.querySelector('form.confirm')).not.toBeNull();
+    });
+
+    it('does not star, emit or close a reopened picker when the old save finishes', async () => {
+      const save = await startSlowSave();
+      picker().close();
+      void picker().open();
+      await settle();
+      expect(dialogEl().hasAttribute('open')).toBe(true);
+      expect(el.querySelector('form.confirm')).toBeNull();
+
+      save.resolve(record({ favourite: false }));
+      await settle();
+      expect(library.toggleFavourite).not.toHaveBeenCalled();
+      expect(picked).toEqual([]);
+      expect(dialogEl().hasAttribute('open')).toBe(true);
+      expect(el.querySelector('#picker-query')).not.toBeNull();
+    });
+
+    it('stops before the star toggle once the dialog was closed during the download', async () => {
+      library.get.mockResolvedValue(record({ favourite: false }));
+      await searchFor({ results: [water], partial: false });
+      await chooseFirstTile();
+      el.querySelector<HTMLButtonElement>('.star')!.click();
+      const toggle = deferred<void>();
+      library.save.mockResolvedValue(record({ favourite: false }));
+      library.toggleFavourite.mockReturnValue(toggle.promise);
+      await submitConfirm();
+      expect(library.toggleFavourite).toHaveBeenCalledOnce();
+      picker().close();
+      void picker().open();
+      await settle();
+      toggle.resolve();
+      await settle();
+      expect(picked).toEqual([]);
+      expect(dialogEl().hasAttribute('open')).toBe(true);
+    });
+
+    it('keeps the star the teacher saw when the form changes while saving', async () => {
+      const save = await startSlowSave(false);
+      save.resolve(record({ favourite: false }));
+      await settle();
+      expect(library.toggleFavourite).toHaveBeenCalledWith('arasaac:2248');
+      expect(picked[0].favourite).toBe(true);
+    });
+
+    it('lets a delayed close event from the old session leave a reopened picker alone', async () => {
+      await searchFor({ results: [water], partial: false });
+      const closed = vi.fn();
+      picker().closed.subscribe(closed);
+      picker().close();
+      expect(closed).toHaveBeenCalledOnce();
+      void picker().open();
+      await settle();
+      await searchFor({ results: [water], partial: false });
+      // The browser's `close` task for the first session fires only now.
+      await vi.advanceTimersByTimeAsync(10);
+      fixture.detectChanges();
+      expect(dialogEl().hasAttribute('open')).toBe(true);
+      expect(el.querySelectorAll('app-symbol-tile')).toHaveLength(1);
+      expect(closed).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('a lookup that returns late', () => {
+    it('does not replace a photo chosen while the earlier result was still loading', async () => {
+      const lookup = deferred<SymbolRecord | undefined>();
+      library.get.mockReturnValue(lookup.promise);
+      const revoke = vi.fn();
+      URL.createObjectURL = vi.fn().mockReturnValue('blob:photo');
+      URL.revokeObjectURL = revoke;
+      await searchFor({ results: [water], partial: false });
+      await chooseFirstTile();
+
+      tabButton(3).click();
+      await settle();
+      await uploadFile(new File(['x'], 'p.jpg', { type: 'image/jpeg' }));
+      expect(el.querySelector('.big.square img')?.getAttribute('src')).toBe('blob:photo');
+
+      lookup.resolve(record());
+      await settle();
+      expect(el.querySelector('.big.square img')?.getAttribute('src')).toBe('blob:photo');
+      expect(revoke).not.toHaveBeenCalled();
+      expect(el.querySelector<HTMLInputElement>('#picker-label')?.value).toBe('');
+    });
+
+    it('does not open the confirm step after a tab change or a close', async () => {
+      const lookup = deferred<SymbolRecord | undefined>();
+      library.get.mockReturnValue(lookup.promise);
+      await searchFor({ results: [water], partial: false });
+      await chooseFirstTile();
+      tabButton(2).click();
+      await settle();
+      lookup.resolve(undefined);
+      await settle();
+      expect(el.querySelector('form.confirm')).toBeNull();
+
+      const second = deferred<SymbolRecord | undefined>();
+      library.get.mockReturnValue(second.promise);
+      tabButton(0).click();
+      await settle();
+      await searchFor({ results: [water], partial: false });
+      await chooseFirstTile();
+      picker().close();
+      second.resolve(undefined);
+      await settle();
+      expect(el.querySelector('form.confirm')).toBeNull();
+    });
+
+    it('does not show a late Photos error on the Search tab', async () => {
+      const load = deferred<SymbolRecord[]>();
+      library.photos.mockReturnValue(load.promise);
+      tabButton(3).click();
+      await settle();
+      tabButton(0).click();
+      await settle();
+      load.reject(new Error('Не вдалося прочитати фото.'));
+      await settle();
+      expect(el.querySelector('[role=alert]')).toBeNull();
+    });
+  });
+
+  describe('search tiles while a new search is pending', () => {
+    it('removes the old tiles as soon as the query changes', async () => {
+      await searchFor({ results: [water], partial: true });
+      expect(el.querySelectorAll('app-symbol-tile')).toHaveLength(1);
+      search.mockReturnValue(new Promise(() => undefined));
+      type('#picker-query', 'вода й');
+      fixture.detectChanges();
+      expect(el.querySelectorAll('app-symbol-tile')).toHaveLength(0);
+      expect(el.querySelector('.notice')).toBeNull();
+      expect(text('.hint')).toBe('Шукаємо…');
+    });
+
+    it('removes them when the skin or hair colour changes', async () => {
+      await searchFor({ results: [water], partial: false });
+      search.mockReturnValue(new Promise(() => undefined));
+      const select = el.querySelector<HTMLSelectElement>('.looks select')!;
+      select.value = 'white';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(el.querySelectorAll('app-symbol-tile')).toHaveLength(0);
+      expect(text('.hint')).toBe('Шукаємо…');
+    });
+  });
+
+  describe('keyboard and focus', () => {
+    it('keeps focus on the tab list when arrowing left from «Нещодавні»', async () => {
+      tabButton(1).click();
+      await settle();
+      tabButton(1).focus();
+      keydown(tabButton(1), 'ArrowLeft');
+      await settle();
+      expect(document.activeElement?.id).toBe('picker-tab-search');
+      expect(tabButton(0).getAttribute('aria-selected')).toBe('true');
+      expect(tabButton(0).tabIndex).toBe(0);
+      expect(tabButton(1).tabIndex).toBe(-1);
+    });
+
+    it('moves between tabs with the arrows, Home and End', async () => {
+      tabButton(0).focus();
+      keydown(tabButton(0), 'ArrowLeft');
+      await settle();
+      expect(document.activeElement?.id).toBe('picker-tab-photos');
+      keydown(tabButton(3), 'Home');
+      await settle();
+      expect(document.activeElement?.id).toBe('picker-tab-search');
+      keydown(tabButton(0), 'End');
+      await settle();
+      expect(document.activeElement?.id).toBe('picker-tab-photos');
+      keydown(tabButton(3), 'ArrowRight');
+      await settle();
+      expect(document.activeElement?.id).toBe('picker-tab-search');
+    });
+
+    it('returns focus to the chosen tile after Back', async () => {
+      const second: SymbolSearchResult = { ...water, arasaacId: 5, labelUk: 'сік' };
+      await searchFor({ results: [water, second], partial: false });
+      el.querySelectorAll<HTMLButtonElement>('app-symbol-tile button')[1].click();
+      await settle();
+      el.querySelector<HTMLButtonElement>('.actions .btn:not(.primary)')!.click();
+      await settle();
+      const tiles = el.querySelectorAll<HTMLButtonElement>('app-symbol-tile button');
+      expect(document.activeElement).toBe(tiles[1]);
+    });
+
+    it('puts focus back on the chosen saved symbol when Escape steps back', async () => {
+      library.recent.mockResolvedValue([record(), record({ id: 'arasaac:3', labelUk: 'сік' })]);
+      tabButton(1).click();
+      await settle();
+      el.querySelectorAll<HTMLButtonElement>('app-symbol-tile button')[1].click();
+      await settle();
+      // Escape steps back like the Назад button does.
+      dialogEl().dispatchEvent(new Event('cancel', { cancelable: true }));
+      await settle();
+      const tiles = el.querySelectorAll<HTMLButtonElement>('app-symbol-tile button');
+      expect(document.activeElement).toBe(tiles[1]);
+    });
+
+    it('falls back to the first tile when the chosen one is no longer listed', async () => {
+      library.recent.mockResolvedValue([record(), record({ id: 'arasaac:3', labelUk: 'сік' })]);
+      tabButton(1).click();
+      await settle();
+      el.querySelectorAll<HTMLButtonElement>('app-symbol-tile button')[1].click();
+      await settle();
+      picker()['records'].set([record()]);
+      el.querySelector<HTMLButtonElement>('.actions .btn:not(.primary)')!.click();
+      await settle();
+      expect(document.activeElement).toBe(el.querySelector('app-symbol-tile button'));
+    });
+  });
+
+  describe('photo checks', () => {
+    beforeEach(async () => {
+      URL.createObjectURL = vi.fn().mockReturnValue('blob:photo');
+      URL.revokeObjectURL = vi.fn();
+      tabButton(3).click();
+      await settle();
+    });
+
+    it('opens the confirm step once the photo decodes, using a reduced decode', async () => {
+      const file = new File(['x'], 'p.jpg', { type: 'image/jpeg' });
+      await uploadFile(file);
+      expect(createBitmap).toHaveBeenCalledWith(
+        file,
+        expect.objectContaining({
+          resizeWidth: expect.any(Number),
+          resizeQuality: 'high',
+          imageOrientation: 'from-image',
+        }),
+      );
+      expect(el.querySelector('form.confirm')).not.toBeNull();
+    });
+
+    it('refuses a photo the browser cannot open, before the confirm step', async () => {
+      createBitmap.mockRejectedValue(new Error('decode'));
+      await uploadFile(new File(['x'], 'p.webp', { type: 'image/webp' }));
+      expect(text('[role=alert]')).toBe('Цей формат не підтримується. Оберіть фото JPEG або PNG.');
+      expect(el.querySelector('form.confirm')).toBeNull();
+      expect(URL.createObjectURL).not.toHaveBeenCalled();
+    });
+
+    it('explains HEIC photos from an iPhone', async () => {
+      createBitmap.mockRejectedValue(new Error('decode'));
+      await uploadFile(new File(['x'], 'IMG_1.HEIC', { type: '' }));
+      expect(text('[role=alert]')).toBe(
+        'Цей формат не підтримується. Оберіть фото JPEG або PNG. ' +
+          'Фото з iPhone (HEIC) — збережіть як JPEG.',
+      );
+    });
+
+    it('refuses photos over 20 MB without decoding them', async () => {
+      const big = new File(['x'], 'big.jpg', { type: 'image/jpeg' });
+      Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
+      await uploadFile(big);
+      expect(text('[role=alert]')).toBe('Фото завелике (понад 20 МБ). Оберіть менше фото.');
+      expect(createBitmap).not.toHaveBeenCalled();
+      expect(el.querySelector('form.confirm')).toBeNull();
+    });
+
+    it('blocks saving a photo whose preview cannot be shown', async () => {
+      await uploadFile(new File(['x'], 'p.jpg', { type: 'image/jpeg' }));
+      el.querySelector('.big img')!.dispatchEvent(new Event('error'));
+      await settle();
+      expect(text('[role=alert]')).toContain('Не вдалося показати це фото');
+      expect(el.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
+      type('#picker-label', 'дім');
+      await submitConfirm();
+      expect(photos.add).not.toHaveBeenCalled();
+    });
+
+    it('drops a check that finishes after the teacher switched tabs', async () => {
+      const decode = deferred<{ close(): void }>();
+      createBitmap.mockReturnValue(decode.promise);
+      await uploadFile(new File(['x'], 'p.jpg', { type: 'image/jpeg' }));
+      expect(text('.hint')).toBe('Перевіряємо фото…');
+      tabButton(2).click();
+      await settle();
+      decode.resolve({ close: vi.fn() });
+      await settle();
+      expect(el.querySelector('form.confirm')).toBeNull();
+    });
   });
 });

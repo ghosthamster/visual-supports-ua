@@ -26,6 +26,32 @@ export function resizeTokens(board: Board, count: 3 | 5 | 10): Board {
   };
 }
 
+function usesSymbol(board: Board, symbolId: string): boolean {
+  return (
+    board.items.some((item) => item.symbolId === symbolId) ||
+    board.reward?.symbolId === symbolId ||
+    board.style.tokenShape === symbolId
+  );
+}
+
+function clearItem(item: BoardItem, symbolId: string): BoardItem {
+  return item.symbolId === symbolId ? { ...item, symbolId: null, done: false } : item;
+}
+
+function clearSymbol(board: Board, symbolId: string, now: number): Board {
+  const cleared: Board = {
+    ...board,
+    items: board.items.map((item) => clearItem(item, symbolId)),
+    style: {
+      ...board.style,
+      ...(board.style.tokenShape === symbolId ? { tokenShape: 'star' } : {}),
+    },
+    updatedAt: Math.max(now, board.updatedAt + 1),
+  };
+  if (board.reward) cleared.reward = clearItem(board.reward, symbolId);
+  return cleared;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BoardRepository {
   private readonly db = inject(APP_DB);
@@ -116,6 +142,28 @@ export class BoardRepository {
 
   async delete(id: string): Promise<void> {
     await this.db.boards.delete(id);
+  }
+
+  /** Number of boards that show this symbol: as a step, the reward or the token shape. */
+  async countBoardsUsingSymbol(symbolId: string): Promise<number> {
+    return this.db.boards.filter((board) => usesSymbol(board, symbolId)).count();
+  }
+
+  /**
+   * Clears every reference to the symbol on all boards: empty step, token shape back to a star.
+   * A cleared step is no longer done. Returns how many boards changed.
+   */
+  async removeSymbolReferences(symbolId: string): Promise<number> {
+    return this.db.transaction('rw', this.db.boards, async () => {
+      const affected = await this.db.boards
+        .filter((board) => usesSymbol(board, symbolId))
+        .toArray();
+      const now = Date.now();
+      for (const board of affected) {
+        await this.db.boards.put(clearSymbol(board, symbolId, now));
+      }
+      return affected.length;
+    });
   }
 
   private async requireBoard(id: string): Promise<Board> {

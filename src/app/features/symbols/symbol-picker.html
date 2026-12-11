@@ -8,7 +8,13 @@
   <div class="shell">
     <header class="top">
       <h2 id="picker-title">Вибір символу</h2>
-      <button type="button" class="btn" aria-label="Закрити вікно вибору символу" (click)="close()">
+      <button
+        type="button"
+        class="btn"
+        aria-label="Закрити вікно вибору символу"
+        [disabled]="busy()"
+        (click)="close()"
+      >
         Закрити ✕
       </button>
     </header>
@@ -19,7 +25,7 @@
           @if (pendingRecord(); as record) {
             <app-symbol-image [symbol]="record" />
           } @else {
-            <img [src]="pendingUrl()" alt="" />
+            <img [src]="pendingUrl()" alt="" (error)="onPreviewError()" />
           }
         </div>
         <div class="fields">
@@ -32,16 +38,21 @@
             autocomplete="off"
             placeholder="Напишіть підпис, наприклад «мити руки»"
             [value]="label()"
+            [readOnly]="busy()"
             [attr.aria-invalid]="error() ? 'true' : null"
             (input)="onLabel($event)"
           />
           @if (error()) {
             <p class="error" role="alert">{{ error() }}</p>
           }
+          @if (previewError()) {
+            <p class="error" role="alert">{{ previewError() }}</p>
+          }
           <button
             type="button"
             class="btn star"
             [attr.aria-pressed]="favourite()"
+            [disabled]="busy()"
             (click)="toggleFavourite()"
           >
             {{ favourite() ? '★ В улюблених' : '☆ Додати в улюблені' }}
@@ -50,9 +61,13 @@
             <p class="privacy">Фото зберігається лише на цьому пристрої</p>
           }
           <div class="actions">
-            <button type="button" class="btn" (click)="back()">Назад</button>
-            <button type="submit" class="btn primary" [disabled]="busy()">
-              {{ busy() ? 'Зберігаємо…' : isPhoto() ? 'Зберегти і додати' : 'Додати' }}
+            <button type="button" class="btn" [disabled]="busy()" (click)="back()">Назад</button>
+            <button
+              type="submit"
+              class="btn primary"
+              [disabled]="busy() || (isPhoto() && !!previewError())"
+            >
+              {{ busy() ? 'Зберігаю…' : isPhoto() ? 'Зберегти і додати' : 'Додати' }}
             </button>
           </div>
         </div>
@@ -138,6 +153,7 @@
               @for (r of results(); track r.arasaacId) {
                 <li>
                   <app-symbol-tile
+                    [attr.data-tile]="'search:' + r.arasaacId"
                     [label]="r.labelUk"
                     [src]="r.imageUrl"
                     (chosen)="choosePick(r)"
@@ -170,10 +186,22 @@
         } @else {
           @if (tab() === 'photos') {
             <div class="upload">
-              <button type="button" class="btn primary" (click)="fileInput.click()">
+              <button
+                type="button"
+                class="btn primary"
+                [disabled]="checking()"
+                (click)="fileInput.click()"
+              >
                 Обрати фото
               </button>
-              <button type="button" class="btn" (click)="cameraInput.click()">Зробити фото</button>
+              <button
+                type="button"
+                class="btn"
+                [disabled]="checking()"
+                (click)="cameraInput.click()"
+              >
+                Зробити фото
+              </button>
               <input
                 #fileInput
                 type="file"
@@ -192,6 +220,9 @@
                 (change)="onFile($event)"
               />
               <p class="privacy">Фото зберігається лише на цьому пристрої</p>
+              @if (checking()) {
+                <p class="hint" role="status">Перевіряємо фото…</p>
+              }
             </div>
           }
           @if (records().length) {
@@ -208,7 +239,12 @@
             >
               @for (r of records(); track r.id) {
                 <li>
-                  <app-symbol-tile [label]="r.labelUk" [symbol]="r" (chosen)="chooseRecord(r)" />
+                  <app-symbol-tile
+                    [attr.data-tile]="'record:' + r.id"
+                    [label]="r.labelUk"
+                    [symbol]="r"
+                    (chosen)="chooseRecord(r)"
+                  />
                 </li>
               }
             </ul>

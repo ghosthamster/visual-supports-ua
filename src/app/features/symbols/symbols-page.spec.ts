@@ -2,6 +2,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { AppDb } from '../../core/db';
 import type { SymbolRecord } from '../../core/models';
+import { BoardRepository } from '../../core/services/board-repository';
 import { setupTestDb } from '../../core/services/test-db';
 import { SymbolsPage } from './symbols-page';
 
@@ -101,5 +102,68 @@ describe('SymbolsPage', () => {
     expect(await db.symbols.get('photo:1')).toBeUndefined();
     expect(labels()).toEqual(['вода', 'яблуко']);
     expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(false);
+  });
+
+  describe('deleting a symbol that boards use', () => {
+    async function useOnBoards() {
+      const boards = TestBed.inject(BoardRepository);
+      const schedule = await boards.create('schedule');
+      schedule.items[0] = { symbolId: 'arasaac:2', done: true };
+      await boards.save(schedule);
+      const token = await boards.create('token');
+      token.style.tokenShape = 'arasaac:2';
+      await boards.save(token);
+      return { boards, schedule, token };
+    }
+
+    it('warns how many boards use it and only deletes with «Видалити й прибрати з дошок»', async () => {
+      const { boards, schedule, token } = await useOnBoards();
+      await click('[aria-label="Видалити: вода"]');
+      expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
+      expect(el.querySelector('dialog .warning')?.textContent).toContain(
+        'Цей символ використовується на 2 дошках',
+      );
+      const buttons = [...el.querySelectorAll('dialog .row .btn')].map((b) =>
+        b.textContent?.trim(),
+      );
+      expect(buttons).toEqual(['Скасувати', 'Видалити й прибрати з дошок']);
+
+      await click('dialog .row .btn:not(.solid)');
+      expect(await db.symbols.get('arasaac:2')).toBeDefined();
+      expect((await boards.get(schedule.id))?.items[0].symbolId).toBe('arasaac:2');
+
+      await click('[aria-label="Видалити: вода"]');
+      await click('dialog .btn.solid');
+      expect(await db.symbols.get('arasaac:2')).toBeUndefined();
+      expect((await boards.get(schedule.id))?.items[0]).toEqual({ symbolId: null, done: false });
+      expect((await boards.get(token.id))?.style.tokenShape).toBe('star');
+      expect(labels()).toEqual(['дім', 'яблуко']);
+    });
+
+    it('says «на 1 дошці» for a single board and nothing when no board uses it', async () => {
+      const boards = TestBed.inject(BoardRepository);
+      const board = await boards.create('choice');
+      board.items[0] = { symbolId: 'photo:1', done: false };
+      await boards.save(board);
+      await click('[aria-label="Видалити: дім"]');
+      expect(el.querySelector('dialog .warning')?.textContent).toContain(
+        'використовується на 1 дошці',
+      );
+      await click('dialog .btn:not(.solid)');
+      await click('[aria-label="Видалити: вода"]');
+      expect(el.querySelector('dialog .warning')).toBeNull();
+      expect(el.querySelector('dialog .solid')?.textContent?.trim()).toBe('Видалити');
+    });
+
+    it('opens the dialog only after its content has rendered', async () => {
+      const dialog = el.querySelector('dialog')!;
+      const opened: (string | null | undefined)[] = [];
+      dialog.showModal = function (this: HTMLDialogElement) {
+        opened.push(this.querySelector('h2')?.textContent);
+        this.setAttribute('open', '');
+      };
+      await click('[aria-label="Видалити: вода"]');
+      expect(opened).toEqual(['Видалити «вода»?']);
+    });
   });
 });

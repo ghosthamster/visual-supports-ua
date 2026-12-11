@@ -114,13 +114,23 @@
   >
     @if (toDelete(); as record) {
       <h2 id="delete-title">Видалити «{{ record.labelUk }}»?</h2>
-      <p>
-        Символ зникне з вашої бібліотеки. Дошки, де він використовується, можуть показати порожнє
-        місце.
-      </p>
+      @if (usedOnBoards() > 0) {
+        <p class="warning" role="alert">
+          Цей символ використовується на {{ usedOnBoards() }} {{ boardsWord(usedOnBoards()) }}. Якщо
+          видалити його, на дошках залишаться порожні місця.
+        </p>
+      } @else {
+        <p>Символ зникне з вашої бібліотеки.</p>
+      }
       <div class="row">
-        <button type="button" class="btn" (click)="closeDelete()">Скасувати</button>
-        <button type="button" class="btn danger solid" (click)="confirmDelete()">Видалити</button>
+        <button type="button" class="btn" autofocus (click)="closeDelete()">Скасувати</button>
+        @if (usedOnBoards() > 0) {
+          <button type="button" class="btn danger solid" (click)="confirmDelete(true)">
+            Видалити й прибрати з дошок
+          </button>
+        } @else {
+          <button type="button" class="btn danger solid" (click)="confirmDelete()">Видалити</button>
+        }
       </div>
     }
   </dialog>

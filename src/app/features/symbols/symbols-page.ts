@@ -1,14 +1,17 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   signal,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { SymbolRecord } from '../../core/models';
+import { BoardRepository } from '../../core/services/board-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { SymbolImage } from './symbol-image';
 import { SymbolPicker } from './symbol-picker';
@@ -31,6 +34,8 @@ function messageOf(error: unknown): string {
 })
 export class SymbolsPage {
   private readonly library = inject(SymbolLibraryService);
+  private readonly boards = inject(BoardRepository);
+  private readonly injector = inject(Injector);
   private readonly deleteDialog = viewChild.required<ElementRef<HTMLDialogElement>>('deleteDialog');
   protected readonly picker = viewChild.required(SymbolPicker);
 
@@ -45,6 +50,8 @@ export class SymbolsPage {
   protected readonly editingId = signal<string | null>(null);
   protected readonly editLabel = signal('');
   protected readonly toDelete = signal<SymbolRecord | null>(null);
+  /** How many boards show the symbol that is about to be deleted. */
+  protected readonly usedOnBoards = signal(0);
   protected readonly error = signal('');
 
   protected readonly counts = computed(() => ({
@@ -106,9 +113,22 @@ export class SymbolsPage {
     }
   }
 
-  protected askDelete(record: SymbolRecord): void {
+  protected async askDelete(record: SymbolRecord): Promise<void> {
+    this.error.set('');
+    let used: number;
+    try {
+      used = await this.boards.countBoardsUsingSymbol(record.id);
+    } catch (error) {
+      this.error.set(messageOf(error));
+      return;
+    }
+    this.usedOnBoards.set(used);
     this.toDelete.set(record);
-    this.deleteDialog().nativeElement.showModal();
+    // The dialog body is rendered from toDelete(), so open it only once it exists: the browser
+    // then focuses the first button inside.
+    afterNextRender(() => this.deleteDialog().nativeElement.showModal(), {
+      injector: this.injector,
+    });
   }
 
   protected closeDelete(): void {
@@ -117,11 +137,24 @@ export class SymbolsPage {
     else this.toDelete.set(null);
   }
 
-  protected async confirmDelete(): Promise<void> {
+  /** Deletes the symbol. When boards use it, `clearBoards` first removes it from them. */
+  protected async confirmDelete(clearBoards = false): Promise<void> {
     const record = this.toDelete();
     if (!record) return;
-    await this.run(() => this.library.delete(record.id));
+    const used = this.usedOnBoards();
+    // «Видалити» on a symbol that is used is not offered; guard the other path as well.
+    if (used > 0 && !clearBoards) return;
+    await this.run(async () => {
+      if (used > 0) await this.boards.removeSymbolReferences(record.id);
+      await this.library.delete(record.id);
+    });
+    // A failure shows on the page behind; the dialog has done its job either way.
     this.closeDelete();
+  }
+
+  /** «на 1 дошці», «на 2 дошках», «на 21 дошці». */
+  protected boardsWord(count: number): string {
+    return count % 10 === 1 && count % 100 !== 11 ? 'дошці' : 'дошках';
   }
 
   protected onPicked(): void {

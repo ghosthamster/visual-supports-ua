@@ -13,19 +13,24 @@ import 'fake-indexeddb/auto';
 const nodeProcess = (globalThis as { process?: { getBuiltinModule?(id: string): unknown } })
   .process;
 const nodeBuffer = nodeProcess?.getBuiltinModule?.('node:buffer') as
-  | { Blob: typeof Blob }
-  | undefined;
+  { Blob: typeof Blob } | undefined;
 if (nodeBuffer) globalThis.Blob = nodeBuffer.Blob;
 
-// jsdom has no modal <dialog>. A minimal stand-in keeps open state and close events.
+// Older jsdom has no modal <dialog>. Install a minimal stand-in only for what is missing, so a
+// newer jsdom with a native implementation is never overridden. Like a browser, `close` is
+// queued as a task after the dialog closes rather than fired synchronously.
 const dialog = globalThis.HTMLDialogElement?.prototype;
 if (dialog) {
-  dialog.showModal = function (this: HTMLDialogElement) {
-    this.setAttribute('open', '');
-  };
-  dialog.close = function (this: HTMLDialogElement) {
-    if (!this.hasAttribute('open')) return;
-    this.removeAttribute('open');
-    this.dispatchEvent(new Event('close'));
-  };
+  if (typeof dialog.showModal !== 'function') {
+    dialog.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+  }
+  if (typeof dialog.close !== 'function') {
+    dialog.close = function (this: HTMLDialogElement) {
+      if (!this.hasAttribute('open')) return;
+      this.removeAttribute('open');
+      setTimeout(() => this.dispatchEvent(new Event('close')), 0);
+    };
+  }
 }
