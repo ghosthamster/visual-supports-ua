@@ -12,14 +12,14 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 
 - [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
 
-- [~] feat/kid-show-mode: PR #9 (Gemini) kid show mode, celebrations, now/next, theme-aware colours, HC print on white. Codex reviewing; merges after #8.
+- [~] feat/kid-show-mode: PR #9 (Gemini). Codex review cut off by quota; Sonnet re-reviewing incl. integration with #8.
 
 - [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
-- [~] feat/board-editor: PR #8 (Codex). Sonnet review: two-tab/deleted-board overwrite, back history, undo granularity, header overflow. Codex fixing.
+- [~] feat/board-editor: PR #8 (Codex). Sonnet review findings; Codex hit its usage limit at 00:05 (resets 04:06) mid-fix. Partial work saved on wip/editor-fixes; Sonnet finishing.
 - [x] Search labels: translated hits stay unlabelled unless pinned (was labelling a car wash «мити руки"). Fixed on main myself.
 
 - [x] feat/library-settings: PR #6 merged after Sonnet review; I fixed the findings (typed confirm for replace, orphan profile ids, load error state) and resolved conflicts.
-- [~] feat/pwa: PR #7 (Sonnet) offline SW, manifest, icon, update banner. Gemini reviewing with a real offline test.
+- [~] feat/pwa: PR #7. Gemini offline test found pictograms never cached (no crossorigin on <img>), chip overlapping mobile nav. Sonnet fixing.
 
 ## Backlog (next, in order)
 1. Integration: library page, board editor with symbol picker (search, recent, favourites, photos), show + print routes wired to Dexie.
@@ -29,6 +29,9 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 5. Vocabulary review page: every dictionary word with its picture, for the teacher to approve or swap.
 6. Settings + backup UI (export/import), child profiles.
 7. PWA offline, accessibility pass, e2e smoke test.
+
+## Notes
+- Codex (GPT-6.3 Astra) usage limit hit at ~00:05; its tasks handed to Claude Sonnet 5.5. Codex usable again after 04:06.
 
 ## Needs the owner
 - ~~workflow scope~~ done, CI pushed.
