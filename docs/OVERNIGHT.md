@@ -19,7 +19,9 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 - [x] Search labels: translated hits stay unlabelled unless pinned (was labelling a car wash «мити руки"). Fixed on main myself.
 
 - [x] feat/library-settings: PR #6 merged after Sonnet review; I fixed the findings (typed confirm for replace, orphan profile ids, load error state) and resolved conflicts.
-- [~] feat/pwa: PR #7. Gemini offline test found pictograms never cached (no crossorigin on <img>), chip overlapping mobile nav. Sonnet fixing.
+- [x] feat/pwa: PR #7 merged. Offline verified in a real browser: pictograms cached (crossorigin added everywhere + regression spec), banner above mobile nav, split ARASAAC data groups.
+
+- [~] feat/card-sets: «Набори карток» page: ready-made printable sets (прохання, емоції, шкільний день, безпека…) (Gemini)
 
 ## Backlog (next, in order)
 1. Integration: library page, board editor with symbol picker (search, recent, favourites, photos), show + print routes wired to Dexie.
