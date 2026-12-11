@@ -1,0 +1,39 @@
+@use 'responsive-board' as board;
+app-board-show-page {
+  .presentation {
+    @include board.responsive-board;
+    @container (min-width: 40rem) {
+      app-symbol-card.mode-show {
+        width: min(calc(var(--card-size) * 2), 32cqw);
+        --card-font: var(--text-board-label);
+        --heading-font: var(--text-xl);
+      }
+    }
+    width: 100%;
+    min-width: 0;
+    text-align: center;
+    button.vs-btn {
+      margin-top: var(--space-5);
+    }
+  }
+  .show-stage .show-content {
+    padding: var(--space-3);
+  }
+  .show-stage .show-btn {
+    min-height: var(--touch-target-min);
+  }
+  .show-title {
+    overflow-wrap: anywhere;
+  }
+  .show-actions {
+    flex-wrap: wrap;
+  }
+  @media (max-width: 30rem) {
+    .show-stage .show-toolbar {
+      padding: var(--space-3);
+    }
+    .show-stage .show-btn {
+      padding-inline: var(--space-3);
+    }
+  }
+}

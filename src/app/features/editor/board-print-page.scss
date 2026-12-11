@@ -1,0 +1,38 @@
+app-board-print-page {
+  display: block;
+
+  .print-tools,
+  label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .print-tools {
+    margin: 0 auto var(--space-6);
+    max-width: 210mm;
+    justify-content: space-between;
+  }
+  label {
+    min-height: var(--touch-target-min);
+    cursor: pointer;
+  }
+  input {
+    width: var(--space-6);
+    height: var(--space-6);
+    accent-color: var(--color-primary);
+  }
+  .no-cuts :is(.cutout-cell, .has-cut-border, .cutout-header) {
+    border-color: transparent;
+  }
+  .no-cuts :is(.cut-divider, .cutout-scissors),
+  .hide-velcro :is(.velcro-center, .velcro-dot, .velcro-target) {
+    visibility: hidden;
+  }
+  @media screen and (max-width: 840px) {
+    app-board-print-pages {
+      width: 210mm;
+      zoom: calc((100vw - var(--space-10)) / 210mm);
+    }
+  }
+}

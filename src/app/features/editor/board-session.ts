@@ -1,0 +1,195 @@
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import type { Board, BoardItem, SymbolRecord } from '../../core/models';
+import { BoardRepository } from '../../core/services/board-repository';
+import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+
+interface Picture {
+  url: string;
+  label: string;
+  cached: boolean;
+}
+
+/** One instance per routed page. Only the original board is ever saved. */
+@Injectable()
+export class BoardSession {
+  private readonly repository = inject(BoardRepository);
+  private readonly library = inject(SymbolLibraryService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly pictures = signal(new Map<string, Picture | null>());
+  private generation = 0;
+  private pictureRequest = 0;
+  private timer?: ReturnType<typeof setTimeout>;
+  private pending?: Board;
+  private saving = Promise.resolve(true);
+
+  readonly fromLibrary =
+    inject(Router)
+      .currentNavigation()
+      ?.previousNavigation?.finalUrl?.toString()
+      .split(/[?#]/)[0] === '/';
+
+  readonly board = signal<Board | undefined>(undefined);
+  readonly error = signal('');
+  readonly status = signal<'saved' | 'saving' | 'failed'>('saved');
+  readonly images = computed(() =>
+    Object.fromEntries(Array.from(this.pictures(), ([id, picture]) => [id, picture?.url ?? ''])),
+  );
+  readonly labels = computed(() =>
+    Object.fromEntries(
+      Array.from(this.pictures(), ([id, picture]) => [id, picture?.label ?? 'символ видалено']),
+    ),
+  );
+
+  // Render missing records as empty slots, preserving their ids and overrides in storage.
+  readonly preview = computed(() => {
+    const board = this.board();
+    if (!board) return;
+    const slot = (item: BoardItem) =>
+      this.missing(item) ? { ...item, symbolId: null, label: undefined, done: false } : item;
+    return { ...board, items: board.items.map(slot), reward: board.reward && slot(board.reward) };
+  });
+
+  constructor() {
+    inject(ActivatedRoute)
+      .paramMap.pipe(takeUntilDestroyed())
+      .subscribe((params) => {
+        void this.load(params.get('id')!);
+      });
+    this.destroyRef.onDestroy(() => {
+      this.generation++;
+      void this.flush();
+      this.releaseUnused(new Set());
+    });
+  }
+
+  missing(item: BoardItem): boolean {
+    return !!item.symbolId && this.pictures().get(item.symbolId) === null;
+  }
+
+  private async load(id: string): Promise<void> {
+    const generation = ++this.generation;
+    this.board.set(undefined);
+    this.status.set('saved');
+    this.error.set('');
+    this.releaseUnused(new Set());
+    try {
+      const board = await this.repository.get(id);
+      if (generation !== this.generation) return;
+      if (!board) {
+        this.error.set('Дошку не знайдено. Можливо, її видалено або збережено в іншому браузері.');
+        return;
+      }
+      await this.resolvePictures(board);
+      if (generation === this.generation) this.board.set(board);
+    } catch {
+      if (generation === this.generation) {
+        this.error.set('Не вдалося відкрити дошку. Спробуйте ще раз.');
+      }
+    }
+  }
+
+  private releaseUnused(ids: Set<string>): void {
+    for (const [id, picture] of this.pictures()) {
+      if (!ids.has(id) && picture?.cached) this.library.releaseObjectUrl(id);
+    }
+    if (!ids.size) this.pictures.set(new Map());
+  }
+
+  private async resolvePictures(board: Board, picked?: SymbolRecord): Promise<void> {
+    const request = ++this.pictureRequest;
+    const generation = this.generation;
+    const ids = new Set<string>();
+    for (const item of [...board.items, board.reward]) {
+      if (item?.symbolId) ids.add(item.symbolId);
+    }
+    const shape = board.style.tokenShape;
+    if (shape && shape !== 'star' && shape !== 'smiley') ids.add(shape);
+    const previous = this.pictures();
+    const retained = new Set([...ids].filter((id) => previous.has(id) && id !== picked?.id));
+    if (retained.size === ids.size && retained.size === previous.size) return;
+    const records = await Promise.all(
+      [...ids]
+        .filter((id) => !retained.has(id))
+        .map(async (id) => [id, picked?.id === id ? picked : await this.library.get(id)] as const),
+    );
+    if (generation !== this.generation || request !== this.pictureRequest) return;
+    const next = new Map([...previous].filter(([id]) => retained.has(id)));
+    for (const [id, record] of records) {
+      next.set(
+        id,
+        record
+          ? {
+              url: this.library.acquireObjectUrl(record),
+              label: record.labelUk,
+              cached: !!record.imageBlob,
+            }
+          : null,
+      );
+    }
+    this.releaseUnused(retained);
+    this.pictures.set(next);
+  }
+
+  change(board: Board, debounce = 0, picked?: SymbolRecord): void {
+    this.board.set(board);
+    this.error.set('');
+    const generation = this.generation;
+    void this.resolvePictures(board, picked).catch(() => {
+      if (generation === this.generation) this.error.set('Не вдалося завантажити символи.');
+    });
+    this.pending = board;
+    this.status.set('saving');
+    clearTimeout(this.timer);
+    if (debounce) this.timer = setTimeout(() => void this.flush(), debounce);
+    else void this.flush();
+  }
+
+  toggle(index: number): void {
+    const board = this.board()!;
+    const item = this.preview()!.items[index];
+    if (!item || (board.type !== 'token' && !item.symbolId)) return;
+    const items = board.items.map((entry, i) =>
+      i === index ? { ...entry, done: !entry.done } : entry,
+    );
+    this.change({ ...board, items });
+  }
+
+  /** Block route changes until the newest edit is saved, including edits during a write. */
+  async canLeave(): Promise<boolean> {
+    while (true) {
+      const write = this.flush();
+      const saved = await write;
+      if (this.saving !== write || (saved && this.pending)) continue;
+      if (saved) return true;
+      if (!window.confirm('Не вдалося зберегти зміни. Вийти без збереження?')) return false;
+      this.pending = undefined;
+      this.saving = Promise.resolve(true);
+      return true;
+    }
+  }
+
+  /** Serialize IndexedDB writes so an older save cannot overwrite a newer tap. */
+  flush(): Promise<boolean> {
+    clearTimeout(this.timer);
+    const board = this.pending;
+    if (!board) return this.saving;
+    this.pending = undefined;
+    this.status.set('saving');
+    this.saving = this.saving.then(async () => {
+      try {
+        await this.repository.save(board);
+        if (this.board() === board) this.status.set('saved');
+        return true;
+      } catch {
+        if (this.board() === board) {
+          this.pending = board;
+          this.status.set('failed');
+        }
+        return false;
+      }
+    });
+    return this.saving;
+  }
+}

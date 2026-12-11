@@ -1,0 +1,67 @@
+// Size fixed cards to the board's available width, including beside the style panel.
+@mixin responsive-board {
+  app-board-view {
+    display: block;
+    container-type: inline-size;
+    overflow-wrap: anywhere;
+  }
+  .steps-row {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+  .step-cell,
+  .choice-cell,
+  .step-card-wrap {
+    min-width: 0;
+  }
+  .choice-grid {
+    max-width: 100%;
+    &.cols-2 {
+      grid-template-columns: repeat(2, minmax(0, auto));
+    }
+    &.cols-3 {
+      grid-template-columns: repeat(3, minmax(0, auto));
+    }
+  }
+  .step-cell,
+  .choice-cell {
+    max-width: 100%;
+  }
+  @container (max-width: 36rem) {
+    :is(.first-then-board, .schedule-board, .choice-board, .token-board) {
+      padding: var(--space-3);
+    }
+    .steps-row.steps-3 {
+      flex-direction: column;
+      .step-arrow {
+        transform: rotate(90deg);
+      }
+    }
+    .step-arrow {
+      width: var(--space-6);
+      height: var(--space-6);
+    }
+    .schedule-row,
+    .column-headers {
+      grid-template-columns: 2rem minmax(0, auto) minmax(0, 1fr);
+      gap: var(--space-2);
+    }
+    .has-done-col :is(.schedule-row, .column-headers) {
+      grid-template-columns: 2rem minmax(0, 2fr) minmax(5rem, 1fr);
+    }
+    .done-slot {
+      min-width: 0;
+    }
+    .token-grid.grid-5,
+    .token-grid.grid-10 {
+      grid-template-columns: repeat(5, minmax(56px, 1fr));
+      gap: var(--space-1);
+    }
+    .choice-grid.cols-3 {
+      grid-template-columns: repeat(2, minmax(0, auto));
+    }
+    .choice-grid {
+      gap: var(--space-2);
+    }
+  }
+}
