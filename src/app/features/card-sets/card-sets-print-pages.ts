@@ -5,8 +5,9 @@ import {
   CardFont,
   CardSetItem,
   CardSize,
+  FITZGERALD_KEY,
   formatCardLabel,
-  getFitzgeraldSpec,
+  getFitzgeraldSpecForGroup,
   resolveCardFontStack,
 } from './card-sets.data';
 import { paginateCards } from './card-sets.print';
@@ -29,7 +30,12 @@ export class CardSetsPrintPages {
   readonly keyring = input<boolean>(false);
   readonly attribution = input<string>(ARASAAC_ATTRIBUTION);
 
-  protected readonly pages = computed(() => paginateCards(this.cards(), this.size()));
+  protected readonly pages = computed(() =>
+    paginateCards(this.cards(), this.size()).map((page) => {
+      const groups = new Set(page.cards.map((card) => card.fitzgeraldGroup));
+      return { ...page, legend: FITZGERALD_KEY.filter((spec) => groups.has(spec.group)) };
+    }),
+  );
   protected readonly fontStack = computed(() => resolveCardFontStack(this.font()));
 
   protected formatLabel(label: string): string {
@@ -37,6 +43,6 @@ export class CardSetsPrintPages {
   }
 
   protected borderColorFor(card: CardSetItem): string | null {
-    return this.coloredBorder() ? getFitzgeraldSpec(card.category).color : null;
+    return this.coloredBorder() ? getFitzgeraldSpecForGroup(card.fitzgeraldGroup).color : null;
   }
 }

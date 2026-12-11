@@ -8,6 +8,7 @@
   >
     <div
       class="print-sheet-content"
+      lang="uk"
       [class.size-s]="size() === 'S'"
       [class.size-m]="size() === 'M'"
       [class.size-l]="size() === 'L'"
@@ -16,6 +17,16 @@
       @if (setTitle().trim()) {
         <header class="print-sheet-header">
           <span class="print-sheet-title">{{ setTitle() }}</span>
+          @if (coloredBorder() && page.legend.length) {
+            <span class="print-legend" aria-label="Кольори рамок">
+              @for (spec of page.legend; track spec.group) {
+                <span class="print-legend-item">
+                  <span class="print-legend-swatch" [style.background-color]="spec.color"></span>
+                  {{ spec.shortLabelUk }}
+                </span>
+              }
+            </span>
+          }
           <span class="print-sheet-meta">
             {{ size() }} ({{ page.cols }}×{{ page.rows }})
             @if (page.pageCount > 1) {

@@ -18,7 +18,7 @@ export const CARD_SIZE_SPECS: Record<CardSize, CardSizeSpec> = {
     cols: 4,
     rows: 6,
     perSheet: 24,
-    approxMm: '45×41 мм',
+    approxMm: '≈42×39 мм',
   },
   M: {
     size: 'M',
@@ -27,7 +27,7 @@ export const CARD_SIZE_SPECS: Record<CardSize, CardSizeSpec> = {
     cols: 3,
     rows: 4,
     perSheet: 12,
-    approxMm: '60×62 мм',
+    approxMm: '≈56×59 мм',
   },
   L: {
     size: 'L',
@@ -36,7 +36,7 @@ export const CARD_SIZE_SPECS: Record<CardSize, CardSizeSpec> = {
     cols: 2,
     rows: 3,
     perSheet: 6,
-    approxMm: '90×82 мм',
+    approxMm: '≈84×79 мм',
   },
 };
 

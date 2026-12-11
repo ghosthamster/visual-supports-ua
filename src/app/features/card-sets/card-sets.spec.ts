@@ -3,13 +3,14 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
-import { CARD_SETS_PRESETS } from './card-sets.data';
+import { CARD_SETS_PRESETS, CARD_SETS_PRINT_SETTINGS_KEY } from './card-sets.data';
 import { CARD_SETS_ROUTES } from './card-sets.routes';
 
 describe('Card sets feature', () => {
   let harness: RouterTestingHarness;
 
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
       providers: [provideRouter([{ path: 'sets', children: CARD_SETS_ROUTES }])],
     }).compileComponents();
@@ -131,6 +132,36 @@ describe('Card sets feature', () => {
     expect(el.querySelectorAll('.print-only .print-card.has-colored-border')).toHaveLength(12);
     expect(el.querySelectorAll('.print-only .keyring-hole')).toHaveLength(12);
     expect(el.querySelectorAll('.screen-keyring-hole')).toHaveLength(12);
+
+    // Each printed sheet carries a colour legend of the groups used on it.
+    const legend = el.querySelector('.print-only .print-legend');
+    expect(legend).not.toBeNull();
+    expect(legend?.textContent).toContain('Прохання');
+  });
+
+  it('remembers print settings between visits but not the card selection', async () => {
+    await harness.navigateByUrl('/sets/requests');
+    const el = harness.routeNativeElement as HTMLElement;
+
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.seg-btn'))
+      .find((btn) => btn.textContent?.includes('L (2×3)'))!
+      .click();
+    el.querySelectorAll<HTMLButtonElement>('button[role="switch"]')[0]?.click();
+    el.querySelector<HTMLButtonElement>('.card-tile')!.click();
+    harness.detectChanges();
+
+    const stored = JSON.parse(localStorage.getItem(CARD_SETS_PRINT_SETTINGS_KEY) ?? '{}');
+    expect(stored.size).toBe('L');
+    expect(stored.coloredBorder).toBe(true);
+
+    // A fresh visit restores the settings, while every card is selected again.
+    await harness.navigateByUrl('/sets');
+    await harness.navigateByUrl('/sets/requests');
+    const fresh = harness.routeNativeElement as HTMLElement;
+    const active = fresh.querySelector('.seg-btn.is-active .seg-main');
+    expect(active?.textContent).toContain('L (2×3)');
+    expect(fresh.querySelector('.fitzgerald-legend')).not.toBeNull();
+    expect(fresh.querySelectorAll('.card-tile[aria-pressed="true"]')).toHaveLength(12);
   });
 
   it('shows a not-found state for an unknown set id', async () => {

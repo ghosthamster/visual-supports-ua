@@ -3,10 +3,14 @@ import { VOCABULARY_UK, VocabularyCategory } from '../../data/vocabulary-uk';
 import {
   arasaacImageUrl,
   CARD_SETS_PRESETS,
+  CARD_SETS_PRINT_SETTINGS_KEY,
+  DEFAULT_CARD_SETS_PRINT_SETTINGS,
   FITZGERALD_KEY,
   formatCardCountUk,
   getFitzgeraldSpec,
+  loadCardSetsPrintSettings,
   resolvePresetCards,
+  saveCardSetsPrintSettings,
   searchVocabularyForCards,
 } from './card-sets.data';
 
@@ -99,6 +103,96 @@ describe('card-sets.data', () => {
     expect(getFitzgeraldSpec('food').group).toBe('nouns');
     expect(getFitzgeraldSpec('emotions').group).toBe('emotions');
     expect(getFitzgeraldSpec('requests').group).toBe('requests');
+  });
+
+  it('colours cards by word type rather than by vocabulary topic', () => {
+    const groupOf = (label: string): string => {
+      const card = resolvePresetCards({ id: 't', titleUk: 't', descriptionUk: 't', labels: [label] })[0];
+      return card.fitzgeraldGroup;
+    };
+
+    // Verbs stored under food, hygiene, school, play and routine topics are green.
+    for (const verb of ['пити', 'їсти', 'читати', 'мити руки', 'гратися', 'йти до школи', 'малювати']) {
+      expect(groupOf(verb), verb).toBe('actions');
+    }
+    // Nouns stay orange, people yellow, feelings blue, social phrases pink.
+    for (const noun of ['вода', 'яблуко', 'мило', 'м\'яч', 'туалет', 'сніданок']) {
+      expect(groupOf(noun), noun).toBe('nouns');
+    }
+    expect(groupOf('вчитель')).toBe('people');
+    for (const feeling of ['сумний', 'втомлений', 'мені боляче']) {
+      expect(groupOf(feeling), feeling).toBe('emotions');
+    }
+    for (const phrase of ['так', 'ні', 'допоможи', 'стоп', 'ще', 'готово', 'молодець']) {
+      expect(groupOf(phrase), phrase).toBe('requests');
+    }
+  });
+
+  it('pins visually distinct pictograms for easily confused cards', () => {
+    const idOf = (label: string) => VOCABULARY_UK.find((entry) => entry.uk === label)?.arasaacId;
+    const confusable = ['йти до школи', 'додому', 'перерва', 'готово', 'спокійні руки'];
+    const ids = confusable.map(idOf);
+    expect(ids.every((id) => typeof id === 'number')).toBe(true);
+    expect(new Set(ids).size).toBe(confusable.length);
+    expect(idOf('сховатися')).toBeDefined();
+  });
+
+  describe('print settings persistence', () => {
+    function memoryStorage(initial: Record<string, string> = {}): Storage {
+      const data = new Map(Object.entries(initial));
+      return {
+        get length() {
+          return data.size;
+        },
+        clear: () => data.clear(),
+        getItem: (key) => data.get(key) ?? null,
+        key: (index) => Array.from(data.keys())[index] ?? null,
+        removeItem: (key) => void data.delete(key),
+        setItem: (key, value) => void data.set(key, value),
+      };
+    }
+
+    it('round-trips settings through storage', () => {
+      const storage = memoryStorage();
+      const settings = {
+        size: 'L',
+        font: 'Andika',
+        letterCase: 'lower',
+        labelPosition: 'above',
+        coloredBorder: true,
+        keyring: true,
+      } as const;
+      saveCardSetsPrintSettings(settings, storage);
+      expect(loadCardSetsPrintSettings(storage)).toEqual(settings);
+    });
+
+    it('falls back to defaults for missing, corrupt or invalid data', () => {
+      expect(loadCardSetsPrintSettings(null)).toEqual(DEFAULT_CARD_SETS_PRINT_SETTINGS);
+      expect(loadCardSetsPrintSettings(memoryStorage())).toEqual(DEFAULT_CARD_SETS_PRINT_SETTINGS);
+      expect(
+        loadCardSetsPrintSettings(memoryStorage({ [CARD_SETS_PRINT_SETTINGS_KEY]: '{oops' })),
+      ).toEqual(DEFAULT_CARD_SETS_PRINT_SETTINGS);
+      expect(
+        loadCardSetsPrintSettings(
+          memoryStorage({
+            [CARD_SETS_PRINT_SETTINGS_KEY]: JSON.stringify({ size: 'XL', font: 5, keyring: 'yes', coloredBorder: true }),
+          }),
+        ),
+      ).toEqual({ ...DEFAULT_CARD_SETS_PRINT_SETTINGS, coloredBorder: true });
+    });
+
+    it('never throws when storage is unavailable', () => {
+      const broken = {
+        getItem: () => {
+          throw new Error('blocked');
+        },
+        setItem: () => {
+          throw new Error('quota');
+        },
+      } as unknown as Storage;
+      expect(loadCardSetsPrintSettings(broken)).toEqual(DEFAULT_CARD_SETS_PRINT_SETTINGS);
+      expect(() => saveCardSetsPrintSettings(DEFAULT_CARD_SETS_PRINT_SETTINGS, broken)).not.toThrow();
+    });
   });
 
   it('searches VOCABULARY_UK by label and alias (case and apostrophe insensitive)', () => {

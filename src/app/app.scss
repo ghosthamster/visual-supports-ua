@@ -210,9 +210,20 @@
   }
 }
 
-@media (max-width: 899.98px) {
+@media (max-width: 999.98px) {
   .main-nav .nav-link--themes {
     display: none;
+  }
+}
+
+@media (max-width: 1080px) and (min-width: 900px) {
+  .header-inner {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .main-nav a {
+    padding: 0 var(--space-2);
   }
 }
 

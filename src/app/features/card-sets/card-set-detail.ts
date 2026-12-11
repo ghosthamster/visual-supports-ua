@@ -17,9 +17,11 @@ import {
   formatCardCountUk,
   formatCardLabel,
   formatSheetCountUk,
-  getFitzgeraldSpec,
+  getFitzgeraldSpecForGroup,
+  loadCardSetsPrintSettings,
   resolveCardFontStack,
   resolvePresetCards,
+  saveCardSetsPrintSettings,
 } from './card-sets.data';
 import { CARD_SIZE_LIST, CARD_SIZE_SPECS, paginateCards } from './card-sets.print';
 
@@ -42,12 +44,17 @@ export class CardSetDetail {
   protected readonly preset = computed(() => findCardSetPreset(this.routeSetId()));
 
   protected readonly cards = signal<CardSetItem[]>([]);
-  protected readonly size = signal<CardSize>('M');
-  protected readonly labelPosition = signal<LabelPosition>('below');
-  protected readonly letterCase = signal<LetterCase>('upper');
-  protected readonly font = signal<CardFont>('Nunito');
-  protected readonly coloredBorder = signal<boolean>(false);
-  protected readonly keyring = signal<boolean>(false);
+
+  // Print settings are remembered between visits; the card selection stays per-visit.
+  private readonly storage = this.resolveStorage();
+  private readonly savedSettings = loadCardSetsPrintSettings(this.storage);
+
+  protected readonly size = signal<CardSize>(this.savedSettings.size);
+  protected readonly labelPosition = signal<LabelPosition>(this.savedSettings.labelPosition);
+  protected readonly letterCase = signal<LetterCase>(this.savedSettings.letterCase);
+  protected readonly font = signal<CardFont>(this.savedSettings.font);
+  protected readonly coloredBorder = signal<boolean>(this.savedSettings.coloredBorder);
+  protected readonly keyring = signal<boolean>(this.savedSettings.keyring);
 
   protected readonly statusMessage = signal<string>('');
 
@@ -90,6 +97,29 @@ export class CardSetDetail {
       this.cards.set(currentPreset ? resolvePresetCards(currentPreset) : []);
       this.statusMessage.set('');
     });
+
+    effect(() => {
+      saveCardSetsPrintSettings(
+        {
+          size: this.size(),
+          font: this.font(),
+          letterCase: this.letterCase(),
+          labelPosition: this.labelPosition(),
+          coloredBorder: this.coloredBorder(),
+          keyring: this.keyring(),
+        },
+        this.storage,
+      );
+    });
+  }
+
+  private resolveStorage(): Storage | null {
+    try {
+      return this.document.defaultView?.localStorage ?? null;
+    } catch {
+      // Accessing localStorage can throw when site data is blocked.
+      return null;
+    }
   }
 
   protected toggleCard(cardId: string): void {
@@ -173,11 +203,11 @@ export class CardSetDetail {
   }
 
   protected borderColorFor(card: CardSetItem): string | null {
-    return this.coloredBorder() ? getFitzgeraldSpec(card.category).color : null;
+    return this.coloredBorder() ? getFitzgeraldSpecForGroup(card.fitzgeraldGroup).color : null;
   }
 
   protected fitzgeraldLabelFor(card: CardSetItem): string {
-    return getFitzgeraldSpec(card.category).labelUk;
+    return getFitzgeraldSpecForGroup(card.fitzgeraldGroup).labelUk;
   }
 
   protected cardAriaLabel(card: CardSetItem): string {

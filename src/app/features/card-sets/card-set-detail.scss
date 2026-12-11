@@ -379,7 +379,11 @@ button:disabled {
 .card-label {
   font-weight: var(--weight-extrabold);
   line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
+  /* Break only when a word really cannot fit; prefer hyphenation (lang="uk") over mid-word cuts. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+  max-width: 100%;
 }
 
 .card-category-tag {
@@ -441,5 +445,19 @@ button:disabled {
   .card-tile {
     min-height: 10.5rem;
     padding: var(--space-3) var(--space-2);
+  }
+}
+
+@media (max-width: 400px) {
+  .card-tile {
+    padding: var(--space-3) var(--space-1) var(--space-2);
+  }
+
+  .card-label {
+    font-size: 0.8125rem;
+  }
+
+  .card-category-tag {
+    font-size: 0.6875rem;
   }
 }
