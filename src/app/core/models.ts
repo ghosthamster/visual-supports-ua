@@ -1,0 +1,109 @@
+/**
+ * Shared data contracts. Every feature (symbols, boards, library, backup)
+ * builds on these types. Change them deliberately: they are persisted in
+ * IndexedDB and in backup files (see BACKUP_SCHEMA_VERSION).
+ */
+
+export type SymbolSource = 'arasaac' | 'photo' | 'dyvogra' | 'mulberry';
+
+export interface SymbolRecord {
+  /** Local id, e.g. `arasaac:2248` or `photo:<uuid>`. */
+  id: string;
+  source: SymbolSource;
+  /** Id in the source library (ARASAAC pictogram id); empty for photos. */
+  sourceId: string;
+  labelUk: string;
+  keywords: string[];
+  /** Cached PNG for offline use and printing. */
+  imageBlob?: Blob;
+  /** Remote URL, used until the blob is cached. */
+  imageUrl?: string;
+  attribution: string;
+  favourite?: boolean;
+  lastUsedAt?: number;
+}
+
+export type BoardType = 'firstThen' | 'schedule' | 'token' | 'choice';
+
+export interface BoardItem {
+  symbolId: string | null;
+  /** Overrides the symbol's labelUk on this board only. */
+  label?: string;
+  /** Per-step heading, e.g. "Спочатку" / "Потім". */
+  heading?: string;
+  /** Per-step colour (CSS colour). */
+  color?: string;
+  done: boolean;
+}
+
+export type SymbolSize = 'S' | 'M' | 'L' | 'XL';
+export type LabelPosition = 'above' | 'below' | 'none';
+export type LetterCase = 'upper' | 'lower' | 'asTyped';
+
+export interface BoardStyle {
+  symbolSize: SymbolSize;
+  labelPosition: LabelPosition;
+  letterCase: LetterCase;
+  fontFamily: string;
+  boardColor: string;
+  highContrast: boolean;
+  /** schedule only */
+  orientation?: 'vertical' | 'horizontal';
+  /** schedule only */
+  showDoneColumn?: boolean;
+  /** token only: number of token slots (3, 5 or 10) */
+  tokenCount?: number;
+  /** token only: star, smiley or a symbol id */
+  tokenShape?: 'star' | 'smiley' | string;
+}
+
+export interface Board {
+  id: string;
+  type: BoardType;
+  title: string;
+  /** Header text, e.g. "Я хочу..." on a choice board. */
+  header?: string;
+  items: BoardItem[];
+  /** token board reward */
+  reward?: BoardItem;
+  style: BoardStyle;
+  childProfileId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ChildProfile {
+  id: string;
+  displayName: string;
+  favouriteRewardSymbolIds: string[];
+  preferredSymbolSize: SymbolSize;
+  boardColor: string;
+}
+
+export interface AppSettings {
+  id: 'app';
+  fontFamily: string;
+  letterCase: LetterCase;
+  labelPosition: LabelPosition;
+  pageMarginMm: number;
+  attributionText: string;
+  /** ARASAAC skin/hair options for people pictograms. */
+  skin?: 'white' | 'black' | 'assian' | 'mulatto' | 'aztec';
+  hair?: 'blonde' | 'brown' | 'darkBrown' | 'gray' | 'darkGray' | 'red' | 'black';
+}
+
+export const ARASAAC_ATTRIBUTION =
+  'Піктограми: Sergio Palao. Походження: ARASAAC (http://www.arasaac.org). ' +
+  'Ліцензія: CC (BY-NC-SA). Власник: Уряд Арагону (Іспанія).';
+
+export const BACKUP_SCHEMA_VERSION = 1;
+
+export interface BackupFile {
+  app: 'visual-supports-ua';
+  schemaVersion: number;
+  exportedAt: string;
+  symbols: (Omit<SymbolRecord, 'imageBlob'> & { imageBase64?: string })[];
+  boards: Board[];
+  childProfiles: ChildProfile[];
+  settings?: AppSettings;
+}

@@ -1,0 +1,14 @@
+import { Routes } from '@angular/router';
+import { Placeholder } from './pages/placeholder';
+
+// Feature branches replace the placeholders with lazy-loaded components.
+export const routes: Routes = [
+  { path: '', component: Placeholder, data: { title: 'Мої дошки' } },
+  { path: 'board/new/:type', component: Placeholder, data: { title: 'Нова дошка' } },
+  { path: 'board/:id/edit', component: Placeholder, data: { title: 'Редактор' } },
+  { path: 'board/:id/show', component: Placeholder, data: { title: 'Показ' } },
+  { path: 'board/:id/print', component: Placeholder, data: { title: 'Друк' } },
+  { path: 'symbols', component: Placeholder, data: { title: 'Символи' } },
+  { path: 'settings', component: Placeholder, data: { title: 'Налаштування' } },
+  { path: '**', redirectTo: '' },
+];

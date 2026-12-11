@@ -1,0 +1,11 @@
+<header class="app-header no-print">
+  <a routerLink="/" class="brand">Візуальні підтримки</a>
+  <nav>
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Мої дошки</a>
+    <a routerLink="/symbols" routerLinkActive="active">Символи</a>
+    <a routerLink="/settings" routerLinkActive="active">Налаштування</a>
+  </nav>
+</header>
+<main>
+  <router-outlet />
+</main>
