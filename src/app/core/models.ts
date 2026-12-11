@@ -53,6 +53,8 @@ export interface BoardStyle {
   orientation?: 'vertical' | 'horizontal';
   /** schedule only */
   showDoneColumn?: boolean;
+  /** schedule only: show full schedule or focus on current/next step in show mode */
+  showMode?: 'all' | 'nowNext';
   /** token only: number of token slots (3, 5 or 10) */
   tokenCount?: number;
   /** token only: star, smiley or a symbol id */

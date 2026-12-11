@@ -236,6 +236,21 @@ export class BoardSession {
     void this.flush();
   }
 
+  selectChoice(index: number | null): void {
+    const board = this.board()!;
+    if (index !== null) {
+      const item = this.preview()!.items[index];
+      if (!item || !item.symbolId) return;
+    }
+    const items = board.items.map((entry, i) => ({
+      ...entry,
+      done: index !== null && i === index,
+    }));
+    this.board.set({ ...board, items });
+    this.pending.push(() => this.repository.setChoice(board.id, index));
+    void this.flush();
+  }
+
   /** Block route changes until the newest edit is saved, including edits during a write. */
   async canLeave(): Promise<boolean> {
     while (true) {

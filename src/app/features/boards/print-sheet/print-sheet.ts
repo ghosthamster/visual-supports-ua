@@ -8,6 +8,7 @@ import { ARASAAC_ATTRIBUTION } from '../../../core/models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-last-sheet]': 'isLast()',
+    '[attr.data-theme]': 'highContrast() ? "contrast" : null',
   },
 })
 export class PrintSheet {

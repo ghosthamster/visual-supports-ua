@@ -135,6 +135,30 @@
       </div>
     </fieldset>
 
+    <fieldset class="control-group">
+      <legend class="control-label">Режим показу</legend>
+      <div class="segmented" role="group" aria-label="Режим показу розкладу">
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="(style().showMode ?? 'all') === 'all'"
+          [attr.aria-pressed]="(style().showMode ?? 'all') === 'all'"
+          (click)="setShowMode('all')"
+        >
+          Весь розклад
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="style().showMode === 'nowNext'"
+          [attr.aria-pressed]="style().showMode === 'nowNext'"
+          (click)="setShowMode('nowNext')"
+        >
+          Зараз і далі
+        </button>
+      </div>
+    </fieldset>
+
     <div class="control-row">
       <span class="control-label" id="done-col-label">Колонка / кишеня «Готово»</span>
       <button

@@ -11,6 +11,21 @@ import { TokenBoard } from '../token-board/token-board';
   selector: 'app-board-view',
   imports: [FirstThenBoard, ScheduleBoard, TokenBoard, ChoiceBoard],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.mode-show]': 'mode() === "show"',
+  },
+  styles: `
+    :host {
+      display: block;
+      width: 100%;
+    }
+
+    :host(.mode-show) {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+  `,
   template: `
     @switch (board().type) {
       @case ('firstThen') {
@@ -21,6 +36,7 @@ import { TokenBoard } from '../token-board/token-board';
           [mode]="mode()"
           (itemPick)="itemPick.emit($event)"
           (toggleDone)="toggleDone.emit($event)"
+          (resetAll)="resetAll.emit()"
         />
       }
       @case ('schedule') {
@@ -31,6 +47,7 @@ import { TokenBoard } from '../token-board/token-board';
           [mode]="mode()"
           (itemPick)="itemPick.emit($event)"
           (toggleDone)="toggleDone.emit($event)"
+          (resetAll)="resetAll.emit()"
         />
       }
       @case ('token') {
@@ -41,6 +58,7 @@ import { TokenBoard } from '../token-board/token-board';
           [mode]="mode()"
           (toggleDone)="toggleDone.emit($event)"
           (rewardPick)="rewardPick.emit()"
+          (resetAll)="resetAll.emit()"
         />
       }
       @case ('choice') {
@@ -51,6 +69,8 @@ import { TokenBoard } from '../token-board/token-board';
           [mode]="mode()"
           (itemPick)="itemPick.emit($event)"
           (toggleDone)="toggleDone.emit($event)"
+          (resetAll)="resetAll.emit()"
+          (choiceSelect)="choiceSelect.emit($event)"
         />
       }
     }
@@ -65,4 +85,6 @@ export class BoardView {
   readonly itemPick = output<number>();
   readonly toggleDone = output<number>();
   readonly rewardPick = output<void>();
+  readonly resetAll = output<void>();
+  readonly choiceSelect = output<number | null>();
 }

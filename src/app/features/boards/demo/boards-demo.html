@@ -79,7 +79,9 @@
           [title]="activeBoard().title"
           [highContrast]="activeBoard().style.highContrast"
           [boardColor]="activeBoard().style.boardColor"
+          [showReset]="activeBoardHasDone()"
           (exit)="exitShowMode()"
+          (resetBoard)="onResetDone(activeBoard().id)"
         >
           <app-board-view
             [board]="activeBoard()"
@@ -87,6 +89,8 @@
             [symbolLabels]="symbolLabels"
             mode="show"
             (toggleDone)="onToggleDone(activeBoard().id, $event)"
+            (resetAll)="onResetDone(activeBoard().id)"
+            (choiceSelect)="onSelectChoice(activeBoard().id, $event)"
           />
         </app-show-board>
       } @else if (activeTab() === 'all') {

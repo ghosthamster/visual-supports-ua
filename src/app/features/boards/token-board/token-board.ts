@@ -1,5 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  OnDestroy,
+  output,
+  signal,
+} from '@angular/core';
 import { Board } from '../../../core/models';
+import { printSafeBoardColor } from '../color-contrast';
+import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
+import { reducedMotionSignal } from '../board-motion';
 import {
   BoardMode,
   resolveBoardFontStack,
@@ -8,6 +21,7 @@ import {
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
+import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
 
 interface TokenSlot {
@@ -19,12 +33,18 @@ export type TokenPrintSection = 'all' | 'board' | 'cutouts';
 
 @Component({
   selector: 'app-token-board',
-  imports: [SymbolCard],
+  imports: [SymbolCard, BoardCelebration],
   templateUrl: './token-board.html',
   styleUrl: './token-board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.mode-show]': 'mode() === "show"',
+    '[attr.data-theme]': 'style().highContrast ? "contrast" : null',
+  },
 })
-export class TokenBoard {
+export class TokenBoard implements OnDestroy {
+  private readonly sound = inject(ShowSoundService, { optional: true });
+
   readonly board = input.required<Board>();
   readonly symbolImages = input<SymbolImageMap>({});
   readonly symbolLabels = input<SymbolLabelMap>({});
@@ -34,8 +54,21 @@ export class TokenBoard {
 
   readonly toggleDone = output<number>();
   readonly rewardPick = output<void>();
+  readonly resetAll = output<void>();
+
+  private prevEarned: boolean[] = [];
+  private initializedEarned = false;
+  private popTimer: ReturnType<typeof setTimeout> | null = null;
+
+  protected readonly reducedMotion = reducedMotionSignal();
+  protected readonly poppingIndices = signal<ReadonlySet<number>>(new Set());
 
   protected readonly style = computed(() => this.board().style);
+  /** Board canvas colour; dark custom colours are lightened in print so black text stays readable on white paper. */
+  protected readonly canvasColor = computed(() => {
+    const color = this.style().boardColor || '#fdf6e7';
+    return this.mode() === 'print' ? printSafeBoardColor(color, '#fdf6e7') : color;
+  });
   protected readonly fontStack = computed(() => resolveBoardFontStack(this.style().fontFamily));
 
   protected readonly showBoardSection = computed(
@@ -97,9 +130,59 @@ export class TokenBoard {
     () => this.slots().filter((slot) => slot.earned).length,
   );
 
+  protected readonly allEarned = computed(
+    () => this.mode() === 'show' && this.tokenCount() > 0 && this.earnedCount() >= this.tokenCount(),
+  );
+
+  protected readonly showCelebration = useCelebrationState(
+    computed(() => this.board().id),
+    this.mode,
+    this.allEarned,
+  );
+
+  constructor() {
+    effect(() => {
+      const current = this.slots().map((slot) => slot.earned);
+      if (!this.initializedEarned) {
+        this.initializedEarned = true;
+        this.prevEarned = current;
+        return;
+      }
+
+      if (!this.reducedMotion()) {
+        const newlyEarned = new Set<number>();
+        for (let i = 0; i < current.length; i++) {
+          if (current[i] && !this.prevEarned[i]) {
+            newlyEarned.add(i);
+          }
+        }
+        if (newlyEarned.size > 0) {
+          this.poppingIndices.set(newlyEarned);
+          if (this.popTimer !== null) {
+            clearTimeout(this.popTimer);
+          }
+          this.popTimer = setTimeout(() => {
+            this.popTimer = null;
+            this.poppingIndices.set(new Set());
+          }, 420);
+        }
+      }
+
+      this.prevEarned = current;
+    });
+  }
+
   protected onSlotClick(index: number): void {
     if (this.mode() === 'print') {
       return;
+    }
+    const wasEarned = Boolean(this.slots()[index]?.earned);
+    if (this.mode() === 'show' && !wasEarned) {
+      if (this.earnedCount() + 1 >= this.tokenCount()) {
+        this.sound?.playCelebrationChime();
+      } else {
+        this.sound?.playStepChime();
+      }
     }
     // In both show and edit modes, clicking a token slot toggles earned state (preview in edit).
     this.toggleDone.emit(index);
@@ -107,5 +190,16 @@ export class TokenBoard {
 
   protected onRewardPick(): void {
     this.rewardPick.emit();
+  }
+
+  protected resetTokens(): void {
+    this.resetAll.emit();
+  }
+
+  ngOnDestroy(): void {
+    if (this.popTimer !== null) {
+      clearTimeout(this.popTimer);
+      this.popTimer = null;
+    }
   }
 }

@@ -1,107 +1,140 @@
 <div
   class="token-board-wrapper"
-  [class.is-hc]="style().highContrast"
   [class.mode-print]="mode() === 'print'"
+  [class.mode-show]="mode() === 'show'"
   [style.font-family]="fontStack()"
 >
   @if (showBoardSection()) {
     <section
       class="token-board"
-      [class.is-hc]="style().highContrast"
       [class.mode-print]="mode() === 'print'"
       [class.mode-show]="mode() === 'show'"
-      [style.background]="style().highContrast ? '#000000' : style().boardColor || '#fdf6e7'"
+      [style.--board-raw-color]="canvasColor()"
       [attr.aria-label]="board().title || 'Жетонна дошка'"
     >
-      <div class="reward-zone">
-        <h2 class="reward-heading">{{ headerText() }}</h2>
-        <app-symbol-card
-          [imageUrl]="rewardImageUrl()"
-          [label]="rewardLabel()"
-          [labelPosition]="style().labelPosition"
-          [letterCase]="style().letterCase"
-          [size]="style().symbolSize"
-          [stepColor]="board().reward?.color ?? '#d97b29'"
-          [done]="false"
-          [empty]="rewardIsEmpty()"
-          [highContrast]="style().highContrast"
-          [mode]="mode()"
-          [interactive]="mode() === 'edit'"
-          [fontFamily]="style().fontFamily"
-          [emptyHint]="'Обрати нагороду'"
-          [showVelcroDot]="mode() === 'print'"
-          (pick)="onRewardPick()"
-        />
-        @if (mode() === 'show') {
-          <p class="token-progress" aria-live="polite">
-            Зібрано: {{ earnedCount() }} з {{ tokenCount() }}
-          </p>
-        }
+      <div class="token-board-inner" [attr.inert]="showCelebration() ? '' : null">
+        <div class="reward-zone">
+          <h2 class="reward-heading">{{ headerText() }}</h2>
+          <app-symbol-card
+            [imageUrl]="rewardImageUrl()"
+            [label]="rewardLabel()"
+            [labelPosition]="style().labelPosition"
+            [letterCase]="style().letterCase"
+            [size]="style().symbolSize"
+            [stepColor]="board().reward?.color ?? '#d97b29'"
+            [done]="false"
+            [empty]="rewardIsEmpty()"
+            [highContrast]="style().highContrast"
+            [mode]="mode()"
+            [interactive]="mode() === 'edit'"
+            [fontFamily]="style().fontFamily"
+            [emptyHint]="'Обрати нагороду'"
+            [showVelcroDot]="mode() === 'print'"
+            (pick)="onRewardPick()"
+          />
+          @if (mode() === 'show') {
+            <p class="token-progress" aria-live="polite">
+              Зібрано: {{ earnedCount() }} з {{ tokenCount() }}
+            </p>
+            @if (allEarned() && !showCelebration()) {
+              <div class="board-finished-bar">
+                <button type="button" class="board-finished-btn" (click)="resetTokens()">Ще раз</button>
+              </div>
+            }
+          }
+        </div>
+
+        <div
+          class="token-grid"
+          [class.grid-3]="tokenCount() === 3"
+          [class.grid-5]="tokenCount() === 5"
+          [class.grid-10]="tokenCount() >= 6"
+          role="group"
+          aria-label="Місця для жетонів"
+        >
+          @for (slot of slots(); track slot.index) {
+            @if (mode() === 'print') {
+              <div class="token-slot token-slot--print" aria-hidden="true">
+                <span class="velcro-center"></span>
+              </div>
+            } @else {
+              <button
+                type="button"
+                class="token-slot"
+                [class.is-earned]="slot.earned"
+                [class.is-popping]="poppingIndices().has(slot.index) && !reducedMotion()"
+                [class.is-reduced-motion]="reducedMotion()"
+                [attr.aria-pressed]="slot.earned"
+                [attr.aria-label]="
+                  'Жетон ' +
+                  (slot.index + 1) +
+                  (slot.earned ? ', отримано, натисніть щоб зняти' : ', порожній, натисніть щоб додати')
+                "
+                (click)="onSlotClick(slot.index)"
+              >
+                @if (slot.earned) {
+                  <span class="token-piece">
+                    @if (tokenImageUrl()) {
+                      <span class="token-img-tile">
+                        <img crossorigin="anonymous" [src]="tokenImageUrl()!" [alt]="tokenShapeLabel()" class="token-img" />
+                      </span>
+                    } @else if (tokenShape() === 'smiley') {
+                      <svg viewBox="0 0 64 64" class="token-svg token-svg--smiley" aria-hidden="true">
+                        <circle cx="32" cy="32" r="28" class="smiley-bg" />
+                        <circle cx="22" cy="25" r="3.5" class="smiley-feature" />
+                        <circle cx="42" cy="25" r="3.5" class="smiley-feature" />
+                        <path d="M19 37 Q32 50 45 37" class="smiley-mouth" />
+                      </svg>
+                    } @else {
+                      <svg viewBox="0 0 64 64" class="token-svg token-svg--star" aria-hidden="true">
+                        <path
+                          d="M32 6 L39.8 22.4 L58 24.8 L44.6 37.4 L48 55.4 L32 46.6 L16 55.4 L19.4 37.4 L6 24.8 L24.2 22.4 Z"
+                        />
+                      </svg>
+                    }
+                  </span>
+                } @else {
+                  <span class="velcro-center" aria-hidden="true"></span>
+                }
+              </button>
+            }
+          }
+        </div>
       </div>
 
-      <div
-        class="token-grid"
-        [class.grid-3]="tokenCount() === 3"
-        [class.grid-5]="tokenCount() === 5"
-        [class.grid-10]="tokenCount() >= 6"
-        role="group"
-        aria-label="Місця для жетонів"
-      >
-        @for (slot of slots(); track slot.index) {
-          @if (mode() === 'print') {
-            <div class="token-slot token-slot--print" aria-hidden="true">
-              <span class="velcro-center"></span>
+      @if (showCelebration()) {
+        <app-board-celebration
+          class="token-celebration"
+          heading="Молодець!"
+          (resetBoard)="resetTokens()"
+        >
+          @if (!rewardIsEmpty()) {
+            <div class="celebration-reward">
+              <app-symbol-card
+                [imageUrl]="rewardImageUrl()"
+                [label]="rewardLabel()"
+                [labelPosition]="style().labelPosition"
+                [letterCase]="style().letterCase"
+                size="XL"
+                [stepColor]="board().reward?.color ?? '#d97b29'"
+                [done]="false"
+                [highlighted]="true"
+                [empty]="false"
+                [highContrast]="style().highContrast"
+                mode="show"
+                [interactive]="false"
+                [fontFamily]="style().fontFamily"
+              />
             </div>
-          } @else {
-            <button
-              type="button"
-              class="token-slot"
-              [class.is-earned]="slot.earned"
-              [attr.aria-pressed]="slot.earned"
-              [attr.aria-label]="
-                'Жетон ' +
-                (slot.index + 1) +
-                (slot.earned
-                  ? ', отримано, натисніть щоб зняти'
-                  : ', порожній, натисніть щоб додати')
-              "
-              (click)="onSlotClick(slot.index)"
-            >
-              @if (slot.earned) {
-                <span class="token-piece">
-                  @if (tokenImageUrl()) {
-                    <span class="token-img-tile">
-                      <img crossorigin="anonymous" [src]="tokenImageUrl()!" [alt]="tokenShapeLabel()" class="token-img" />
-                    </span>
-                  } @else if (tokenShape() === 'smiley') {
-                    <svg viewBox="0 0 64 64" class="token-svg token-svg--smiley" aria-hidden="true">
-                      <circle cx="32" cy="32" r="28" class="smiley-bg" />
-                      <circle cx="22" cy="25" r="3.5" class="smiley-feature" />
-                      <circle cx="42" cy="25" r="3.5" class="smiley-feature" />
-                      <path d="M19 37 Q32 50 45 37" class="smiley-mouth" />
-                    </svg>
-                  } @else {
-                    <svg viewBox="0 0 64 64" class="token-svg token-svg--star" aria-hidden="true">
-                      <path
-                        d="M32 6 L39.8 22.4 L58 24.8 L44.6 37.4 L48 55.4 L32 46.6 L16 55.4 L19.4 37.4 L6 24.8 L24.2 22.4 Z"
-                      />
-                    </svg>
-                  }
-                </span>
-              } @else {
-                <span class="velcro-center" aria-hidden="true"></span>
-              }
-            </button>
           }
-        }
-      </div>
+        </app-board-celebration>
+      }
     </section>
   }
 
   @if (showCutoutsSection()) {
     <section
-      class="token-cutout-sheet"
-      [class.is-hc]="style().highContrast"
+      class="token-cutout-sheet mode-print"
       [class.is-standalone]="printSection() === 'cutouts'"
       aria-label="Аркуш жетонів для вирізання"
     >

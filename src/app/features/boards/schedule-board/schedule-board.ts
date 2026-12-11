@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { Board, BoardItem } from '../../../core/models';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { Board } from '../../../core/models';
+import { printSafeBoardColor } from '../color-contrast';
+import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
 import {
   BoardMode,
   resolveBoardFontStack,
@@ -9,24 +11,25 @@ import {
   SymbolLabelMap,
 } from '../board-ui.types';
 import { computeBoardPrintLayout, ScheduleSliceSpec } from '../print-layout';
+import { computeScheduleFocusState } from '../schedule-show';
+import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
-
-interface ScheduleStep {
-  index: number;
-  item: BoardItem;
-  imageUrl: string | null;
-  label: string;
-  isEmpty: boolean;
-}
+import { ScheduleNowNext, ScheduleStep } from './schedule-now-next';
 
 @Component({
   selector: 'app-schedule-board',
-  imports: [SymbolCard],
+  imports: [SymbolCard, BoardCelebration, ScheduleNowNext],
   templateUrl: './schedule-board.html',
   styleUrl: './schedule-board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.mode-show]': 'mode() === "show"',
+    '[attr.data-theme]': 'style().highContrast ? "contrast" : null',
+  },
 })
 export class ScheduleBoard {
+  private readonly sound = inject(ShowSoundService, { optional: true });
+
   readonly board = input.required<Board>();
   readonly symbolImages = input<SymbolImageMap>({});
   readonly symbolLabels = input<SymbolLabelMap>({});
@@ -38,26 +41,45 @@ export class ScheduleBoard {
 
   readonly itemPick = output<number>();
   readonly toggleDone = output<number>();
+  readonly resetAll = output<void>();
 
   protected readonly style = computed(() => this.board().style);
+  /** Board canvas colour; dark custom colours are lightened in print so black text stays readable on white paper. */
+  protected readonly canvasColor = computed(() => {
+    const color = this.style().boardColor || '#edf7f1';
+    return this.mode() === 'print' ? printSafeBoardColor(color, '#edf7f1') : color;
+  });
   protected readonly fontStack = computed(() => resolveBoardFontStack(this.style().fontFamily));
   protected readonly orientation = computed(() => this.style().orientation ?? 'vertical');
   protected readonly showDoneColumn = computed(() => Boolean(this.style().showDoneColumn));
+  protected readonly scheduleShowMode = computed(() => this.style().showMode ?? 'all');
+  protected readonly isNowNextMode = computed(
+    () => this.mode() === 'show' && this.scheduleShowMode() === 'nowNext',
+  );
   protected readonly printLayout = computed(() => computeBoardPrintLayout(this.board()));
   protected readonly cardSize = computed(() =>
     this.mode() === 'print' ? this.printLayout().effectiveSize : this.style().symbolSize,
   );
 
+  protected readonly focusState = computed(() => computeScheduleFocusState(this.board().items));
+
   protected readonly allSteps = computed<ScheduleStep[]>(() => {
     const images = this.symbolImages();
     const labels = this.symbolLabels();
-    return this.board().items.map((item, index) => ({
-      index,
-      item,
-      imageUrl: resolveItemImage(item, images),
-      label: resolveItemLabel(item, labels),
-      isEmpty: !item.symbolId,
-    }));
+    const statuses = this.focusState().statuses;
+    let filledRank = 0;
+    return this.board().items.map((item, index) => {
+      const isEmpty = !item.symbolId;
+      return {
+        index,
+        filledNumber: isEmpty ? null : ++filledRank,
+        item,
+        imageUrl: resolveItemImage(item, images),
+        label: resolveItemLabel(item, labels),
+        isEmpty,
+        status: statuses[index] ?? 'empty',
+      };
+    });
   });
 
   protected readonly steps = computed<ScheduleStep[]>(() => {
@@ -68,6 +90,26 @@ export class ScheduleBoard {
     }
     return all.slice(slice.start, slice.end);
   });
+
+  protected readonly filledSteps = computed(() => this.allSteps().filter((step) => !step.isEmpty));
+
+  protected readonly currentStep = computed<ScheduleStep | null>(() => {
+    const idx = this.focusState().currentIndex;
+    return idx === null ? null : (this.allSteps()[idx] ?? null);
+  });
+
+  protected readonly nextStep = computed<ScheduleStep | null>(() => {
+    const idx = this.focusState().nextIndex;
+    return idx === null ? null : (this.allSteps()[idx] ?? null);
+  });
+
+  protected readonly allDone = computed(() => this.mode() === 'show' && this.focusState().allDone);
+
+  protected readonly showCelebration = useCelebrationState(
+    computed(() => this.board().id),
+    this.mode,
+    this.allDone,
+  );
 
   protected readonly horizontalPrintRows = computed<ScheduleStep[][]>(() => {
     const items = this.steps();
@@ -98,22 +140,31 @@ export class ScheduleBoard {
     return '';
   });
 
-  protected readonly filledCount = computed(
-    () => this.allSteps().filter((step) => !step.isEmpty).length,
-  );
+  protected readonly filledCount = computed(() => this.focusState().filledCount);
 
-  protected readonly doneCount = computed(
-    () => this.allSteps().filter((step) => !step.isEmpty && step.item.done).length,
-  );
+  protected readonly doneCount = computed(() => this.focusState().doneCount);
 
   protected onPick(index: number): void {
     this.itemPick.emit(index);
   }
 
   protected onToggleDone(index: number): void {
-    if (!this.board().items[index]?.symbolId) {
+    const target = this.board().items[index];
+    if (!target?.symbolId) {
       return;
     }
+    if (this.mode() === 'show' && !target.done) {
+      const remaining = this.filledCount() - this.doneCount();
+      if (remaining <= 1) {
+        this.sound?.playCelebrationChime();
+      } else {
+        this.sound?.playStepChime();
+      }
+    }
     this.toggleDone.emit(index);
+  }
+
+  protected resetAllDone(): void {
+    this.resetAll.emit();
   }
 }

@@ -1,4 +1,8 @@
 export * from './board-ui.types';
+export * from './board-motion';
+export * from './color-contrast';
+export * from './schedule-show';
+export * from './show-sound.service';
 export * from './print-layout';
 export * from './symbol-card/symbol-card';
 export * from './first-then-board/first-then-board';
@@ -9,4 +13,5 @@ export * from './board-view/board-view';
 export * from './board-style-controls/board-style-controls';
 export * from './print-sheet/print-sheet';
 export * from './board-print-pages/board-print-pages';
+export * from './board-celebration/board-celebration';
 export * from './show-board/show-board';

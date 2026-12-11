@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Board, BoardItem } from '../../../core/models';
+import { printSafeBoardColor } from '../color-contrast';
 import {
   BoardMode,
   resolveBoardFontStack,
@@ -9,6 +10,7 @@ import {
   SymbolLabelMap,
 } from '../board-ui.types';
 import { computeBoardPrintLayout } from '../print-layout';
+import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
 
 interface ChoiceOption {
@@ -25,8 +27,14 @@ interface ChoiceOption {
   templateUrl: './choice-board.html',
   styleUrl: './choice-board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.mode-show]': 'mode() === "show"',
+    '[attr.data-theme]': 'style().highContrast ? "contrast" : null',
+  },
 })
 export class ChoiceBoard {
+  private readonly sound = inject(ShowSoundService, { optional: true });
+
   readonly board = input.required<Board>();
   readonly symbolImages = input<SymbolImageMap>({});
   readonly symbolLabels = input<SymbolLabelMap>({});
@@ -34,8 +42,15 @@ export class ChoiceBoard {
 
   readonly itemPick = output<number>();
   readonly toggleDone = output<number>();
+  readonly resetAll = output<void>();
+  readonly choiceSelect = output<number | null>();
 
   protected readonly style = computed(() => this.board().style);
+  /** Board canvas colour; dark custom colours are lightened in print so black text stays readable on white paper. */
+  protected readonly canvasColor = computed(() => {
+    const color = this.style().boardColor || '#f5effb';
+    return this.mode() === 'print' ? printSafeBoardColor(color, '#f5effb') : color;
+  });
   protected readonly fontStack = computed(() => resolveBoardFontStack(this.style().fontFamily));
   protected readonly printLayout = computed(() => computeBoardPrintLayout(this.board()));
   protected readonly cardSize = computed(() =>
@@ -63,14 +78,35 @@ export class ChoiceBoard {
     }));
   });
 
+  protected readonly selectedOption = computed<ChoiceOption | null>(() => {
+    if (this.mode() !== 'show') {
+      return null;
+    }
+    return this.options().find((opt) => !opt.isEmpty && opt.item.done) ?? null;
+  });
+
   protected onPick(index: number): void {
     this.itemPick.emit(index);
   }
 
   protected onToggleDone(index: number): void {
-    if (!this.board().items[index]?.symbolId) {
+    const target = this.board().items[index];
+    if (!target?.symbolId) {
+      return;
+    }
+    if (this.mode() === 'show') {
+      if (!target.done) {
+        this.sound?.playStepChime();
+        this.choiceSelect.emit(index);
+      } else {
+        this.choiceSelect.emit(null);
+      }
       return;
     }
     this.toggleDone.emit(index);
+  }
+
+  protected clearSelection(): void {
+    this.resetAll.emit();
   }
 }

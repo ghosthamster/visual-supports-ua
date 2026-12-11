@@ -112,6 +112,13 @@ describe('BoardRepository', () => {
     expect(reset.items.every((item) => !item.done)).toBe(true);
     expect(reset.title).toBe('Нова назва');
     expect(reset.items.map((item) => item.symbolId)).toEqual(board.items.map((i) => i.symbolId));
+
+    const chosen = await repo.setChoice(board.id, 2);
+    expect(chosen.items.map((item) => item.done)).toEqual([false, false, true, false, false]);
+    const switched = await repo.setChoice(board.id, 0);
+    expect(switched.items.map((item) => item.done)).toEqual([true, false, false, false, false]);
+    const cleared = await repo.setChoice(board.id, null);
+    expect(cleared.items.every((item) => !item.done)).toBe(true);
   });
 
   it('does not resurrect a deleted board from a save or a done patch', async () => {
@@ -122,6 +129,7 @@ describe('BoardRepository', () => {
     );
     await expect(repo.setDone(board.id, 0, true)).rejects.toBeInstanceOf(BoardDeletedError);
     await expect(repo.resetDone(board.id)).rejects.toBeInstanceOf(BoardDeletedError);
+    await expect(repo.setChoice(board.id, 0)).rejects.toBeInstanceOf(BoardDeletedError);
     expect(await repo.get(board.id)).toBeUndefined();
   });
 

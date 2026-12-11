@@ -30,6 +30,8 @@ describe('App', () => {
     expect(navLinks[1]?.getAttribute('aria-current')).toBeNull();
     expect(navLinks.some((a) => a.textContent?.includes('Набори'))).toBe(true);
     expect(el.querySelector<HTMLAnchorElement>('#theme-popover a.theme-showcase-link')).not.toBeNull();
+    expect(navLinks[4]?.getAttribute('aria-label')).toBe('Налаштування');
+    expect(navLinks[4]?.querySelector('.nav-label--short')?.textContent?.trim()).toBe('Опції');
 
     // Single 56px theme trigger button; no separate day/night quick toggle or segmented bar
     expect(el.querySelectorAll('.theme-trigger')).toHaveLength(1);

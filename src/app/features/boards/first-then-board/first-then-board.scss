@@ -1,8 +1,19 @@
+@use '../board-theme';
+
+@include board-theme.board-theme-host;
+
 :host {
   display: block;
+  width: 100%;
+}
+
+:host(.mode-show) {
+  height: 100%;
+  display: flex;
 }
 
 .first-then-board {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -11,28 +22,26 @@
   padding: 1.75rem 1.5rem;
   border-radius: var(--radius-lg, 22px);
   border: var(--border-width-card, 2px) solid var(--color-border, rgb(28 36 48 / 12%));
+  @include board-theme.board-canvas-surface(#eef5fc);
   color: var(--color-text, #1c2430);
 
-  &.is-hc {
-    border: 4px solid #ffea00;
-    color: #ffea00;
-  }
-
   &.mode-show {
-    padding: 2rem;
-    gap: 1.75rem;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    justify-content: center;
+    padding: clamp(1rem, 2.5vmin, 3rem);
+    gap: clamp(0.75rem, 2vmin, 2rem);
+    border-radius: var(--radius-xl, 28px);
   }
 
   &.mode-print {
+    --board-tint-strength: 100%;
     padding: 4.5mm;
     gap: 4mm;
     border-radius: 4mm;
     border: 0.6mm solid var(--color-card-border, #2b3a4a);
     break-inside: avoid;
-
-    &.is-hc {
-      border: 1.2mm solid #ffea00;
-    }
   }
 }
 
@@ -41,6 +50,10 @@
   font-size: var(--text-xl, 1.5rem);
   font-weight: var(--weight-extrabold, 800);
   text-align: center;
+
+  .mode-show & {
+    font-size: clamp(1.75rem, 4.4vh, 5rem);
+  }
 }
 
 .steps-row {
@@ -50,6 +63,22 @@
   justify-content: center;
   gap: 1rem;
   width: 100%;
+
+  .mode-show & {
+    flex: 1 1 auto;
+    min-height: 0;
+    flex-wrap: nowrap;
+    gap: clamp(0.75rem, 2.5vw, 3rem);
+    --show-card-size: clamp(220px, min(41cqi, 68cqb), 1650px);
+    --show-card-height: min(76cqb, 1650px);
+    --show-card-font: clamp(1.6rem, 4.5vh, 10rem);
+    --show-heading-font: clamp(1.5rem, 4.2vh, 9rem);
+
+    &.steps-3 {
+      --show-card-size: clamp(170px, min(27cqi, 62cqb), 1200px);
+      --show-card-height: min(72cqb, 1350px);
+    }
+  }
 
   .mode-print & {
     flex-wrap: nowrap;
@@ -61,6 +90,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform var(--duration-normal, 200ms) ease, opacity var(--duration-normal, 200ms) ease;
+
+  &.is-step-done {
+    opacity: 0.78;
+    transform: scale(0.94);
+  }
 }
 
 .step-arrow {
@@ -85,8 +120,9 @@
     stroke-linejoin: round;
   }
 
-  .is-hc & {
-    color: #ffea00;
+  .mode-show & {
+    width: clamp(44px, 6vmin, 110px);
+    height: clamp(44px, 6vmin, 110px);
   }
 
   .mode-print & {
@@ -95,26 +131,35 @@
   }
 }
 
-.print-fit-hint {
-  margin: 0;
-  padding: 0.35rem 0.75rem;
-  border-radius: var(--radius-pill, 999px);
-  background: var(--color-surface, rgb(255 255 255 / 85%));
-  border: 1px solid var(--color-border-strong, #cbd5e1);
-  color: var(--color-text-muted, #4c5a6b);
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-align: center;
+@container show-stage (max-aspect-ratio: 1/1) {
+  .first-then-board.mode-show .steps-row {
+    flex-direction: column;
+    gap: clamp(0.5rem, 1.5cqb, 1.5rem);
+    --show-card-size: clamp(220px, min(80cqi, 38cqb), 820px);
+    --show-card-height: min(39cqb, 620px);
 
-  .is-hc & {
-    background: #000000;
-    border: 2px solid #ffea00;
-    color: #ffea00;
+    &.steps-3 {
+      --show-card-size: clamp(180px, min(74cqi, 25cqb), 620px);
+      --show-card-height: min(26cqb, 420px);
+    }
+  }
+
+  .first-then-board.mode-show .step-arrow {
+    transform: rotate(90deg);
+    width: clamp(34px, 4.5vmin, 64px);
+    height: clamp(34px, 4.5vmin, 64px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-cell {
+    transition: none !important;
   }
 }
 
 @media print {
   .first-then-board {
+    --board-tint-strength: 100%;
     padding: 4.5mm;
     gap: 4mm;
     border-radius: 4mm;

@@ -1,0 +1,67 @@
+/* Theme-aware board canvas tinting and color-mix progressive enhancement.
+ * Imported by board components and ShowBoard.
+ */
+
+@mixin board-theme-host {
+  :host {
+    --board-tint-strength: 100%;
+  }
+
+  :host-context([data-theme='day']) {
+    --board-tint-strength: 100%;
+  }
+
+  :host-context([data-theme='night']) {
+    --board-tint-strength: 18%;
+  }
+
+  :host-context([data-theme='calm']) {
+    --board-tint-strength: 40%;
+  }
+
+  :host-context([data-theme='contrast']) {
+    --board-tint-strength: 0%;
+  }
+}
+
+@mixin board-canvas-surface($fallback-color) {
+  /* Old browsers without color-mix: use the themed surface so text stays readable in night/calm/contrast. */
+  background: var(--color-surface, #ffffff);
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    background: color-mix(
+      in srgb,
+      var(--board-raw-color, #{$fallback-color}) var(--board-tint-strength, 100%),
+      var(--color-surface, #ffffff)
+    );
+  }
+}
+
+@mixin color-mix-bg($fallback, $mix) {
+  background: #{$fallback};
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    background: color-mix(in srgb, #{$mix});
+  }
+}
+
+@mixin print-light-tokens {
+  color-scheme: light;
+  --board-tint-strength: 100%;
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f4f6f8;
+  --color-text: #1c2430;
+  --color-text-muted: #4c5a6b;
+  --color-primary: #1b6b63;
+  --color-on-primary: #ffffff;
+  --color-accent: #9e4c10;
+  --color-on-accent: #ffffff;
+  --color-success: #236b3b;
+  --color-on-success: #ffffff;
+  --color-border: #cbd5e1;
+  --color-border-strong: #64748b;
+  --color-card-bg: #ffffff;
+  --color-card-border: #2b3a4a;
+  --color-pictogram-bg: #ffffff;
+}
