@@ -1,0 +1,129 @@
+<section class="showcase-intro">
+  <h1>Порівняння тем оформлення</h1>
+  <p class="intro-copy">
+    Усі чотири теми показано поруч із реальними елементами інтерфейсу та макетом дошки «Спочатку → Потім → Далі».
+    Натисніть «Обрати тему», щоб застосувати її до всього застосунку. Під час друку на A4 кольори автоматично
+    перемикаються у чистий чорно-білий режим.
+  </p>
+</section>
+
+<div class="themes-grid">
+  @for (item of themes; track item.id) {
+    <article class="theme-panel" [attr.data-theme]="item.id">
+      <header class="panel-header">
+        <div class="panel-title-group">
+          <div class="panel-title-row">
+            <h2>{{ item.nameUk }}</h2>
+            <span class="wcag-badge">{{ item.badgeUk }}</span>
+          </div>
+          <p class="panel-desc">{{ item.descriptionUk }}</p>
+        </div>
+
+        <button
+          type="button"
+          class="vs-btn"
+          [attr.aria-pressed]="themeService.resolvedTheme() === item.id"
+          (click)="themeService.setTheme(item.id)"
+        >
+          @if (themeService.theme() === item.id) {
+            Активна ✓
+          } @else {
+            Обрати тему
+          }
+        </button>
+      </header>
+
+      <div class="panel-section">
+        <h3>Палітра</h3>
+        <div class="swatches-grid">
+          @for (swatch of swatches; track swatch.token) {
+            <div class="swatch">
+              <span class="swatch-chip" [style.background]="'var(' + swatch.token + ')'"></span>
+              <span class="swatch-name">{{ swatch.labelUk }}</span>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3>Кнопки (мін. 56px)</h3>
+        <div class="buttons-row">
+          <button type="button" class="vs-btn">Зберегти</button>
+          <button type="button" class="vs-btn vs-btn--secondary">Скасувати</button>
+          <button type="button" class="vs-btn vs-btn--accent">Друк A4</button>
+          <button type="button" class="vs-btn vs-btn--success">Готово</button>
+          <button type="button" class="vs-btn vs-btn--danger">Видалити</button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3>Елементи форми</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label [attr.for]="'title-' + item.id">Назва дошки</label>
+            <input
+              [id]="'title-' + item.id"
+              type="text"
+              class="vs-control"
+              value="Ранковий розклад"
+            />
+          </div>
+
+          <div class="field">
+            <label [attr.for]="'size-' + item.id">Розмір символів</label>
+            <select [id]="'size-' + item.id" class="vs-control">
+              <option>Середній</option>
+              <option selected>Великий</option>
+              <option>Дуже великий</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="checkbox-field" [attr.for]="'caps-' + item.id">
+          <input [id]="'caps-' + item.id" type="checkbox" checked />
+          <span>Підписи великими літерами для інтерактивної дошки</span>
+        </label>
+      </div>
+
+      <div class="panel-section">
+        <h3>Макет дошки (натисніть картку, щоб позначити «Готово»)</h3>
+        <div class="mock-board">
+          @for (card of mockCards; track card.step) {
+            <button
+              type="button"
+              class="symbol-card"
+              [class.step-1]="card.step === 1"
+              [class.step-2]="card.step === 2"
+              [class.step-3]="card.step === 3"
+              [class.is-done]="isDone(item.id, card.step)"
+              [attr.aria-pressed]="isDone(item.id, card.step)"
+              (click)="toggleDone(item.id, card.step)"
+            >
+              <span class="card-heading">{{ card.headingUk }}</span>
+              <span class="card-picture">
+                <img
+                  [src]="card.imageUrl"
+                  [alt]="card.altUk"
+                  loading="lazy"
+                  width="180"
+                  height="180"
+                />
+              </span>
+              <span class="card-label">
+                @if (isDone(item.id, card.step)) {
+                  ✓ {{ card.labelUk }}
+                } @else {
+                  {{ card.labelUk }}
+                }
+              </span>
+            </button>
+          }
+        </div>
+      </div>
+    </article>
+  }
+</div>
+
+<p class="attribution">
+  Піктограми: ARASAAC (автор Sergio Palao, уряд Арагону), ліцензія CC BY-NC-SA.
+</p>

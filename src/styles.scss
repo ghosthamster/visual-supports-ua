@@ -1,12 +1,112 @@
-/* Global styles. Print rules live with each print layout; this only hides app chrome. */
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap');
+/* Global styles. Print rules live with each print layout; this handles theme tokens & base typography. */
+@use 'styles/tokens';
+@use 'styles/themes';
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap');
 
-:root {
-  --font-board: 'Nunito', 'Andika', system-ui, sans-serif;
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
-html, body { margin: 0; font-family: var(--font-board); }
+
+html {
+  font-size: 100%;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  transition:
+    background-color var(--duration-normal) var(--ease-standard),
+    color var(--duration-normal) var(--ease-standard);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--color-primary);
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Shared touch-first primitives (min 56px targets) */
+.vs-btn {
+  --vs-btn-bg: var(--color-primary);
+  --vs-btn-fg: var(--color-on-primary);
+  --vs-btn-border: var(--vs-btn-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-5);
+  border: var(--border-width) solid var(--vs-btn-border);
+  border-radius: var(--radius-md);
+  background: var(--vs-btn-bg);
+  color: var(--vs-btn-fg);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.vs-btn--secondary {
+  --vs-btn-bg: var(--color-surface);
+  --vs-btn-fg: var(--color-text);
+  --vs-btn-border: var(--color-border-strong);
+}
+
+.vs-btn--accent {
+  --vs-btn-bg: var(--color-accent);
+  --vs-btn-fg: var(--color-on-accent);
+}
+
+.vs-btn--success {
+  --vs-btn-bg: var(--color-success);
+  --vs-btn-fg: var(--color-on-success);
+}
+
+.vs-btn--danger {
+  --vs-btn-bg: var(--color-danger);
+  --vs-btn-fg: var(--color-on-danger);
+}
+
+.vs-control {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  border: var(--border-width) solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
 
 @media print {
-  .no-print { display: none !important; }
-  main { padding: 0 !important; }
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  main {
+    padding: 0 !important;
+  }
 }

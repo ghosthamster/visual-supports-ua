@@ -1,11 +1,98 @@
 <header class="app-header no-print">
-  <a routerLink="/" class="brand">Візуальні підтримки</a>
-  <nav>
-    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Мої дошки</a>
-    <a routerLink="/symbols" routerLinkActive="active">Символи</a>
-    <a routerLink="/settings" routerLinkActive="active">Налаштування</a>
-  </nav>
+  <div class="header-inner">
+    <div class="header-primary">
+      <a routerLink="/" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="28" height="28" focusable="false">
+            <rect x="2" y="4" width="10" height="20" rx="3" fill="var(--color-step-1)" />
+            <rect x="16" y="4" width="10" height="20" rx="3" fill="var(--color-step-2)" />
+          </svg>
+        </span>
+        <span class="brand-text">Візуальні підтримки</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Основна навігація">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          Мої дошки
+        </a>
+        <a routerLink="/symbols" routerLinkActive="active">Символи</a>
+        <a routerLink="/themes" routerLinkActive="active">Теми</a>
+        <a routerLink="/settings" routerLinkActive="active">Налаштування</a>
+      </nav>
+    </div>
+
+    <div class="theme-controls">
+      <div class="theme-segmented" role="group" aria-label="Тема оформлення">
+        @for (option of themeService.options; track option.id) {
+          <button
+            type="button"
+            class="segment-btn"
+            [class.active]="themeService.theme() === option.id"
+            [attr.aria-pressed]="themeService.theme() === option.id"
+            [attr.title]="option.shortDescriptionUk"
+            (click)="themeService.setTheme(option.id)"
+          >
+            <span class="segment-icon" aria-hidden="true">
+              @switch (option.id) {
+                @case ('auto') {
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" />
+                  </svg>
+                }
+                @case ('day') {
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <circle cx="12" cy="12" r="4.5" />
+                    <path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77" />
+                  </svg>
+                }
+                @case ('night') {
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z" />
+                  </svg>
+                }
+                @case ('calm') {
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M5 20C5 11.5 11 5 20 4c0 9-5.5 15-15 16Z" />
+                    <path d="M5 20c3.5-3.5 7-6 11-8" />
+                  </svg>
+                }
+                @case ('contrast') {
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" focusable="false">
+                    <rect x="3" y="3" width="18" height="18" rx="4" />
+                    <path d="M12 3v18" />
+                    <path d="M12 3h5a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-5V3Z" fill="currentColor" />
+                  </svg>
+                }
+              }
+            </span>
+            <span class="segment-label">{{ option.labelUk }}</span>
+          </button>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="quick-toggle"
+        [attr.aria-label]="quickToggleLabel()"
+        [attr.title]="quickToggleLabel()"
+        (click)="themeService.toggleDayNight()"
+      >
+        @if (isNight()) {
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="4.5" />
+            <path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77" />
+          </svg>
+        } @else {
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z" />
+          </svg>
+        }
+      </button>
+    </div>
+  </div>
 </header>
-<main>
+
+<main class="app-main">
   <router-outlet />
 </main>
