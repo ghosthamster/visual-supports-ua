@@ -12,6 +12,9 @@
         @case ('failed') {
           Не вдалося зберегти
         }
+        @case ('conflict') {
+          Не збережено
+        }
       }
     </span>
     @if (session.status() === 'failed') {
@@ -55,6 +58,14 @@
       Показати дітям
     </a>
   </div>
+  @if (session.status() === 'conflict') {
+    <div class="conflict" role="alert">
+      Дошку змінено в іншій вкладці
+      <button type="button" class="vs-btn" (click)="session.reload()">
+        Завантажити нову версію
+      </button>
+    </div>
+  }
   @if (copyError()) {
     <p role="alert">Не вдалося створити копію дошки.</p>
   }
@@ -85,27 +96,31 @@
       <div class="cards-bar">
         <h2>{{ board.type === 'token' ? 'Нагорода' : 'Картки' }}</h2>
         @if (board.type !== 'token' && board.items.length < limits[board.type][1]) {
-          <button type="button" class="vs-btn vs-btn--secondary" (click)="add()">
+          <button #addCard type="button" class="vs-btn vs-btn--secondary" (click)="add()">
             + Додати картку
           </button>
         }
       </div>
+      <span class="sr-only" role="status">{{ deleteStatus() }}</span>
       <div class="card-list">
         @for (
           entry of board.type === 'token' ? [board.reward] : board.items;
           track $index;
           let i = $index
         ) {
+          @let caption = entry ? label(entry) : 'Обрати винагороду';
           <button
+            #card
             type="button"
+            [attr.aria-label]="'Картка ' + (i + 1) + ': ' + caption + '. Редагувати'"
             class="vs-btn vs-btn--secondary card-action"
-            (click)="target.set(board.type === 'token' ? 'reward' : i); tools.showModal()"
+            (click)="openTools(board.type === 'token' ? 'reward' : i, tools)"
             aria-haspopup="dialog"
           >
             @if (board.type !== 'token') {
               <span class="index">{{ i + 1 }}</span>
             }
-            <span>{{ entry ? label(entry) : 'Обрати нагороду' }}</span>
+            <span>{{ caption }}</span>
             <svg
               width="20"
               height="20"
@@ -130,7 +145,7 @@
       <app-board-style-controls
         [board]="board"
         [availableTokenSymbols]="tokenOptions()"
-        (boardChange)="change($event)"
+        (boardChange)="settingsChange($event)"
       />
     </ng-template>
     @if (compact()) {
@@ -158,6 +173,7 @@
       <h2 id="edit-card">{{ target() === 'reward' ? 'Нагорода' : 'Картка ' + (+target() + 1) }}</h2>
       <button type="button" class="vs-btn" (click)="tools.close()">Готово</button>
     </div>
+    <span class="sr-only" role="status">{{ moveStatus() }}</span>
     @if (item(); as current) {
       @if (current.symbolId && !session.missing(current)) {
         <label for="card-label">Підпис на цій дошці</label>
@@ -186,22 +202,25 @@
         }
       </div>
       @if (target() !== 'reward') {
+        @let vertical = board.type === 'schedule' && board.style.orientation !== 'horizontal';
         <div class="actions">
           <button
             type="button"
             class="vs-btn vs-btn--secondary"
+            #earlier
             [disabled]="target() === 0"
-            (click)="move(-1)"
+            (click)="move(-1, later)"
           >
-            ← Ліворуч
+            {{ vertical ? '↑ Раніше' : '← Раніше' }}
           </button>
           <button
             type="button"
             class="vs-btn vs-btn--secondary"
+            #later
             [disabled]="target() === board.items.length - 1"
-            (click)="move(1)"
+            (click)="move(1, earlier)"
           >
-            Праворуч →
+            {{ vertical ? 'Пізніше ↓' : 'Пізніше →' }}
           </button>
         </div>
         <button
@@ -213,6 +232,10 @@
           Видалити картку
         </button>
       }
+    } @else if (target() === 'reward') {
+      <button type="button" class="vs-btn" (click)="tools.close(); pick('reward')">
+        Обрати винагороду
+      </button>
     }
   </dialog>
   <app-symbol-picker (picked)="assign($event)" />

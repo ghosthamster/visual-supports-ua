@@ -1,8 +1,13 @@
+import { Location } from '@angular/common';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { Board, BoardItem, SymbolRecord } from '../../core/models';
-import { BoardRepository } from '../../core/services/board-repository';
+import {
+  BoardConflictError,
+  BoardDeletedError,
+  BoardRepository,
+} from '../../core/services/board-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 
 interface Picture {
@@ -21,18 +26,23 @@ export class BoardSession {
   private generation = 0;
   private pictureRequest = 0;
   private timer?: ReturnType<typeof setTimeout>;
-  private pending?: Board;
+  private pending: (() => Promise<Board>)[] = [];
+  private lastSavedAt = 0;
   private saving = Promise.resolve(true);
 
-  readonly fromLibrary =
-    inject(Router)
-      .currentNavigation()
-      ?.previousNavigation?.finalUrl?.toString()
-      .split(/[?#]/)[0] === '/';
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  readonly canGoBack = !!this.router.currentNavigation()?.previousNavigation;
+  readonly revision = signal(0);
+
+  goBack(): void {
+    if (this.canGoBack) this.location.back();
+    else void this.router.navigate(['/board', this.board()!.id, 'edit'], { replaceUrl: true });
+  }
 
   readonly board = signal<Board | undefined>(undefined);
   readonly error = signal('');
-  readonly status = signal<'saved' | 'saving' | 'failed'>('saved');
+  readonly status = signal<'saved' | 'saving' | 'failed' | 'conflict'>('saved');
   readonly images = computed(() =>
     Object.fromEntries(Array.from(this.pictures(), ([id, picture]) => [id, picture?.url ?? ''])),
   );
@@ -68,19 +78,69 @@ export class BoardSession {
     return !!item.symbolId && this.pictures().get(item.symbolId) === null;
   }
 
-  private async load(id: string): Promise<void> {
+  /** Ask the browser to confirm closing the tab while edits or taps are still unsaved. */
+  guardUnload(event: BeforeUnloadEvent): void {
+    if (this.status() === 'failed' || this.status() === 'conflict') {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  }
+
+  reload(): Promise<void> {
+    return this.load(this.board()!.id);
+  }
+
+  async checkForChanges(): Promise<void> {
+    const generation = this.generation;
+    const board = this.board();
+    if (!board) return;
+    try {
+      await this.saving;
+      const stored = await this.repository.get(board.id);
+      if (generation !== this.generation) return;
+      if (!stored) this.deleted();
+      else if (stored.updatedAt > this.lastSavedAt) {
+        if (this.pending.length) this.conflict();
+        else await this.load(board.id, stored);
+      }
+    } catch {
+      if (generation === this.generation) this.error.set('Не вдалося перевірити зміни дошки.');
+    }
+  }
+
+  private conflict(): void {
+    clearTimeout(this.timer);
+    this.status.set('conflict');
+  }
+
+  private deleted(): void {
+    this.generation++;
+    clearTimeout(this.timer);
+    this.pending = [];
+    this.saving = Promise.resolve(true);
+    this.board.set(undefined);
+    this.releaseUnused(new Set());
+    this.error.set('Цю дошку видалено');
+  }
+
+  private async load(id: string, stored?: Board): Promise<void> {
     const generation = ++this.generation;
+    clearTimeout(this.timer);
+    this.pending = [];
+    this.saving = Promise.resolve(true);
+    this.revision.update((value) => value + 1);
     this.board.set(undefined);
     this.status.set('saved');
     this.error.set('');
     this.releaseUnused(new Set());
     try {
-      const board = await this.repository.get(id);
+      const board = stored ?? (await this.repository.get(id));
       if (generation !== this.generation) return;
       if (!board) {
         this.error.set('Дошку не знайдено. Можливо, її видалено або збережено в іншому браузері.');
         return;
       }
+      this.lastSavedAt = board.updatedAt;
       await this.resolvePictures(board);
       if (generation === this.generation) this.board.set(board);
     } catch {
@@ -139,7 +199,10 @@ export class BoardSession {
     void this.resolvePictures(board, picked).catch(() => {
       if (generation === this.generation) this.error.set('Не вдалося завантажити символи.');
     });
-    this.pending = board;
+    // An editor snapshot supersedes earlier edits. Never derive the version from
+    // a draft or an undo snapshot, whose timestamp can differ from the last write.
+    this.pending = [() => this.repository.save(board, this.lastSavedAt)];
+    if (this.status() === 'conflict') return;
     this.status.set('saving');
     clearTimeout(this.timer);
     if (debounce) this.timer = setTimeout(() => void this.flush(), debounce);
@@ -150,10 +213,19 @@ export class BoardSession {
     const board = this.board()!;
     const item = this.preview()!.items[index];
     if (!item || (board.type !== 'token' && !item.symbolId)) return;
-    const items = board.items.map((entry, i) =>
-      i === index ? { ...entry, done: !entry.done } : entry,
-    );
-    this.change({ ...board, items });
+    const done = !item.done;
+    const items = board.items.map((entry, i) => (i === index ? { ...entry, done } : entry));
+    this.board.set({ ...board, items });
+    this.pending.push(() => this.repository.setDone(board.id, index, done));
+    void this.flush();
+  }
+
+  resetDone(): void {
+    const board = this.board()!;
+    const items = board.items.map((item) => ({ ...item, done: false }));
+    this.board.set({ ...board, items });
+    this.pending.push(() => this.repository.resetDone(board.id));
+    void this.flush();
   }
 
   /** Block route changes until the newest edit is saved, including edits during a write. */
@@ -161,32 +233,40 @@ export class BoardSession {
     while (true) {
       const write = this.flush();
       const saved = await write;
-      if (this.saving !== write || (saved && this.pending)) continue;
+      if (this.saving !== write || (saved && this.pending.length)) continue;
       if (saved) return true;
       if (!window.confirm('Не вдалося зберегти зміни. Вийти без збереження?')) return false;
-      this.pending = undefined;
+      this.pending = [];
       this.saving = Promise.resolve(true);
       return true;
     }
   }
 
-  /** Serialize IndexedDB writes so an older save cannot overwrite a newer tap. */
+  /** Serialize writes and keep failed Show taps in order for retry. */
   flush(): Promise<boolean> {
     clearTimeout(this.timer);
-    const board = this.pending;
-    if (!board) return this.saving;
-    this.pending = undefined;
-    this.status.set('saving');
+    if (!this.pending.length) return this.saving;
+    if (this.status() !== 'conflict') this.status.set('saving');
     this.saving = this.saving.then(async () => {
+      if (this.status() === 'conflict') return false;
+      const generation = this.generation;
       try {
-        await this.repository.save(board);
-        if (this.board() === board) this.status.set('saved');
-        return true;
-      } catch {
-        if (this.board() === board) {
-          this.pending = board;
-          this.status.set('failed');
+        for (const write of this.pending.slice()) {
+          const saved = await write();
+          if (generation !== this.generation) return true;
+          this.lastSavedAt = saved.updatedAt;
+          if (this.pending[0] === write) this.pending.shift();
         }
+        if (!this.pending.length) this.status.set('saved');
+        return true;
+      } catch (error) {
+        if (generation !== this.generation) return true;
+        if (error instanceof BoardDeletedError) {
+          this.deleted();
+          return true;
+        }
+        if (error instanceof BoardConflictError) this.conflict();
+        else this.status.set('failed');
         return false;
       }
     });

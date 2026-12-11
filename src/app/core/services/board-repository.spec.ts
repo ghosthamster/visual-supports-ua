@@ -2,7 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { setupTestDb } from './test-db';
 import type { AppDb } from '../db';
 import type { Board } from '../models';
-import { BoardRepository, resizeTokens } from './board-repository';
+import {
+  BoardConflictError,
+  BoardDeletedError,
+  BoardRepository,
+  resizeTokens,
+} from './board-repository';
 import { SettingsService } from './settings.service';
 
 describe('BoardRepository', () => {
@@ -92,6 +97,43 @@ describe('BoardRepository', () => {
     await repo.delete(copy.id);
     expect(await repo.get(copy.id)).toBeUndefined();
     await expect(repo.rename(copy.id, 'нова')).rejects.toThrow('Дошку не знайдено');
+  });
+
+  it('patches only done flags so a concurrent title edit survives', async () => {
+    const board = await repo.create('schedule');
+    const renamed = await repo.rename(board.id, 'Нова назва');
+    const marked = await repo.setDone(board.id, 1, true);
+    expect(marked.title).toBe('Нова назва');
+    expect(marked.items.map((item) => item.done)).toEqual([false, true, false, false, false]);
+    expect(marked.updatedAt).toBeGreaterThan(renamed.updatedAt);
+    expect(await repo.get(board.id)).toEqual(marked);
+    await repo.setDone(board.id, 3, true);
+    const reset = await repo.resetDone(board.id);
+    expect(reset.items.every((item) => !item.done)).toBe(true);
+    expect(reset.title).toBe('Нова назва');
+    expect(reset.items.map((item) => item.symbolId)).toEqual(board.items.map((i) => i.symbolId));
+  });
+
+  it('does not resurrect a deleted board from a save or a done patch', async () => {
+    const board = await repo.create('choice');
+    await repo.delete(board.id);
+    await expect(repo.save({ ...board, title: 'Ще жива' })).rejects.toBeInstanceOf(
+      BoardDeletedError,
+    );
+    await expect(repo.setDone(board.id, 0, true)).rejects.toBeInstanceOf(BoardDeletedError);
+    await expect(repo.resetDone(board.id)).rejects.toBeInstanceOf(BoardDeletedError);
+    expect(await repo.get(board.id)).toBeUndefined();
+  });
+
+  it('rejects a save based on a version older than the stored board', async () => {
+    const board = await repo.create('choice');
+    const other = await repo.setDone(board.id, 0, true);
+    await expect(
+      repo.save({ ...board, title: 'Застаріла' }, board.updatedAt),
+    ).rejects.toBeInstanceOf(BoardConflictError);
+    expect(await repo.get(board.id)).toEqual(other);
+    const saved = await repo.save({ ...other, title: 'Свіжа' }, other.updatedAt);
+    expect(saved.title).toBe('Свіжа');
   });
 
   it('seeds independent token slots and resizes them without mutating the original', async () => {

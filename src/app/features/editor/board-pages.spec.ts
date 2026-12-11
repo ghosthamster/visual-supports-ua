@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -5,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { routes } from '../../app.routes';
 import type { Board, SymbolRecord } from '../../core/models';
-import { BoardRepository } from '../../core/services/board-repository';
+import { BoardDeletedError, BoardRepository } from '../../core/services/board-repository';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
@@ -30,6 +31,8 @@ describe('Board routes', () => {
     get: vi.fn<BoardRepository['get']>(),
     create: vi.fn<BoardRepository['create']>(),
     save: vi.fn<BoardRepository['save']>(),
+    setDone: vi.fn<BoardRepository['setDone']>(),
+    resetDone: vi.fn<BoardRepository['resetDone']>(),
     duplicate: vi.fn<BoardRepository['duplicate']>(),
   };
   const library = {
@@ -62,7 +65,25 @@ describe('Board routes', () => {
     };
     repo.get.mockImplementation(async (id) => (id === board.id ? board : undefined));
     repo.create.mockResolvedValue(board);
-    repo.save.mockImplementation(async (changed) => (board = changed));
+    repo.save.mockImplementation(
+      async (changed) => (board = { ...changed, updatedAt: board.updatedAt + 1 }),
+    );
+    repo.setDone.mockImplementation(
+      async (_id, index, done) =>
+        (board = {
+          ...board,
+          updatedAt: board.updatedAt + 1,
+          items: board.items.map((item, i) => (i === index ? { ...item, done } : item)),
+        }),
+    );
+    repo.resetDone.mockImplementation(
+      async () =>
+        (board = {
+          ...board,
+          updatedAt: board.updatedAt + 1,
+          items: board.items.map((item) => ({ ...item, done: false })),
+        }),
+    );
     library.get.mockImplementation(async (id) => (id === water.id ? water : undefined));
     TestBed.configureTestingModule({
       providers: [
@@ -175,9 +196,9 @@ describe('Board routes', () => {
     expect(button('Видалити картку').disabled).toBe(true);
     type('#card-label', 'Випити води');
     expect(el('.card-label').textContent).toBe('Випити води');
-    button('Праворуч').click();
+    button('Пізніше').click();
     harness.detectChanges();
-    expect(button('Праворуч').disabled).toBe(true);
+    expect(button('Пізніше').disabled).toBe(true);
     expect(items()[1].label).toBe('Випити води');
     button('Очистити').click();
     harness.detectChanges();
@@ -237,7 +258,11 @@ describe('Board routes', () => {
 
   it('keeps the most recent twenty undo steps', async () => {
     await edit();
-    for (let i = 1; i <= 21; i++) type('.board-title', String(i));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (let i = 1; i <= 21; i++) {
+      type('.board-title', String(i));
+      vi.advanceTimersByTime(1100);
+    }
     for (let i = 0; i < 20; i++) {
       el('.undo').click();
       harness.detectChanges();
@@ -259,21 +284,68 @@ describe('Board routes', () => {
     expect(el<HTMLButtonElement>('.undo').disabled).toBe(true);
   });
 
-  it('persists taps and reset, then returns to the originating library', async () => {
+  it('patches only done flags from Show and goes back through history from the library', async () => {
     board.items[0].done = false;
     await harness.navigateByUrl('/');
     await harness.navigateByUrl('/board/a/show');
     await settle();
+    const back = vi.spyOn(TestBed.inject(Location), 'back');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     el('button.symbol-card').click();
     await settle();
+    expect(repo.setDone).toHaveBeenCalledWith('a', 0, true);
     expect(board.items[0].done).toBe(true);
     button('Скинути').click();
     await settle();
+    expect(repo.resetDone).toHaveBeenCalledWith('a');
     expect(board.items.every((item) => !item.done)).toBe(true);
-    expect(repo.save).toHaveBeenCalledTimes(2);
+    expect(repo.save).not.toHaveBeenCalled();
     el('.show-btn--exit').click();
     await settle();
-    expect(TestBed.inject(Router).url).toBe('/');
+    expect(back).toHaveBeenCalledOnce();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('goes back through history from Print opened inside the app', async () => {
+    await edit();
+    await harness.navigateByUrl('/board/a/print');
+    await settle();
+    const back = vi.spyOn(TestBed.inject(Location), 'back');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    button('Назад').click();
+    await settle();
+    expect(back).toHaveBeenCalledOnce();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('replaces the URL with the editor when Show is opened directly', async () => {
+    const back = vi.spyOn(TestBed.inject(Location), 'back');
+    await harness.navigateByUrl('/board/a/show');
+    await settle();
+    el('.show-btn--exit').click();
+    await settle();
+    expect(back).not.toHaveBeenCalled();
+    expect(TestBed.inject(Router).url).toBe('/board/a/edit');
+  });
+
+  it('keeps Show in fullscreen with an inline retry when a tap fails to save', async () => {
+    await harness.navigateByUrl('/board/a/show');
+    await settle();
+    repo.setDone.mockRejectedValueOnce(new Error('storage unavailable'));
+    el('button.symbol-card').click();
+    await settle();
+    expect(el('dialog.show-dialog')).toBeTruthy();
+    expect(el('dialog.show-dialog .save-error').textContent).toContain('Не вдалося зберегти');
+    expect(el('.show-btn--exit')).toBeTruthy();
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    button('Повторити').click();
+    await settle();
+    expect(repo.setDone).toHaveBeenCalledTimes(2);
+    expect(board.items[0].done).toBe(false);
+    expect(el('.save-error')).toBeNull();
+    expect(el('dialog.show-dialog')).toBeTruthy();
   });
 
   it('prints settings attribution on both token sheets and applies the print toggles', async () => {
@@ -327,5 +399,228 @@ describe('Board routes', () => {
     await settle();
     expect(el('[role="alert"]').textContent).toContain('Дошку не знайдено');
     expect(el('a').getAttribute('href')).toBe('/');
+  });
+
+  function setVisibility(state: DocumentVisibilityState) {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  function toolButton(text: string) {
+    return Array.from(el('dialog.item-tools').querySelectorAll('button')).find((button) =>
+      button.textContent?.includes(text),
+    )!;
+  }
+
+  describe('concurrent edits', () => {
+    it('stops autosaving and offers a way home when the board was deleted elsewhere', async () => {
+      await edit();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      repo.save.mockRejectedValue(new BoardDeletedError('gone'));
+      type('.board-title', 'Нова');
+      await vi.advanceTimersByTimeAsync(500);
+      harness.detectChanges();
+      expect(el('[role="alert"]').textContent).toContain('Цю дошку видалено');
+      expect(el('a').getAttribute('href')).toBe('/');
+      expect(el('.board-title')).toBeNull();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(repo.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads silently on return when another tab saved and nothing is pending', async () => {
+      await edit();
+      board = { ...board, title: 'З іншої вкладки', updatedAt: 50 };
+      setVisibility('visible');
+      await vi.waitFor(() => {
+        harness.detectChanges();
+        expect(el<HTMLInputElement>('.board-title').value).toBe('З іншої вкладки');
+      });
+      expect(el('.conflict')).toBeNull();
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('does not reload when the stored board is the one this tab saved', async () => {
+      const page = await edit();
+      const loaded = page.session.board();
+      setVisibility('visible');
+      await settle();
+      expect(page.session.board()).toBe(loaded);
+    });
+
+    it('warns instead of overwriting when another tab saved and edits are pending', async () => {
+      const page = await edit();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      type('.board-title', 'Моя назва');
+      board = { ...board, title: 'Чужа назва', updatedAt: 50 };
+      setVisibility('visible');
+      await vi.advanceTimersByTimeAsync(10);
+      harness.detectChanges();
+      expect(el('.conflict').textContent).toContain('Дошку змінено в іншій вкладці');
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(page.session.board()!.title).toBe('Моя назва');
+      button('Завантажити нову версію').click();
+      await vi.advanceTimersByTimeAsync(10);
+      harness.detectChanges();
+      expect(el<HTMLInputElement>('.board-title').value).toBe('Чужа назва');
+      expect(el('.conflict')).toBeNull();
+    });
+
+    it('flushes pending edits when the page is hidden', async () => {
+      await edit();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      type('.board-title', 'Швидко');
+      expect(repo.save).not.toHaveBeenCalled();
+      setVisibility('hidden');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(repo.save).toHaveBeenCalledOnce();
+      expect(board.title).toBe('Швидко');
+    });
+
+    it('guards closing the tab only while saving has failed', async () => {
+      await edit();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const saved = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(saved);
+      expect(saved.defaultPrevented).toBe(false);
+      repo.save.mockRejectedValueOnce(new Error('storage unavailable'));
+      type('.board-title', 'Не збережеться');
+      await vi.advanceTimersByTimeAsync(500);
+      harness.detectChanges();
+      expect(el('.status').textContent).toContain('Не вдалося зберегти');
+      const failed = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(failed);
+      expect(failed.defaultPrevented).toBe(true);
+    });
+  });
+
+  describe('undo', () => {
+    it('merges quick typing in a field into one step and splits it after a pause', async () => {
+      await edit();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      for (const value of ['Р', 'Ра', 'Ран']) {
+        type('.board-title', value);
+        vi.advanceTimersByTime(300);
+      }
+      vi.advanceTimersByTime(1000);
+      type('.board-title', 'Ранк');
+      el('.undo').click();
+      harness.detectChanges();
+      expect(el<HTMLInputElement>('.board-title').value).toBe('Ран');
+      el('.undo').click();
+      harness.detectChanges();
+      expect(el<HTMLInputElement>('.board-title').value).toBe('Ранок');
+      expect(el<HTMLButtonElement>('.undo').disabled).toBe(true);
+    });
+
+    it('merges quick label edits and never merges different fields', async () => {
+      const page = await edit();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      el('.card-action').click();
+      harness.detectChanges();
+      type('#card-label', 'Н');
+      vi.advanceTimersByTime(200);
+      type('#card-label', 'Но');
+      vi.advanceTimersByTime(200);
+      type('.board-title', 'Т');
+      el('.undo').click();
+      harness.detectChanges();
+      expect(page.session.board()!.title).toBe('Ранок');
+      expect(page.session.board()!.items[0].label).toBe('Но');
+      el('.undo').click();
+      harness.detectChanges();
+      expect(page.session.board()!.items[0].label).toBe('Пити');
+    });
+
+    it('leaves Ctrl+Z to the browser inside text fields and undoes the board elsewhere', async () => {
+      const page = await edit();
+      type('.board-title', 'Нова');
+      const keydown = () =>
+        new KeyboardEvent('keydown', {
+          ctrlKey: true,
+          key: 'z',
+          bubbles: true,
+          cancelable: true,
+        });
+      const inField = keydown();
+      el('.board-title').dispatchEvent(inField);
+      expect(inField.defaultPrevented).toBe(false);
+      expect(page.session.board()!.title).toBe('Нова');
+      const elsewhere = keydown();
+      document.body.dispatchEvent(elsewhere);
+      expect(elsewhere.defaultPrevented).toBe(true);
+      expect(page.session.board()!.title).toBe('Ранок');
+    });
+  });
+
+  describe('card tools', () => {
+    it('describes cards for assistive technology', async () => {
+      await edit();
+      expect(el('.card-action').getAttribute('aria-label')).toBe('Картка 1: Пити. Редагувати');
+    });
+
+    it('names move buttons by orientation', async () => {
+      board.type = 'schedule';
+      board.style.orientation = 'vertical';
+      board.items = Array.from({ length: 4 }, () => ({ symbolId: null, done: false }));
+      await edit();
+      el('.card-action').click();
+      harness.detectChanges();
+      expect(toolButton('Раніше').textContent).toContain('↑ Раніше');
+      expect(toolButton('Пізніше').textContent).toContain('Пізніше ↓');
+      expect(toolButton('Раніше').textContent).not.toContain('←');
+    });
+
+    it('moves focus to the other direction and announces the new position', async () => {
+      await edit();
+      el('.card-action').click();
+      harness.detectChanges();
+      toolButton('Пізніше').click();
+      await settle();
+      expect(toolButton('Пізніше').disabled).toBe(true);
+      expect(document.activeElement).toBe(toolButton('Раніше'));
+      expect(el('dialog.item-tools [role="status"]').textContent).toBe(
+        'Картку переміщено на позицію 2 з 2',
+      );
+    });
+
+    it('focuses the previous card after deleting, or the add button for the first one', async () => {
+      board.type = 'schedule';
+      board.items = Array.from({ length: 5 }, () => ({ symbolId: null, done: false }));
+      await edit();
+      const cards = () => Array.from(el('.card-list').querySelectorAll('button'));
+      cards()[2].click();
+      harness.detectChanges();
+      toolButton('Видалити картку').click();
+      await settle();
+      expect(cards()).toHaveLength(4);
+      expect(document.activeElement).toBe(cards()[1]);
+      expect(el('.cards-bar + [role="status"]').textContent).toBe('Картку видалено');
+      cards()[0].click();
+      harness.detectChanges();
+      toolButton('Видалити картку').click();
+      await settle();
+      expect(document.activeElement).toBe(button('Додати картку'));
+    });
+
+    it('offers to choose a reward when a token board has none', async () => {
+      board.type = 'token';
+      board.items = Array.from({ length: 3 }, () => ({ symbolId: null, done: false }));
+      delete board.reward;
+      const page = await edit();
+      el('.card-action').click();
+      harness.detectChanges();
+      expect(el('.card-action').getAttribute('aria-label')).toContain('Обрати винагороду');
+      toolButton('Обрати винагороду').click();
+      harness.detectChanges();
+      expect(el<HTMLDialogElement>('dialog.picker').open).toBe(true);
+      const picker: SymbolPicker = harness.routeDebugElement!.query(
+        By.directive(SymbolPicker),
+      ).componentInstance;
+      picker.picked.emit(water);
+      picker.close();
+      await settle();
+      expect(page.session.board()!.reward).toMatchObject({ symbolId: water.id, done: false });
+    });
   });
 });

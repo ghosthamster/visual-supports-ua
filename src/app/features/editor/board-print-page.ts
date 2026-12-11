@@ -9,7 +9,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { SettingsService } from '../../core/services/settings.service';
 import { BoardPrintPages } from '../boards';
@@ -18,7 +18,7 @@ import { BoardSession } from './board-session';
 
 @Component({
   selector: 'app-board-print-page',
-  imports: [BoardLoadState, BoardPrintPages, RouterLink],
+  imports: [BoardLoadState, BoardPrintPages],
   providers: [BoardSession],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
@@ -26,12 +26,9 @@ import { BoardSession } from './board-session';
   template: `
     @if (session.preview(); as board) {
       <div class="print-tools no-print">
-        <a
-          class="vs-btn vs-btn--secondary"
-          [routerLink]="session.fromLibrary ? ['/'] : ['/board', board.id, 'edit']"
-          replaceUrl
-          >← Назад</a
-        >
+        <button class="vs-btn vs-btn--secondary" type="button" (click)="session.goBack()">
+          ← Назад
+        </button>
         <label
           ><input
             type="checkbox"

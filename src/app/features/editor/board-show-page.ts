@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core';
-import { Router } from '@angular/router';
 import { BoardView, ShowBoard } from '../boards';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
@@ -11,18 +10,21 @@ import { BoardSession } from './board-session';
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   styleUrl: './board-show-page.scss',
+  host: { '(window:beforeunload)': 'session.guardUnload($event)' },
   template: `
-    @if (session.status() === 'failed') {
-      <p role="alert">Не вдалося зберегти зміни.</p>
-      <button class="vs-btn" type="button" (click)="session.flush()">Повторити</button>
-      <button class="vs-btn vs-btn--secondary" type="button" (click)="exit()">Вийти</button>
-    } @else if (session.preview(); as board) {
+    @if (session.preview(); as board) {
       <app-show-board
         [title]="board.title"
         [highContrast]="board.style.highContrast"
         [boardColor]="board.style.boardColor"
-        (exit)="exit()"
+        (exit)="session.goBack()"
       >
+        @if (session.status() === 'failed') {
+          <div class="save-error" role="alert">
+            Не вдалося зберегти зміни.
+            <button class="vs-btn" type="button" (click)="session.flush()">Повторити</button>
+          </div>
+        }
         <div class="presentation">
           <app-board-view
             [board]="board"
@@ -31,7 +33,9 @@ import { BoardSession } from './board-session';
             mode="show"
             (toggleDone)="session.toggle($event)"
           />
-          <button class="vs-btn vs-btn--secondary" type="button" (click)="reset()">Скинути</button>
+          <button class="vs-btn vs-btn--secondary" type="button" (click)="session.resetDone()">
+            Скинути
+          </button>
         </div>
       </app-show-board>
     } @else {
@@ -41,18 +45,4 @@ import { BoardSession } from './board-session';
 })
 export class BoardShowPage {
   readonly session = inject(BoardSession);
-  private readonly router = inject(Router);
-
-  protected reset(): void {
-    const board = this.session.board()!;
-    const items = board.items.map((item) => ({ ...item, done: false }));
-    this.session.change({ ...board, items });
-  }
-
-  protected exit(): void {
-    const id = this.session.board()!.id;
-    void this.router.navigate(this.session.fromLibrary ? ['/'] : ['/board', id, 'edit'], {
-      replaceUrl: true,
-    });
-  }
 }

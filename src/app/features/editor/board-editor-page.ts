@@ -1,14 +1,18 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
+  ElementRef,
+  Injector,
   inject,
   linkedSignal,
   signal,
   viewChild,
+  viewChildren,
   ViewEncapsulation,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -55,6 +59,8 @@ const limits = {
   host: {
     '(document:keydown)': 'onKey($event)',
     '(window:pagehide)': 'session.flush()',
+    '(document:visibilitychange)': 'onVisibilityChange()',
+    '(window:beforeunload)': 'session.guardUnload($event)',
   },
 })
 export class BoardEditorPage {
@@ -65,9 +71,14 @@ export class BoardEditorPage {
   private readonly library = inject(SymbolLibraryService);
   private readonly picker = viewChild.required(SymbolPicker);
   private readonly boardType = computed(() => this.session.board()?.type);
-  private readonly boardId = computed(() => this.session.board()?.id);
+  private readonly injector = inject(Injector);
+  private readonly cards = viewChildren<ElementRef<HTMLButtonElement>>('card');
+  private readonly addCard = viewChild<ElementRef<HTMLButtonElement>>('addCard');
+  private lastTyping?: { field: string; at: number };
+  protected readonly moveStatus = signal('');
+  protected readonly deleteStatus = signal('');
   protected readonly history = linkedSignal<Board[]>(() => {
-    this.boardId();
+    this.session.revision();
     return [];
   });
   protected readonly compact = signal(false);
@@ -106,19 +117,46 @@ export class BoardEditorPage {
     this.tokenOptions.set(records.map((record) => ({ id: record.id, label: record.labelUk })));
   }
 
-  protected change(next: Board, picked?: SymbolRecord): void {
+  protected onVisibilityChange(): void {
+    if (document.visibilityState === 'hidden') void this.session.flush();
+    else if (document.visibilityState === 'visible') void this.session.checkForChanges();
+  }
+
+  protected settingsChange(next: Board): void {
     const board = this.session.board()!;
-    this.history.update((entries) => [...entries.slice(-19), board]);
+    const heading = next.items.findIndex((entry, i) => entry.heading !== board.items[i]?.heading);
+    const field =
+      next.header !== board.header
+        ? 'header'
+        : next.items.length === board.items.length && heading >= 0
+          ? `heading:${heading}`
+          : undefined;
+    this.change(next, field);
+  }
+
+  private change(next: Board, field?: string, picked?: SymbolRecord): void {
+    const board = this.session.board()!;
+    const now = Date.now();
+    if (
+      !field ||
+      !this.history().length ||
+      this.lastTyping?.field !== field ||
+      now - this.lastTyping.at >= 1000
+    ) {
+      this.history.update((entries) => [...entries.slice(-19), board]);
+    }
+    this.lastTyping = field ? { field, at: now } : undefined;
     this.session.change(next, 500, picked);
   }
 
   protected rename(value: string): void {
-    if (value.trim()) this.change({ ...this.session.board()!, title: value });
+    if (value.trim()) this.change({ ...this.session.board()!, title: value }, 'title');
   }
 
   protected undo(): void {
     const previous = this.history().at(-1);
     if (!previous) return;
+    this.lastTyping = undefined;
     this.history.update((entries) => entries.slice(0, -1));
     this.session.change(previous, 500);
   }
@@ -129,7 +167,10 @@ export class BoardEditorPage {
       event.key.toLowerCase() !== 'z' ||
       event.shiftKey ||
       event.defaultPrevented ||
-      (event.target instanceof Element && event.target.closest('app-symbol-picker'))
+      (event.target instanceof Element &&
+        event.target.closest(
+          'input, textarea, select, [contenteditable]:not([contenteditable="false"]), app-symbol-picker',
+        ))
     )
       return;
     if (this.history().length) {
@@ -152,10 +193,12 @@ export class BoardEditorPage {
     const board = this.session.board()!;
     const index = this.target();
     const updated = { ...createEmptyBoardItem(), ...this.item(), ...patch };
-    if (index === 'reward') this.change({ ...board, reward: updated }, picked);
+    const field = 'label' in patch && !('symbolId' in patch) ? `label:${index}` : undefined;
+    if (index === 'reward') this.change({ ...board, reward: updated }, field, picked);
     else
       this.change(
         { ...board, items: board.items.map((item, i) => (i === index ? updated : item)) },
+        field,
         picked,
       );
   }
@@ -166,7 +209,14 @@ export class BoardEditorPage {
       : resolveItemLabel(item, this.session.labels()) || item.heading || 'Порожня картка';
   }
 
-  protected move(direction: number): void {
+  protected openTools(index: Target, dialog: HTMLDialogElement): void {
+    this.target.set(index);
+    this.moveStatus.set('');
+    this.deleteStatus.set('');
+    dialog.showModal();
+  }
+
+  protected move(direction: number, opposite: HTMLButtonElement): void {
     const index = this.target();
     const board = this.session.board()!;
     if (index === 'reward' || !board.items[index + direction]) return;
@@ -175,6 +225,10 @@ export class BoardEditorPage {
     [items[index], items[next]] = [items[next], items[index]];
     this.change({ ...board, items });
     this.target.set(next);
+    this.moveStatus.set(`Картку переміщено на позицію ${next + 1} з ${items.length}`);
+    if (!items[next + direction]) {
+      afterNextRender(() => opposite.focus(), { injector: this.injector });
+    }
   }
 
   protected remove(): void {
@@ -182,6 +236,13 @@ export class BoardEditorPage {
     const board = this.session.board()!;
     if (index === 'reward' || board.items.length <= limits[board.type][0]) return;
     this.change({ ...board, items: board.items.filter((_, i) => i !== index) });
+    this.deleteStatus.set('Картку видалено');
+    afterNextRender(
+      () => {
+        (this.cards()[index - 1] ?? this.addCard())?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected add(): void {
