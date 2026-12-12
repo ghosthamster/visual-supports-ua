@@ -57,7 +57,7 @@ npm test -- --watch=false && npm run e2e # unit + browser tests
   обтяжена ковдра, борщ as a separate card, "all clear"/відбій).
 - Not yet built: A5/A3 paper sizes,
   sharing boards between devices (by design everything stays local in the browser).
-- `npm audit` reported 7 moderate dev-dependency advisories (not reviewed overnight).
+- `npm audit`: 0 vulnerabilities in production dependencies; the moderate advisories are dev-only (minimatch via build tooling, fix needs a breaking `--force` upgrade).
 - Some board SCSS files are not Prettier-formatted (lint passes; formatting isn't enforced in CI).
 
 ### Needs you
