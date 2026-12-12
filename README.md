@@ -17,17 +17,27 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA), Government of Aragon.
 
 ## Vocabulary and card sets
 
-- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **1,320 words and phrases**,
-  each with a pinned ARASAAC pictogram, in 17 categories (routine, hygiene, body, food, clothes,
+- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **2,343 words and phrases**,
+  each with a pinned ARASAAC pictogram, in 23 categories (routine, hygiene, body, food, clothes,
   home, school, play, animals, nature, transport, emotions, requests, people, places, actions,
-  rewards). A teacher can review all of it, picture by picture, on the `/vocabulary` page.
+  rewards, descriptors, time, sport, music, holidays, toys). A teacher can review all of it,
+  picture by picture, on the `/vocabulary` page.
 - It is a lazy chunk: the home page does not download it. Search over it is a linear scan
-  (under 1 ms per query at this size), so no index is needed.
-- `src/app/features/card-sets/card-sets.data.ts` defines **28 ready-made card sets** (`/sets`)
+  (about 1 ms per query at this size), so no index is needed.
+- `src/app/features/card-sets/card-sets.data.ts` defines **38 ready-made card sets** (`/sets`)
   built from dictionary labels, including animals, birds and insects, sea life, nature, body parts,
-  professions, instruments, and fruit and vegetables.
+  professions, instruments, fruit and vegetables, opposites, time and calendar, sport, toys, and
+  household chores.
 - `vocabulary-uk.spec.ts` enforces unique ids and forms, lower-case Ukrainian letters only, and an
   English term on every entry. Run it after editing the dictionary.
+- The 1,023 round 3 words (1,320 hand-curated ones plus these make the 2,343 total) live in `src/app/data/vocabulary-uk-round3.ts`, a generated file
+  (the hand-curated entries stay in `vocabulary-uk.ts`; one array literal of 2,000+ entries is too
+  big for the TypeScript compiler). To add or replace a reviewed batch:
+  `node scripts/add-vocabulary.mjs words.json`. It checks that every word, alias and pictogram id is
+  unique, categories are valid and text is lower-case Ukrainian, lists all conflicts and writes
+  nothing if there are any (`--dry-run` only checks), and otherwise rewrites the whole file, so
+  re-running with a corrected JSON replaces the previous batch and running the same JSON twice
+  changes nothing.
 
 ## Deployment
 

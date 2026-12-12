@@ -18,6 +18,12 @@ const ALL_CATEGORIES: VocabularyCategory[] = [
   'clothes',
   'home',
   'transport',
+  'descriptors',
+  'time',
+  'sport',
+  'music',
+  'holidays',
+  'toys',
 ];
 
 /**
@@ -38,9 +44,9 @@ const allForms = (entry: VocabularyEntry): string[] => [
 ];
 
 describe('VOCABULARY_UK', () => {
-  it('has between 1200 and 1600 entries', () => {
+  it('has between 1200 and 2700 entries', () => {
     expect(VOCABULARY_UK.length).toBeGreaterThanOrEqual(1200);
-    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(1600);
+    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(2700);
   });
 
   it('pins a pictogram for every entry', () => {

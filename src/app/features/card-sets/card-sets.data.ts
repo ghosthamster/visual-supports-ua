@@ -111,11 +111,13 @@ export interface CardSetItem {
  * - `actions`  -> Green  (`#2b8a4e`): verbs and actions, wherever they live in the vocabulary
  *                                     (e.g. «пити», «мити руки», «гратися»)
  * - `nouns`    -> Orange (`#d96b1f`): objects, places, food, events and routines
- * - `emotions` -> Blue   (`#2563eb`): feelings and physical/sensory states
+ * - `emotions` -> Blue   (`#2563eb`): feelings, physical/sensory states and descriptors
+ *                                     (colours, shapes, sizes, opposites, positions)
  * - `requests` -> Pink   (`#d63d82`): requests, answers and social phrases (так, ні, допоможи, стоп, ще…)
  *
- * The topic `VocabularyCategory` gives the default group; `FITZGERALD_GROUP_OVERRIDES` fixes the entries
- * whose word type differs from their topic.
+ * The topic `VocabularyCategory` gives the default group. A label that starts with an infinitive is
+ * always a verb (green); `FITZGERALD_GROUP_OVERRIDES` fixes the remaining entries whose word type
+ * differs from their topic.
  */
 export type { FitzgeraldGroup } from '../../core/talk-board';
 
@@ -162,14 +164,19 @@ export const FITZGERALD_KEY: readonly FitzgeraldColorSpec[] = [
       'clothes',
       'home',
       'transport',
+      'time',
+      'sport',
+      'music',
+      'holidays',
+      'toys',
     ],
   },
   {
     group: 'emotions',
-    labelUk: 'Емоції та стани',
-    shortLabelUk: 'Емоції',
+    labelUk: 'Емоції, стани й ознаки',
+    shortLabelUk: 'Емоції й ознаки',
     color: '#2563eb',
-    categories: ['emotions'],
+    categories: ['emotions', 'descriptors'],
   },
   {
     group: 'requests',
@@ -204,6 +211,12 @@ const FITZGERALD_BY_CATEGORY: Record<VocabularyCategory, FitzgeraldColorSpec> = 
   clothes: FITZGERALD_BY_GROUP.nouns,
   home: FITZGERALD_BY_GROUP.nouns,
   transport: FITZGERALD_BY_GROUP.nouns,
+  time: FITZGERALD_BY_GROUP.nouns,
+  sport: FITZGERALD_BY_GROUP.nouns,
+  music: FITZGERALD_BY_GROUP.nouns,
+  holidays: FITZGERALD_BY_GROUP.nouns,
+  toys: FITZGERALD_BY_GROUP.nouns,
+  descriptors: FITZGERALD_BY_GROUP.emotions,
   emotions: FITZGERALD_BY_GROUP.emotions,
   requests: FITZGERALD_BY_GROUP.requests,
 };
@@ -213,6 +226,12 @@ const FITZGERALD_BY_CATEGORY: Record<VocabularyCategory, FitzgeraldColorSpec> = 
  * category (e.g. verbs stored under food, school, hygiene, routine, play, emotions, or requests).
  */
 export const FITZGERALD_GROUP_OVERRIDES: Readonly<Record<string, FitzgeraldGroup>> = {
+  // People and professions filed under a topic (sport, music, school): the people colour.
+  воротар: 'people',
+  чемпіон: 'people',
+  вокаліст: 'people',
+  гітарист: 'people',
+  випускник: 'people',
   // Routine verbs
   'йти до школи': 'actions',
   роздягнутися: 'actions',
@@ -305,12 +324,62 @@ export const FITZGERALD_GROUP_OVERRIDES: Readonly<Record<string, FitzgeraldGroup
   прокинутися: 'actions',
   'лягти спати': 'actions',
   'задути свічки': 'actions',
+  // Sport, holiday and household actions
+  'кататися на лижах': 'actions',
+  'кататися на ковзанах': 'actions',
+  'кататися на самокаті': 'actions',
+  'прикрашати ялинку': 'actions',
+  'шукати крашанки': 'actions',
+  'відкривати подарунок': 'actions',
+  прати: 'actions',
+  прасувати: 'actions',
+  'мити тарілки': 'actions',
+  пилососити: 'actions',
+  'мити підлогу': 'actions',
+  'витирати пил': 'actions',
+  'відчиняти вікно': 'actions',
+  'відчиняти двері': 'actions',
+  шити: 'actions',
+  "в'язати": 'actions',
+  'вішати білизну': 'actions',
+  'міняти батарейку': 'actions',
+  'заряджати батарею': 'actions',
+  'вставляти вилку': 'actions',
+  'виймати вилку': 'actions',
+  'мити вікно': 'actions',
+  'мити машину': 'actions',
+  'забивати цвях': 'actions',
+  пиляти: 'actions',
+  свердлити: 'actions',
+  провітрювати: 'actions',
   // Routine social phrases
   готово: 'requests',
   // Rewards social phrases
   молодець: 'requests',
   'мені подобається': 'requests',
 };
+
+/** Ukrainian infinitive endings: -ти, -тися/-тись (reflexive), -чи, -чися/-чись («пекти», «берегтися»). */
+const INFINITIVE = /^[а-щьюяєіїґ'’-]+(?:ти|тися|тись|чи|чися|чись)$/u;
+
+/** Plural nouns and adverbs that only look like infinitives and keep their topic colour. */
+const NOT_INFINITIVES: ReadonlySet<string> = new Set([
+  'фрукти',
+  'шорти',
+  'ноти',
+  'кастаньєти',
+  'навпроти',
+  'мати',
+]);
+
+/**
+ * True when the label starts with an infinitive («відчиняти двері», «дути свічки», «радити»): such
+ * a card is a verb card, whichever topic it was filed under.
+ */
+export function startsWithInfinitive(label: string): boolean {
+  const firstWord = label.trim().toLowerCase().split(/\s+/u)[0] ?? '';
+  return INFINITIVE.test(firstWord) && !NOT_INFINITIVES.has(firstWord);
+}
 
 export function getFitzgeraldSpecForGroup(group: FitzgeraldGroup): FitzgeraldColorSpec {
   return FITZGERALD_BY_GROUP[group];
@@ -324,6 +393,10 @@ export function getFitzgeraldSpec(
     const override = FITZGERALD_GROUP_OVERRIDES[label];
     if (override) {
       return FITZGERALD_BY_GROUP[override];
+    }
+    // Every other verb is recognised by its infinitive, so a newly added word cannot be missed.
+    if (category !== 'actions' && startsWithInfinitive(label)) {
+      return FITZGERALD_BY_GROUP.actions;
     }
   }
   return FITZGERALD_BY_CATEGORY[category];
@@ -805,7 +878,8 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
   {
     id: 'holidays',
     titleUk: 'Свята',
-    descriptionUk: 'Українські та шкільні свята, традиції, привітання й святкові атрибути.',
+    descriptionUk:
+      'Головні свята й святкові речі: день народження, Різдво, новорічна ялинка, писанка, подарунок, торт зі свічками й феєрверк.',
     labels: [
       'свято',
       'день народження',
@@ -1064,6 +1138,15 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
       'мікрофон',
       'ноти',
       'музика',
+      'кларнет',
+      'укулеле',
+      'тромбон',
+      'валторна',
+      'банджо',
+      'мандоліна',
+      'блокфлейта',
+      'кастаньєти',
+      'бонго',
     ],
   },
   {
@@ -1095,6 +1178,306 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
       'броколі',
       'горох',
       'гарбуз',
+    ],
+  },
+  {
+    id: 'descriptors',
+    titleUk: 'Ознаки і протилежності',
+    descriptionUk:
+      'Пари протилежностей — великий і маленький, холодний і теплий, чистий і брудний — для порівняння й опису.',
+    labels: [
+      'великий',
+      'маленький',
+      'високий',
+      'низький',
+      'довгий',
+      'короткий',
+      'широкий',
+      'вузький',
+      'гладкий',
+      'шорсткий',
+      'новий',
+      'старий',
+      'холодний',
+      'теплий',
+      'сильний',
+      'слабкий',
+      'чистий',
+      'брудний',
+      'мокрий',
+      'сухий',
+      'твердий',
+      "м'який",
+      'відкритий',
+      'закритий',
+    ],
+  },
+  {
+    id: 'time-calendar',
+    titleUk: 'Час і календар',
+    descriptionUk:
+      'Дні тижня, частини доби, вчора, сьогодні й завтра, годинник і календар для розкладу.',
+    labels: [
+      'ранок',
+      'день',
+      'вечір',
+      'ніч',
+      'вчора',
+      'сьогодні',
+      'завтра',
+      'понеділок',
+      'вівторок',
+      'середа',
+      'четвер',
+      "п'ятниця",
+      'субота',
+      'неділя',
+      'тиждень',
+      'вихідні',
+      'година',
+      'хвилина',
+      'опівдні',
+      'рік',
+      'рано',
+      'пізно',
+      'годинник',
+      'календар',
+    ],
+  },
+  {
+    id: 'sport',
+    titleUk: 'Спорт',
+    descriptionUk:
+      'Види спорту, спортивні дії та інвентар для фізкультури, ігор надворі й змагань.',
+    labels: [
+      'футбол',
+      'баскетбол',
+      'волейбол',
+      'теніс',
+      'хокей',
+      'плавати',
+      'гімнастика',
+      'бадмінтон',
+      'гандбол',
+      'кататися на лижах',
+      'кататися на ковзанах',
+      'кататися на самокаті',
+      'бігти',
+      'стрибати',
+      'йога',
+      'танці',
+      'команда',
+      'змагання',
+      'чемпіон',
+      "м'яч",
+      'футбольні ворота',
+      'спортивний костюм',
+      'секундомір',
+      'естафета',
+    ],
+  },
+  {
+    id: 'toys',
+    titleUk: 'Іграшки',
+    descriptionUk: 'Улюблені іграшки та настільні ігри для вільної гри, вибору й заохочення.',
+    labels: [
+      'лялька',
+      "м'яка іграшка",
+      'машинка',
+      'конструктор',
+      'кубики',
+      'пазл',
+      "м'яч",
+      'робот',
+      'доміно',
+      'шахи',
+      'шашки',
+      'лото',
+      'пірамідка',
+      'брязкальце',
+      'дзиґа',
+      'повітряна кулька',
+      'повітряний змій',
+      'мильні бульбашки',
+      'паровозик',
+      'калейдоскоп',
+      'лабіринт',
+      'карусель',
+      'кубик рубіка',
+      'гральний кубик',
+    ],
+  },
+  {
+    id: 'holidays-dates',
+    titleUk: 'Свята: дати і традиції',
+    descriptionUk:
+      'Свята, дати й святкові дії: день батька, день святого Валентина, Івана Купала, весілля, карнавал, ярмарок і прикрашання ялинки.',
+    labels: [
+      'дути свічки',
+      'весілля',
+      'ярмарок',
+      'день батька',
+      'день святого валентина',
+      'ялинкова кулька',
+      'феєрверк',
+      'карамельна тростина',
+      'прикрашати ялинку',
+      'шукати крашанки',
+      'івана купала',
+      'гарбуз-ліхтар',
+      'карнавал',
+      'конфеті',
+      'хлопавка',
+      'корона',
+      'відкривати подарунок',
+      'пікнік',
+      'святкування',
+    ],
+  },
+  {
+    id: 'professions-2',
+    titleUk: 'Професії 2',
+    descriptionUk: 'Ще професії та заняття: від хірурга й інженера до фокусника, пастуха й коваля.',
+    labels: [
+      'хірург',
+      'інженер',
+      'архітектор',
+      'дизайнер',
+      'перекладач',
+      'письменник',
+      'режисер',
+      'фокусник',
+      'акробат',
+      'пастух',
+      'лісник',
+      'зварювальник',
+      'шахтар',
+      'капітан',
+      'двірник',
+      'таксист',
+      'юрист',
+      'археолог',
+      'астроном',
+      'гончар',
+      'ведучий',
+      'коваль',
+      "кур'єр",
+    ],
+  },
+  {
+    id: 'city',
+    titleUk: 'У місті',
+    descriptionUk: 'Магазини, установи й споруди міста для прогулянок, екскурсій і рольових ігор.',
+    labels: [
+      'банк',
+      'готель',
+      'книгарня',
+      'торговий центр',
+      'кіоск',
+      'бульвар',
+      'хмарочос',
+      'зоомагазин',
+      'квітковий магазин',
+      'кондитерська',
+      "пам'ятник",
+      'вежа',
+      'палац',
+      'університет',
+      'платформа',
+      'автовокзал',
+      'суд',
+      'лікарня',
+      'аптека',
+      'пошта',
+      'кафе',
+      'вокзал',
+      'магазин',
+      'ринок',
+    ],
+  },
+  {
+    id: 'emotions-2',
+    titleUk: 'Почуття 2',
+    descriptionUk:
+      'Тонші відтінки почуттів і рис характеру: від образи та розчарування до спокою й зацікавленості.',
+    labels: [
+      'ображений',
+      'розчарований',
+      'пригнічений',
+      'винний',
+      'ревнивий',
+      'нервовий',
+      'розслаблений',
+      'усміхнений',
+      'зацікавлений',
+      'насуплений',
+      'приголомшений',
+      'мрійливий',
+      'виснажений',
+      'захоплений',
+      'ввічливий',
+      'мудрий',
+      'смуток',
+      'настрій',
+    ],
+  },
+  {
+    id: 'food-2',
+    titleUk: 'Кухня і їжа 2',
+    descriptionUk: 'Випічка, страви, напої та продукти для вибору їжі, меню й рольових ігор.',
+    labels: [
+      'желе',
+      'зефір',
+      'спагетті',
+      'пластівці',
+      'пончик',
+      'пряник',
+      'батон',
+      'тост',
+      'морс',
+      'сіль',
+      'лаваш',
+      'соус',
+      'баранина',
+      'борошно',
+      'плов',
+      'гранола',
+      'кетчуп',
+      'плавлений сир',
+      'нут',
+      'паштет',
+    ],
+  },
+  {
+    id: 'chores',
+    titleUk: 'Домашні справи',
+    descriptionUk:
+      'Домашні справи та інструменти: прання, прасування, прибирання, шиття, дрібний ремонт, а також відро, пилосос і праска.',
+    labels: [
+      'прати',
+      'прасувати',
+      'мити тарілки',
+      'пилососити',
+      'мити підлогу',
+      'витирати пил',
+      'відчиняти вікно',
+      'відчиняти двері',
+      'шити',
+      "в'язати",
+      'вішати білизну',
+      'міняти батарейку',
+      'заряджати батарею',
+      'вставляти вилку',
+      'виймати вилку',
+      'мити вікно',
+      'мити машину',
+      'забивати цвях',
+      'пиляти',
+      'свердлити',
+      'провітрювати',
+      'відро',
+      'пилосос',
+      'праска',
     ],
   },
 ];
@@ -1175,12 +1558,14 @@ export function searchVocabularyForCards(
     const ukNorm = normalizeUkSearch(entry.uk);
     const aliasesNorm = (entry.aliases ?? []).map(normalizeUkSearch);
 
+    // Same order as the symbol search: an exact label, then an exact alias (typing «грати» finds
+    // «гратися» before any word that merely starts with «грати»), then prefixes, then substrings.
     let rank = Number.POSITIVE_INFINITY;
     if (ukNorm === normalized) {
       rank = 0;
-    } else if (ukNorm.startsWith(normalized)) {
-      rank = 1;
     } else if (aliasesNorm.some((alias) => alias === normalized)) {
+      rank = 1;
+    } else if (ukNorm.startsWith(normalized)) {
       rank = 2;
     } else if (aliasesNorm.some((alias) => alias.startsWith(normalized))) {
       rank = 3;

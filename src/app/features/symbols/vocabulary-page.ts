@@ -22,6 +22,12 @@ export const CATEGORY_LABELS: Record<VocabularyCategory, string> = {
   places: 'Місця',
   actions: 'Дії',
   rewards: 'Нагороди',
+  descriptors: 'Ознаки',
+  time: 'Час',
+  sport: 'Спорт',
+  music: 'Музика',
+  holidays: 'Свята',
+  toys: 'Іграшки',
 };
 
 interface Group {
