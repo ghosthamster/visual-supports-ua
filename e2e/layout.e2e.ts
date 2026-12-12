@@ -14,6 +14,8 @@ const ROUTES = [
   '/import',
 ];
 
+const NAV_SWEEP_WIDTHS = [320, 360, 390, 640, 781, 900, 1024, 1180, 1280, 1400] as const;
+
 // 320 is the narrowest phone width WCAG 1.4.10 (reflow) cares about.
 for (const width of [320, 330, 360]) {
   test.describe(`${width}px wide`, () => {
@@ -38,16 +40,147 @@ for (const width of [320, 330, 360]) {
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
       }
-      // Every nav label is fully visible (not clipped by its tab).
-      const links = page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link');
-      for (const link of await links.all()) {
-        const clipped = await link.evaluate((el) =>
+      // Every primary nav tab (links + «Більше» button) is fully visible and not clipped.
+      const items = page.locator('.main-nav > a.nav-link, .main-nav > button.nav-more-trigger');
+      await expect(items).toHaveCount(4);
+      for (const item of await items.all()) {
+        const clipped = await item.evaluate((el) =>
           [...el.querySelectorAll('span')].some(
-            (span) => span.offsetParent !== null && span.scrollWidth > span.clientWidth,
+            (span) => span.offsetParent !== null && span.scrollWidth > span.clientWidth + 1,
           ),
         );
-        expect(clipped, await link.innerText()).toBe(false);
+        expect(clipped, await item.innerText()).toBe(false);
       }
     });
   });
 }
+
+for (const theme of ['day', 'contrast'] as const) {
+  test(`navigation sweep 320–1400px stays single-row with no overflow or clipping (${theme} theme)`, async ({
+    page,
+  }) => {
+    await page.addInitScript((t) => {
+      localStorage.setItem('vs-ua-theme', t);
+    }, theme);
+    await page.goto('/stories');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Соціальні історії' }),
+    ).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await page.evaluate(() => document.fonts.ready);
+
+    const headerHeights: number[] = [];
+
+    for (const width of NAV_SWEEP_WIDTHS) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => horizontalOverflow(page), { message: `${theme}@${width}` }).toBe(0);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `scrollWidth at ${width}px`,
+      ).toBe(width);
+
+      const headerBox = await page.locator('header.app-header').boundingBox();
+      expect(headerBox, `header box at ${width}px`).not.toBeNull();
+      // Single-row header: 56px touch target + vertical padding + border (<= 84px).
+      expect(headerBox!.height, `header height at ${width}px`).toBeLessThanOrEqual(84);
+      headerHeights.push(Math.round(headerBox!.height));
+
+      const brand = await page.locator('.brand').boundingBox();
+      const nav = await page.getByRole('navigation', { name: 'Основна навігація' }).boundingBox();
+      const themeBtn = await page.getByRole('button', { name: /^Тема/ }).boundingBox();
+      for (const box of [brand, nav, themeBtn]) {
+        expect(box, `header element at ${width}px`).not.toBeNull();
+        expect(box!.x, `x>=0 at ${width}px`).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width, `right<=width at ${width}px`).toBeLessThanOrEqual(width + 0.5);
+      }
+
+      // Check that no visible nav item or brand text wraps onto multiple lines or clips horizontally.
+      const navReport = await page.evaluate(() => {
+        const items = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            '.main-nav > a.nav-link, .main-nav > button.nav-more-trigger',
+          ),
+        );
+        const clippedItems = items
+          .filter((el) => {
+            const label = el.querySelector<HTMLElement>('.nav-label');
+            if (!label) return false;
+            return label.scrollWidth > label.clientWidth + 1 || el.scrollWidth > el.clientWidth + 1;
+          })
+          .map((el) => el.textContent?.trim());
+        const wrappedItems = items
+          .filter((el) => {
+            const label = el.querySelector<HTMLElement>('.nav-label');
+            if (!label) return false;
+            return label.getClientRects().length > 1;
+          })
+          .map((el) => el.textContent?.trim());
+        const brandText = document.querySelector<HTMLElement>('.brand-text');
+        const brandStyle = brandText ? getComputedStyle(brandText) : null;
+        const brandVisible =
+          !!brandText &&
+          !!brandStyle &&
+          brandStyle.position !== 'absolute' &&
+          brandText.getBoundingClientRect().width > 2;
+        const brandClipped =
+          brandVisible && brandText.scrollWidth > brandText.clientWidth + 1;
+        return { clippedItems, wrappedItems, brandClipped };
+      });
+
+      expect(navReport.clippedItems, `clipped nav items at ${width}px`).toEqual([]);
+      expect(navReport.wrappedItems, `wrapped nav items at ${width}px`).toEqual([]);
+      expect(navReport.brandClipped, `brand clipped at ${width}px`).toBe(false);
+    }
+
+    // Header height stays stable (within 2px) across the entire 320–1400px range.
+    expect(Math.max(...headerHeights) - Math.min(...headerHeights)).toBeLessThanOrEqual(2);
+  });
+}
+
+test('«Більше» menu opens, stays in viewport on desktop and phone, manages focus, and marks active routes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto('/');
+
+  const moreBtn = page.getByRole('button', { name: 'Більше' });
+  await expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
+  await moreBtn.click();
+  await expect(moreBtn).toHaveAttribute('aria-expanded', 'true');
+
+  const popover = page.locator('#more-nav-popover');
+  await expect(popover).toBeVisible();
+  for (const label of ['Набори', 'Символи', 'Таймер', 'Теми', 'Налаштування']) {
+    await expect(popover.getByRole('link', { name: label })).toBeVisible();
+  }
+
+  // Escape closes and returns focus to the «Більше» button.
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
+  await expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
+  await expect(moreBtn).toBeFocused();
+
+  // Clicking a link inside «Більше» navigates, closes the menu, and marks «Більше» active.
+  await moreBtn.click();
+  await popover.getByRole('link', { name: 'Набори' }).click();
+  await page.waitForURL('**/sets');
+  await expect(popover).toBeHidden();
+  await expect(moreBtn).toHaveClass(/\bactive\b/);
+
+  // On phone (<640px), «Більше» opens a sheet above the bottom bar without horizontal overflow.
+  await page.setViewportSize({ width: 360, height: 700 });
+  await moreBtn.click();
+  await expect(popover).toBeVisible();
+  const sheetBox = await popover.boundingBox();
+  const navBox = await page.getByRole('navigation', { name: 'Основна навігація' }).boundingBox();
+  expect(sheetBox).not.toBeNull();
+  expect(navBox).not.toBeNull();
+  expect(sheetBox!.x).toBeGreaterThanOrEqual(0);
+  expect(sheetBox!.x + sheetBox!.width).toBeLessThanOrEqual(360);
+  expect(sheetBox!.y + sheetBox!.height).toBeLessThanOrEqual(navBox!.y);
+  expect(await horizontalOverflow(page)).toBe(0);
+
+  // Clicking outside closes the sheet.
+  await page.locator('h1').click();
+  await expect(popover).toBeHidden();
+});

@@ -170,7 +170,7 @@ test('navigation and worksheet preview fit phone and tablet widths in high contr
       .poll(
         () =>
           page
-            .locator('.main-nav a:visible, .theme-trigger, .print-sheet')
+            .locator('.main-nav > a:visible, .nav-more-trigger:visible, .theme-trigger, .print-sheet')
             .evaluateAll((elements) =>
               elements.every((el) => el.getBoundingClientRect().right <= innerWidth + 1),
             ),

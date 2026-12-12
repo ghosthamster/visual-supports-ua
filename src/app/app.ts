@@ -1,7 +1,49 @@
 import { Component, computed, DOCUMENT, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AppUpdate } from './core/app-update';
 import { ThemePreference, ThemeService } from './core/theme.service';
+
+export type NavIcon =
+  | 'boards'
+  | 'stories'
+  | 'activities'
+  | 'talk'
+  | 'sets'
+  | 'symbols'
+  | 'timer'
+  | 'themes'
+  | 'settings';
+
+export interface NavItem {
+  readonly path: string;
+  readonly label: string;
+  readonly icon: NavIcon;
+  readonly exact?: boolean;
+  /** Additional route prefixes that mark this item (and «Більше») active. */
+  readonly matchPrefixes?: readonly string[];
+}
+
+export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
+  { path: '/', label: 'Дошки', icon: 'boards', exact: true },
+  { path: '/stories', label: 'Історії', icon: 'stories' },
+  { path: '/activities', label: 'Завдання', icon: 'activities' },
+  // Uncomment to add «Спілкування» as the 4th primary item (5th tab with «Більше»):
+  // { path: '/talk', label: 'Спілкування', icon: 'talk' },
+];
+
+export const MORE_NAV_ITEMS: readonly NavItem[] = [
+  { path: '/sets', label: 'Набори', icon: 'sets' },
+  { path: '/symbols', label: 'Символи', icon: 'symbols', matchPrefixes: ['/vocabulary'] },
+  { path: '/timer', label: 'Таймер', icon: 'timer' },
+  { path: '/themes', label: 'Теми', icon: 'themes' },
+  { path: '/settings', label: 'Налаштування', icon: 'settings' },
+];
+
+function urlMatchesPrefix(url: string, prefix: string): boolean {
+  const path = url.split(/[?#]/)[0] || '/';
+  return path === prefix || path.startsWith(`${prefix}/`);
+}
 
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive, AppUpdate],
@@ -10,19 +52,41 @@ import { ThemePreference, ThemeService } from './core/theme.service';
   templateUrl: './app.html',
   host: {
     '(document:pointerdown)': 'onDocumentPointerDown($event)',
+    '(document:keydown.escape)': 'onDocumentEscape($event)',
     '(window:resize)': 'onWindowResize()',
   },
 })
 export class App {
   private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router);
   protected readonly themeService = inject(ThemeService);
 
+  protected readonly primaryNavItems = PRIMARY_NAV_ITEMS;
+  protected readonly moreNavItems = MORE_NAV_ITEMS;
+
+  private readonly mainNav = viewChild<ElementRef<HTMLElement>>('mainNav');
+  private readonly moreTrigger = viewChild<ElementRef<HTMLButtonElement>>('moreTrigger');
+  private readonly morePopover = viewChild<ElementRef<HTMLDivElement>>('morePopover');
   private readonly themeTrigger = viewChild<ElementRef<HTMLButtonElement>>('themeTrigger');
   private readonly themePopover = viewChild<ElementRef<HTMLDivElement>>('themePopover');
+
+  private readonly currentUrl = signal(this.router.url);
+
+  protected readonly moreMenuOpen = signal(false);
+  protected readonly morePopoverTop = signal<number | null>(null);
+  protected readonly morePopoverRight = signal<number | null>(null);
+  protected readonly moreSheetBottom = signal<number | null>(null);
 
   protected readonly themeMenuOpen = signal(false);
   protected readonly popoverTop = signal<number | null>(null);
   protected readonly popoverRight = signal<number | null>(null);
+
+  protected readonly isMoreRouteActive = computed(() => {
+    const url = this.currentUrl();
+    return this.moreNavItems.some((item) =>
+      [item.path, ...(item.matchPrefixes ?? [])].some((prefix) => urlMatchesPrefix(url, prefix)),
+    );
+  });
 
   protected readonly currentOptionLabel = computed(() => {
     const active = this.themeService.theme();
@@ -33,6 +97,128 @@ export class App {
     () => `Тема оформлення: ${this.currentOptionLabel()}. Відкрити меню вибору теми`,
   );
 
+  constructor() {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof NavigationStart) {
+        if (this.moreMenuOpen()) this.closeMoreMenu(false);
+        if (this.themeMenuOpen()) this.closeThemeMenu(false);
+      } else if (event instanceof NavigationEnd) {
+        this.currentUrl.set(event.urlAfterRedirects);
+      }
+    });
+  }
+
+  protected isMoreItemActive(item: NavItem): boolean {
+    const url = this.currentUrl();
+    return [item.path, ...(item.matchPrefixes ?? [])].some((prefix) =>
+      urlMatchesPrefix(url, prefix),
+    );
+  }
+
+  protected toggleMoreMenu(): void {
+    if (this.moreMenuOpen()) {
+      this.closeMoreMenu(false);
+    } else {
+      this.openMoreMenu();
+    }
+  }
+
+  protected openMoreMenu(): void {
+    if (this.themeMenuOpen()) {
+      this.closeThemeMenu(false);
+    }
+    this.updateMorePopoverPosition();
+    this.moreMenuOpen.set(true);
+
+    const popover = this.morePopover()?.nativeElement;
+    if (popover) {
+      popover.classList.add('is-open');
+      if (typeof popover.showPopover === 'function') {
+        try {
+          if (!popover.matches(':popover-open')) {
+            popover.showPopover();
+          }
+        } catch {
+          // Ignore if already open or unsupported in test environment.
+        }
+      }
+      this.focusActiveMoreItem();
+    }
+  }
+
+  protected closeMoreMenu(returnFocus: boolean): void {
+    const popover = this.morePopover()?.nativeElement;
+    this.moreMenuOpen.set(false);
+
+    if (popover && typeof popover.hidePopover === 'function') {
+      try {
+        if (popover.matches(':popover-open')) {
+          popover.hidePopover();
+        }
+      } catch {
+        // Ignore if already closed.
+      }
+    }
+
+    if (returnFocus) {
+      this.moreTrigger()?.nativeElement.focus();
+    }
+  }
+
+  protected onMorePopoverToggle(event: Event): void {
+    const toggleEvent = event as Event & { newState?: 'open' | 'closed' };
+    if (toggleEvent.newState === 'open') {
+      this.moreMenuOpen.set(true);
+      this.updateMorePopoverPosition();
+    } else if (toggleEvent.newState === 'closed') {
+      const wasOpen = this.moreMenuOpen();
+      this.moreMenuOpen.set(false);
+      if (wasOpen && this.document.activeElement === this.document.body) {
+        this.moreTrigger()?.nativeElement.focus();
+      }
+    }
+  }
+
+  protected onMoreMenuKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeMoreMenu(true);
+      return;
+    }
+
+    const items = this.getMoreMenuItems();
+    if (!items.length) {
+      return;
+    }
+
+    const currentIndex = items.findIndex((item) => item === this.document.activeElement);
+
+    if (event.key === 'Tab') {
+      if (event.shiftKey && currentIndex <= 0) {
+        event.preventDefault();
+        this.closeMoreMenu(true);
+      } else if (!event.shiftKey && currentIndex === items.length - 1) {
+        this.closeMoreMenu(false);
+      }
+      return;
+    }
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      items[(currentIndex + 1 + items.length) % items.length]?.focus();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      items[(currentIndex - 1 + items.length) % items.length]?.focus();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  }
+
   protected toggleThemeMenu(): void {
     if (this.themeMenuOpen()) {
       this.closeThemeMenu(false);
@@ -42,6 +228,9 @@ export class App {
   }
 
   protected openThemeMenu(): void {
+    if (this.moreMenuOpen()) {
+      this.closeMoreMenu(false);
+    }
     this.updatePopoverPosition();
     this.themeMenuOpen.set(true);
 
@@ -134,28 +323,80 @@ export class App {
     }
   }
 
+  protected onDocumentEscape(event: Event): void {
+    if (this.moreMenuOpen()) {
+      event.preventDefault();
+      this.closeMoreMenu(true);
+    } else if (this.themeMenuOpen()) {
+      event.preventDefault();
+      this.closeThemeMenu(true);
+    }
+  }
+
   protected onDocumentPointerDown(event: Event): void {
-    if (!this.themeMenuOpen()) {
+    const target = event.target as Node | null;
+    if (!target) {
       return;
     }
-    const target = event.target as Node | null;
-    const popover = this.themePopover()?.nativeElement;
-    const trigger = this.themeTrigger()?.nativeElement;
-    if (
-      target &&
-      popover &&
-      trigger &&
-      !popover.contains(target) &&
-      !trigger.contains(target)
-    ) {
-      this.closeThemeMenu(false);
+
+    if (this.moreMenuOpen()) {
+      const popover = this.morePopover()?.nativeElement;
+      const trigger = this.moreTrigger()?.nativeElement;
+      if (popover && trigger && !popover.contains(target) && !trigger.contains(target)) {
+        this.closeMoreMenu(false);
+      }
+    }
+
+    if (this.themeMenuOpen()) {
+      const popover = this.themePopover()?.nativeElement;
+      const trigger = this.themeTrigger()?.nativeElement;
+      if (popover && trigger && !popover.contains(target) && !trigger.contains(target)) {
+        this.closeThemeMenu(false);
+      }
     }
   }
 
   protected onWindowResize(): void {
+    if (this.moreMenuOpen()) {
+      this.updateMorePopoverPosition();
+    }
     if (this.themeMenuOpen()) {
       this.updatePopoverPosition();
     }
+  }
+
+  private getMoreMenuItems(): HTMLAnchorElement[] {
+    const popover = this.morePopover()?.nativeElement;
+    if (!popover) {
+      return [];
+    }
+    return Array.from(popover.querySelectorAll<HTMLAnchorElement>('a.more-menu-link'));
+  }
+
+  private focusActiveMoreItem(): void {
+    const items = this.getMoreMenuItems();
+    const active = items.find((item) => item.classList.contains('active'));
+    (active ?? items[0])?.focus();
+  }
+
+  private updateMorePopoverPosition(): void {
+    const trigger = this.moreTrigger()?.nativeElement;
+    const nav = this.mainNav()?.nativeElement;
+    const win = this.document.defaultView;
+    if (!trigger || !win) {
+      return;
+    }
+    if (win.innerWidth < 640 && nav) {
+      const navRect = nav.getBoundingClientRect();
+      this.moreSheetBottom.set(Math.round(navRect.height + 8));
+      this.morePopoverTop.set(null);
+      this.morePopoverRight.set(null);
+      return;
+    }
+    const rect = trigger.getBoundingClientRect();
+    this.moreSheetBottom.set(null);
+    this.morePopoverTop.set(Math.round(rect.bottom + 8));
+    this.morePopoverRight.set(Math.max(8, Math.round(win.innerWidth - rect.right)));
   }
 
   private getMenuItems(): HTMLButtonElement[] {
