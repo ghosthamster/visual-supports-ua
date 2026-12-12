@@ -1,0 +1,27 @@
+import type { VocabularyCategory } from './vocabulary-uk';
+
+export const CATEGORY_LABELS: Record<VocabularyCategory, string> = {
+  routine: 'Розпорядок дня',
+  hygiene: 'Гігієна',
+  body: "Тіло і здоров'я",
+  food: 'Їжа та напої',
+  clothes: 'Одяг',
+  home: 'Дім',
+  school: 'Школа',
+  play: 'Гра',
+  animals: 'Тварини',
+  nature: 'Природа',
+  transport: 'Транспорт',
+  emotions: 'Емоції',
+  requests: 'Прохання',
+  people: 'Люди',
+  places: 'Місця',
+  actions: 'Дії',
+  rewards: 'Нагороди',
+  descriptors: 'Ознаки',
+  time: 'Час',
+  sport: 'Спорт',
+  music: 'Музика',
+  holidays: 'Свята',
+  toys: 'Іграшки',
+};

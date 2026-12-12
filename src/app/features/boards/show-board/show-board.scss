@@ -59,8 +59,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--show-control-size, 44px);
+  height: var(--show-control-size, 44px);
   padding: 0;
   border-radius: var(--radius-pill, 9999px);
   border: 1.5px solid var(--color-border-strong, #756d60);
@@ -202,7 +202,7 @@
 
   /* Narrow phones: reserve a row for the fixed corner toolbar so headings and cards never sit beneath it. */
   @media (max-width: 640px) {
-    padding-top: calc(clamp(0.5rem, 1.4vmin, 1.25rem) + 44px + 0.4rem);
+    padding-top: calc(clamp(0.5rem, 1.4vmin, 1.25rem) + var(--show-control-size, 44px) + 0.4rem);
   }
 }
 

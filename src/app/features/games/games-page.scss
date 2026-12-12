@@ -1,0 +1,154 @@
+:host {
+  display: block;
+  max-width: 64rem;
+  margin: auto;
+}
+
+header,
+section,
+label,
+.pool {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+}
+h2 {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+p {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.choices,
+.options {
+  display: grid;
+  gap: var(--space-4);
+  margin-block: var(--space-4);
+}
+.choices {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.options {
+  grid-template-columns: 1.15fr 1fr;
+  align-items: start;
+}
+.choice,
+section {
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.choice {
+  display: grid;
+  place-items: center;
+  grid-template-rows: auto 1fr;
+  gap: var(--space-2);
+  font-weight: var(--weight-bold);
+  border-color: var(--color-card-border);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  svg {
+    color: var(--color-primary);
+  }
+  &[aria-pressed='true'] {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    border-color: var(--color-primary);
+    svg {
+      color: inherit;
+    }
+  }
+}
+
+section {
+  gap: var(--space-2);
+}
+label {
+  font-weight: var(--weight-bold);
+}
+.vs-control {
+  min-width: 0;
+  width: 100%;
+}
+.check,
+.strip {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch-target-min);
+}
+.check {
+  cursor: pointer;
+  input {
+    flex: none;
+    width: var(--space-6);
+    height: var(--space-6);
+    accent-color: var(--color-primary);
+  }
+}
+.strip {
+  flex-wrap: wrap;
+}
+app-symbol-image {
+  width: var(--space-14);
+  height: var(--space-14);
+  border-radius: var(--radius-sm);
+  background: var(--color-pictogram-bg);
+  padding: var(--space-1);
+}
+.remove {
+  padding: var(--space-1);
+}
+.play,
+.message {
+  font-size: var(--text-lg);
+}
+.play,
+a {
+  min-height: 4rem;
+}
+.play:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.message {
+  padding-block: var(--space-4);
+}
+
+@media (min-width: 48rem) and (max-height: 50rem) {
+  .choice {
+    padding: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .check {
+    min-height: 3rem;
+  }
+}
+@media (max-width: 48rem) {
+  .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .choice,
+  section {
+    padding: var(--space-3);
+  }
+  .options {
+    grid-template-columns: 1fr;
+  }
+}

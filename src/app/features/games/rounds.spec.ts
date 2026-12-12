@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import { vocabularyPicture } from '../activities/activity-config';
+import { CATEGORIES, DEFAULT_CONFIG, loadGames, poolKeys, SETS, STORAGE_KEY } from './game-config';
+import { GAME_TOPICS } from './game-topics';
+import { dealPairs, oddOneOut, type Pool, receptiveRound, sortRound } from './rounds';
+
+const pools: Pool[] = DEFAULT_CONFIG.groups.map((group) => ({
+  name: group.source,
+  pictures: poolKeys(group).map((key) => vocabularyPicture(key)!),
+}));
+const [food, transport, animals] = pools;
+
+describe('seeded games', () => {
+  it('deals exactly two of each picture for every memory size, without mutating the pool', () => {
+    const original = [...food.pictures];
+    for (let count = 2; count <= 8; count++) {
+      const { cards } = dealPairs(food, count, 31);
+      expect(cards).toEqual(dealPairs(food, count, 31).cards);
+      expect(cards).toHaveLength(count * 2);
+      expect(new Set(cards.map((c) => c.id)).size).toBe(count);
+      for (const card of cards) expect(cards.filter((c) => c.id === card.id)).toHaveLength(2);
+    }
+    expect(food.pictures).toEqual(original);
+  });
+
+  it('removes shared pictograms, variants and duplicate labels from both sides before sampling one outsider', () => {
+    const shared = food.pictures[0];
+    const mixed = {
+      ...transport,
+      pictures: [
+        ...transport.pictures,
+        { ...shared, id: shared.id + ':variant', labelUk: 'інший підпис' },
+        { ...animals.pictures[0], labelUk: food.pictures[1].labelUk.toUpperCase() },
+      ],
+    };
+    for (let seed = 0; seed < 60; seed++) {
+      const n = 3 + (seed % 2);
+      const { cards, answer } = oddOneOut(food, mixed, n, seed);
+      expect(cards).toHaveLength(n);
+      expect(cards.filter((p) => transport.pictures.includes(p))).toEqual([cards[answer!]]);
+      expect(cards.filter((p) => food.pictures.slice(2).includes(p))).toHaveLength(n - 1);
+      expect(oddOneOut(food, mixed, n, seed)).toEqual({ cards, answer });
+    }
+  });
+
+  it('gives every sorting card exactly one bin and each bin a distinct example when available', () => {
+    for (const groups of [pools.slice(0, 2), pools]) {
+      const round = sortRound(groups, 42);
+      expect(round).toEqual(sortRound(groups, 42));
+      expect(round.cards).toHaveLength(groups.length * 2);
+      expect(round.bins?.map((bin) => bin.name)).toEqual(groups.map((pool) => pool.name));
+      for (const card of round.cards) {
+        expect(round.bins?.filter((bin) => bin.cards.includes(card))).toHaveLength(1);
+        expect(round.bins?.some((bin) => bin.example.id === card.id)).toBe(false);
+      }
+    }
+  });
+
+  it('offers exactly one target among distinct receptive choices at each difficulty', () => {
+    for (let count = 2; count <= 6; count++) {
+      const { cards, answer } = receptiveRound(animals, count, 24);
+      expect(cards).toHaveLength(count);
+      expect(new Set(cards.map((c) => c.labelUk)).size).toBe(count);
+      expect(animals.pictures).toContain(cards[answer!]);
+      expect(receptiveRound(animals, count, 24)).toEqual({ cards, answer });
+    }
+  });
+
+  it('rejects invalid counts, exhausted pools and ambiguous rounds', () => {
+    expect(() => dealPairs(food, 9, 0)).toThrow(RangeError);
+    expect(() =>
+      dealPairs({ ...food, pictures: [food.pictures[0], food.pictures[0]] }, 2, 0),
+    ).toThrow(RangeError);
+    expect(() => oddOneOut(food, food, 4, 0)).toThrow(RangeError);
+    expect(() => sortRound([food], 0)).toThrow(RangeError);
+    expect(() => sortRound([food, food], 0)).toThrow(RangeError);
+    expect(() => receptiveRound(food, 7, 0)).toThrow(RangeError);
+  });
+
+  it('falls back safely for missing, corrupt or out-of-range settings', () => {
+    expect(loadGames(null)).toEqual(DEFAULT_CONFIG);
+    for (const value of [
+      '{',
+      '{}',
+      JSON.stringify({
+        ...DEFAULT_CONFIG,
+        game: 'sort',
+        counts: { ...DEFAULT_CONFIG.counts, sort: 4 },
+      }),
+    ]) {
+      sessionStorage.setItem(STORAGE_KEY, value);
+      expect(loadGames(sessionStorage)).toEqual(DEFAULT_CONFIG);
+    }
+    sessionStorage.removeItem(STORAGE_KEY);
+  });
+});
+
+describe('game sources', () => {
+  const group = (source: string) => ({ source, name: '', picks: [], seed: 123 });
+
+  it('starts with three distinct curated topics', () => {
+    const ids = DEFAULT_CONFIG.groups.map(({ source }) => source);
+    expect(new Set(ids).size).toBe(3);
+    for (const id of ids) expect(GAME_TOPICS.some((topic) => topic.id === id)).toBe(true);
+  });
+
+  it('limits a large source to a repeatable sample for the saved selection', () => {
+    const animals = group('category:animals');
+    const sample = poolKeys(animals);
+    expect(sample).toHaveLength(40);
+    expect(poolKeys({ ...animals })).toEqual(sample);
+    expect(poolKeys({ ...animals, seed: 321 })).not.toEqual(sample);
+  });
+
+  it('keeps picture actions but removes requests and descriptors from single-pool sources', () => {
+    expect(poolKeys(group('category:actions'))).toHaveLength(40);
+    expect(poolKeys(group('set:food'))).toContain('word:їсти');
+    const labels = [...SETS, ...CATEGORIES].flatMap((source) => source.labels);
+    for (const label of ['солодкий', 'готово', 'стоп', 'молодець', 'мені подобається']) {
+      expect(labels).not.toContain(label);
+    }
+  });
+
+  it.each(['odd', 'sort'])(
+    'migrates old %s groups without losing custom picks or options',
+    (game) => {
+      const custom = { ...group('custom'), name: 'Наш клас', picks: ['photo:1'] };
+      const saved = {
+        ...DEFAULT_CONFIG,
+        game,
+        speech: true,
+        groups: [group('set:school-day'), group('category:routine'), custom],
+      };
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      const restored = loadGames(sessionStorage);
+      sessionStorage.removeItem(STORAGE_KEY);
+      expect(restored.game).toBe(game);
+      expect(restored.speech).toBe(true);
+      expect(restored.groups.map((g) => g.source)).toEqual([
+        'topic:fruit',
+        'topic:transport',
+        'custom',
+      ]);
+      expect(restored.groups[2]).toEqual(custom);
+    },
+  );
+
+  it('avoids duplicating an existing topic when replacing a legacy source', () => {
+    const saved = {
+      ...DEFAULT_CONFIG,
+      game: 'sort',
+      groups: [group('set:numbers'), group('topic:fruit'), group('topic:mammals')],
+    };
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    const restored = loadGames(sessionStorage);
+    sessionStorage.removeItem(STORAGE_KEY);
+    expect(restored.groups.map((g) => g.source)).toEqual([
+      'topic:transport',
+      'topic:fruit',
+      'topic:mammals',
+    ]);
+  });
+});

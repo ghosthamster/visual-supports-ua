@@ -1,0 +1,123 @@
+<app-show-board
+  [title]="title()"
+  [soundToggle]="false"
+  [showReset]="true"
+  (resetBoard)="restart()"
+  (exit)="exit.emit()"
+>
+  <div class="stage">
+    <header>
+      <h1>{{ prompt() }}</h1>
+      @if (game() === 'show') {
+        <button type="button" class="vs-btn vs-btn--secondary" (click)="repeat()">Повторити</button>
+      }
+      @if ((game() === 'show' || config().speech) && unavailable()) {
+        <small role="status">без звуку</small>
+      }
+    </header>
+    @if (round().bins; as bins) {
+      <div class="sorting">
+        <p>
+          {{
+            selected()
+              ? 'Обери групу'
+              : done()
+                ? 'Усі картки на місці'
+                : 'Натисни на картку або перетягни її до групи'
+          }}
+        </p>
+        <div class="stack">
+          @if (round().cards[position()]; as card) {
+            <button
+              #topCard
+              type="button"
+              class="card movable"
+              [attr.aria-pressed]="selected()"
+              [attr.aria-label]="card.labelUk"
+              (click)="selectCard($event)"
+              [style.transform]="offset()"
+              (pointerdown)="startDrag($event)"
+              (pointermove)="moveDrag($event)"
+              (pointerup)="endDrag($event)"
+              (pointercancel)="cancelDrag()"
+              (lostpointercapture)="cancelDrag()"
+            >
+              <app-symbol-image [symbol]="card" />
+              @if (config().labels) {
+                <span>{{ card.labelUk }}</span>
+              }
+            </button>
+          } @else {
+            <span class="star" aria-hidden="true">★</span>
+          }
+        </div>
+        <div class="bins" [style.--columns]="bins.length">
+          @for (bin of bins; track $index; let i = $index) {
+            <button
+              type="button"
+              class="card bin"
+              [attr.data-bin]="i"
+              [class.retry]="retry() === i"
+              [attr.aria-disabled]="!selected()"
+              [attr.aria-label]="bin.name"
+              (animationend)="retry.set(null)"
+              (click)="place(i)"
+            >
+              <app-symbol-image [symbol]="examples()![i]" />
+              <span>{{ bin.name }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    } @else {
+      <div class="grid" [style.--columns]="columns()" [class.memory]="game() === 'pairs'">
+        @for (card of round().cards; track $index; let i = $index) {
+          @let found = matched().includes(i);
+          @let hidden = game() === 'pairs' && !found && !opened().includes(i);
+          <button
+            #topCard
+            type="button"
+            class="card"
+            [class.back]="hidden"
+            [class.found]="found"
+            [class.retry]="retry() === i"
+            (animationend)="retry.set(null)"
+            [attr.aria-label]="
+              hidden ? 'Картка ' + (i + 1) : card.labelUk + (found ? ', правильно' : '')
+            "
+            [attr.aria-disabled]="found || done()"
+            (click)="choose(i)"
+          >
+            @if (hidden) {
+              <span aria-hidden="true">?</span>
+            } @else {
+              <app-symbol-image [symbol]="card" />
+              @if (config().labels) {
+                <span>{{ card.labelUk }}</span>
+              }
+              @if (found) {
+                <span aria-hidden="true" class="mark">✓</span>
+              }
+            }
+          </button>
+        }
+      </div>
+    }
+    <div class="feedback">
+      <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{
+        announcement()
+      }}</span>
+      <span aria-hidden="true">
+        @if (feedback() === 'success') {
+          <span aria-hidden="true" class="star">★</span>
+          {{ done() ? 'Готово!' : 'Чудово!' }}
+        } @else if (feedback() === 'retry') {
+          Спробуй ще раз
+        }
+      </span>
+      @if (done()) {
+        <button #nextButton class="vs-btn" type="button" (click)="restart()">Ще раз</button>
+      }
+    </div>
+  </div>
+</app-show-board>

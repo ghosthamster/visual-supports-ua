@@ -21,6 +21,16 @@ import type { KidTileKind } from './kid-home-config';
       />
     } @else {
       @switch (kind()) {
+        @case ('games') {
+          <svg class="tile-svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+            <rect x="13" y="13" width="94" height="94" rx="20" fill="none" stroke="currentColor" stroke-width="7" />
+            <g fill="currentColor">
+              <circle cx="37" cy="37" r="8" />
+              <circle cx="60" cy="60" r="8" />
+              <circle cx="83" cy="83" r="8" />
+            </g>
+          </svg>
+        }
         @case ('timer') {
           <svg
             class="tile-svg tile-svg--timer"

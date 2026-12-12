@@ -34,6 +34,7 @@ import {
   firstScaleSymbolId,
   firstStorySymbolId,
   firstTalkSymbolId,
+  GAMES_TILE,
   type KidTileConfig,
   MAX_KID_TILES,
   moveKidTile,
@@ -156,6 +157,7 @@ export class KidSetupPage {
           return this.talkFailed() || talkIds.has(tile.talkBoardId);
         case 'scale':
           return this.scalesFailed() || scaleIds.has(tile.scaleId);
+        case 'games':
         case 'timer':
           return true;
       }
@@ -258,6 +260,10 @@ export class KidSetupPage {
 
   protected toggleScale(scale: Scale): void {
     this.toggleTile(createScaleTile(scale.id), scale.title);
+  }
+
+  protected toggleGames(): void {
+    this.toggleTile(GAMES_TILE, 'Ігри');
   }
 
   protected addTimer(): void {
