@@ -30,6 +30,8 @@ import { ScreenWakeLock } from './wake-lock.service';
 
 /** How often the display refreshes. The time itself comes from timestamps, not from ticks. */
 export const TIMER_TICK_MS = 250;
+/** Tolerance around the 1-minute mark so normal tick jitter still announces, while a late resync skips it. */
+const ONE_MINUTE_WINDOW_MS = TIMER_TICK_MS * 4;
 const WEDGE_RADIUS = 86;
 
 /** Full-screen visual timer: shrinking disc, optional digits, «Що потім?» picture, end chime. */
@@ -86,6 +88,7 @@ export class TimerRun implements OnInit {
     const intervalId = setInterval(() => this.tick(), TIMER_TICK_MS);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(intervalId);
+      this.sound.stopAll();
       void this.wakeLock.release();
     });
   }
@@ -112,7 +115,9 @@ export class TimerRun implements OnInit {
       this.finish(now);
     } else if (!this.warned && remaining <= MINUTE_MS) {
       this.warned = true;
-      this.announcement.set('Залишилась 1 хвилина.');
+      if (MINUTE_MS - remaining < ONE_MINUTE_WINDOW_MS) {
+        this.announcement.set('Залишилась 1 хвилина.');
+      }
     }
   }
 
@@ -139,10 +144,14 @@ export class TimerRun implements OnInit {
 
   protected addMinute(): void {
     const now = Date.now();
-    const wasDone = this.done();
-    let state = addTime(this.state(), MINUTE_MS);
+    const current = this.state();
+    const expired = remainingMs(current, now) <= 0;
+    // Freeze elapsed at the original deadline before extending so overdue seconds do not eat into +1 min.
+    let state = expired ? pauseTimer(current, now) : current;
+    state = addTime(state, MINUTE_MS);
+    this.sound.stopAll();
     // Extending a finished timer starts it again; extending a paused one leaves it paused.
-    if (wasDone) {
+    if (expired) {
       state = resumeTimer(state, now);
       this.chimed = false;
       void this.wakeLock.acquire();
@@ -163,6 +172,8 @@ export class TimerRun implements OnInit {
       // A user gesture: also the right moment to create the AudioContext.
       this.sound.unlock();
       this.sound.playStepChime();
+    } else {
+      this.sound.stopAll();
     }
   }
 

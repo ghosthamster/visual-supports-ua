@@ -11,6 +11,16 @@ function fakeSentinel() {
   };
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 describe('ScreenWakeLock', () => {
   const original = Object.getOwnPropertyDescriptor(navigator, 'wakeLock');
 
@@ -88,5 +98,61 @@ describe('ScreenWakeLock', () => {
     doc.dispatchEvent(new Event('visibilitychange'));
     await Promise.resolve();
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('releases the superseded sentinel when start/pause/resume races before the first request resolves (first resolves first)', async () => {
+    const first = fakeSentinel();
+    const second = fakeSentinel();
+    const d1 = deferred<typeof first>();
+    const d2 = deferred<typeof second>();
+    const request = vi.fn().mockReturnValueOnce(d1.promise).mockReturnValueOnce(d2.promise);
+    setWakeLock({ request });
+    const lock = TestBed.inject(ScreenWakeLock);
+
+    const p1 = lock.acquire();
+    await lock.release();
+    const p2 = lock.acquire();
+
+    d1.resolve(first);
+    expect(await p1).toBe(false);
+    expect(first.release).toHaveBeenCalledTimes(1);
+    expect(lock.held).toBe(false);
+
+    d2.resolve(second);
+    expect(await p2).toBe(true);
+    expect(second.release).not.toHaveBeenCalled();
+    expect(lock.held).toBe(true);
+
+    await lock.release();
+    expect(second.release).toHaveBeenCalledTimes(1);
+    expect(lock.held).toBe(false);
+  });
+
+  it('releases the superseded sentinel when the newer request resolves first', async () => {
+    const first = fakeSentinel();
+    const second = fakeSentinel();
+    const d1 = deferred<typeof first>();
+    const d2 = deferred<typeof second>();
+    const request = vi.fn().mockReturnValueOnce(d1.promise).mockReturnValueOnce(d2.promise);
+    setWakeLock({ request });
+    const lock = TestBed.inject(ScreenWakeLock);
+
+    const p1 = lock.acquire();
+    await lock.release();
+    const p2 = lock.acquire();
+
+    d2.resolve(second);
+    expect(await p2).toBe(true);
+    expect(lock.held).toBe(true);
+
+    d1.resolve(first);
+    expect(await p1).toBe(false);
+    expect(first.release).toHaveBeenCalledTimes(1);
+    expect(second.release).not.toHaveBeenCalled();
+    expect(lock.held).toBe(true);
+
+    await lock.release();
+    expect(second.release).toHaveBeenCalledTimes(1);
+    expect(lock.held).toBe(false);
   });
 });

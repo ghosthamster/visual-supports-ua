@@ -1,71 +1,97 @@
-<div class="run" [class.has-then]="settings().then" [class.has-digits]="digitsShown() && !done()">
-  <div class="disc-block">
-    <div class="disc-wrap" role="timer" aria-live="off" [attr.aria-label]="timerLabel()">
-      <svg class="disc" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
-        <circle class="track" cx="100" cy="100" r="95" />
-        @if (!done()) {
-          <g class="ticks">
-            <line x1="100" y1="7" x2="100" y2="12" />
-            <line x1="193" y1="100" x2="188" y2="100" />
-            <line x1="100" y1="193" x2="100" y2="188" />
-            <line x1="7" y1="100" x2="12" y2="100" />
-          </g>
-          @if (path()) {
-            <path class="wedge" [attr.d]="path()" />
+<div class="run-stage">
+  <div
+    class="run"
+    [class.has-then]="settings().then"
+    [class.has-digits]="digitsShown() && !done()"
+    [class.is-paused]="paused()"
+  >
+    <div class="disc-block">
+      <div class="disc-wrap" role="timer" aria-live="off" [attr.aria-label]="timerLabel()">
+        <svg class="disc" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+          <circle class="track" cx="100" cy="100" r="95" />
+          @if (!done()) {
+            <g class="ticks">
+              <line x1="100" y1="7" x2="100" y2="12" />
+              <line x1="193" y1="100" x2="188" y2="100" />
+              <line x1="100" y1="193" x2="100" y2="188" />
+              <line x1="7" y1="100" x2="12" y2="100" />
+            </g>
+            @if (path()) {
+              <path class="wedge" [attr.d]="path()" />
+            }
+            <circle class="hub" cx="100" cy="100" r="5" />
           }
-          <circle class="hub" cx="100" cy="100" r="5" />
+        </svg>
+        @if (done()) {
+          <span class="done-label">
+            <svg
+              class="done-check"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+            <span>Готово!</span>
+          </span>
         }
-      </svg>
-      @if (done()) {
-        <span class="done-label">
-          <svg
-            class="done-check"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-          <span>Готово!</span>
-        </span>
+      </div>
+      @if (digitsShown() && !done()) {
+        <p class="digits" aria-hidden="true">{{ digits() }}</p>
+      }
+      @if (paused()) {
+        <p class="paused-badge">Пауза</p>
       }
     </div>
-    @if (digitsShown() && !done()) {
-      <p class="digits" aria-hidden="true">{{ digits() }}</p>
-    }
-    @if (paused()) {
-      <p class="paused-badge">Пауза</p>
+
+    @if (settings().then; as then) {
+      <figure class="then">
+        <span class="then-kicker">{{ done() ? 'Тепер' : 'Потім' }}</span>
+        <span class="then-frame">
+          <img crossorigin="anonymous" [src]="thenUrl()" alt="" decoding="async" />
+        </span>
+        <figcaption>{{ then.label }}</figcaption>
+      </figure>
     }
   </div>
-
-  @if (settings().then; as then) {
-    <figure class="then">
-      <span class="then-kicker">{{ done() ? 'Тепер' : 'Потім' }}</span>
-      <span class="then-frame">
-        <img crossorigin="anonymous" [src]="thenUrl()" alt="" decoding="async" />
-      </span>
-      <figcaption>{{ then.label }}</figcaption>
-    </figure>
-  }
 </div>
 
 <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
 
 <div class="teacher-controls no-print" role="toolbar" aria-label="Керування таймером">
   @if (!done()) {
-    <button type="button" class="tbtn" (click)="togglePause()" (contextmenu)="$event.preventDefault()">
+    <button
+      type="button"
+      class="tbtn"
+      (click)="togglePause()"
+      (contextmenu)="$event.preventDefault()"
+    >
       @if (paused()) {
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" focusable="false">
+        <svg
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          fill="currentColor"
+          aria-hidden="true"
+          focusable="false"
+        >
           <path d="M8 5v14l11-7z" />
         </svg>
         <span>Продовжити</span>
       } @else {
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" focusable="false">
+        <svg
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          fill="currentColor"
+          aria-hidden="true"
+          focusable="false"
+        >
           <rect x="6" y="5" width="4" height="14" rx="1" />
           <rect x="14" y="5" width="4" height="14" rx="1" />
         </svg>

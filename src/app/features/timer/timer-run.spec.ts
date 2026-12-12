@@ -15,6 +15,7 @@ describe('TimerRun', () => {
     unlock: vi.fn(),
     playStepChime: vi.fn(),
     playTimerChime: vi.fn(),
+    stopAll: vi.fn(),
   };
   const wakeLock = { acquire: vi.fn(async () => true), release: vi.fn(async () => undefined) };
 
@@ -142,6 +143,19 @@ describe('TimerRun', () => {
     expect(status()).toBe('');
   });
 
+  it('skips the 1-minute warning when a background resync lands well past 1 minute (e.g. 10s left)', () => {
+    create({ durationSec: 180, showDigits: true });
+    // Tab returns from background with only 10 seconds remaining.
+    vi.setSystemTime(Date.now() + 170_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    fixture.detectChanges();
+    expect(root.querySelector('.digits')?.textContent?.trim()).toBe('00:10');
+    expect(status()).toBe('');
+    // Subsequent ticks still do not emit the stale 1-minute announcement.
+    advance(1_000);
+    expect(status()).toBe('');
+  });
+
   it('finishes: gentle chime once, «Готово!», next picture big, wake lock released', () => {
     create({ durationSec: 60, then: { arasaacId: 6061, label: 'пити' } });
     const img = root.querySelector<HTMLImageElement>('.then img')!;
@@ -175,18 +189,35 @@ describe('TimerRun', () => {
     expect(status()).toBe('Час вийшов. Готово!');
   });
 
-  it('can be extended after it finished: it runs again and chimes again', () => {
+  it('can be extended after it finished: it stops any chime, runs again and chimes again', () => {
     create({ durationSec: 5, showDigits: true });
     advance(6_000);
     expect(sound.playTimerChime).toHaveBeenCalledTimes(1);
     button(/\+1 хв/).click();
     fixture.detectChanges();
+    expect(sound.stopAll).toHaveBeenCalledTimes(1);
     expect(root.querySelector('.done-label')).toBeNull();
     expect(root.querySelector('.digits')?.textContent?.trim()).toBe('01:00');
     expect(wakeLock.acquire).toHaveBeenCalledTimes(2);
     advance(61_000);
     expect(root.querySelector('.done-label')).toBeTruthy();
     expect(sound.playTimerChime).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a full 01:00 when +1 хв is clicked 5s past expiry before the next tick', () => {
+    create({ durationSec: 10, showDigits: true });
+    // Clock jumped 5s past the 10s deadline before any tick ran.
+    vi.setSystemTime(Date.now() + 15_000);
+    button(/\+1 хв/).click();
+    fixture.detectChanges();
+    expect(root.querySelector('.done-label')).toBeNull();
+    expect(root.querySelector('.digits')?.textContent?.trim()).toBe('01:00');
+    expect(status()).toBe('Додано 1 хвилину.');
+    expect(sound.stopAll).toHaveBeenCalledTimes(1);
+    // And it counts down the full added minute to expiry.
+    advance(60_500);
+    expect(root.querySelector('.done-label')?.textContent?.trim()).toBe('Готово!');
+    expect(sound.playTimerChime).toHaveBeenCalledTimes(1);
   });
 
   it('Space pauses and resumes; Esc is left to the dialog', () => {
@@ -215,11 +246,15 @@ describe('TimerRun', () => {
     expect(root.textContent).toContain('Пауза');
   });
 
-  it('sound button toggles the shared chime setting', () => {
+  it('sound button toggles the shared chime setting and stops active chimes when muted', () => {
     create();
     button(/Звук/).click();
     expect(sound.toggle).toHaveBeenCalledTimes(1);
     expect(sound.unlock).toHaveBeenCalledTimes(1);
+
+    sound.toggle.mockImplementationOnce(() => sound.enabled.set(false));
+    button(/Звук/).click();
+    expect(sound.stopAll).toHaveBeenCalledTimes(1);
   });
 
   it('reacts to reduced motion and never animates the disc', () => {
@@ -243,10 +278,11 @@ describe('TimerRun', () => {
     expect(sound.playTimerChime).toHaveBeenCalledTimes(1);
   });
 
-  it('stops ticking and frees the wake lock when destroyed', () => {
+  it('stops ticking, stops chimes and frees the wake lock when destroyed', () => {
     create();
     const running = vi.getTimerCount();
     fixture.destroy();
+    expect(sound.stopAll).toHaveBeenCalled();
     expect(wakeLock.release).toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(running - 1);
   });

@@ -1,7 +1,9 @@
 :host {
   --timer-fill: var(--color-step-1);
   --timer-on: var(--color-on-step-1);
-  display: block;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(0.5rem, 1.2vmin, 1rem);
   position: relative;
   width: 100%;
   height: 100%;
@@ -35,36 +37,59 @@
   border: 0;
 }
 
+.run-stage {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  container-name: timer-stage;
+}
+
 .run {
-  --disc-size: min(88cqw, 74cqh, 88vw, 70vh);
+  --disc-size: max(5rem, min(88cqw, 92cqh));
   --then-size: 0px;
   width: 100%;
   height: 100%;
-  /* Room for the teacher buttons along the bottom. */
-  padding-bottom: 4.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(1.5rem, 5cqw, 4rem);
+  gap: clamp(1rem, 4cqw, 4rem);
   min-height: 0;
 }
 
 .run.has-digits {
-  --disc-size: min(82cqw, 62cqh, 82vw, 58vh);
+  --disc-size: max(5rem, min(82cqw, calc(92cqh - 5.5rem)));
+}
+
+.run.is-paused {
+  --disc-size: max(5rem, min(82cqw, calc(92cqh - 3.5rem)));
+}
+
+.run.has-digits.is-paused {
+  --disc-size: max(5rem, min(78cqw, calc(92cqh - 8.5rem)));
 }
 
 .run.has-then {
-  --disc-size: min(52cqw, 72cqh, 52vw, 66vh);
-  --then-size: min(34cqw, 56cqh, 34vw, 50vh);
+  --disc-size: max(5rem, min(50cqw, 90cqh));
+  --then-size: max(4rem, min(36cqw, calc(92cqh - 6.5rem)));
 }
 
 .run.has-then.has-digits {
-  --disc-size: min(48cqw, 60cqh, 48vw, 56vh);
+  --disc-size: max(5rem, min(48cqw, calc(92cqh - 5.5rem)));
+}
+
+.run.has-then.is-paused {
+  --disc-size: max(5rem, min(48cqw, calc(92cqh - 3.5rem)));
+}
+
+.run.has-then.has-digits.is-paused {
+  --disc-size: max(5rem, min(46cqw, calc(92cqh - 8.5rem)));
 }
 
 :host(.is-done) .run.has-then {
-  --disc-size: min(34cqw, 48cqh, 34vw, 44vh);
-  --then-size: min(46cqw, 68cqh, 46vw, 60vh);
+  --disc-size: max(4.5rem, min(34cqw, 60cqh));
+  --then-size: max(5rem, min(48cqw, calc(92cqh - 6.5rem)));
 }
 
 .disc-block {
@@ -138,7 +163,7 @@
 
 .digits {
   margin: 0;
-  font-size: clamp(2.5rem, calc(var(--disc-size) * 0.16), 7rem);
+  font-size: clamp(1.75rem, calc(var(--disc-size) * 0.16), 7rem);
   font-weight: var(--weight-extrabold, 800);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -147,13 +172,14 @@
 
 .paused-badge {
   margin: 0;
-  padding: 0.25rem 1rem;
+  padding: 0.2rem 0.9rem;
   border: var(--border-width, 2px) solid var(--color-border-strong);
   border-radius: var(--radius-pill, 9999px);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: var(--text-lg, 1.25rem);
+  font-size: clamp(0.95rem, 2.5cqh, var(--text-lg, 1.25rem));
   font-weight: var(--weight-bold, 700);
+  line-height: 1.2;
 }
 
 .then {
@@ -167,7 +193,7 @@
 
 .then-kicker {
   color: var(--color-text-muted);
-  font-size: var(--text-lg, 1.25rem);
+  font-size: clamp(0.95rem, 2.5cqh, var(--text-lg, 1.25rem));
   font-weight: var(--weight-bold, 700);
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -194,7 +220,7 @@
 figcaption {
   max-width: 100%;
   color: var(--color-text);
-  font-size: var(--text-board-heading, 2rem);
+  font-size: clamp(1.25rem, 4.5cqh, var(--text-board-heading, 2rem));
   font-weight: var(--weight-extrabold, 800);
   line-height: var(--leading-tight, 1.2);
   text-align: center;
@@ -207,30 +233,52 @@ figcaption {
 }
 
 /* Portrait screens (a tablet held upright, a phone): stack the disc above the picture. */
-@container show-stage (max-aspect-ratio: 1/1) {
+@container timer-stage (max-aspect-ratio: 1/1) {
   .run {
     flex-direction: column;
-    gap: 1.25rem;
+    gap: clamp(0.5rem, 2cqh, 1.25rem);
+  }
+  .disc-block {
+    gap: clamp(0.35rem, 1.2cqh, 0.75rem);
+  }
+  .then {
+    gap: clamp(0.25rem, 1cqh, 0.6rem);
   }
   .run.has-then {
-    --disc-size: min(78cqw, 40cqh);
-    --then-size: min(52cqw, 26cqh);
+    --portrait-space: calc(100cqh - 7.5rem);
+    --disc-size: max(5rem, min(78cqw, calc(var(--portrait-space) * 0.58)));
+    --then-size: max(4rem, min(58cqw, calc(var(--portrait-space) * 0.42)));
+  }
+  .run.has-then.has-digits {
+    --portrait-space: calc(100cqh - 11rem);
+    --disc-size: max(5rem, min(76cqw, calc(var(--portrait-space) * 0.56)));
+    --then-size: max(4rem, min(56cqw, calc(var(--portrait-space) * 0.44)));
+  }
+  .run.has-then.is-paused {
+    --portrait-space: calc(100cqh - 10.5rem);
+    --disc-size: max(5rem, min(76cqw, calc(var(--portrait-space) * 0.56)));
+    --then-size: max(4rem, min(56cqw, calc(var(--portrait-space) * 0.44)));
+  }
+  .run.has-then.has-digits.is-paused {
+    --portrait-space: calc(100cqh - 13.5rem);
+    --disc-size: max(5rem, min(74cqw, calc(var(--portrait-space) * 0.56)));
+    --then-size: max(4rem, min(54cqw, calc(var(--portrait-space) * 0.44)));
   }
   :host(.is-done) .run.has-then {
-    --disc-size: min(50cqw, 24cqh);
-    --then-size: min(76cqw, 40cqh);
+    --portrait-space: calc(100cqh - 7.5rem);
+    --disc-size: max(4.5rem, min(50cqw, calc(var(--portrait-space) * 0.36)));
+    --then-size: max(5rem, min(76cqw, calc(var(--portrait-space) * 0.64)));
   }
 }
 
 .teacher-controls {
-  position: fixed;
-  left: clamp(0.5rem, 1.4vmin, 1.25rem);
-  bottom: clamp(0.5rem, 1.4vmin, 1.25rem);
+  justify-self: start;
+  align-self: end;
   z-index: 30;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  max-width: calc(100% - 2 * clamp(0.5rem, 1.4vmin, 1.25rem));
+  max-width: 100%;
 }
 
 .tbtn {
@@ -266,12 +314,6 @@ figcaption {
   border-color: var(--color-primary);
   background: var(--color-surface-raised);
   box-shadow: inset 0 0 0 1px var(--color-primary);
-}
-
-@media (max-width: 640px) {
-  .run {
-    padding-bottom: 7rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

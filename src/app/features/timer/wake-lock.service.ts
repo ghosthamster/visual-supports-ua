@@ -12,6 +12,7 @@ export class ScreenWakeLock implements OnDestroy {
   private sentinel: WakeLockSentinel | null = null;
   private wanted = false;
   private listening = false;
+  private generation = 0;
 
   isSupported(): boolean {
     const nav = this.document.defaultView?.navigator;
@@ -39,6 +40,7 @@ export class ScreenWakeLock implements OnDestroy {
 
   async release(): Promise<void> {
     this.wanted = false;
+    this.generation += 1;
     if (this.listening) {
       this.document.removeEventListener('visibilitychange', this.onVisibilityChange);
       this.listening = false;
@@ -60,10 +62,11 @@ export class ScreenWakeLock implements OnDestroy {
 
   private async request(): Promise<boolean> {
     if (this.sentinel) return true;
+    const gen = ++this.generation;
     try {
       const sentinel = await this.document.defaultView!.navigator.wakeLock.request('screen');
-      if (!this.wanted) {
-        // Released while the request was in flight.
+      if (!this.wanted || gen !== this.generation) {
+        // Released or superseded by a newer request while in flight.
         await sentinel.release().catch(() => undefined);
         return false;
       }

@@ -105,6 +105,7 @@ export class TimerPage {
   protected start(): void {
     const settings = this.settings();
     saveTimerSettings(settings);
+    this.sound.stopAll();
     this.sound.setEnabled(settings.sound);
     // The start tap is the user gesture that lets the end-of-timer chime play later.
     this.sound.unlock();
@@ -112,6 +113,7 @@ export class TimerPage {
   }
 
   protected stop(): void {
+    this.sound.close();
     this.running.set(false);
   }
 

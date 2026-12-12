@@ -172,10 +172,13 @@ describe('TimerPage', () => {
     };
     const sound = fixture.debugElement.injector.get(ShowSoundService);
     const unlock = vi.spyOn(sound, 'unlock').mockImplementation(() => undefined);
+    const stopAll = vi.spyOn(sound, 'stopAll');
+    const close = vi.spyOn(sound, 'close');
 
     root.querySelector<HTMLButtonElement>('button.start')!.click();
     await flush();
-    expect(unlock).toHaveBeenCalled();
+    expect(stopAll).toHaveBeenCalledTimes(1);
+    expect(unlock).toHaveBeenCalledTimes(1);
     expect(sound.enabled()).toBe(true);
     const dialog = root.querySelector('dialog.show-dialog');
     expect(dialog).toBeTruthy();
@@ -187,10 +190,18 @@ describe('TimerPage', () => {
     )!;
     expect(timerSoundBtn.getAttribute('aria-pressed')).toBe('true');
 
-    // Leaving the view (the same path as a completed long-press) returns to setup.
+    // Leaving the view (the same path as a completed long-press) returns to setup and closes audio.
     (fixture.componentInstance as unknown as { stop(): void }).stop();
     await flush();
+    expect(close).toHaveBeenCalledTimes(1);
     expect(root.querySelector('app-timer-run')).toBeNull();
+
+    // Restarting clears any stale audio and unlocks a fresh context.
+    stopAll.mockClear();
+    root.querySelector<HTMLButtonElement>('button.start')!.click();
+    await flush();
+    expect(stopAll).toHaveBeenCalledTimes(1);
+    expect(unlock).toHaveBeenCalledTimes(2);
   });
 
   it('turns the end sound off in the shared service when the setting is off', async () => {
