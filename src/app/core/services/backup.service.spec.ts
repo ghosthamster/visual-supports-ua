@@ -102,7 +102,7 @@ describe('BackupService', () => {
     });
     const file = await backups.exportBackup();
     const parsed: BackupFile = JSON.parse(await file.text());
-    expect(parsed.schemaVersion).toBe(4);
+    expect(parsed.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
     expect(parsed.scales).toEqual([created]);
 
     expect(await backups.inspectBackup(file)).toMatchObject({ scales: 1 });

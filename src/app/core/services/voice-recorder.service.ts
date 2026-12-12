@@ -1,0 +1,167 @@
+import { DOCUMENT, inject, Injectable, type OnDestroy, signal } from '@angular/core';
+import { baseMimeType, isAudioMimeType, MAX_RECORDING_MS } from '../recording';
+
+export type RecorderState = 'idle' | 'starting' | 'recording';
+
+export interface RecordedClip {
+  blob: Blob;
+  durationMs: number;
+}
+
+/** Candidates in order of preference; Safari only does mp4, Chrome and Firefox webm/ogg. */
+const MIME_CANDIDATES = [
+  'audio/webm;codecs=opus',
+  'audio/webm',
+  'audio/ogg;codecs=opus',
+  'audio/mp4',
+];
+
+/** Friendly Ukrainian text for a getUserMedia / MediaRecorder failure. */
+export function recorderErrorMessage(error: unknown): string {
+  const name = (error as { name?: string } | undefined)?.name;
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'Немає дозволу на мікрофон. Дозвольте доступ до мікрофона в налаштуваннях браузера й спробуйте ще раз.';
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return 'Мікрофон не знайдено. Підключіть мікрофон і спробуйте ще раз.';
+  }
+  if (name === 'NotReadableError' || name === 'AbortError') {
+    return 'Мікрофон зайнятий іншою програмою. Закрийте її й спробуйте ще раз.';
+  }
+  return 'Не вдалося записати звук. Спробуйте ще раз.';
+}
+
+/**
+ * Records one short clip from the microphone. Provide per component: it releases the microphone
+ * and the timer when destroyed.
+ */
+@Injectable()
+export class VoiceRecorderService implements OnDestroy {
+  private readonly win = inject(DOCUMENT).defaultView;
+  private recorder?: MediaRecorder;
+  private stream?: MediaStream;
+  private timer?: ReturnType<typeof setInterval>;
+  private startedAt = 0;
+  private chunks: Blob[] = [];
+  private resolve?: (clip: RecordedClip | undefined) => void;
+  private cancelled = false;
+
+  readonly state = signal<RecorderState>('idle');
+  /** Milliseconds recorded so far. */
+  readonly elapsedMs = signal(0);
+  readonly error = signal('');
+
+  /** True when this browser can record at all. */
+  get supported(): boolean {
+    return !!this.win?.MediaRecorder && !!this.win.navigator?.mediaDevices?.getUserMedia;
+  }
+
+  /**
+   * Starts recording; the promise resolves with the clip after `stop()` or after the time limit,
+   * or with undefined when it failed or was cancelled (see `error`).
+   */
+  async record(): Promise<RecordedClip | undefined> {
+    this.error.set('');
+    if (!this.supported) {
+      this.error.set(
+        'Цей браузер не вміє записувати звук. Спробуйте Chrome, Edge, Firefox або Safari.',
+      );
+      return undefined;
+    }
+    if (this.state() !== 'idle') return undefined;
+    this.state.set('starting');
+    this.cancelled = false;
+    try {
+      const stream = await this.win!.navigator.mediaDevices.getUserMedia({ audio: true });
+      if (this.cancelled) {
+        stream.getTracks().forEach((track) => track.stop());
+        this.state.set('idle');
+        return undefined;
+      }
+      this.stream = stream;
+      const mimeType = MIME_CANDIDATES.find((type) =>
+        this.win!.MediaRecorder.isTypeSupported?.(type),
+      );
+      const recorder = new this.win!.MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      this.recorder = recorder;
+      this.chunks = [];
+      return await new Promise<RecordedClip | undefined>((resolve) => {
+        this.resolve = resolve;
+        recorder.ondataavailable = (event) => {
+          if (event.data?.size) this.chunks.push(event.data);
+        };
+        recorder.onerror = () => this.finish(true, 'Не вдалося записати звук. Спробуйте ще раз.');
+        recorder.onstop = () => this.finish(false);
+        this.startedAt = Date.now();
+        this.elapsedMs.set(0);
+        recorder.start();
+        this.state.set('recording');
+        this.timer = setInterval(() => {
+          const elapsed = Date.now() - this.startedAt;
+          this.elapsedMs.set(Math.min(elapsed, MAX_RECORDING_MS));
+          if (elapsed >= MAX_RECORDING_MS) this.stop();
+        }, 100);
+      });
+    } catch (error) {
+      this.release();
+      this.error.set(recorderErrorMessage(error));
+      return undefined;
+    }
+  }
+
+  /** Ends the recording; `record()` then resolves with the clip. */
+  stop(): void {
+    const recorder = this.recorder;
+    if (recorder && recorder.state !== 'inactive') {
+      try {
+        recorder.stop();
+      } catch {
+        this.finish(true, 'Не вдалося записати звук. Спробуйте ще раз.');
+      }
+    }
+  }
+
+  /** Abandons the recording without producing a clip. */
+  cancel(): void {
+    this.cancelled = true;
+    if (this.recorder && this.recorder.state !== 'inactive') {
+      this.recorder.onstop = null;
+      try {
+        this.recorder.stop();
+      } catch {
+        // Already stopped.
+      }
+    }
+    this.finish(true);
+  }
+
+  private finish(failed: boolean, message?: string): void {
+    const resolve = this.resolve;
+    if (!resolve) return;
+    this.resolve = undefined;
+    const durationMs = Math.min(Date.now() - this.startedAt, MAX_RECORDING_MS);
+    const type = baseMimeType(this.recorder?.mimeType || this.chunks[0]?.type || '');
+    const blob = new Blob(this.chunks, { type });
+    this.release();
+    if (message) this.error.set(message);
+    if (failed || !blob.size || !isAudioMimeType(type)) {
+      if (!failed) this.error.set('Запис порожній. Перевірте мікрофон і спробуйте ще раз.');
+      resolve(undefined);
+    } else {
+      resolve({ blob, durationMs });
+    }
+  }
+
+  private release(): void {
+    clearInterval(this.timer);
+    this.timer = undefined;
+    this.stream?.getTracks().forEach((track) => track.stop());
+    this.stream = undefined;
+    this.recorder = undefined;
+    this.state.set('idle');
+  }
+
+  ngOnDestroy(): void {
+    this.cancel();
+  }
+}

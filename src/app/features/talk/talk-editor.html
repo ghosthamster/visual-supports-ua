@@ -133,7 +133,7 @@
         </div>
       </div>
     }
-    <dialog #dialog aria-labelledby="cell-title">
+    <dialog #dialog aria-labelledby="cell-title" (close)="dialogClosed()">
       <h2 id="cell-title">Клітинка {{ index() + 1 }}</h2>
       @if (draft(); as cell) {
         @if (records().get(cell.symbolId); as record) {
@@ -155,6 +155,12 @@
             }
           </select>
         </label>
+        <app-voice-recorder
+          [recordingId]="cell.recordingId"
+          [label]="cell.label"
+          (recorded)="recorded($event)"
+          (removed)="recordingRemoved()"
+        />
       }
       <div class="row">
         <button class="vs-btn vs-btn--secondary" (click)="pick()">

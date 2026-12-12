@@ -9,6 +9,7 @@ import {
   type ScaleOrientation,
   validScale,
 } from '../scale';
+import { recordingIdsOf } from '../recording';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
 
@@ -31,6 +32,7 @@ function normalizeLevel(level: ScaleLevel, index: number): ScaleLevel {
     ...(description ? { description } : {}),
     symbolId: level.symbolId ? level.symbolId.trim() : null,
     ...(strategy ? { strategy } : {}),
+    ...(level.recordingId ? { recordingId: level.recordingId } : {}),
   };
 }
 
@@ -117,7 +119,14 @@ export class ScaleRepository {
     });
   }
 
+  /** Deletes the scale together with the teacher recordings only it uses. */
   delete(id: string): Promise<void> {
-    return this.db.scales.delete(id);
+    const { scales, recordings } = this.db;
+    return this.db.transaction('rw', scales, recordings, async () => {
+      const scale = await scales.get(id);
+      await scales.delete(id);
+      const ids = recordingIdsOf(scale?.levels ?? []);
+      if (ids.length) await recordings.bulkDelete(ids);
+    });
   }
 }

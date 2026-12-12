@@ -9,6 +9,8 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { recordingIdsOf } from '../../core/recording';
+import { RecordingRepository } from '../../core/services/recording-repository';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { grid, TalkBoard } from '../../core/talk-board';
 import { ShowBoard } from '../boards/show-board/show-board';
@@ -88,7 +90,7 @@ export class SentenceStrip {
                 [selected]="strip.selected() === i"
                 [class.active]="strip.selected() === i"
                 [class.long]="cell.label.length > 16"
-                (activate)="tap(i, cell.label, words)"
+                (activate)="tap(i, cell.label, words, cell.recordingId)"
               />
             } @else {
               <div aria-hidden="true"></div>
@@ -107,6 +109,9 @@ export class TalkShow {
   readonly exit = output<void>();
   readonly soundChange = output<boolean>();
   private readonly speech = inject(UkSpeechService);
+  private readonly recordings = inject(RecordingRepository);
+  /** The teacher's recordings used by this board, loaded when it opens. */
+  private readonly clips = signal(new Map<string, Blob>());
   protected readonly unavailable = this.speech.unavailable;
   protected readonly layout = computed(() => grid(this.board().size));
   protected readonly visible = computed(() => this.board().cells.slice(0, this.layout().count));
@@ -116,6 +121,17 @@ export class TalkShow {
 
   constructor() {
     effect(() => this.speech.setEnabled(this.board().sound));
+    effect((onCleanup) => {
+      const ids = recordingIdsOf(this.board().cells);
+      let stale = false;
+      onCleanup(() => (stale = true));
+      this.recordings.blobs(ids).then(
+        (clips) => {
+          if (!stale) this.clips.set(clips);
+        },
+        () => undefined,
+      );
+    });
   }
 
   protected changeSound(enabled: boolean) {
@@ -123,15 +139,15 @@ export class TalkShow {
     this.soundChange.emit(enabled);
   }
 
-  protected tap(index: number, label: string, words: HTMLElement) {
+  protected tap(index: number, label: string, words: HTMLElement, recordingId?: string) {
     this.strip.tap(index, label, this.board().sentence);
-    this.speak(label);
+    this.speak(label, recordingId);
     this.win?.requestAnimationFrame(() => (words.scrollTop = words.scrollHeight));
   }
 
-  protected speak(text: string) {
+  protected speak(text: string, recordingId?: string) {
     this.speech.setEnabled(this.board().sound);
-    this.speech.speak(text);
+    this.speech.speak({ text, recording: recordingId ? this.clips().get(recordingId) : undefined });
   }
 
   protected removeLast() {

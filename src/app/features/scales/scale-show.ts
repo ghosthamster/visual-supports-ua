@@ -9,6 +9,8 @@ import {
   signal,
 } from '@angular/core';
 import type { Scale, ScaleLevel } from '../../core/scale';
+import { recordingIdsOf } from '../../core/recording';
+import { RecordingRepository } from '../../core/services/recording-repository';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
 import { ShowBoard } from '../boards/show-board/show-board';
@@ -112,6 +114,9 @@ export class ScaleShow {
   readonly soundChange = output<boolean>();
 
   private readonly speech = inject(UkSpeechService);
+  private readonly recordings = inject(RecordingRepository);
+  /** The teacher's recordings used by this scale, loaded when it opens. */
+  private readonly clips = signal(new Map<string, Blob>());
   protected readonly unavailable = this.speech.unavailable;
   protected readonly selectedNumber = signal<number | null>(null);
 
@@ -123,6 +128,17 @@ export class ScaleShow {
 
   constructor() {
     effect(() => this.speech.setEnabled(this.scale().sound));
+    effect((onCleanup) => {
+      const ids = recordingIdsOf(this.scale().levels);
+      let stale = false;
+      onCleanup(() => (stale = true));
+      this.recordings.blobs(ids).then(
+        (clips) => {
+          if (!stale) this.clips.set(clips);
+        },
+        () => undefined,
+      );
+    });
   }
 
   protected badgeTextColor(hex: string): string {
@@ -140,6 +156,10 @@ export class ScaleShow {
     const spoken = level.strategy
       ? `${level.number}. ${level.label}. ${level.strategy}`
       : `${level.number}. ${level.label}`;
-    this.speech.speak(spoken);
+    // A recording replaces the whole phrase (label and strategy), as the teacher recorded it.
+    this.speech.speak({
+      text: spoken,
+      recording: level.recordingId ? this.clips().get(level.recordingId) : undefined,
+    });
   }
 }

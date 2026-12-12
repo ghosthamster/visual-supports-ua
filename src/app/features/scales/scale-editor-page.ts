@@ -24,16 +24,18 @@ import {
   type ScaleOrientation,
   validScale,
 } from '../../core/scale';
+import { RecordingRepository } from '../../core/services/recording-repository';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
+import { VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolPicker } from '../symbols/symbol-picker';
 
 const AUTOSAVE_DEBOUNCE_MS = 250;
 
 @Component({
   selector: 'app-scale-editor-page',
-  imports: [RouterLink, SymbolPicker],
+  imports: [RouterLink, SymbolPicker, VoiceRecorder],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scale-editor-page.html',
   styleUrl: './scale-editor-page.scss',
@@ -41,6 +43,7 @@ const AUTOSAVE_DEBOUNCE_MS = 250;
 })
 export class ScaleEditorPage {
   private readonly repo = inject(ScaleRepository);
+  private readonly recordings = inject(RecordingRepository);
   private readonly library = inject(SymbolLibraryService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -210,10 +213,7 @@ export class ScaleEditorPage {
       this.flushNow();
     }
     await this.saving;
-    return (
-      this.status() === 'saved' ||
-      confirm('Зміни не збережено. Вийти без збереження?')
-    );
+    return this.status() === 'saved' || confirm('Зміни не збережено. Вийти без збереження?');
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {
@@ -254,12 +254,22 @@ export class ScaleEditorPage {
     }
   }
 
+  protected onRecorded(index: number, id: string): void {
+    const old = this.scale()?.levels[index]?.recordingId;
+    this.updateLevel(index, { recordingId: id }, false);
+    void this.recordings.delete(old);
+  }
+
+  protected onRecordingRemoved(index: number): void {
+    const old = this.scale()?.levels[index]?.recordingId;
+    this.updateLevel(index, { recordingId: undefined }, false);
+    void this.recordings.delete(old);
+  }
+
   private updateLevel(index: number, patch: Partial<ScaleLevel>, debounced: boolean): void {
     const current = this.scale();
     if (!current || index < 0 || index >= current.levels.length) return;
-    const levels = current.levels.map((level, i) =>
-      i === index ? { ...level, ...patch } : level,
-    );
+    const levels = current.levels.map((level, i) => (i === index ? { ...level, ...patch } : level));
     this.update({ levels }, debounced);
   }
 
@@ -323,7 +333,9 @@ export class ScaleEditorPage {
           if (!latest || latest.id !== saved.id) return latest;
           const levels = dropped.size
             ? latest.levels.map((level) =>
-                level.symbolId && dropped.has(level.symbolId) ? { ...level, symbolId: null } : level,
+                level.symbolId && dropped.has(level.symbolId)
+                  ? { ...level, symbolId: null }
+                  : level,
               )
             : latest.levels;
           return { ...latest, levels, updatedAt: saved.updatedAt };

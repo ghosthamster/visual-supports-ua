@@ -41,7 +41,9 @@
     <h1>{{ current.title.trim() || 'Шкала без назви' }}</h1>
     <div class="header-actions">
       <a class="vs-btn" [routerLink]="['/scales', current.id, 'show']">Показати дитині</a>
-      <a class="vs-btn vs-btn--accent" [routerLink]="['/scales', current.id, 'print']">Друк на A4</a>
+      <a class="vs-btn vs-btn--accent" [routerLink]="['/scales', current.id, 'print']"
+        >Друк на A4</a
+      >
     </div>
   </div>
 
@@ -194,6 +196,13 @@
                 (blur)="onLevelBlur(i, 'strategy', strategyInput)"
               />
             </label>
+
+            <app-voice-recorder
+              [recordingId]="level.recordingId"
+              [label]="'рівень ' + level.number + ', ' + level.label"
+              (recorded)="onRecorded(i, $event)"
+              (removed)="onRecordingRemoved(i)"
+            />
 
             <div class="color-row">
               <span class="color-label" [id]="'color-label-' + level.number">Колір рівня</span>

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { SymbolRecord } from '../models';
+import { recordingIdsOf } from '../recording';
 import { grid, GRID_SIZES, TalkBoard, validTalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
@@ -69,7 +70,14 @@ export class TalkBoardRepository {
     });
   }
 
+  /** Deletes the board together with the teacher recordings only it uses. */
   delete(id: string) {
-    return this.db.talkBoards.delete(id);
+    const { talkBoards, recordings } = this.db;
+    return this.db.transaction('rw', talkBoards, recordings, async () => {
+      const board = await talkBoards.get(id);
+      await talkBoards.delete(id);
+      const ids = recordingIdsOf(board?.cells ?? []);
+      if (ids.length) await recordings.bulkDelete(ids);
+    });
   }
 }

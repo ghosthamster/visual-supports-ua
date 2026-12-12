@@ -8,6 +8,8 @@ export interface TalkCell {
   symbolId: string;
   label: string;
   group?: FitzgeraldGroup;
+  /** The teacher's own recording of this word (stored in the `recordings` table). */
+  recordingId?: string;
 }
 
 export interface TalkBoard {
@@ -89,7 +91,9 @@ export function validTalkBoard(board: TalkBoard): boolean {
           !!cell.symbolId.trim() &&
           typeof cell.label === 'string' &&
           !!cell.label.trim() &&
-          (cell.group === undefined || FITZGERALD_GROUPS.includes(cell.group))),
+          (cell.group === undefined || FITZGERALD_GROUPS.includes(cell.group)) &&
+          (cell.recordingId === undefined ||
+            (typeof cell.recordingId === 'string' && !!cell.recordingId))),
     )
   );
 }

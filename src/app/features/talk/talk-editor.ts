@@ -12,6 +12,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import type { SymbolRecord } from '../../core/models';
+import { RecordingRepository } from '../../core/services/recording-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import {
@@ -23,6 +24,7 @@ import {
   TalkBoard,
   TalkCell,
 } from '../../core/talk-board';
+import { VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolCard } from '../boards/symbol-card/symbol-card';
 import { FITZGERALD_KEY, getFitzgeraldSpecForGroup } from '../card-sets/card-sets.data';
 import { SymbolImage } from '../symbols/symbol-image';
@@ -32,7 +34,16 @@ import { TalkShow } from './talk-show';
 
 @Component({
   selector: 'app-talk-editor',
-  imports: [FormsModule, RouterLink, SymbolCard, SymbolPicker, SymbolImage, TalkPrint, TalkShow],
+  imports: [
+    FormsModule,
+    RouterLink,
+    SymbolCard,
+    SymbolPicker,
+    SymbolImage,
+    TalkPrint,
+    TalkShow,
+    VoiceRecorder,
+  ],
   templateUrl: './talk-editor.html',
   styleUrl: './talk.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +52,7 @@ import { TalkShow } from './talk-show';
 export class TalkEditor {
   private readonly repo = inject(TalkBoardRepository);
   private readonly library = inject(SymbolLibraryService);
+  private readonly recordings = inject(RecordingRepository);
   private readonly document = inject(DOCUMENT);
   private readonly destroy = inject(DestroyRef);
   private readonly picker = viewChild.required(SymbolPicker);
@@ -67,6 +79,11 @@ export class TalkEditor {
   protected readonly cuts = signal(false);
   protected readonly index = signal(0);
   protected readonly draft = signal<TalkCell | null>(null);
+  // Recordings made in the open dialog (dropped if it is cancelled) and ones it replaced or
+  // removed (dropped once the cell is saved).
+  private madeInDialog = new Set<string>();
+  private replacedInDialog = new Set<string>();
+  private applied = false;
 
   constructor() {
     void this.load(inject(ActivatedRoute).snapshot.paramMap.get('id')!);
@@ -100,6 +117,9 @@ export class TalkEditor {
   }
 
   protected edit(index: number, dialog: HTMLDialogElement) {
+    this.madeInDialog.clear();
+    this.replacedInDialog.clear();
+    this.applied = false;
     this.index.set(index);
     const cell = this.visible()[index];
     this.draft.set(cell && { ...cell });
@@ -118,7 +138,43 @@ export class TalkEditor {
     this.draft.set({ ...cell, symbolId: symbol.id, label: custom ? label : symbol.labelUk });
   }
 
+  protected recorded(id: string) {
+    this.dropRecording(this.draft()?.recordingId);
+    this.madeInDialog.add(id);
+    this.draft.update((cell) => cell && { ...cell, recordingId: id });
+  }
+
+  protected recordingRemoved() {
+    this.dropRecording(this.draft()?.recordingId);
+    this.draft.update((cell) => {
+      if (!cell) return cell;
+      const rest = { ...cell };
+      delete rest.recordingId;
+      return rest;
+    });
+  }
+
+  /** A recording made in this dialog goes away at once; a saved one only when the cell is saved. */
+  private dropRecording(id: string | undefined) {
+    if (!id) return;
+    if (this.madeInDialog.delete(id)) void this.recordings.delete(id);
+    else this.replacedInDialog.add(id);
+  }
+
+  /** Runs whenever the cell dialog closes: tidy up recordings that are no longer referenced. */
+  protected dialogClosed() {
+    if (this.applied) void this.recordings.delete(...this.replacedInDialog);
+    else void this.recordings.delete(...this.madeInDialog);
+    this.madeInDialog.clear();
+    this.replacedInDialog.clear();
+  }
+
   protected apply(cell: TalkCell | null, dialog: HTMLDialogElement) {
+    if (!cell) {
+      const old = this.board()!.cells[this.index()]?.recordingId;
+      if (old) this.replacedInDialog.add(old);
+    }
+    this.applied = true;
     const cells = [...this.board()!.cells];
     cells[this.index()] = cell && { ...cell, label: cell.label.trim() };
     this.update({ cells });
