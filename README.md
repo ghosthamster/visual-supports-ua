@@ -14,3 +14,15 @@ npm run e2e    # Playwright smoke + axe a11y + 320px layout; ARASAAC is mocked, 
 ```
 
 Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA), Government of Aragon.
+
+## Deployment
+
+The app is hosted on Cloudflare (Workers static assets, free plan):
+https://visual-supports-ua.cloudflare-propose666.workers.dev
+
+- Every push to `main` deploys automatically: the `deploy` job in `.github/workflows/ci.yml`
+  runs after the unit and e2e jobs pass, builds the app and runs `wrangler deploy`.
+- Config lives in `wrangler.jsonc`. `not_found_handling: single-page-application` serves
+  `index.html` for client-side routes such as `/board/<id>/show` and `/import?b=…`.
+- Repo secrets: `CLOUDFLARE_API_TOKEN` ("Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`.
+- Manual deploy: `npm run build && npx wrangler deploy` (Node 22.19+).
