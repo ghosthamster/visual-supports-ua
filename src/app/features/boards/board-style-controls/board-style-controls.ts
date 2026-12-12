@@ -65,7 +65,9 @@ export class BoardStyleControls {
     return shape;
   });
 
-  protected readonly canEditStepList = computed(() => this.board().type !== 'token');
+  protected readonly canEditStepList = computed(
+    () => this.board().type !== 'token' && this.board().type !== 'week',
+  );
 
   protected updateStyle(patch: Partial<BoardStyle>): void {
     const current = this.board();
@@ -138,6 +140,7 @@ export class BoardStyleControls {
 
   protected setItemCount(nextCount: number): void {
     const current = this.board();
+    if (current.type === 'week') return;
     const clamped = this.clampCount(current.type, nextCount);
     if (clamped === current.items.length) {
       return;
@@ -204,7 +207,7 @@ export class BoardStyleControls {
     this.updateItemHeading(index, value);
   }
 
-  private clampCount(type: Board['type'], count: number): number {
+  private clampCount(type: Exclude<Board['type'], 'week'>, count: number): number {
     switch (type) {
       case 'firstThen':
         return Math.min(3, Math.max(2, count));

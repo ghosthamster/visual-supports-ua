@@ -106,8 +106,10 @@ export class BoardShareService {
   async buildFile(board: Board, includePhotos: boolean): Promise<ShareFile> {
     const symbols = await this.gather(board, includePhotos);
     const { payload, photoSlots } = buildSharePayload(board, symbols, { includePhotos });
+    const content = encodeShareFile(payload);
+    if (content.length > MAX_FILE_CHARS) throw new ShareError('too-large');
     return {
-      blob: new Blob([encodeShareFile(payload)], { type: 'application/json' }),
+      blob: new Blob([content], { type: 'application/json' }),
       fileName: shareFileName(board.title),
       photoSlots,
     };
@@ -161,6 +163,7 @@ export class BoardShareService {
       createdAt: now,
       updatedAt: now,
     };
+    if (shared.days) board.days = shared.days.map((day) => ({ ...day }));
     if (shared.header !== undefined) board.header = shared.header;
     if (shared.reward) board.reward = mapItem(shared.reward);
 

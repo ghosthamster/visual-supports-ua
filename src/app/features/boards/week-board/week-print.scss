@@ -1,0 +1,82 @@
+/* A4 landscape. Reserve the rest of the 185 mm sheet body for the attribution and marks. */
+section {
+  width: 268mm;
+  margin: 2mm auto;
+  text-align: center;
+  color: var(--color-text);
+}
+h2,
+h3,
+p,
+span {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+h2 {
+  font-size: 16pt;
+  line-height: 10mm;
+}
+.week-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--days), minmax(0, 1fr));
+  gap: 1mm;
+}
+.print-day {
+  min-width: 0;
+  height: 150mm;
+  display: grid;
+  grid-template-rows: 8mm 9mm repeat(var(--rows), minmax(0, 1fr));
+  border: 0.4mm solid currentColor;
+  border-radius: 2mm;
+}
+h3 {
+  font-size: 12pt;
+  line-height: 8mm;
+}
+p {
+  font-size: 9pt;
+  line-height: 4mm;
+  padding-inline: 1mm;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.week-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  position: relative;
+  border-top: 0.3mm dashed currentColor;
+  padding: 0.5mm 1mm;
+  &.above {
+    flex-direction: column-reverse;
+  }
+}
+img {
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 0;
+  object-fit: contain;
+}
+span {
+  max-width: 100%;
+  padding-inline: 2.5mm;
+  font-weight: var(--weight-bold);
+  font-size: clamp(9pt, calc(60pt / var(--rows)), 13pt);
+  line-height: 1.2;
+}
+.velcro-dot {
+  position: absolute;
+  bottom: 1mm;
+  right: 1mm;
+  width: 2.5mm;
+  height: 2.5mm;
+  border: 0.3mm dashed currentColor;
+  border-radius: 50%;
+}

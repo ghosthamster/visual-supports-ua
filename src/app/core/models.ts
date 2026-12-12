@@ -28,7 +28,12 @@ export interface SymbolRecord {
   lastUsedAt?: number;
 }
 
-export type BoardType = 'firstThen' | 'schedule' | 'token' | 'choice';
+export type BoardType = 'firstThen' | 'schedule' | 'token' | 'choice' | 'week';
+
+export interface WeekDay {
+  count: number;
+  note?: string;
+}
 
 export interface BoardItem {
   symbolId: string | null;
@@ -94,6 +99,8 @@ export interface Board {
   /** Header text, e.g. "Я хочу..." on a choice board. */
   header?: string;
   items: BoardItem[];
+  /** Week only. Five or seven consecutive runs of items, starting on Monday. */
+  days?: WeekDay[];
   /** token board reward */
   reward?: BoardItem;
   style: BoardStyle;

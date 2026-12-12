@@ -75,7 +75,7 @@
   @if (session.error()) {
     <p role="alert">{{ session.error() }}</p>
   }
-  <div class="workspace">
+  <div class="workspace" [class.week-editor]="board.type === 'week'">
     <section class="canvas" aria-label="Редактор дошки">
       <input
         class="vs-control board-title"
@@ -86,7 +86,23 @@
         (blur)="title.value = board.title.trim()"
         (keydown.enter)="title.blur()"
       />
+      @if (board.type === 'week') {
+        <div class="week-options" role="group" aria-label="Дні тижня">
+          @for (n of weekLengths; track n) {
+            <button
+              type="button"
+              class="vs-btn"
+              [class.vs-btn--secondary]="board.days?.length !== n"
+              [attr.aria-pressed]="board.days?.length === n"
+              (click)="setWeekLength(n)"
+            >
+              {{ n === 5 ? 'Пн–Пт' : 'Пн–Нд' }}
+            </button>
+          }
+        </div>
+      }
       <app-board-view
+        [(day)]="day"
         [board]="session.preview()!"
         [symbolLabels]="session.labels()"
         [symbolImages]="session.images()"
@@ -96,18 +112,69 @@
         (toggleDone)="toggle($event)"
       />
 
+      @if (board.type === 'week' && board.days; as days) {
+        <div class="week-options">
+          <h2 aria-live="polite">{{ names[day()] }}</h2>
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary"
+            aria-haspopup="dialog"
+            [disabled]="!entries().length"
+            (click)="cardStatus.set(''); destinations.set([]); copyDialog.showModal()"
+          >
+            Копіювати день
+          </button>
+          <input
+            class="vs-control"
+            #note
+            [attr.maxlength]="noteLimit"
+            placeholder="Нотатка на день"
+            [attr.aria-label]="'Нотатка на день, ' + names[day()]"
+            [value]="days[day()].note ?? ''"
+            (input)="setNote(note.value)"
+          />
+        </div>
+        <dialog #copyDialog class="item-tools" aria-labelledby="copy-heading">
+          <h2 id="copy-heading">Копіювати день · {{ names[day()] }}</h2>
+          <p>Картки у вибраних днях буде замінено. Нотатки залишаться без змін.</p>
+          @for (d of days; track $index; let i = $index) {
+            @if (i !== day()) {
+              <label class="destination"
+                ><input
+                  type="checkbox"
+                  [checked]="destinations().includes(i)"
+                  (change)="toggleDestination(i)"
+                />{{ names[i] }}</label
+              >
+            }
+          }
+          <div class="actions">
+            <button type="button" class="vs-btn vs-btn--secondary" (click)="copyDialog.close()">
+              Скасувати
+            </button>
+            <button
+              type="button"
+              class="vs-btn"
+              [disabled]="!destinations().length"
+              (click)="copyCards(); copyDialog.close()"
+            >
+              Скопіювати
+            </button>
+          </div>
+        </dialog>
+      }
       <div class="cards-bar">
         <h2>{{ board.type === 'token' ? 'Нагорода' : 'Картки' }}</h2>
-        @if (board.type !== 'token' && board.items.length < limits[board.type][1]) {
+        @if (board.type !== 'token' && entries().length < limits[board.type][1]) {
           <button #addCard type="button" class="vs-btn vs-btn--secondary" (click)="add()">
             + Додати картку
           </button>
         }
       </div>
-      <span class="sr-only" role="status">{{ deleteStatus() }}</span>
+      <span class="sr-only" role="status">{{ cardStatus() }}</span>
       <div class="card-list">
         @for (
-          entry of board.type === 'token' ? [board.reward] : board.items;
+          entry of board.type === 'token' ? [board.reward] : entries();
           track $index;
           let i = $index
         ) {
@@ -209,7 +276,9 @@
         }
       </div>
       @if (target() !== 'reward') {
-        @let vertical = board.type === 'schedule' && board.style.orientation !== 'horizontal';
+        @let vertical =
+          board.type === 'week' ||
+          (board.type === 'schedule' && board.style.orientation !== 'horizontal');
         <div class="actions">
           <button
             type="button"
@@ -224,7 +293,7 @@
             type="button"
             class="vs-btn vs-btn--secondary"
             #later
-            [disabled]="target() === board.items.length - 1"
+            [disabled]="target() === entries().length - 1"
             (click)="move(1, earlier)"
           >
             {{ vertical ? 'Пізніше ↓' : 'Пізніше →' }}
@@ -233,7 +302,7 @@
         <button
           type="button"
           class="vs-btn vs-btn--danger"
-          [disabled]="board.items.length <= limits[board.type][0]"
+          [disabled]="entries().length <= limits[board.type][0]"
           (click)="remove(); tools.close()"
         >
           Видалити картку

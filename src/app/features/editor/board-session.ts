@@ -1,5 +1,13 @@
 import { Location } from '@angular/common';
-import { computed, DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  inject,
+  Injectable,
+  InjectionToken,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { Board, BoardItem, ScheduleShowMode, SymbolRecord } from '../../core/models';
@@ -9,6 +17,7 @@ import {
   BoardRepository,
 } from '../../core/services/board-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { openingDay, resetProgress } from '../../core/week';
 import { KidSession } from '../kid-home/kid-session';
 
 export const RELOAD_ON_CONFLICT = new InjectionToken<boolean>('RELOAD_ON_CONFLICT');
@@ -53,6 +62,13 @@ export class BoardSession {
   }
 
   readonly board = signal<Board | undefined>(undefined);
+  readonly day = linkedSignal<{ id?: string; length: number }, number>({
+    source: () => ({ id: this.board()?.id, length: this.board()?.days?.length ?? 0 }),
+    computation: ({ id, length }, previous): number =>
+      previous && previous.source.id === id && previous.value < length
+        ? previous.value
+        : openingDay(length),
+  });
   readonly error = signal('');
   readonly status = signal<'saved' | 'saving' | 'failed' | 'conflict'>('saved');
   readonly images = computed(() =>
@@ -265,9 +281,12 @@ export class BoardSession {
 
   resetDone(): void {
     const board = this.board()!;
-    const items = board.items.map((item) => ({ ...item, done: false }));
+    const day = board.type === 'week' ? this.day() : undefined;
+    const items = resetProgress(board, day);
     this.board.set({ ...board, items });
-    this.pending.push(() => this.repository.resetDone(board));
+    this.pending.push(() =>
+      day === undefined ? this.repository.resetDone(board) : this.repository.resetDone(board, day),
+    );
     void this.flush();
   }
 

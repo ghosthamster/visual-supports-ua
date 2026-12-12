@@ -12,6 +12,19 @@ app-board-show-page {
     box-shadow: var(--shadow-md);
   }
 
+  app-week-board .schedule-board.mode-show .schedule-header {
+    padding-right: 0;
+    flex-wrap: nowrap;
+    .schedule-title {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .progress-badge {
+      flex-shrink: 0;
+    }
+  }
   .presentation {
     flex: 1 1 auto;
     width: 100%;

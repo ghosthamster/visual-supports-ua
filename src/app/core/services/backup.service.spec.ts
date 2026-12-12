@@ -56,6 +56,20 @@ describe('BackupService', () => {
     await db.delete();
   });
 
+  it('restores a week with progress and notes, rejecting broken day boundaries before replacing', async () => {
+    const created = await boards.create('week');
+    created.days![3] = { count: 1, note: 'Басейн' };
+    created.items = [{ symbolId: 'arasaac:2248', label: 'Вода', done: true }];
+    const saved = await boards.save(created);
+    const file = await backups.exportBackup();
+    await backups.clearAll();
+    await backups.importBackup(file, 'replace');
+    expect(await boards.get(saved.id)).toEqual(saved);
+    const broken = new Blob([JSON.stringify({ ...empty, boards: [{ ...saved, items: [] }] })]);
+    await expect(backups.importBackup(broken, 'replace')).rejects.toThrow('пошкоджено');
+    expect(await boards.list()).toEqual([saved]);
+  });
+
   it.each([1, 2, 3])(
     'migrates v%i backups without scales to v4 in both merge and replace modes',
     async (schemaVersion) => {

@@ -1,0 +1,109 @@
+@if (mode() === 'print') {
+  <app-week-print
+    [board]="board()"
+    [symbolImages]="symbolImages()"
+    [symbolLabels]="symbolLabels()"
+  />
+} @else if (mode() === 'show') {
+  <div class="day-nav" role="group" aria-label="Перегортання днів">
+    <button
+      type="button"
+      class="vs-btn vs-btn--secondary"
+      aria-label="Попередній день"
+      (click)="go(-1)"
+    >
+      ←
+    </button>
+    <span aria-live="polite"
+      >{{ names[day()] }}
+      @if (today() === day()) {
+        <small>Сьогодні</small>
+      }
+    </span>
+    <button
+      type="button"
+      class="vs-btn vs-btn--secondary"
+      aria-label="Наступний день"
+      (click)="go(1)"
+    >
+      →
+    </button>
+  </div>
+  @if (selected().note) {
+    <p class="note">{{ selected().note }}</p>
+  }
+  @if (filled()) {
+    <app-schedule-board
+      [board]="schedule()"
+      [symbolImages]="symbolImages()"
+      [symbolLabels]="symbolLabels()"
+      mode="show"
+      (toggleDone)="toggleDone.emit(selected().start + $event)"
+      (resetAll)="resetAll.emit()"
+    />
+  } @else {
+    <p class="empty">
+      {{ day() === today() ? 'На сьогодні немає карток' : 'На цей день немає карток' }}
+    </p>
+  }
+} @else {
+  @let style = board().style;
+  <div
+    class="week"
+    [class.weekdays]="columns().length === 5"
+    [style.--days]="columns().length"
+    [style.--board-raw-color]="style.boardColor"
+    [style.font-family]="font()"
+  >
+    <div class="day-tabs" role="group" aria-label="Виберіть день">
+      @for (column of columns(); track column.index; let i = $index) {
+        <button
+          type="button"
+          #tab
+          class="day-tab"
+          [attr.aria-label]="dayLabel(i, column.items.length) + ', ' + short[i]"
+          [attr.aria-pressed]="i === day()"
+          [attr.aria-current]="i === today() ? 'date' : null"
+          (click)="day.set(i)"
+        >
+          <span class="full">{{ names[i] }}</span><span class="short">{{ short[i] }}</span>
+        </button>
+      }
+    </div>
+    <div class="columns">
+      @for (column of columns(); track column.index; let i = $index) {
+        <section
+          class="column"
+          [class.active]="i === day()"
+          [class.today]="i === today()"
+          [attr.aria-label]="dayLabel(i, column.items.length)"
+        >
+          @if (i === today()) {
+            <strong>Сьогодні</strong>
+          }
+          @if (column.note) {
+            <span>{{ column.note }}</span>
+          }
+          @for (item of column.items; track $index; let j = $index) {
+            <app-symbol-card
+              [imageUrl]="image(item, symbolImages())"
+              [label]="label(item, symbolLabels())"
+              [ariaLabel]="
+                names[i] + ', ' + (j + 1) + '. ' + (label(item, symbolLabels()) || 'Обрати символ')
+              "
+              [empty]="!item.symbolId"
+              [size]="style.symbolSize"
+              [fontFamily]="style.fontFamily"
+              [labelPosition]="style.labelPosition"
+              [letterCase]="style.letterCase"
+              [done]="item.done"
+              (pick)="day.set(i); itemPick.emit(j)"
+            />
+          } @empty {
+            <span class="blank">Немає карток</span>
+          }
+        </section>
+      }
+    </div>
+  </div>
+}
