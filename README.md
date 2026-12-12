@@ -17,7 +17,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA), Government of Aragon.
 
 ## Vocabulary and card sets
 
-- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **3,155 words and phrases**,
+- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **3,413 words and phrases**,
   each with a pinned ARASAAC pictogram, in 23 categories (routine, hygiene, body, food, clothes,
   home, school, play, animals, nature, transport, emotions, requests, people, places, actions,
   rewards, descriptors, time, sport, music, holidays, toys). A teacher can review all of it,
@@ -34,7 +34,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA), Government of Aragon.
   pictogram, and every set must fit the tracing worksheet's row width (`worksheets.spec.ts`).
 - `vocabulary-uk.spec.ts` enforces unique ids and forms, lower-case Ukrainian letters only, and an
   English term on every entry. Run it after editing the dictionary.
-- The 1,835 round 3–5 words (1,320 hand-curated ones plus these make the 3,155 total) live in `src/app/data/vocabulary-uk-round3.ts`, a generated file
+- The 2,093 round 3–6 words (1,320 hand-curated ones plus these make the 3,413 total) live in `src/app/data/vocabulary-uk-round3.ts`, a generated file
   (the hand-curated entries stay in `vocabulary-uk.ts`; one array literal of 2,000+ entries is too
   big for the TypeScript compiler). To add or replace a reviewed batch:
   `node scripts/add-vocabulary.mjs words.json`. It checks that every word, alias and pictogram id is
