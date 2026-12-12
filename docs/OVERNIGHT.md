@@ -26,10 +26,10 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 
 - [x] feat/card-sets: PR #10 merged — «Набори карток» /sets: 8 printable sets (incl. «Безпека» with сховатися), S/M/L, Fitzgerald colours by word type + printed legend, 6mm key-ring hole, remembered print settings. Gemini → Claude review → Claude fixes; post-merge Codex/Gemini review pending (quota).
 
-- [~] feat/print-formats: «Формат друку» — A4 / workbook strips (≤160mm, several per sheet) / whiteboard (A4 landscape, big; each card full-page) (Claude) — Claude hit 5h limit ~01:30; WIP saved (wip/print-formats), Codex finishing from 04:15
-- [~] feat/visual-timer: /timer — Time-Timer-style shrinking disc, «Що потім?» picture, wake lock, tablet/whiteboard fullscreen (Claude) — Claude hit limit; WIP (≈2.4k lines) on wip/timer, Gemini finishing from 04:15
-- [~] feat/vocabulary-more: Claude hit limit before committing; restarted 04:15 with ~120 prioritised words (Claude)
-- [~] Codex post-merge review of Claude-written fixes in #9/#10/#11 + editor a11y
+- [~] feat/print-formats: PR #14 — A4 / workbook strips (160mm) / whiteboard landscape + card-per-page. Codex (from Claude WIP) → Gemini review (3 minor, fixed by me). Merging after CI.
+- [~] feat/visual-timer: PR #15 — /timer. Claude WIP → Gemini → Codex review (5 issues: lingering chime, phone overlap, wake-lock race, late +1 хв, wrong announcement) → Gemini fixing.
+- [x] feat/vocabulary-more: PR #13 merged — 146 new visually-checked words (232 → 378): body/pain, clothing steps, Ukrainian food, weekdays, seasons/weather, colours, places, transport, helpers, обережно/можна. Claude → Gemini review (fixed weekday off-by-one, removed «відбій» from siren, 10 picture swaps, russianisms).
+- [x] PR #12 merged — Codex post-merge review found & fixed: wrong choice saved after reorder in another tab, stale reset hold, Now/Next caption clipping, e2e port collisions; show mode now reloads silently without leaving fullscreen. Claude reviewed.
 - [ ] Next: ready-made board templates on the library page (after timer, both touch library)
 
 Note: 01:30–04:10 all three providers were out of quota (Gemini 00:39, Claude ~01:30, Codex since 00:05); work resumed 04:15.
