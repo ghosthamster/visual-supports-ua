@@ -1,0 +1,210 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  OnInit,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { UkSpeechService } from '../../core/services/uk-speech.service';
+import { ShowBoard } from '../boards/show-board/show-board';
+import { SymbolImage } from '../symbols/symbol-image';
+import { buildRound, type GameConfig, GAMES } from './game-config';
+import type { Pool } from './rounds';
+
+@Component({
+  selector: 'app-game-play',
+  imports: [ShowBoard, SymbolImage],
+  providers: [UkSpeechService],
+  templateUrl: './game-play.html',
+  styleUrl: './game-play.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class GamePlay implements OnInit {
+  readonly config = input.required<GameConfig>();
+  readonly pools = input.required<Pool[]>();
+  readonly exit = output<void>();
+  private readonly speech = inject(UkSpeechService);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly topCard = viewChild<ElementRef<HTMLButtonElement>>('topCard');
+  private readonly nextButton = viewChild<ElementRef<HTMLButtonElement>>('nextButton');
+  private readonly seed = signal(Math.floor(Math.random() * 2 ** 32));
+  private closeCards?: ReturnType<typeof setTimeout>;
+  private drag?: { pointer: number; x: number; y: number };
+  private dragged = false;
+
+  protected readonly game = computed(() => this.config().game);
+  protected readonly title = computed(() => GAMES.find((item) => item.id === this.game())!.title);
+  protected readonly round = computed(() => buildRound(this.config(), this.pools(), this.seed()));
+  protected readonly prompt = computed(() =>
+    this.game() === 'show'
+      ? 'Покажи «' + this.round().cards[this.round().answer!].labelUk + '»'
+      : this.title(),
+  );
+  protected readonly columns = computed(() => {
+    const n = this.round().cards.length;
+    return n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4;
+  });
+  protected readonly opened = signal<number[]>([]);
+  protected readonly matched = signal<number[]>([]);
+  protected readonly position = signal(0);
+  protected readonly selected = signal(false);
+  protected readonly offset = signal('');
+  protected readonly retry = signal<number | null>(null);
+  protected readonly feedback = signal<'retry' | 'success' | null>(null);
+  protected readonly done = computed(() => {
+    const { cards } = this.round();
+    if (this.game() === 'pairs') return this.matched().length === cards.length;
+    if (this.game() === 'sort') return this.position() === cards.length;
+    return this.matched().length > 0;
+  });
+  protected readonly examples = computed(() => {
+    const placed = this.round().cards.slice(0, this.position()).reverse();
+    return this.round().bins?.map(
+      (bin) => placed.find((card) => bin.cards.includes(card)) ?? bin.example,
+    );
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.closeCards));
+  }
+
+  ngOnInit() {
+    if (this.game() === 'show') this.repeat();
+  }
+
+  protected repeat() {
+    this.speech.speak(this.prompt());
+  }
+
+  protected restart() {
+    clearTimeout(this.closeCards);
+    const previous = this.round();
+    // A small custom pool can yield the same order on successive seeds.
+    for (let i = 0; i < 32; i++) {
+      this.seed.update((value) => (value + 1) >>> 0);
+      if (
+        this.round().answer !== previous.answer ||
+        this.round().cards.some((card, index) => card.id !== previous.cards[index].id)
+      )
+        break;
+    }
+    this.opened.set([]);
+    this.matched.set([]);
+    this.selected.set(false);
+    this.position.set(0);
+    this.feedback.set(null);
+    this.retry.set(null);
+    this.cancelDrag();
+    if (this.game() === 'show') this.repeat();
+    this.focusCard();
+  }
+
+  protected choose(index: number) {
+    if (this.done() || this.matched().includes(index)) return;
+    const card = this.round().cards[index];
+    if (this.config().speech) this.speech.speak(card.labelUk);
+    if (this.game() !== 'pairs') {
+      if (index !== this.round().answer) return this.again(index);
+      this.matched.set([index]);
+      this.success();
+      return;
+    }
+    const [first, second] = this.opened();
+    if (first === undefined || second !== undefined) {
+      clearTimeout(this.closeCards);
+      this.opened.set([index]);
+      this.feedback.set(null);
+      this.retry.set(null);
+    } else if (first !== index) {
+      if (this.round().cards[first].id === card.id) {
+        this.matched.update((previous) => [...previous, first, index]);
+        this.opened.set([]);
+        this.success();
+      } else {
+        this.opened.set([first, index]);
+        this.again(index);
+        this.closeCards = setTimeout(() => {
+          this.opened.set([]);
+          this.retry.set(null);
+        }, 1400);
+      }
+    }
+  }
+
+  protected selectCard(event?: MouseEvent) {
+    if (event?.detail && this.dragged) return;
+    if (this.done()) return;
+    this.selected.set(true);
+    this.retry.set(null);
+    this.feedback.set(null);
+    if (this.config().speech) this.speech.speak(this.round().cards[this.position()].labelUk);
+  }
+
+  protected place(index: number) {
+    if (this.done() || !this.selected()) return;
+    const bin = this.round().bins![index];
+    if (!bin.cards.includes(this.round().cards[this.position()])) return this.again(index);
+    this.position.update((value) => value + 1);
+    this.selected.set(false);
+    this.success();
+    if (!this.done()) this.focusCard();
+  }
+
+  private success() {
+    this.retry.set(null);
+    this.feedback.set('success');
+    if (this.done())
+      afterNextRender(() => this.nextButton()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private again(index: number) {
+    this.retry.set(index);
+    this.feedback.set('retry');
+  }
+
+  private focusCard() {
+    afterNextRender(() => this.topCard()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected startDrag(event: PointerEvent) {
+    if (!event.isPrimary || event.button !== 0) return;
+    this.dragged = false;
+    this.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  protected moveDrag(event: PointerEvent) {
+    if (this.drag?.pointer !== event.pointerId) return;
+    const x = event.clientX - this.drag.x;
+    const y = event.clientY - this.drag.y;
+    if (!this.dragged && Math.hypot(x, y) < 8) return;
+    if (!this.dragged) this.selectCard();
+    this.dragged = true;
+    this.offset.set('translate(' + x + 'px,' + y + 'px)');
+  }
+
+  protected endDrag(event: PointerEvent) {
+    if (this.drag?.pointer !== event.pointerId) return;
+    this.cancelDrag();
+    if (!this.dragged) return;
+    const target = this.document
+      .elementsFromPoint(event.clientX, event.clientY)
+      .find((el) => el.hasAttribute('data-bin'));
+    if (target) this.place(Number(target.getAttribute('data-bin')));
+  }
+
+  protected cancelDrag() {
+    this.drag = undefined;
+    this.offset.set('');
+  }
+}

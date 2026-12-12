@@ -96,7 +96,7 @@
     </ol>
   } @else {
     <p class="empty-note">
-      Поки нічого не обрано. Додайте нижче дошки, соціальні історії, дошки спілкування, шкали або
+      Поки нічого не обрано. Додайте нижче дошки, соціальні історії, дошки спілкування, шкали, ігри або
       таймер.
     </p>
   }
@@ -298,6 +298,30 @@
           <a routerLink="/scales" class="inline-link">Перейти до шкал</a>
         </p>
       }
+    </div>
+
+    <div class="picker-group">
+      <h3>Ігри</h3>
+      @let gamesAdded = selectedIds().has('games');
+      <div class="option-card" [class.is-added]="gamesAdded">
+        <span class="option-thumb" aria-hidden="true">
+          <app-kid-tile-visual kind="games" />
+        </span>
+        <div class="option-info">
+          <strong class="option-title">Остання налаштована гра</strong>
+          <a routerLink="/games" class="inline-link">Налаштувати гру</a>
+        </div>
+        <button
+          type="button"
+          class="pick-btn"
+          [class.primary]="gamesAdded"
+          [attr.aria-pressed]="gamesAdded"
+          [disabled]="!gamesAdded && isFull()"
+          (click)="toggleGames()"
+        >
+          {{ gamesAdded ? 'Прибрати ігри' : 'Додати ігри' }}
+        </button>
+      </div>
     </div>
 
     <div class="picker-group">

@@ -5,6 +5,7 @@ const ROUTES = [
   '/activities',
   '/talk',
   '/templates',
+  '/games',
   '/sets',
   '/sets/requests',
   '/stories',
@@ -180,6 +181,7 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
     'Шкали',
     'Набори',
     'Символи',
+    'Ігри',
     'Таймер',
     'Дитячий екран',
     'Теми',
@@ -215,7 +217,7 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
   expect(sheetBox!.y + sheetBox!.height).toBeLessThanOrEqual(navBox!.y);
   expect(await horizontalOverflow(page)).toBe(0);
 
-  // Clicking outside closes the sheet. With nine links it covers most of a short phone screen,
+  // Clicking outside closes the sheet. With ten links it covers most of a short phone screen,
   // so click the empty corner of the top bar.
   await page.mouse.click(4, 4);
   await expect(popover).toBeHidden();

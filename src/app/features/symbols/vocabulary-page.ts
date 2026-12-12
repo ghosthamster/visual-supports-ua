@@ -3,32 +3,7 @@ import { RouterLink } from '@angular/router';
 import { type VocabularyCategory, type VocabularyEntry } from '../../data/vocabulary-uk';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { SEARCH_VOCABULARY } from '../../core/services/symbol-search.service';
-
-export const CATEGORY_LABELS: Record<VocabularyCategory, string> = {
-  routine: 'Розпорядок дня',
-  hygiene: 'Гігієна',
-  body: "Тіло і здоров'я",
-  food: 'Їжа та напої',
-  clothes: 'Одяг',
-  home: 'Дім',
-  school: 'Школа',
-  play: 'Гра',
-  animals: 'Тварини',
-  nature: 'Природа',
-  transport: 'Транспорт',
-  emotions: 'Емоції',
-  requests: 'Прохання',
-  people: 'Люди',
-  places: 'Місця',
-  actions: 'Дії',
-  rewards: 'Нагороди',
-  descriptors: 'Ознаки',
-  time: 'Час',
-  sport: 'Спорт',
-  music: 'Музика',
-  holidays: 'Свята',
-  toys: 'Іграшки',
-};
+import { CATEGORY_LABELS } from '../../data/category-labels';
 
 interface Group {
   category: string;

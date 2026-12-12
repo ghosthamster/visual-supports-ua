@@ -72,6 +72,13 @@ export const routes: Routes = [
         data: { title: 'Шкали' },
       },
       {
+        path: 'games',
+        loadComponent: () => import('./features/games/games-page').then((m) => m.GamesPage),
+        canActivate: [kidSessionGuard],
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+        data: { title: 'Ігри', kidAllowed: true, kidRequireFrom: true },
+      },
+      {
         path: 'activities',
         loadComponent: () =>
           import('./features/activities/activities-page').then((m) => m.ActivitiesPage),

@@ -1,0 +1,202 @@
+@if (!kid()) {
+  <header>
+    <h1>Ігри</h1>
+    <p>Оберіть гру та малюнки для дитини. Грайте у своєму темпі.</p>
+  </header>
+  <div class="choices" role="group" aria-label="Вибір гри">
+    @for (item of games; track item.id) {
+      <button
+        type="button"
+        class="choice"
+        [attr.aria-pressed]="game().id === item.id"
+        (click)="change({ game: item.id })"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 48 40"
+          width="48"
+          height="40"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+        >
+          @switch (item.id) {
+            @case ('pairs') {
+              <rect x="2" y="7" width="19" height="26" rx="4" />
+              <rect x="27" y="7" width="19" height="26" rx="4" />
+              <circle cx="11.5" cy="20" r="4" />
+              <circle cx="36.5" cy="20" r="4" />
+            }
+            @case ('odd') {
+              <circle cx="8" cy="20" r="6" />
+              <circle cx="24" cy="20" r="6" />
+              <path d="M40 13l6 13H34z" />
+            }
+            @case ('sort') {
+              <path d="M2 24h19l-3 11H5zM27 24h19l-3 11H30z" />
+              <circle cx="11.5" cy="12" r="6" />
+              <rect x="31" y="6" width="11" height="12" rx="2" />
+            }
+            @case ('show') {
+              <path d="M5 15h7l10-9v28l-10-9H5zM30 13q7 7 0 14M36 6q14 14 0 28" />
+            }
+          }
+        </svg>
+        {{ item.title }}
+      </button>
+    }
+  </div>
+  <div class="options">
+    <section>
+      <h2>Малюнки</h2>
+      @for (pool of groups(); track $index; let i = $index) {
+        <div class="pool">
+          <label>
+            @switch (game().id) {
+              @case ('odd') {
+                {{ i ? 'Зайвий малюнок' : 'Основна група' }}
+              }
+              @case ('sort') {
+                Група {{ i + 1 }}
+              }
+              @default {
+                Джерело малюнків
+              }
+            }
+            <select
+              class="vs-control"
+              [ngModel]="pool.source"
+              (ngModelChange)="group(i, { source: $event })"
+            >
+              <option value="custom">Власний вибір</option>
+              <optgroup label="Набори карток">
+                @for (set of sets; track set.id) {
+                  <option [value]="set.id">{{ set.name }}</option>
+                }
+              </optgroup>
+              <optgroup label="Категорії словника">
+                @for (category of categories; track category.id) {
+                  <option [value]="category.id">{{ category.name }}</option>
+                }
+              </optgroup>
+            </select>
+          </label>
+          @if (pool.source === 'custom') {
+            @if (game().id === 'sort') {
+              <label
+                >Назва групи {{ i + 1
+                }}<input
+                  class="vs-control"
+                  maxlength="40"
+                  [ngModel]="pool.name"
+                  (ngModelChange)="group(i, { name: $event })"
+              /></label>
+            }
+            <div class="strip">
+              @for (key of pool.picks; track key) {
+                @let picture = images.value()?.get(key);
+                <button
+                  type="button"
+                  class="vs-btn vs-btn--secondary remove"
+                  (click)="remove(i, key)"
+                  [attr.aria-label]="
+                    'Прибрати «' + (picture?.labelUk || 'малюнок ' + ($index + 1)) + '»'
+                  "
+                >
+                  @if (picture) {
+                    <app-symbol-image [symbol]="picture" />
+                  }
+                  <span aria-hidden="true">×</span>
+                </button>
+              }
+              <button type="button" class="vs-btn vs-btn--secondary" (click)="pick(i)">
+                Додати малюнок
+              </button>
+            </div>
+          } @else {
+            <div class="strip" aria-hidden="true">
+              @for (picture of pools()[i].pictures.slice(0, 5); track picture.id) {
+                <app-symbol-image [symbol]="picture" />
+              }
+            </div>
+          }
+        </div>
+      }
+      <p>Щоб грати без інтернету, дочекайтеся завантаження малюнків на цьому пристрої.</p>
+    </section>
+    <section>
+      <h2>Налаштування</h2>
+      <label
+        >{{ game().quantity }}
+        <select
+          class="vs-control"
+          [ngModel]="config().counts[game().id]"
+          (ngModelChange)="count($event)"
+        >
+          @for (number of game().counts; track number) {
+            <option [ngValue]="number">{{ number }}</option>
+          }
+        </select>
+      </label>
+      <label class="check">
+        <input
+          type="checkbox"
+          [ngModel]="config().labels"
+          (ngModelChange)="change({ labels: $event })"
+        />
+        Підписи під малюнками
+      </label>
+      <label class="check">
+        <input
+          type="checkbox"
+          [ngModel]="config().speech"
+          (ngModelChange)="change({ speech: $event })"
+        />
+        Озвучувати після натискання
+      </label>
+      @if (game().id === 'show') {
+        <p>Завдання «Покажи…» звучить на початку кожного раунду.</p>
+      }
+      <button
+        type="button"
+        class="vs-btn play"
+        aria-label="Почати гру"
+        [disabled]="images.isLoading() || !!problem()"
+        (click)="playing.set(true)"
+      >
+        {{ images.isLoading() ? 'Завантажую малюнки…' : 'Почати гру' }}
+      </button>
+      @if (notice()) {
+        <p role="status">{{ notice() }}</p>
+      }
+    </section>
+  </div>
+  <app-symbol-picker (picked)="picked($event)" />
+}
+@if (images.isLoading()) {
+  @if (kid()) {
+    <p role="status">Завантажую малюнки…</p>
+  }
+} @else {
+  @if (problem() || (missing() && !kid())) {
+    <div class="message" role="status">
+      @if (missing()) {
+        <p>Не всі малюнки доступні на цьому пристрої.</p>
+        <button type="button" class="vs-btn vs-btn--secondary" (click)="images.reload()">
+          Завантажити ще раз
+        </button>
+      }
+      @if (problem()) {
+        <p>{{ kid() ? 'Гра поки недоступна.' : problem() }}</p>
+      }
+    </div>
+  }
+  @if ((playing() || kid()) && !problem()) {
+    <app-game-play [config]="config()" [pools]="pools()" (exit)="exit()" />
+  }
+}
+@if (kid() && (images.isLoading() || problem())) {
+  <a class="vs-btn" routerLink="/kid" [replaceUrl]="true">Назад на дитячий екран</a>
+}
