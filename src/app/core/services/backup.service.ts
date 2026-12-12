@@ -320,7 +320,9 @@ export class BackupService {
   }
 
   async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<void> {
-    const { symbols, boards, stories, talkBoards, childProfiles, settings } = parseBackup(await file.text());
+    const { symbols, boards, stories, talkBoards, childProfiles, settings } = parseBackup(
+      await file.text(),
+    );
     const db = this.db;
     await db.transaction('rw', db.tables, async () => {
       // A board or story may reference a profile that was deleted on the exporting device.

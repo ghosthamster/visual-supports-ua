@@ -4,6 +4,7 @@ import type { AppDb } from '../../core/db';
 import type { SymbolRecord } from '../../core/models';
 import { BoardRepository } from '../../core/services/board-repository';
 import { StoryRepository } from '../../core/services/story-repository';
+import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { setupTestDb } from '../../core/services/test-db';
 import { SymbolsPage } from './symbols-page';
 
@@ -278,9 +279,43 @@ describe('SymbolsPage', () => {
       });
     });
 
-    it('counts both boards and stories and clears all references in one transaction', async () => {
+    it('asks for confirmation again when a hidden talk cell starts using the symbol', async () => {
+      const talk = TestBed.inject(TalkBoardRepository);
+      click('[aria-label="Видалити: дім"]');
+      await waitForUi(() =>
+        expect(el.querySelector('dialog .solid')?.textContent?.trim()).toBe('Видалити'),
+      );
+      const board = await talk.create();
+      board.cells[9] = { symbolId: 'photo:1', label: 'дім' };
+      const saved = await talk.save({ ...board, size: '2×2' });
+
+      click('dialog .btn.solid');
+      await waitForUi(() => {
+        expect(el.querySelector('dialog .warning')?.textContent).toContain(
+          'на 1 дошці спілкування',
+        );
+        expect(el.querySelector('dialog .solid')?.textContent?.trim()).toBe(
+          'Видалити й прибрати з дошок спілкування',
+        );
+      });
+      expect(await db.symbols.get('photo:1')).toBeDefined();
+      expect(await talk.get(board.id)).toEqual(saved);
+      click('dialog .btn.solid');
+      await waitForUi(async () => {
+        expect(await db.symbols.get('photo:1')).toBeUndefined();
+        const cleared = await talk.get(board.id);
+        expect(cleared?.cells[9]).toBeNull();
+        expect(cleared?.updatedAt).toBeGreaterThan(saved.updatedAt);
+      });
+    });
+
+    it('counts boards, stories and talk boards and clears all references in one transaction', async () => {
       const boards = TestBed.inject(BoardRepository);
       const stories = TestBed.inject(StoryRepository);
+      const talk = TestBed.inject(TalkBoardRepository);
+      const cell = { symbolId: 'photo:1', label: 'дім' };
+      const other = { symbolId: 'arasaac:1', label: 'яблуко' };
+      const grid = await talk.create('Моя дошка', [cell, other, cell]);
       const board = await boards.create('choice');
       board.items[0] = { symbolId: 'photo:1', done: false };
       await boards.save(board);
@@ -294,8 +329,9 @@ describe('SymbolsPage', () => {
         const warning = el.querySelector('dialog .warning')?.textContent ?? '';
         expect(warning).toContain('на 1 дошці');
         expect(warning).toContain('в 1 історії');
+        expect(warning).toContain('на 1 дошці спілкування');
         expect(el.querySelector('dialog .solid')?.textContent?.trim()).toBe(
-          'Видалити й прибрати з дошок та історій',
+          'Видалити й прибрати з дошок, історій та дошок спілкування',
         );
       });
 
@@ -303,6 +339,7 @@ describe('SymbolsPage', () => {
       await waitForUi(async () => {
         expect(await db.symbols.get('photo:1')).toBeUndefined();
         expect((await boards.get(board.id))?.items[0].symbolId).toBeNull();
+        expect((await talk.get(grid.id))?.cells.slice(0, 3)).toEqual([null, other, null]);
         expect((await stories.get(story.id))?.pages[0].symbolIds).toEqual([]);
       });
     });

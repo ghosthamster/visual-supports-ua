@@ -22,6 +22,19 @@ export interface TalkBoard {
   updatedAt: number;
 }
 
+// Include hidden cells so resizing cannot bring back a deleted symbol.
+export function talkBoardUsesSymbol(board: TalkBoard, symbolId: string): boolean {
+  return board.cells.some((cell) => cell?.symbolId === symbolId);
+}
+
+export function clearTalkBoardSymbol(board: TalkBoard, symbolId: string, now: number): TalkBoard {
+  return {
+    ...board,
+    cells: board.cells.map((cell) => (cell?.symbolId === symbolId ? null : cell)),
+    updatedAt: Math.max(now, board.updatedAt + 1),
+  };
+}
+
 export function grid(size: GridSize) {
   const [rows, columns] = size.split('×').map(Number);
   return { rows, columns, count: rows * columns };

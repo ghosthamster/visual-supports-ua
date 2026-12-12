@@ -114,38 +114,19 @@
   >
     @if (toDelete(); as record) {
       <h2 id="delete-title">Видалити «{{ record.labelUk }}»?</h2>
-      @if (usedOnBoards() > 0 && usedInStories() > 0) {
+      @if (usageText(); as usage) {
         <p class="warning" role="alert">
-          Цей символ використовується на {{ usedOnBoards() }} {{ boardsWord(usedOnBoards()) }} та
-          {{ storiesPhrase(usedInStories()) }}. Якщо видалити його, на дошках і в історіях
-          залишаться порожні місця.
-        </p>
-      } @else if (usedOnBoards() > 0) {
-        <p class="warning" role="alert">
-          Цей символ використовується на {{ usedOnBoards() }} {{ boardsWord(usedOnBoards()) }}. Якщо
-          видалити його, на дошках залишаться порожні місця.
-        </p>
-      } @else if (usedInStories() > 0) {
-        <p class="warning" role="alert">
-          Цей символ використовується {{ storiesPhrase(usedInStories()) }}. Якщо видалити його, в
-          історіях залишаться сторінки без цієї картинки.
+          Цей символ використовується {{ usage.places }}. Якщо видалити його, картинка зникне
+          з усіх цих матеріалів.
         </p>
       } @else {
         <p>Символ зникне з вашої бібліотеки.</p>
       }
       <div class="row">
         <button type="button" class="btn" autofocus (click)="closeDelete()">Скасувати</button>
-        @if (usedOnBoards() > 0 && usedInStories() > 0) {
+        @if (usageText(); as usage) {
           <button type="button" class="btn danger solid" (click)="confirmDelete(true)">
-            Видалити й прибрати з дошок та історій
-          </button>
-        } @else if (usedOnBoards() > 0) {
-          <button type="button" class="btn danger solid" (click)="confirmDelete(true)">
-            Видалити й прибрати з дошок
-          </button>
-        } @else if (usedInStories() > 0) {
-          <button type="button" class="btn danger solid" (click)="confirmDelete(true)">
-            Видалити й прибрати з історій
+            Видалити й прибрати з {{ usage.sources }}
           </button>
         } @else {
           <button type="button" class="btn danger solid" (click)="confirmDelete()">Видалити</button>

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { Board, BoardItem, BoardType } from '../models';
+import { clearTalkBoardSymbol, talkBoardUsesSymbol } from '../talk-board';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
 import { SettingsService } from './settings.service';
@@ -218,37 +219,34 @@ export class BoardRepository {
     await this.db.boards.delete(id);
   }
 
-  /** Number of boards that show this symbol: as a step, the reward or the token shape. */
+  /** Counts regular and communication boards once each, including hidden cells. */
   async countBoardsUsingSymbol(symbolId: string): Promise<number> {
-    const [regular, talk] = await Promise.all([
-      this.db.boards.filter((board) => boardUsesSymbol(board, symbolId)).count(),
-      this.db.talkBoards
-        .filter((board) => board.cells.some((cell) => cell?.symbolId === symbolId))
-        .count(),
-    ]);
-    return regular + talk;
+    const { boards, talkBoards } = this.db;
+    return this.db.transaction('r', boards, talkBoards, async () => {
+      const [regular, talk] = await Promise.all([
+        boards.filter((board) => boardUsesSymbol(board, symbolId)).count(),
+        talkBoards.filter((board) => talkBoardUsesSymbol(board, symbolId)).count(),
+      ]);
+      return regular + talk;
+    });
   }
 
-  /**
-   * Clears every reference to the symbol on all boards: empty step, token shape back to a star.
-   * A cleared step is no longer done. Returns how many boards changed.
-   */
+  /** Clears every reference on both kinds of board and returns how many boards changed. */
   async removeSymbolReferences(symbolId: string): Promise<number> {
-    return this.db.transaction('rw', this.db.boards, this.db.talkBoards, async () => {
-      const affected = await this.db.boards
-        .filter((board) => boardUsesSymbol(board, symbolId))
+    const { boards, talkBoards } = this.db;
+    return this.db.transaction('rw', boards, talkBoards, async () => {
+      const affected = await boards.filter((board) => boardUsesSymbol(board, symbolId)).toArray();
+      const affectedTalk = await talkBoards
+        .filter((board) => talkBoardUsesSymbol(board, symbolId))
         .toArray();
       const now = Date.now();
       for (const board of affected) {
-        await this.db.boards.put(clearBoardSymbol(board, symbolId, now));
+        await boards.put(clearBoardSymbol(board, symbolId, now));
       }
-      const cleared = await this.db.talkBoards
-        .filter((board) => board.cells.some((cell) => cell?.symbolId === symbolId))
-        .modify((board) => {
-          board.cells = board.cells.map((cell) => (cell?.symbolId === symbolId ? null : cell));
-          board.updatedAt = Math.max(now, board.updatedAt + 1);
-        });
-      return affected.length + cleared;
+      for (const board of affectedTalk) {
+        await talkBoards.put(clearTalkBoardSymbol(board, symbolId, now));
+      }
+      return affected.length + affectedTalk.length;
     });
   }
 

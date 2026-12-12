@@ -238,7 +238,7 @@
   padding: var(--space-6) var(--space-5);
 }
 
-@media (max-width: 899.98px) and (min-width: 640px) {
+@media (max-width: 1023.98px) and (min-width: 640px) {
   .brand-text {
     position: absolute;
     width: 1px;
@@ -265,7 +265,7 @@
 
   .nav-link,
   .nav-more-trigger {
-    padding: 0 var(--space-2);
+    padding: 0 var(--space-1);
     gap: var(--space-1);
     font-size: var(--text-sm);
   }
@@ -295,7 +295,8 @@
     z-index: 20;
     display: grid;
     gap: 0;
-    grid-template-columns: repeat(var(--nav-cols, 4), minmax(0, 1fr));
+    // Reserve room for each full label before dividing the remaining space.
+    grid-template-columns: repeat(var(--nav-cols, 5), minmax(min-content, 1fr));
     padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
     background: var(--color-surface);
     border-top: var(--border-width) solid var(--color-border-strong);
@@ -306,10 +307,9 @@
   .nav-more-trigger {
     flex-direction: column;
     gap: 2px;
-    min-width: 0;
-    padding: var(--space-1) 2px;
+    padding: var(--space-1) 1px;
     border-radius: var(--radius-md);
-    font-size: 0.72rem;
+    font-size: clamp(0.7rem, 3.75vw, 0.875rem);
     line-height: 1.15;
   }
 

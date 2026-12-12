@@ -54,12 +54,19 @@ describe('BackupService', () => {
     await db.delete();
   });
 
-  it.each([1, BACKUP_SCHEMA_VERSION])(
+  it.each([1, 2, BACKUP_SCHEMA_VERSION])(
     'defaults missing talk boards to an empty list in v%i files',
     async (schemaVersion) => {
       const regular = await boards.create('schedule');
+      const story = schemaVersion >= 2 ? await stories.create() : undefined;
       const old = new Blob([
-        JSON.stringify({ ...empty, boards: [regular], schemaVersion, talkBoards: undefined }),
+        JSON.stringify({
+          ...empty,
+          boards: [regular],
+          stories: story ? [story] : undefined,
+          schemaVersion,
+          talkBoards: undefined,
+        }),
       ]);
       await backups.clearAll();
       const repo = TestBed.inject(TalkBoardRepository);
@@ -67,7 +74,10 @@ describe('BackupService', () => {
       await backups.importBackup(old, 'merge');
       expect(await repo.get(talk.id)).toEqual(talk);
       expect(await boards.get(regular.id)).toEqual(regular);
+      expect(await stories.list()).toEqual(story ? [story] : []);
+      await db.stories.clear();
       await backups.importBackup(old, 'replace');
+      expect(await stories.list()).toEqual(story ? [story] : []);
       expect(await repo.get(talk.id)).toBeUndefined();
       expect(await boards.list()).toEqual([regular]);
     },
@@ -76,20 +86,29 @@ describe('BackupService', () => {
   it('counts talk boards and round-trips hidden cells, colours and speech preferences', async () => {
     const repo = TestBed.inject(TalkBoardRepository);
     await db.symbols.add(photo);
+    const regular = await boards.create('choice');
+    const story = await stories.create();
     const board = await repo.create();
     board.cells[9] = { label: 'дай', group: 'requests', symbolId: photo.id };
     const saved = await repo.save({ ...board, size: '2×2', sound: false, sentence: true });
     const file = await backups.exportBackup();
-    expect((await backups.inspectBackup(file)).talkBoards).toBe(1);
-    expect((await backups.localCounts()).talkBoards).toBe(1);
+    const counts = { boards: 1, stories: 1, talkBoards: 1, symbols: 1, profiles: 0 };
+    expect(await backups.inspectBackup(file)).toEqual(counts);
+    expect(await backups.localCounts()).toEqual(counts);
     const newer = await repo.save({ ...saved, title: 'Змінено' });
     await backups.importBackup(file, 'merge');
     expect(await repo.get(board.id)).toEqual(newer);
     await backups.clearAll();
     await backups.importBackup(file, 'merge');
     expect(await repo.get(board.id)).toEqual(saved);
-    await repo.delete(board.id);
+    expect(await boards.list()).toEqual([regular]);
+    expect(await stories.list()).toEqual([story]);
+    await backups.clearAll();
+    await repo.create('Зайва дошка');
     await backups.importBackup(file, 'replace');
+    expect(await boards.list()).toEqual([regular]);
+    expect(await stories.list()).toEqual([story]);
+    expect(await db.talkBoards.count()).toBe(1);
     expect(await repo.get(board.id)).toEqual(saved);
   });
 
@@ -269,7 +288,13 @@ describe('BackupService', () => {
     expect(await db.childProfiles.get('p2')).toBeTruthy();
     await backups.importBackup(file, 'replace');
     expect((await boards.get(board.id))?.childProfileId).toBeUndefined();
-    expect(await backups.localCounts()).toEqual({ boards: 1, stories: 0, talkBoards: 0, symbols: 0, profiles: 2 });
+    expect(await backups.localCounts()).toEqual({
+      boards: 1,
+      stories: 0,
+      talkBoards: 0,
+      symbols: 0,
+      profiles: 2,
+    });
   });
 
   it('takes newer imported boards and keeps the local board on ties', async () => {
@@ -447,7 +472,9 @@ describe('BackupService', () => {
       pages: Array.from({ length: 20 }, (_, i) => ({ symbolIds: [], text: `Сторінка ${i + 1}` })),
     };
     expect(
-      await backups.inspectBackup(new Blob([JSON.stringify({ ...empty, stories: [maxValidPages] })])),
+      await backups.inspectBackup(
+        new Blob([JSON.stringify({ ...empty, stories: [maxValidPages] })]),
+      ),
     ).toMatchObject({ stories: 1 });
   });
 

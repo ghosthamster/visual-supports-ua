@@ -3,6 +3,9 @@ import { setupTestDb } from './test-db';
 import type { AppDb } from '../db';
 import { ARASAAC_ATTRIBUTION } from '../models';
 import { SymbolLibraryService } from './symbol-library.service';
+import { BoardRepository } from './board-repository';
+import { StoryRepository } from './story-repository';
+import { TalkBoardRepository } from './talk-board-repository';
 import type { SymbolSearchResult } from './symbol-search.service';
 
 // Dexie captures the Blob constructor at module load. It must recognize the
@@ -37,6 +40,52 @@ describe('SymbolLibraryService', () => {
     library.ngOnDestroy();
     vi.unstubAllGlobals();
     await db.delete();
+  });
+
+  it('rejects a stale talk board snapshot even when the usage count stays the same', async () => {
+    const talk = TestBed.inject(TalkBoardRepository);
+    const { id } = await library.save(pick);
+    const cell = { symbolId: id, label: 'вода' };
+    const first = await talk.create('Перша', [cell]);
+    const usage = await library.findUsage(id);
+    expect(usage.talkBoardIds).toEqual([first.id]);
+    await expect(library.delete(id)).rejects.toMatchObject({ talkBoardIds: [first.id] });
+    await talk.delete(first.id);
+    const second = await talk.create('Друга', [cell]);
+    await expect(
+      library.deleteSafely(id, { confirmedTalkBoardIds: usage.talkBoardIds }),
+    ).rejects.toMatchObject({ talkBoards: 1, talkBoardIds: [second.id] });
+    expect(await talk.get(second.id)).toEqual(second);
+    expect(await library.get(id)).toBeDefined();
+  });
+
+  it('rolls back reference clearing in every table if symbol deletion fails', async () => {
+    const { id } = await library.save(pick);
+    const board = await TestBed.inject(BoardRepository).create('choice', {}, (b) => ({
+      ...b,
+      items: [{ symbolId: id, done: true }],
+    }));
+    const story = await TestBed.inject(StoryRepository).create({}, (s) => ({
+      ...s,
+      pages: [{ symbolIds: [id], text: 'Вода' }],
+    }));
+    const talk = await TestBed.inject(TalkBoardRepository).create('Напої', [
+      { symbolId: id, label: 'вода' },
+    ]);
+    vi.spyOn(db.symbols, 'delete').mockImplementationOnce(() => {
+      throw new Error('write failed');
+    });
+    await expect(
+      library.deleteSafely(id, {
+        confirmedBoardIds: [board.id],
+        confirmedStoryIds: [story.id],
+        confirmedTalkBoardIds: [talk.id],
+      }),
+    ).rejects.toThrow('write failed');
+    expect(await db.boards.get(board.id)).toEqual(board);
+    expect(await db.stories.get(story.id)).toEqual(story);
+    expect(await db.talkBoards.get(talk.id)).toEqual(talk);
+    expect(await library.get(id)).toBeDefined();
   });
 
   it('caches the image, keeps edits on reselection, and stores distinct variants', async () => {

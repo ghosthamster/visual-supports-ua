@@ -183,7 +183,10 @@ for (const theme of ['day', 'night', 'calm', 'contrast']) {
     for (const width of [320, 640, 781, 900, 1024, 1180, 1220, 1300]) {
       await page.setViewportSize({ width, height: 760 });
       expect(await horizontalOverflow(page), String(width)).toBe(0);
-      await expect(page.locator('.main-nav wbr')).toHaveCount(1);
+      await expect(page.getByRole('link', { name: 'Спілкування' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
       const bad = await page.locator('.app-header a:visible, .theme-trigger').evaluateAll((els) =>
         els
           .filter((el) => {

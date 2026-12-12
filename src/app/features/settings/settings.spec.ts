@@ -49,8 +49,20 @@ describe('Settings', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     settings.load.mockImplementation(async () => ({ ...defaults }));
-    backup.inspectBackup.mockResolvedValue({ boards: 3, profiles: 2, symbols: 45 });
-    backup.localCounts.mockResolvedValue({ boards: 7, profiles: 1, symbols: 12 });
+    backup.inspectBackup.mockResolvedValue({
+      boards: 3,
+      stories: 4,
+      talkBoards: 5,
+      profiles: 2,
+      symbols: 45,
+    });
+    backup.localCounts.mockResolvedValue({
+      boards: 7,
+      stories: 8,
+      talkBoards: 9,
+      profiles: 1,
+      symbols: 12,
+    });
     TestBed.configureTestingModule({
       providers: [
         { provide: SettingsService, useValue: settings },
@@ -148,7 +160,8 @@ describe('Settings', () => {
     await pickFile();
     expect(backup.inspectBackup).toHaveBeenCalledWith(file);
     expect(dialog().textContent).toMatch(/Дошок — 3, символів — 45, профілів —\s*2/);
-    expect(dialog().textContent).toContain('соціальних історій');
+    expect(dialog().textContent).toMatch(/соціальних історій —\s*4, дошок спілкування —\s*5/);
+    expect(dialog().textContent).toContain('соціальних історій і дошок спілкування');
     expect(backup.importBackup).not.toHaveBeenCalled();
     await click('Об’єднати');
     expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
@@ -163,6 +176,7 @@ describe('Settings', () => {
     await pickFile();
     await click('Замінити все');
     expect(dialog().textContent).toMatch(/дошок — 7, символів —\s*12, профілів — 1/);
+    expect(dialog().textContent).toMatch(/соціальних історій —\s*8, дошок спілкування —\s*9/);
     expect(button(dialog(), 'Підтвердити заміну').disabled).toBe(true);
     expect(backup.importBackup).not.toHaveBeenCalled();
     enter(dialog(), 'input', ' заміниТи ');
@@ -186,7 +200,7 @@ describe('Settings', () => {
 
   it('only clears all data after typed confirmation and reloads defaults', async () => {
     await click('Видалити всі дані');
-    expect(dialog().textContent).toContain('соціальні історії');
+    expect(dialog().textContent).toContain('соціальні історії, дошки спілкування');
     enter(dialog(), 'input', 'видали');
     await fixture.whenStable();
     expect(button(dialog(), 'Видалити всі дані').disabled).toBe(true);
