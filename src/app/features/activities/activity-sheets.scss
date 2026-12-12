@@ -3,6 +3,25 @@
   min-width: 0;
 }
 
+// The outline filter only has to exist in the document.
+.filters {
+  position: absolute;
+  pointer-events: none;
+}
+
+.outline-note {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
 @media screen {
   :host {
     overflow: clip;

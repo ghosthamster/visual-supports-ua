@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { expect, horizontalOverflow, test } from './fixtures';
+import { TRACING_ADVANCES } from '../src/app/features/activities/tracing';
+import { COLOUR_PNG, expect, horizontalOverflow, test } from './fixtures';
 
 async function start(page: Page, activity: string) {
   await page.goto('/activities');
@@ -170,7 +171,9 @@ test('navigation and worksheet preview fit phone and tablet widths in high contr
       .poll(
         () =>
           page
-            .locator('.main-nav > a:visible, .nav-more-trigger:visible, .theme-trigger, .print-sheet')
+            .locator(
+              '.main-nav > a:visible, .nav-more-trigger:visible, .theme-trigger, .print-sheet',
+            )
             .evaluateAll((elements) =>
               elements.every((el) => el.getBoundingClientRect().right <= innerWidth + 1),
             ),
@@ -350,21 +353,63 @@ test('colouring pages: outline pictures, labels, sheets per page, saved settings
   ).toBe(true);
 });
 
-test('colouring pages use the saved colour picture, in black and white, when the outline is missing', async ({
+test('colouring pages outline the saved colour picture when the outline is missing, and retry', async ({
   page,
 }) => {
+  let offline = true;
+  // Crisp coloured pictograms, like the real ones.
+  await page.route('https://static.arasaac.org/**', (route) =>
+    route.fulfill({
+      body: COLOUR_PNG,
+      contentType: 'image/png',
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
   await page.route(
     (url) => url.hostname === 'api.arasaac.org' && url.searchParams.get('color') === 'false',
-    (route) => route.fulfill({ status: 404 }),
+    (route) => (offline ? route.fulfill({ status: 404 }) : route.fallback()),
   );
   await start(page, 'Розмальовка');
   await page.getByLabel('Малюнків на аркуші').selectOption({ label: '4' });
   await expect(page.locator('app-line-art[data-line-art="filter"]')).toHaveCount(4);
   const images = page.locator('app-line-art img.fallback');
   await expect(images).toHaveCount(4);
-  await expect(images.first()).toHaveCSS('filter', /grayscale\(1\)/);
+  // An outline filter, not grey-scale: that would print coloured areas as black shapes.
+  await expect(images.first()).toHaveCSS('filter', /url\(.*#vs-line-art.*\)/);
   await imagesLoaded(page, '.colour img');
   await checkSheets(page, 1);
+  await page.emulateMedia({ media: 'screen' });
+
+  // The coloured fixture (an orange disc, a dark blue square) comes out as outlines. A grey-scale
+  // filter would print the square as a solid black shape.
+  const shot = await images.first().screenshot();
+  const dark = await page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + base64;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 300) count++;
+    return count / (data.length / 4);
+  }, shot.toString('base64'));
+  expect(dark).toBeGreaterThan(0.005);
+  expect(dark).toBeLessThan(0.12);
+
+  // A visible note says so, and the button tries the outlines again.
+  const note = page.locator('.outline-note');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('Контурну версію не вдалося завантажити');
+  await expect(note).toContainText('4');
+  offline = false;
+  await note.getByRole('button', { name: 'Спробувати ще раз' }).click();
+  await expect(page.locator('app-line-art[data-line-art="api"]')).toHaveCount(4);
+  await expect(note).toHaveCount(0);
+  await imagesLoaded(page, '.colour img');
 });
 
 test('photos cannot be coloured in: they are skipped, with a hint', async ({ page }) => {
@@ -506,7 +551,11 @@ test('tracing: typed words on school ruling, copies, options, saved settings and
 
 test('tracing keeps every letter inside the ruled line at both sizes', async ({ page }) => {
   await start(page, 'Пиши по пунктиру');
-  await page.getByLabel(/^Слова/).fill('бвдйїрущцЦЙЇ\nДЩУРЦЙ\nзв’язок\nсиньо-жовтий\nьюя\nґ’є');
+  await page
+    .getByLabel(/^Слова/)
+    .fill(
+      'бвдйїрущцЦЙЇ\nДЩУРЦЙ\nзв’язок\nсиньо-жовтий\nьюя\nґ’є\n01-02-2026\n1234567890\n10-11-12',
+    );
   for (const [size, rows] of [
     ['Великі', '4'],
     ['Середні', '10'],
@@ -521,7 +570,7 @@ test('tracing keeps every letter inside the ruled line at both sizes', async ({ 
     }
   }
   await page.getByLabel('Регістр літер').selectOption({ label: 'Як у налаштуваннях' });
-  await checkSheets(page, 2);
+  await checkSheets(page, 3);
   await checkInk(page);
 });
 
@@ -556,7 +605,8 @@ test('tracing: a typed word that matches a picture label shows that picture', as
   await start(page, 'Пиши по пунктиру');
   const label = (await page.locator('.thumb span:not(.cross)').first().innerText()).trim();
   await page.getByLabel(/^Слова/).fill(label + '\nмама');
-  await expect(page.locator('.trace-row')).toHaveCount(2);
+  // A long label may take two lines; its picture stands beside the first one.
+  await expect(page.locator('.trace-row').last().locator('text.model')).toHaveText('мама');
   await expect(page.locator('.trace-row app-activity-picture')).toHaveCount(1);
   await expect(page.locator('.trace-row').first().locator('app-activity-picture')).toHaveCount(1);
   await imagesLoaded(page, '.trace-row img');
@@ -572,8 +622,20 @@ test('tracing explains what is missing, and offers fewer copies for long words',
   await expect(page.locator('.hint')).toContainText('Впишіть хоча б одне слово');
   await expect(print).toBeDisabled();
   await page.getByLabel(/^Слова/).fill('ш'.repeat(24));
-  await expect(page.locator('.hint')).toContainText('задовге');
+  await expect(page.locator('.hint')).toContainText('не вміщується');
+  await expect(page.locator('.hint')).not.toContainText('зменште');
   await expect(print).toBeDisabled();
+  // An entry over the limit is reported, never cut short.
+  await page.getByLabel(/^Слова/).fill('мама\n' + 'в'.repeat(25));
+  await expect(page.locator('.hint')).toContainText('довший за 24');
+  await expect(print).toBeDisabled();
+  // Words past the twelfth are named in a note.
+  await page
+    .getByLabel(/^Слова/)
+    .fill(Array.from({ length: 14 }, (_, i) => 'а'.repeat(i + 1)).join('\n'));
+  await expect(page.locator('.hint')).toContainText('перших 12 слів, ще 2');
+  await expect(page.locator('.trace-row')).toHaveCount(12);
+  await expect(print).toBeEnabled();
   await page.getByLabel(/^Слова/).fill('мама\nперевзутися');
   await page.getByLabel('Копій для обведення').selectOption({ label: '4' });
   await expect(page.locator('.hint')).toContainText('копій менше');
@@ -584,4 +646,77 @@ test('tracing explains what is missing, and offers fewer copies for long words',
   await expect(print).toBeEnabled();
   await checkSheets(page, 1);
   await checkInk(page);
+});
+
+test('tracing: the width table matches the real Andika letters, digits and punctuation', async ({
+  page,
+}) => {
+  await page.goto('/activities');
+  const table = [...TRACING_ADVANCES];
+  const measured = await page.evaluate(async (entries) => {
+    const chars = entries.map(([ch]) => ch).join('');
+    await document.fonts.load('400 1000px Andika', chars);
+    await document.fonts.ready;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('font-family', 'Andika');
+    text.setAttribute('font-weight', '400');
+    text.setAttribute('font-size', '1000');
+    svg.append(text);
+    document.body.append(svg);
+    const result: Record<string, number> = {};
+    for (const [ch] of entries) {
+      // A no-break space keeps the width of the space: SVG would collapse a plain one.
+      text.textContent = ch === ' ' ? '\u00a0' : ch;
+      result[ch] = text.getComputedTextLength();
+    }
+    svg.remove();
+    return result;
+  }, table);
+  const wrong = table
+    .filter(([ch, units]) => Math.abs(measured[ch] - units) > 1)
+    .map(([ch, units]) => `${ch}: table ${units}, font ${measured[ch].toFixed(1)}`);
+  expect(wrong).toEqual([]);
+});
+
+test('tracing: dates and numbers with hyphens stay inside the line', async ({ page }) => {
+  await start(page, 'Пиши по пунктиру');
+  await page.getByLabel(/^Слова/).fill('01-02-2026\n1234567890\n12-12-12\n2026');
+  await page.getByLabel('Копій для обведення').selectOption({ label: '4' });
+  await page.getByLabel('Показувати малюнок').uncheck();
+  await expect(page.locator('.trace-row')).toHaveCount(4);
+  await checkInk(page);
+  await page.getByLabel('Показувати малюнок').check();
+  await checkInk(page);
+});
+
+test('tracing: long labels of a card set are wrapped, in capitals too', async ({ page }) => {
+  await page.goto('/activities');
+  await page.getByLabel('Замінити малюнки набором').selectOption('requests');
+  await page.getByRole('button', { name: 'Застосувати' }).click();
+  await page.getByRole('button', { name: 'Пиши по пунктиру', exact: true }).click();
+  await page.getByLabel('Що писати').selectOption('pictures');
+  await page.getByLabel('Кількість малюнків').selectOption({ label: '12' });
+  const print = page.getByRole('button', { name: 'Друкувати' });
+  for (const letterCase of ['малі літери', 'ВЕЛИКІ літери']) {
+    await page.getByLabel('Регістр літер').selectOption({ label: letterCase });
+    await expect(print).toBeEnabled();
+    await expect(page.locator('.hint').filter({ hasText: 'не вміщується' })).toHaveCount(0);
+    const texts = await page.locator('.trace-row text.model').allTextContents();
+    expect(texts.join(' ').toLocaleLowerCase('uk-UA')).toContain('мені потрібна перерва');
+    // The phrase is on more than one line, and its picture only beside the first.
+    expect(texts.length).toBeGreaterThan(12);
+    await checkInk(page);
+  }
+  await page.getByLabel('Показувати малюнок').uncheck();
+  await expect(print).toBeEnabled();
+  await checkInk(page);
+});
+
+test('tracing: the instruction says «по контуру» for solid outlines', async ({ page }) => {
+  await start(page, 'Пиши по пунктиру');
+  await expect(page.locator('.worksheet header p').first()).toHaveText('Обведи слово по пунктиру.');
+  await page.getByLabel('Вигляд копій').selectOption({ label: 'Суцільний контур' });
+  await expect(page.locator('.worksheet header p').first()).toHaveText('Обведи слово по контуру.');
+  await expect(page.getByText('До 12 слів, кожне — до 24 символів')).toBeVisible();
 });

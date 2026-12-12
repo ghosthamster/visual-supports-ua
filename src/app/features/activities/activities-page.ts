@@ -38,7 +38,7 @@ import {
 } from './activity-config';
 import { ActivitySheets } from './activity-sheets';
 import { nextShuffleSeed } from './generator';
-import { clampRows, rowChoices } from './tracing';
+import { clampRows, MAX_WORD_LENGTH, MAX_WORDS, rowChoices } from './tracing';
 import { minimum, usablePictures, worksheets } from './worksheets';
 
 @Component({
@@ -61,6 +61,8 @@ export class ActivitiesPage {
   protected readonly tracingCases = TRACING_CASES;
   protected readonly tracingStyles = TRACING_STYLES;
   protected readonly tracingTextMax = TRACING_TEXT_MAX;
+  protected readonly maxWords = MAX_WORDS;
+  protected readonly maxWordLength = MAX_WORD_LENGTH;
   protected readonly presets = CARD_SETS_PRESETS;
   protected readonly symbols = signal(new Map<string, SymbolRecord>());
   protected readonly config = signal(loadConfig(this.storage));

@@ -15,6 +15,7 @@ import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { Options } from './activity-config';
 import { ActivityLineArt } from './activity-line-art';
 import { ActivityPicture } from './activity-picture';
+import { LineArtStatus } from './line-art-status';
 import { LETTER_SPACING } from './tracing';
 import { Sheet } from './worksheets';
 
@@ -25,6 +26,7 @@ import { Sheet } from './worksheets';
   styleUrl: './activity-sheets.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[style.--scale]': 'scale()' },
+  providers: [LineArtStatus],
 })
 export class ActivitySheets {
   readonly pages = input.required<Sheet[]>();
@@ -35,6 +37,7 @@ export class ActivitySheets {
   );
   protected readonly font = computed(() => resolveBoardFontStack(this.settings()?.fontFamily));
   protected readonly letterSpacing = LETTER_SPACING;
+  protected readonly lineArt = inject(LineArtStatus);
   protected readonly scale = signal(1);
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly destroy = inject(DestroyRef);

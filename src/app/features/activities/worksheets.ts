@@ -3,7 +3,16 @@ import { normalizeUkSearch } from '../card-sets/card-sets.data';
 import { ActivityConfig, ColouringLabel, TracingStyle } from './activity-config';
 import { canColour, chunk } from './colouring';
 import { findSame, lotto, lottoHandsCanDiffer, matchingPairs, shuffled } from './generator';
-import { layoutTracing, parseWords, TraceEntry, TracePage, tracingText } from './tracing';
+import {
+  cleanLabel,
+  layoutTracing,
+  MAX_WORD_LENGTH,
+  MAX_WORDS,
+  parseWords,
+  TraceEntry,
+  TracePage,
+  tracingText,
+} from './tracing';
 
 export type Sheet =
   | { kind: 'pairs'; rows: { target: SymbolRecord; match: SymbolRecord }[]; words: boolean }
@@ -152,9 +161,10 @@ function tracing(
   const { source, text, copies, size, style, rows, picture, letterCase } = config.tracing;
   const pictures = usablePictures(config, symbols);
   let entries: TraceEntry<SymbolRecord>[];
+  const notes: string[] = [];
   if (source === 'pictures') {
     entries = pictures.slice(0, config.options.trace.count).map((record) => ({
-      text: tracingText(record.labelUk.trim(), letterCase, appCase),
+      text: tracingText(cleanLabel(record.labelUk), letterCase, appCase),
       picture: record,
     }));
   } else {
@@ -164,17 +174,42 @@ function tracing(
       const key = normalizeUkSearch(record.labelUk);
       if (!byLabel.has(key)) byLabel.set(key, record);
     }
-    entries = parseWords(text).map((word) => ({
+    const parsed = parseWords(text);
+    if (parsed.tooLong.length) {
+      const more = parsed.tooLong.length - 1;
+      return {
+        pages: [],
+        hint:
+          'Запис «' +
+          parsed.tooLong[0] +
+          '» довший за ' +
+          MAX_WORD_LENGTH +
+          ' символи' +
+          (more ? ' (і ще ' + more + ')' : '') +
+          '. Скоротіть його або розділіть на кілька слів.',
+      };
+    }
+    if (parsed.omitted) {
+      notes.push(
+        'У завдання потрапило перших ' +
+          MAX_WORDS +
+          ' слів, ще ' +
+          parsed.omitted +
+          ' не додано. Решту надрукуйте окремим завданням.',
+      );
+    }
+    entries = parsed.words.map((word) => ({
       text: tracingText(word, letterCase, appCase),
       picture: byLabel.get(normalizeUkSearch(word)),
     }));
   }
-  const layout = layoutTracing(entries, { size, rows, copies, showPicture: picture });
+  const layout = layoutTracing(entries, { size, rows, copies, showPicture: picture, source });
   if ('hint' in layout) return { pages: [], hint: layout.hint };
+  if (layout.shortened) {
+    notes.push('Для довгих слів копій менше, ніж вибрано: інакше вони не помістилися б у рядок.');
+  }
   return {
     pages: layout.pages.map((page) => ({ kind: 'trace', style, ...page })),
-    note: layout.shortened
-      ? 'Для довгих слів копій менше, ніж вибрано: інакше вони не помістилися б у рядок.'
-      : undefined,
+    note: notes.join(' ') || undefined,
   };
 }

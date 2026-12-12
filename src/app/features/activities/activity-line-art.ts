@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -10,11 +11,14 @@ import {
 import { SymbolRecord } from '../../core/models';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { lineArtUrl } from './colouring';
+import { LineArtStatus } from './line-art-status';
 
 /**
  * A pictogram as black-and-white line art, for colouring in. ARASAAC serves the outline
  * version itself. When that cannot be loaded (offline before it was ever shown, or a pictogram
- * without one) the saved colour picture is used instead, turned into black and white by a filter.
+ * without one) the saved colour picture is used instead, reduced to its outlines by the SVG
+ * filter `vs-line-art` (see ActivitySheets). A plain grey-scale filter would print the coloured
+ * areas as black shapes. The sheet shows a note and a retry button while this is the case.
  */
 @Component({
   selector: 'app-line-art',
@@ -48,7 +52,7 @@ import { lineArtUrl } from './colouring';
       background: #fff;
     }
     .fallback {
-      filter: grayscale(1) contrast(3);
+      filter: url(#vs-line-art);
     }
   `,
 })
@@ -56,6 +60,7 @@ export class ActivityLineArt {
   readonly symbol = input.required<SymbolRecord>();
   readonly alt = input('');
   private readonly library = inject(SymbolLibraryService);
+  private readonly status = inject(LineArtStatus, { optional: true });
   /** Set when the outline could not be loaded for this picture. */
   protected readonly failed = signal(false);
   private readonly saved = signal('');
@@ -64,8 +69,12 @@ export class ActivityLineArt {
   protected readonly src = computed(() => (this.fallback() ? this.saved() : this.outline()));
 
   constructor() {
+    effect(() => this.status?.report(this, this.fallback()));
+    inject(DestroyRef).onDestroy(() => this.status?.report(this, false));
     effect((cleanup) => {
       const record = this.symbol();
+      // «Спробувати ще раз» asks every picture to load its outline again.
+      this.status?.retries();
       this.failed.set(false);
       this.saved.set(this.library.acquireObjectUrl(record));
       if (record.imageBlob) cleanup(() => this.library.releaseObjectUrl(record.id));

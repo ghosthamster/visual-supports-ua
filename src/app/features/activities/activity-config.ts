@@ -1,5 +1,6 @@
 import { ARASAAC_ATTRIBUTION, SymbolRecord } from '../../core/models';
 import { arasaacImageUrl, resolveVocabularyEntry } from '../card-sets/card-sets.data';
+import { clampRows } from './tracing';
 
 export const TYPES = [
   { id: 'pairs', title: 'Знайди пару', quantity: 'Кількість пар', min: 3, max: 8 },
@@ -218,8 +219,11 @@ export function loadConfig(storage: Storage | null): ActivityConfig {
           name.length <= 24 &&
           (image === null || typeof image === 'string'),
       )
-    )
-      return value;
+    ) {
+      // A stored line count the select does not offer would leave it blank.
+      const { size, rows } = value.tracing;
+      return { ...value, tracing: { ...value.tracing, rows: clampRows(rows, size) } };
+    }
   } catch {
     // Corrupt or unavailable storage should not prevent printing.
   }
