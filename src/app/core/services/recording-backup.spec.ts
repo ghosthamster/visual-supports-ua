@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../db';
 import { BACKUP_SCHEMA_VERSION, type BackupFile } from '../models';
-import { MAX_BACKUP_FILE_BYTES, MAX_RECORDING_BYTES } from '../recording';
-import { BackupService, RecordingsTooLargeError } from './backup.service';
+import { MAX_BACKUP_FILE_BYTES, MAX_RECORDING_BYTES, MIN_RECORDING_BYTES } from '../recording';
+import { BackupService, RecordingExportError, RecordingsTooLargeError } from './backup.service';
 import { RecordingRepository } from './recording-repository';
 import { SymbolLibraryService } from './symbol-library.service';
 import { ScaleRepository } from './scale-repository';
@@ -85,6 +85,29 @@ describe('teacher recordings', () => {
       expect(await db.recordings.count()).toBe(0);
     });
 
+    it('rejects short or invalid recordings before saving, and restores the exact minimum', async () => {
+      await expect(recordings.add(audio(MIN_RECORDING_BYTES - 1), 50)).rejects.toThrow(
+        'закороткий',
+      );
+      await expect(recordings.add(audio(), 11_000)).rejects.toThrow('Некоректний');
+      await expect(
+        recordings.add(new Blob([new Uint8Array(1500)], { type: 'audio/webm' }), 10),
+      ).rejects.toThrow('Некоректний');
+      expect(await db.recordings.count()).toBe(0);
+      const id = await recordings.add(audio(MIN_RECORDING_BYTES), 100);
+      await talk.create('Дошка', [{ symbolId: 's', label: 'мама', recordingId: id }]);
+      await backups.importBackup(await backups.exportBackup(), 'replace');
+      expect((await recordings.get(id))?.blob.size).toBe(MIN_RECORDING_BYTES);
+    });
+
+    it('offers omission for a short legacy clip instead of writing an unrestorable backup', async () => {
+      const { id } = await boardWithRecording();
+      await db.recordings.update(id, { blob: audio(900) });
+      await expect(backups.exportBackup()).rejects.toBeInstanceOf(RecordingExportError);
+      const omitted = await backups.exportBackup({ recordings: 'omit' });
+      expect(await backups.inspectBackup(omitted)).toMatchObject({ recordingsOmitted: 1 });
+    });
+
     it('deleting a talk board or a scale removes its recordings only', async () => {
       const { id, board } = await boardWithRecording();
       const other = await recordings.add(audio(1600), 10);
@@ -151,6 +174,41 @@ describe('teacher recordings', () => {
       await backups.importBackup(exported, 'merge');
       expect(await recordings.get(id)).toBeDefined();
     });
+
+    it.each([true, false])(
+      'merge preserves local audio and remaps both imported owners only for different bytes (identical: %s)',
+      async (identical) => {
+        const { id, board } = await boardWithRecording();
+        const scale = await scales.create();
+        const bytes = webmBytes();
+        if (!identical) bytes[1499] = 123;
+        const incoming = file({
+          talkBoards: [{ ...board, id: 'incoming' }],
+          scales: [
+            {
+              ...scale,
+              updatedAt: scale.updatedAt + 1,
+              levels: scale.levels.map((level) => ({ ...level, recordingId: id })),
+            },
+          ],
+          recordings: [{ ...good, id, audioBase64: 'data:audio/webm;base64,' + toBase64(bytes) }],
+        });
+        await backups.importBackup(incoming, 'merge');
+        const original = await recordings.get(id);
+        expect(original?.durationMs).toBe(1234);
+        expect(new Uint8Array(await original!.blob.arrayBuffer())).toEqual(webmBytes());
+        expect((await talk.get(board.id))?.cells[0]?.recordingId).toBe(id);
+        const importedId = (await talk.get('incoming'))!.cells[0]!.recordingId!;
+        expect(importedId === id).toBe(identical);
+        expect(await db.recordings.count()).toBe(identical ? 1 : 2);
+        expect(
+          (await scales.get(scale.id))?.levels.every((level) => level.recordingId === importedId),
+        ).toBe(true);
+        expect(
+          new Uint8Array(await (await recordings.get(importedId))!.blob.arrayBuffer()),
+        ).toEqual(bytes);
+      },
+    );
 
     it('drops references to recordings that are not in the file', async () => {
       const { board } = await boardWithRecording();
@@ -232,7 +290,7 @@ describe('teacher recordings', () => {
       }
     });
 
-    it('refuses a file over 80 MB before reading it', async () => {
+    it('refuses a file over the backup limit before reading it', async () => {
       const huge = new Blob(['{}']);
       Object.defineProperty(huge, 'size', { value: MAX_BACKUP_FILE_BYTES + 1 });
       const text = vi.spyOn(huge, 'text');

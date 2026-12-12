@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { Dexie } from 'dexie';
 import {
   BACKUP_SCHEMA_VERSION,
   HAIR_OPTIONS,
@@ -24,14 +25,12 @@ import {
 import {
   baseMimeType,
   bytesMatchMimeType,
-  isAudioMimeType,
   MAX_BACKUP_FILE_BYTES,
   MAX_BACKUP_RECORDING_BYTES,
   MAX_RECORDING_BYTES,
-  MAX_RECORDING_MS,
-  MIN_RECORDING_BYTES,
-  RECORDING_DURATION_TOLERANCE_MS,
   recordingIdsOf,
+  validRecordingMeta,
+  validRecordingSize,
   type RecordingRecord,
 } from '../recording';
 import { validScale, type Scale } from '../scale';
@@ -59,19 +58,29 @@ async function encodeImage(blob: Blob): Promise<string> {
 function decodeImage(data: string): Blob {
   const match = /^data:([^,]*);base64,(.*)$/.exec(data);
   if (!match) throw new Error(invalidBackup);
-  const bytes = Uint8Array.from(atob(match[2]), (char) => char.charCodeAt(0));
+  // Avoid a large intermediate array of characters when restoring a photo-heavy backup.
+  const decoded = atob(match[2]);
+  const bytes = new Uint8Array(decoded.length);
+  for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
   return new Blob([bytes], { type: match[1] });
 }
 
 const MAX_BACKUP_RECORDINGS = 1000;
 
 /** Thrown when the recordings cannot all go into one backup; the caller must ask the user. */
-export class RecordingsTooLargeError extends Error {
+export class RecordingExportError extends Error {
   constructor(
     readonly info: RecordingExportInfo,
-    limitBytes = MAX_BACKUP_RECORDING_BYTES,
+    message: string,
   ) {
+    super(message);
+  }
+}
+
+export class RecordingsTooLargeError extends RecordingExportError {
+  constructor(info: RecordingExportInfo, limitBytes = MAX_BACKUP_RECORDING_BYTES) {
     super(
+      info,
       `Записи голосу (${info.count}, ${megabytes(info.bytes)} МБ) не вміщаються в резервну копію ` +
         `(ліміт — ${megabytes(limitBytes)} МБ).`,
     );
@@ -120,17 +129,10 @@ function validBackupRecording(item: BackupRecording): boolean {
   return (
     !!match &&
     match[1] === item.mimeType &&
-    isAudioMimeType(item.mimeType) &&
+    validRecordingMeta(item) &&
     match[2].length % 4 === 0 &&
-    base64Bytes(match[2]) >= MIN_RECORDING_BYTES &&
-    base64Bytes(match[2]) <= MAX_RECORDING_BYTES &&
-    bytesMatchMimeType(item.mimeType, headBytes(match[2])) &&
-    typeof item.durationMs === 'number' &&
-    Number.isFinite(item.durationMs) &&
-    item.durationMs >= 0 &&
-    item.durationMs <= MAX_RECORDING_MS + RECORDING_DURATION_TOLERANCE_MS &&
-    typeof item.createdAt === 'number' &&
-    Number.isFinite(item.createdAt)
+    validRecordingSize(base64Bytes(match[2])) &&
+    bytesMatchMimeType(item.mimeType, headBytes(match[2]))
   );
 }
 
@@ -384,6 +386,13 @@ function parseBackup(text: string) {
   }
 }
 
+async function sameAudio(a: Blob, b: Blob): Promise<boolean> {
+  if (a.size !== b.size) return false;
+  const [left, right] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]);
+  const bytes = new Uint8Array(right);
+  return new Uint8Array(left).every((byte, i) => byte === bytes[i]);
+}
+
 function mergeSymbol(incoming: SymbolRecord, local?: SymbolRecord): SymbolRecord {
   if (!local) return incoming;
   const merged = { ...incoming };
@@ -470,6 +479,15 @@ export class BackupService {
     const info = this.infoOf(used);
     const omit = options.recordings === 'omit';
     if (!omit && !info.fits) throw new RecordingsTooLargeError(info, this.recordingLimits.bytes);
+    const tooLarge = new Error(
+      `Резервна копія навіть без записів голосу перевищує ${megabytes(MAX_BACKUP_FILE_BYTES)} МБ. Зменште обсяг фотографій і спробуйте ще раз.`,
+    );
+    // Avoid allocating huge base64 strings when the images alone exceed the file limit.
+    const imageBytes = symbols.reduce(
+      (sum, symbol) => sum + 4 * Math.ceil((symbol.imageBlob?.size ?? 0) / 3),
+      0,
+    );
+    if (imageBytes > MAX_BACKUP_FILE_BYTES) throw tooLarge;
     const kept = omit ? [] : used;
     const backupRecordings: BackupRecording[] = await Promise.all(
       kept.map(async ({ blob, mimeType, id, durationMs, createdAt }) => ({
@@ -480,6 +498,10 @@ export class BackupService {
         audioBase64: await encodeImage(new Blob([blob], { type: mimeType })),
       })),
     );
+    // Older versions could store clips below the minimum accepted on restore.
+    if (!validBackupRecordings(backupRecordings)) {
+      throw new RecordingExportError(info, 'Деякі записи голосу пошкоджені або закороткі.');
+    }
     const clean = withoutMissingRecordings(
       talkBoards,
       scales,
@@ -505,7 +527,24 @@ export class BackupService {
       recordingsIncluded: !omit,
       ...(omit ? { recordingsOmitted: info.count } : {}),
     };
-    return new Blob([JSON.stringify(backup)], { type: 'application/json' });
+    const serialize = (data: BackupFile) =>
+      new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const file = serialize(backup);
+    if (file.size <= MAX_BACKUP_FILE_BYTES) return file;
+    if (!kept.length) throw tooLarge;
+    // Check the exact alternative before offering it, including UTF-8 and omission metadata.
+    const without = {
+      ...backup,
+      ...withoutMissingRecordings(talkBoards, scales, new Set()),
+      recordings: [],
+      recordingsIncluded: false,
+      recordingsOmitted: info.count,
+    };
+    if (serialize(without).size > MAX_BACKUP_FILE_BYTES) throw tooLarge;
+    throw new RecordingExportError(
+      info,
+      `Разом із записами голосу розмір файлу перевищує ${megabytes(MAX_BACKUP_FILE_BYTES)} МБ.`,
+    );
   }
 
   async inspectBackup(file: Blob) {
@@ -553,6 +592,35 @@ export class BackupService {
     );
   }
 
+  /** Resolve collisions once per clip, touching only the incoming owners that won the merge. */
+  private async mergeRecordings(records: RecordingRecord[], boards: TalkBoard[], scales: Scale[]) {
+    const owners = [
+      ...boards.flatMap((board) => board.cells),
+      ...scales.flatMap((scale) => scale.levels),
+    ];
+    const used = new Set(recordingIdsOf(owners));
+    const incoming = records.filter(({ id }) => used.has(id));
+    const local = await this.db.recordings.bulkGet(incoming.map(({ id }) => id));
+    const remap = new Map<string, string>();
+    const additions: RecordingRecord[] = [];
+    for (const [i, clip] of incoming.entries()) {
+      const existing = local[i];
+      if (!existing) {
+        additions.push(clip);
+        continue;
+      }
+      // Blob reads are asynchronous outside IndexedDB. Keep the write transaction alive.
+      if (await Dexie.waitFor(sameAudio(existing.blob, clip.blob))) continue;
+      const id = newId();
+      remap.set(clip.id, id);
+      additions.push({ ...clip, id });
+    }
+    await this.db.recordings.bulkAdd(additions);
+    for (const item of owners) {
+      if (item?.recordingId) item.recordingId = remap.get(item.recordingId) ?? item.recordingId;
+    }
+  }
+
   async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<void> {
     assertBackupSize(file);
     const { symbols, boards, stories, talkBoards, scales, childProfiles, settings, recordings } =
@@ -586,18 +654,13 @@ export class BackupService {
         const newTalk = talkBoards.filter(
           (board, i) => !localTalk[i] || board.updatedAt > localTalk[i].updatedAt,
         );
-        await db.talkBoards.bulkPut(newTalk);
         const localScales = await db.scales.bulkGet(scales.map(({ id }) => id));
         const newScales = scales.filter(
           (scale, i) => !localScales[i] || scale.updatedAt > localScales[i].updatedAt,
         );
+        await this.mergeRecordings(recordings, newTalk, newScales);
+        await db.talkBoards.bulkPut(newTalk);
         await db.scales.bulkPut(newScales);
-        // Only the recordings of the boards and scales that were actually imported.
-        const imported = new Set([
-          ...newTalk.flatMap((board) => recordingIdsOf(board.cells)),
-          ...newScales.flatMap((scale) => recordingIdsOf(scale.levels)),
-        ]);
-        await db.recordings.bulkPut(recordings.filter(({ id }) => imported.has(id)));
         // The recordings of local boards and scales that the import replaced may now be unused.
         await deleteUnreferencedRecordings(db, [
           ...newTalk.flatMap((board) => {

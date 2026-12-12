@@ -125,11 +125,15 @@
 </dialog>
 
 <dialog #voiceChoice aria-labelledby="voice-choice-title" (close)="tooLarge.set(undefined)">
-  <h2 id="voice-choice-title">Записів голосу забагато для копії</h2>
+  <h2 id="voice-choice-title">Не вдалося додати записи голосу до копії</h2>
   @if (tooLarge(); as info) {
     <p>
-      Записів голосу — {{ info.count }}, разом {{ megabytes(info.bytes) }} МБ. В одну резервну копію
-      вміщується не більше {{ megabytes(limitBytes) }} МБ.
+      Записів голосу — {{ info.count }}, разом {{ megabytes(info.bytes) }} МБ.
+      @if (info.reason) {
+        {{ info.reason }}
+      } @else {
+        В одну резервну копію вміщується не більше {{ megabytes(limitBytes) }} МБ записів.
+      }
     </p>
     <p>
       Можна зберегти копію без записів голосу: вони залишаться на цьому пристрої, але не потраплять

@@ -2,7 +2,10 @@ import { inject, Injectable } from '@angular/core';
 import {
   baseMimeType,
   isAudioMimeType,
-  MAX_RECORDING_BYTES,
+  bytesMatchMimeType,
+  MIN_RECORDING_BYTES,
+  validRecordingMeta,
+  validRecordingSize,
   type RecordingRecord,
 } from '../recording';
 import { APP_DB } from './app-db';
@@ -18,7 +21,13 @@ export class RecordingRepository {
     const mimeType = baseMimeType(blob.type);
     if (!isAudioMimeType(mimeType)) throw new Error('Цей формат запису не підтримується.');
     if (!blob.size) throw new Error('Запис порожній. Спробуйте ще раз.');
-    if (blob.size > MAX_RECORDING_BYTES) throw new Error('Запис завеликий. Запишіть коротше.');
+    if (!validRecordingSize(blob.size)) {
+      throw new Error(
+        blob.size < MIN_RECORDING_BYTES
+          ? 'Запис закороткий. Запишіть довше.'
+          : 'Запис завеликий. Запишіть коротше.',
+      );
+    }
     const record: RecordingRecord = {
       id: newId(),
       blob,
@@ -26,6 +35,12 @@ export class RecordingRepository {
       durationMs: Math.max(0, Math.round(durationMs)),
       createdAt: Date.now(),
     };
+    if (
+      !validRecordingMeta(record) ||
+      !bytesMatchMimeType(mimeType, new Uint8Array(await blob.slice(0, 12).arrayBuffer()))
+    ) {
+      throw new Error('Некоректний запис. Спробуйте ще раз.');
+    }
     await this.db.recordings.add(record);
     return record.id;
   }

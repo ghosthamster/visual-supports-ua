@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, output, signal } from '@ang
 import { MAX_BACKUP_RECORDING_BYTES } from '../../core/recording';
 import {
   BackupService,
+  RecordingExportError,
   megabytes,
   type RecordingExportInfo,
 } from '../../core/services/backup.service';
@@ -38,7 +39,9 @@ export class BackupPanel {
   protected readonly megabytes = megabytes;
   protected readonly limitBytes = MAX_BACKUP_RECORDING_BYTES;
   /** Set while the user is asked what to do with recordings that do not fit into the file. */
-  protected readonly tooLarge = signal<RecordingExportInfo | undefined>(undefined);
+  protected readonly tooLarge = signal<(RecordingExportInfo & { reason?: string }) | undefined>(
+    undefined,
+  );
   protected readonly typedReplace = signal('');
   readonly resetSettings = output<void>();
   protected readonly pending = signal<PendingBackup | undefined>(undefined);
@@ -75,7 +78,13 @@ export class BackupPanel {
         choice?.showModal();
         return;
       }
-      await this.save('include', info);
+      try {
+        await this.save('include', info);
+      } catch (error) {
+        if (!(error instanceof RecordingExportError)) throw error;
+        this.tooLarge.set({ ...error.info, reason: error.message });
+        choice?.showModal();
+      }
     });
   }
 

@@ -12,14 +12,14 @@ export interface RecordingRecord {
 export const MAX_RECORDING_MS = 10_000;
 /** A recording larger than this is rejected when saving and when importing a backup. */
 export const MAX_RECORDING_BYTES = 1_500_000;
-/** A backup recording smaller than this cannot be real audio. */
+/** Minimum clip size for both local storage and backups. */
 export const MIN_RECORDING_BYTES = 1024;
 /** A saved or imported recording may overshoot the 10 s limit by this much (timer jitter). */
 export const RECORDING_DURATION_TOLERANCE_MS = 500;
 /** Backups carry at most this many bytes of recordings in total. */
 export const MAX_BACKUP_RECORDING_BYTES = 40_000_000;
 /** A backup file larger than this is refused before it is read into memory. */
-export const MAX_BACKUP_FILE_BYTES = 80_000_000;
+export const MAX_BACKUP_FILE_BYTES = 250_000_000;
 
 const AUDIO_TYPE = /^audio\/(?:webm|ogg|mp4|mpeg|wav|x-wav|aac)$/;
 
@@ -30,6 +30,10 @@ export function isAudioMimeType(type: unknown): type is string {
 /** `audio/webm;codecs=opus` → `audio/webm`. */
 export function baseMimeType(type: string): string {
   return type.split(';')[0].trim().toLowerCase();
+}
+
+export function validRecordingSize(bytes: number): boolean {
+  return bytes >= MIN_RECORDING_BYTES && bytes <= MAX_RECORDING_BYTES;
 }
 
 export function validRecordingMeta(record: Partial<RecordingRecord>): boolean {

@@ -2,7 +2,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { ARASAAC_ATTRIBUTION, type AppSettings } from '../../core/models';
-import { BackupService } from '../../core/services/backup.service';
+import { BackupService, RecordingExportError } from '../../core/services/backup.service';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { button, enter, setupDialogs } from '../library/test-controls';
@@ -179,6 +179,18 @@ describe('Settings', () => {
       await click('Експортувати без записів голосу', dialog());
       expect(backup.exportBackup).toHaveBeenCalledWith({ recordings: 'omit' });
       expect(root.textContent).toContain('без записів голосу (пропущено: 3)');
+    });
+
+    it('offers omission when only the final serialized file exceeds the limit', async () => {
+      const info = { count: 1, bytes: 2000, fits: true };
+      backup.recordingExportInfo.mockResolvedValue(info);
+      backup.exportBackup.mockRejectedValueOnce(
+        new RecordingExportError(info, 'Файл перевищує 250 МБ.'),
+      );
+      await click('Зберегти резервну копію');
+      expect(dialog().textContent).toContain('Файл перевищує 250 МБ.');
+      await click('Експортувати без записів голосу', dialog());
+      expect(backup.exportBackup).toHaveBeenLastCalledWith({ recordings: 'omit' });
     });
 
     it('a backup that fits is exported with the recordings, and the panel says so', async () => {
