@@ -40,9 +40,10 @@ export class ChildProfileRepository {
   }
 
   async delete(id: string): Promise<void> {
-    const { boards, childProfiles } = this.db;
-    await this.db.transaction('rw', boards, childProfiles, async () => {
+    const { boards, stories, childProfiles } = this.db;
+    await this.db.transaction('rw', boards, stories, childProfiles, async () => {
       await boards.where('childProfileId').equals(id).modify({ childProfileId: undefined });
+      await stories.where('childProfileId').equals(id).modify({ childProfileId: undefined });
       await childProfiles.delete(id);
     });
   }

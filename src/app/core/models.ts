@@ -127,11 +127,36 @@ export interface AppSettings {
   hair?: (typeof HAIR_OPTIONS)[number];
 }
 
+export type StoryFontSize = 'M' | 'L' | 'XL';
+export const STORY_FONT_SIZES: readonly StoryFontSize[] = ['M', 'L', 'XL'];
+
+export interface StoryPage {
+  /** 1–2 pictogram or photo ids from the symbol library (empty until picked). */
+  symbolIds: string[];
+  text: string;
+}
+
+export interface StoryStyle {
+  fontSize: StoryFontSize;
+  letterCase: LetterCase;
+  fontFamily?: string;
+}
+
+export interface Story {
+  id: string;
+  title: string;
+  pages: StoryPage[];
+  style: StoryStyle;
+  childProfileId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export const ARASAAC_ATTRIBUTION =
   'Піктограми: Sergio Palao. Походження: ARASAAC (http://www.arasaac.org). ' +
   'Ліцензія: CC (BY-NC-SA). Власник: Уряд Арагону (Іспанія).';
 
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2;
 
 export interface BackupFile {
   app: 'visual-supports-ua';
@@ -139,6 +164,7 @@ export interface BackupFile {
   exportedAt: string;
   symbols: (Omit<SymbolRecord, 'imageBlob'> & { imageBase64?: string })[];
   boards: Board[];
+  stories: Story[];
   childProfiles: ChildProfile[];
   settings?: AppSettings;
 }

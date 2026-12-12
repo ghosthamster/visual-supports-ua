@@ -6,8 +6,8 @@
     Резервна копія
   </h2>
   <p>
-    Копія містить дошки, символи, фотографії, профілі дітей і налаштування. Зберігайте файл у
-    безпечному місці.
+    Копія містить дошки, соціальні історії, символи, фотографії, профілі дітей і налаштування.
+    Зберігайте файл у безпечному місці.
   </p>
   <div class="row">
     <button class="primary" [disabled]="busy()" (click)="download()">
@@ -46,12 +46,12 @@
     <p>{{ backup.file.name }}</p>
     <strong
       >Дошок — {{ backup.counts.boards }}, символів — {{ backup.counts.symbols }}, профілів —
-      {{ backup.counts.profiles }}</strong
+      {{ backup.counts.profiles }}@if (backup.counts.stories !== undefined) {, історій — {{ backup.counts.stories }}}</strong
     >
     @if (replacing()) {
       <p>
         На цьому пристрої буде видалено: дошок — {{ backup.local.boards }}, символів —
-        {{ backup.local.symbols }}, профілів — {{ backup.local.profiles }}. Цю дію неможливо
+        {{ backup.local.symbols }}, профілів — {{ backup.local.profiles }}@if (backup.local.stories !== undefined) {, історій — {{ backup.local.stories }}}. Цю дію неможливо
         скасувати.
       </p>
       <button [disabled]="busy()" (click)="download()">Спершу зберегти поточні дані</button>

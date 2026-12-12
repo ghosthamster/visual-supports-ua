@@ -1,0 +1,153 @@
+import { TestBed } from '@angular/core/testing';
+import type { AppDb } from '../db';
+import type { Story } from '../models';
+import { SettingsService } from './settings.service';
+import { StoryConflictError, StoryDeletedError, StoryRepository } from './story-repository';
+import { setupTestDb } from './test-db';
+
+describe('StoryRepository', () => {
+  let db: AppDb;
+  let repo: StoryRepository;
+
+  beforeEach(() => {
+    db = setupTestDb();
+    repo = TestBed.inject(StoryRepository);
+  });
+
+  afterEach(async () => {
+    await db.delete();
+  });
+
+  it('creates a default story using current typography settings', async () => {
+    const settings = TestBed.inject(SettingsService);
+    await settings.save({ ...(await settings.load()), fontFamily: 'Andika', letterCase: 'upper' });
+
+    const story = await repo.create();
+    expect(story.title).toBe('Нова соціальна історія');
+    expect(story.pages).toEqual([{ symbolIds: [], text: '' }]);
+    expect(story.style).toEqual({ fontSize: 'L', letterCase: 'upper', fontFamily: 'Andika' });
+    expect(await repo.get(story.id)).toEqual(story);
+  });
+
+  it('links a valid child profile and rejects a missing one', async () => {
+    await db.childProfiles.add({
+      id: 'p1',
+      displayName: 'Максим',
+      favouriteRewardSymbolIds: [],
+      preferredSymbolSize: 'L',
+      boardColor: '#ffffff',
+    });
+
+    const story = await repo.create({ childProfileId: 'p1' });
+    expect(story.childProfileId).toBe('p1');
+    await expect(repo.create({ childProfileId: 'missing' })).rejects.toThrow('Профіль');
+    expect(await repo.list()).toHaveLength(1);
+  });
+
+  it('lists newest first, duplicates independently, renames, and deletes', async () => {
+    const original = await repo.create({}, (story) => ({
+      ...story,
+      title: 'Я мию руки',
+      pages: [{ symbolIds: ['arasaac:8975'], text: 'Я мию руки з милом.' }],
+    }));
+
+    const copy = await repo.duplicate(original.id);
+    expect(copy.id).not.toBe(original.id);
+    expect(copy.title).toBe('Я мию руки (копія)');
+    expect(copy.pages).toEqual(original.pages);
+
+    // Repeating duplicate keeps a single copy suffix.
+    expect((await repo.duplicate(copy.id)).title).toBe('Я мию руки (копія)');
+
+    copy.pages[0].text = 'Оновлений текст.';
+    const saved = await repo.save(copy);
+    expect(saved.updatedAt).toBeGreaterThan(copy.updatedAt);
+    expect((await repo.get(original.id))?.pages[0].text).toBe('Я мию руки з милом.');
+
+    const renamed = await repo.rename(copy.id, '  Чисті руки  ');
+    expect(renamed.title).toBe('Чисті руки');
+    expect((await repo.list())[0].id).toBe(copy.id);
+
+    await repo.delete(copy.id);
+    expect(await repo.get(copy.id)).toBeUndefined();
+    await expect(repo.rename(copy.id, 'Нова')).rejects.toBeInstanceOf(StoryDeletedError);
+  });
+
+  it('rejects blank titles, stale saves, and deleted stories', async () => {
+    const story = await repo.create();
+    await expect(repo.save({ ...story, title: '   ' })).rejects.toThrow('Введіть назву історії.');
+    await expect(repo.rename(story.id, '')).rejects.toThrow('Введіть назву історії.');
+
+    const updated = await repo.rename(story.id, 'Перша назва');
+    await expect(
+      repo.save({ ...story, title: 'Застаріла' }, story.updatedAt),
+    ).rejects.toBeInstanceOf(StoryConflictError);
+    expect((await repo.get(story.id))?.title).toBe('Перша назва');
+
+    await repo.delete(story.id);
+    await expect(repo.save({ ...updated, title: 'Після видалення' })).rejects.toBeInstanceOf(
+      StoryDeletedError,
+    );
+  });
+
+  it('clamps page symbols to 2 and guarantees at least one page on save', async () => {
+    const story = await repo.create({}, (s) => ({
+      ...s,
+      pages: [{ symbolIds: ['a', 'b', 'c'], text: 'Три символи' }],
+    }));
+    expect(story.pages[0].symbolIds).toEqual(['a', 'b']);
+
+    const emptied = await repo.save({ ...story, pages: [] });
+    expect(emptied.pages).toEqual([{ symbolIds: [], text: '' }]);
+  });
+
+  it('stores customised stories atomically and rolls back when customising fails', async () => {
+    await expect(
+      repo.create({}, () => {
+        throw new Error('broken template');
+      }),
+    ).rejects.toThrow('broken template');
+    expect(await db.stories.count()).toBe(0);
+  });
+
+  it('publishes live story list updates', async () => {
+    const seen: Story[][] = [];
+    const sub = repo.stories.subscribe((stories) => seen.push(stories));
+    try {
+      await vi.waitFor(() => expect(seen).toEqual([[]]));
+      const story = await repo.create();
+      await vi.waitFor(() => expect(seen.at(-1)).toEqual([story]));
+      await repo.delete(story.id);
+      await vi.waitFor(() => expect(seen.at(-1)).toEqual([]));
+    } finally {
+      sub.unsubscribe();
+    }
+  });
+
+  it('counts and removes symbol references across stories', async () => {
+    const first = await repo.create({}, (story) => ({
+      ...story,
+      pages: [
+        { symbolIds: ['arasaac:1', 'arasaac:2'], text: 'Один' },
+        { symbolIds: ['arasaac:1'], text: 'Два' },
+      ],
+    }));
+    const second = await repo.create({}, (story) => ({
+      ...story,
+      pages: [{ symbolIds: ['arasaac:2'], text: 'Інша' }],
+    }));
+
+    expect(await repo.countStoriesUsingSymbol('arasaac:1')).toBe(1);
+    expect(await repo.countStoriesUsingSymbol('arasaac:2')).toBe(2);
+    expect(await repo.removeSymbolReferences('arasaac:1')).toBe(1);
+
+    const cleaned = await repo.get(first.id);
+    expect(cleaned?.pages).toEqual([
+      { symbolIds: ['arasaac:2'], text: 'Один' },
+      { symbolIds: [], text: 'Два' },
+    ]);
+    expect(cleaned?.updatedAt).toBeGreaterThan(first.updatedAt);
+    expect(await repo.get(second.id)).toEqual(second);
+    expect(await repo.countStoriesUsingSymbol('arasaac:1')).toBe(0);
+  });
+});

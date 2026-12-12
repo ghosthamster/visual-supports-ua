@@ -10,11 +10,13 @@ import {
 import { BackupService } from './backup.service';
 import { BoardRepository } from './board-repository';
 import { SettingsService } from './settings.service';
+import { StoryRepository } from './story-repository';
 
 describe('BackupService', () => {
   let db: AppDb;
   let backups: BackupService;
   let boards: BoardRepository;
+  let stories: StoryRepository;
   const photo: SymbolRecord = {
     id: 'photo:example',
     source: 'photo',
@@ -31,6 +33,7 @@ describe('BackupService', () => {
     exportedAt: '2026-12-11T00:00:00.000Z',
     symbols: [],
     boards: [],
+    stories: [],
     childProfiles: [],
   };
 
@@ -41,6 +44,7 @@ describe('BackupService', () => {
     db = setupTestDb();
     backups = TestBed.inject(BackupService);
     boards = TestBed.inject(BoardRepository);
+    stories = TestBed.inject(StoryRepository);
   });
   afterEach(async () => {
     vi.restoreAllMocks();
@@ -70,6 +74,12 @@ describe('BackupService', () => {
     board.reward = { symbolId: photo.id, done: true };
     board.childProfileId = 'child';
     const savedBoard = await boards.save(board);
+    const story = await stories.create({}, (s) => ({
+      ...s,
+      title: 'Я мию руки',
+      childProfileId: 'child',
+      pages: [{ symbolIds: [pictogram.id, photo.id], text: 'Я мию руки з милом.' }],
+    }));
     const profile = {
       id: 'child',
       displayName: 'Саша',
@@ -94,6 +104,7 @@ describe('BackupService', () => {
     await boards.create('choice');
     await backups.importBackup(file, 'replace');
     expect(await boards.list()).toEqual([savedBoard]);
+    expect(await stories.list()).toEqual([story]);
     expect(await db.childProfiles.toArray()).toEqual([profile]);
     expect(await db.settings.toArray()).toEqual([settings]);
     const restored = await db.symbols.get(photo.id);
@@ -149,7 +160,12 @@ describe('BackupService', () => {
     });
     const file = await backups.exportBackup();
     await backups.clearAll();
-    expect(await backups.inspectBackup(file)).toEqual({ boards: 1, profiles: 1, symbols: 1 });
+    expect(await backups.inspectBackup(file)).toEqual({
+      boards: 1,
+      stories: 0,
+      profiles: 1,
+      symbols: 1,
+    });
     await expect(backups.inspectBackup(new Blob(['{']))).rejects.toThrow('пошкоджено');
     for (const table of db.tables) expect(await table.count()).toBe(0);
   });
@@ -198,7 +214,7 @@ describe('BackupService', () => {
     expect(await db.childProfiles.get('p2')).toBeTruthy();
     await backups.importBackup(file, 'replace');
     expect((await boards.get(board.id))?.childProfileId).toBeUndefined();
-    expect(await backups.localCounts()).toEqual({ boards: 1, symbols: 0, profiles: 2 });
+    expect(await backups.localCounts()).toEqual({ boards: 1, stories: 0, symbols: 0, profiles: 2 });
   });
 
   it('takes newer imported boards and keeps the local board on ties', async () => {
@@ -290,6 +306,71 @@ describe('BackupService', () => {
     const board = await boards.create('schedule');
     await expect(backups.importBackup(new Blob([data]), 'replace')).rejects.toThrow(message);
     expect(await boards.list()).toEqual([board]);
+  });
+
+  it('imports legacy v1 backups without stories in both merge and replace modes', async () => {
+    const board = await boards.create('firstThen');
+    const localStory = await stories.create({}, (s) => ({ ...s, title: 'Локальна історія' }));
+    const v1 = new Blob([
+      JSON.stringify({
+        app: 'visual-supports-ua',
+        schemaVersion: 1,
+        exportedAt: '2026-12-11T00:00:00.000Z',
+        symbols: [],
+        boards: [{ ...board, title: 'З v1', updatedAt: board.updatedAt + 10 }],
+        childProfiles: [],
+      }),
+    ]);
+
+    expect(await backups.inspectBackup(v1)).toEqual({
+      boards: 1,
+      stories: 0,
+      symbols: 0,
+      profiles: 0,
+    });
+    await backups.importBackup(v1, 'merge');
+    expect((await boards.get(board.id))?.title).toBe('З v1');
+    expect(await stories.get(localStory.id)).toEqual(localStory);
+
+    await backups.importBackup(v1, 'replace');
+    expect((await boards.get(board.id))?.title).toBe('З v1');
+    expect(await stories.list()).toEqual([]);
+  });
+
+  it('merges stories by updatedAt, drops missing profile references, and rejects invalid stories', async () => {
+    const local = await stories.create({}, (s) => ({ ...s, title: 'Стара' }));
+    const newer = {
+      ...local,
+      title: 'Новіша',
+      childProfileId: 'missing-profile',
+      updatedAt: local.updatedAt + 10,
+    };
+    const stale = { ...local, title: 'Застаріла', updatedAt: local.updatedAt };
+    const extra = { ...local, id: 'story-2', title: 'Друга', updatedAt: local.updatedAt + 1 };
+
+    await backups.importBackup(
+      new Blob([JSON.stringify({ ...empty, stories: [newer, extra] })]),
+      'merge',
+    );
+    expect((await stories.get(local.id))?.title).toBe('Новіша');
+    expect((await stories.get(local.id))?.childProfileId).toBeUndefined();
+    expect((await stories.get('story-2'))?.title).toBe('Друга');
+
+    await backups.importBackup(new Blob([JSON.stringify({ ...empty, stories: [stale] })]), 'merge');
+    expect((await stories.get(local.id))?.title).toBe('Новіша');
+
+    const badPages = {
+      ...local,
+      pages: [{ symbolIds: ['a', 'b', 'c'], text: 'Забагато картинок' }],
+    };
+    await expect(
+      backups.inspectBackup(new Blob([JSON.stringify({ ...empty, stories: [badPages] })])),
+    ).rejects.toThrow('пошкоджено');
+
+    const badStyle = { ...local, style: { fontSize: 'XXL', letterCase: 'asTyped' } };
+    await expect(
+      backups.inspectBackup(new Blob([JSON.stringify({ ...empty, stories: [badStyle] })])),
+    ).rejects.toThrow('пошкоджено');
   });
 
   it('rolls back the entire replacement on a write failure', async () => {
