@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig, STARTER, STORAGE_KEY, vocabularyPicture } from './activity-config';
+import { LetterCase, SymbolRecord } from '../../core/models';
+import {
+  ActivityConfig,
+  loadConfig,
+  STARTER,
+  STORAGE_KEY,
+  vocabularyPicture,
+} from './activity-config';
+import { CARD_SETS_PRESETS, resolvePresetCards } from '../card-sets/card-sets.data';
 import { worksheets } from './worksheets';
 
 describe('worksheet settings and page composition', () => {
@@ -60,4 +68,254 @@ describe('worksheet settings and page composition', () => {
     categories[1].name = ' їжа ';
     expect(worksheets({ ...config, categories }, symbols).pages).toHaveLength(0);
   });
+
+  it('keeps settings saved before colouring and tracing existed', () => {
+    const storage = window.sessionStorage;
+    try {
+      const { colouring, tracing, ...old } = defaults;
+      void colouring;
+      void tracing;
+      const options = { ...defaults.options } as Record<string, unknown>;
+      delete options['colour'];
+      delete options['trace'];
+      const saved = { ...old, kind: 'lotto', side: 3, options };
+      storage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      expect(loadConfig(storage)).toEqual({ ...defaults, kind: 'lotto', side: 3 });
+    } finally {
+      storage.removeItem(STORAGE_KEY);
+    }
+  });
+
+  it('restores the colouring and tracing settings, and rejects broken ones', () => {
+    const storage = window.sessionStorage;
+    try {
+      const config = {
+        ...defaults,
+        kind: 'trace' as const,
+        colouring: { perPage: 4 as const, label: 'outline' as const },
+        tracing: { ...defaults.tracing, text: 'їжак', rows: 8, size: 'medium' as const },
+      };
+      storage.setItem(STORAGE_KEY, JSON.stringify(config));
+      expect(loadConfig(storage)).toEqual(config);
+      // A line count that the select does not offer for the size moves to the closest one.
+      for (const [rows, size, expected] of [
+        [12, 'large', 8],
+        [9, 'large', 8],
+        [11, 'medium', 10],
+        [4, 'large', 4],
+      ] as const) {
+        storage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({ ...config, tracing: { ...config.tracing, rows, size } }),
+        );
+        expect(loadConfig(storage).tracing).toMatchObject({ rows: expected, size });
+      }
+      for (const bad of [
+        { ...config, colouring: { perPage: 3, label: 'plain' } },
+        { ...config, colouring: { perPage: 1, label: 'big' } },
+        { ...config, tracing: { ...config.tracing, copies: 5 } },
+        { ...config, tracing: { ...config.tracing, rows: 2 } },
+        { ...config, tracing: { ...config.tracing, size: 'huge' } },
+        { ...config, tracing: { ...config.tracing, text: 'а'.repeat(401) } },
+        { ...config, tracing: null },
+      ]) {
+        storage.setItem(STORAGE_KEY, JSON.stringify(bad));
+        expect(loadConfig(storage)).toEqual(defaults);
+      }
+    } finally {
+      storage.removeItem(STORAGE_KEY);
+    }
+  });
+});
+
+describe('colouring pages', () => {
+  const defaults = loadConfig(null);
+  const symbols = new Map(STARTER.map((key) => [key, vocabularyPicture(key)!]));
+  const config = (changes: Partial<ActivityConfig> = {}): ActivityConfig => ({
+    ...defaults,
+    kind: 'colour',
+    ...changes,
+  });
+  const withCount = (count: number, colouring = defaults.colouring): ActivityConfig =>
+    config({
+      colouring,
+      options: { ...defaults.options, colour: { ...defaults.options.colour, count } },
+    });
+
+  it.each([
+    [1, 5, 5],
+    [2, 5, 3],
+    [4, 5, 2],
+    [4, 8, 2],
+  ] as const)('puts %i per sheet: %i pictures take %i sheets', (perPage, count, sheets) => {
+    const { pages } = worksheets(withCount(count, { perPage, label: 'plain' }), symbols);
+    expect(pages).toHaveLength(sheets);
+    expect(pages.every((page) => page.kind === 'colour')).toBe(true);
+    expect(pages.flatMap((page) => (page.kind === 'colour' ? page.cards : []))).toHaveLength(count);
+  });
+
+  it('leaves photos out and says so', () => {
+    const photo: SymbolRecord = {
+      id: 'photo:1',
+      source: 'photo',
+      sourceId: '',
+      labelUk: 'Моя мама',
+      keywords: [],
+      attribution: '',
+    };
+    const records = new Map(symbols).set('photo:1', photo);
+    const mixed = config({ pictures: ['photo:1', STARTER[0], STARTER[1]] });
+    const result = worksheets({ ...mixed, options: withCount(6).options }, records);
+    const cards = result.pages.flatMap((page) => (page.kind === 'colour' ? page.cards : []));
+    expect(cards.map((card) => card.labelUk)).toEqual(['яблуко', 'кубики']);
+    expect(result.note).toContain('Фото');
+    expect(worksheets(withCount(6), symbols).note).toBeUndefined();
+    const onlyPhotos = worksheets(config({ pictures: ['photo:1'] }), records);
+    expect(onlyPhotos.pages).toHaveLength(0);
+    expect(onlyPhotos.hint).toContain('ARASAAC');
+  });
+});
+
+describe('tracing worksheets', () => {
+  const defaults = loadConfig(null);
+  const symbols = new Map(STARTER.map((key) => [key, vocabularyPicture(key)!]));
+  const config = (tracing: Partial<ActivityConfig['tracing']> = {}): ActivityConfig => ({
+    ...defaults,
+    kind: 'trace',
+    tracing: { ...defaults.tracing, ...tracing },
+  });
+  const rowsOf = (result: ReturnType<typeof worksheets>) =>
+    result.pages.flatMap((page) => (page.kind === 'trace' ? page.rows : []));
+
+  it('makes a sheet from the typed words', () => {
+    const result = worksheets(config({ text: 'мама\nтато', picture: false }), symbols);
+    expect(result.pages).toHaveLength(1);
+    expect(rowsOf(result).map((row) => row.text)).toEqual(['мама', 'тато']);
+    expect(rowsOf(result).every((row) => row.picture === undefined)).toBe(true);
+  });
+
+  it('brings along the picture whose label the word matches', () => {
+    const rows = rowsOf(worksheets(config({ text: 'Яблуко, мама' }), symbols));
+    expect(rows.map((row) => row.picture?.labelUk)).toEqual(['яблуко', undefined]);
+    expect(rowsOf(worksheets(config({ text: 'яблуко', picture: false }), symbols))[0].picture).toBe(
+      undefined,
+    );
+  });
+
+  it('writes the labels of the chosen pictures, as many as the count says', () => {
+    const base = config({ source: 'pictures', letterCase: 'upper', picture: true });
+    const chosen = {
+      ...base,
+      options: { ...base.options, trace: { ...base.options.trace, count: 3 } },
+    };
+    const rows = rowsOf(worksheets(chosen, symbols));
+    expect(rows.map((row) => row.text)).toEqual(['ЯБЛУКО', 'КУБИКИ', 'БАНАН']);
+    expect(rows.every((row) => row.picture)).toBe(true);
+  });
+
+  it('follows the app letter case unless the worksheet chooses its own', () => {
+    const text = (letterCase: 'app' | 'upper' | 'lower', app: LetterCase) =>
+      rowsOf(worksheets(config({ text: 'Їжак', letterCase }), symbols, app))[0].text;
+    expect(text('app', 'upper')).toBe('ЇЖАК');
+    expect(text('app', 'lower')).toBe('їжак');
+    expect(text('app', 'asTyped')).toBe('Їжак');
+    expect(text('lower', 'upper')).toBe('їжак');
+    expect(text('upper', 'lower')).toBe('ЇЖАК');
+  });
+
+  it('paginates by rows per sheet', () => {
+    const words = 'а, б, в, г, д, е, є, ж, з, и'.replace(/, /g, '\n');
+    expect(worksheets(config({ text: words, rows: 4 }), symbols).pages).toHaveLength(3);
+    expect(
+      worksheets(config({ text: words, rows: 10, size: 'medium' }), symbols).pages,
+    ).toHaveLength(1);
+  });
+
+  it('explains what is missing instead of printing an empty sheet', () => {
+    expect(worksheets(config({ text: '?! abc' }), symbols).hint).toContain('слово');
+    expect(worksheets(config({ text: 'перекваліфікаційнийцентр' }), symbols).hint).toContain(
+      'не вміщується',
+    );
+  });
+
+  it('reports entries that are too long instead of cutting them, and notes omitted words', () => {
+    const long = 'в'.repeat(25);
+    const tooLong = worksheets(config({ text: 'мама\n' + long }), symbols);
+    expect(tooLong.pages).toHaveLength(0);
+    expect(tooLong.hint).toContain(long);
+    expect(tooLong.hint).toContain('24');
+    const many = Array.from({ length: 15 }, (_, i) => 'а'.repeat(i + 1)).join('\n');
+    const result = worksheets(config({ text: many, rows: 4 }), symbols);
+    expect(rowsOf(result)).toHaveLength(12);
+    expect(result.note).toContain('12');
+    expect(result.note).toContain('3');
+    expect(worksheets(config({ text: 'мама' }), symbols).note).toBeUndefined();
+  });
+
+  it('keeps the accents of decomposed input and of picture labels', () => {
+    const typed = rowsOf(worksheets(config({ text: 'їжак\nйод'.normalize('NFD') }), symbols));
+    expect(typed.map((row) => row.text)).toEqual(['їжак', 'йод']);
+    const decomposed: SymbolRecord = {
+      ...symbols.get(STARTER[0])!,
+      id: 'arasaac:1',
+      labelUk: "Й'ї".normalize('NFD'),
+    };
+    const records = new Map(symbols).set('arasaac:1', decomposed);
+    const base = config({ source: 'pictures', letterCase: 'lower' });
+    const listed = { ...base, pictures: ['arasaac:1'] };
+    expect(rowsOf(worksheets(listed, records)).map((row) => row.text)).toEqual(['й’ї']);
+  });
+
+  it('wraps a long label of the list onto two lines', () => {
+    const phrase: SymbolRecord = {
+      ...symbols.get(STARTER[0])!,
+      id: 'arasaac:2',
+      labelUk: 'мені потрібна перерва',
+    };
+    const records = new Map(symbols).set('arasaac:2', phrase);
+    const result = worksheets(
+      { ...config({ source: 'pictures', letterCase: 'upper' }), pictures: ['arasaac:2'] },
+      records,
+    );
+    expect(result.hint).toBeUndefined();
+    expect(
+      rowsOf(result)
+        .map((row) => row.text)
+        .join(' '),
+    ).toBe('МЕНІ ПОТРІБНА ПЕРЕРВА');
+    expect(rowsOf(result).filter((row) => row.picture)).toHaveLength(1);
+  });
+});
+
+describe('tracing the labels of every built-in card set', () => {
+  const defaults = loadConfig(null);
+  const key = (label: string) => 'word:' + label;
+
+  it.each(CARD_SETS_PRESETS.map((preset) => [preset.id, preset] as const))(
+    '«%s» makes a sheet in pictures mode, in both letter cases, with and without pictures',
+    (_id, preset) => {
+      const labels = resolvePresetCards(preset).map((item) => item.label);
+      expect(labels.length).toBeGreaterThan(0);
+      const symbols = new Map(labels.map((label) => [key(label), vocabularyPicture(key(label))!]));
+      const trace = (pictures: string[], letterCase: 'upper' | 'lower', picture: boolean) => ({
+        ...defaults,
+        kind: 'trace' as const,
+        pictures,
+        options: { ...defaults.options, trace: { ...defaults.options.trace, count: 12 } },
+        tracing: { ...defaults.tracing, source: 'pictures' as const, letterCase, picture },
+      });
+      for (const letterCase of ['lower', 'upper'] as const) {
+        for (const picture of [true, false]) {
+          // The first twelve, as the worksheet takes them, and every label on its own.
+          const groups = [labels.slice(0, 12), ...labels.map((label) => [label])];
+          for (const group of groups) {
+            const result = worksheets(trace(group.map(key), letterCase, picture), symbols);
+            const where = `${preset.id}: ${group.join(', ')} (${letterCase}, picture ${picture})`;
+            expect(result.hint, where).toBeUndefined();
+            expect(result.pages.length, where).toBeGreaterThan(0);
+          }
+        }
+      }
+    },
+  );
 });

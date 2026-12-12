@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { expect, horizontalOverflow, test } from './fixtures';
+import { TRACING_ADVANCES } from '../src/app/features/activities/tracing';
+import { COLOUR_PNG, expect, horizontalOverflow, test } from './fixtures';
 
 async function start(page: Page, activity: string) {
   await page.goto('/activities');
@@ -170,7 +171,9 @@ test('navigation and worksheet preview fit phone and tablet widths in high contr
       .poll(
         () =>
           page
-            .locator('.main-nav > a:visible, .nav-more-trigger:visible, .theme-trigger, .print-sheet')
+            .locator(
+              '.main-nav > a:visible, .nav-more-trigger:visible, .theme-trigger, .print-sheet',
+            )
             .evaluateAll((elements) =>
               elements.every((el) => el.getBoundingClientRect().right <= innerWidth + 1),
             ),
@@ -200,4 +203,520 @@ test('uses the app letter case and opens the print dialog for the current worksh
   });
   await page.getByRole('button', { name: 'Друкувати' }).click();
   await expect(page).toHaveTitle('Друк завдання');
+});
+
+/** A4 in CSS pixels at 96 dpi. */
+const A4 = { width: (210 * 96) / 25.4, height: (297 * 96) / 25.4 };
+
+/** What every printed worksheet must satisfy, whatever its type. */
+async function checkSheets(page: Page, count: number) {
+  const sheets = page.locator('.print-sheet');
+  await expect(sheets).toHaveCount(count);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.controls')).toBeHidden();
+  await expect(page.locator('.toolbar')).toBeHidden();
+  await expect(sheets).toHaveCount(count);
+  await page.evaluate(async () => {
+    await document.fonts.load('400 16px Andika', 'абвгґдеєжзиіїйклмнопрстуфхцчшщьюя');
+    await document.fonts.ready;
+  });
+  for (const sheet of await sheets.all()) {
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(sheet.locator('.attribution-text')).toContainText('ARASAAC');
+    const fit = await sheet.evaluate((el) => {
+      const body = el.querySelector('.sheet-body')!;
+      const worksheet = el.querySelector('.worksheet')!;
+      const box = el.getBoundingClientRect();
+      const inner = body.getBoundingClientRect();
+      return {
+        width: box.width,
+        height: box.height,
+        overflowBody:
+          body.scrollHeight > body.clientHeight + 1 || body.scrollWidth > body.clientWidth + 1,
+        overflowSheet:
+          worksheet.scrollHeight > worksheet.clientHeight + 1 ||
+          worksheet.scrollWidth > worksheet.clientWidth + 1,
+        // Everything drawn on the sheet stays inside its printable area.
+        outside: [...worksheet.querySelectorAll('img, svg, figure, .trace-row')].filter((item) => {
+          const rect = item.getBoundingClientRect();
+          return (
+            rect.left < inner.left - 1 ||
+            rect.right > inner.right + 1 ||
+            rect.top < inner.top - 1 ||
+            rect.bottom > inner.bottom + 1
+          );
+        }).length,
+      };
+    });
+    // One sheet is one A4 page: not wider, and not taller (that would print a second page).
+    expect(fit.width).toBeLessThanOrEqual(A4.width + 1);
+    expect(fit.height).toBeLessThanOrEqual(A4.height + 1);
+    expect(fit.overflowBody).toBe(false);
+    expect(fit.overflowSheet).toBe(false);
+    expect(fit.outside).toBe(0);
+  }
+}
+
+async function imagesLoaded(page: Page, selector: string) {
+  await expect
+    .poll(() =>
+      page
+        .locator(selector)
+        .evaluateAll((images) =>
+          images.every((image) => (image as HTMLImageElement).naturalWidth > 0),
+        ),
+    )
+    .toBe(true);
+}
+
+test('colouring pages: outline pictures, labels, sheets per page, saved settings and print', async ({
+  page,
+}) => {
+  const outlines: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('color=false')) outlines.push(request.url());
+  });
+  await start(page, 'Розмальовка');
+  await expect(page.getByText('Особисті фото не можна перетворити на контур')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Перемішати ще раз' })).toHaveCount(0);
+
+  await page.getByLabel('Малюнків на аркуші').selectOption({ label: '4' });
+  await page.getByLabel('Кількість малюнків').selectOption({ label: '8' });
+  await expect(page.locator('.colour figure')).toHaveCount(8);
+  await expect(page.locator('.print-sheet')).toHaveCount(2);
+  await expect(page.locator('h2.no-print')).toContainText('2 арк.');
+
+  // Every picture is the black-and-white version served by ARASAAC.
+  const lines = page.locator('app-line-art');
+  await expect(lines).toHaveCount(8);
+  await expect(page.locator('app-line-art[data-line-art="api"]')).toHaveCount(8);
+  expect(
+    await lines.locator('img').evaluateAll((images) =>
+      images.every((image) => {
+        const url = new URL((image as HTMLImageElement).src);
+        return (
+          url.hostname === 'api.arasaac.org' &&
+          url.searchParams.get('color') === 'false' &&
+          image.getAttribute('crossorigin') === 'anonymous'
+        );
+      }),
+    ),
+  ).toBe(true);
+  await imagesLoaded(page, '.colour img');
+  expect(outlines.length).toBeGreaterThanOrEqual(8);
+
+  // Labels: plain by default, outlined or none on request.
+  await expect(page.locator('.colour figcaption')).toHaveCount(8);
+  await expect(page.locator('.colour figcaption.outline')).toHaveCount(0);
+  await page
+    .getByLabel('Підпис під малюнком')
+    .selectOption({ label: 'Підпис контуром (можна розфарбувати)' });
+  await expect(page.locator('.colour figcaption.outline')).toHaveCount(8);
+  await expect(page.locator('.colour figcaption').first()).not.toHaveCSS(
+    '-webkit-text-stroke-width',
+    '0px',
+  );
+  await page.getByLabel('Підпис під малюнком').selectOption({ label: 'Без підпису' });
+  await expect(page.locator('.colour figcaption')).toHaveCount(0);
+  await page.getByLabel('Підпис під малюнком').selectOption({ label: 'Звичайний підпис' });
+
+  for (const [perPage, sheets] of [
+    ['1', 8],
+    ['2', 4],
+    ['4', 2],
+  ] as const) {
+    await page.getByLabel('Малюнків на аркуші').selectOption({ label: perPage });
+    await expect(page.locator('.print-sheet')).toHaveCount(sheets);
+    await expect(page.locator('.colour figure')).toHaveCount(8);
+  }
+
+  await page.getByLabel('Малюнків на аркуші').selectOption({ label: '2' });
+  await page.reload();
+  await expect(page.getByLabel('Малюнків на аркуші')).toHaveValue(/2/);
+  await expect(page.locator('.print-sheet')).toHaveCount(4);
+  await imagesLoaded(page, '.colour img');
+  const preview = await page
+    .locator('.colour figcaption')
+    .evaluateAll((items) => items.map((item) => item.textContent?.trim()));
+  await checkSheets(page, 4);
+  expect(
+    await page
+      .locator('.colour figcaption')
+      .evaluateAll((items) => items.map((item) => item.textContent?.trim())),
+  ).toEqual(preview);
+  // The outlines are big: at least half the width of the sheet at two per page.
+  expect(
+    await page
+      .locator('.colour img')
+      .evaluateAll((images) => images.every((image) => image.getBoundingClientRect().width > 300)),
+  ).toBe(true);
+});
+
+test('colouring pages outline the saved colour picture when the outline is missing, and retry', async ({
+  page,
+}) => {
+  let offline = true;
+  // Crisp coloured pictograms, like the real ones.
+  await page.route('https://static.arasaac.org/**', (route) =>
+    route.fulfill({
+      body: COLOUR_PNG,
+      contentType: 'image/png',
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
+  await page.route(
+    (url) => url.hostname === 'api.arasaac.org' && url.searchParams.get('color') === 'false',
+    (route) => (offline ? route.fulfill({ status: 404 }) : route.fallback()),
+  );
+  await start(page, 'Розмальовка');
+  await page.getByLabel('Малюнків на аркуші').selectOption({ label: '4' });
+  await expect(page.locator('app-line-art[data-line-art="filter"]')).toHaveCount(4);
+  const images = page.locator('app-line-art img.fallback');
+  await expect(images).toHaveCount(4);
+  // An outline filter, not grey-scale: that would print coloured areas as black shapes.
+  await expect(images.first()).toHaveCSS('filter', /url\(.*#vs-line-art.*\)/);
+  await imagesLoaded(page, '.colour img');
+  await checkSheets(page, 1);
+  await page.emulateMedia({ media: 'screen' });
+
+  // The coloured fixture (an orange disc, a dark blue square) comes out as outlines. A grey-scale
+  // filter would print the square as a solid black shape.
+  const shot = await images.first().screenshot();
+  const dark = await page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + base64;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 300) count++;
+    return count / (data.length / 4);
+  }, shot.toString('base64'));
+  expect(dark).toBeGreaterThan(0.005);
+  expect(dark).toBeLessThan(0.12);
+
+  // A visible note says so, and the button tries the outlines again.
+  const note = page.locator('.outline-note');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('Контурну версію не вдалося завантажити');
+  await expect(note).toContainText('4');
+  offline = false;
+  await note.getByRole('button', { name: 'Спробувати ще раз' }).click();
+  await expect(page.locator('app-line-art[data-line-art="api"]')).toHaveCount(4);
+  await expect(note).toHaveCount(0);
+  await imagesLoaded(page, '.colour img');
+});
+
+test('photos cannot be coloured in: they are skipped, with a hint', async ({ page }) => {
+  await start(page, 'Розмальовка');
+  await page.getByRole('button', { name: 'Очистити', exact: true }).click();
+  await page.getByRole('button', { name: 'Додати малюнок' }).click();
+  const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+  await picker.getByRole('tab', { name: 'Мої фото' }).click();
+  await picker.getByLabel('Файл із фото').setInputFiles({
+    name: 'photo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await picker.getByLabel('Підпис під символом').fill('Моя мама');
+  await picker.getByRole('button', { name: 'Зберегти і додати' }).click();
+  await expect(picker).toBeHidden();
+  // Only a photo: nothing to colour.
+  await expect(page.locator('.hint')).toContainText('лише з піктограмами ARASAAC');
+  await expect(page.getByRole('button', { name: 'Друкувати' })).toBeDisabled();
+  // With a pictogram as well, the photo is left out and the sheet says how many.
+  await page.getByLabel('Замінити малюнки набором').selectOption('food');
+  await page.getByRole('button', { name: 'Застосувати' }).click();
+  await page.getByRole('button', { name: 'Додати малюнок' }).click();
+  await picker.getByRole('tab', { name: 'Мої фото' }).click();
+  await picker.getByRole('button', { name: /Моя мама/ }).click();
+  await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+  await expect(page.getByText(/Фото в розмальовку не потрапляють/)).toBeVisible();
+  await expect(page.locator('.hint')).toContainText('Фото пропущено');
+  await expect(page.locator('.colour figcaption', { hasText: 'Моя мама' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Друкувати' })).toBeEnabled();
+});
+
+/** Every letter of every row, with its tails and accents, must lie inside its ruled row. */
+async function checkInk(page: Page) {
+  const problems = await page.evaluate(async () => {
+    await document.fonts.load('400 100px Andika', 'абвгґдеєжзиіїйклмнопрстуфхцчшщьюя');
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.font = '400 100px Andika';
+    const found: string[] = [];
+    for (const svg of document.querySelectorAll<SVGSVGElement>('.trace-row svg')) {
+      const [, , width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number);
+      const baseline = Number(svg.dataset['baseline']);
+      const font = Number(svg.dataset['font']);
+      for (const text of svg.querySelectorAll('text')) {
+        const word = text.textContent!;
+        const ink = context.measureText(word);
+        const unit = font / 100;
+        const left = Number(text.getAttribute('x'));
+        const right =
+          left + ink.width * unit + Number(text.getAttribute('letter-spacing')) * [...word].length;
+        const top = baseline - ink.actualBoundingBoxAscent * unit;
+        const bottom = baseline + ink.actualBoundingBoxDescent * unit;
+        if (top < 0 || bottom > height || left < 0 || right > width) {
+          found.push(
+            `${word}: ${top.toFixed(1)}..${bottom.toFixed(1)} of ${height.toFixed(1)}, ${left.toFixed(1)}..${right.toFixed(1)} of ${width.toFixed(1)}`,
+          );
+        }
+      }
+    }
+    return found;
+  });
+  expect(problems).toEqual([]);
+}
+
+const WORDS = 'мама\nґанок\nп’ять\nїжак\nщука\nбудинок\nцибуля\nЮрій\nвдячний\nдощ\nєнот';
+
+test('tracing: typed words on school ruling, copies, options, saved settings and print', async ({
+  page,
+}) => {
+  await start(page, 'Пиши по пунктиру');
+  await page.getByLabel(/^Слова/).fill(WORDS);
+  await page.getByLabel('Показувати малюнок').uncheck();
+  // 11 words on 5 lines per sheet: three sheets.
+  await expect(page.locator('.print-sheet')).toHaveCount(3);
+  const rows = page.locator('.trace-row');
+  await expect(rows).toHaveCount(11);
+  await expect(page.locator('.trace-row app-activity-picture')).toHaveCount(0);
+  await expect(page.locator('.worksheet h2').first()).toHaveText('Пиши по пунктиру');
+  const row = rows.first();
+  // One solid model, then three copies, on a three-line ruling.
+  await expect(row.locator('text.model')).toHaveCount(1);
+  await expect(row.locator('text.copy')).toHaveCount(3);
+  await expect(row.locator('text')).toHaveText(['мама', 'мама', 'мама', 'мама']);
+  await expect(row.locator('line.top, line.middle, line.base')).toHaveCount(3);
+  await expect(page.locator('.trace-row').nth(1).locator('text.model')).toHaveText('ґанок');
+  await expect(page.locator('.trace-row').nth(2).locator('text.model')).toHaveText('п’ять');
+  // Dotted copies by default; the model is solid.
+  await expect(row.locator('text.copy').first()).not.toHaveCSS('stroke-dasharray', 'none');
+  await expect(row.locator('text.model')).toHaveCSS('fill', 'rgb(0, 0, 0)');
+
+  await page.getByLabel('Копій для обведення').selectOption({ label: '2' });
+  await expect(row.locator('text.copy')).toHaveCount(2);
+  await page.getByLabel('Копій для обведення').selectOption({ label: '4' });
+  await expect(page.locator('.trace-row').nth(0).locator('text.copy')).toHaveCount(4);
+  await page.getByLabel('Копій для обведення').selectOption({ label: '3' });
+
+  await page.getByLabel('Вигляд копій').selectOption({ label: 'Суцільний контур' });
+  await expect(row.locator('text.copy').first()).toHaveCSS('stroke-dasharray', 'none');
+  await expect(row.locator('text.copy').first()).toHaveCSS('fill', 'none');
+  await page.getByLabel('Вигляд копій').selectOption({ label: 'Пунктир' });
+
+  // Letter size and lines per sheet depend on each other.
+  const lines = page.getByLabel('Рядків на аркуші');
+  await expect(lines.locator('option')).toHaveText(['3', '4', '5', '6', '7', '8']);
+  await lines.selectOption({ label: '8' });
+  await expect(page.locator('.print-sheet')).toHaveCount(2);
+  await page.getByLabel('Розмір літер').selectOption({ label: 'Середні' });
+  await expect(lines.locator('option')).toContainText(['10', '12']);
+  await lines.selectOption({ label: '12' });
+  await expect(page.locator('.print-sheet')).toHaveCount(1);
+  await page.getByLabel('Розмір літер').selectOption({ label: 'Великі' });
+  await expect(lines).toHaveValue(/8/);
+  await lines.selectOption({ label: '6' });
+  await expect(page.locator('.print-sheet')).toHaveCount(2);
+
+  // Letter case: the worksheet's own choice, or the app setting.
+  await page.getByLabel('Регістр літер').selectOption({ label: 'ВЕЛИКІ літери' });
+  await expect(row.locator('text.model')).toHaveText('МАМА');
+  await expect(page.locator('.trace-row').nth(7).locator('text.model')).toHaveText('ЮРІЙ');
+  await page.getByLabel('Регістр літер').selectOption({ label: 'малі літери' });
+  await expect(page.locator('.trace-row').nth(7).locator('text.model')).toHaveText('юрій');
+  await page.getByLabel('Регістр літер').selectOption({ label: 'Як у налаштуваннях' });
+  await expect(page.locator('.trace-row').nth(7).locator('text.model')).toHaveText('Юрій');
+
+  await page.reload();
+  await expect(page.getByLabel(/^Слова/)).toHaveValue(WORDS);
+  await expect(page.getByLabel('Рядків на аркуші')).toHaveValue(/6/);
+  await expect(page.getByLabel('Показувати малюнок')).not.toBeChecked();
+  await expect(page.locator('.print-sheet')).toHaveCount(2);
+
+  const preview = await page.locator('.trace-row text.model').allTextContents();
+  await checkSheets(page, 2);
+  expect(await page.locator('.trace-row text.model').allTextContents()).toEqual(preview);
+  await checkInk(page);
+});
+
+test('tracing keeps every letter inside the ruled line at both sizes', async ({ page }) => {
+  await start(page, 'Пиши по пунктиру');
+  await page
+    .getByLabel(/^Слова/)
+    .fill(
+      'бвдйїрущцЦЙЇ\nДЩУРЦЙ\nзв’язок\nсиньо-жовтий\nьюя\nґ’є\n01-02-2026\n1234567890\n10-11-12',
+    );
+  for (const [size, rows] of [
+    ['Великі', '4'],
+    ['Середні', '10'],
+    ['Середні', '3'],
+  ]) {
+    await page.getByLabel('Розмір літер').selectOption({ label: size });
+    await page.getByLabel('Рядків на аркуші').selectOption({ label: rows });
+    for (const letterCase of ['малі літери', 'ВЕЛИКІ літери']) {
+      await page.getByLabel('Регістр літер').selectOption({ label: letterCase });
+      await expect(page.locator('.trace-row').first()).toBeVisible();
+      await checkInk(page);
+    }
+  }
+  await page.getByLabel('Регістр літер').selectOption({ label: 'Як у налаштуваннях' });
+  await checkSheets(page, 3);
+  await checkInk(page);
+});
+
+test('tracing writes the labels of the chosen pictures next to the pictures', async ({ page }) => {
+  await page.goto('/settings');
+  await page.getByLabel('Регістр літер').selectOption('upper');
+  await page.getByRole('button', { name: 'Зберегти налаштування' }).click();
+  await expect(page.getByText('Налаштування збережено.')).toBeVisible();
+  await page.getByRole('link', { name: 'Завдання' }).click();
+  await page.getByLabel('Замінити малюнки набором').selectOption('food');
+  await page.getByRole('button', { name: 'Застосувати' }).click();
+  await page.getByRole('button', { name: 'Пиши по пунктиру', exact: true }).click();
+  await page.getByLabel('Що писати').selectOption('pictures');
+  await page.getByLabel('Кількість малюнків').selectOption({ label: '6' });
+  await page.getByLabel('Рядків на аркуші').selectOption({ label: '3' });
+  await expect(page.locator('.trace-row')).toHaveCount(6);
+  await expect(page.locator('.print-sheet')).toHaveCount(2);
+  await expect(page.locator('.trace-row app-activity-picture')).toHaveCount(6);
+  // The app letter case (upper) is the default.
+  const models = await page.locator('.trace-row text.model').allTextContents();
+  expect(models.every((word) => word === word.toLocaleUpperCase('uk-UA'))).toBe(true);
+  await imagesLoaded(page, '.trace-row img');
+  await checkSheets(page, 2);
+  await checkInk(page);
+  await page.emulateMedia({ media: 'screen' });
+  await page.getByLabel('Показувати малюнок').uncheck();
+  await expect(page.locator('.trace-row app-activity-picture')).toHaveCount(0);
+  await expect(page.locator('.trace-row')).toHaveCount(6);
+});
+
+test('tracing: a typed word that matches a picture label shows that picture', async ({ page }) => {
+  await start(page, 'Пиши по пунктиру');
+  const label = (await page.locator('.thumb span:not(.cross)').first().innerText()).trim();
+  await page.getByLabel(/^Слова/).fill(label + '\nмама');
+  // A long label may take two lines; its picture stands beside the first one.
+  await expect(page.locator('.trace-row').last().locator('text.model')).toHaveText('мама');
+  await expect(page.locator('.trace-row app-activity-picture')).toHaveCount(1);
+  await expect(page.locator('.trace-row').first().locator('app-activity-picture')).toHaveCount(1);
+  await imagesLoaded(page, '.trace-row img');
+  await checkSheets(page, 1);
+});
+
+test('tracing explains what is missing, and offers fewer copies for long words', async ({
+  page,
+}) => {
+  await start(page, 'Пиши по пунктиру');
+  const print = page.getByRole('button', { name: 'Друкувати' });
+  await page.getByLabel(/^Слова/).fill('?! *** ...');
+  await expect(page.locator('.hint')).toContainText('Впишіть хоча б одне слово');
+  await expect(print).toBeDisabled();
+  await page.getByLabel(/^Слова/).fill('ш'.repeat(24));
+  await expect(page.locator('.hint')).toContainText('не вміщується');
+  await expect(page.locator('.hint')).not.toContainText('зменште');
+  await expect(print).toBeDisabled();
+  // An entry over the limit is reported, never cut short.
+  await page.getByLabel(/^Слова/).fill('мама\n' + 'в'.repeat(25));
+  await expect(page.locator('.hint')).toContainText('довший за 24');
+  await expect(print).toBeDisabled();
+  // Words past the twelfth are named in a note.
+  await page
+    .getByLabel(/^Слова/)
+    .fill(Array.from({ length: 14 }, (_, i) => 'а'.repeat(i + 1)).join('\n'));
+  await expect(page.locator('.hint')).toContainText('перших 12 слів, ще 2');
+  await expect(page.locator('.trace-row')).toHaveCount(12);
+  await expect(print).toBeEnabled();
+  await page.getByLabel(/^Слова/).fill('мама\nперевзутися');
+  await page.getByLabel('Копій для обведення').selectOption({ label: '4' });
+  await expect(page.locator('.hint')).toContainText('копій менше');
+  await expect(page.locator('.trace-row').nth(0).locator('text.copy')).toHaveCount(4);
+  expect(
+    Number(await page.locator('.trace-row').nth(1).locator('svg').getAttribute('data-copies')),
+  ).toBeLessThan(4);
+  await expect(print).toBeEnabled();
+  await checkSheets(page, 1);
+  await checkInk(page);
+});
+
+test('tracing: the width table matches the real Andika letters, digits and punctuation', async ({
+  page,
+}) => {
+  await page.goto('/activities');
+  const table = [...TRACING_ADVANCES];
+  const measured = await page.evaluate(async (entries) => {
+    const chars = entries.map(([ch]) => ch).join('');
+    await document.fonts.load('400 1000px Andika', chars);
+    await document.fonts.ready;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('font-family', 'Andika');
+    text.setAttribute('font-weight', '400');
+    text.setAttribute('font-size', '1000');
+    svg.append(text);
+    document.body.append(svg);
+    const result: Record<string, number> = {};
+    for (const [ch] of entries) {
+      // A no-break space keeps the width of the space: SVG would collapse a plain one.
+      text.textContent = ch === ' ' ? '\u00a0' : ch;
+      result[ch] = text.getComputedTextLength();
+    }
+    svg.remove();
+    return result;
+  }, table);
+  const wrong = table
+    .filter(([ch, units]) => Math.abs(measured[ch] - units) > 1)
+    .map(([ch, units]) => `${ch}: table ${units}, font ${measured[ch].toFixed(1)}`);
+  expect(wrong).toEqual([]);
+});
+
+test('tracing: dates and numbers with hyphens stay inside the line', async ({ page }) => {
+  await start(page, 'Пиши по пунктиру');
+  await page.getByLabel(/^Слова/).fill('01-02-2026\n1234567890\n12-12-12\n2026');
+  await page.getByLabel('Копій для обведення').selectOption({ label: '4' });
+  await page.getByLabel('Показувати малюнок').uncheck();
+  await expect(page.locator('.trace-row')).toHaveCount(4);
+  await checkInk(page);
+  await page.getByLabel('Показувати малюнок').check();
+  await checkInk(page);
+});
+
+test('tracing: long labels of a card set are wrapped, in capitals too', async ({ page }) => {
+  await page.goto('/activities');
+  await page.getByLabel('Замінити малюнки набором').selectOption('requests');
+  await page.getByRole('button', { name: 'Застосувати' }).click();
+  await page.getByRole('button', { name: 'Пиши по пунктиру', exact: true }).click();
+  await page.getByLabel('Що писати').selectOption('pictures');
+  await page.getByLabel('Кількість малюнків').selectOption({ label: '12' });
+  const print = page.getByRole('button', { name: 'Друкувати' });
+  for (const letterCase of ['малі літери', 'ВЕЛИКІ літери']) {
+    await page.getByLabel('Регістр літер').selectOption({ label: letterCase });
+    await expect(print).toBeEnabled();
+    await expect(page.locator('.hint').filter({ hasText: 'не вміщується' })).toHaveCount(0);
+    const texts = await page.locator('.trace-row text.model').allTextContents();
+    expect(texts.join(' ').toLocaleLowerCase('uk-UA')).toContain('мені потрібна перерва');
+    // The phrase is on more than one line, and its picture only beside the first.
+    expect(texts.length).toBeGreaterThan(12);
+    await checkInk(page);
+  }
+  await page.getByLabel('Показувати малюнок').uncheck();
+  await expect(print).toBeEnabled();
+  await checkInk(page);
+});
+
+test('tracing: the instruction says «по контуру» for solid outlines', async ({ page }) => {
+  await start(page, 'Пиши по пунктиру');
+  await expect(page.locator('.worksheet header p').first()).toHaveText('Обведи слово по пунктиру.');
+  await page.getByLabel('Вигляд копій').selectOption({ label: 'Суцільний контур' });
+  await expect(page.locator('.worksheet header p').first()).toHaveText('Обведи слово по контуру.');
+  await expect(page.getByText('До 12 слів, кожне — до 24 символів')).toBeVisible();
 });

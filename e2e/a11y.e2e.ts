@@ -83,6 +83,23 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    for (const [name, button] of [
+      ['colouring pages', 'Розмальовка'],
+      ['tracing worksheet', 'Пиши по пунктиру'],
+    ]) {
+      test(`activities: ${name}`, async ({ page }) => {
+        await page.goto('/activities');
+        await page.getByRole('button', { name: button, exact: true }).click();
+        await expect(page.getByRole('button', { name: button, exact: true })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        await expect(page.locator('.print-sheet').first()).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expectNoSeriousViolations(page);
+      });
+    }
+
     test('board editor', async ({ page }) => {
       await openEditorWithCards(page);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

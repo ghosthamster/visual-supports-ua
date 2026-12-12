@@ -1,3 +1,72 @@
+<!--
+  Outline filter for coloured pictures that have no line-art version: the edges between colour
+  areas become thin black lines, and near-black strokes stay black. It works in fractions of the
+  picture so the lines scale with it, and is cut to the picture's box.
+-->
+<svg width="0" height="0" class="filters" aria-hidden="true" focusable="false">
+  <filter
+    id="vs-line-art"
+    color-interpolation-filters="sRGB"
+    primitiveUnits="objectBoundingBox"
+    x="-0.02"
+    y="-0.02"
+    width="1.04"
+    height="1.04"
+  >
+    <feFlood flood-color="#fff" result="white" />
+    <feComposite in="SourceGraphic" in2="white" operator="over" result="flat" />
+    <feMorphology in="flat" operator="dilate" radius="0.003" result="max" />
+    <feMorphology in="flat" operator="erode" radius="0.003" result="min" />
+    <feComposite
+      in="max"
+      in2="min"
+      operator="arithmetic"
+      k1="0"
+      k2="1"
+      k3="-1"
+      k4="0"
+      result="edge"
+    />
+    <feColorMatrix
+      in="edge"
+      type="matrix"
+      values="-2 -2 -2 0 1  -2 -2 -2 0 1  -2 -2 -2 0 1  0 0 0 0 1"
+      result="edges"
+    />
+    <feColorMatrix
+      in="flat"
+      type="matrix"
+      values="0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0 0 0 0 1"
+      result="lum"
+    />
+    <feComponentTransfer in="lum" result="light">
+      <feFuncR type="linear" slope="50" intercept="-10" />
+      <feFuncG type="linear" slope="50" intercept="-10" />
+      <feFuncB type="linear" slope="50" intercept="-10" />
+    </feComponentTransfer>
+    <feComposite
+      in="edges"
+      in2="light"
+      operator="arithmetic"
+      k1="1"
+      k2="0"
+      k3="0"
+      k4="0"
+      result="art"
+    />
+    <feFlood x="0" y="0" width="1" height="1" flood-color="#fff" result="box" />
+    <feComposite in="art" in2="box" operator="in" />
+  </filter>
+</svg>
+@if (lineArt.count(); as fallbacks) {
+  <p class="outline-note no-print" role="status">
+    Контурну версію не вдалося завантажити для малюнків: {{ fallbacks }}. Замість неї показано
+    спрощений контур кольорового малюнка. Перевірте з’єднання з інтернетом.
+    <button type="button" class="vs-btn vs-btn--secondary" (click)="lineArt.retry()">
+      Спробувати ще раз
+    </button>
+  </p>
+}
 @for (page of pages(); track $index) {
   <app-print-sheet
     [attribution]="attribution()"
@@ -25,6 +94,16 @@
           }
           @case ('calls') {
             <p>Картки для ведучого · Виріжте за пунктиром.</p>
+          }
+          @case ('colour') {
+            <p>Розфарбуй малюнок.</p>
+          }
+          @case ('trace') {
+            <p>
+              {{
+                page.style === 'outline' ? 'Обведи слово по контуру.' : 'Обведи слово по пунктиру.'
+              }}
+            </p>
           }
         }
       </header>
@@ -90,6 +169,83 @@
                 [cardMm]="168 / page.side"
                 [label]="label(card.labelUk)"
               />
+            }
+          </div>
+        }
+        @case ('colour') {
+          <div class="colour" [attr.data-per-page]="page.perPage">
+            @for (card of page.cards; track card.id) {
+              <figure>
+                <app-line-art [symbol]="card" [alt]="page.label === 'none' ? card.labelUk : ''" />
+                @if (page.label !== 'none') {
+                  <figcaption [class.outline]="page.label === 'outline'">
+                    {{ format(card.labelUk) }}
+                  </figcaption>
+                }
+              </figure>
+            }
+          </div>
+        }
+        @case ('trace') {
+          <div class="trace" [attr.data-style]="page.style">
+            @for (row of page.rows; track $index) {
+              <div
+                class="trace-row"
+                [class.with-picture]="page.pictureColumn"
+                [style.height.mm]="page.pitch"
+              >
+                @if (page.pictureColumn) {
+                  @if (row.picture) {
+                    <app-activity-picture [symbol]="row.picture" />
+                  } @else {
+                    <span></span>
+                  }
+                }
+                <svg
+                  role="img"
+                  [attr.aria-label]="row.text"
+                  [attr.viewBox]="'0 0 ' + page.width + ' ' + page.pitch"
+                  [style.width.mm]="page.width"
+                  [style.height.mm]="page.pitch"
+                  [attr.data-baseline]="row.baseline"
+                  [attr.data-font]="row.font"
+                  [attr.data-copies]="row.copies"
+                >
+                  @for (x of row.slots; track $index) {
+                    <text
+                      [class.model]="$first"
+                      [class.copy]="!$first"
+                      [attr.x]="x"
+                      [attr.y]="row.baseline"
+                      [attr.font-size]="row.font"
+                      [attr.letter-spacing]="row.font * letterSpacing"
+                      [textContent]="row.text"
+                    ></text>
+                  }
+                  <!-- The ruling goes over the letters, as in a school exercise book. -->
+                  <line
+                    class="top"
+                    x1="0"
+                    [attr.x2]="page.width"
+                    [attr.y1]="row.top"
+                    [attr.y2]="row.top"
+                  />
+                  <line
+                    class="middle"
+                    x1="0"
+                    [attr.x2]="page.width"
+                    [attr.y1]="row.middle"
+                    [attr.y2]="row.middle"
+                  />
+                  <line
+                    class="base"
+                    x1="0"
+                    [attr.x2]="page.width"
+                    [attr.y1]="row.baseline"
+                    [attr.y2]="row.baseline"
+                  />
+                </svg>
+              </div>
             }
           </div>
         }
