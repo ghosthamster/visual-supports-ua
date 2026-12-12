@@ -17,6 +17,15 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { Board, BoardItem, SymbolRecord } from '../../core/models';
+import {
+  copyDay,
+  DAY_NAMES,
+  MAX_DAY_CARDS,
+  MAX_DAY_NOTE,
+  replaceDay,
+  resizeWeek,
+  weekColumns,
+} from '../../core/week';
 import { BoardRepository } from '../../core/services/board-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import {
@@ -38,6 +47,7 @@ type Target = number | 'reward';
 const limits = {
   firstThen: [2, 3],
   schedule: [3, 10],
+  week: [0, MAX_DAY_CARDS],
   choice: [2, 4],
   token: [0, 0], // Tokens are resized in sets of 3, 5 or 10 by BoardStyleControls.
 };
@@ -78,7 +88,7 @@ export class BoardEditorPage {
   private readonly addCard = viewChild<ElementRef<HTMLButtonElement>>('addCard');
   private lastTyping?: { field: string; at: number };
   protected readonly moveStatus = signal('');
-  protected readonly deleteStatus = signal('');
+  protected readonly cardStatus = signal('');
   protected readonly history = linkedSignal<Board[]>(() => {
     this.session.revision();
     return [];
@@ -88,10 +98,20 @@ export class BoardEditorPage {
   protected readonly copying = signal(false);
   protected readonly copyError = signal(false);
   protected readonly target = signal<Target>(0);
+  protected readonly names = DAY_NAMES;
+  protected readonly weekLengths = [5, 7] as const;
+  protected readonly noteLimit = MAX_DAY_NOTE;
+  protected readonly destinations = signal<number[]>([]);
+  protected readonly day = this.session.day;
+  protected readonly entries = computed(() => {
+    const board = this.session.board();
+    if (!board) return [];
+    return board.type === 'week' ? weekColumns(board)[this.day()].items : board.items;
+  });
   protected readonly item = computed(() => {
     const board = this.session.board();
     const index = this.target();
-    return index === 'reward' ? board?.reward : board?.items[index];
+    return index === 'reward' ? board?.reward : this.entries()[index];
   });
   protected readonly hint = computed(() => {
     const board = this.session.board();
@@ -151,6 +171,44 @@ export class BoardEditorPage {
     this.session.change(next, 500, picked);
   }
 
+  protected setWeekLength(length: 5 | 7): void {
+    const board = this.session.board()!;
+    if (board.days?.length === length) return;
+    if (
+      length === 5 &&
+      board.days?.slice(5).some((d) => d.count || d.note) &&
+      !window.confirm('Видалити картки й нотатки за суботу та неділю?')
+    )
+      return;
+    this.change(resizeWeek(board, length));
+  }
+
+  protected setNote(note: string): void {
+    const board = this.session.board()!;
+    const days = board.days!.map((day, i) => (i === this.day() ? { ...day, note } : day));
+    this.change({ ...board, days }, 'note:' + this.day());
+  }
+
+  protected toggleDestination(index: number): void {
+    this.destinations.update((days) =>
+      days.includes(index) ? days.filter((d) => d !== index) : [...days, index],
+    );
+  }
+
+  protected copyCards(): void {
+    this.change(copyDay(this.session.board()!, this.day(), this.destinations()));
+    this.cardStatus.set('Картки скопійовано');
+  }
+
+  private changeItems(items: BoardItem[], field?: string, picked?: SymbolRecord): void {
+    const board = this.session.board()!;
+    this.change(
+      board.type === 'week' ? replaceDay(board, this.day(), items) : { ...board, items },
+      field,
+      picked,
+    );
+  }
+
   protected rename(value: string): void {
     if (value.trim()) this.change({ ...this.session.board()!, title: value }, 'title');
   }
@@ -195,11 +253,12 @@ export class BoardEditorPage {
     const board = this.session.board()!;
     const index = this.target();
     const updated = { ...createEmptyBoardItem(), ...this.item(), ...patch };
-    const field = 'label' in patch && !('symbolId' in patch) ? `label:${index}` : undefined;
+    const field =
+      'label' in patch && !('symbolId' in patch) ? `label:${this.day()}:${index}` : undefined;
     if (index === 'reward') this.change({ ...board, reward: updated }, field, picked);
     else
-      this.change(
-        { ...board, items: board.items.map((item, i) => (i === index ? updated : item)) },
+      this.changeItems(
+        this.entries().map((item, i) => (i === index ? updated : item)),
         field,
         picked,
       );
@@ -214,18 +273,17 @@ export class BoardEditorPage {
   protected openTools(index: Target, dialog: HTMLDialogElement): void {
     this.target.set(index);
     this.moveStatus.set('');
-    this.deleteStatus.set('');
+    this.cardStatus.set('');
     dialog.showModal();
   }
 
   protected move(direction: number, opposite: HTMLButtonElement): void {
     const index = this.target();
-    const board = this.session.board()!;
-    if (index === 'reward' || !board.items[index + direction]) return;
-    const items = [...board.items];
+    if (index === 'reward' || !this.entries()[index + direction]) return;
+    const items = [...this.entries()];
     const next = index + direction;
     [items[index], items[next]] = [items[next], items[index]];
-    this.change({ ...board, items });
+    this.changeItems(items);
     this.target.set(next);
     this.moveStatus.set(`Картку переміщено на позицію ${next + 1} з ${items.length}`);
     if (!items[next + direction]) {
@@ -236,9 +294,9 @@ export class BoardEditorPage {
   protected remove(): void {
     const index = this.target();
     const board = this.session.board()!;
-    if (index === 'reward' || board.items.length <= limits[board.type][0]) return;
-    this.change({ ...board, items: board.items.filter((_, i) => i !== index) });
-    this.deleteStatus.set('Картку видалено');
+    if (index === 'reward' || this.entries().length <= limits[board.type][0]) return;
+    this.changeItems(this.entries().filter((_, i) => i !== index));
+    this.cardStatus.set('Картку видалено');
     afterNextRender(
       () => {
         (this.cards()[index - 1] ?? this.addCard())?.nativeElement.focus();
@@ -249,13 +307,18 @@ export class BoardEditorPage {
 
   protected add(): void {
     const board = this.session.board()!;
-    const index = board.items.length;
+    const index = this.entries().length;
     if (index >= limits[board.type][1]) return;
     const item =
       board.type === 'firstThen'
         ? createEmptyBoardItem(DEFAULT_FIRST_THEN_HEADINGS[index], DEFAULT_FIRST_THEN_COLORS[index])
         : createEmptyBoardItem();
-    this.change({ ...board, items: [...board.items, item] });
+    this.changeItems([...this.entries(), item]);
+    if (board.type === 'week') {
+      afterNextRender(() => this.cards()[index]?.nativeElement.focus(), {
+        injector: this.injector,
+      });
+    }
   }
 
   protected toggle(index: number): void {

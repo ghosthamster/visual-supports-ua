@@ -1,7 +1,39 @@
 import { type BoardTemplate, FEATURED_TEMPLATES, steps, step } from './board-templates';
 
+function week(id: string, title: string, ...days: string[][]): BoardTemplate {
+  return {
+    id,
+    title,
+    type: 'week',
+    group: 'week',
+    steps: steps(...days.flat()),
+    dayCounts: days.map((day) => day.length),
+  };
+}
+
 /** The boards that are only in the gallery at /templates (the home page shows FEATURED_TEMPLATES). */
 const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
+  week(
+    'school-week',
+    'Шкільний тиждень',
+    ['читати|читання', 'математика', 'малювати|малювання'],
+    ['писати|письмо', 'музика'],
+    ['рахувати|лічба', 'фізкультура'],
+    ['ліпити|ліплення', 'співати|спів'],
+    ['бібліотека', 'танцювати|танці'],
+  ),
+  week(
+    'leisure-week',
+    'Тиждень дозвілля',
+    ['малювати'],
+    ['велосипед'],
+    ['ліпити'],
+    ['читати'],
+    ['танцювати'],
+    ['басейн', 'плавати'],
+    ['парк', 'гратися'],
+  ),
+
   // ── Гігієна крок за кроком ────────────────────────────────────────────────────────────────
   {
     id: 'wash-hands',

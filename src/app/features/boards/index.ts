@@ -8,6 +8,7 @@ export * from './print-formats';
 export * from './symbol-card/symbol-card';
 export * from './first-then-board/first-then-board';
 export * from './schedule-board/schedule-board';
+export * from './week-board/week-board';
 export * from './schedule-board/schedule-view-switch';
 export * from './token-board/token-board';
 export * from './choice-board/choice-board';

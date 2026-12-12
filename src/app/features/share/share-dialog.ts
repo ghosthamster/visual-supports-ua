@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import type { Board } from '../../core/models';
 import { BoardShareService, type ShareLink } from '../../core/services/board-share.service';
+import { ShareError } from '../../core/share/board-share';
 
 let nextId = 0;
 
@@ -79,8 +80,8 @@ export class ShareDialog {
       this.status.set(
         `Файл «${file.fileName}» збережено. Надішліть його колезі: у «Мої дошки» його можна перетягнути на сторінку.`,
       );
-    } catch {
-      this.error.set('Не вдалося створити файл. Спробуйте ще раз.');
+    } catch (error) {
+      this.error.set(this.failure(error, 'Не вдалося створити файл. Спробуйте ще раз.'));
     } finally {
       this.busy.set(false);
     }
@@ -128,10 +129,23 @@ export class ShareDialog {
       // Closing the system share sheet is not an error.
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
         this.error.set(
-          'Не вдалося поділитися. Спробуйте скопіювати посилання або завантажити файл.',
+          this.failure(
+            error,
+            'Не вдалося поділитися. Спробуйте скопіювати посилання або завантажити файл.',
+          ),
         );
       }
     }
+  }
+
+  /** A ShareError says what is wrong; a photo-heavy file that is too large also gets a way out. */
+  private failure(error: unknown, fallback: string): string {
+    if (!(error instanceof ShareError)) return fallback;
+    // ShareError messages are written for the person receiving a board; the sender needs their own.
+    if (error.code !== 'too-large') return fallback;
+    return this.withPhotos() && this.photos() > 0
+      ? 'Дошка з фото завелика для файлу. Спробуйте поділитися без фото: зніміть позначку «Додати мої фото».'
+      : 'Дошка завелика для файлу. Приберіть частину карток і спробуйте ще раз.';
   }
 
   protected closed(): void {

@@ -21,6 +21,8 @@ import {
   type ScheduleShowMode,
 } from '../models';
 
+import { MAX_WEEK_CARDS, parseDays } from '../week';
+
 export const SHARE_APP = 'visual-supports-ua-board';
 export const SHARE_VERSION = 1;
 
@@ -44,6 +46,7 @@ const MAX_FONT = 100;
 export const BOARD_ITEM_LIMITS: Record<BoardType, readonly [min: number, max: number]> = {
   firstThen: [2, 3],
   schedule: [3, 10],
+  week: [0, MAX_WEEK_CARDS],
   choice: [2, 4],
   token: [3, 10],
 };
@@ -171,6 +174,7 @@ export function buildSharePayload(
     items: board.items.map(share),
     style,
   };
+  if (board.type === 'week') shared.days = parseDays(board.days, board.items.length) ?? fail();
   if (board.header !== undefined) shared.header = board.header;
   if (board.reward) shared.reward = share(board.reward);
 
@@ -379,7 +383,9 @@ export function validateSharePayload(
   if (typeof type !== 'string' || !BOARD_TYPES.includes(type as BoardType)) fail('type');
   const boardType = type as BoardType;
 
-  const symbols = list(raw['symbols'], MAX_SYMBOLS).map((entry) => symbol(entry, allowPhotos));
+  const symbols = list(raw['symbols'], boardType === 'week' ? MAX_WEEK_CARDS : MAX_SYMBOLS).map(
+    (entry) => symbol(entry, allowPhotos),
+  );
   const symbolIds = new Set(symbols.map((entry) => entry.id));
   if (symbolIds.size !== symbols.length) fail();
 
@@ -402,6 +408,7 @@ export function validateSharePayload(
   const title = text(boardRaw['title']);
   if (!title.trim()) fail();
   const board: SharedBoard = { type: boardType, title, items, style: boardStyle };
+  if (boardType === 'week') board.days = parseDays(boardRaw['days'], items.length) ?? fail();
   const header = optText(boardRaw['header']);
   // The editor offers a header on every type but first-then.
   if (header !== undefined && boardType !== 'firstThen') board.header = header;

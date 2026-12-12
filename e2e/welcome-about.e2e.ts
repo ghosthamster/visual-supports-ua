@@ -13,7 +13,7 @@ test.describe('first-visit welcome and /about', () => {
       'href',
       '/sets',
     );
-    await expect(hero.locator('app-template-illustration')).toHaveCount(4);
+    await expect(hero.locator('app-template-illustration')).toHaveCount(5);
     await expect(hero).toContainText('Усе зберігається лише у вашому браузері — без реєстрації');
     await expect(hero.getByRole('link', { name: 'Резервна копія' })).toHaveAttribute(
       'href',

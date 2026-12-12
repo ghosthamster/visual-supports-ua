@@ -46,6 +46,21 @@ describe('BoardRepository', () => {
     expect(await repo.list()).toHaveLength(4);
   });
 
+  it('resets only the chosen day, rejecting stale taps after a change of day boundaries', async () => {
+    const created = await repo.create('week');
+    expect(created.days).toEqual(Array(5).fill({ count: 0 }));
+    created.items = Array.from({ length: 2 }, () => ({ symbolId: 's', done: true }));
+    await expect(repo.save(created)).rejects.toThrow();
+    created.days![0].count = created.days![1].count = 1;
+    const shown = await repo.save(created);
+    const reset = await repo.resetDone(shown, 1);
+    expect(reset.items.map((item) => item.done)).toEqual([true, false]);
+    reset.days![0].count = 2;
+    reset.days![1].count = 0;
+    await repo.save(reset);
+    await expect(repo.setDone(shown, 1, true)).rejects.toBeInstanceOf(BoardConflictError);
+  });
+
   it('combines typography settings and the selected profile only for new boards', async () => {
     const settings = TestBed.inject(SettingsService);
     await settings.save({

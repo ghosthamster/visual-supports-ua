@@ -28,6 +28,7 @@ const PAPER_SAFETY_MM = 2;
  * strips and the whiteboard landscape sheet are A4 by design.
  */
 export function boardPaper(board: Board): PaperSize {
+  if (board.type === 'week') return 'a4';
   const format = board.style.printFormat;
   return !format || format === 'a4' ? (board.style.paperSize ?? 'a4') : 'a4';
 }
@@ -101,7 +102,7 @@ export type BoardPrintPageSpec =
   | {
       key: string;
       board: Board;
-      kind: 'firstThen' | 'choice' | 'token-board' | 'token-cutouts';
+      kind: 'week' | 'firstThen' | 'choice' | 'token-board' | 'token-cutouts';
     }
   | {
       key: string;
@@ -368,6 +369,17 @@ function computeTokenLayout(board: Board): SheetLayout {
 
 function computeSheetLayout(board: Board): SheetLayout {
   switch (board.type) {
+    case 'week':
+      return {
+        requestedSize: board.style.symbolSize,
+        effectiveSize: board.style.symbolSize,
+        wasScaledDown: false,
+        wasReflowed: false,
+        columns: board.days!.length,
+        hintUk:
+          'Друк на одному аркуші A4 в альбомній орієнтації. Розмір карток залежить від кількості занять.',
+        pages: [{ key: board.id + ':week', board, kind: 'week' }],
+      };
     case 'firstThen':
       return computeFirstThenLayout(board);
     case 'choice':

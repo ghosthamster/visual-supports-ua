@@ -108,6 +108,36 @@ describe('BoardShareService', () => {
     expect(JSON.stringify(decoded)).not.toContain('base64');
   });
 
+  it('round-trips day boundaries, labels and notes with the usual file and link privacy rules', async () => {
+    const days = [1, 0, 0, 1, 1].map((count) => ({ count, note: 'Школа' }));
+    const original = board({ type: 'week', days });
+    const file = await service.buildFile(original, true);
+    const payload = await service.readFile(file.blob);
+    const saved = await service.importBoard(payload);
+    expect(saved.days).toEqual(days);
+    expect(saved.items[0]).toMatchObject({ done: false, label: 'Руки' });
+    expect(saved.items[1].symbolId).toMatch(/^photo:/);
+    expect(saved.items[1].symbolId).not.toBe('photo:p1');
+    const link = await service.buildLink(original);
+    const decoded = await decodeLinkParam(new URL(link.url).searchParams.get('b')!);
+    expect(decoded.board.days).toEqual(days);
+    expect(decoded.board.items[1].symbolId).toBeNull();
+    payload.board.days![0].count = 9;
+    expect(() => decodeShareFile(JSON.stringify(payload))).toThrow(ShareError);
+  });
+
+  it('accepts a full week with 56 distinct symbols', async () => {
+    const symbols = Array.from({ length: 56 }, (_, i) => symbol('arasaac:' + (i + 1), 'Дія ' + i));
+    await db.symbols.bulkAdd(symbols);
+    const original = board({
+      type: 'week',
+      days: Array(7).fill({ count: 8 }),
+      items: symbols.map((s) => ({ symbolId: s.id, done: false })),
+    });
+    const file = await service.buildFile(original, false);
+    expect((await service.readFile(file.blob)).symbols).toHaveLength(56);
+  });
+
   it('flags a link that is too long', async () => {
     // Boards are small by design, so only an unusually long address can reach the limit.
     const long = TestBed.runInInjectionContext(() => new BoardShareService());

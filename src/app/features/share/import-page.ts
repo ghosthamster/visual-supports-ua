@@ -11,6 +11,7 @@ import {
   shareErrorMessage,
   type SharePayload,
 } from '../../core/share/board-share';
+import { DAY_NAMES, weekColumns } from '../../core/week';
 import { BoardView } from '../boards';
 import { templates } from '../library/templates';
 
@@ -93,6 +94,15 @@ export class ImportPage {
         (item.symbolId ? this.labels()[item.symbolId] : '') ||
         'порожня картка',
     );
+    if (board.type === 'week') {
+      return weekColumns(board)
+        .map(({ index, note, items, start }) =>
+          [DAY_NAMES[index], note, ...names.slice(start, start + items.length)]
+            .filter(Boolean)
+            .join(', '),
+        )
+        .join('. ');
+    }
     return names.join(', ');
   });
 

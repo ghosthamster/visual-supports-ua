@@ -7,7 +7,15 @@ export interface TemplateStep {
 }
 
 export type TemplateGroupId =
-  'hygiene' | 'clothes' | 'school' | 'home' | 'outside' | 'choice' | 'firstThen' | 'tokens';
+  | 'hygiene'
+  | 'clothes'
+  | 'school'
+  | 'home'
+  | 'outside'
+  | 'choice'
+  | 'firstThen'
+  | 'tokens'
+  | 'week';
 
 export interface TemplateGroup {
   id: TemplateGroupId;
@@ -19,6 +27,7 @@ export const TEMPLATE_GROUPS: readonly TemplateGroup[] = [
   { id: 'hygiene', title: 'Гігієна крок за кроком' },
   { id: 'clothes', title: 'Одягання' },
   { id: 'school', title: 'Школа' },
+  { id: 'week', title: 'На тиждень' },
   { id: 'home', title: 'Дім' },
   { id: 'outside', title: 'Поза домом' },
   { id: 'choice', title: 'Дошки вибору' },
@@ -32,6 +41,7 @@ export interface BoardTemplate {
   type: BoardType;
   group: TemplateGroupId;
   steps: readonly TemplateStep[];
+  dayCounts?: readonly number[];
   /** token boards: the reward picture. */
   reward?: TemplateStep;
   /** token boards: number of token slots; absent means the default of 5. */
@@ -133,11 +143,12 @@ export const FEATURED_TEMPLATES: readonly BoardTemplate[] = [
  * board-templates.gallery.ts, which only the gallery loads; board-templates.spec.ts keeps the
  * two in step.
  */
-export const TEMPLATE_COUNT = 54;
+export const TEMPLATE_COUNT = 56;
 
 export const BOARD_TYPE_BADGE: Record<BoardType, string> = {
   firstThen: 'Спочатку / Потім',
   schedule: 'Розклад',
+  week: 'Тиждень',
   token: 'Жетони',
   choice: 'Вибір',
 };

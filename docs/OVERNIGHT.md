@@ -21,12 +21,14 @@ npm test -- --watch=false && npm run e2e # unit + browser tests
 4. **Print**: «Формат друку»: A4 sheet / **«Смужка для зошита»** (160 mm strips, several copies per A4,
    cut lines) / **«Для дошки»** (A4 landscape, max size, or each card on its own page for magnets).
    Every sheet: white paper in all themes, crop marks, ARASAAC attribution.
-5. **/sets** «Набори карток»: 7 ready-made printable sets (Прохання, Емоції, Шкільний день, Гігієна, Їжа,
-   Ігри та винагороди, Безпека incl. укриття/сховатися), S/M/L sizes, Fitzgerald colour borders + legend, key-ring hole.
+5. **/sets** «Набори карток»: 59 ready-made printable sets (7 at the time of this report: Прохання, Емоції,
+   Шкільний день, Гігієна, Їжа, Ігри та винагороди, Безпека incl. укриття/сховатися; the rest cover
+   animals, food, kitchen, school, family, doctors, sport, holidays and more), S/M/L sizes,
+   Fitzgerald colour borders + legend, key-ring hole.
 6. **/timer** (button on the library page): Time-Timer-style visual timer with a shrinking disc, «Що потім?» picture,
    hidden digits by default, chime, keeps the screen awake.
 7. **Themes** (sun icon): День / Ніч / Спокійна / Контраст / Авто; compare them side by side on **/themes**.
-8. **/symbols**, **/vocabulary** (378 Ukrainian words at the time of this report, 3,155 now; each with its picture, for a teacher to check),
+8. **/symbols**, **/vocabulary** (378 Ukrainian words at the time of this report, 3,413 now; each with its picture, for a teacher to check),
    **/settings** (backup export/import, child profiles, delete all). Works offline (PWA, installable).
 
 ### Merged PRs

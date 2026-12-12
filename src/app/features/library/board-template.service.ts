@@ -48,6 +48,7 @@ export class BoardTemplateService {
           return template.tokenCount ? resizeTokens(next, template.tokenCount) : next;
         default:
           next.items = template.steps.map((s) => ({ symbolId: null, done: false, ...filled(s) }));
+          if (template.type === 'week') next.days = template.dayCounts?.map((count) => ({ count }));
           if (template.header) next.header = template.header;
       }
       return next;

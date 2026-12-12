@@ -73,6 +73,7 @@ export interface ResolvedKidTile {
 const BOARD_TYPE_LABELS: Record<BoardType, string> = {
   firstThen: 'Спочатку → Потім',
   schedule: 'Розклад',
+  week: 'Тиждень',
   token: 'Дошка жетонів',
   choice: 'Дошка вибору',
 };

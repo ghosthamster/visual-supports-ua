@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { Board, BoardItem, BoardType, ScheduleShowMode } from '../models';
 import { clearTalkBoardSymbol, talkBoardUsesSymbol } from '../talk-board';
+import { parseDays, resetProgress, resizeWeek } from '../week';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
 import { SettingsService } from './settings.service';
@@ -14,7 +15,14 @@ const titles: Record<BoardType, string> = {
   schedule: 'Візуальний розклад',
   token: 'Дошка жетонів',
   choice: 'Дошка вибору',
+  week: 'Тиждень',
 };
+
+function checkWeek(board: Board): void {
+  if (board.type === 'week' && !parseDays(board.days, board.items.length)) {
+    throw new Error('Перевірте кількість днів і карток у розкладі.');
+  }
+}
 
 function emptyItem(): BoardItem {
   return { symbolId: null, done: false };
@@ -93,6 +101,9 @@ export class BoardRepository {
           { ...emptyItem(), heading: 'Потім', color: '#16a34a' },
         ];
         break;
+      case 'week':
+        board = resizeWeek(board, 5);
+        break;
       case 'schedule':
         board.items = Array.from({ length: 5 }, emptyItem);
         board.style.orientation = 'vertical';
@@ -118,6 +129,7 @@ export class BoardRepository {
         board.style.symbolSize = profile.preferredSymbolSize;
       }
       if (customize) board = customize(board);
+      checkWeek(board);
       await boards.add(board);
     });
     return board;
@@ -132,6 +144,7 @@ export class BoardRepository {
   }
 
   async save(board: Board, expectedUpdatedAt = board.updatedAt): Promise<Board> {
+    checkWeek(board);
     const title = board.title.trim();
     if (!title) throw new Error('Введіть назву дошки.');
     return this.update(board.id, (stored) => {
@@ -148,10 +161,10 @@ export class BoardRepository {
     }));
   }
 
-  resetDone(board: Board): Promise<Board> {
+  resetDone(board: Board, day?: number): Promise<Board> {
     return this.updateProgress(board, (stored) => ({
       ...stored,
-      items: stored.items.map((item) => ({ ...item, done: false })),
+      items: resetProgress(stored, day),
     }));
   }
 
@@ -176,6 +189,9 @@ export class BoardRepository {
       // updates, but never apply an old index to a different set or order of cards.
       if (
         stored.type !== shown.type ||
+        (stored.type === 'week' &&
+          (stored.days?.length !== shown.days?.length ||
+            stored.days?.some((day, i) => day.count !== shown.days?.[i].count))) ||
         stored.items.length !== shown.items.length ||
         stored.items.some((item, i) => {
           const expected = shown.items[i];

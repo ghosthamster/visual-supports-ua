@@ -22,13 +22,15 @@
       <p>У цій дошці є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
     }
     <p class="sr-only">Картки: {{ summary() }}.</p>
-    <div class="preview" inert aria-hidden="true">
-      <app-board-view
-        [board]="board"
-        [symbolImages]="images()"
-        [symbolLabels]="labels()"
-        mode="edit"
-      />
+    <div class="preview-window">
+      <div class="preview" inert aria-hidden="true">
+        <app-board-view
+          [board]="board"
+          [symbolImages]="images()"
+          [symbolLabels]="labels()"
+          mode="edit"
+        />
+      </div>
     </div>
     @if (saveError()) {
       <p role="alert">{{ saveError() }}</p>

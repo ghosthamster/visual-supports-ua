@@ -20,7 +20,13 @@ export class NewBoardPage {
 
   constructor() {
     const type = inject(ActivatedRoute).snapshot.paramMap.get('type');
-    if (type !== 'firstThen' && type !== 'choice' && type !== 'schedule' && type !== 'token') {
+    if (
+      type !== 'firstThen' &&
+      type !== 'choice' &&
+      type !== 'schedule' &&
+      type !== 'token' &&
+      type !== 'week'
+    ) {
       this.error.set('Невідомий тип дошки.');
       return;
     }

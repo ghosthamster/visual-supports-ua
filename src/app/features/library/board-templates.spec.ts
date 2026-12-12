@@ -34,6 +34,20 @@ describe('BOARD_TEMPLATES', () => {
     expect(new Set(BOARD_TEMPLATES.map((t) => t.title)).size).toBe(BOARD_TEMPLATES.length);
   });
 
+  it('writes the renamed labels of the week templates in lower case like the rest of the gallery', () => {
+    const weeks = BOARD_TEMPLATES.filter((t) => t.type === 'week');
+    expect(weeks.length).toBeGreaterThan(0);
+    for (const template of weeks) {
+      for (const { word, label } of template.steps) {
+        expect(label ?? word, `${template.id}: «${label ?? word}»`).toBe(
+          (label ?? word).toLowerCase(),
+        );
+      }
+    }
+    const school = weeks.find((t) => t.id === 'school-week')!;
+    expect(school.steps.map((s) => s.label ?? s.word)).toContain('читання');
+  });
+
   it('puts every template in a known group and leaves no group empty', () => {
     const ids = TEMPLATE_GROUPS.map((g) => g.id);
     expect(new Set(ids).size).toBe(ids.length);

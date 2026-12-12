@@ -17,7 +17,7 @@ import {
 } from './card-sets.data';
 
 describe('card-sets.data', () => {
-  it('defines all 38 expected preset sets with stable existing ids and valid metadata', () => {
+  it('defines all 59 expected preset sets with stable existing ids and valid metadata', () => {
     const ids = CARD_SETS_PRESETS.map((set) => set.id);
     expect(new Set(ids).size).toBe(CARD_SETS_PRESETS.length);
     expect(ids.slice(0, 7)).toEqual([
@@ -68,6 +68,27 @@ describe('card-sets.data', () => {
       'Почуття 2',
       'Кухня і їжа 2',
       'Домашні справи',
+      'Мої улюблені заняття',
+      'Сенсорна перерва',
+      'На кухні',
+      'Готуємо разом',
+      'Прибираємо вдома',
+      'Ванна кімната',
+      'Шкільне приладдя',
+      'Форми й візерунки',
+      'Де? Просторові слова',
+      'Скільки? Кількість і порівняння',
+      'Супи, каші й гарніри',
+      'Перекуси',
+      'Напої',
+      'Лікарі й здоров’я',
+      'Родина',
+      'Фрази для спілкування',
+      'Що відчуває тіло',
+      'Рухи на фізкультурі',
+      'День народження',
+      'Люди в школі',
+      'Місця в школі',
     ]);
 
     for (const preset of CARD_SETS_PRESETS) {
@@ -404,6 +425,7 @@ describe('card-sets.data', () => {
       ['ноти', 'music', 'nouns'],
       ['кастаньєти', 'music', 'nouns'],
       ['мати', 'people', 'people'],
+      ['морепродукти', 'food', 'nouns'],
       ['навпроти', 'descriptors', 'emotions'],
     ] as const) {
       expect(startsWithInfinitive(label), label).toBe(false);
@@ -462,6 +484,48 @@ describe('card-sets.data', () => {
     }
   });
 
+  it('keeps the position cards in opposite pairs and avoids stand-in pictograms', () => {
+    const labels = CARD_SETS_PRESETS.find((set) => set.id === 'positions')?.labels ?? [];
+    const pairs = [
+      ['вгорі', 'внизу'],
+      ['над', 'під'],
+      ['всередині', 'зовні'],
+      ['ліворуч', 'праворуч'],
+      ['попереду', 'позаду'],
+      ['далеко', 'близько'],
+    ];
+    for (const [a, b] of pairs) {
+      expect(labels, a).toContain(a);
+      expect(Math.abs(labels.indexOf(a) - labels.indexOf(b)), `${a}/${b}`).toBe(1);
+    }
+    // These pictograms do not show the word (a woman's hair, a parallelogram, two children).
+    const all = CARD_SETS_PRESETS.flatMap((set) => set.labels);
+    for (const label of ['прямий', 'трапеція', 'збоку']) {
+      expect(all, label).not.toContain(label);
+    }
+  });
+
+  it('colours the new quantity, school-people and phrase cards by word type', () => {
+    const groupOf = (label: string) => {
+      const entry = VOCABULARY_UK.find((item) => item.uk === label);
+      return getFitzgeraldSpec(entry!.category, label).group;
+    };
+    expect(groupOf('школяр')).toBe('people');
+    expect(groupOf('школярка')).toBe('people');
+    expect(groupOf('однаковий')).toBe('emotions');
+    expect(groupOf('різний')).toBe('emotions');
+    // Body sensations take the same state colour as «нежить» and «температура».
+    expect(groupOf('поколювання')).toBe('emotions');
+    expect(groupOf('судома')).toBe('emotions');
+    expect(groupOf('нежить')).toBe('emotions');
+    expect(groupOf('температура')).toBe('emotions');
+    expect(groupOf('лазіння')).toBe('actions');
+    expect(groupOf('віднімати')).toBe('actions');
+    // An imperative request, not an infinitive: it keeps the request colour.
+    expect(startsWithInfinitive('навчи мене')).toBe(false);
+    expect(groupOf('навчи мене')).toBe('requests');
+  });
+
   it('uses a football goal, not a gate, in the sport set and has no school-bell stand-in', () => {
     const sport = CARD_SETS_PRESETS.find((set) => set.id === 'sport');
     expect(sport?.labels).not.toContain('ворота');
@@ -482,6 +546,98 @@ describe('card-sets.data', () => {
     expect(month?.aliases).toEqual(expect.arrayContaining(['лютого', 'другий місяць']));
     expect(searchVocabularyForCards('лютого')[0]?.uk).toBe('лютий місяць');
     expect(searchVocabularyForCards('лютий')[0]?.uk).toBe('лютий');
+  });
+
+  it('keeps pictograms that were checked and rejected out of the sets', () => {
+    // Each label was seen at full size: wrong or misleading picture, a near-duplicate of another
+    // card in the same set, or (fireworks) a trauma trigger for children under martial law.
+    const excluded: Record<string, readonly string[]> = {
+      'school-people': ['охоронець'],
+      'body-feelings': ['гикати', 'чхати'],
+      'pe-moves': ['піднімати ноги', 'робити сальто', "ловити м'яч"],
+      'favorite-activities': ['грати з водою', 'дискотека', 'пісочниця'],
+      'cleaning-home': ['сортувати сміття'],
+      bathroom: ['фен'],
+      'shapes-patterns': ['стрілка'],
+      quantity: ['знак більше', 'сума', 'різниця'],
+      'soups-porridge': ['глибока тарілка', 'картопля', 'спагетті', 'гранола'],
+      drinks: ['компот', 'морс'],
+      'doctors-health': ['ветеринар', 'мазь'],
+      phrases: [
+        'я хочу телефон',
+        'можна мені їсти',
+        'не погоджуюся',
+        'навчи мене',
+        'я помилився',
+        'я хочу маму',
+      ],
+      birthday: ['гірлянда', 'хлопавка', 'феєрверк'],
+      'school-places': ["подвір'я"],
+    };
+    for (const [id, labels] of Object.entries(excluded)) {
+      const set = CARD_SETS_PRESETS.find((item) => item.id === id);
+      expect(set, id).toBeDefined();
+      for (const label of labels) {
+        expect(set!.labels, `${id}: ${label}`).not.toContain(label);
+      }
+    }
+    // Fireworks appear in no card set at all.
+    for (const preset of CARD_SETS_PRESETS) {
+      expect(preset.labels, preset.id).not.toContain('феєрверк');
+    }
+    // «Компот» is peach juice in ARASAAC: it is not named in any drinks text either.
+    const drinks = CARD_SETS_PRESETS.find((set) => set.id === 'drinks');
+    expect(drinks?.descriptionUk).not.toContain('компот');
+  });
+
+  it('keeps the sets that were reviewed distinct, sized sensibly and named after their content', () => {
+    const byId = (id: string) => CARD_SETS_PRESETS.find((set) => set.id === id)!;
+    for (const id of [
+      'school-people',
+      'family',
+      'body-feelings',
+      'pe-moves',
+      'favorite-activities',
+      'cleaning-home',
+      'bathroom',
+      'shapes-patterns',
+      'quantity',
+      'soups-porridge',
+      'snacks',
+      'drinks',
+      'doctors-health',
+      'phrases',
+      'birthday',
+      'school-places',
+    ]) {
+      expect(byId(id).labels.length, id).toBeGreaterThanOrEqual(12);
+    }
+
+    // «Мої улюблені заняття» shares at most three cards with «Ігри та винагороди».
+    const shared = byId('favorite-activities').labels.filter((label) =>
+      byId('play-rewards').labels.includes(label),
+    );
+    expect(shared.length).toBeLessThanOrEqual(3);
+
+    // The quantity set has no «більше» card, so it is not titled «Більше і менше».
+    expect(byId('quantity').titleUk).not.toContain('Більше');
+    expect(byId('quantity').labels).toEqual(expect.arrayContaining(['однаковий', 'різний']));
+    expect(byId('positions').titleUk).not.toContain('Прийменники');
+
+    // «Я хочу до мами» and «я хочу до тата» are phrased alike.
+    expect(byId('phrases').labels).toEqual(
+      expect.arrayContaining(['я хочу до мами', 'я хочу до тата']),
+    );
+    expect(searchVocabularyForCards('я хочу маму')[0]?.uk).toBe('я хочу до мами');
+  });
+
+  it('pairs school-children and parents with pictograms that show who they name', () => {
+    const idOf = (label: string) => VOCABULARY_UK.find((entry) => entry.uk === label)?.arasaacId;
+    // 5899 shows a girl and 5900 a boy.
+    expect(idOf('школяр')).toBe(5900);
+    expect(idOf('школярка')).toBe(5899);
+    // 35059 showed two men; 35061 shows a father and a mother.
+    expect(idOf('мама і тато')).toBe(35061);
   });
 
   it('describes the holidays and chores sets by what they contain', () => {

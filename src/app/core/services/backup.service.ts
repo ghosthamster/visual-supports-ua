@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Dexie } from 'dexie';
 import {
   BACKUP_SCHEMA_VERSION,
+  backupSchemaVersionFor,
   HAIR_OPTIONS,
   MAX_STORY_PAGES,
   MAX_STORY_PAGE_SYMBOLS,
@@ -34,6 +35,7 @@ import {
   type RecordingRecord,
 } from '../recording';
 import { validScale, type Scale } from '../scale';
+import { parseDays } from '../week';
 import { validTalkBoard, type TalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
@@ -195,7 +197,7 @@ function validTextStyle(style: AppSettings | Board['style']): boolean {
 
 function validBoard(board: Board): boolean {
   return (
-    ['firstThen', 'schedule', 'token', 'choice'].includes(board.type) &&
+    ['firstThen', 'schedule', 'token', 'choice', 'week'].includes(board.type) &&
     typeof board.title === 'string' &&
     optionalString(board.header) &&
     optionalString(board.childProfileId) &&
@@ -203,6 +205,7 @@ function validBoard(board: Board): boolean {
     Number.isFinite(board.updatedAt) &&
     Array.isArray(board.items) &&
     board.items.every(validItem) &&
+    (board.type !== 'week' || !!parseDays(board.days, board.items.length)) &&
     (board.reward === undefined || validItem(board.reward)) &&
     validTextStyle(board.style) &&
     ['S', 'M', 'L', 'XL'].includes(board.style.symbolSize) &&
@@ -293,6 +296,8 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   [2, (file) => ({ ...file, schemaVersion: 3, talkBoards: [] })],
   [3, (file) => ({ ...file, schemaVersion: 4, scales: [] })],
   [4, (file) => ({ ...file, schemaVersion: 5, recordings: [] })],
+  // Version 6 only adds the `week` board type, so nothing in the file changes.
+  [5, (file) => ({ ...file, schemaVersion: 6 })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -509,7 +514,7 @@ export class BackupService {
     );
     const backup: BackupFile = {
       app: 'visual-supports-ua',
-      schemaVersion: BACKUP_SCHEMA_VERSION,
+      schemaVersion: backupSchemaVersionFor(boards),
       exportedAt: new Date().toISOString(),
       symbols: await Promise.all(
         symbols.map(async ({ imageBlob, ...symbol }) => ({

@@ -22,6 +22,12 @@ section,
   background: var(--soft);
   overflow-x: auto;
 }
+.preview-window {
+  overflow-x: auto;
+}
+.preview:has(app-week-board) {
+  min-width: 50rem;
+}
 .credit {
   color: var(--muted);
 }

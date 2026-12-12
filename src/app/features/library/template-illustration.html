@@ -16,6 +16,14 @@
       <circle cx="140" cy="50" r="19" fill="#ffcd72" />
       <path d="M123 43q22 5 33 17m-21-28q8 8 2 16t9 20" fill="none" />
     }
+    @case ('week') {
+      <rect x="23" y="16" width="134" height="72" rx="9" />
+      <path d="M24 34h132M47 10v13m86-13v13" />
+      @for (x of [33, 58, 83, 108, 133]; track x) {
+        <rect [attr.x]="x" y="43" width="15" height="15" rx="3" fill="var(--color-step-3-bg)" />
+        <rect [attr.x]="x" y="65" width="15" height="15" rx="3" fill="var(--color-step-4-bg)" />
+      }
+    }
     @case ('schedule') {
       <rect x="47" y="12" width="86" height="79" rx="9" />
       <rect x="73" y="6" width="34" height="13" rx="5" fill="#8bbdf5" />

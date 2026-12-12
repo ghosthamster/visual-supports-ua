@@ -66,106 +66,110 @@ import { BoardSession } from './board-session';
           Друкувати
         </button>
       </div>
-      <div class="print-options no-print">
-        <label>
-          Формат друку
-          <select
-            class="vs-control"
-            #format
-            [value]="board.style.printFormat ?? 'a4'"
-            (change)="setFormat(format.value)"
-          >
-            <option value="a4">Аркуш (A4, A5 або A3)</option>
-            <option value="workbook">Смужка для зошита</option>
-            <option value="whiteboard">Для дошки (великий)</option>
-          </select>
-        </label>
-        @if (!board.style.printFormat || board.style.printFormat === 'a4') {
+      @if (board.type === 'week') {
+        <div class="print-options no-print">A4, альбомна орієнтація</div>
+      } @else {
+        <div class="print-options no-print">
           <label>
-            Розмір паперу
-            <select class="vs-control" #paper (change)="setPaper(paper.value)">
-              @for (option of papers; track option.value) {
-                <option
-                  [value]="option.value"
-                  [selected]="option.value === (board.style.paperSize ?? 'a4')"
-                >
-                  {{ option.label }}
-                </option>
-              }
+            Формат друку
+            <select
+              class="vs-control"
+              #format
+              [value]="board.style.printFormat ?? 'a4'"
+              (change)="setFormat(format.value)"
+            >
+              <option value="a4">Аркуш (A4, A5 або A3)</option>
+              <option value="workbook">Смужка для зошита</option>
+              <option value="whiteboard">Для дошки (великий)</option>
             </select>
           </label>
-          <small>{{ paperNote() }}</small>
-        }
-        @switch (board.style.printFormat) {
-          @case ('workbook') {
+          @if (!board.style.printFormat || board.style.printFormat === 'a4') {
             <label>
-              Кількість копій на аркуші
-              <select
-                class="vs-control"
-                #copies
-                (change)="update({ printCopies: +copies.value || undefined })"
-              >
-                <option
-                  value=""
-                  [selected]="!board.style.printCopies || board.style.printCopies > maxCopies()"
-                >
-                  Автоматично ({{ maxCopies() }})
-                </option>
-                @for (n of copyChoices(); track n) {
-                  <option [value]="n" [selected]="n === board.style.printCopies">{{ n }}</option>
+              Розмір паперу
+              <select class="vs-control" #paper (change)="setPaper(paper.value)">
+                @for (option of papers; track option.value) {
+                  <option
+                    [value]="option.value"
+                    [selected]="option.value === (board.style.paperSize ?? 'a4')"
+                  >
+                    {{ option.label }}
+                  </option>
                 }
               </select>
             </label>
-            <small>{{ stripWidth }} × {{ stripHeights[board.type] }} мм</small>
+            <small>{{ paperNote() }}</small>
           }
-          @case ('whiteboard') {
-            <label>
-              <input
-                type="checkbox"
-                #separate
-                [checked]="separateCards()"
-                [disabled]="!hasCards()"
-                (change)="update({ printCardMode: separate.checked ? 'cards1' : 'board' })"
-              />
-              Кожна картка окремо
-            </label>
-            @if (separateCards() && cardCount() > 1) {
+          @switch (board.style.printFormat) {
+            @case ('workbook') {
               <label>
-                Карток на аркуші
+                Кількість копій на аркуші
                 <select
                   class="vs-control"
-                  #perSheet
-                  [value]="board.style.printCardMode"
-                  (change)="
-                    update({ printCardMode: perSheet.value === 'cards2' ? 'cards2' : 'cards1' })
-                  "
+                  #copies
+                  (change)="update({ printCopies: +copies.value || undefined })"
                 >
-                  <option value="cards1">1</option>
-                  <option value="cards2">2</option>
+                  <option
+                    value=""
+                    [selected]="!board.style.printCopies || board.style.printCopies > maxCopies()"
+                  >
+                    Автоматично ({{ maxCopies() }})
+                  </option>
+                  @for (n of copyChoices(); track n) {
+                    <option [value]="n" [selected]="n === board.style.printCopies">{{ n }}</option>
+                  }
                 </select>
               </label>
-            } @else if (!hasCards()) {
-              <small>Щоб друкувати картки окремо, додайте символи.</small>
+              <small>{{ stripWidth }} × {{ stripHeights[board.type] }} мм</small>
             }
-            <small>A4, альбомна орієнтація</small>
+            @case ('whiteboard') {
+              <label>
+                <input
+                  type="checkbox"
+                  #separate
+                  [checked]="separateCards()"
+                  [disabled]="!hasCards()"
+                  (change)="update({ printCardMode: separate.checked ? 'cards1' : 'board' })"
+                />
+                Кожна картка окремо
+              </label>
+              @if (separateCards() && cardCount() > 1) {
+                <label>
+                  Карток на аркуші
+                  <select
+                    class="vs-control"
+                    #perSheet
+                    [value]="board.style.printCardMode"
+                    (change)="
+                      update({ printCardMode: perSheet.value === 'cards2' ? 'cards2' : 'cards1' })
+                    "
+                  >
+                    <option value="cards1">1</option>
+                    <option value="cards2">2</option>
+                  </select>
+                </label>
+              } @else if (!hasCards()) {
+                <small>Щоб друкувати картки окремо, додайте символи.</small>
+              }
+              <small>A4, альбомна орієнтація</small>
+            }
           }
-        }
-        @if (session.status() === 'failed') {
-          <div role="alert">
-            Не вдалося зберегти формат друку.
-            <button class="vs-btn" type="button" (click)="session.flush()">Повторити</button>
-          </div>
-        } @else if (session.status() === 'conflict') {
-          <div role="alert">
-            Дошку змінено в іншій вкладці. Налаштування друку не збережено.
-            <button class="vs-btn" type="button" (click)="session.reload()">Оновити дошку</button>
-          </div>
-        }
-      </div>
+          @if (session.status() === 'failed') {
+            <div role="alert">
+              Не вдалося зберегти формат друку.
+              <button class="vs-btn" type="button" (click)="session.flush()">Повторити</button>
+            </div>
+          } @else if (session.status() === 'conflict') {
+            <div role="alert">
+              Дошку змінено в іншій вкладці. Налаштування друку не збережено.
+              <button class="vs-btn" type="button" (click)="session.reload()">Оновити дошку</button>
+            </div>
+          }
+        </div>
+      }
       @if (attribution() !== undefined) {
         <app-board-print-pages
           [boards]="[board]"
-          [class.landscape]="board.style.printFormat === 'whiteboard'"
+          [class.landscape]="board.type === 'week' || board.style.printFormat === 'whiteboard'"
           [symbolImages]="session.images()"
           [symbolLabels]="session.labels()"
           [attribution]="attribution()!"
