@@ -37,6 +37,65 @@ describe('AppUpdate', () => {
     latestVersion: { hash: 'b' },
   } as VersionEvent;
 
+  describe('update checks', () => {
+    let checkForUpdate: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-01-01T09:00:00Z'));
+      checkForUpdate = vi.fn().mockResolvedValue(false);
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: SwUpdate,
+            useValue: { isEnabled: true, versionUpdates, unrecoverable, activateUpdate, checkForUpdate },
+          },
+          { provide: RELOAD_PAGE, useValue: reload },
+        ],
+      });
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it('checks every six hours while the app stays open', () => {
+      const { fixture } = create();
+      vi.advanceTimersByTime(5 * 60 * 60 * 1000);
+      expect(checkForUpdate).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(60 * 60 * 1000);
+      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+      fixture.destroy();
+      vi.advanceTimersByTime(12 * 60 * 60 * 1000);
+      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks when the tab comes back after a while, but not in quick succession', () => {
+      create();
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(checkForUpdate).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(20 * 60 * 1000);
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks when the connection returns', () => {
+      create();
+      vi.advanceTimersByTime(20 * 60 * 1000);
+      window.dispatchEvent(new Event('offline'));
+      window.dispatchEvent(new Event('online'));
+      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('survives a failed check', async () => {
+      checkForUpdate.mockRejectedValue(new Error('offline'));
+      create();
+      vi.advanceTimersByTime(6 * 60 * 60 * 1000);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('shows no banner until a new version is ready', async () => {
     const { fixture, el } = create();
     expect(el.querySelector('.update-banner')).toBeNull();
