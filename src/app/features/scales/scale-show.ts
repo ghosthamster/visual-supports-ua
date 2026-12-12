@@ -17,6 +17,20 @@ import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
 import { ShowBoard } from '../boards/show-board/show-board';
 
+const NUMBER_WORDS: readonly string[] = [
+  'нуль',
+  'один',
+  'два',
+  'три',
+  'чотири',
+  "п'ять",
+  'шість',
+  'сім',
+  'вісім',
+  "дев'ять",
+  'десять',
+];
+
 @Component({
   selector: 'app-scale-show',
   imports: [ShowBoard],
@@ -146,11 +160,12 @@ export class ScaleShow {
   protected selectLevel(level: ScaleLevel): void {
     this.selectedNumber.set(level.number);
     this.speech.setEnabled(this.scale().sound);
-    const segments = [String(level.number), level.label];
+    // The dictionary keys numbers as words («один»), not digits.
+    const segments = [NUMBER_WORDS[level.number] ?? String(level.number), level.label];
     if (level.strategy) segments.push(level.strategy);
     // A recording replaces the whole phrase (label and strategy), as the teacher recorded it.
     this.speech.speak({
-      text: segments.join('. '),
+      text: [String(level.number), ...segments.slice(1)].join('. '),
       segments,
       recording: this.clips.get(level.recordingId),
     });

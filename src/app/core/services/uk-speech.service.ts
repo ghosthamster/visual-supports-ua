@@ -160,6 +160,8 @@ export class UkSpeechService implements OnDestroy {
         }
       };
       const failed = () => {
+        // Voices can arrive late without a voiceschanged event; re-check before skipping ahead.
+        this.refreshVoices();
         if (index + 1 < urls.length && !(this.voice && this.win?.SpeechSynthesisUtterance)) {
           advance();
         } else {

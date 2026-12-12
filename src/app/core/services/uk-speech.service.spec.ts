@@ -250,9 +250,9 @@ describe('UkSpeechService', () => {
     });
 
     describe('segmented speech', () => {
-      const segments = ['1', '  МАМА ', 'Зроби   вдих'];
+      const segments = ['один', '  МАМА ', 'Зроби   вдих'];
       const text = '1. МАМА. Зроби вдих';
-      const manifest = { '1': 'one.mp3', мама: 'label.mp3', 'зроби вдих': 'strategy.mp3' };
+      const manifest = { один: 'one.mp3', мама: 'label.mp3', 'зроби вдих': 'strategy.mp3' };
 
       async function setup(clips: Record<string, string>) {
         TestBed.resetTestingModule();
@@ -283,7 +283,7 @@ describe('UkSpeechService', () => {
       });
 
       it('uses the full device utterance if even one segment has no clip', async () => {
-        const service = await setup({ мама: 'label.mp3', '1': 'one.mp3' });
+        const service = await setup({ мама: 'label.mp3', один: 'one.mp3' });
         service.speak({ text, segments });
         expect(FakeAudio.all).toHaveLength(0);
         expect(spoken.map((u) => u.text)).toEqual([text]);

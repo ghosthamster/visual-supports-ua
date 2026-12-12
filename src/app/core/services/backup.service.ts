@@ -529,18 +529,30 @@ export class BackupService {
     };
     const serialize = (data: BackupFile) =>
       new Blob([JSON.stringify(data)], { type: 'application/json' });
-    const file = serialize(backup);
-    if (file.size <= MAX_BACKUP_FILE_BYTES) return file;
+    const fullSize = (() => {
+      const file = serialize(backup);
+      return file.size <= MAX_BACKUP_FILE_BYTES ? file : file.size;
+    })();
+    if (fullSize instanceof Blob) return fullSize;
     if (!kept.length) throw tooLarge;
-    // Check the exact alternative before offering it, including UTF-8 and omission metadata.
-    const without = {
-      ...backup,
-      ...withoutMissingRecordings(talkBoards, scales, new Set()),
+    // Size the alternative without serializing the photos a second time: only these fields
+    // differ, so the byte difference of the partial objects equals the difference of the files.
+    const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+    const stripped = withoutMissingRecordings(talkBoards, scales, new Set());
+    const withSize = bytes({
+      talkBoards: backup.talkBoards,
+      scales: backup.scales,
+      recordings: backup.recordings,
+      recordingsIncluded: backup.recordingsIncluded,
+    });
+    const withoutSize = bytes({
+      talkBoards: stripped.talkBoards,
+      scales: stripped.scales,
       recordings: [],
       recordingsIncluded: false,
       recordingsOmitted: info.count,
-    };
-    if (serialize(without).size > MAX_BACKUP_FILE_BYTES) throw tooLarge;
+    });
+    if (fullSize - withSize + withoutSize > MAX_BACKUP_FILE_BYTES) throw tooLarge;
     throw new RecordingExportError(
       info,
       `Разом із записами голосу розмір файлу перевищує ${megabytes(MAX_BACKUP_FILE_BYTES)} МБ.`,

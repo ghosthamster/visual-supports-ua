@@ -218,7 +218,8 @@ export class ScaleEditorPage {
   }
 
   async canLeave(): Promise<boolean> {
-    await Promise.all(this.pendingStores());
+    // Another level's clip can finish recording while we wait, so drain until none are pending.
+    while (this.pendingStores().length) await Promise.all(this.pendingStores());
     if (this.debounceTimer !== null) {
       this.flushNow();
     }

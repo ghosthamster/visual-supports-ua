@@ -66,13 +66,13 @@ describe('ScaleShowPage', () => {
     buttons[0].click();
     expect(speak).toHaveBeenCalledWith({
       text: '1. Рівень 1. Крок 1',
-      segments: ['1', 'Рівень 1', 'Крок 1'],
+      segments: ['один', 'Рівень 1', 'Крок 1'],
       recording: undefined,
     });
     buttons[1].click();
     expect(speak).toHaveBeenLastCalledWith({
       text: '2. Рівень 2',
-      segments: ['2', 'Рівень 2'],
+      segments: ['два', 'Рівень 2'],
       recording: undefined,
     });
   });
