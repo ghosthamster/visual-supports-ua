@@ -4,7 +4,7 @@ import { Board, BoardType } from '../../core/models';
 export const STRIP_WIDTH_MM = 160;
 export const STRIP_GAP_MM = 4;
 export const STRIP_SHEET_BODY_MM = 250;
-export const STRIP_HEIGHT_MM: Record<BoardType, number> = {
+export const STRIP_HEIGHT_MM: Record<Exclude<BoardType, 'week'>, number> = {
   schedule: 45,
   firstThen: 80,
   choice: 65,
@@ -80,6 +80,7 @@ function fitCards(
 function title(board: Board): string {
   if (board.header?.trim()) return board.header.trim();
   switch (board.type) {
+    case 'week':
     case 'schedule':
       return board.title.trim();
     case 'choice':
@@ -125,6 +126,7 @@ function tokenPanels(
 }
 
 function boardPanels(board: Board, strip: boolean): PrintPanel[] {
+  if (board.type === 'week') return [];
   const count = board.items.length;
   const width = strip ? STRIP_INNER_WIDTH_MM : WB_BODY_WIDTH_MM;
   const heightMm = strip ? STRIP_HEIGHT_MM[board.type] : WB_BODY_HEIGHT_MM;
@@ -182,7 +184,7 @@ function boardPanels(board: Board, strip: boolean): PrintPanel[] {
 
 /** A copy includes every part of a long schedule and all token cutouts. */
 export function workbookMaxCopies(board: Board): number {
-  return copiesThatFit(boardPanels(board, true));
+  return board.type === 'week' ? 0 : copiesThatFit(boardPanels(board, true));
 }
 
 function copiesThatFit(panels: PrintPanel[]): number {
@@ -236,6 +238,7 @@ function whiteboardPanels(board: Board): PrintPanel[] {
 }
 
 export function formatPages(board: Board): FormatPageSpec[] | null {
+  if (board.type === 'week') return null; // Always one dedicated A4 landscape sheet.
   const format = board.style.printFormat;
   if (!format || format === 'a4') return null;
   const workbook = format === 'workbook';

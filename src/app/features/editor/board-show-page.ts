@@ -5,6 +5,7 @@ import {
   inject,
   ViewEncapsulation,
 } from '@angular/core';
+import { weekColumns } from '../../core/week';
 import { BoardView, ScheduleViewSwitch, ShowBoard } from '../boards';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
@@ -51,6 +52,7 @@ import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
             [symbolImages]="session.images()"
             [symbolLabels]="session.labels()"
             mode="show"
+            [(day)]="session.day"
             (toggleDone)="session.toggle($event)"
             (resetAll)="session.resetDone()"
             (choiceSelect)="session.selectChoice($event)"
@@ -64,9 +66,12 @@ import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
 })
 export class BoardShowPage {
   readonly session = inject(BoardSession);
-  protected readonly hasDone = computed(() =>
-    Boolean(this.session.preview()?.items.some((item) => item.done)),
-  );
+  protected readonly hasDone = computed(() => {
+    const board = this.session.preview();
+    const items =
+      board?.type === 'week' ? weekColumns(board)[this.session.day()]?.items : board?.items;
+    return !!items?.some((item) => item.done);
+  });
 
   protected onVisibilityChange(): void {
     if (document.visibilityState === 'visible') void this.session.checkForChanges();

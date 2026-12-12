@@ -23,6 +23,27 @@ app-board-editor-page {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  .week-options,
+  .destination {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    flex-wrap: wrap;
+    margin-block: var(--space-3);
+    min-height: var(--touch-target-min);
+    input[type='checkbox'] {
+      width: var(--space-6);
+      height: var(--space-6);
+    }
+    .vs-control {
+      flex: 1 1 16rem;
+      min-width: 0;
+    }
+    h2 {
+      margin: 0;
+      font-size: var(--text-lg);
+    }
+  }
   .editor-bar,
   .cards-bar,
   .item-tools .actions,
@@ -196,7 +217,20 @@ app-board-editor-page {
       box-shadow: var(--shadow-md);
     }
   }
+  /* A sticky bar would cover the week on a short landscape phone, as on a narrow one. */
+  @media (max-width: 40rem), (max-height: 500px) {
+    .week-editor .open-sheet {
+      position: static;
+    }
+  }
   @media (max-width: 40rem) {
+    .week-editor .week-options:first-of-type {
+      margin-top: 0;
+    }
+    .week-editor .day-tab,
+    .week-editor .card-action {
+      scroll-margin-block: 6rem;
+    }
     .open-sheet {
       bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
     }

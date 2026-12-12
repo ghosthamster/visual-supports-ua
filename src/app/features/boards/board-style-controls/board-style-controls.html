@@ -25,91 +25,92 @@
     </div>
   }
 
-  <fieldset class="control-group">
-    <legend class="control-label">
-      @switch (board().type) {
-        @case ('firstThen') {
-          Кількість кроків
+  @if (board().type !== 'week') {
+    <fieldset class="control-group">
+      <legend class="control-label">
+        @switch (board().type) {
+          @case ('firstThen') {
+            Кількість кроків
+          }
+          @case ('schedule') {
+            Кількість пунктів (3–10)
+          }
+          @case ('choice') {
+            Кількість варіантів
+          }
+          @case ('token') {
+            Кількість жетонів
+          }
         }
-        @case ('schedule') {
-          Кількість пунктів (3–10)
-        }
-        @case ('choice') {
-          Кількість варіантів
-        }
-        @case ('token') {
-          Кількість жетонів
-        }
+      </legend>
+
+      @if (board().type === 'firstThen') {
+        <div class="segmented" role="group" aria-label="Кількість кроків">
+          @for (n of [2, 3]; track n) {
+            <button
+              type="button"
+              class="seg-btn"
+              [class.is-active]="board().items.length === n"
+              [attr.aria-pressed]="board().items.length === n"
+              (click)="setItemCount(n)"
+            >
+              {{ n }} кроки
+            </button>
+          }
+        </div>
+      } @else if (board().type === 'choice') {
+        <div class="segmented" role="group" aria-label="Кількість варіантів">
+          @for (n of [2, 3, 4]; track n) {
+            <button
+              type="button"
+              class="seg-btn"
+              [class.is-active]="board().items.length === n"
+              [attr.aria-pressed]="board().items.length === n"
+              (click)="setItemCount(n)"
+            >
+              {{ n }}
+            </button>
+          }
+        </div>
+      } @else if (board().type === 'token') {
+        <div class="segmented" role="group" aria-label="Кількість жетонів">
+          @for (n of tokenCounts; track n) {
+            <button
+              type="button"
+              class="seg-btn"
+              [class.is-active]="(style().tokenCount ?? 5) === n"
+              [attr.aria-pressed]="(style().tokenCount ?? 5) === n"
+              (click)="setTokenCount(n)"
+            >
+              {{ n }}
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="stepper">
+          <button
+            type="button"
+            class="stepper-btn"
+            aria-label="Зменшити кількість пунктів"
+            [disabled]="board().items.length <= 3"
+            (click)="setItemCount(board().items.length - 1)"
+          >
+            −
+          </button>
+          <span class="stepper-value" aria-live="polite">{{ board().items.length }}</span>
+          <button
+            type="button"
+            class="stepper-btn"
+            aria-label="Збільшити кількість пунктів"
+            [disabled]="board().items.length >= 10"
+            (click)="setItemCount(board().items.length + 1)"
+          >
+            +
+          </button>
+        </div>
       }
-    </legend>
-
-    @if (board().type === 'firstThen') {
-      <div class="segmented" role="group" aria-label="Кількість кроків">
-        @for (n of [2, 3]; track n) {
-          <button
-            type="button"
-            class="seg-btn"
-            [class.is-active]="board().items.length === n"
-            [attr.aria-pressed]="board().items.length === n"
-            (click)="setItemCount(n)"
-          >
-            {{ n }} кроки
-          </button>
-        }
-      </div>
-    } @else if (board().type === 'choice') {
-      <div class="segmented" role="group" aria-label="Кількість варіантів">
-        @for (n of [2, 3, 4]; track n) {
-          <button
-            type="button"
-            class="seg-btn"
-            [class.is-active]="board().items.length === n"
-            [attr.aria-pressed]="board().items.length === n"
-            (click)="setItemCount(n)"
-          >
-            {{ n }}
-          </button>
-        }
-      </div>
-    } @else if (board().type === 'token') {
-      <div class="segmented" role="group" aria-label="Кількість жетонів">
-        @for (n of tokenCounts; track n) {
-          <button
-            type="button"
-            class="seg-btn"
-            [class.is-active]="(style().tokenCount ?? 5) === n"
-            [attr.aria-pressed]="(style().tokenCount ?? 5) === n"
-            (click)="setTokenCount(n)"
-          >
-            {{ n }}
-          </button>
-        }
-      </div>
-    } @else {
-      <div class="stepper">
-        <button
-          type="button"
-          class="stepper-btn"
-          aria-label="Зменшити кількість пунктів"
-          [disabled]="board().items.length <= 3"
-          (click)="setItemCount(board().items.length - 1)"
-        >
-          −
-        </button>
-        <span class="stepper-value" aria-live="polite">{{ board().items.length }}</span>
-        <button
-          type="button"
-          class="stepper-btn"
-          aria-label="Збільшити кількість пунктів"
-          [disabled]="board().items.length >= 10"
-          (click)="setItemCount(board().items.length + 1)"
-        >
-          +
-        </button>
-      </div>
-    }
-  </fieldset>
-
+    </fieldset>
+  }
   @if (board().type === 'schedule') {
     <fieldset class="control-group">
       <legend class="control-label">Орієнтація розкладу</legend>
@@ -359,7 +360,7 @@
         }
       </div>
     </fieldset>
-  } @else {
+  } @else if (board().type === 'token') {
     <fieldset class="control-group">
       <legend class="control-label">Колір рамки нагороди</legend>
       <div class="swatch-row">

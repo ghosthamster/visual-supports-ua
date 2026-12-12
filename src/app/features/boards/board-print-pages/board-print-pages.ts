@@ -7,6 +7,7 @@ import { boardPaper, buildBoardsPrintPages } from '../print-layout';
 import { PrintFormatSheet } from '../print-format-sheet/print-format-sheet';
 import { PrintSheet } from '../print-sheet/print-sheet';
 import { ScheduleBoard } from '../schedule-board/schedule-board';
+import { WeekPrint } from '../week-board/week-print';
 import { TokenBoard } from '../token-board/token-board';
 
 /**
@@ -16,7 +17,15 @@ import { TokenBoard } from '../token-board/token-board';
  */
 @Component({
   selector: 'app-board-print-pages',
-  imports: [PrintSheet, PrintFormatSheet, FirstThenBoard, ScheduleBoard, TokenBoard, ChoiceBoard],
+  imports: [
+    PrintSheet,
+    PrintFormatSheet,
+    FirstThenBoard,
+    ScheduleBoard,
+    TokenBoard,
+    ChoiceBoard,
+    WeekPrint,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -40,7 +49,7 @@ import { TokenBoard } from '../token-board/token-board';
         [showVelcroDots]="showVelcroDots()"
         [highContrast]="page.board.style.highContrast"
         [isLast]="last"
-        [format]="page.board.style.printFormat ?? 'a4'"
+        [format]="page.kind === 'week' ? 'whiteboard' : (page.board.style.printFormat ?? 'a4')"
         [paper]="paperOf(page.board)"
       >
         @switch (page.kind) {
@@ -52,6 +61,13 @@ import { TokenBoard } from '../token-board/token-board';
               [symbolLabels]="symbolLabels()"
               [showCutMarks]="showCutMarks()"
               [showVelcroDots]="showVelcroDots()"
+            />
+          }
+          @case ('week') {
+            <app-week-print
+              [board]="page.board"
+              [symbolImages]="symbolImages()"
+              [symbolLabels]="symbolLabels()"
             />
           }
           @case ('firstThen') {

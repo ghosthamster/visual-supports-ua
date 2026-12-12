@@ -3,6 +3,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Board } from '../../core/models';
 import { BoardShareService } from '../../core/services/board-share.service';
+import { ShareError } from '../../core/share/board-share';
 import { setupTestDb } from '../../core/services/test-db';
 import { ShareDialog } from './share-dialog';
 
@@ -124,6 +125,31 @@ describe('ShareDialog', () => {
     fixture.detectChanges();
     click('Завантажити файл');
     await vi.waitFor(() => expect(build).toHaveBeenLastCalledWith(expect.anything(), true));
+  });
+
+  it('says why a file is too large and suggests dropping the photos only when they are in it', async () => {
+    await open();
+    const build = vi.spyOn(service, 'buildFile').mockRejectedValue(new ShareError('too-large'));
+    click('Завантажити файл');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Дошка завелика для файлу');
+    });
+    expect(root.textContent).not.toContain('без фото');
+    root.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    fixture.detectChanges();
+    click('Завантажити файл');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Спробуйте поділитися без фото');
+    });
+    expect(build).toHaveBeenLastCalledWith(expect.anything(), true);
+    build.mockRejectedValue(new Error('boom'));
+    click('Завантажити файл');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Не вдалося створити файл');
+    });
   });
 
   it('copies the link and says so', async () => {

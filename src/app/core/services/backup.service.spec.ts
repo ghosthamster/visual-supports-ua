@@ -5,6 +5,7 @@ import { setupTestDb } from './test-db';
 import type { AppDb } from '../db';
 import {
   ARASAAC_ATTRIBUTION,
+  BACKUP_BASE_SCHEMA_VERSION,
   BACKUP_SCHEMA_VERSION,
   type BackupFile,
   type SymbolRecord,
@@ -56,6 +57,47 @@ describe('BackupService', () => {
     await db.delete();
   });
 
+  it('restores a week with progress and notes, rejecting broken day boundaries before replacing', async () => {
+    const created = await boards.create('week');
+    created.days![3] = { count: 1, note: 'Басейн' };
+    created.items = [{ symbolId: 'arasaac:2248', label: 'Вода', done: true }];
+    const saved = await boards.save(created);
+    const file = await backups.exportBackup();
+    await backups.clearAll();
+    await backups.importBackup(file, 'replace');
+    expect(await boards.get(saved.id)).toEqual(saved);
+    const broken = new Blob([JSON.stringify({ ...empty, boards: [{ ...saved, items: [] }] })]);
+    await expect(backups.importBackup(broken, 'replace')).rejects.toThrow('пошкоджено');
+    expect(await boards.list()).toEqual([saved]);
+  });
+
+  it('writes schema 5 without week boards so older apps can restore it, and 6 with them', async () => {
+    await boards.create('schedule');
+    expect(JSON.parse(await (await backups.exportBackup()).text()).schemaVersion).toBe(5);
+    const week = await boards.create('week');
+    const withWeek: BackupFile = JSON.parse(await (await backups.exportBackup()).text());
+    expect(withWeek.schemaVersion).toBe(6);
+    expect(withWeek.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+    await backups.clearAll();
+    await backups.importBackup(new Blob([JSON.stringify(withWeek)]), 'replace');
+    expect(await boards.get(week.id)).toEqual(week);
+    // Once the week board is gone, ordinary backups go back to the version older apps read.
+    await boards.delete(week.id);
+    expect(JSON.parse(await (await backups.exportBackup()).text()).schemaVersion).toBe(5);
+  });
+
+  it.each([5, 6])('imports schema %i files in merge and replace modes', async (schemaVersion) => {
+    const regular = await boards.create('schedule');
+    const file = new Blob([JSON.stringify({ ...empty, boards: [regular], schemaVersion })]);
+    expect(await backups.inspectBackup(file)).toMatchObject({ boards: 1 });
+    await backups.clearAll();
+    await backups.importBackup(file, 'merge');
+    expect(await boards.get(regular.id)).toEqual(regular);
+    await backups.clearAll();
+    await backups.importBackup(file, 'replace');
+    expect(await boards.list()).toEqual([regular]);
+  });
+
   it.each([1, 2, 3])(
     'migrates v%i backups without scales to v4 in both merge and replace modes',
     async (schemaVersion) => {
@@ -105,7 +147,7 @@ describe('BackupService', () => {
     });
     const file = await backups.exportBackup();
     const parsed: BackupFile = JSON.parse(await file.text());
-    expect(parsed.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+    expect(parsed.schemaVersion).toBe(BACKUP_BASE_SCHEMA_VERSION);
     expect(parsed.scales).toEqual([created]);
 
     expect(await backups.inspectBackup(file)).toMatchObject({ scales: 1 });
@@ -140,7 +182,7 @@ describe('BackupService', () => {
     expect(await scaleRepo.list()).toEqual([created]);
   });
 
-  it.each([1, 2, BACKUP_SCHEMA_VERSION])(
+  it.each([1, 2, BACKUP_BASE_SCHEMA_VERSION, BACKUP_SCHEMA_VERSION])(
     'defaults missing talk boards to an empty list in v%i files',
     async (schemaVersion) => {
       const regular = await boards.create('schedule');
@@ -258,7 +300,7 @@ describe('BackupService', () => {
     expect(file.type).toBe('application/json');
     const json: BackupFile = JSON.parse(await file.text());
     expect(json.app).toBe('visual-supports-ua');
-    expect(json.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+    expect(json.schemaVersion).toBe(BACKUP_BASE_SCHEMA_VERSION);
     expect(json.symbols.find((s) => s.id === photo.id)?.imageBase64).toMatch(
       /^data:image\/jpeg;base64,/,
     );

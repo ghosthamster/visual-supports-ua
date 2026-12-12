@@ -64,16 +64,22 @@ describe('Library', () => {
     setupDialogs(root);
   });
 
-  it('creates all four templates and navigates to the editor', async () => {
+  it('creates all five templates and navigates to the editor', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const tiles = root.querySelectorAll<HTMLButtonElement>('.tile');
-    expect(tiles).toHaveLength(4);
+    expect(tiles).toHaveLength(5);
     for (const tile of tiles) {
       tile.click();
       await fixture.whenStable();
     }
-    expect(repo.create.mock.calls).toEqual([['firstThen'], ['schedule'], ['token'], ['choice']]);
-    expect(navigate).toHaveBeenCalledTimes(4);
+    expect(repo.create.mock.calls).toEqual([
+      ['firstThen'],
+      ['schedule'],
+      ['token'],
+      ['choice'],
+      ['week'],
+    ]);
+    expect(navigate).toHaveBeenCalledTimes(5);
     expect(navigate).toHaveBeenCalledWith(['/board', 'one', 'edit']);
     enter(root, 'select', 'p');
     tiles[0].click();
@@ -298,7 +304,7 @@ describe('Library', () => {
       const hero = root.querySelector('app-welcome-hero');
       expect(hero).not.toBeNull();
       expect(hero?.classList.contains('no-print')).toBe(true);
-      expect(hero?.querySelectorAll('app-template-illustration')).toHaveLength(4);
+      expect(hero?.querySelectorAll('app-template-illustration')).toHaveLength(5);
       expect(hero?.textContent).toContain('Створити дошку');
       expect(hero?.textContent).toContain('Взяти готовий шаблон');
       expect(hero?.querySelector('a[href="/sets"]')?.textContent).toContain('Надрукувати картки');
@@ -455,7 +461,7 @@ describe('Library', () => {
         );
         expect(el.querySelector('app-welcome-hero')).toBeNull();
         expect(el.textContent).not.toContain('Тут будуть ваші дошки');
-        expect(el.querySelectorAll('.tile')).toHaveLength(4);
+        expect(el.querySelectorAll('.tile')).toHaveLength(5);
         expect(el.querySelectorAll('.template-tile').length).toBeGreaterThan(0);
       });
 
@@ -467,7 +473,7 @@ describe('Library', () => {
         created.detectChanges();
         expect(el.querySelector('select')).toBeNull();
         expect(el.querySelector('article')).not.toBeNull();
-        expect(el.querySelectorAll('.tile')).toHaveLength(4);
+        expect(el.querySelectorAll('.tile')).toHaveLength(5);
       });
 
       it('renders boards normally when they arrive after the timeout', () => {
