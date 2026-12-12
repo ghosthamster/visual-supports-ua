@@ -1,0 +1,57 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { AppSettings, ARASAAC_ATTRIBUTION } from '../../core/models';
+import { formatLabelCase, resolveBoardFontStack } from '../boards/board-ui.types';
+import { PrintSheet } from '../boards/print-sheet/print-sheet';
+import { Options } from './activity-config';
+import { ActivityPicture } from './activity-picture';
+import { Sheet } from './worksheets';
+
+@Component({
+  selector: 'app-activity-sheets',
+  imports: [PrintSheet, ActivityPicture],
+  templateUrl: './activity-sheets.html',
+  styleUrl: './activity-sheets.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[style.--scale]': 'scale()' },
+})
+export class ActivitySheets {
+  readonly pages = input.required<Sheet[]>();
+  readonly options = input.required<Options>();
+  readonly settings = input<AppSettings>();
+  protected readonly attribution = computed(
+    () => this.settings()?.attributionText?.trim() || ARASAAC_ATTRIBUTION,
+  );
+  protected readonly font = computed(() => resolveBoardFontStack(this.settings()?.fontFamily));
+  protected readonly scale = signal(1);
+  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly destroy = inject(DestroyRef);
+
+  constructor() {
+    afterNextRender(() => {
+      // Fit the physical A4 sheet without reflowing its contents on narrow screens.
+      const observer = new ResizeObserver(([entry]) => {
+        this.scale.set(Math.min(1, entry.contentRect.width / ((210 * 96) / 25.4)));
+      });
+      observer.observe(this.host.nativeElement);
+      this.destroy.onDestroy(() => observer.disconnect());
+    });
+  }
+
+  protected format(text: string) {
+    return formatLabelCase(text, this.settings()?.letterCase ?? 'asTyped');
+  }
+
+  protected label(text: string) {
+    return this.options().labels ? this.format(text) : '';
+  }
+}

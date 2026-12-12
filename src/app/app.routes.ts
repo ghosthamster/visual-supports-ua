@@ -40,6 +40,11 @@ export const routes: Routes = [
     data: { title: 'Набори карток' },
   },
   {
+    path: 'activities',
+    loadComponent: () => import('./features/activities/activities-page').then((m) => m.ActivitiesPage),
+    data: { title: 'Завдання' },
+  },
+  {
     path: 'symbols',
     loadComponent: () => import('./features/symbols/symbols-page').then((m) => m.SymbolsPage),
     data: { title: 'Мої символи' },

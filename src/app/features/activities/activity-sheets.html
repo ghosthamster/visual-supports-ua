@@ -1,0 +1,103 @@
+@for (page of pages(); track $index) {
+  <app-print-sheet
+    [attribution]="attribution()"
+    [showVelcroDots]="false"
+    [showCutMarks]="page.kind === 'sort' || page.kind === 'calls'"
+    [isLast]="$last"
+  >
+    <section class="worksheet" [style.font-family]="font()" lang="uk">
+      <header>
+        <h2>{{ format(options().title) }}</h2>
+        @switch (page.kind) {
+          @case ('pairs') {
+            <p>
+              {{ page.words ? 'З’єднай кожен малюнок зі словом.' : 'З’єднай однакові малюнки.' }}
+            </p>
+          }
+          @case ('same') {
+            <p>У кожному рядку обведи такий самий малюнок, як у рамці.</p>
+          }
+          @case ('sort') {
+            <p>Виріж картки й наклей кожну у відповідний стовпчик.</p>
+          }
+          @case ('lotto') {
+            <p>Ігрове поле № {{ page.number }}</p>
+          }
+          @case ('calls') {
+            <p>Картки для ведучого · Виріжте по пунктиру.</p>
+          }
+        }
+      </header>
+      @switch (page.kind) {
+        @case ('pairs') {
+          <div class="rows">
+            @for (row of page.rows; track row.target.id) {
+              <div class="pair">
+                <app-activity-picture [symbol]="row.target" [label]="label(row.target.labelUk)" />
+                <span class="dots" aria-hidden="true"></span>
+                @if (page.words) {
+                  <strong>{{ format(row.match.labelUk) }}</strong>
+                } @else {
+                  <app-activity-picture [symbol]="row.match" [label]="label(row.match.labelUk)" />
+                }
+              </div>
+            }
+          </div>
+        }
+        @case ('same') {
+          <div class="rows">
+            @for (row of page.rows; track row.target.id) {
+              <div class="find" [style.--choices]="row.choices.length">
+                <app-activity-picture
+                  class="target"
+                  [symbol]="row.target"
+                  [label]="label(row.target.labelUk)"
+                />
+                @for (choice of row.choices; track choice.id) {
+                  <app-activity-picture [symbol]="choice" [label]="label(choice.labelUk)" />
+                }
+              </div>
+            }
+          </div>
+        }
+        @case ('sort') {
+          <div class="categories">
+            @for (category of page.categories; track $index) {
+              <div class="column">
+                <div class="category">
+                  @if (category.image) {
+                    <app-activity-picture [symbol]="category.image" />
+                  }
+                  <strong>{{ format(category.name) }}</strong>
+                </div>
+              </div>
+            }
+          </div>
+          <div class="strip">
+            @for (card of page.cards; track card.id) {
+              <app-activity-picture class="cut" [symbol]="card" [label]="label(card.labelUk)" />
+            }
+          </div>
+        }
+        @case ('lotto') {
+          <div class="board" [style.--side]="page.side">
+            @for (card of page.cards; track card.id) {
+              <app-activity-picture
+                [symbol]="card"
+                [cardMm]="168 / page.side"
+                [label]="label(card.labelUk)"
+              />
+            }
+          </div>
+        }
+        @case ('calls') {
+          <div class="calls">
+            @for (card of page.cards; track card.id) {
+              <app-activity-picture class="cut" [symbol]="card" [label]="label(card.labelUk)" />
+            }
+          </div>
+        }
+      }
+    </section>
+  </app-print-sheet>
+}
