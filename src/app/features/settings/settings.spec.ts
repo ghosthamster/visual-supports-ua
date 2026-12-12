@@ -148,6 +148,7 @@ describe('Settings', () => {
     await pickFile();
     expect(backup.inspectBackup).toHaveBeenCalledWith(file);
     expect(dialog().textContent).toMatch(/Дошок — 3, символів — 45, профілів —\s*2/);
+    expect(dialog().textContent).toContain('соціальних історій');
     expect(backup.importBackup).not.toHaveBeenCalled();
     await click('Об’єднати');
     expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
@@ -185,6 +186,7 @@ describe('Settings', () => {
 
   it('only clears all data after typed confirmation and reloads defaults', async () => {
     await click('Видалити всі дані');
+    expect(dialog().textContent).toContain('соціальні історії');
     enter(dialog(), 'input', 'видали');
     await fixture.whenStable();
     expect(button(dialog(), 'Видалити всі дані').disabled).toBe(true);

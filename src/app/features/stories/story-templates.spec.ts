@@ -37,6 +37,23 @@ describe('STORY_TEMPLATES', () => {
       }
     }
   });
+
+  it('uses accurate pictograms and gender-neutral, grammatical Ukrainian wording', () => {
+    const weakIds = new Set([2272, 2248, 6625, 8223]);
+    for (const template of STORY_TEMPLATES) {
+      for (const word of storyTemplateWords(template)) {
+        const id = storyTemplatePinnedId(word)!;
+        expect(weakIds.has(id), `${template.id}: «${word}» uses weak pictogram ${id}`).toBe(false);
+      }
+      for (const page of template.pages) {
+        expect(page.text).not.toMatch(/\bчекаємо відбій\b/i);
+        expect(page.text).not.toMatch(/\b(впорався|здоровим|готовий)\b/i);
+      }
+    }
+    const airRaid = STORY_TEMPLATES.find((t) => t.id === 'air-raid')!;
+    expect(airRaid.pages.some((p) => p.text.includes('чекаємо на відбій'))).toBe(true);
+    expect(storyTemplatePinnedId('укриття')).toBe(37549);
+  });
 });
 
 describe('StoryTemplateService', () => {
