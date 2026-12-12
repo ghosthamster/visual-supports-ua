@@ -119,18 +119,10 @@ export const TOPICS: Topic[] = [
   },
 ];
 
-// The dictionary pins these concepts as a noun or a whole phrase.
-// Keep the shorter AAC labels on the board only.
-const corePictures = new Map([
-  ['я', 'дитина'],
-  ['хочу', 'я хочу'],
-  ['не', 'не хочу'],
-]);
-
 export function starter(topic: Topic) {
   const pictures: SymbolRecord[] = [];
   const cells = topic.words.map((label): TalkCell => {
-    const entry = resolveVocabularyEntry(corePictures.get(label) ?? label);
+    const entry = resolveVocabularyEntry(label === 'хочу' ? 'я хочу' : label);
     const card = entry && createCardItemFromEntry(entry);
     if (!card) throw new Error('У словнику немає малюнка для слова «' + label + '».');
     const symbolId = 'arasaac:' + card.arasaacId;

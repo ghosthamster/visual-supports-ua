@@ -111,8 +111,11 @@ export class TalkEditor {
   }
 
   protected picked(symbol: SymbolRecord) {
+    const cell = this.draft();
+    const label = cell?.label.trim();
+    const custom = cell && label && label !== this.records().get(cell.symbolId)?.labelUk;
     this.records.update((records) => new Map(records).set(symbol.id, symbol));
-    this.draft.set({ symbolId: symbol.id, label: symbol.labelUk });
+    this.draft.set({ ...cell, symbolId: symbol.id, label: custom ? label : symbol.labelUk });
   }
 
   protected apply(cell: TalkCell | null, dialog: HTMLDialogElement) {
@@ -147,7 +150,7 @@ export class TalkEditor {
       select.value = board.size;
       return;
     }
-    this.update({ size, cells: resizeCells(board.cells, size) });
+    this.update({ size, cells: resizeCells(board, size) });
   }
 
   protected rename(input: HTMLInputElement) {

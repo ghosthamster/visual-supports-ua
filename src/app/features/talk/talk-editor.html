@@ -44,7 +44,7 @@
       </div>
     } @else {
       <div class="row">
-        <h1>Дошка спілкування</h1>
+        <h1>{{ current.title }}</h1>
         <button class="vs-btn" (click)="showing.set(true)">Показати дитині</button>
         <button class="vs-btn vs-btn--accent" (click)="preview.set(true)">Друк на A4</button>
       </div>
@@ -182,7 +182,12 @@
     <app-symbol-picker (picked)="picked($event)" />
   </div>
   @if (showing()) {
-    <app-talk-show [board]="current" [images]="images()" (exit)="showing.set(false)" />
+    <app-talk-show
+      [board]="current"
+      [images]="images()"
+      (soundChange)="update({ sound: $event })"
+      (exit)="showing.set(false)"
+    />
   }
   <app-talk-print
     [class.preview]="preview()"

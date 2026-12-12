@@ -12,12 +12,12 @@ async function mockSpeech(page: Page, language = 'uk-UA') {
   await page.exposeFunction('recordSpeech', (message: string) => spoken.push(message));
   await page.addInitScript((lang) => {
     Object.defineProperty(window, 'speechSynthesis', {
-      value: {
-        getVoices: () => [{ lang: 'en-US' }, { lang }],
+      value: Object.assign(new EventTarget(), {
+        getVoices: () => (lang ? [{ lang: 'en-US' }, { lang }] : []),
         cancel: () => undefined,
         speak: (u: SpeechSynthesisUtterance) =>
           Reflect.get(window, 'recordSpeech')([u.text, u.lang, u.voice?.lang].join('/')),
-      },
+      }),
     });
     Object.defineProperty(window, 'SpeechSynthesisUtterance', {
       value: class {
@@ -59,7 +59,13 @@ test.describe('tablet', () => {
     await expect
       .poll(() => spoken)
       .toEqual(['я', 'хочу', 'ще раз', 'я хочу ще раз'].map((text) => text + '/uk-UA/uk-UA'));
-    await show.getByRole('button', { name: 'Стерти' }).press('Space');
+    await show.getByRole('button', { name: 'Стерти останнє' }).tap();
+    await expect(show.locator('output')).toHaveText('я хочу');
+    await expect(show.getByRole('button', { name: 'хочу', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await show.getByRole('button', { name: 'Стерти', exact: true }).press('Space');
     await expect(show.locator('output')).toBeEmpty();
     await expect(last).toHaveAttribute('aria-pressed', 'false');
     const exit = show.getByRole('button', { name: /Вийти з режиму показу/ });
@@ -90,6 +96,7 @@ test('no Ukrainian voice shows one large word and never uses the default languag
   expect(
     await show.locator('output').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
   ).toBeGreaterThanOrEqual(30);
+  await expect(show.getByText('без звуку')).toBeVisible();
   await expect(show.getByText('Сказати')).toHaveCount(0);
   expect(spoken).toEqual([]);
 });
@@ -98,15 +105,15 @@ test('pick, move, shrink with confirmation and recover hidden cells after reload
   page,
 }) => {
   await start(page, 'Порожня дошка');
-  await page.getByRole('button', { name: /^Клітинка 4,/ }).click();
+  await page.getByRole('button', { name: /^Клітинка 3,/ }).click();
   await page.getByRole('button', { name: 'Обрати символ', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Вибір символу' });
   await picker.getByRole('searchbox').fill('пити');
   await picker.locator('[data-tile^="search:"]').first().click();
   await picker.getByRole('button', { name: 'Додати', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Зберегти' }).click();
-  await page.getByRole('button', { name: 'Перемістити клітинку 4 вперед' }).press('Enter');
-  const cell = page.getByRole('button', { name: /^Клітинка 5, пити/ });
+  await page.getByRole('button', { name: 'Перемістити клітинку 3 вперед' }).press('Enter');
+  const cell = page.getByRole('button', { name: /^Клітинка 4, пити/ });
   await expect(cell).toBeFocused();
   const size = page.getByLabel('Сітка');
   page.once('dialog', (dialog) => dialog.dismiss());
@@ -118,7 +125,7 @@ test('pick, move, shrink with confirmation and recover hidden cells after reload
   await expect(page.getByText('✓ Збережено')).toBeVisible();
   await page.reload();
   await expect(size).toHaveValue('2×2');
-  await size.selectOption('2×3');
+  await size.selectOption('3×4');
   await expect(cell).toBeVisible();
 });
 
@@ -176,6 +183,7 @@ for (const theme of ['day', 'night', 'calm', 'contrast']) {
     for (const width of [320, 640, 781, 900, 1024, 1180, 1220, 1300]) {
       await page.setViewportSize({ width, height: 760 });
       expect(await horizontalOverflow(page), String(width)).toBe(0);
+      await expect(page.locator('.main-nav wbr')).toHaveCount(1);
       const bad = await page.locator('.app-header a:visible, .theme-trigger').evaluateAll((els) =>
         els
           .filter((el) => {
@@ -185,6 +193,132 @@ for (const theme of ['day', 'night', 'calm', 'contrast']) {
           .map((el) => el.textContent?.trim()),
       );
       expect(bad, String(width)).toEqual([]);
+    }
+  });
+}
+
+test('loads voices on open, speaks the first queued tap once, and saves mute without exiting', async ({
+  page,
+}) => {
+  const spoken = await mockSpeech(page, '');
+  await start(page);
+  await page.evaluate(() => {
+    window.speechSynthesis.getVoices = () => {
+      document.body.dataset['voicesRequested'] = 'yes';
+      return [];
+    };
+  });
+  await page.getByRole('button', { name: 'Показати дитині' }).click();
+  const show = page.getByRole('dialog');
+  await expect(page.locator('body')).toHaveAttribute('data-voices-requested', 'yes');
+  const word = show.getByRole('button', { name: 'я', exact: true });
+  await word.click();
+  expect(spoken).toEqual([]);
+  await page.evaluate(() => {
+    window.speechSynthesis.getVoices = () => [{ lang: 'uk' } as SpeechSynthesisVoice];
+    window.speechSynthesis.dispatchEvent(new Event('voiceschanged'));
+    window.speechSynthesis.dispatchEvent(new Event('voiceschanged'));
+  });
+  await expect.poll(() => spoken).toEqual(['я/uk-UA/uk']);
+  await expect(show.getByText('без звуку')).toHaveCount(0);
+  await show.getByRole('button', { name: 'Вимкнути озвучення' }).click();
+  await expect(show.getByRole('button', { name: 'Увімкнути озвучення' })).toBeVisible();
+  await word.click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Озвучувати слова')).not.toBeChecked();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Озвучувати слова')).not.toBeChecked();
+  expect(spoken).toEqual(['я/uk-UA/uk']);
+});
+
+test('expires silent taps and cancels queued speech on mute', async ({ page }) => {
+  const spoken = await mockSpeech(page, '');
+  await page.clock.install();
+  await start(page);
+  await page.getByRole('button', { name: 'Показати дитині' }).click();
+  const show = page.getByRole('dialog');
+  await show.getByRole('button', { name: 'я', exact: true }).click();
+  await page.clock.fastForward(1500);
+  await expect(show.getByText('без звуку')).toBeVisible();
+  const changeVoices = (available: boolean) =>
+    page.evaluate((ready) => {
+      window.speechSynthesis.getVoices = () =>
+        ready ? [{ lang: 'uk-UA' } as SpeechSynthesisVoice] : [];
+      window.speechSynthesis.dispatchEvent(new Event('voiceschanged'));
+    }, available);
+  await changeVoices(true);
+  await changeVoices(false);
+  await show.getByRole('button', { name: 'хочу', exact: true }).click();
+  await show.getByRole('button', { name: 'Вимкнути озвучення' }).click();
+  await changeVoices(true);
+  await show.getByRole('button', { name: 'Увімкнути озвучення' }).click();
+  await show.getByRole('button', { name: 'ще', exact: true }).click();
+  await expect.poll(() => spoken).toEqual(['ще/uk-UA/uk-UA']);
+});
+
+test('the heading follows the title and picture changes preserve custom captions and colour', async ({
+  page,
+}) => {
+  await start(page);
+  await expect(page.locator('h1')).toHaveText('Базові слова');
+  await page.getByLabel('Назва дошки').fill('Мої слова');
+  await page.getByLabel('Назва дошки').press('Enter');
+  await expect(page.locator('h1')).toHaveText('Мої слова');
+  await page.getByRole('button', { name: 'Клітинка 3, ще' }).click();
+  const edit = page.getByRole('dialog', { name: 'Клітинка 3' });
+  await edit.getByLabel('Колір').selectOption({ label: 'Дії' });
+  for (const query of ['пити', 'їсти']) {
+    if (query === 'їсти') await edit.getByLabel('Підпис').fill('ще раз');
+    await edit.getByRole('button', { name: 'Змінити символ' }).click();
+    const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+    await picker.getByRole('searchbox').fill(query);
+    await picker.locator('[data-tile^="search:"]').first().click();
+    await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+    await expect(edit.getByLabel('Підпис')).toHaveValue(query === 'пити' ? 'пити' : 'ще раз');
+    await expect(edit.locator('option:checked')).toHaveText('Дії');
+  }
+});
+
+for (const size of ['3×4', '4×6']) {
+  test('kid mode fits every column on phones at ' + size, async ({ page }) => {
+    await start(page);
+    await page.getByLabel('Сітка').selectOption(size);
+    if (size === '4×6') {
+      for (const position of [4, 5]) {
+        await page
+          .getByRole('button', { name: 'Перемістити клітинку ' + position + ' вперед' })
+          .click();
+      }
+    }
+    await page.getByLabel('Складати речення').check();
+    await page.getByRole('button', { name: 'Показати дитині' }).click();
+    const grid = page.locator('app-talk-show .grid');
+    await expect(grid).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [844, 390],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const metrics = await grid.evaluate((el) => ({
+        picturesFit: [...el.querySelectorAll('img')].every(
+          (img) => img.width > 0 && img.height > 0,
+        ),
+        labelsFit: [...el.querySelectorAll('button')].every(
+          (button) => button.scrollHeight <= button.clientHeight + 1,
+        ),
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        right: el.getBoundingClientRect().right,
+        columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+      }));
+      expect(metrics.picturesFit, String(width)).toBe(true);
+      expect(metrics.labelsFit, String(width)).toBe(true);
+      expect(metrics.columns).toBe(Number(size.split('×')[1]));
+      expect(metrics.scrollWidth, String(width)).toBeLessThanOrEqual(metrics.clientWidth);
+      expect(metrics.right).toBeLessThanOrEqual(width);
     }
   });
 }

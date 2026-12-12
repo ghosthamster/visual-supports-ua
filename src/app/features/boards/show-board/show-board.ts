@@ -66,6 +66,15 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   /** Show the corner sound button. Hosts that own their sound setting (the timer) hide it. */
   readonly soundToggle = input<boolean>(true);
 
+  /** When provided, the host owns speech instead of the default chime. */
+  readonly speechEnabled = input<boolean>();
+  readonly speechEnabledChange = output<boolean>();
+  protected readonly soundEnabled = computed(() => this.speechEnabled() ?? this.sound.enabled());
+  protected readonly soundLabel = computed(() => {
+    const action = this.soundEnabled() ? 'Вимкнути' : 'Увімкнути';
+    return action + (this.speechEnabled() === undefined ? ' м’який звук' : ' озвучення');
+  });
+
   readonly exit = output<void>();
   readonly resetBoard = output<void>();
 
@@ -145,6 +154,10 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   }
 
   protected toggleSound(): void {
+    if (this.speechEnabled() !== undefined) {
+      this.speechEnabledChange.emit(!this.speechEnabled());
+      return;
+    }
     this.sound.toggle();
     if (this.sound.enabled()) {
       this.sound.playStepChime();

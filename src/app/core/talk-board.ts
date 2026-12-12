@@ -14,7 +14,7 @@ export interface TalkBoard {
   id: string;
   title: string;
   size: GridSize;
-  /** Row-major. Positions beyond the visible size are retained on shrink. */
+  /** Visible rectangle first, then hidden positions, each in row-major order. */
   cells: (TalkCell | null)[];
   sound: boolean;
   sentence: boolean;
@@ -27,13 +27,34 @@ export function grid(size: GridSize) {
   return { rows, columns, count: rows * columns };
 }
 
-export function resizeCells(cells: TalkBoard['cells'], size: GridSize) {
-  const count = grid(size).count;
-  return Array.from({ length: Math.max(count, cells.length) }, (_, i) => cells[i] ?? null);
+export function resizeCells(board: TalkBoard, size: GridSize): TalkBoard['cells'] {
+  const from = grid(board.size);
+  const to = grid(size);
+  // The sizes are nested. Array length identifies the largest rectangle stored,
+  // including legacy boards with a visible prefix and a retained tail.
+  const stored = GRID_SIZES.map(grid).find(({ count }) => count >= board.cells.length)!;
+  const cells = Array(Math.max(stored.count, to.count)).fill(null);
+  let oldHidden = from.count;
+  let newHidden = to.count;
+  for (let row = 0; row < stored.rows; row++) {
+    for (let col = 0; col < stored.columns; col++) {
+      const source = row < from.rows && col < from.columns ? row * from.columns + col : oldHidden++;
+      const target = row < to.rows && col < to.columns ? row * to.columns + col : newHidden++;
+      cells[target] = board.cells[source] ?? null;
+    }
+  }
+  return cells;
 }
 
 export function newlyHidden(board: TalkBoard, size: GridSize): number {
-  return board.cells.slice(grid(size).count, grid(board.size).count).filter(Boolean).length;
+  const from = grid(board.size);
+  const to = grid(size);
+  return board.cells
+    .slice(0, from.count)
+    .filter(
+      (cell, index) =>
+        cell && (index >= to.rows * from.columns || index % from.columns >= to.columns),
+    ).length;
 }
 
 export function validTalkBoard(board: TalkBoard): boolean {

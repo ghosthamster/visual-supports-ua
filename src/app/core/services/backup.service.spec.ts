@@ -54,21 +54,24 @@ describe('BackupService', () => {
     await db.delete();
   });
 
-  it('migrates v1 files, keeping local talk boards on merge and clearing them on replace', async () => {
-    const regular = await boards.create('schedule');
-    const old = new Blob([
-      JSON.stringify({ ...empty, boards: [regular], schemaVersion: 1, talkBoards: undefined }),
-    ]);
-    await backups.clearAll();
-    const repo = TestBed.inject(TalkBoardRepository);
-    const talk = await repo.create();
-    await backups.importBackup(old, 'merge');
-    expect(await repo.get(talk.id)).toEqual(talk);
-    expect(await boards.get(regular.id)).toEqual(regular);
-    await backups.importBackup(old, 'replace');
-    expect(await repo.get(talk.id)).toBeUndefined();
-    expect(await boards.list()).toEqual([regular]);
-  });
+  it.each([1, BACKUP_SCHEMA_VERSION])(
+    'defaults missing talk boards to an empty list in v%i files',
+    async (schemaVersion) => {
+      const regular = await boards.create('schedule');
+      const old = new Blob([
+        JSON.stringify({ ...empty, boards: [regular], schemaVersion, talkBoards: undefined }),
+      ]);
+      await backups.clearAll();
+      const repo = TestBed.inject(TalkBoardRepository);
+      const talk = await repo.create();
+      await backups.importBackup(old, 'merge');
+      expect(await repo.get(talk.id)).toEqual(talk);
+      expect(await boards.get(regular.id)).toEqual(regular);
+      await backups.importBackup(old, 'replace');
+      expect(await repo.get(talk.id)).toBeUndefined();
+      expect(await boards.list()).toEqual([regular]);
+    },
+  );
 
   it('counts talk boards and round-trips hidden cells, colours and speech preferences', async () => {
     const repo = TestBed.inject(TalkBoardRepository);

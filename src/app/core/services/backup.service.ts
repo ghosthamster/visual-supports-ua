@@ -197,7 +197,7 @@ function parseBackup(text: string) {
   }
   try {
     backup = migrate(backup);
-    const { settings, boards, stories, talkBoards, childProfiles } = backup;
+    const { settings, boards, stories, talkBoards = [], childProfiles } = backup;
     if (
       backup.schemaVersion !== BACKUP_SCHEMA_VERSION ||
       typeof backup.exportedAt !== 'string' ||

@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { SymbolRecord } from '../models';
-import { resizeCells, TalkBoard, validTalkBoard } from '../talk-board';
+import { grid, TalkBoard, validTalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
 
@@ -20,7 +20,10 @@ export class TalkBoardRepository {
       id: newId(),
       title,
       size: '3×4',
-      cells: resizeCells(cells, '3×4'),
+      cells: Array.from(
+        { length: Math.max(grid('3×4').count, cells.length) },
+        (_, i) => cells[i] ?? null,
+      ),
       sentence: false,
       sound: true,
       createdAt: now,
