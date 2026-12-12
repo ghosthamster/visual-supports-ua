@@ -2081,7 +2081,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'ялинка',
-    aliases: ['новорічна ялинка', 'ялинку', 'ялинки'],
+    aliases: ['новорічна ялинка', 'ялинку', 'ялинки', 'новий рік'],
     en: ['christmas tree'],
     arasaacId: 3058,
     category: 'routine',
@@ -2187,7 +2187,13 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'світлофор',
-    aliases: ['світлофора', 'на світлофорі', 'червоне світло', 'зелене світло'],
+    aliases: [
+      'світлофора',
+      'на світлофорі',
+      'червоне світло',
+      'зелене світло',
+      'переходити дорогу',
+    ],
     en: ['traffic lights'],
     arasaacId: 2567,
     category: 'routine',
@@ -2307,7 +2313,13 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'застібнути',
-    aliases: ['застібати', 'застібни', 'застібнути блискавку', 'застібнути куртку'],
+    aliases: [
+      'застібати',
+      'застібни',
+      'застібнути блискавку',
+      'блискавка на одязі',
+      'застібнути куртку',
+    ],
     en: ['zip up', 'fasten'],
     arasaacId: 16897,
     category: 'routine',
@@ -2645,7 +2657,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'сонце',
-    aliases: ['сонечко', 'сонячно', 'сонячний день', 'сонця', 'сонцем'],
+    aliases: ['сонячно', 'сонячний день', 'сонця', 'сонцем'],
     en: ['sun'],
     arasaacId: 7252,
     category: 'routine',
@@ -2874,8 +2886,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'покласти',
     aliases: ['поклади', 'покладіть', 'класти', 'покласти на місце'],
-    en: ['put down', 'place'],
-    arasaacId: 6215,
+    en: ['put', 'place'],
+    arasaacId: 6989,
     category: 'actions',
   },
   {
@@ -2937,15 +2949,15 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'разом',
     aliases: ['працювати разом', 'разом із другом', 'спільно'],
-    en: ['together'],
-    arasaacId: 5367,
+    en: ['group work', 'teamwork', 'together'],
+    arasaacId: 37866,
     category: 'requests',
   },
   {
     uk: 'самостійно',
     aliases: ['сам', 'сама', 'я сам', 'я сама', 'без допомоги'],
-    en: ['alone', 'by myself'],
-    arasaacId: 10213,
+    en: ['work', 'independently', 'by myself'],
+    arasaacId: 22147,
     category: 'requests',
   },
   {
@@ -2993,8 +3005,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'знати',
     aliases: ['я знаю', 'знаю'],
-    en: ['know'],
-    arasaacId: 6993,
+    en: ['know', 'recognize'],
+    arasaacId: 8456,
     category: 'actions',
   },
   {
@@ -3022,7 +3034,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'зловити',
     aliases: ['ловити', 'лови', 'спіймати'],
     en: ['catch'],
-    arasaacId: 8187,
+    arasaacId: 39647,
     category: 'actions',
   },
   {
@@ -3043,7 +3055,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'будувати',
     aliases: ['побудувати', 'будуй', 'будуємо'],
     en: ['build'],
-    arasaacId: 2713,
+    arasaacId: 25988,
     category: 'actions',
   },
   {
@@ -3085,21 +3097,21 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'увійти',
     aliases: ['заходити', 'заходь', 'вхід', 'входити'],
     en: ['enter', 'go in'],
-    arasaacId: 2742,
+    arasaacId: 6491,
     category: 'actions',
   },
   {
     uk: 'підніматися',
     aliases: ['піднятися', 'вгору по сходах', 'піднімайся'],
     en: ['go upstairs', 'climb the stairs'],
-    arasaacId: 2795,
+    arasaacId: 6617,
     category: 'actions',
   },
   {
     uk: 'спускатися',
     aliases: ['спуститися', 'вниз по сходах', 'спускайся'],
-    en: ['go down the stairs'],
-    arasaacId: 28451,
+    en: ['descend', 'go down', 'go down the stairs'],
+    arasaacId: 6053,
     category: 'actions',
   },
   {
@@ -3119,8 +3131,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'їхати',
     aliases: ['поїхати', 'їздити', 'їдемо'],
-    en: ['drive'],
-    arasaacId: 6458,
+    en: ['travel by car', 'travel'],
+    arasaacId: 36974,
     category: 'actions',
   },
   {
@@ -3219,14 +3231,14 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'сухий',
     aliases: ['суха', 'сухе', 'сухо'],
     en: ['dry'],
-    arasaacId: 34715,
+    arasaacId: 25437,
     category: 'emotions',
   },
   {
     uk: 'швидко',
     aliases: ['швидкий', 'швидше'],
     en: ['fast', 'quick'],
-    arasaacId: 32166,
+    arasaacId: 5306,
     category: 'actions',
   },
   {
@@ -3380,8 +3392,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'шкільний дзвінок',
     aliases: ['дзвінок', 'дзвоник', 'дзвінок на урок'],
-    en: ['bell', 'electric bell'],
-    arasaacId: 5949,
+    en: ['bell'],
+    arasaacId: 5938,
     category: 'school',
   },
   {
@@ -3557,7 +3569,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'чхати',
     aliases: ['чхнути', 'пчихати', 'апчхи'],
     en: ['sneeze'],
-    arasaacId: 16703,
+    arasaacId: 36149,
     category: 'actions',
   },
   {
@@ -3741,7 +3753,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'гребінець',
     aliases: ['щітка для волосся', 'гребінця'],
     en: ['comb'],
-    arasaacId: 26947,
+    arasaacId: 2852,
     category: 'hygiene',
   },
   {
@@ -3783,14 +3795,14 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'пісяти',
     aliases: ['попісяти', 'по-маленькому', 'хочу пісяти'],
     en: ['pee', 'urinate'],
-    arasaacId: 16713,
+    arasaacId: 37457,
     category: 'hygiene',
   },
   {
     uk: 'какати',
     aliases: ['покакати', 'по-великому', 'хочу какати'],
-    en: ['poo', 'feces'],
-    arasaacId: 8050,
+    en: ['defecate', 'poop'],
+    arasaacId: 16709,
     category: 'hygiene',
   },
   {
@@ -3831,9 +3843,9 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'котлета',
-    aliases: ['котлети', 'котлетка', 'тефтелі', 'фрикадельки'],
-    en: ['meatball'],
-    arasaacId: 8335,
+    aliases: ['котлети', 'котлетка'],
+    en: ['hamburger', 'cutlet', 'patty'],
+    arasaacId: 26122,
     category: 'food',
   },
   {
@@ -3845,9 +3857,15 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'омлет',
-    aliases: ['яєчня', 'смажене яйце'],
     en: ['omelette'],
     arasaacId: 4967,
+    category: 'food',
+  },
+  {
+    uk: 'яєчня',
+    aliases: ['смажене яйце', 'яєшня'],
+    en: ['fried egg'],
+    arasaacId: 2428,
     category: 'food',
   },
   {
@@ -3888,8 +3906,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'горіхи',
     aliases: ['горіх', 'горішок', 'волоський горіх'],
-    en: ['nut', 'nuts'],
-    arasaacId: 2785,
+    en: ['nuts', 'dry fruit'],
+    arasaacId: 20105,
     category: 'food',
   },
   {
@@ -3901,9 +3919,16 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'персик',
-    aliases: ['персики', 'абрикос'],
+    aliases: ['персики'],
     en: ['peach'],
     arasaacId: 2468,
+    category: 'food',
+  },
+  {
+    uk: 'абрикос',
+    aliases: ['абрикоси', 'абрикоса'],
+    en: ['apricot'],
+    arasaacId: 2983,
     category: 'food',
   },
   {
@@ -3999,9 +4024,9 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'пляшка',
-    aliases: ['пляшка води', 'пляшечка', 'поїльник'],
-    en: ['water bottle', 'canteen'],
-    arasaacId: 4587,
+    aliases: ['пляшка води', 'пляшечка'],
+    en: ['bottle', 'water bottle'],
+    arasaacId: 39043,
     category: 'food',
   },
   {
@@ -4153,8 +4178,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'routine',
   },
   {
-    uk: 'інвалідний візок',
-    aliases: ['крісло колісне', 'візок'],
+    uk: 'крісло колісне',
+    aliases: ['інвалідний візок', 'візок'],
     en: ['wheelchair'],
     arasaacId: 6212,
     category: 'routine',
@@ -4168,9 +4193,9 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'пішохідний перехід',
-    aliases: ['перехід зебра', 'перехід', 'переходити дорогу'],
+    aliases: ['перехід зебра', 'перехід'],
     en: ['zebra crossing', 'pedestrian crossing'],
-    arasaacId: 7197,
+    arasaacId: 3430,
     category: 'places',
   },
   {
@@ -4246,9 +4271,16 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'кролик',
-    aliases: ['кріль', 'кроленя', 'заєць', 'зайчик'],
+    aliases: ['кріль', 'кроленя'],
     en: ['rabbit'],
     arasaacId: 2351,
+    category: 'play',
+  },
+  {
+    uk: 'заєць',
+    aliases: ['зайчик', 'зайченя'],
+    en: ['hare'],
+    arasaacId: 17265,
     category: 'play',
   },
   {
@@ -4343,8 +4375,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'play',
   },
   {
-    uk: 'божа корівка',
-    aliases: ['жук сонечко'],
+    uk: 'сонечко',
+    aliases: ['жук-сонечко', 'жук сонечко', 'божа корівка'],
     en: ['ladybug', 'ladybird'],
     arasaacId: 2924,
     category: 'play',
@@ -4466,7 +4498,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'трикутник',
     aliases: ['трикутний', 'трикутничок'],
     en: ['triangle'],
-    arasaacId: 2604,
+    arasaacId: 4763,
     category: 'school',
   },
   {
@@ -4571,7 +4603,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'десять',
     aliases: ['десятка'],
     en: ['ten', '10'],
-    arasaacId: 7025,
+    arasaacId: 29254,
     category: 'school',
   },
   // Weather and nature
@@ -4630,13 +4662,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     en: ['snowman'],
     arasaacId: 3131,
     category: 'play',
-  },
-  {
-    uk: 'тепло',
-    aliases: ['теплий', 'тепла', 'тепла погода'],
-    en: ['warm'],
-    arasaacId: 8521,
-    category: 'emotions',
   },
   {
     uk: 'місяць',
@@ -4699,7 +4724,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'кафе',
     aliases: ['ресторан', 'піцерія'],
     en: ['cafe', 'coffee shop'],
-    arasaacId: 28889,
+    arasaacId: 32400,
     category: 'places',
   },
   {
@@ -4753,9 +4778,23 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'річка',
-    aliases: ['ріка', 'ставок', 'озеро'],
+    aliases: ['ріка'],
     en: ['river'],
     arasaacId: 2811,
+    category: 'places',
+  },
+  {
+    uk: 'ставок',
+    aliases: ['ставка', 'у ставку'],
+    en: ['pond'],
+    arasaacId: 39264,
+    category: 'places',
+  },
+  {
+    uk: 'озеро',
+    aliases: ['озера', 'на озері'],
+    en: ['lake'],
+    arasaacId: 6022,
     category: 'places',
   },
   {
@@ -4833,7 +4872,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'стоматолог',
     aliases: ['зубний лікар', 'дантист'],
     en: ['dentist'],
-    arasaacId: 2733,
+    arasaacId: 39141,
     category: 'people',
   },
   {
@@ -4847,14 +4886,14 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'будівельник',
     aliases: ['майстер', 'робітник'],
     en: ['builder', 'construction worker'],
-    arasaacId: 2642,
+    arasaacId: 6038,
     category: 'people',
   },
   {
     uk: 'тренер',
     aliases: ['тренерка', 'вчитель фізкультури'],
     en: ['trainer', 'coach'],
-    arasaacId: 5991,
+    arasaacId: 38542,
     category: 'people',
   },
   {
@@ -4862,13 +4901,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['художниця', 'митець'],
     en: ['artist', 'painter'],
     arasaacId: 2834,
-    category: 'people',
-  },
-  {
-    uk: 'військовий',
-    aliases: ['солдат', 'захисник', 'захисниця', 'воїн'],
-    en: ['soldier'],
-    arasaacId: 2797,
     category: 'people',
   },
   {
@@ -4910,14 +4942,14 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'ми',
     aliases: ['нас', 'нам', 'наш'],
     en: ['we', 'us'],
-    arasaacId: 7184,
+    arasaacId: 7186,
     category: 'people',
   },
   {
     uk: 'вони',
     aliases: ['їх', 'їм'],
     en: ['they', 'them'],
-    arasaacId: 7032,
+    arasaacId: 31906,
     category: 'people',
   },
   // Sensory needs, comfort and play
@@ -5016,7 +5048,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'лоскотно',
     aliases: ['лоскотати', 'лоскотка'],
     en: ['tickle', 'tickles'],
-    arasaacId: 5480,
+    arasaacId: 39741,
     category: 'emotions',
   },
   {
@@ -5045,13 +5077,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['грати на гітарі'],
     en: ['guitar'],
     arasaacId: 2417,
-    category: 'play',
-  },
-  {
-    uk: 'піаніно',
-    aliases: ['фортепіано', 'клавіші піаніно'],
-    en: ['piano'],
-    arasaacId: 2521,
     category: 'play',
   },
   {
@@ -5128,8 +5153,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'стривожений',
     aliases: ['стривожена', 'схвильований', 'схвильована', 'стурбований'],
-    en: ['worried'],
-    arasaacId: 26985,
+    en: ['worried', 'anxious'],
+    arasaacId: 36341,
     category: 'emotions',
   },
   {
@@ -5141,9 +5166,9 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'збентежений',
-    aliases: ['збентежена', 'боязкий', 'боязка'],
-    en: ['shy', 'timid'],
-    arasaacId: 8707,
+    aliases: ['збентежена'],
+    en: ['embarrassment', 'embarrassed'],
+    arasaacId: 25823,
     category: 'emotions',
   },
   {
@@ -5158,13 +5183,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['огида', 'бридко', 'огидно'],
     en: ['disgust', 'repugnance'],
     arasaacId: 30964,
-    category: 'emotions',
-  },
-  {
-    uk: 'сміливий',
-    aliases: ['смілива', 'хоробрий', 'хоробрість'],
-    en: ['brave'],
-    arasaacId: 36163,
     category: 'emotions',
   },
   {
@@ -5205,23 +5223,16 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'струм',
-    aliases: ['електрика', 'розетка', "б'ється струмом", 'б’ється струмом'],
-    en: ['electricity', 'electrical danger'],
-    arasaacId: 8656,
-    category: 'routine',
-  },
-  {
-    uk: 'гостро',
-    aliases: ['гострий', 'гостра', 'можна порізатися'],
-    en: ['sharp'],
-    arasaacId: 5362,
+    aliases: ['електрика', "б'ється струмом", 'б’ється струмом'],
+    en: ['electricity'],
+    arasaacId: 39134,
     category: 'routine',
   },
   {
     uk: 'слизько',
     aliases: ['слизька підлога', 'послизнутися'],
     en: ['slip', 'skid'],
-    arasaacId: 9028,
+    arasaacId: 9029,
     category: 'routine',
   },
   {
@@ -5255,8 +5266,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'вихід',
     aliases: ['запасний вихід', 'евакуація', 'аварійний вихід'],
-    en: ['emergency exit'],
-    arasaacId: 8687,
+    en: ['exit'],
+    arasaacId: 37332,
     category: 'places',
   },
   {
@@ -5268,10 +5279,10 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   // Holidays and celebrations
   {
-    uk: 'новий рік',
+    uk: 'новорічна ніч',
     aliases: ['новорічне свято', 'з новим роком'],
-    en: ['new year'],
-    arasaacId: 5071,
+    en: ["new year's eve", 'new year'],
+    arasaacId: 39109,
     category: 'routine',
   },
   {
@@ -5290,9 +5301,9 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'писанка',
-    aliases: ['крашанка', 'великоднє яйце', 'писанки', 'великдень', 'пасха'],
-    en: ['easter egg'],
-    arasaacId: 12307,
+    aliases: ['крашанка', 'великоднє яйце', 'писанки', 'розписані яйця', 'великдень', 'пасха'],
+    en: ['easter eggs', 'easter egg'],
+    arasaacId: 37466,
     category: 'routine',
   },
   {
@@ -5300,13 +5311,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['великодній зайчик'],
     en: ['easter bunny', 'easter rabbit'],
     arasaacId: 39162,
-    category: 'routine',
-  },
-  {
-    uk: 'день матері',
-    aliases: ['свято мами', 'мамине свято'],
-    en: ["mother's day"],
-    arasaacId: 3091,
     category: 'routine',
   },
   {
@@ -5341,7 +5345,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'задути свічки',
     aliases: ['задуй свічки', 'задути свічку'],
     en: ['blow out candles'],
-    arasaacId: 10179,
+    arasaacId: 16895,
     category: 'routine',
   },
   {
@@ -5350,13 +5354,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     en: ['birthday cake'],
     arasaacId: 25488,
     category: 'food',
-  },
-  {
-    uk: 'листівка',
-    aliases: ['вітальна листівка', 'відкритка'],
-    en: ['greeting card', 'christmas card'],
-    arasaacId: 7269,
-    category: 'routine',
   },
   {
     uk: 'костюм',
@@ -5368,8 +5365,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'гірлянда',
     aliases: ['святкові вогники', 'прикраси'],
-    en: ['garland'],
-    arasaacId: 3085,
+    en: ['christmas lights', 'fairy lights'],
+    arasaacId: 5083,
     category: 'routine',
   },
   {
@@ -5391,7 +5388,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'добрий день',
     aliases: ['доброго дня', 'вітаю вас'],
     en: ['good afternoon'],
-    arasaacId: 6943,
+    arasaacId: 38592,
     category: 'requests',
   },
   {
@@ -5447,7 +5444,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'ласкаво просимо',
     aliases: ['заходьте', 'раді бачити'],
     en: ['welcome'],
-    arasaacId: 6936,
+    arasaacId: 39677,
     category: 'requests',
   },
   {

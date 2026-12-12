@@ -220,6 +220,19 @@ export const FITZGERALD_GROUP_OVERRIDES: Readonly<Record<string, FitzgeraldGroup
   // Hygiene states
   чистий: 'emotions',
   брудний: 'emotions',
+  // Physical/descriptive states stored under school or routine
+  великий: 'emotions',
+  маленький: 'emotions',
+  високий: 'emotions',
+  довгий: 'emotions',
+  короткий: 'emotions',
+  важкий: 'emotions',
+  повний: 'emotions',
+  порожній: 'emotions',
+  однаковий: 'emotions',
+  різний: 'emotions',
+  слизько: 'emotions',
+  розбито: 'emotions',
   // Food verbs & tastes
   їсти: 'actions',
   пити: 'actions',
@@ -599,7 +612,7 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
   {
     id: 'transport',
     titleUk: 'Транспорт',
-    descriptionUk: 'Міський, спеціальний і подорожній транспорт та правила дороги.',
+    descriptionUk: 'Види транспорту, світлофор і пішохідний перехід.',
     labels: [
       'машина',
       'автобус',
@@ -775,20 +788,18 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
     labels: [
       'свято',
       'день народження',
-      'новий рік',
+      'новорічна ніч',
       'різдво',
       'ялинка',
       'різдвяна зірка',
       'писанка',
       'великодній кролик',
-      'день матері',
       'прапор україни',
       'подарунок',
       'святковий торт',
       'задути свічки',
       'повітряна кулька',
       'феєрверк',
-      'листівка',
     ],
   },
   {
@@ -798,9 +809,7 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
     labels: [
       'суп',
       'бульйон',
-      'вареники',
       'млинці',
-      'каша',
       'картопля',
       'котлета',
       'салат',
@@ -809,7 +818,6 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
       'пиріг',
       'сметана',
       'кисломолочний сир',
-      'компот',
       'варення',
       'мед',
     ],

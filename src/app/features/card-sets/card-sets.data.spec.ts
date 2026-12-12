@@ -180,7 +180,7 @@ describe('card-sets.data', () => {
     ]) {
       expect(groupOf(noun), noun).toBe('nouns');
     }
-    for (const person of ['вчитель', 'кухар', 'військовий']) {
+    for (const person of ['вчитель', 'кухар', 'тренер']) {
       expect(groupOf(person), person).toBe('people');
     }
     for (const feeling of [
@@ -190,6 +190,10 @@ describe('card-sets.data', () => {
       'болить вухо',
       'нежить',
       'солодкий',
+      'слизько',
+      'розбито',
+      'повний',
+      'порожній',
     ]) {
       expect(groupOf(feeling), feeling).toBe('emotions');
     }
@@ -216,6 +220,17 @@ describe('card-sets.data', () => {
     expect(ids.every((id) => typeof id === 'number')).toBe(true);
     expect(new Set(ids).size).toBe(confusable.length);
     expect(idOf('сховатися')).toBeDefined();
+  });
+
+  it('uses the updated transport description and excludes approximate pictograms from Ukrainian cuisine', () => {
+    const transport = CARD_SETS_PRESETS.find((set) => set.id === 'transport');
+    expect(transport?.descriptionUk).toBe('Види транспорту, світлофор і пішохідний перехід.');
+
+    const cuisine = CARD_SETS_PRESETS.find((set) => set.id === 'ukrainian-cuisine');
+    expect(cuisine?.labels.length).toBeGreaterThanOrEqual(8);
+    expect(cuisine?.labels).not.toContain('компот');
+    expect(cuisine?.labels).not.toContain('каша');
+    expect(cuisine?.labels).not.toContain('вареники');
   });
 
   describe('print settings persistence', () => {
