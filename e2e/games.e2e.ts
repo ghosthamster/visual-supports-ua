@@ -4,6 +4,7 @@ import {
   arasaacImageUrl,
   resolveVocabularyEntry,
 } from '../src/app/features/card-sets/card-sets.data';
+import { BUILTIN_SEQUENCES } from '../src/app/features/activities/sequences';
 import { GAME_TOPICS } from '../src/app/features/games/game-topics';
 import { COLOUR_PNG, expect, test } from './fixtures';
 
@@ -432,4 +433,416 @@ test('evicts old game pictures from a previously oversized first-visit cache', a
   expect(keys).not.toContain('/old-0');
   expect(keys).toContain('/old-160');
   expect(keys).toContain(new URL(apple).pathname);
+});
+
+// «Що спочатку?»
+const sequenceOf = (id: string) => BUILTIN_SEQUENCES.find((item) => item.id === id)!;
+
+/** Saves the game settings before the page loads, as a teacher's earlier visit would have. */
+async function prepareSequence(
+  page: Page,
+  ids: string[],
+  options: { errorless?: boolean; steps?: number; kid?: boolean } = {},
+) {
+  const { errorless = true, steps = 0, kid = false } = options;
+  const config = {
+    ...DEFAULT_CONFIG,
+    game: 'sequence',
+    counts: { ...DEFAULT_CONFIG.counts, sequence: steps },
+    sequence: { all: false, ids, errorless },
+  };
+  await page.addInitScript(
+    ({ key, value, kid }) => {
+      localStorage.setItem(key, JSON.stringify(value));
+      if (kid) sessionStorage.setItem('vs-ua-kid-session', '1');
+    },
+    { key: STORAGE_KEY, value: config, kid },
+  );
+}
+
+async function openSequence(
+  page: Page,
+  ids: string[],
+  options?: Parameters<typeof prepareSequence>[2],
+) {
+  await prepareSequence(page, ids, options);
+  await page.goto('/games');
+  await expect(play(page)).toBeEnabled();
+  await play(page).click();
+  const board = dialog(page);
+  await expect(board.locator('.slot')).toHaveCount(
+    options?.steps || sequenceOf(ids[0]).steps.length,
+  );
+  return board;
+}
+
+/** The visible «Готово!»; the same words are also read out by the live region. */
+const doneText = (board: Locator) =>
+  board.locator('.feedback [aria-hidden="true"]').filter({ hasText: 'Готово!' });
+
+const stepCard = (board: Locator, id: string, step: number) =>
+  board.getByRole('button', { name: sequenceOf(id).steps[step].label, exact: true });
+
+test('a sequence is played by tapping: a wrong place returns the card, then it is finished', async ({
+  page,
+}) => {
+  const id = 'wash-hands';
+  const steps = sequenceOf(id).steps;
+  const board = await openSequence(page, [id]);
+  const slots = board.locator('.slot');
+  await expect(board.getByRole('heading')).toHaveText('Мию руки');
+  await expect(board.locator('.movable')).toHaveCount(steps.length);
+  // The tray never starts in the right order.
+  const labels = await board
+    .locator('.movable')
+    .evaluateAll((cards) => cards.map((card) => card.getAttribute('aria-label')));
+  expect(labels).not.toEqual(steps.map((step) => step.label));
+
+  await stepCard(board, id, 2).click();
+  await expect(stepCard(board, id, 2)).toHaveAttribute('aria-pressed', 'true');
+  await slots.first().click();
+  await expect(board.getByText('Спробуй ще раз', { exact: true })).toBeVisible();
+  await expect(slots.first()).toHaveAttribute('aria-label', 'Місце 1, порожнє');
+  await expect(stepCard(board, id, 2)).toBeVisible();
+  await expect(stepCard(board, id, 2)).toHaveAttribute('aria-pressed', 'false');
+  await expect(board.getByText(/спробуй інше місце/)).toBeAttached();
+
+  for (let i = 0; i < steps.length; i++) {
+    await stepCard(board, id, i).click();
+    await slots.nth(i).click();
+    await expect(slots.nth(i)).toHaveAttribute('aria-label', `${i + 1} ${steps[i].label}`);
+    if (i < steps.length - 1) await expect(stepCard(board, id, i)).toBeHidden();
+  }
+  await expect(doneText(board)).toBeVisible();
+  await expect(board.getByRole('button', { name: 'Наступна' })).toHaveCount(0);
+  await expect(board.getByRole('button', { name: 'Ще раз' })).toBeFocused();
+  await board.getByRole('button', { name: 'Ще раз' }).click();
+  await expect(board.locator('.slot.filled')).toHaveCount(0);
+  await expect(board.locator('.movable')).toHaveCount(steps.length);
+  await page.keyboard.press('Escape');
+  await expect(play(page)).toBeFocused();
+});
+
+test('a sequence is played from start to finish using only the keyboard', async ({ page }) => {
+  const id = 'brush-teeth';
+  const steps = sequenceOf(id).steps;
+  const board = await openSequence(page, [id]);
+  const slots = board.locator('.slot');
+  const reach = async (control: Locator) => {
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let i = 0; i < 24; i++) {
+        if (await control.evaluate((el) => el === document.activeElement)) return;
+        await page.keyboard.press(key);
+      }
+    }
+    throw new Error('The keyboard did not reach ' + control);
+  };
+  for (let i = 0; i < steps.length; i++) {
+    await reach(stepCard(board, id, i));
+    await page.keyboard.press('Space');
+    await expect(stepCard(board, id, i)).toHaveAttribute('aria-pressed', 'true');
+    // Choosing a card moves on to the first empty place.
+    await expect(slots.nth(i)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(slots.nth(i)).toHaveAttribute('aria-label', `${i + 1} ${steps[i].label}`);
+  }
+  await expect(doneText(board)).toBeVisible();
+  await expect(board.getByRole('button', { name: 'Ще раз' })).toBeFocused();
+  await expect(board.locator('[role=status]').last()).toContainText('Готово!');
+});
+
+test('dragging places a card, and a drop in the wrong place sends it back', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const id = 'plant-flower';
+  const steps = sequenceOf(id).steps;
+  const board = await openSequence(page, [id]);
+  const slots = board.locator('.slot');
+  await stepCard(board, id, 1).dragTo(slots.nth(0));
+  await expect(board.getByText('Спробуй ще раз', { exact: true })).toBeVisible();
+  await expect(slots.nth(0)).toHaveAttribute('aria-label', 'Місце 1, порожнє');
+  await expect(stepCard(board, id, 1)).toHaveCSS('transform', 'none');
+  for (let i = 0; i < steps.length; i++) {
+    if (i % 2) {
+      await stepCard(board, id, i).click();
+      await slots.nth(i).click();
+    } else {
+      await stepCard(board, id, i).dragTo(slots.nth(i));
+    }
+    await expect(slots.nth(i)).toHaveAttribute('aria-label', `${i + 1} ${steps[i].label}`);
+  }
+  await expect(doneText(board)).toBeVisible();
+});
+
+test('without errorless help any place is accepted and «Перевірити» shows mistakes gently', async ({
+  page,
+}) => {
+  const id = 'make-sandwich';
+  const steps = sequenceOf(id).steps;
+  const board = await openSequence(page, [id], { errorless: false });
+  const slots = board.locator('.slot');
+  // The last two steps swap places.
+  const order = [0, 1, 2, 4, 3];
+  for (const [slot, step] of order.entries()) {
+    await expect(board.getByRole('button', { name: 'Перевірити' })).toHaveCount(0);
+    await stepCard(board, id, step).click();
+    await slots.nth(slot).click();
+  }
+  await expect(board.getByText('Спробуй ще раз', { exact: true })).toHaveCount(0);
+  await board.getByRole('button', { name: 'Перевірити' }).click();
+  await expect(board.locator('.slot.look')).toHaveCount(2);
+  await expect(board.getByText('Подивись ще раз', { exact: true })).toBeVisible();
+  await expect(slots.nth(3)).toHaveAttribute('aria-label', `4 ${steps[4].label}, подивись ще раз`);
+  // Pick the two cards up again and put them where they belong.
+  await slots.nth(3).click();
+  await slots.nth(4).click();
+  await expect(board.locator('.slot.look')).toHaveCount(0);
+  await stepCard(board, id, 3).click();
+  await slots.nth(3).click();
+  await stepCard(board, id, 4).click();
+  await slots.nth(4).click();
+  await board.getByRole('button', { name: 'Перевірити' }).click();
+  await expect(doneText(board)).toBeVisible();
+});
+
+test('setup chooses sequences, step count, labels and speech, and the choice survives a reload', async ({
+  page,
+}) => {
+  await setup(page, 'Що спочатку?');
+  await expect(page.getByLabel('Усі по черзі')).toBeChecked();
+  await expect(page.getByLabel('Без помилок', { exact: false })).toBeChecked();
+  await page.getByLabel('Усі по черзі').uncheck();
+  const list = page.getByRole('group', { name: 'Вибір послідовностей' });
+  for (const { title } of BUILTIN_SEQUENCES) {
+    if (title !== 'Мию руки' && title !== 'Чищу зуби') await list.getByLabel(title).uncheck();
+  }
+  await page.getByLabel('Кількість кроків').selectOption({ label: 'Перші 3' });
+  await page.getByLabel('Підписи під малюнками').uncheck();
+  await page.getByLabel('Озвучувати після натискання').check();
+  await page.reload();
+  await expect(page.getByLabel('Усі по черзі')).not.toBeChecked();
+  await expect(list.getByLabel('Чищу зуби')).toBeChecked();
+  await expect(list.getByLabel('Одягаюся взимку')).not.toBeChecked();
+  await expect(page.getByLabel('Кількість кроків')).toHaveValue(/3/);
+  await expect(page.getByLabel('Підписи під малюнками')).not.toBeChecked();
+  await expect(play(page)).toBeEnabled();
+  await play(page).click();
+  const board = dialog(page);
+  await expect(board.getByRole('heading')).toHaveText('Мию руки');
+  await expect(board.locator('.slot')).toHaveCount(3);
+  await expect(board.locator('.caption')).toHaveCount(0);
+  // The first three steps, whatever the order of the cards.
+  for (let i = 0; i < 3; i++) {
+    await stepCard(board, 'wash-hands', i).click();
+    await board.locator('.slot').nth(i).click();
+  }
+  await expect(doneText(board)).toBeVisible();
+  await board.getByRole('button', { name: 'Наступна' }).click();
+  await expect(board.getByRole('heading')).toHaveText('Чищу зуби');
+  await expect(board.locator('.slot')).toHaveCount(3);
+  // The new sequence has not been finished, so there is nothing to replay yet.
+  await expect(board.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(play(page)).toBeFocused();
+});
+
+test('choosing no sequence prevents play and says why', async ({ page }) => {
+  await setup(page, 'Що спочатку?');
+  await page.getByLabel('Усі по черзі').uncheck();
+  const list = page.getByRole('group', { name: 'Вибір послідовностей' });
+  for (const { title } of BUILTIN_SEQUENCES) await list.getByLabel(title).uncheck();
+  await expect(play(page)).toBeDisabled();
+  await expect(page.getByText('Оберіть хоча б одну послідовність.')).toBeVisible();
+  await list.getByLabel('Ранок').check();
+  await expect(play(page)).toBeEnabled();
+});
+
+test('settings saved before «Що спочатку?» existed still load, and the new game uses defaults', async ({
+  page,
+}) => {
+  const { sequence: _sequence, ...saved } = DEFAULT_CONFIG;
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), {
+    key: STORAGE_KEY,
+    value: {
+      ...saved,
+      game: 'odd',
+      speech: true,
+      counts: { pairs: 6, odd: 4, sort: 2, show: 3 },
+    },
+  });
+  await page.goto('/games');
+  await expect(page.getByLabel('Кількість малюнків')).toHaveValue(/4/);
+  await expect(page.getByLabel('Озвучувати після натискання')).toBeChecked();
+  await page.getByRole('button', { name: 'Що спочатку?', exact: true }).click();
+  await expect(page.getByLabel('Усі по черзі')).toBeChecked();
+  await expect(page.getByLabel('Кількість кроків')).toHaveValue(/0/);
+});
+
+test('the kid tile starts the prepared sequence game and exits to kid home', async ({ page }) => {
+  await prepareSequence(page, ['morning']);
+  await page.goto('/kid/setup');
+  await page.getByRole('button', { name: 'Додати ігри' }).click();
+  await page.getByRole('button', { name: 'Відкрити дитячий екран' }).click();
+  await page.getByRole('button', { name: 'Ігри', exact: true }).click();
+  await expect(dialog(page).getByRole('heading')).toHaveText('Ранок');
+  await expect(dialog(page).locator('.slot')).toHaveCount(6);
+  await expect(page.locator('.options, .app-header')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/kid$/);
+});
+
+test('with all sequences the game starts once one is ready and goes on in turn', async ({
+  page,
+}) => {
+  const first = BUILTIN_SEQUENCES[0];
+  const second = BUILTIN_SEQUENCES[1];
+  await page.addInitScript(
+    ({ key, config }) => {
+      localStorage.setItem(key, JSON.stringify(config));
+      sessionStorage.setItem('vs-ua-kid-session', '1');
+    },
+    {
+      key: STORAGE_KEY,
+      config: { ...DEFAULT_CONFIG, game: 'sequence' },
+    },
+  );
+  await page.goto('/games?from=kid');
+  const board = dialog(page);
+  await expect(board.getByRole('heading')).toHaveText(first.title);
+  for (let i = 0; i < first.steps.length; i++) {
+    await stepCard(board, first.id, i).click();
+    await board.locator('.slot').nth(i).click();
+  }
+  await board.getByRole('button', { name: 'Наступна' }).click();
+  await expect(board.getByRole('heading')).toHaveText(second.title);
+});
+
+const phones: [number, number][] = [
+  [360, 640],
+  [375, 667],
+  [667, 375],
+  [768, 1024],
+  [1024, 768],
+];
+for (const [width, height] of phones) {
+  test(`sequence cards, places, feedback and replay stay visible at ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    // Six, four and three steps cover every column layout.
+    for (const id of ['dress-winter', 'wash-hands', 'dress-rain']) {
+      const steps = sequenceOf(id).steps;
+      const board = await openSequence(page, [id]);
+      const feedback = board.locator('.feedback');
+      const inView = async () => {
+        for (const control of await board.locator('.slot, .movable:visible').all()) {
+          await expect(control).toBeInViewport({ ratio: 1 });
+        }
+        await expect(feedback).toBeInViewport({ ratio: 1 });
+        expect(
+          await board.locator('.stage').evaluate((el) => el.scrollHeight - el.clientHeight),
+        ).toBeLessThanOrEqual(1);
+        expect(
+          await board.locator('.stage').evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(1);
+      };
+      await inView();
+      expect(
+        await board.getByRole('button').evaluateAll((buttons) =>
+          buttons
+            .filter((button) => button.getClientRects().length)
+            .every((button) => {
+              const rect = button.getBoundingClientRect();
+              return rect.width >= 64 && rect.height >= 64;
+            }),
+        ),
+      ).toBe(true);
+      // A wrong place gives visible feedback inside the screen too.
+      await stepCard(board, id, 1).click();
+      await board.locator('.slot').first().click();
+      await expect(board.getByText('Спробуй ще раз', { exact: true })).toBeInViewport({ ratio: 1 });
+      await inView();
+      for (let i = 0; i < steps.length; i++) {
+        await stepCard(board, id, i).click();
+        await board.locator('.slot').nth(i).click();
+      }
+      await expect(doneText(board)).toBeInViewport({ ratio: 1 });
+      await expect(board.getByRole('button', { name: 'Ще раз' })).toBeInViewport({ ratio: 1 });
+      await inView();
+      await page.keyboard.press('Escape');
+    }
+  });
+}
+
+test('on a phone held sideways no place or card lies under the corner controls', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  // Six steps put the most cards, with the longest captions, in one row.
+  const id = 'dress-winter';
+  expect(sequenceOf(id).steps).toHaveLength(6);
+  const board = await openSequence(page, [id]);
+  const controls = await board.locator('.corner-controls').boundingBox();
+  expect(controls).not.toBeNull();
+  const clear = async () => {
+    for (const rect of await board
+      .locator('.slot, .movable:visible, h1, .feedback')
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()))) {
+      const apart =
+        rect.right <= controls!.x ||
+        rect.left >= controls!.x + controls!.width ||
+        rect.bottom <= controls!.y ||
+        rect.top >= controls!.y + controls!.height;
+      expect(apart).toBe(true);
+    }
+  };
+  await clear();
+  // The same once every place is filled, which puts a number and a caption on each card.
+  for (let i = 0; i < 6; i++) {
+    await stepCard(board, id, i).click();
+    await board.locator('.slot').nth(i).click();
+  }
+  await expect(doneText(board)).toBeVisible();
+  await clear();
+  // The numbers clear the captions: no badge covers the text of its own card.
+  const overlaps = await board.locator('.slot.filled').evaluateAll(
+    (slots) =>
+      slots.filter((slot) => {
+        const badge = slot.querySelector('.number')!.getBoundingClientRect();
+        const text = slot.querySelector('.caption')!.getBoundingClientRect();
+        return (
+          badge.bottom > text.top &&
+          badge.right > text.left &&
+          badge.top < text.bottom &&
+          badge.left < text.right
+        );
+      }).length,
+  );
+  expect(overlaps).toBe(0);
+});
+
+test('with reduced motion nothing wiggles or pops, and the retry is still visible', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const id = 'wash-hands';
+  const board = await openSequence(page, [id]);
+  await stepCard(board, id, 1).click();
+  await board.locator('.slot').first().click();
+  await expect(board.getByText('Спробуй ще раз', { exact: true })).toBeVisible();
+  await expect(board.locator('.slot').first()).toHaveCSS('animation-name', 'none');
+  await expect(board.locator('.movable.retry')).toHaveCSS('animation-name', 'none');
+  await expect(board.locator('.movable.retry')).toHaveCSS('border-top-style', 'dashed');
+  await expect(board.locator('.movable.retry')).not.toHaveCSS('box-shadow', 'none');
+  // The retry mark never replaces the focus ring of the card that has the keyboard focus.
+  await board.locator('.movable.retry').focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(board.locator('.movable.retry')).toBeFocused();
+  await expect(board.locator('.movable.retry')).not.toHaveCSS('outline-style', 'none');
+  for (let i = 0; i < 4; i++) {
+    await stepCard(board, id, i).click();
+    await board.locator('.slot').nth(i).click();
+  }
+  await expect(board.locator('.slot').first()).toHaveCSS('animation-name', 'none');
+  await expect(board.locator('.star')).toHaveCSS('animation-name', 'none');
 });

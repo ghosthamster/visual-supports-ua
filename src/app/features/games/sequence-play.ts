@@ -1,0 +1,327 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  untracked,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
+import { UkSpeechService } from '../../core/services/uk-speech.service';
+import { nextSequenceSeed } from '../activities/generator';
+import { ShowBoard } from '../boards/show-board/show-board';
+import { SymbolImage } from '../symbols/symbol-image';
+import type { GameConfig } from './game-config';
+import { sequenceRound, type SequenceSource, type SequenceStepCard } from './rounds';
+
+export const SEQUENCE_TITLE = 'Що спочатку?';
+const DRAG_THRESHOLD = 8;
+
+@Component({
+  selector: 'app-sequence-play',
+  imports: [ShowBoard, SymbolImage],
+  providers: [UkSpeechService],
+  templateUrl: './sequence-play.html',
+  styleUrl: './sequence-play.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SequencePlay {
+  readonly config = input.required<GameConfig>();
+  readonly sequences = input.required<SequenceSource[]>();
+  readonly exit = output<void>();
+  private readonly speech = inject(UkSpeechService);
+  protected readonly unavailable = this.speech.unavailable;
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly slotButtons = viewChildren<ElementRef<HTMLButtonElement>>('slotButton');
+  private readonly trayButtons = viewChildren<ElementRef<HTMLButtonElement>>('trayButton');
+  private readonly advanceButton = viewChild<ElementRef<HTMLButtonElement>>('advanceButton');
+  private readonly checkButton = viewChild<ElementRef<HTMLButtonElement>>('checkButton');
+  // The sequence is kept by id: the list may grow while pictures load, which would shift positions.
+  private readonly currentId = linkedSignal(() => untracked(this.sequences)[0]?.id);
+  private readonly seed = signal(Math.floor(Math.random() * 2 ** 32));
+  private drag?: { pointer: number; x: number; y: number; step: number };
+  /** The card whose click is expected to follow a drop; that one click is ignored. */
+  private suppressedStep: number | null = null;
+  private attempts = 0;
+
+  protected readonly title = SEQUENCE_TITLE;
+  protected readonly errorless = computed(() => this.config().sequence.errorless);
+  // New pictures can join the next deal without changing the cards mid-turn.
+  protected readonly round = computed(() => {
+    const list = untracked(this.sequences);
+    const id = this.currentId();
+    return sequenceRound(
+      list.find((source) => source.id === id) ?? list[0],
+      this.config().counts.sequence,
+      this.seed(),
+    );
+  });
+  protected readonly several = computed(() => this.sequences().length > 1);
+  protected readonly columns = computed(() => this.round().steps.length);
+  // Phones show three cards a row, or two when four steps would otherwise leave one alone.
+  protected readonly phoneColumns = computed(() =>
+    this.columns() === 4 ? 2 : Math.min(this.columns(), 3),
+  );
+
+  /** Slot `i` holds the index of the step that lies there, or null. */
+  protected readonly placed = linkedSignal<(number | null)[]>(() =>
+    Array<number | null>(this.round().steps.length).fill(null),
+  );
+  protected readonly selected = signal<number | null>(null);
+  protected readonly retry = signal<{ card: number; slot: number } | null>(null);
+  /** Slots that «Перевірити» found out of place; neutral, and cleared by the next move. */
+  protected readonly marked = signal<number[]>([]);
+  protected readonly finished = signal(false);
+  protected readonly feedback = signal<'retry' | 'success' | 'look' | null>(null);
+  protected readonly announcement = signal('');
+  protected readonly offset = signal('');
+  protected readonly dragging = signal<number | null>(null);
+  protected readonly full = computed(() => this.placed().every((step) => step !== null));
+  protected readonly hint = computed(() => {
+    if (this.selected() !== null) return 'Обери місце';
+    if (!this.errorless() && this.full()) return 'Натисни «Перевірити»';
+    return 'Що спочатку? Натисни картку, потім місце';
+  });
+
+  protected stepAt(slot: number): SequenceStepCard | undefined {
+    const step = this.placed()[slot];
+    return step === null ? undefined : this.round().steps[step];
+  }
+
+  // A filled place starts with its visible text, the number and the caption, as an accessible name should.
+  protected slotLabel(slot: number) {
+    const step = this.stepAt(slot);
+    const flag = this.marked().includes(slot) ? ', подивись ще раз' : '';
+    return step ? slot + 1 + ' ' + step.label + flag : 'Місце ' + (slot + 1) + ', порожнє';
+  }
+
+  protected isLocked(slot: number) {
+    return this.finished() || (this.errorless() && this.placed()[slot] !== null);
+  }
+
+  /** Same sequence, new order of cards. */
+  protected restart() {
+    this.reset(this.round().id, nextSequenceSeed(this.round().steps.length, this.seed()));
+  }
+
+  /** Moves past the sequence being played, wherever it now lies in the list. */
+  protected next() {
+    const list = untracked(this.sequences);
+    const at = list.findIndex((source) => source.id === this.round().id);
+    this.reset(list[(at + 1) % list.length].id, (this.seed() + 1) >>> 0);
+  }
+
+  private reset(id: string, seed: number) {
+    this.speech.stop();
+    this.currentId.set(id);
+    this.seed.set(seed);
+    this.selected.set(null);
+    this.retry.set(null);
+    this.marked.set([]);
+    this.finished.set(false);
+    this.feedback.set(null);
+    this.announcement.set('');
+    this.attempts = 0;
+    this.cancelDrag();
+    this.suppressedStep = null;
+    this.focusTray();
+  }
+
+  /** Taps and keyboard presses toggle the selection. */
+  protected pick(step: number, event?: MouseEvent) {
+    // Safari may dispatch a plain MouseEvent after pointerup and lostpointercapture.
+    // A new pointerdown starts a real tap. Keyboard clicks have detail zero.
+    if (event?.detail && this.suppressedStep === step) {
+      this.suppressedStep = null;
+      return;
+    }
+    if (this.selected() === step) {
+      this.selected.set(null);
+      this.announcement.set('Вибір скасовано');
+      return;
+    }
+    this.select(step);
+    // Keyboard users go on to the first empty place; the answer is not given away.
+    if (!event?.detail) this.focusSlot(this.placed().indexOf(null));
+  }
+
+  private select(step: number) {
+    if (this.finished() || this.placed().includes(step)) return;
+    this.selected.set(step);
+    this.retry.set(null);
+    this.feedback.set(null);
+    this.clearMarks();
+    this.say(this.round().steps[step]);
+    this.announcement.set(this.round().steps[step].label + '. Обери місце');
+  }
+
+  protected tapSlot(slot: number) {
+    if (this.finished()) return;
+    const card = this.selected();
+    if (card === null) {
+      const step = this.stepAt(slot);
+      if (!step) {
+        this.announcement.set('Спочатку обери картку');
+      } else if (!this.errorless()) {
+        // Without errorless help, a card can be taken back and moved.
+        this.placed.update((value) => value.map((item, i) => (i === slot ? null : item)));
+        this.clearMarks();
+        this.feedback.set(null);
+        this.announcement.set(step.label + ' повернено до карток');
+        this.focusTray();
+      }
+      return;
+    }
+    if (this.isLocked(slot)) return;
+    if (this.errorless()) this.placeCorrectly(card, slot);
+    else this.placeFreely(card, slot);
+  }
+
+  private placeCorrectly(card: number, slot: number) {
+    const step = this.round().steps[card];
+    if (card !== slot) {
+      // The card goes back to the tray with a neutral wiggle.
+      this.selected.set(null);
+      this.retry.set({ card, slot });
+      this.feedback.set('retry');
+      this.announcement.set(
+        'Спроба ' + ++this.attempts + '. ' + step.label + ': спробуй інше місце',
+      );
+      this.focusTray();
+      return;
+    }
+    this.put(card, slot);
+    this.say(step);
+    this.feedback.set('success');
+    this.attempts = 0;
+    if (this.full()) return this.complete(step.label);
+    this.announcement.set(step.label + ' — чудово!');
+    this.focusTray();
+  }
+
+  private placeFreely(card: number, slot: number) {
+    const step = this.round().steps[card];
+    this.put(card, slot);
+    this.clearMarks();
+    this.feedback.set(null);
+    this.say(step);
+    const place = step.label + ', місце ' + (slot + 1);
+    if (this.full()) {
+      this.announcement.set(place + '. Усі місця заповнені. Натисни «Перевірити»');
+      afterNextRender(() => this.checkButton()?.nativeElement.focus(), { injector: this.injector });
+    } else {
+      this.announcement.set(place);
+      this.focusTray();
+    }
+  }
+
+  /** Puts the card in the slot. A card already lying there goes back to the tray. */
+  private put(card: number, slot: number) {
+    this.placed.update((value) => value.map((item, i) => (i === slot ? card : item)));
+    this.selected.set(null);
+    this.retry.set(null);
+  }
+
+  protected check() {
+    if (this.finished() || !this.full()) return;
+    const wrong = this.placed().flatMap((step, slot) => (step === slot ? [] : [slot + 1]));
+    if (!wrong.length) return this.complete();
+    this.marked.set(wrong.map((slot) => slot - 1));
+    this.feedback.set('look');
+    this.announcement.set(
+      'Подивись ще раз: ' + (wrong.length > 1 ? 'місця ' : 'місце ') + wrong.join(', '),
+    );
+    this.focusSlot(wrong[0] - 1);
+  }
+
+  private complete(last?: string) {
+    this.finished.set(true);
+    this.feedback.set('success');
+    this.marked.set([]);
+    this.announcement.set((last ? last + ' — ' : '') + 'Готово!');
+    afterNextRender(() => this.advanceButton()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private clearMarks() {
+    if (this.marked().length) this.marked.set([]);
+    if (this.feedback() === 'look') this.feedback.set(null);
+  }
+
+  /** Every built-in caption has its own voice file, so the child hears exactly what the card says. */
+  private say({ label }: SequenceStepCard) {
+    if (!this.config().speech) return;
+    this.speech.speak(label);
+  }
+
+  private focusSlot(slot: number) {
+    afterNextRender(() => this.slotButtons()[slot]?.nativeElement.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  private focusTray() {
+    afterNextRender(
+      () => {
+        const placed = this.placed();
+        const position = this.round().deck.findIndex((step) => !placed.includes(step));
+        this.trayButtons()[position]?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected startDrag(event: PointerEvent, step: number) {
+    if (!event.isPrimary || event.button !== 0) return;
+    this.cancelDrag();
+    this.suppressedStep = null;
+    this.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, step };
+    try {
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    } catch {
+      // The pointer may already be gone; the drag then ends with its pointerup or pointercancel.
+    }
+  }
+
+  protected moveDrag(event: PointerEvent) {
+    if (this.drag?.pointer !== event.pointerId) return;
+    const x = event.clientX - this.drag.x;
+    const y = event.clientY - this.drag.y;
+    if (this.dragging() === null) {
+      if (Math.hypot(x, y) < DRAG_THRESHOLD) return;
+      this.select(this.drag.step);
+      this.dragging.set(this.drag.step);
+    }
+    this.offset.set('translate(' + x + 'px,' + y + 'px)');
+  }
+
+  protected endDrag(event: PointerEvent) {
+    if (this.drag?.pointer !== event.pointerId) return;
+    const dragged = this.dragging();
+    this.cancelDrag();
+    if (dragged === null) return;
+    this.suppressedStep = dragged;
+    const target = this.document
+      .elementsFromPoint(event.clientX, event.clientY)
+      .find((el) => el.hasAttribute('data-slot'));
+    if (target) this.tapSlot(Number(target.getAttribute('data-slot')));
+  }
+
+  protected cancelDrag() {
+    this.drag = undefined;
+    this.dragging.set(null);
+    this.offset.set('');
+  }
+
+  protected clearRetry() {
+    this.retry.set(null);
+  }
+}

@@ -1,5 +1,5 @@
 import type { SymbolRecord } from '../../core/models';
-import { shuffled } from '../activities/generator';
+import { shuffled, shuffleSequence } from '../activities/generator';
 
 export interface Pool {
   name: string;
@@ -90,4 +90,49 @@ export function receptiveRound(pool: Pool, count: number, seed: number): Round {
   const chosen = sample(distinctPools([pool])[0], count, seed);
   const cards = shuffled(chosen, seed + 1);
   return { cards, answer: cards.indexOf(chosen[0]) };
+}
+
+export const SEQUENCE_MIN_STEPS = 3;
+
+/** One step of a built-in sequence, with its picture already loaded. */
+export interface SequenceStepCard {
+  /** Dictionary word: it has a voice file even when the caption is a longer phrase. */
+  word: string;
+  /** Caption shown under the picture and read aloud. */
+  label: string;
+  symbol: SymbolRecord;
+}
+
+export interface SequenceSource {
+  id: string;
+  title: string;
+  steps: readonly SequenceStepCard[];
+}
+
+export interface SequenceRound {
+  id: string;
+  title: string;
+  /** The correct order. Slot `i` takes `steps[i]`. */
+  steps: SequenceStepCard[];
+  /** Indices into `steps` in the order the cards lie in the tray. Never the correct order. */
+  deck: number[];
+}
+
+/**
+ * `count` of 0 shows every step; otherwise the first `count` steps (3 for beginners).
+ * The tray order never equals the correct order, whatever the seed.
+ */
+export function sequenceRound(source: SequenceSource, count: number, seed: number): SequenceRound {
+  if (!Number.isInteger(count) || count < 0 || (count > 0 && count < SEQUENCE_MIN_STEPS)) {
+    throw new RangeError('Потрібно щонайменше ' + SEQUENCE_MIN_STEPS + ' кроки');
+  }
+  const steps = source.steps.slice(0, count || undefined);
+  if (steps.length < SEQUENCE_MIN_STEPS) {
+    throw new RangeError('У послідовності замало кроків');
+  }
+  const deck = shuffleSequence(
+    steps.map((_, index) => index),
+    seed,
+  );
+  return { id: source.id, title: source.title, steps, deck };
 }

@@ -12,6 +12,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import type { SymbolRecord } from '../../core/models';
+import { BUILTIN_SEQUENCES } from '../activities/sequences';
 import { KidSession } from '../kid-home/kid-session';
 import { SymbolImage } from '../symbols/symbol-image';
 import { SymbolPicker } from '../symbols/symbol-picker';
@@ -23,20 +24,24 @@ import {
   groupName,
   loadGames,
   normalizeSources,
+  playableSequences,
   poolKeys,
   requiredCounts,
   SETS,
+  type SequenceSettings,
+  sequenceKeys,
   STORAGE_KEY,
 } from './game-config';
 import { GamePictures } from './game-pictures';
 import { GamePlay } from './game-play';
 import { GAME_TOPICS } from './game-topics';
 import { distinctPools } from './rounds';
+import { SequencePlay } from './sequence-play';
 
 @Component({
   selector: 'app-games-page',
   providers: [GamePictures],
-  imports: [FormsModule, RouterLink, SymbolPicker, SymbolImage, GamePlay],
+  imports: [FormsModule, RouterLink, SymbolPicker, SymbolImage, GamePlay, SequencePlay],
   templateUrl: './games-page.html',
   styleUrl: './games-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,15 +59,20 @@ export class GamesPage {
   protected readonly topics = GAME_TOPICS;
   protected readonly sets = SETS;
   protected readonly categories = CATEGORIES;
+  protected readonly sequences = BUILTIN_SEQUENCES;
   protected readonly game = computed(() => GAMES.find((g) => g.id === this.config().game)!);
   protected readonly minimum = computed(() => requiredCounts(this.config()));
   protected readonly groups = computed(() => this.config().groups.slice(0, this.minimum().length));
   // Renaming a group, changing counts or toggling labels must not restart downloads.
-  private readonly keys = computed(() => this.groups().map(poolKeys), {
-    equal: (a, b) =>
-      a.length === b.length &&
-      a.every((row, i) => row.length === b[i].length && row.every((key, j) => key === b[i][j])),
-  });
+  private readonly keys = computed(
+    () =>
+      this.game().id === 'sequence' ? [sequenceKeys(this.config())] : this.groups().map(poolKeys),
+    {
+      equal: (a, b) =>
+        a.length === b.length &&
+        a.every((row, i) => row.length === b[i].length && row.every((key, j) => key === b[i][j])),
+    },
+  );
   protected readonly images = inject(GamePictures);
   protected readonly pools = computed(() => {
     const records = this.images.records();
@@ -85,7 +95,14 @@ export class GamesPage {
         .flat()
         .some((key) => this.images.records().get(key) === null),
   );
+  protected readonly playable = computed(() =>
+    playableSequences(this.config(), this.images.records()),
+  );
   private readonly groupError = computed(() => {
+    const { sequence } = this.config();
+    if (this.game().id === 'sequence') {
+      return !sequence.all && !sequence.ids.length ? 'Оберіть хоча б одну послідовність.' : '';
+    }
     const groups = this.groups();
     const topics = groups.filter((group) => group.source !== 'custom').map((group) => group.source);
     if (new Set(topics).size < topics.length) return 'Оберіть групи з різних тем.';
@@ -97,6 +114,13 @@ export class GamesPage {
   });
   protected readonly problem = computed(() => {
     if (this.groupError()) return this.groupError();
+    if (this.game().id === 'sequence') {
+      // Start as soon as one sequence is complete. Later ones join between rounds, never mid-turn.
+      if (this.playable().length) return '';
+      return this.loading()
+        ? 'Завантажую малюнки…'
+        : 'Немає послідовностей з усіма малюнками. Спробуйте ще раз.';
+    }
     const pools = this.pools();
     const index = pools.findIndex((pool, i) => pool.pictures.length < this.minimum()[i]);
     if (index < 0) return '';
@@ -146,6 +170,27 @@ export class GamesPage {
 
   protected count(value: number) {
     this.change({ counts: { ...this.config().counts, [this.game().id]: value } });
+  }
+
+  protected countLabel(count: number) {
+    return this.game().id === 'sequence' ? (count ? 'Перші ' + count : 'Усі кроки') : String(count);
+  }
+
+  protected sequenceSettings(changes: Partial<SequenceSettings>) {
+    this.change({ sequence: { ...this.config().sequence, ...changes } });
+  }
+
+  protected allSequences(all: boolean) {
+    // Switching to a list starts with everything ticked, so a teacher unticks what to leave out.
+    this.sequenceSettings({
+      all,
+      ids: all ? [] : BUILTIN_SEQUENCES.map(({ id }) => id),
+    });
+  }
+
+  protected toggleSequence(id: string, on: boolean) {
+    const ids = this.config().sequence.ids.filter((item) => item !== id);
+    this.sequenceSettings({ ids: on ? [...ids, id] : ids });
   }
 
   protected group(index: number, changes: Partial<Group>) {

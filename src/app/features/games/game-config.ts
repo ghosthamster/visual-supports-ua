@@ -1,19 +1,31 @@
+import type { SymbolRecord } from '../../core/models';
 import { CATEGORY_LABELS } from '../../data/category-labels';
 import { VOCABULARY_UK } from '../../data/vocabulary-uk';
 import { shuffled } from '../activities/generator';
+import { BUILTIN_SEQUENCES } from '../activities/sequences';
 import {
   CARD_SETS_PRESETS,
   getFitzgeraldSpec,
   resolveVocabularyEntry,
 } from '../card-sets/card-sets.data';
 import { GAME_TOPICS } from './game-topics';
-import { dealPairs, oddOneOut, type Pool, receptiveRound, sortRound } from './rounds';
+import {
+  dealPairs,
+  oddOneOut,
+  type Pool,
+  receptiveRound,
+  SEQUENCE_MIN_STEPS,
+  type SequenceSource,
+  sortRound,
+} from './rounds';
 
 export const GAMES = [
   { id: 'pairs', title: 'Знайди пару', quantity: 'Кількість пар', counts: [2, 3, 4, 5, 6, 7, 8] },
   { id: 'odd', title: 'Що зайве?', quantity: 'Кількість малюнків', counts: [3, 4] },
   { id: 'sort', title: 'Розклади по групах', quantity: 'Кількість груп', counts: [2, 3] },
   { id: 'show', title: 'Покажи…', quantity: 'Кількість малюнків', counts: [2, 3, 4, 5, 6] },
+  // 0 shows every step of a sequence; 3 is the gentle start.
+  { id: 'sequence', title: 'Що спочатку?', quantity: 'Кількість кроків', counts: [0, 3] },
 ] as const;
 export type Game = (typeof GAMES)[number]['id'];
 
@@ -66,18 +78,27 @@ export function groupName(group: Group, index: number) {
   return sources.get(group.source)?.name ?? (group.name.trim() || 'Група ' + (index + 1));
 }
 
+export interface SequenceSettings {
+  /** Play every built-in sequence in turn; otherwise only the ones in `ids`. */
+  all: boolean;
+  ids: string[];
+  /** A card dropped in the wrong place returns by itself. Otherwise «Перевірити» shows mistakes. */
+  errorless: boolean;
+}
+
 export interface GameConfig {
   game: Game;
   counts: Record<Game, number>;
   groups: Group[];
   labels: boolean;
   speech: boolean;
+  sequence: SequenceSettings;
 }
 
 export const STORAGE_KEY = 'vs.games.v1';
 export const DEFAULT_CONFIG: GameConfig = {
   game: 'pairs',
-  counts: { pairs: 4, odd: 3, sort: 2, show: 3 },
+  counts: { pairs: 4, odd: 3, sort: 2, show: 3, sequence: 0 },
   groups: ['topic:fruit', 'topic:transport', 'topic:mammals'].map((source, i) => ({
     source,
     name: 'Група ' + (i + 1),
@@ -85,6 +106,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   })),
   labels: true,
   speech: false,
+  sequence: { all: true, ids: [], errorless: true },
 };
 
 // Apply the same migration on restore and when switching from a single-pool game.
@@ -104,11 +126,31 @@ export function normalizeSources(config: GameConfig): GameConfig {
   return { ...config, groups };
 }
 
+function loadSequence(value: unknown): SequenceSettings | undefined {
+  // Settings saved before «Що спочатку?» existed have none: use the defaults.
+  if (value === undefined) return DEFAULT_CONFIG.sequence;
+  const { all, ids, errorless } = (value ?? {}) as Partial<SequenceSettings>;
+  if (typeof all !== 'boolean' || typeof errorless !== 'boolean' || !Array.isArray(ids)) return;
+  // Sequences can be retired later. Keep only the ones that still exist, in their own order.
+  return {
+    all,
+    errorless,
+    ids: BUILTIN_SEQUENCES.map(({ id }) => id).filter((id) => ids.includes(id)),
+  };
+}
+
 export function loadGames(storage: Storage | null): GameConfig {
   try {
-    const value: GameConfig = JSON.parse(storage?.getItem(STORAGE_KEY) ?? 'null');
+    const stored = JSON.parse(storage?.getItem(STORAGE_KEY) ?? 'null');
+    const sequence = loadSequence(stored?.sequence);
+    const value: GameConfig | null = stored && {
+      ...stored,
+      sequence,
+      counts: { ...DEFAULT_CONFIG.counts, ...stored.counts },
+    };
     if (
       value &&
+      sequence &&
       GAMES.some((g) => g.id === value.game) &&
       GAMES.every((g) => g.counts.some((n) => n === value.counts[g.id])) &&
       typeof value.labels === 'boolean' &&
@@ -133,6 +175,7 @@ export function loadGames(storage: Storage | null): GameConfig {
 }
 
 export function requiredCounts({ game, counts }: GameConfig): number[] {
+  if (game === 'sequence') return [];
   if (game === 'sort') return Array(counts.sort).fill(1);
   if (game === 'odd') return [counts.odd - 1, 1];
   return [counts[game]];
@@ -148,5 +191,44 @@ export function buildRound({ game, counts }: GameConfig, pools: Pool[], seed: nu
       return sortRound(pools, seed);
     case 'show':
       return receptiveRound(pools[0], counts.show, seed);
+    case 'sequence':
+      throw new RangeError('«Що спочатку?» має власний хід гри');
   }
+}
+
+/** Dictionary keys of the pictures one sequence needs. */
+export const sequenceKey = (word: string) => 'word:' + word;
+
+/** The sequences to play, in the order of the built-in list. */
+export function chosenSequences({ sequence }: GameConfig) {
+  return BUILTIN_SEQUENCES.filter(({ id }) => sequence.all || sequence.ids.includes(id));
+}
+
+export function sequenceKeys(config: GameConfig): string[] {
+  return [
+    ...new Set(
+      chosenSequences(config).flatMap(({ steps }) => steps.map(({ word }) => sequenceKey(word))),
+    ),
+  ];
+}
+
+/**
+ * Sequences whose pictures have all loaded. One that lacks a picture, or would have fewer than
+ * three steps, is left out rather than played with a gap.
+ */
+export function playableSequences(
+  config: GameConfig,
+  records: ReadonlyMap<string, SymbolRecord | null>,
+): SequenceSource[] {
+  return chosenSequences(config).flatMap(({ id, title, steps }) => {
+    const cards = steps.flatMap(({ word, label }) => {
+      const symbol = records.get(sequenceKey(word));
+      return symbol ? [{ word, label: label || symbol.labelUk, symbol }] : [];
+    });
+    const shown = Math.min(config.counts.sequence || steps.length, steps.length);
+    // A hole among the shown steps would shift the order; one beyond them is never dealt.
+    const complete =
+      cards.length >= shown && cards.slice(0, shown).every(({ word }, i) => word === steps[i].word);
+    return complete && shown >= SEQUENCE_MIN_STEPS ? [{ id, title, steps: cards }] : [];
+  });
 }

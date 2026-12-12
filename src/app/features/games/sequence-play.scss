@@ -1,0 +1,286 @@
+:host {
+  --show-control-size: 4rem;
+  --touch-target-min: 4rem;
+}
+.stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  width: min(100%, 72rem);
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  padding: var(--space-2);
+  font-family: var(--font-board);
+  text-align: center;
+}
+header,
+.feedback {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-height: var(--touch-target-min);
+}
+header {
+  margin-inline: min(15rem, 30%);
+}
+h1 {
+  margin: 0;
+  font-size: var(--text-board-heading);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.feedback {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+button {
+  min-width: 4rem;
+  min-height: 4rem;
+}
+.play {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  min-height: 0;
+  width: 100%;
+  margin-inline: auto;
+}
+.slots,
+.tray {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(var(--space-2), 1.5vmin, var(--space-5));
+  min-height: 0;
+  max-height: 20rem;
+  align-self: center;
+  height: 100%;
+}
+.card {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--color-card-bg);
+  border: var(--border-width-card) solid var(--color-card-border);
+  box-shadow: var(--shadow-card);
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--text-board-label);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-tight);
+  overflow-wrap: break-word;
+  user-select: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  .caption {
+    max-width: 100%;
+  }
+  app-symbol-image {
+    flex: 1 1 0;
+    min-height: 2rem;
+    max-height: 14rem;
+    border-radius: var(--radius-md);
+    background: var(--color-pictogram-bg);
+    pointer-events: none;
+  }
+}
+.slot {
+  border-style: dashed;
+  background: var(--color-surface-raised);
+  &.filled {
+    border-style: solid;
+    background: var(--color-step-2-bg);
+    color: var(--color-step-2-text);
+    border-color: var(--color-step-2-border);
+  }
+  &.look {
+    background: var(--color-step-3-bg);
+    color: var(--color-step-3-text);
+    border-color: var(--color-step-3-border);
+    box-shadow: inset 0 0 0 3px var(--color-step-3-border);
+  }
+  &[aria-disabled='true'] {
+    cursor: default;
+  }
+}
+.number {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  z-index: 1;
+  min-width: 1.6em;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--text-base);
+  line-height: 1.6;
+}
+.slot:not(.filled) .number {
+  position: static;
+  min-width: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-board-heading);
+  line-height: 1;
+}
+.look::after {
+  // A plain shape: a glyph here would count as visible text that the accessible name lacks.
+  content: '';
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-step-3-text);
+}
+.movable {
+  touch-action: none;
+  cursor: grab;
+  &[aria-pressed='true'] {
+    background: var(--color-step-3-bg);
+    border-color: var(--color-step-3-border);
+    color: var(--color-step-3-text);
+    box-shadow: inset 0 0 0 3px var(--color-step-3-border);
+  }
+  &.dragging {
+    z-index: 2;
+    cursor: grabbing;
+  }
+  // The place stays, so the other cards do not jump about.
+  &.gone {
+    visibility: hidden;
+  }
+}
+.star {
+  display: inline-block;
+  font-size: var(--text-2xl);
+  color: var(--color-primary);
+}
+// Done: the cards are all in their places, so the places can take the room.
+.finished {
+  grid-template-rows: minmax(0, 1fr);
+  .tray {
+    display: none;
+  }
+}
+// Narrow screens, and tablets held upright, show fewer cards in a row.
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+  .slots,
+  .tray {
+    grid-template-columns: repeat(var(--phone-columns), minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  header {
+    margin-inline: 0;
+    min-height: 3rem;
+  }
+}
+@media (min-width: 641px) and (max-width: 820px) {
+  header {
+    margin: 0 14rem 0 0;
+  }
+}
+@media (max-width: 640px), (max-height: 500px) {
+  .stage,
+  .card {
+    padding: var(--space-1);
+  }
+  .stage,
+  header,
+  .play {
+    gap: var(--space-1);
+  }
+  h1 {
+    font-size: var(--text-xl);
+  }
+  .feedback {
+    font-size: var(--text-base);
+    gap: var(--space-2);
+  }
+  .card {
+    font-size: min(var(--text-sm), 3.6vw);
+    hyphens: auto;
+    gap: 0;
+  }
+  .number {
+    font-size: var(--text-sm);
+  }
+  .card {
+    border-radius: var(--radius-md);
+  }
+  .slots,
+  .tray {
+    gap: var(--space-1);
+  }
+}
+@media (max-height: 500px) {
+  .card {
+    app-symbol-image {
+      min-height: 1.5rem;
+    }
+  }
+  .slot:not(.filled) .number {
+    font-size: var(--text-xl);
+  }
+  // A small badge in the corner, so it stays off a caption of three lines.
+  .slot.filled .number {
+    top: 2px;
+    left: 2px;
+    min-width: 1.25em;
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .retry {
+    animation: wiggle var(--duration-slow) var(--ease-standard);
+  }
+  .movable:not(.dragging) {
+    transition: transform var(--duration-normal) var(--ease-out);
+  }
+  .star {
+    animation: appear var(--duration-normal) var(--ease-out);
+  }
+  .celebrate {
+    animation: pop var(--duration-slow) var(--ease-out) backwards;
+    animation-delay: calc(var(--i) * 90ms);
+  }
+}
+// Without the wiggle, the retry shows as a ring made of box-shadow; the focus ring stays an outline.
+@media (prefers-reduced-motion: reduce) {
+  .retry {
+    border-style: dashed;
+    box-shadow: 0 0 0 3px var(--color-step-3-border);
+  }
+}
+@keyframes wiggle {
+  25% {
+    translate: -4px;
+  }
+  75% {
+    translate: 4px;
+  }
+}
+@keyframes appear {
+  from {
+    scale: 0.8;
+    opacity: 0.5;
+  }
+}
+@keyframes pop {
+  50% {
+    scale: 1.06;
+  }
+}
