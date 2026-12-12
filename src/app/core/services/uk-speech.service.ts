@@ -1,4 +1,6 @@
 import { DOCUMENT, inject, Injectable, type OnDestroy, signal } from '@angular/core';
+import { pickVoice, rankUkrainianVoices } from '../uk-voice';
+import { VoiceSettingsService } from './voice-settings.service';
 
 /**
  * Ukrainian Web Speech synthesis helper for child-facing show modes (talk boards, scales).
@@ -8,6 +10,7 @@ import { DOCUMENT, inject, Injectable, type OnDestroy, signal } from '@angular/c
 export class UkSpeechService implements OnDestroy {
   private readonly win = inject(DOCUMENT).defaultView;
   private readonly synth = this.win?.speechSynthesis;
+  private readonly settings = inject(VoiceSettingsService);
   private voices: SpeechSynthesisVoice[] = [];
   private pending?: string;
   private timeout?: ReturnType<typeof setTimeout>;
@@ -17,12 +20,16 @@ export class UkSpeechService implements OnDestroy {
   /** True when the browser has no Ukrainian voice or no Web Speech synthesis support. */
   readonly unavailable = signal(false);
 
+  /** Available Ukrainian voices, best first. */
+  readonly ukVoices = signal<SpeechSynthesisVoice[]>([]);
+
   private readonly refreshVoices = () => {
     try {
       this.voices = this.synth?.getVoices() ?? [];
     } catch {
       this.voices = [];
     }
+    this.ukVoices.set(rankUkrainianVoices(this.voices));
     this.unavailable.set(!this.voice || !this.win?.SpeechSynthesisUtterance);
     if (this.voices.length && this.pending) this.playPending();
   };
@@ -33,7 +40,7 @@ export class UkSpeechService implements OnDestroy {
   }
 
   private get voice(): SpeechSynthesisVoice | undefined {
-    return this.voices.find((v) => /^uk([-_]|$)/i.test(v.lang));
+    return pickVoice(this.voices, this.settings.voiceURI());
   }
 
   setEnabled(enabled: boolean): void {
@@ -77,6 +84,7 @@ export class UkSpeechService implements OnDestroy {
       const message = new this.win.SpeechSynthesisUtterance(text);
       message.lang = 'uk-UA';
       message.voice = voice;
+      message.rate = this.settings.rate();
       // Keep a strong reference until the engine finishes or we cancel it.
       this.utterance = message;
       message.onend = () => {

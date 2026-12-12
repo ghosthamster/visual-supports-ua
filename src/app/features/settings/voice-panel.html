@@ -1,0 +1,71 @@
+<section aria-labelledby="voice">
+  <h2 id="voice" tabindex="-1">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9v6h4l5 4V5L8 9H4Zm13 .5a4 4 0 0 1 0 5M19.5 7a7.5 7.5 0 0 1 0 10" />
+    </svg>
+    Голос для читання вголос
+  </h2>
+  <p>
+    Цей голос читає картки у режимах «Показати дитині» та «Шкали». Налаштування діє лише на цьому
+    пристрої.
+  </p>
+  <div class="fields">
+    <label
+      >Голос
+      <select
+        name="voice"
+        [disabled]="none()"
+        [value]="selected()"
+        (change)="chooseVoice($any($event.target).value)"
+      >
+        <option value="" [selected]="selected() === ''">Автоматично (найкращий)</option>
+        @for (voice of voices(); track voiceId(voice)) {
+          <option [value]="voiceId(voice)" [selected]="selected() === voiceId(voice)">
+            {{ voice.name }}
+          </option>
+        }
+      </select>
+    </label>
+    <label
+      >Швидкість: {{ rate() }}
+      <input
+        type="range"
+        name="rate"
+        [min]="minRate"
+        [max]="maxRate"
+        step="0.05"
+        [value]="rate()"
+        (input)="chooseRate($any($event.target).value)"
+      />
+    </label>
+  </div>
+  <div class="row">
+    <button class="primary" [disabled]="none()" (click)="preview()">Прослухати</button>
+  </div>
+  @if (none()) {
+    <p role="status">
+      Українського голосу на цьому пристрої не знайдено, тож картки не озвучуватимуться, поки його
+      не буде встановлено.
+    </p>
+  }
+  @if (needsBetter()) {
+    <details class="help">
+      <summary>Як отримати кращий український голос</summary>
+      <ul>
+        <li>
+          <strong>Microsoft Edge</strong> (комп’ютер): має природні українські голоси — Polina і
+          Ostap. Просто відкрийте цей застосунок в Edge.
+        </li>
+        <li>
+          <strong>iPhone, iPad, Mac:</strong> Налаштування → Доступність → Озвучений вміст → Голоси
+          → Українська → завантажте Lesya (покращений).
+        </li>
+        <li>
+          <strong>Android:</strong> встановіть «Синтез мовлення Google» (Google Speech Services) і
+          завантажте українські голосові дані.
+        </li>
+      </ul>
+      <p>Після встановлення оновіть сторінку — новий голос з’явиться у списку.</p>
+    </details>
+  }
+</section>
