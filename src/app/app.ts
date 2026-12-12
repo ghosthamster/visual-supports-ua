@@ -28,7 +28,8 @@ export type NavIcon =
   | 'symbols'
   | 'timer'
   | 'themes'
-  | 'settings';
+  | 'settings'
+  | 'about';
 
 export interface NavItem {
   readonly path: string;
@@ -52,6 +53,7 @@ export const MORE_NAV_ITEMS: readonly NavItem[] = [
   { path: '/timer', label: 'Таймер', icon: 'timer' },
   { path: '/themes', label: 'Теми', icon: 'themes' },
   { path: '/settings', label: 'Налаштування', icon: 'settings' },
+  { path: '/about', label: 'Про проєкт', icon: 'about' },
 ];
 
 function urlMatchesPrefix(url: string, prefix: string): boolean {

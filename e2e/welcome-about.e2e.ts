@@ -61,29 +61,147 @@ test.describe('first-visit welcome and /about', () => {
     await expect(page.locator('main')).toContainText('На початковий екран');
     await expect(page.locator('main')).toContainText('Фактичний розмір / 100%');
     await expect(page.locator('main')).toContainText('Зворотний зв’язок: незабаром');
+    await expect(page.locator('main')).toContainText('Застосунок нічого не надсилає автоматично');
+    await expect(page.locator('main')).not.toContainText('ніколи не залишають пристрій');
   });
 
-  test('footer is hidden in print, running timer, and board show mode', async ({ page }) => {
-    await page.goto('/about');
+  test('footer navigation from a long page scrolls to the top at 390×800', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/');
+    await expect(page.locator('app-welcome-hero')).toBeVisible();
+
+    const footerLink = page.locator('footer.app-footer').getByRole('link', { name: 'Про проєкт' });
+    await footerLink.scrollIntoViewIfNeeded();
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    expect(scrollBefore).toBeGreaterThan(200);
+
+    await footerLink.click();
+    await page.waitForURL('**/about');
+    const heading = page.getByRole('heading', { level: 1, name: 'Про проєкт' });
+    await expect(heading).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(heading).toBeInViewport();
+  });
+
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 320, height: 640 },
+  ] as const) {
+    for (const source of [
+      { label: 'welcome hero', url: '/', linkName: 'Резервна копія' },
+      { label: 'about page', url: '/about', linkName: 'Налаштування → Резервна копія' },
+    ] as const) {
+      test(`backup link from ${source.label} lands below sticky header and focuses #backup at ${viewport.width}×${viewport.height}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(source.url);
+        const link = page.getByRole('link', { name: source.linkName });
+        await link.scrollIntoViewIfNeeded();
+        await link.click();
+
+        await page.waitForURL('**/settings#backup');
+        // Wait for the async settings form above #backup to render.
+        await expect(page.locator('app-settings form [name="font"]')).toBeVisible();
+
+        const backupHeading = page.locator('#backup');
+        await expect(backupHeading).toBeVisible();
+        await expect(backupHeading).toBeFocused();
+        await expect(backupHeading).toBeInViewport();
+
+        const headerBox = await page.locator('header.app-header').boundingBox();
+        const navBox = await page
+          .getByRole('navigation', { name: 'Основна навігація' })
+          .boundingBox();
+        const headingBox = await backupHeading.boundingBox();
+        expect(headerBox).not.toBeNull();
+        expect(navBox).not.toBeNull();
+        expect(headingBox).not.toBeNull();
+        expect(headingBox!.y).toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height - 1);
+        expect(headingBox!.y + headingBox!.height).toBeLessThanOrEqual(navBox!.y + 1);
+      });
+    }
+  }
+
+  test('welcome hero and footer are hidden in print media', async ({ page }) => {
+    await page.goto('/');
+    const hero = page.locator('app-welcome-hero');
     const footer = page.locator('footer.app-footer');
+    await expect(hero).toBeVisible();
     await expect(footer).toBeVisible();
 
     await page.emulateMedia({ media: 'print' });
+    await expect(hero).toBeHidden();
     await expect(footer).toBeHidden();
-    await page.emulateMedia({ media: 'screen' });
-    await expect(footer).toBeVisible();
 
+    await page.emulateMedia({ media: 'screen' });
+    await expect(hero).toBeVisible();
+    await expect(footer).toBeVisible();
+  });
+
+  test('footer is hidden in print-preview pages, running timer, and show mode, keeping phone clearance', async ({
+    page,
+  }) => {
+    const footer = page.locator('footer.app-footer');
+
+    // Activities print preview page hides footer and preserves phone bottom-bar clearance.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/activities');
+    await expect(page.getByRole('heading', { level: 1, name: 'Завдання' })).toBeVisible();
+    await expect(footer).toBeHidden();
+    const navBox = await page.getByRole('navigation', { name: 'Основна навігація' }).boundingBox();
+    const mainPaddingBottom = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.querySelector('.app-main')!).paddingBottom),
+    );
+    expect(navBox).not.toBeNull();
+    expect(mainPaddingBottom).toBeGreaterThanOrEqual(navBox!.height);
+
+    // Card-set detail (print) page hides footer too, while index shows it.
+    await page.goto('/sets');
+    await expect(footer).toBeVisible();
+    await page.goto('/sets/requests');
+    await expect(page.getByRole('heading', { level: 1, name: 'Прохання' })).toBeVisible();
+    await expect(footer).toBeHidden();
+
+    // Talk print preview hides footer (editor shows it).
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/talk');
+    await page.getByRole('button', { name: 'Урок' }).click();
+    await expect(page.getByLabel('Назва дошки')).toBeVisible();
+    await expect(footer).toBeVisible();
+    await page.getByRole('button', { name: 'Друк на A4' }).click();
+    await expect(page.locator('app-talk-print.preview')).toBeVisible();
+    await expect(footer).toBeHidden();
+
+    // Story print page hides footer.
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    await page.getByRole('link', { name: 'Друк' }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/print$/);
+    await expect(page.locator('app-story-print-page')).toBeVisible();
+    await expect(footer).toBeHidden();
+
+    // Running visual timer hides footer.
     await page.goto('/timer');
     await expect(footer).toBeVisible();
     await page.getByRole('button', { name: 'Запустити таймер' }).click();
     await expect(page.getByRole('dialog', { name: /Таймер/ })).toBeVisible();
     await expect(footer).toBeHidden();
 
+    // Board print preview and show mode hide footer.
     await page.goto('/');
     await page.getByRole('button', { name: /Спочатку → Потім/ }).click();
     await page.waitForURL(/\/board\/[^/]+\/edit$/);
     await expect(page.getByText('✓ Збережено')).toBeVisible();
-    await page.goto(new URL(page.url()).pathname.replace('/edit', '/show'));
+    const editPath = new URL(page.url()).pathname;
+
+    await page.goto(editPath.replace('/edit', '/print'));
+    await expect(page.locator('app-board-print-page')).toBeVisible();
+    await expect(footer).toBeHidden();
+
+    await page.goto(editPath.replace('/edit', '/show'));
     await expect(page.locator('app-show-board dialog')).toBeVisible();
     await expect(footer).toBeHidden();
   });

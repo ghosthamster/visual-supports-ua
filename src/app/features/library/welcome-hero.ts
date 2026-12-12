@@ -9,6 +9,9 @@ import { templates } from './templates';
   templateUrl: './welcome-hero.html',
   styleUrl: './welcome-hero.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    class: 'no-print',
+  },
 })
 export class WelcomeHero {
   protected readonly items = templates;

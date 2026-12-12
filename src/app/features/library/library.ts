@@ -21,11 +21,7 @@ import { BOARD_TEMPLATES, BOARD_TYPE_BADGE, pinnedId, type BoardTemplate } from 
 import { templates } from './templates';
 import { TemplateIllustration } from './template-illustration';
 import { WelcomeHero } from './welcome-hero';
-import {
-  isWelcomeDismissed,
-  persistWelcomeDismissed,
-  shouldShowWelcome,
-} from './welcome-state';
+import { shouldShowWelcome, WelcomeState } from './welcome-state';
 
 @Component({
   selector: 'app-library',
@@ -47,6 +43,7 @@ export class Library {
   private readonly templateService = inject(BoardTemplateService);
   private readonly arasaac = inject(ArasaacClient);
   private readonly share = inject(BoardShareService);
+  private readonly welcomeState = inject(WelcomeState);
   protected readonly templates = templates;
   protected readonly readyTemplates = BOARD_TEMPLATES.map((template) => ({
     template,
@@ -56,7 +53,7 @@ export class Library {
     ),
   }));
   protected readonly loadFailed = signal(false);
-  protected readonly welcomeDismissed = signal(isWelcomeDismissed());
+  protected readonly welcomeDismissed = signal(this.welcomeState.isDismissed());
   protected readonly boards = toSignal<Board[]>(
     from(this.repo.boards).pipe(
       catchError(() => {
@@ -66,8 +63,8 @@ export class Library {
       }),
     ),
   );
-  protected readonly showWelcome = computed(() =>
-    shouldShowWelcome(this.boards(), this.welcomeDismissed()),
+  protected readonly showWelcome = computed(
+    () => !this.loadFailed() && shouldShowWelcome(this.boards(), this.welcomeDismissed()),
   );
   protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
     inject(ChildProfileRepository).profiles,
@@ -107,7 +104,7 @@ export class Library {
 
   protected dismissWelcome(): void {
     this.welcomeDismissed.set(true);
-    persistWelcomeDismissed();
+    this.welcomeState.dismiss();
   }
 
   protected scrollToSection(sectionId: 'create' | 'ready'): void {

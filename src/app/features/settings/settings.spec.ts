@@ -1,5 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { ARASAAC_ATTRIBUTION, type AppSettings } from '../../core/models';
 import { BackupService } from '../../core/services/backup.service';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
@@ -211,5 +212,54 @@ describe('Settings', () => {
     expect(backup.clearAll).toHaveBeenCalledOnce();
     expect(settings.load).toHaveBeenCalledTimes(2);
     expect(dialog()).toBeNull();
+  });
+
+  it('scrolls to and focuses the #backup heading only after the async settings form renders', async () => {
+    let resolveLoad!: (value: AppSettings) => void;
+    const deferred = new Promise<AppSettings>((resolve) => {
+      resolveLoad = resolve;
+    });
+    const fragment$ = new BehaviorSubject<string | null>('backup');
+    const scrollIntoView = vi.fn();
+
+    TestBed.resetTestingModule();
+    settings.load.mockReturnValueOnce(deferred);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ActivatedRoute, useValue: { fragment: fragment$.asObservable() } },
+        { provide: SettingsService, useValue: settings },
+        { provide: ChildProfileRepository, useValue: profiles },
+        { provide: BackupService, useValue: backup },
+      ],
+    });
+
+    const anchorFixture = TestBed.createComponent(Settings);
+    const el = anchorFixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    try {
+      anchorFixture.detectChanges();
+      const heading = el.querySelector<HTMLHeadingElement>('#backup')!;
+      expect(heading).not.toBeNull();
+      expect(heading.getAttribute('tabindex')).toBe('-1');
+      heading.scrollIntoView = scrollIntoView;
+
+      // Before settings.load() resolves, the form is not rendered yet so we wait.
+      await Promise.resolve();
+      anchorFixture.detectChanges();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(document.activeElement).not.toBe(heading);
+
+      // Once settings.load() resolves and the form renders, scroll and focus the target heading.
+      resolveLoad({ ...defaults });
+      await deferred;
+      await anchorFixture.whenStable();
+
+      expect(el.querySelector('form')).not.toBeNull();
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+      expect(document.activeElement).toBe(heading);
+    } finally {
+      anchorFixture.destroy();
+      el.remove();
+    }
   });
 });

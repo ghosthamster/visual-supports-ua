@@ -173,7 +173,7 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
 
   const popover = page.locator('#more-nav-popover');
   await expect(popover).toBeVisible();
-  for (const label of ['Набори', 'Символи', 'Таймер', 'Теми', 'Налаштування']) {
+  for (const label of ['Набори', 'Символи', 'Таймер', 'Теми', 'Налаштування', 'Про проєкт']) {
     await expect(popover.getByRole('link', { name: label })).toBeVisible();
   }
 

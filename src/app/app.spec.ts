@@ -43,7 +43,9 @@ describe('App', () => {
       'Таймер',
       'Теми',
       'Налаштування',
+      'Про проєкт',
     ]);
+    expect(el.querySelector('#more-nav-popover a[href="/about"] svg')).not.toBeNull();
     expect(el.querySelector<HTMLAnchorElement>('#theme-popover a.theme-showcase-link')).not.toBeNull();
 
     // Single 56px theme trigger button; no separate day/night quick toggle or segmented bar
@@ -77,10 +79,10 @@ describe('App', () => {
     expect(document.activeElement).toBe(links[1]);
 
     popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    expect(document.activeElement).toBe(links[4]);
+    expect(document.activeElement).toBe(links[5]);
 
     popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    expect(document.activeElement).toBe(links[3]);
+    expect(document.activeElement).toBe(links[4]);
 
     popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     expect(document.activeElement).toBe(links[0]);
@@ -131,6 +133,13 @@ describe('App', () => {
     await router.navigateByUrl('/vocabulary');
     await fixture.whenStable();
     expect(trigger.classList.contains('active')).toBe(true);
+
+    // «Про проєкт» (/about) also marks «Більше» and its menu link active.
+    await router.navigateByUrl('/about');
+    await fixture.whenStable();
+    expect(trigger.classList.contains('active')).toBe(true);
+    const aboutLink = popover.querySelector<HTMLAnchorElement>('a[href="/about"]');
+    expect(aboutLink?.getAttribute('aria-current')).toBe('page');
 
     // Returning to a primary route clears active state on «Більше».
     await router.navigateByUrl('/stories');

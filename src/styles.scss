@@ -107,9 +107,29 @@ a {
   color: var(--color-text);
 }
 
-/* Hide the app footer during full-screen board show mode and the running visual timer. */
-app-root:has(app-board-show-page, app-show-board, app-timer-run) .app-footer {
-  display: none;
+/* Hide the app footer in full-screen modes and print-preview pages, keeping phone bottom-bar clearance. */
+app-root:has(
+    app-board-show-page,
+    app-show-board,
+    app-timer-run,
+    app-board-print-page,
+    app-board-print-pages,
+    app-story-print-page,
+    app-talk-print.preview,
+    app-card-set-detail,
+    app-activities-page
+  ) {
+  .app-footer {
+    display: none;
+  }
+
+  @media screen and (max-width: 639.98px) {
+    .app-main {
+      padding-bottom: calc(
+        var(--touch-target-min) + var(--space-8) + env(safe-area-inset-bottom, 0px)
+      );
+    }
+  }
 }
 
 @media print {

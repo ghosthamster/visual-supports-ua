@@ -130,8 +130,7 @@
       Не вдалося відкрити збережені дошки. Можливо, браузер блокує сховище (приватний режим) або на
       пристрої закінчилося місце.
     </p>
-  }
-  @if (visible(); as list) {
+  } @else if (visible(); as list) {
     @if (list.length) {
       <div class="cards">
         @for (board of list; track board.id) {

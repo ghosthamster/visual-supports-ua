@@ -1,14 +1,11 @@
+import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  isWelcomeDismissed,
-  persistWelcomeDismissed,
-  shouldShowWelcome,
-  WELCOME_DISMISSED_KEY,
-} from './welcome-state';
+import { shouldShowWelcome, WELCOME_DISMISSED_KEY, WelcomeState } from './welcome-state';
 
 describe('welcome-state', () => {
   beforeEach(() => {
     localStorage.clear();
+    TestBed.configureTestingModule({});
   });
 
   it('shows the welcome only when boards are loaded, empty, and not dismissed', () => {
@@ -20,13 +17,14 @@ describe('welcome-state', () => {
   });
 
   it('persists dismissal in localStorage', () => {
-    expect(isWelcomeDismissed()).toBe(false);
-    persistWelcomeDismissed();
+    const state = TestBed.inject(WelcomeState);
+    expect(state.isDismissed()).toBe(false);
+    state.dismiss();
     expect(localStorage.getItem(WELCOME_DISMISSED_KEY)).toBe('1');
-    expect(isWelcomeDismissed()).toBe(true);
+    expect(state.isDismissed()).toBe(true);
   });
 
-  it('handles unavailable or throwing storage without crashing', () => {
+  it('keeps dismissal in root-scoped memory for the session when storage throws', () => {
     const broken = {
       getItem: () => {
         throw new Error('blocked');
@@ -35,7 +33,25 @@ describe('welcome-state', () => {
         throw new Error('blocked');
       },
     };
-    expect(isWelcomeDismissed(broken)).toBe(false);
-    expect(() => persistWelcomeDismissed(broken)).not.toThrow();
+    const state = TestBed.inject(WelcomeState);
+    expect(state.isDismissed(broken)).toBe(false);
+    expect(() => state.dismiss(broken)).not.toThrow();
+    expect(state.isDismissed(broken)).toBe(true);
+
+    // Same root-scoped singleton preserves dismissal across views in this session.
+    expect(TestBed.inject(WelcomeState).isDismissed(broken)).toBe(true);
+  });
+
+  it('keeps dismissal in memory when only setItem throws (e.g. quota exceeded)', () => {
+    const readOnly = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    };
+    const state = TestBed.inject(WelcomeState);
+    expect(state.isDismissed(readOnly)).toBe(false);
+    state.dismiss(readOnly);
+    expect(state.isDismissed(readOnly)).toBe(true);
   });
 });
