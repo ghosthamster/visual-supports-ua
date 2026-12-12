@@ -2333,6 +2333,20 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   // Ukrainian food and drink
   {
+    uk: 'сирники',
+    aliases: ['сирник', 'сирників', 'деруни', 'дерун', 'дерунів'],
+    en: ['fritters'],
+    arasaacId: 39813,
+    category: 'food',
+  },
+  {
+    uk: 'паска',
+    aliases: ['паски', 'великодня паска'],
+    en: ['panettone', 'easter bread'],
+    arasaacId: 37213,
+    category: 'food',
+  },
+  {
     uk: 'вареники',
     aliases: ['вареник', 'вареників', 'вареники з картоплею', 'вареники з сиром', 'пельмені'],
     en: ['ravioli', 'dumplings'],
@@ -3305,6 +3319,13 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'school',
   },
   // School subjects and classroom objects
+  {
+    uk: 'інформатика',
+    aliases: ['інформатики', 'урок інформатики'],
+    en: ['computer', 'computer science'],
+    arasaacId: 2487,
+    category: 'school',
+  },
   {
     uk: 'українська мова',
     aliases: ['рідна мова', 'урок української', 'мова'],
@@ -4460,6 +4481,13 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   // More colours, shapes and numbers 0-10
   {
+    uk: 'блакитний',
+    aliases: ['блакитна', 'блакитне', 'блакитні', 'світло-синій'],
+    en: ['blue', 'light blue'],
+    arasaacId: 3355,
+    category: 'school',
+  },
+  {
     uk: 'золотий',
     aliases: ['золота', 'золоте', 'золотистий'],
     en: ['gold'],
@@ -4954,6 +4982,13 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   // Sensory needs, comfort and play
   {
+    uk: 'фітбол',
+    aliases: ['фітбола', 'гімнастичний м’яч', "гімнастичний м'яч"],
+    en: ['therapeutic ball', 'exercise ball'],
+    arasaacId: 22194,
+    category: 'play',
+  },
+  {
     uk: 'подушка',
     aliases: ['подушечка', "м'яка подушка", 'м’яка подушка'],
     en: ['pillow'],
@@ -5279,6 +5314,13 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   // Holidays and celebrations
   {
+    uk: 'колядка',
+    aliases: ['колядки', 'колядувати', 'різдвяна пісня'],
+    en: ['carol', 'christmas carol'],
+    arasaacId: 2778,
+    category: 'routine',
+  },
+  {
     uk: 'новорічна ніч',
     aliases: ['новорічне свято', 'з новим роком'],
     en: ["new year's eve", 'new year'],
@@ -5377,6 +5419,20 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'routine',
   },
   // Polite words and social phrases
+  {
+    uk: 'будь здоровий',
+    aliases: ['будь здорова', 'будьте здорові'],
+    en: ['sneeze', 'bless you'],
+    arasaacId: 16703,
+    category: 'requests',
+  },
+  {
+    uk: 'я готовий',
+    aliases: ['я готова', 'готовий', 'готова'],
+    en: ['I am ready'],
+    arasaacId: 32820,
+    category: 'requests',
+  },
   {
     uk: 'доброго ранку',
     aliases: ['добрий ранок'],
