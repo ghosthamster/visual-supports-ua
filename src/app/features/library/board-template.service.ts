@@ -7,7 +7,7 @@ import {
 } from '../../core/models';
 import { APP_DB } from '../../core/services/app-db';
 import { ArasaacClient } from '../../core/services/arasaac-client';
-import { BoardRepository } from '../../core/services/board-repository';
+import { BoardRepository, resizeTokens } from '../../core/services/board-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { pictogramId, SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
@@ -45,9 +45,10 @@ export class BoardTemplateService {
           break;
         case 'token':
           next.reward = { ...board.reward!, ...filled(template.reward!) };
-          break;
+          return template.tokenCount ? resizeTokens(next, template.tokenCount) : next;
         default:
           next.items = template.steps.map((s) => ({ symbolId: null, done: false, ...filled(s) }));
+          if (template.header) next.header = template.header;
       }
       return next;
     };

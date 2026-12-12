@@ -4,6 +4,7 @@
   [class.is-vertical]="orientation() === 'vertical'"
   [class.has-done-col]="showDoneColumn()"
   [class.is-now-next]="isNowNextMode()"
+  [class.is-step]="isStepMode()"
   [class.mode-print]="mode() === 'print'"
   [class.mode-show]="mode() === 'show'"
   [style.--board-raw-color]="canvasColor()"
@@ -17,7 +18,7 @@
         @if (pageBadge()) {
           <span class="page-badge">{{ pageBadge() }}</span>
         }
-        @if (mode() === 'show') {
+        @if (mode() === 'show' && !isStepMode()) {
           <span class="progress-badge" aria-live="polite">
             Готово: {{ doneCount() }} / {{ filledCount() }}
           </span>
@@ -25,7 +26,16 @@
       </header>
     }
 
-    @if (isNowNextMode()) {
+    @if (isStepMode()) {
+      <app-schedule-step-mode
+        [style]="style()"
+        [cardSize]="cardSize()"
+        [filledSteps]="filledSteps()"
+        [showCelebration]="showCelebration()"
+        (toggleDone)="onToggleDone($event)"
+        (resetAll)="resetAllDone()"
+      />
+    } @else if (isNowNextMode()) {
       <app-schedule-now-next
         [style]="style()"
         [cardSize]="cardSize()"
@@ -234,7 +244,7 @@
       </div>
     }
 
-    @if (!isNowNextMode() && allDone() && !showCelebration()) {
+    @if (!isNowNextMode() && !isStepMode() && allDone() && !showCelebration()) {
       <div class="board-finished-bar">
         <button type="button" class="board-finished-btn" (click)="resetAllDone()">Ще раз</button>
       </div>

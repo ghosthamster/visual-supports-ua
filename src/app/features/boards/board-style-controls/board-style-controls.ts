@@ -5,6 +5,7 @@ import {
   BoardStyle,
   LabelPosition,
   LetterCase,
+  ScheduleShowMode,
   SymbolSize,
 } from '../../../core/models';
 import {
@@ -112,7 +113,7 @@ export class BoardStyleControls {
     this.updateStyle({ orientation });
   }
 
-  protected setShowMode(showMode: 'all' | 'nowNext'): void {
+  protected setShowMode(showMode: ScheduleShowMode): void {
     this.updateStyle({ showMode });
   }
 

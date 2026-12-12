@@ -12,11 +12,13 @@ import {
   PAPER_SIZES,
   PRINT_CARD_MODES,
   PRINT_FORMATS,
+  SCHEDULE_SHOW_MODES,
   SKIN_OPTIONS,
   type Board,
   type BoardItem,
   type BoardStyle,
   type BoardType,
+  type ScheduleShowMode,
 } from '../models';
 
 export const SHARE_APP = 'visual-supports-ua-board';
@@ -332,8 +334,12 @@ function style(value: unknown, symbolIds: ReadonlySet<string>): BoardStyle {
   const orientation = optOneOf(raw['orientation'], ['vertical', 'horizontal'] as const);
   if (orientation) out.orientation = orientation;
   if (raw['showDoneColumn'] !== undefined) out.showDoneColumn = bool(raw['showDoneColumn']);
-  const showMode = optOneOf(raw['showMode'], ['all', 'nowNext'] as const);
-  if (showMode) out.showMode = showMode;
+  // Forward compatible: a mode this version does not know shows as the default instead of
+  // making the whole share look corrupt.
+  const showMode = raw['showMode'];
+  if (typeof showMode === 'string' && SCHEDULE_SHOW_MODES.includes(showMode as ScheduleShowMode)) {
+    out.showMode = showMode as ScheduleShowMode;
+  }
   const tokenCount = optOneOf(raw['tokenCount'], TOKEN_COUNTS);
   if (tokenCount) out.tokenCount = tokenCount;
   if (raw['tokenShape'] !== undefined) {

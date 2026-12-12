@@ -5,13 +5,13 @@ import {
   inject,
   ViewEncapsulation,
 } from '@angular/core';
-import { BoardView, ShowBoard } from '../boards';
+import { BoardView, ScheduleViewSwitch, ShowBoard } from '../boards';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
 
 @Component({
   selector: 'app-board-show-page',
-  imports: [BoardLoadState, BoardView, ShowBoard],
+  imports: [BoardLoadState, BoardView, ScheduleViewSwitch, ShowBoard],
   providers: [BoardSession, { provide: RELOAD_ON_CONFLICT, useValue: true }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
@@ -31,6 +31,14 @@ import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
         (exit)="session.goBack()"
         (resetBoard)="session.resetDone()"
       >
+        <!-- The adult can change how a schedule is shown; the child's screen has no such button. -->
+        @if (board.type === 'schedule' && !session.fromKid()) {
+          <app-schedule-view-switch
+            showToolbar
+            [current]="board.style.showMode ?? 'all'"
+            (modeChange)="session.setShowMode($event)"
+          />
+        }
         @if (session.status() === 'failed') {
           <div class="save-error" role="alert">
             Не вдалося зберегти зміни.

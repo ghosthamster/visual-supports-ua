@@ -47,6 +47,7 @@ describe('App', () => {
 
     const moreLinks = Array.from(el.querySelectorAll<HTMLAnchorElement>('#more-nav-popover a'));
     expect(moreLinks.map((a) => a.textContent?.trim())).toEqual([
+      'Готові дошки',
       'Шкали',
       'Набори',
       'Символи',

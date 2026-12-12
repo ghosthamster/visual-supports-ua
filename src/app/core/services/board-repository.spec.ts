@@ -121,6 +121,18 @@ describe('BoardRepository', () => {
     expect(cleared.items.every((item) => !item.done)).toBe(true);
   });
 
+  it('patches only the show mode, so a rename survives but other cards conflict', async () => {
+    const board = await repo.create('schedule');
+    await repo.rename(board.id, 'Нова назва');
+    const stepped = await repo.setShowMode(board, 'step');
+    expect(stepped.title).toBe('Нова назва');
+    expect(stepped.style.showMode).toBe('step');
+    expect(stepped.items).toEqual((await repo.get(board.id))!.items);
+    await repo.save({ ...stepped, items: stepped.items.slice(0, -1) });
+    await expect(repo.setShowMode(stepped, 'nowNext')).rejects.toBeInstanceOf(BoardConflictError);
+    expect((await repo.get(board.id))?.style.showMode).toBe('step');
+  });
+
   it.each([
     ['label', 'Вода', 'Сік'],
     ['heading', 'Спочатку', 'Потім'],

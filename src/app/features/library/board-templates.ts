@@ -6,22 +6,60 @@ export interface TemplateStep {
   label?: string;
 }
 
+export type TemplateGroupId =
+  'hygiene' | 'clothes' | 'school' | 'home' | 'outside' | 'choice' | 'firstThen' | 'tokens';
+
+export interface TemplateGroup {
+  id: TemplateGroupId;
+  title: string;
+}
+
+/** The gallery sections, in display order. */
+export const TEMPLATE_GROUPS: readonly TemplateGroup[] = [
+  { id: 'hygiene', title: 'Гігієна крок за кроком' },
+  { id: 'clothes', title: 'Одягання' },
+  { id: 'school', title: 'Школа' },
+  { id: 'home', title: 'Дім' },
+  { id: 'outside', title: 'Поза домом' },
+  { id: 'choice', title: 'Дошки вибору' },
+  { id: 'firstThen', title: 'Спочатку — потім' },
+  { id: 'tokens', title: 'Жетони' },
+];
+
 export interface BoardTemplate {
   id: string;
   title: string;
   type: BoardType;
+  group: TemplateGroupId;
   steps: readonly TemplateStep[];
   /** token boards: the reward picture. */
   reward?: TemplateStep;
-  /** Words shown as 3–4 pictures on the library tile. */
-  preview: readonly string[];
+  /** token boards: number of token slots; absent means the default of 5. */
+  tokenCount?: 3 | 5 | 10;
+  /** choice boards: the line above the pictures; absent keeps the default «Я хочу...». */
+  header?: string;
+  /**
+   * Words shown as 2–4 pictures on the tile. Absent means a spread of the steps, see
+   * {@link templatePreview}. Templates on the library home must set it, because their pictures
+   * come from the pinned {@link PREVIEW_PICTOGRAM_IDS} rather than the dictionary.
+   */
+  preview?: readonly string[];
 }
 
-const step = (word: string, label?: string): TemplateStep => (label ? { word, label } : { word });
+export const step = (word: string, label?: string): TemplateStep =>
+  label ? { word, label } : { word };
 
-export const BOARD_TEMPLATES: readonly BoardTemplate[] = [
+/** `'кран|відкрити кран'` is the word «кран» renamed on the board; a bare word keeps its name. */
+export const steps = (...specs: string[]): TemplateStep[] =>
+  specs.map((spec) => {
+    const [word, label] = spec.split('|');
+    return step(word, label);
+  });
+
+export const FEATURED_TEMPLATES: readonly BoardTemplate[] = [
   {
     id: 'morning',
+    group: 'home',
     title: 'Ранкова рутина',
     type: 'schedule',
     steps: [
@@ -37,6 +75,7 @@ export const BOARD_TEMPLATES: readonly BoardTemplate[] = [
   },
   {
     id: 'lesson-break',
+    group: 'firstThen',
     title: 'Спочатку — потім: урок → перерва',
     type: 'firstThen',
     steps: [step('урок'), step('перерва')],
@@ -44,6 +83,7 @@ export const BOARD_TEMPLATES: readonly BoardTemplate[] = [
   },
   {
     id: 'tokens',
+    group: 'tokens',
     title: 'Жетони: 5 зірочок',
     type: 'token',
     steps: [],
@@ -52,6 +92,7 @@ export const BOARD_TEMPLATES: readonly BoardTemplate[] = [
   },
   {
     id: 'snack',
+    group: 'choice',
     title: 'Вибір: перекус',
     type: 'choice',
     steps: ['яблуко', 'банан', 'печиво', 'вода'].map((w) => step(w)),
@@ -59,6 +100,7 @@ export const BOARD_TEMPLATES: readonly BoardTemplate[] = [
   },
   {
     id: 'shelter',
+    group: 'school',
     title: 'Укриття під час тривоги',
     type: 'schedule',
     steps: [
@@ -73,6 +115,7 @@ export const BOARD_TEMPLATES: readonly BoardTemplate[] = [
   },
   {
     id: 'after-school',
+    group: 'home',
     title: 'Після школи',
     type: 'schedule',
     steps: [
@@ -84,6 +127,13 @@ export const BOARD_TEMPLATES: readonly BoardTemplate[] = [
     preview: ['додому', 'обід', 'кімната відпочинку', 'гратися'],
   },
 ];
+
+/**
+ * How many ready boards the gallery holds, for the home page link. The data lives in
+ * board-templates.gallery.ts, which only the gallery loads; board-templates.spec.ts keeps the
+ * two in step.
+ */
+export const TEMPLATE_COUNT = 54;
 
 export const BOARD_TYPE_BADGE: Record<BoardType, string> = {
   firstThen: 'Спочатку / Потім',
@@ -123,6 +173,15 @@ export function templateWords(template: BoardTemplate): string[] {
   return [
     ...template.steps.map((s) => s.word),
     ...(template.reward ? [template.reward.word] : []),
-    ...template.preview,
+    ...templatePreview(template),
   ];
+}
+
+/** Words for the 2–4 pictures on a tile: the template's own list, or a spread over its steps. */
+export function templatePreview(template: BoardTemplate): readonly string[] {
+  if (template.preview) return template.preview;
+  const words = template.steps.map((s) => s.word);
+  if (words.length <= 4) return words;
+  const last = words.length - 1;
+  return [0, 1, 2, 3].map((i) => words[Math.round((i * last) / 3)]);
 }

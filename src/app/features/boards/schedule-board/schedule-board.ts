@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { Board } from '../../../core/models';
+import { Board, ScheduleShowMode } from '../../../core/models';
 import { printSafeBoardColor } from '../color-contrast';
 import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
 import {
@@ -15,10 +15,11 @@ import { computeScheduleFocusState } from '../schedule-show';
 import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
 import { ScheduleNowNext, ScheduleStep } from './schedule-now-next';
+import { ScheduleStepMode } from './schedule-step-mode';
 
 @Component({
   selector: 'app-schedule-board',
-  imports: [SymbolCard, BoardCelebration, ScheduleNowNext],
+  imports: [SymbolCard, BoardCelebration, ScheduleNowNext, ScheduleStepMode],
   templateUrl: './schedule-board.html',
   styleUrl: './schedule-board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,9 +53,14 @@ export class ScheduleBoard {
   protected readonly fontStack = computed(() => resolveBoardFontStack(this.style().fontFamily));
   protected readonly orientation = computed(() => this.style().orientation ?? 'vertical');
   protected readonly showDoneColumn = computed(() => Boolean(this.style().showDoneColumn));
-  protected readonly scheduleShowMode = computed(() => this.style().showMode ?? 'all');
+  protected readonly scheduleShowMode = computed<ScheduleShowMode>(
+    () => this.style().showMode ?? 'all',
+  );
   protected readonly isNowNextMode = computed(
     () => this.mode() === 'show' && this.scheduleShowMode() === 'nowNext',
+  );
+  protected readonly isStepMode = computed(
+    () => this.mode() === 'show' && this.scheduleShowMode() === 'step',
   );
   protected readonly printLayout = computed(() => computeBoardPrintLayout(this.board()));
   protected readonly cardSize = computed(() =>

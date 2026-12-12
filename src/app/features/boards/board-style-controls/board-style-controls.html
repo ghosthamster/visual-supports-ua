@@ -145,7 +145,7 @@
           [attr.aria-pressed]="(style().showMode ?? 'all') === 'all'"
           (click)="setShowMode('all')"
         >
-          Весь розклад
+          Усі кроки
         </button>
         <button
           type="button"
@@ -155,6 +155,15 @@
           (click)="setShowMode('nowNext')"
         >
           Зараз і далі
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="style().showMode === 'step'"
+          [attr.aria-pressed]="style().showMode === 'step'"
+          (click)="setShowMode('step')"
+        >
+          По одному кроку
         </button>
       </div>
     </fieldset>
