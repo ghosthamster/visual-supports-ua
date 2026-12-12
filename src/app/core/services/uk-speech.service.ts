@@ -1,10 +1,16 @@
 import { DOCUMENT, inject, Injectable, type OnDestroy, signal } from '@angular/core';
 import { bestLocalVoice, isRemoteVoice, pickVoice, rankUkrainianVoices } from '../uk-voice';
+import { DictionaryAudioService } from './dictionary-audio.service';
 import { VoiceSettingsService } from './voice-settings.service';
 
-/** What to say. Kept an object so recordings or dictionary audio can be added later. */
+/**
+ * What to say. Priority: a teacher's `recording`, then the pre-generated dictionary voice for the
+ * text, then the device's Web Speech voice.
+ */
 export interface SpeechRequest {
   text: string;
+  /** The teacher's own recording of this text, if there is one. */
+  recording?: Blob;
 }
 
 /** Voices can arrive after the page loads: poll this often, for at most POLL_LIMIT_MS. */
@@ -20,6 +26,9 @@ export class UkSpeechService implements OnDestroy {
   private readonly win = inject(DOCUMENT).defaultView;
   private readonly synth = this.win?.speechSynthesis;
   private readonly settings = inject(VoiceSettingsService);
+  private readonly dictionary = inject(DictionaryAudioService);
+  private audio?: HTMLAudioElement;
+  private objectUrl?: string;
   private voices: SpeechSynthesisVoice[] = [];
   private pending?: string;
   private pollTimer?: ReturnType<typeof setTimeout>;
@@ -54,6 +63,7 @@ export class UkSpeechService implements OnDestroy {
     this.synth?.addEventListener?.('voiceschanged', this.refreshVoices);
     this.refreshVoices();
     if (!this.voice) this.startPolling();
+    void this.dictionary.load();
   }
 
   private get online(): boolean {
@@ -76,8 +86,17 @@ export class UkSpeechService implements OnDestroy {
 
   speak(request: string | SpeechRequest): void {
     const text = typeof request === 'string' ? request : request.text;
-    if (!this.enabled || !text) return;
+    const recording = typeof request === 'string' ? undefined : request.recording;
+    if (!this.enabled || (!text && !recording)) return;
     this.stop();
+    if (recording && this.playClip(URL.createObjectURL(recording), text, true)) return;
+    const url = this.dictionary.urlFor(text);
+    if (url && this.playClip(url, text, false)) return;
+    this.speakWithDevice(text);
+  }
+
+  private speakWithDevice(text: string): void {
+    if (!text || !this.enabled) return;
     if (!this.synth || !this.win?.SpeechSynthesisUtterance) return;
     this.refreshVoices();
     this.pending = text;
@@ -91,10 +110,67 @@ export class UkSpeechService implements OnDestroy {
 
   stop(): void {
     this.pending = undefined;
+    this.stopClip();
     if (this.utterance) {
       this.utterance = undefined;
       this.synth?.cancel?.();
     }
+  }
+
+  /** Plays a recorded clip; if it cannot play, the text is read by the device voice instead. */
+  private playClip(url: string, text: string, isObjectUrl: boolean): boolean {
+    const AudioCtor = this.win?.Audio;
+    if (!AudioCtor) {
+      if (isObjectUrl) URL.revokeObjectURL(url);
+      return false;
+    }
+    try {
+      const clip = new AudioCtor();
+      this.audio = clip;
+      this.objectUrl = isObjectUrl ? url : undefined;
+      const fallBack = () => {
+        if (this.audio !== clip) return;
+        this.stopClip();
+        this.speakWithDevice(text);
+      };
+      clip.onended = () => {
+        if (this.audio === clip) this.stopClip();
+      };
+      clip.onerror = fallBack;
+      clip.src = url;
+      const started = clip.play() as Promise<void> | undefined;
+      started?.then(
+        () => {
+          if (this.audio === clip) this.unavailable.set(false);
+        },
+        (error: unknown) => {
+          // A newer tap or a mute pauses this clip first: that is not a failure.
+          if ((error as DOMException | undefined)?.name !== 'AbortError') fallBack();
+        },
+      );
+      return true;
+    } catch {
+      this.stopClip();
+      return false;
+    }
+  }
+
+  private stopClip(): void {
+    const clip = this.audio;
+    this.audio = undefined;
+    if (clip) {
+      clip.onended = null;
+      clip.onerror = null;
+      try {
+        clip.pause();
+        clip.removeAttribute('src');
+        clip.load();
+      } catch {
+        // Nothing left to stop.
+      }
+    }
+    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+    this.objectUrl = undefined;
   }
 
   private startPolling(): void {

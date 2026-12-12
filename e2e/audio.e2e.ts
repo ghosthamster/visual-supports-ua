@@ -1,0 +1,109 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+
+/** A short silent mono 8-bit WAV, so Chromium really decodes and plays it. */
+function silentWav(): Buffer {
+  const samples = 1600;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + samples, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt32LE(8000, 24);
+  header.writeUInt32LE(8000, 28);
+  header.writeUInt16LE(1, 32);
+  header.writeUInt16LE(8, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(samples, 40);
+  return Buffer.concat([header, Buffer.alloc(samples, 128)]);
+}
+
+/** Records every Web Speech utterance and every audio file the page starts playing. */
+async function mockOutputs(page: Page) {
+  const spoken: string[] = [];
+  const played: string[] = [];
+  await page.exposeFunction('recordSpoken', (text: string) => spoken.push(text));
+  await page.exposeFunction('recordPlayed', (src: string) => played.push(src));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: Object.assign(new EventTarget(), {
+        getVoices: () => [{ lang: 'uk-UA' }],
+        cancel: () => undefined,
+        speak: (u: SpeechSynthesisUtterance) => Reflect.get(window, 'recordSpoken')(u.text),
+      }),
+    });
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+      value: class {
+        constructor(public text: string) {}
+      },
+    });
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      Reflect.get(window, 'recordPlayed')(this.src.replace(location.origin, ''));
+      return play.call(this);
+    };
+  });
+  return { spoken, played };
+}
+
+async function openShow(page: Page) {
+  await page.goto('/talk');
+  await page.getByRole('button', { name: 'Базові слова' }).click();
+  await expect(page.getByLabel('Назва дошки')).toBeVisible();
+  await page.getByRole('button', { name: 'Показати дитині' }).click();
+  return page.getByRole('dialog', { name: /Режим показу/ });
+}
+
+test('dictionary words play their voice file; other words and broken files use the device voice', async ({
+  page,
+}) => {
+  const { spoken, played } = await mockOutputs(page);
+  const requested: string[] = [];
+  await page.route('**/audio/manifest.json', (route) =>
+    route.fulfill({ json: { я: 'aaaa.mp3', хочу: 'bbbb.mp3' } }),
+  );
+  await page.route('**/audio/uk/*.mp3', (route) => {
+    const file = new URL(route.request().url()).pathname;
+    requested.push(file);
+    if (file.endsWith('bbbb.mp3')) return route.fulfill({ status: 404 });
+    return route.fulfill({ body: silentWav(), contentType: 'audio/wav' });
+  });
+  const show = await openShow(page);
+
+  // The manifest loads in the background; the first tap may beat it, so wait for the file request.
+  await expect(async () => {
+    await show.getByRole('button', { name: 'я', exact: true }).click();
+    expect(played).toContain('/audio/uk/aaaa.mp3');
+  }).toPass();
+  const spokenSoFar = spoken.length;
+
+  await show.getByRole('button', { name: 'хочу', exact: true }).click();
+  // The file is missing: the word is read by the device voice instead.
+  await expect.poll(() => spoken.slice(spokenSoFar)).toContain('хочу');
+
+  // Not in the manifest: device voice, no file.
+  const before = played.length;
+  await show.getByRole('button', { name: 'ще', exact: true }).click();
+  await expect.poll(() => spoken).toContain('ще');
+  expect(played.length).toBe(before);
+  expect(requested.every((path) => /^\/audio\/uk\/[a-z]+\.mp3$/.test(path))).toBe(true);
+});
+
+test('muting stops the voice files', async ({ page }) => {
+  const { spoken, played } = await mockOutputs(page);
+  await page.route('**/audio/manifest.json', (route) => route.fulfill({ json: { я: 'aaaa.mp3' } }));
+  await page.route('**/audio/uk/*.mp3', (route) =>
+    route.fulfill({ body: silentWav(), contentType: 'audio/wav' }),
+  );
+  await page.goto('/talk');
+  await page.getByRole('button', { name: 'Базові слова' }).click();
+  await page.getByLabel('Озвучувати слова').uncheck();
+  await page.getByRole('button', { name: 'Показати дитині' }).click();
+  const show = page.getByRole('dialog', { name: /Режим показу/ });
+  await show.getByRole('button', { name: 'я', exact: true }).click();
+  await page.waitForTimeout(300);
+  expect(played).toEqual([]);
+  expect(spoken).toEqual([]);
+});

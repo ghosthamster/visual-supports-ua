@@ -18,3 +18,12 @@
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
+
+# Voice files for the dictionary words. Their names are content hashes of the spoken text, so a
+# file never changes and may be cached for good. A wildcard is safe here (unlike for bundles)
+# because the manifest only ever names files that were deployed with it, so nothing requests a
+# missing path. The manifest itself changes with every vocabulary update and must be revalidated.
+/audio/uk/*
+  Cache-Control: public, max-age=31536000, immutable
+/audio/manifest.json
+  Cache-Control: no-cache
