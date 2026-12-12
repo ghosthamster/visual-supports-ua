@@ -173,6 +173,55 @@ async function openTalkEditor(page: Page) {
   await expect(page.getByLabel('Назва дошки')).toBeVisible();
 }
 
+// Hold the repository's audio header read so the stopped clip is still being persisted.
+async function delayClipStore(page: Page) {
+  await page.addInitScript(() => {
+    const read = Blob.prototype.arrayBuffer;
+    Blob.prototype.arrayBuffer = async function () {
+      if (this.size === 12 && !this.type) {
+        await new Promise<void>((resolve) => Reflect.set(window, 'finishClipRead', resolve));
+      }
+      return read.call(this);
+    };
+  });
+  return async () => {
+    await page.waitForFunction(() => !!Reflect.get(window, 'finishClipRead'));
+    await page.evaluate(() => Reflect.get(window, 'finishClipRead')());
+  };
+}
+
+test('talk: Save waits for a stopped recording to be stored', async ({ page }) => {
+  await mockMedia(page);
+  const finish = await delayClipStore(page);
+  await openTalkEditor(page);
+  await page.getByRole('button', { name: 'Клітинка 1, я' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Клітинка 1' });
+  await dialog.getByRole('button', { name: 'Записати голос: я' }).click();
+  await dialog.getByRole('button', { name: 'Зупинити запис' }).click();
+  const save = dialog.getByRole('button', { name: 'Зберегти' });
+  await expect(save).toBeDisabled();
+  await finish();
+  await expect(dialog.getByRole('button', { name: 'Прослухати' })).toBeFocused();
+  await save.click();
+  await expect.poll(() => savedRecordingRefs(page)).toBe(1);
+});
+
+test('scale: navigation waits for the stopped clip and its level to be saved', async ({ page }) => {
+  await mockMedia(page);
+  const finish = await delayClipStore(page);
+  await page.goto('/scales');
+  await page.getByRole('button', { name: /^Мій голос/ }).click();
+  const level = page.getByRole('group', { name: /Власний голос: рівень 5/ });
+  await level.getByRole('button', { name: /Записати голос/ }).click();
+  await level.getByRole('button', { name: 'Зупинити запис' }).click();
+  await expect(page.getByLabel('Кількість рівнів')).toBeDisabled();
+  await expect(page.getByText('Зберігаємо…')).toBeVisible();
+  await page.getByRole('link', { name: 'Показати дитині' }).click();
+  await finish();
+  await expect(page.getByRole('dialog', { name: /Мій голос/ })).toBeVisible();
+  expect(await savedRecordingRefs(page)).toBe(1);
+});
+
 test('talk: record, play back, save, hear it in show mode, re-record and delete', async ({
   page,
 }) => {

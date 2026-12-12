@@ -7,6 +7,7 @@ import {
   inject,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -49,6 +50,10 @@ export class ScaleEditorPage {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly picker = viewChild(SymbolPicker);
+  private readonly recorders = viewChildren(VoiceRecorder);
+  protected readonly pendingStores = computed(() =>
+    this.recorders().flatMap((recorder) => recorder.pendingStore() ?? []),
+  );
 
   private generation = 0;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -213,6 +218,7 @@ export class ScaleEditorPage {
   }
 
   async canLeave(): Promise<boolean> {
+    await Promise.all(this.pendingStores());
     if (this.debounceTimer !== null) {
       this.flushNow();
     }
@@ -221,7 +227,7 @@ export class ScaleEditorPage {
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {
-    if (this.debounceTimer !== null || this.status() !== 'saved') {
+    if (this.pendingStores().length || this.debounceTimer !== null || this.status() !== 'saved') {
       event.preventDefault();
     }
   }
@@ -331,6 +337,7 @@ export class ScaleEditorPage {
     this.error.set('');
     try {
       while (true) {
+        if (this.pendingStores().length) await Promise.all(this.pendingStores());
         const snapshot = this.scale();
         if (!snapshot || gen !== this.generation) return;
         if (!validScale(snapshot)) {
@@ -343,26 +350,36 @@ export class ScaleEditorPage {
         if (gen !== this.generation) return;
         const settled = this.scale() === snapshot;
         // Keep the user's draft untouched (it may be mid-edit); adopt only the new revision,
-        // plus pictures the repository dropped because they no longer exist.
+        // plus missing pictures and recordings dropped by the repository.
         const dropped = new Set(
           snapshot.levels.flatMap((level, i) =>
             level.symbolId && !saved.levels[i]?.symbolId ? [level.symbolId] : [],
           ),
         );
+        const droppedClips = new Set(
+          snapshot.levels.flatMap((level, i) =>
+            level.recordingId && !saved.levels[i]?.recordingId ? [level.recordingId] : [],
+          ),
+        );
         this.scale.update((latest) => {
           if (!latest || latest.id !== saved.id) return latest;
-          const levels = dropped.size
-            ? latest.levels.map((level) =>
-                level.symbolId && dropped.has(level.symbolId)
-                  ? { ...level, symbolId: null }
-                  : level,
-              )
-            : latest.levels;
+          const levels = latest.levels.map((level) => {
+            if (level.symbolId && dropped.has(level.symbolId)) level = { ...level, symbolId: null };
+            if (level.recordingId && droppedClips.has(level.recordingId)) {
+              level = { ...level, recordingId: undefined };
+            }
+            return level;
+          });
           return { ...latest, levels, updatedAt: saved.updatedAt };
         });
         if (dropped.size) {
           this.notice.set(
             'Піктограму не знайдено (її могли видалити), тому її прибрано з шкали. Оберіть іншу.',
+          );
+        }
+        if (droppedClips.size) {
+          this.notice.set(
+            'Запис голосу не знайдено на цьому пристрої. За потреби запишіть голос знову.',
           );
         }
         if (settled) {

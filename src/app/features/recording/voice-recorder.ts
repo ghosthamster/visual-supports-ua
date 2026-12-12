@@ -48,6 +48,7 @@ const WARN_SECONDS_LEFT = 3;
               type="button"
               class="vs-btn vs-btn--secondary"
               data-primary
+              [disabled]="busy()"
               (click)="togglePlay()"
             >
               {{ playing() ? 'Зупинити' : 'Прослухати' }}
@@ -60,7 +61,12 @@ const WARN_SECONDS_LEFT = 3;
             >
               Перезаписати
             </button>
-            <button type="button" class="vs-btn vs-btn--secondary" (click)="remove()">
+            <button
+              type="button"
+              class="vs-btn vs-btn--secondary"
+              [disabled]="busy()"
+              (click)="remove()"
+            >
               Видалити запис
             </button>
           } @else {
@@ -140,7 +146,14 @@ export class VoiceRecorder implements OnDestroy {
   protected readonly max = MAX_RECORDING_MS / 1000;
   protected readonly playing = signal(false);
   protected readonly message = signal('');
-  protected readonly busy = signal(false);
+  readonly busy = signal(false);
+  private capture?: Promise<void>;
+
+  /** After Stop, keep the owner alive until the stored id has been handed over. */
+  pendingStore(): Promise<void> | undefined {
+    const state = this.recorder.state();
+    return this.busy() && (state === 'stopping' || state === 'idle') ? this.capture : undefined;
+  }
   protected readonly announcements = signal<{ id: number; text: string }[]>([]);
   private audio?: HTMLAudioElement;
   private url?: string;
@@ -160,8 +173,6 @@ export class VoiceRecorder implements OnDestroy {
       if (state === 'recording' && before !== 'recording') {
         this.warned = false;
         this.announce('Запис почався');
-        this.moveFocus();
-      } else if (state !== 'recording' && before === 'recording') {
         this.moveFocus();
       }
     });
@@ -197,7 +208,7 @@ export class VoiceRecorder implements OnDestroy {
         const active = this.doc.activeElement;
         const lost = !active || active === this.doc.body || !active.isConnected;
         if (lost || this.host.nativeElement.contains(active)) {
-          this.host.nativeElement.querySelector<HTMLElement>('[data-primary]')?.focus();
+          this.host.nativeElement.querySelector<HTMLElement>('[data-primary]:enabled')?.focus();
         }
       },
       { injector: this.injector },
@@ -209,7 +220,11 @@ export class VoiceRecorder implements OnDestroy {
     this.announce('Запис скасовано');
   }
 
-  protected async record(): Promise<void> {
+  protected record(): void {
+    this.capture = this.captureAndStore();
+  }
+
+  private async captureAndStore(): Promise<void> {
     this.playGeneration++;
     this.stopPlayback();
     this.message.set('');
@@ -239,7 +254,10 @@ export class VoiceRecorder implements OnDestroy {
       this.announce('Запис збережено');
       this.recorded.emit(id);
     } finally {
-      if (!this.destroyed) this.busy.set(false);
+      if (!this.destroyed) {
+        this.busy.set(false);
+        this.moveFocus();
+      }
     }
   }
 
@@ -248,6 +266,7 @@ export class VoiceRecorder implements OnDestroy {
     this.stopPlayback();
     this.message.set('');
     this.removed.emit();
+    this.moveFocus();
   }
 
   protected async togglePlay(): Promise<void> {

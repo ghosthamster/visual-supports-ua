@@ -177,7 +177,7 @@
         @if (draft(); as cell) {
           <button
             class="vs-btn"
-            [disabled]="!cell.label.trim() || cell.label.length > 40"
+            [disabled]="recorder()?.busy() || !cell.label.trim() || cell.label.length > 40"
             (click)="apply(cell, dialog)"
           >
             Зберегти

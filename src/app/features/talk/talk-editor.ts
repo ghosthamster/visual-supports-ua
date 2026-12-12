@@ -56,6 +56,7 @@ export class TalkEditor {
   private readonly document = inject(DOCUMENT);
   private readonly destroy = inject(DestroyRef);
   private readonly picker = viewChild.required(SymbolPicker);
+  protected readonly recorder = viewChild(VoiceRecorder);
   private saving?: Promise<void>;
 
   protected readonly sizes = GRID_SIZES;

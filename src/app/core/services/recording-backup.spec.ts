@@ -389,6 +389,23 @@ describe('teacher recordings', () => {
       expect(await recordings.get(clip)).toBeUndefined();
     });
 
+    it('drops a spare level recording lost when the last shared board was deleted', async () => {
+      const { id, board } = await boardWithRecording();
+      const full = await scales.create({ levelCount: 5 });
+      full.levels[4].recordingId = id;
+      const saved = await scales.save(full);
+      const reduced = await scales.save(
+        { ...saved, levelCount: 3, levels: saved.levels.slice(0, 3) },
+        { keepRecordings: [id] },
+      );
+      await talk.delete(board.id);
+      expect(await recordings.get(id)).toBeUndefined();
+      const restored = await scales.save({ ...reduced, levelCount: 5, levels: saved.levels });
+      expect(restored.levels[4].recordingId).toBeUndefined();
+      expect((await scales.get(full.id))?.levels[4].recordingId).toBeUndefined();
+      expect(saved.levels[4].recordingId).toBe(id);
+    });
+
     it('deleting a board keeps a recording another board or scale still uses', async () => {
       const { id, board } = await boardWithRecording();
       const twin = await talk.create('Двійник', [

@@ -1,7 +1,7 @@
 import { DOCUMENT, inject, Injectable, type OnDestroy, signal } from '@angular/core';
 import { baseMimeType, isAudioMimeType, MAX_RECORDING_MS } from '../recording';
 
-export type RecorderState = 'idle' | 'starting' | 'recording';
+export type RecorderState = 'idle' | 'starting' | 'recording' | 'stopping';
 
 export interface RecordedClip {
   blob: Blob;
@@ -42,7 +42,6 @@ export class VoiceRecorderService implements OnDestroy {
   private stream?: MediaStream;
   private timer?: ReturnType<typeof setInterval>;
   private startedAt = 0;
-  private chunks: Blob[] = [];
   private resolve?: (clip: RecordedClip | undefined) => void;
   /** Bumped by every `record()` and `cancel()`, so a stale microphone request can tell. */
   private session = 0;
@@ -85,14 +84,19 @@ export class VoiceRecorderService implements OnDestroy {
       );
       const recorder = new this.win!.MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       this.recorder = recorder;
-      this.chunks = [];
+      const chunks: Blob[] = [];
       return await new Promise<RecordedClip | undefined>((resolve) => {
         this.resolve = resolve;
         recorder.ondataavailable = (event) => {
-          if (event.data?.size) this.chunks.push(event.data);
+          if (this.recorder === recorder && event.data?.size) chunks.push(event.data);
         };
-        recorder.onerror = () => this.finish(true, 'Не вдалося записати звук. Спробуйте ще раз.');
-        recorder.onstop = () => this.finish(false);
+        recorder.onerror = () => {
+          if (this.recorder === recorder)
+            this.finish(undefined, 'Не вдалося записати звук. Спробуйте ще раз.');
+        };
+        recorder.onstop = () => {
+          if (this.recorder === recorder) this.finish(chunks);
+        };
         this.startedAt = Date.now();
         this.elapsedMs.set(0);
         recorder.start();
@@ -116,9 +120,10 @@ export class VoiceRecorderService implements OnDestroy {
     const recorder = this.recorder;
     if (recorder && recorder.state !== 'inactive') {
       try {
+        this.state.set('stopping');
         recorder.stop();
       } catch {
-        this.finish(true, 'Не вдалося записати звук. Спробуйте ще раз.');
+        this.finish(undefined, 'Не вдалося записати звук. Спробуйте ще раз.');
       }
     }
   }
@@ -134,22 +139,22 @@ export class VoiceRecorderService implements OnDestroy {
         // Already stopped.
       }
     }
-    this.finish(true);
+    this.finish();
     // Also covers a cancel while the microphone permission is still being asked for.
     this.release();
   }
 
-  private finish(failed: boolean, message?: string): void {
+  private finish(chunks?: Blob[], message?: string): void {
     const resolve = this.resolve;
     if (!resolve) return;
     this.resolve = undefined;
     const durationMs = Math.min(Date.now() - this.startedAt, MAX_RECORDING_MS);
-    const type = baseMimeType(this.recorder?.mimeType || this.chunks[0]?.type || '');
-    const blob = new Blob(this.chunks, { type });
+    const type = baseMimeType(this.recorder?.mimeType || chunks?.[0]?.type || '');
+    const blob = new Blob(chunks, { type });
     this.release();
     if (message) this.error.set(message);
-    if (failed || !blob.size || !isAudioMimeType(type)) {
-      if (!failed) this.error.set('Запис порожній. Перевірте мікрофон і спробуйте ще раз.');
+    if (!chunks || !blob.size || !isAudioMimeType(type)) {
+      if (chunks) this.error.set('Запис порожній. Перевірте мікрофон і спробуйте ще раз.');
       resolve(undefined);
     } else {
       resolve({ blob, durationMs });

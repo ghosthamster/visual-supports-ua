@@ -121,6 +121,16 @@ export class ScaleRepository {
           ),
         updatedAt: Math.max(Date.now(), current.updatedAt + 1),
       };
+      // A spare level may outlive a shared recording deleted by another owner's cleanup.
+      const recordingIds = recordingIdsOf(normalized.levels);
+      if (recordingIds.length) {
+        const existing = new Set(
+          await this.db.recordings.where('id').anyOf(recordingIds).primaryKeys(),
+        );
+        for (const level of normalized.levels) {
+          if (level.recordingId && !existing.has(level.recordingId)) delete level.recordingId;
+        }
+      }
       if (!validScale(normalized)) {
         throw new Error('Перевірте назву шкали та підписи рівнів.');
       }

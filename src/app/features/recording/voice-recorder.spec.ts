@@ -137,6 +137,32 @@ describe('VoiceRecorder', () => {
     expect(recorded).toEqual([]);
   });
 
+  it('waits for persistence before focusing playback and returns focus to Record after removal', async () => {
+    let finish!: (id: string) => void;
+    add.mockReturnValue(new Promise<string>((resolve) => (finish = resolve)));
+    fixture.componentInstance.recorded.subscribe((id) =>
+      fixture.componentRef.setInput('recordingId', id),
+    );
+    fixture.componentInstance.removed.subscribe(() =>
+      fixture.componentRef.setInput('recordingId', undefined),
+    );
+    button('Записати голос')!.click();
+    await tick();
+    button('Зупинити запис')!.click();
+    await tick();
+    expect(button('Записати голос')!.disabled).toBe(true);
+    expect(document.activeElement).not.toBe(button('Записати голос'));
+    expect(fixture.componentInstance.pendingStore()).toBeDefined();
+    finish('stored');
+    await tick();
+    expect(fixture.componentInstance.pendingStore()).toBeUndefined();
+    expect(document.activeElement).toBe(button('Прослухати'));
+    button('Видалити запис')!.focus();
+    button('Видалити запис')!.click();
+    await tick();
+    expect(document.activeElement).toBe(button('Записати голос'));
+  });
+
   it('keeps focus on the main control when the buttons are swapped', async () => {
     const start = button('Записати голос')!;
     start.focus();

@@ -116,6 +116,31 @@ describe('VoiceRecorderService', () => {
     expect(service.error()).toBe('');
   });
 
+  it('ignores queued data, errors and stop from a cancelled recorder during the next take', async () => {
+    const service = TestBed.inject(VoiceRecorderService);
+    const first = service.record();
+    await vi.advanceTimersByTimeAsync(0);
+    const old = FakeRecorder.instances[0];
+    const lateStop = old.onstop!;
+    vi.spyOn(old, 'stop').mockImplementation(() => {
+      old.state = 'inactive';
+    });
+    service.stop();
+    service.cancel();
+    expect(await first).toBeUndefined();
+    const next = service.record();
+    await vi.advanceTimersByTimeAsync(0);
+    old.ondataavailable?.({ data: new Blob(['discarded']) });
+    lateStop();
+    old.onerror?.();
+    expect(service.state()).toBe('recording');
+    expect(service.error()).toBe('');
+    expect(tracksStopped).toBe(1);
+    service.stop();
+    expect((await next)?.blob.size).toBe(FakeRecorder.produce().size);
+    expect(tracksStopped).toBe(2);
+  });
+
   it('reports an empty recording', async () => {
     FakeRecorder.produce = () => new Blob([], { type: 'audio/webm' });
     const service = TestBed.inject(VoiceRecorderService);

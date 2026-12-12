@@ -3,7 +3,7 @@
 
   @if (scale()) {
     <span class="save-status" role="status" aria-live="polite">
-      @switch (status()) {
+      @switch (pendingStores().length ? 'saving' : status()) {
         @case ('saving') {
           Зберігаємо…
         }
@@ -66,6 +66,7 @@
       <span>Кількість рівнів</span>
       <select
         #countSelect
+        [disabled]="pendingStores().length > 0"
         class="vs-control"
         [value]="current.levelCount"
         (change)="onLevelCountChange(countSelect.value)"
