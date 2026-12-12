@@ -2849,14 +2849,14 @@ const SCHOOL: VocabularyEntry[] = [
     uk: 'школяр',
     aliases: ['школярик'],
     en: ['student', 'pupil'],
-    arasaacId: 5899,
+    arasaacId: 5900,
     category: 'school',
   },
   {
     uk: 'школярка',
     aliases: ['школярки', 'школярочка'],
     en: ['student', 'pupil'],
-    arasaacId: 5900,
+    arasaacId: 5899,
     category: 'school',
   },
   {
@@ -3678,8 +3678,8 @@ const REQUESTS: VocabularyEntry[] = [
     category: 'requests',
   },
   {
-    uk: 'я хочу маму',
-    aliases: ['хочу маму', 'мені потрібна мама'],
+    uk: 'я хочу до мами',
+    aliases: ['я хочу маму', 'хочу маму', 'хочу до мами', 'мені потрібна мама'],
     en: ['I want mom', 'mother', 'mom'],
     arasaacId: 2458,
     category: 'requests',
@@ -4844,7 +4844,7 @@ const PEOPLE: VocabularyEntry[] = [
     uk: 'мама і тато',
     aliases: ['мама й тато', 'батько і мати'],
     en: ['parents'],
-    arasaacId: 35059,
+    arasaacId: 35061,
     category: 'people',
   },
   {
