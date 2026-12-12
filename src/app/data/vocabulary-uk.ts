@@ -6552,13 +6552,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'nature',
   },
   {
-    uk: 'очерет',
-    aliases: ['очерети', 'очеретинка'],
-    en: ['reed'],
-    arasaacId: 35467,
-    category: 'nature',
-  },
-  {
     uk: 'брунька',
     aliases: ['бруньки', 'бруньочка'],
     en: ['bud'],
@@ -6585,13 +6578,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['антисептика'],
     en: ['disinfect', 'disinfectant', 'antiseptic'],
     arasaacId: 26688,
-    category: 'body',
-  },
-  {
-    uk: 'астма',
-    aliases: ['астми'],
-    en: ['asthma', 'asthma attack'],
-    arasaacId: 23761,
     category: 'body',
   },
   {
@@ -6672,13 +6658,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'body',
   },
   {
-    uk: 'грудна клітка',
-    aliases: ['грудної клітки'],
-    en: ['ribs'],
-    arasaacId: 5433,
-    category: 'body',
-  },
-  {
     uk: "зап'ястя",
     en: ['wrist'],
     arasaacId: 2904,
@@ -6695,41 +6674,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['здорова', 'здорове', 'здорові'],
     en: ['healthy'],
     arasaacId: 12293,
-    category: 'body',
-  },
-  {
-    uk: 'капсула',
-    aliases: ['капсули', 'капсулу'],
-    en: ['capsule'],
-    arasaacId: 3006,
-    category: 'body',
-  },
-  {
-    uk: 'киснева маска',
-    aliases: ['кисневої маски'],
-    en: ['mask', 'oxygen mask'],
-    arasaacId: 30738,
-    category: 'body',
-  },
-  {
-    uk: 'кишечник',
-    aliases: ['кишечника', 'кишечником'],
-    en: ['intestine', 'bowel'],
-    arasaacId: 2967,
-    category: 'body',
-  },
-  {
-    uk: 'ключиця',
-    aliases: ['ключиці', 'ключицю'],
-    en: ['collarbone', 'clavicle'],
-    arasaacId: 37435,
-    category: 'body',
-  },
-  {
-    uk: 'колінна чашка',
-    aliases: ['колінної чашки'],
-    en: ['kneecap', 'patella'],
-    arasaacId: 37482,
     category: 'body',
   },
   {
@@ -6775,13 +6719,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'body',
   },
   {
-    uk: 'лопатка',
-    aliases: ['лопатки', 'лопатку'],
-    en: ['shoulder blade', 'scapula', 'shoulder bone'],
-    arasaacId: 25278,
-    category: 'body',
-  },
-  {
     uk: 'лікоть',
     aliases: ['ліктя', 'ліктем'],
     en: ['elbow'],
@@ -6800,13 +6737,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['мазі'],
     en: ['cream', 'ointment'],
     arasaacId: 35637,
-    category: 'body',
-  },
-  {
-    uk: 'марля',
-    aliases: ['марлі', 'марлю'],
-    en: ['gauze'],
-    arasaacId: 27794,
     category: 'body',
   },
   {
@@ -6845,13 +6775,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'body',
   },
   {
-    uk: 'нирка',
-    aliases: ['нирки', 'ниркою'],
-    en: ['kidney'],
-    arasaacId: 8325,
-    category: 'body',
-  },
-  {
     uk: 'нюх',
     aliases: ['нюху'],
     en: ['smell'],
@@ -6863,13 +6786,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['нігтя'],
     en: ['nail'],
     arasaacId: 2783,
-    category: 'body',
-  },
-  {
-    uk: 'операція',
-    aliases: ['операції', 'операцію'],
-    en: ['operation', 'surgical operation', 'surgical procedure'],
-    arasaacId: 27925,
     category: 'body',
   },
   {
@@ -6908,13 +6824,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'body',
   },
   {
-    uk: 'печінка',
-    aliases: ['печінки', 'печінкою'],
-    en: ['liver'],
-    arasaacId: 2980,
-    category: 'body',
-  },
-  {
     uk: 'повіка',
     aliases: ['повіки', 'повіку'],
     en: ['eyelid'],
@@ -6946,12 +6855,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'підборіддя',
     en: ['chin'],
     arasaacId: 2991,
-    category: 'body',
-  },
-  {
-    uk: 'піднебіння',
-    en: ['palate'],
-    arasaacId: 25289,
     category: 'body',
   },
   {
@@ -7018,13 +6921,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'body',
   },
   {
-    uk: 'хребет',
-    aliases: ['хребта'],
-    en: ['spine', 'spinal column', 'vertebral column'],
-    arasaacId: 16619,
-    category: 'body',
-  },
-  {
     uk: 'чоло',
     aliases: ['чола'],
     en: ['forehead', 'brow'],
@@ -7043,13 +6939,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['шлунка', 'шлунком'],
     en: ['stomach'],
     arasaacId: 3309,
-    category: 'body',
-  },
-  {
-    uk: 'щелепа',
-    aliases: ['щелепи', 'щелепу'],
-    en: ['jaw', 'mandible', 'lower jaw'],
-    arasaacId: 37473,
     category: 'body',
   },
   {
@@ -7131,13 +7020,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'clothes',
   },
   {
-    uk: 'шльопанці',
-    aliases: ['шльопанців', 'шльопанця'],
-    en: ['slippers', 'slipper'],
-    arasaacId: 8333,
-    category: 'clothes',
-  },
-  {
     uk: "в'єтнамки",
     aliases: ["в'єтнамок", "в'єтнамка"],
     en: ['flip-flops', 'thongs'],
@@ -7156,13 +7038,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['кишені', 'кишенька'],
     en: ['pocket'],
     arasaacId: 6937,
-    category: 'clothes',
-  },
-  {
-    uk: 'комір',
-    aliases: ['коміра', 'коміри'],
-    en: ['collar'],
-    arasaacId: 6987,
     category: 'clothes',
   },
   {
@@ -7454,7 +7329,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'передпокій',
-    aliases: ['прихожа'],
     en: ['entrance hall', 'hallway'],
     arasaacId: 6203,
     category: 'home',
@@ -7961,7 +7835,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'шашлик',
     aliases: ['шашлика', 'шашлики'],
     en: ['kebab'],
-    arasaacId: 36171,
+    arasaacId: 5932,
     category: 'food',
   },
   {
@@ -8161,7 +8035,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'казан',
     aliases: ['казана', 'казани'],
     en: ['wok'],
-    arasaacId: 39542,
+    arasaacId: 8519,
     category: 'food',
   },
   {
@@ -8175,7 +8049,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'міксер',
     aliases: ['міксера', 'міксери'],
     en: ['electric mixer', 'mixer'],
-    arasaacId: 2274,
+    arasaacId: 38038,
     category: 'food',
   },
   {
@@ -8340,8 +8214,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'food',
   },
   {
-    uk: 'ополонник',
-    aliases: ['ополонника', 'черпак'],
+    uk: 'ополоник',
+    aliases: ['ополоника', 'черпак'],
     en: ['ladle', 'soup ladle'],
     arasaacId: 2320,
     category: 'food',
@@ -8404,7 +8278,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'actions',
   },
   {
-    uk: 'витирати',
+    uk: 'витирати рот',
     aliases: ['витираю', 'витирає', 'витерти'],
     en: ['wipe the mouth'],
     arasaacId: 17271,
@@ -8664,13 +8538,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'actions',
   },
   {
-    uk: 'надувати',
-    aliases: ['надуваю', 'надуває', 'надути'],
-    en: ['balloon'],
-    arasaacId: 8313,
-    category: 'actions',
-  },
-  {
     uk: 'наливати',
     aliases: ['наливаю', 'наливає', 'налити'],
     en: ['pour'],
@@ -8796,13 +8663,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'actions',
   },
   {
-    uk: 'підкидати',
-    aliases: ['підкидаю', 'підкидає'],
-    en: ['throw'],
-    arasaacId: 6542,
-    category: 'actions',
-  },
-  {
     uk: 'підмітати',
     aliases: ['підмітаю', 'підмітає', 'підмести'],
     en: ['sweep', 'broom'],
@@ -8919,7 +8779,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'actions',
   },
   {
-    uk: 'стрибати через',
+    uk: 'перестрибувати',
     en: ['jump', 'leap', 'hop'],
     arasaacId: 2804,
     category: 'actions',
@@ -9076,7 +8936,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'хокей',
     en: ['hockey'],
-    arasaacId: 10161,
+    arasaacId: 27106,
     category: 'play',
   },
   {
@@ -9117,7 +8977,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     uk: 'флейта',
     aliases: ['сопілка'],
     en: ['flute'],
-    arasaacId: 2396,
+    arasaacId: 25115,
     category: 'play',
   },
   {
