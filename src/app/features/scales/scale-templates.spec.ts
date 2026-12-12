@@ -11,10 +11,8 @@ import { contrastRatio, pickReadableTextColor } from '../boards/color-contrast';
 import { buildScaleFromTemplate, SCALE_TEMPLATES } from './scale-templates';
 
 describe('Scale templates and validation', () => {
-  it('provides 6 starter templates with unique ids and titles covering 3- and 5-level scales', () => {
-    expect(SCALE_TEMPLATES.length).toBeGreaterThanOrEqual(4);
-    expect(SCALE_TEMPLATES.length).toBeLessThanOrEqual(6);
-    expect(SCALE_TEMPLATES).toHaveLength(6);
+  it('provides 13 starter templates with unique ids and titles covering 3- and 5-level scales', () => {
+    expect(SCALE_TEMPLATES).toHaveLength(13);
 
     const ids = SCALE_TEMPLATES.map((t) => t.id);
     const titles = SCALE_TEMPLATES.map((t) => t.title);
@@ -27,8 +25,17 @@ describe('Scale templates and validation', () => {
       'Мій біль',
       'Скільки енергії',
       'Як я себе почуваю',
+      'Моя тривога',
+      'Моя втома',
+      'Наскільки велика проблема',
+      'Мій голод',
+      'Особистий простір',
+      'Наскільки складне завдання',
+      'Чи потрібна перерва',
     ]);
     expect(SCALE_TEMPLATES.find((t) => t.title === 'Як я себе почуваю')?.levelCount).toBe(3);
+    expect(SCALE_TEMPLATES.find((t) => t.title === 'Особистий простір')?.levelCount).toBe(3);
+    expect(SCALE_TEMPLATES.find((t) => t.title === 'Чи потрібна перерва')?.levelCount).toBe(3);
   });
 
   it.each(SCALE_TEMPLATES)(
@@ -65,6 +72,21 @@ describe('Scale templates and validation', () => {
         updatedAt: 1,
       };
       expect(validScale(scale)).toBe(true);
+    },
+  );
+
+  it.each(SCALE_TEMPLATES)(
+    'template «$title» is graded: default colour ramp, distinct labels and strategies',
+    (template) => {
+      const ramp = defaultScaleColors(template.levelCount);
+      for (const [index, level] of template.levels.entries()) {
+        expect(level.color, `${template.id} level ${level.number}`).toBe(ramp[index]);
+      }
+      for (const field of ['label', 'description', 'strategy'] as const) {
+        const values = template.levels.map((level) => level[field]);
+        expect(new Set(values).size, `${template.id}: duplicate ${field}`).toBe(values.length);
+      }
+      expect(template.summary.endsWith('.')).toBe(true);
     },
   );
 

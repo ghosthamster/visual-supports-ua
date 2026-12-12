@@ -63,6 +63,7 @@ describe('talk grids', () => {
 
   it('offers the new topics with distinct titles and appropriate colour groups', () => {
     const titles = TOPICS.map((topic) => topic.title);
+    expect(TOPICS).toHaveLength(25);
     expect(new Set(titles).size).toBe(titles.length);
     expect(titles).toEqual(
       expect.arrayContaining([
@@ -72,6 +73,19 @@ describe('talk grids', () => {
         'Лікар',
         'Свято',
         'Сенсорна перерва',
+        'Перукарня',
+        'Басейн',
+        'Укриття',
+        'Транспорт',
+        'Ігри з друзями',
+        'Малювання',
+        'Музика',
+        'Одяг',
+        'Ванна',
+        'Сон',
+        'Кухня',
+        'Бібліотека',
+        'Подорож',
       ]),
     );
     const cells = TOPICS.flatMap((topic) => starter(topic).cells);

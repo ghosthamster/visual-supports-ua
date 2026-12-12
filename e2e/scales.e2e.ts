@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { SCALE_TEMPLATES } from '../src/app/features/scales/scale-templates';
 import { expect, horizontalOverflow, test } from './fixtures';
 
 const THEME_STORAGE_KEY = 'vs-ua-theme';
@@ -58,7 +59,7 @@ test('create from template, edit a level, show and tap with speech/mute, and pri
   await page.getByRole('button', { name: 'Більше' }).click();
   await page.locator('#more-nav-popover').getByRole('link', { name: 'Шкали' }).click();
   await page.waitForURL(/\/scales$/);
-  await expect(page.locator('.template-card')).toHaveCount(6);
+  await expect(page.locator('.template-card')).toHaveCount(SCALE_TEMPLATES.length);
 
   // Create from template «Мій голос».
   await page.getByRole('button', { name: /^Мій голос/ }).click();
