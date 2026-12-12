@@ -275,7 +275,7 @@
   <router-outlet />
 </main>
 
-<footer class="app-footer no-print">
+<footer class="app-footer no-print" [class.unrouted]="!routed()">
   <div class="footer-inner">
     <a
       routerLink="/about"

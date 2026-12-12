@@ -4,6 +4,7 @@ import {
   computed,
   DOCUMENT,
   inject,
+  Injector,
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -16,8 +17,12 @@ import { BoardShareService } from '../../core/services/board-share.service';
 import { shareErrorMessage } from '../../core/share/board-share';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { BoardCard } from './board-card';
-import { BoardTemplateService } from './board-template.service';
-import { BOARD_TEMPLATES, BOARD_TYPE_BADGE, pinnedId, type BoardTemplate } from './board-templates';
+import {
+  BOARD_TEMPLATES,
+  BOARD_TYPE_BADGE,
+  PREVIEW_PICTOGRAM_IDS,
+  type BoardTemplate,
+} from './board-templates';
 import { templates } from './templates';
 import { TemplateIllustration } from './template-illustration';
 import { WelcomeHero } from './welcome-hero';
@@ -40,7 +45,7 @@ export class Library {
   private readonly document = inject(DOCUMENT);
   private readonly repo = inject(BoardRepository);
   private readonly router = inject(Router);
-  private readonly templateService = inject(BoardTemplateService);
+  private readonly injector = inject(Injector);
   private readonly arasaac = inject(ArasaacClient);
   private readonly share = inject(BoardShareService);
   private readonly welcomeState = inject(WelcomeState);
@@ -49,7 +54,7 @@ export class Library {
     template,
     badge: BOARD_TYPE_BADGE[template.type],
     pictures: template.preview.map((word) =>
-      this.arasaac.imageUrl(pinnedId(word)!, { resolution: 300 }),
+      this.arasaac.imageUrl(PREVIEW_PICTOGRAM_IDS[word], { resolution: 300 }),
     ),
   }));
   protected readonly loadFailed = signal(false);
@@ -65,6 +70,10 @@ export class Library {
   );
   protected readonly showWelcome = computed(
     () => !this.loadFailed() && shouldShowWelcome(this.boards(), this.welcomeDismissed()),
+  );
+  /** True while the saved boards are still being read and the welcome banner is undecided. */
+  protected readonly pending = computed(
+    () => !this.loadFailed() && !this.welcomeDismissed() && this.boards() === undefined,
   );
   protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
     inject(ChildProfileRepository).profiles,
@@ -121,9 +130,13 @@ export class Library {
   }
 
   protected async createFromTemplate(template: BoardTemplate) {
-    await this.open(async (childProfileId) =>
-      this.templateService.create(template, childProfileId ? { childProfileId } : {}),
-    );
+    await this.open(async (childProfileId) => {
+      // Resolving the vocabulary is only needed once a template is picked, so it is loaded then.
+      const { BoardTemplateService } = await import('./board-template.service');
+      return this.injector
+        .get(BoardTemplateService)
+        .create(template, childProfileId ? { childProfileId } : {});
+    });
   }
 
   protected async create(type: BoardType) {

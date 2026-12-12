@@ -145,8 +145,13 @@ small {
   background: var(--soft);
   min-height: 7rem;
 }
+.pending {
+  /* A full screen tall, so the footer stays below the fold while the page fills in. */
+  min-height: 100vh;
+}
 .pictures img {
   flex: 1 1 0;
+  height: auto;
   min-width: 0;
   max-width: 6rem;
   aspect-ratio: 1;

@@ -3,8 +3,8 @@ import type { AppDb } from '../../core/db';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { BoardRepository } from '../../core/services/board-repository';
 import { setupTestDb } from '../../core/services/test-db';
-import { BoardTemplateService } from './board-template.service';
-import { BOARD_TEMPLATES, pinnedId } from './board-templates';
+import { BoardTemplateService, pinnedId } from './board-template.service';
+import { BOARD_TEMPLATES } from './board-templates';
 
 // Dexie captures the Blob constructor at module load (see symbol-library.service.spec).
 await vi.hoisted(async () => {

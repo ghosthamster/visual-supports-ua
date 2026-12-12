@@ -234,4 +234,15 @@ describe('App', () => {
     expect(footer?.textContent).toContain('ARASAAC');
     expect(footer?.textContent).toContain('Sergio Palao');
   });
+
+  it('keeps the footer invisible until the first navigation has finished', async () => {
+    const fixture = TestBed.createComponent(App);
+    const footer = (fixture.nativeElement as HTMLElement).querySelector('footer.app-footer');
+    await fixture.whenStable();
+    expect(footer?.classList.contains('unrouted')).toBe(true);
+
+    await TestBed.inject(Router).navigateByUrl('/');
+    await fixture.whenStable();
+    expect(footer?.classList.contains('unrouted')).toBe(false);
+  });
 });

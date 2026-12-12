@@ -1,6 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import type { Board, SymbolRecord } from '../../core/models';
 import { BoardRepository } from '../../core/services/board-repository';
 import { BoardShareService } from '../../core/services/board-share.service';
@@ -102,12 +102,12 @@ describe('Library', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const tiles = root.querySelectorAll<HTMLButtonElement>('.template-tile');
     tiles[3].click();
-    await fixture.whenStable();
+    // The template service is imported on demand, which whenStable() does not wait for.
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/board', 'one', 'edit']));
     expect(templateService.create).toHaveBeenCalledWith(BOARD_TEMPLATES[3], {});
-    expect(navigate).toHaveBeenCalledWith(['/board', 'one', 'edit']);
     enter(root, 'select', 'p');
     tiles[0].click();
-    await fixture.whenStable();
+    await vi.waitFor(() => expect(templateService.create).toHaveBeenCalledTimes(2));
     expect(templateService.create).toHaveBeenLastCalledWith(BOARD_TEMPLATES[0], {
       childProfileId: 'p',
     });
@@ -118,6 +118,7 @@ describe('Library', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     templateService.create.mockRejectedValue(new Error('full'));
     root.querySelector<HTMLButtonElement>('.template-tile')!.click();
+    await vi.waitFor(() => expect(templateService.create).toHaveBeenCalled());
     await fixture.whenStable();
     expect(root.querySelector('[role=alert]')!.textContent).toContain('Не вдалося створити');
     expect(navigate).not.toHaveBeenCalled();
@@ -294,6 +295,32 @@ describe('Library', () => {
       boards.next([board]);
       await fixture.whenStable();
       expect(root.querySelector('app-welcome-hero')).toBeNull();
+    });
+
+    it('holds the page back until the boards are read, so the banner cannot push painted tiles down', async () => {
+      const original = repo.boards;
+      const later = new Subject<Board[]>();
+      repo.boards = later as unknown as BehaviorSubject<Board[]>;
+      const slow = TestBed.createComponent(Library);
+      const el = slow.nativeElement as HTMLElement;
+      await slow.whenStable();
+      expect(el.querySelector('.pending')).not.toBeNull();
+      expect(el.querySelector('section')).toBeNull();
+
+      later.next([]);
+      await slow.whenStable();
+      expect(el.querySelector('.pending')).toBeNull();
+      expect(el.querySelector('app-welcome-hero')).not.toBeNull();
+      expect(el.querySelectorAll('section').length).toBeGreaterThan(1);
+
+      // Once the welcome has been dismissed nothing can appear above the tiles: no waiting.
+      localStorage.setItem('vs-ua-welcome-dismissed', '1');
+      repo.boards = new Subject() as unknown as BehaviorSubject<Board[]>;
+      const dismissed = TestBed.createComponent(Library);
+      await dismissed.whenStable();
+      expect((dismissed.nativeElement as HTMLElement).querySelector('.pending')).toBeNull();
+      expect((dismissed.nativeElement as HTMLElement).querySelector('section')).not.toBeNull();
+      repo.boards = original;
     });
 
     it('hides the welcome on dismiss and persists dismissal across component reloads', async () => {

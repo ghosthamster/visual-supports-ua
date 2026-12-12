@@ -253,6 +253,10 @@
   font-size: var(--text-sm);
 }
 
+.app-footer.unrouted {
+  visibility: hidden;
+}
+
 .footer-inner {
   max-width: var(--container-max);
   margin: 0 auto;
