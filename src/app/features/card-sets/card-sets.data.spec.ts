@@ -17,7 +17,7 @@ import {
 } from './card-sets.data';
 
 describe('card-sets.data', () => {
-  it('defines all 38 expected preset sets with stable existing ids and valid metadata', () => {
+  it('defines all 59 expected preset sets with stable existing ids and valid metadata', () => {
     const ids = CARD_SETS_PRESETS.map((set) => set.id);
     expect(new Set(ids).size).toBe(CARD_SETS_PRESETS.length);
     expect(ids.slice(0, 7)).toEqual([
@@ -68,6 +68,27 @@ describe('card-sets.data', () => {
       'Почуття 2',
       'Кухня і їжа 2',
       'Домашні справи',
+      'Мої улюблені заняття',
+      'Сенсорна перерва',
+      'На кухні',
+      'Готуємо разом',
+      'Прибираємо вдома',
+      'Ванна кімната',
+      'Шкільне приладдя',
+      'Форми й візерунки',
+      'Де? Прийменники',
+      'Скільки? Більше і менше',
+      'Супи, каші й гарніри',
+      'Перекуси',
+      'Напої',
+      'Лікарі й здоров’я',
+      'Родина',
+      'Фрази для спілкування',
+      'Що відчуває тіло',
+      'Рухи на фізкультурі',
+      'День народження',
+      'Люди в школі',
+      'Місця в школі',
     ]);
 
     for (const preset of CARD_SETS_PRESETS) {
@@ -460,6 +481,43 @@ describe('card-sets.data', () => {
     for (const [a, b] of pairs) {
       expect(Math.abs(labels.indexOf(a) - labels.indexOf(b)), `${a}/${b}`).toBe(1);
     }
+  });
+
+  it('keeps the position cards in opposite pairs and avoids stand-in pictograms', () => {
+    const labels = CARD_SETS_PRESETS.find((set) => set.id === 'positions')?.labels ?? [];
+    const pairs = [
+      ['вгорі', 'внизу'],
+      ['над', 'під'],
+      ['всередині', 'зовні'],
+      ['ліворуч', 'праворуч'],
+      ['попереду', 'позаду'],
+      ['далеко', 'близько'],
+    ];
+    for (const [a, b] of pairs) {
+      expect(labels, a).toContain(a);
+      expect(Math.abs(labels.indexOf(a) - labels.indexOf(b)), `${a}/${b}`).toBe(1);
+    }
+    // These pictograms do not show the word (a woman's hair, a parallelogram, two children).
+    const all = CARD_SETS_PRESETS.flatMap((set) => set.labels);
+    for (const label of ['прямий', 'трапеція', 'збоку']) {
+      expect(all, label).not.toContain(label);
+    }
+  });
+
+  it('colours the new quantity, school-people and phrase cards by word type', () => {
+    const groupOf = (label: string) => {
+      const entry = VOCABULARY_UK.find((item) => item.uk === label);
+      return getFitzgeraldSpec(entry!.category, label).group;
+    };
+    expect(groupOf('школяр')).toBe('people');
+    expect(groupOf('школярка')).toBe('people');
+    expect(groupOf('знак більше')).toBe('emotions');
+    expect(groupOf('сума')).toBe('emotions');
+    expect(groupOf('лазіння')).toBe('actions');
+    expect(groupOf('віднімати')).toBe('actions');
+    // An imperative request, not an infinitive: it keeps the request colour.
+    expect(startsWithInfinitive('навчи мене')).toBe(false);
+    expect(groupOf('навчи мене')).toBe('requests');
   });
 
   it('uses a football goal, not a gate, in the sport set and has no school-bell stand-in', () => {

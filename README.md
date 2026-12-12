@@ -24,10 +24,14 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA), Government of Aragon.
   picture by picture, on the `/vocabulary` page.
 - It is a lazy chunk: the home page does not download it. Search over it is a linear scan
   (about 1 ms per query at this size), so no index is needed.
-- `src/app/features/card-sets/card-sets.data.ts` defines **38 ready-made card sets** (`/sets`)
+- `src/app/features/card-sets/card-sets.data.ts` defines **59 ready-made card sets** (`/sets`)
   built from dictionary labels, including animals, birds and insects, sea life, nature, body parts,
   professions, instruments, fruit and vegetables, opposites, time and calendar, sport, toys, and
-  household chores.
+  household chores, plus favourite activities for choice and token boards, sensory breaks, the
+  kitchen and cooking, cleaning, the bathroom, school supplies, shapes and patterns, positions
+  and quantities, soups and snacks, drinks, doctors and health, family, phrases, body feelings,
+  PE moves, birthdays, and the people and places in a school. Every label in a set needs a pinned
+  pictogram, and every set must fit the tracing worksheet's row width (`worksheets.spec.ts`).
 - `vocabulary-uk.spec.ts` enforces unique ids and forms, lower-case Ukrainian letters only, and an
   English term on every entry. Run it after editing the dictionary.
 - The 1,835 round 3–5 words (1,320 hand-curated ones plus these make the 3,155 total) live in `src/app/data/vocabulary-uk-round3.ts`, a generated file
