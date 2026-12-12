@@ -36,7 +36,7 @@ section {
 .templates {
   display: grid;
   gap: var(--space-4, 16px);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
 }
 
 .template-tile {
@@ -67,7 +67,7 @@ section {
   justify-content: center;
   padding: var(--space-3, 12px);
   background: var(--soft);
-  min-height: 7rem;
+  align-items: center;
 }
 
 .pictures img {
@@ -85,7 +85,7 @@ section {
   display: grid;
   gap: 6px;
   padding: var(--space-4, 16px);
-  align-content: start;
+  grid-template-rows: auto 1fr auto;
   justify-items: start;
 }
 
@@ -153,11 +153,6 @@ small {
 }
 
 @media (max-width: 44rem) {
-  .templates {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
   .profile {
     grid-template-columns: minmax(0, 1fr);
     width: 100%;
@@ -169,5 +164,37 @@ small {
 
   .header-actions > button {
     width: 100%;
+  }
+}
+
+@media (max-width: 42.5rem) {
+  .templates {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .template-tile {
+    grid-template-columns: clamp(6rem, 28vw, 9rem) minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .pictures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: center;
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .pictures img {
+    width: 100%;
+  }
+
+  .copy {
+    padding: var(--space-3, 12px);
+  }
+
+  strong {
+    font-size: var(--text-base);
   }
 }

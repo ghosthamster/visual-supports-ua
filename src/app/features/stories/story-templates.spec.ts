@@ -7,12 +7,20 @@ import { StoryTemplateService } from './story-template.service';
 import { STORY_TEMPLATES, storyTemplatePinnedId, storyTemplateWords } from './story-templates';
 
 describe('STORY_TEMPLATES', () => {
-  it('defines four starter Ukrainian social stories with unique ids and titles', () => {
+  it('defines twelve starter Ukrainian social stories with unique ids and titles', () => {
     expect(STORY_TEMPLATES.map((t) => t.title)).toEqual([
       'Я йду до перукаря',
       'Коли звучить тривога',
       'Я чекаю своєї черги',
       'Я мию руки',
+      'Я йду до лікаря',
+      'Я йду до стоматолога',
+      'Новий учитель',
+      'Ми їдемо автобусом',
+      'Перерва в школі',
+      'Коли гучно',
+      'Я їм у їдальні',
+      'Я лягаю спати',
     ]);
     expect(new Set(STORY_TEMPLATES.map((t) => t.id)).size).toBe(STORY_TEMPLATES.length);
   });
@@ -23,6 +31,8 @@ describe('STORY_TEMPLATES', () => {
       expect(template.preview.length).toBeGreaterThanOrEqual(3);
       expect(template.preview.length).toBeLessThanOrEqual(4);
       expect(template.pages.length).toBeGreaterThanOrEqual(4);
+      const pageWords = template.pages.flatMap((page) => page.words);
+      expect(pageWords).toEqual(expect.arrayContaining([...template.preview]));
       for (const page of template.pages) {
         expect(page.words.length).toBeGreaterThanOrEqual(1);
         expect(page.words.length).toBeLessThanOrEqual(2);

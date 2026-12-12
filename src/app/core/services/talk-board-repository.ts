@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { SymbolRecord } from '../models';
-import { grid, TalkBoard, validTalkBoard } from '../talk-board';
+import { grid, GRID_SIZES, TalkBoard, validTalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
 
@@ -15,15 +15,15 @@ export class TalkBoardRepository {
     cells: TalkBoard['cells'] = [],
     pictures: SymbolRecord[] = [],
   ) {
+    const count = Math.max(grid('3×4').count, cells.length);
+    const size = GRID_SIZES.find((candidate) => grid(candidate).count >= count);
+    if (!size) throw new Error('Забагато клітинок для дошки.');
     const now = Date.now();
     const board: TalkBoard = {
       id: newId(),
       title,
-      size: '3×4',
-      cells: Array.from(
-        { length: Math.max(grid('3×4').count, cells.length) },
-        (_, i) => cells[i] ?? null,
-      ),
+      size,
+      cells: Array.from({ length: grid(size).count }, (_, i) => cells[i] ?? null),
       sentence: false,
       sound: true,
       createdAt: now,

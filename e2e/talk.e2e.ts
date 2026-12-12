@@ -36,14 +36,17 @@ test.describe('tablet', () => {
   }) => {
     const spoken = await mockSpeech(page);
     await start(page);
+    await page.getByLabel('Складати речення').check();
     await page.getByRole('button', { name: 'Клітинка 3, ще' }).click();
     const edit = page.getByRole('dialog', { name: 'Клітинка 3' });
     await edit.getByLabel('Підпис').fill('ще раз');
     await edit.getByLabel('Колір').selectOption({ label: 'Дії' });
     await edit.getByRole('button', { name: 'Зберегти' }).click();
-    await page.getByLabel('Складати речення').check();
+    // The previous save can still be visible until Angular renders the edited cell.
+    await expect(page.getByRole('button', { name: 'Клітинка 3, ще раз' })).toBeVisible();
     await expect(page.getByText('✓ Збережено')).toBeVisible();
     await page.reload();
+    await expect(page.getByLabel('Складати речення')).toBeChecked();
     await page.getByRole('button', { name: 'Показати дитині' }).click();
     const show = page.getByRole('dialog', { name: /Режим показу/ });
     const first = show.getByRole('button', { name: 'я', exact: true });
@@ -69,8 +72,12 @@ test.describe('tablet', () => {
     await expect(show.locator('output')).toBeEmpty();
     await expect(last).toHaveAttribute('aria-pressed', 'false');
     const exit = show.getByRole('button', { name: /Вийти з режиму показу/ });
+    // Keep both presses inside the 450 ms exit window even on a busy runner.
+    const firstPress = Date.now();
+    await page.clock.setFixedTime(firstPress);
     await exit.press('Enter');
     await expect(show).toBeVisible();
+    await page.clock.setFixedTime(firstPress + 150);
     await exit.press('Enter');
     await expect(show).toBeHidden();
     await page.getByLabel('Озвучувати слова').uncheck();
@@ -173,12 +180,30 @@ test('largest board previews and prints on white A4 in either orientation with c
   }
 });
 
+for (const [title, size, count] of [
+  ['Сенсорна перерва', '4×4', 16],
+  ['Лікар', '4×6', 24],
+] as const) {
+  test(`${title} opens with all ${count} cells in the editor and child view`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await start(page, title);
+    await expect(page.getByLabel('Сітка')).toHaveValue(size);
+    await expect(page.getByRole('button', { name: /^Клітинка / })).toHaveCount(count);
+    await expect(page.getByText(/Прихованих клітинок/)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Показати дитині' }).click();
+    const grid = page.locator('app-talk-show .grid');
+    await expect(grid.getByRole('button')).toHaveCount(count);
+    expect(await grid.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+}
+
 for (const theme of ['day', 'night', 'calm', 'contrast']) {
   test('talk navigation fits phones and tablets in ' + theme, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem('vs-ua-theme', value), theme);
     await page.goto('/');
     await page.getByRole('link', { name: 'Спілкування' }).click();
     await expect(page.getByRole('heading', { name: 'Дошки спілкування' })).toBeVisible();
+    await expect(page.locator('.topics button')).toHaveCount(12);
     await page.evaluate(() => document.fonts.ready);
     for (const width of [320, 640, 781, 900, 1024, 1180, 1220, 1300]) {
       await page.setViewportSize({ width, height: 760 });
@@ -187,14 +212,16 @@ for (const theme of ['day', 'night', 'calm', 'contrast']) {
         'aria-current',
         'page',
       );
-      const bad = await page.locator('.app-header a:visible, .theme-trigger').evaluateAll((els) =>
-        els
-          .filter((el) => {
-            const box = el.getBoundingClientRect();
-            return box.left < 0 || box.right > innerWidth || el.scrollWidth > el.clientWidth + 1;
-          })
-          .map((el) => el.textContent?.trim()),
-      );
+      const bad = await page
+        .locator('.app-header a:visible, .theme-trigger, .topics button')
+        .evaluateAll((els) =>
+          els
+            .filter((el) => {
+              const box = el.getBoundingClientRect();
+              return box.left < 0 || box.right > innerWidth || el.scrollWidth > el.clientWidth + 1;
+            })
+            .map((el) => el.textContent?.trim()),
+        );
       expect(bad, String(width)).toEqual([]);
     }
   });

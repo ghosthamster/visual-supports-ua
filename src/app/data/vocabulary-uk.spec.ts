@@ -262,6 +262,23 @@ describe('VOCABULARY_UK', () => {
     expect([...shared].sort()).toEqual([...expected].sort());
   });
 
+  it('pins the new food, school, sensory and social vocabulary', () => {
+    const byUk = new Map(VOCABULARY_UK.map((entry) => [entry.uk, entry]));
+    const pinned = {
+      сирники: 39813,
+      паска: 37213,
+      колядка: 2778,
+      готовий: 32820,
+      фітбол: 22194,
+      блакитний: 3355,
+      інформатика: 9915,
+    };
+    for (const [label, id] of Object.entries(pinned)) {
+      expect(byUk.get(label)?.arasaacId, label).toBe(id);
+    }
+    expect(byUk.get('сирники')?.aliases).toContain('деруни');
+  });
+
   it('pins visually verified pictogram ids for previously mis-mapped entries', () => {
     const byUk = new Map(VOCABULARY_UK.map((entry) => [entry.uk, entry]));
     const pinned: Record<string, number> = {
