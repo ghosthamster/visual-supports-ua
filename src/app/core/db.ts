@@ -1,11 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { AppSettings, Board, ChildProfile, Story, SymbolRecord } from './models';
+import type { TalkBoard } from './talk-board';
 
 /** Single IndexedDB database for the whole app. Bump the version when the schema changes. */
 export class AppDb extends Dexie {
   symbols!: EntityTable<SymbolRecord, 'id'>;
   boards!: EntityTable<Board, 'id'>;
   stories!: EntityTable<Story, 'id'>;
+  talkBoards!: EntityTable<TalkBoard, 'id'>;
   childProfiles!: EntityTable<ChildProfile, 'id'>;
   settings!: EntityTable<AppSettings, 'id'>;
 
@@ -24,6 +26,7 @@ export class AppDb extends Dexie {
       childProfiles: 'id',
       settings: 'id',
     });
+    this.version(3).stores({ talkBoards: 'id, updatedAt' });
   }
 }
 

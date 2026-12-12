@@ -1,0 +1,96 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { from } from 'rxjs';
+import { TalkBoardRepository } from '../../core/services/talk-board-repository';
+import { TalkBoard } from '../../core/talk-board';
+import { SymbolImage } from '../symbols/symbol-image';
+import { starter, Topic, TOPICS } from './topics';
+
+@Component({
+  selector: 'app-talk-list',
+  imports: [RouterLink, SymbolImage],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './talk.scss',
+  template: `
+    <div class="row">
+      <h1>Дошки спілкування</h1>
+      <button class="vs-btn" [disabled]="busy()" (click)="create()">+ Порожня дошка</button>
+    </div>
+    <p>
+      Виберіть тему або створіть власну дошку. Дитина зможе показувати слова на папері чи торкатися
+      їх на екрані.
+    </p>
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    <h2>Готові теми</h2>
+    <div class="topics">
+      @for (topic of topics; track topic.title) {
+        <button class="vs-btn vs-btn--secondary" [disabled]="busy()" (click)="create(topic)">
+          <app-symbol-image [symbol]="topic.picture" />
+          {{ topic.title }}
+        </button>
+      }
+    </div>
+    <h2>Збережені дошки</h2>
+    @for (board of boards(); track board.id) {
+      <div class="row saved">
+        <a [routerLink]="['/talk', board.id]">{{ board.title }} · {{ board.size }}</a>
+        <button
+          class="vs-btn vs-btn--secondary"
+          [attr.aria-label]="'Видалити «' + board.title + '»'"
+          (click)="remove(board)"
+        >
+          Видалити
+        </button>
+      </div>
+    } @empty {
+      @if (boards()) {
+        <p>Тут з’являться створені на цьому пристрої дошки.</p>
+      }
+    }
+  `,
+})
+export class TalkList {
+  private readonly repo = inject(TalkBoardRepository);
+  private readonly router = inject(Router);
+  protected readonly topics = TOPICS.map((topic) => ({
+    ...topic,
+    picture: starter(topic).pictures[topic.preview],
+  }));
+  protected readonly boards = signal<TalkBoard[] | undefined>(undefined);
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+
+  constructor() {
+    from(this.repo.boards)
+      .pipe(takeUntilDestroyed())
+      .subscribe({
+        next: (boards) => this.boards.set(boards),
+        error: () => this.error.set('Не вдалося завантажити дошки.'),
+      });
+  }
+
+  protected async create(topic?: Topic) {
+    this.busy.set(true);
+    try {
+      const preset = topic && starter(topic);
+      const board = await this.repo.create(topic?.title, preset?.cells, preset?.pictures);
+      await this.router.navigate(['/talk', board.id]);
+    } catch {
+      this.error.set('Не вдалося створити дошку. Перевірте, чи є вільне місце на пристрої.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async remove(board: TalkBoard) {
+    if (!confirm('Видалити дошку «' + board.title + '»?')) return;
+    try {
+      await this.repo.delete(board.id);
+    } catch {
+      this.error.set('Не вдалося видалити дошку.');
+    }
+  }
+}

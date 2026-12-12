@@ -1,3 +1,4 @@
+import type { FitzgeraldGroup } from '../../core/talk-board';
 import { LabelPosition, LetterCase } from '../../core/models';
 import { VOCABULARY_UK, VocabularyCategory, VocabularyEntry } from '../../data/vocabulary-uk';
 
@@ -116,7 +117,7 @@ export interface CardSetItem {
  * The topic `VocabularyCategory` gives the default group; `FITZGERALD_GROUP_OVERRIDES` fixes the entries
  * whose word type differs from their topic.
  */
-export type FitzgeraldGroup = 'people' | 'actions' | 'nouns' | 'emotions' | 'requests';
+export type { FitzgeraldGroup } from '../../core/talk-board';
 
 export interface FitzgeraldColorSpec {
   readonly group: FitzgeraldGroup;

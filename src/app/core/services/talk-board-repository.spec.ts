@@ -1,0 +1,81 @@
+import { TestBed } from '@angular/core/testing';
+import Dexie from 'dexie';
+import type { AppDb } from '../db';
+import { BoardRepository } from './board-repository';
+import { TalkBoardRepository } from './talk-board-repository';
+import { setupTestDb } from './test-db';
+
+describe('TalkBoardRepository', () => {
+  let db: AppDb;
+  let repo: TalkBoardRepository;
+  beforeEach(() => {
+    db = setupTestDb();
+    repo = TestBed.inject(TalkBoardRepository);
+  });
+  afterEach(() => db.delete());
+
+  it.each([1, 2])('upgrades a v%i database without losing existing records', async (version) => {
+    const old = new Dexie(db.name);
+    old.version(1).stores({
+      symbols: 'id, source, labelUk, *keywords, favourite, lastUsedAt',
+      boards: 'id, type, updatedAt, childProfileId',
+      childProfiles: 'id',
+      settings: 'id',
+    });
+    const story = { id: 'story', pages: [{ text: 'Привіт', symbolIds: ['photo'] }] };
+    if (version === 2) {
+      old.version(2).stores({ stories: 'id, updatedAt, childProfileId' });
+      await old.table('stories').add(story);
+    }
+    for (const name of ['boards', 'symbols', 'childProfiles', 'settings']) {
+      await old.table(name).add({ id: name, title: 'Збережено' });
+    }
+    old.close();
+    const board = await repo.create();
+    expect(db.verno).toBe(3);
+    for (const name of ['boards', 'symbols', 'childProfiles', 'settings']) {
+      expect(await db.table(name).toArray()).toEqual([{ id: name, title: 'Збережено' }]);
+    }
+    expect(await db.stories.toArray()).toEqual(version === 2 ? [story] : []);
+    expect(await repo.get(board.id)).toEqual(board);
+  });
+
+  it('saves edits and rejects stale saves, including after deletion', async () => {
+    const board = await repo.create();
+    expect(board.cells).toEqual(Array(12).fill(null));
+    const saved = await repo.save({ ...board, title: ' Обід ' });
+    expect(saved.title).toBe('Обід');
+    expect(saved.updatedAt).toBeGreaterThan(board.updatedAt);
+    await expect(repo.save(board)).rejects.toThrow('змінено');
+    expect(await repo.get(board.id)).toEqual(saved);
+    await repo.delete(board.id);
+    await expect(repo.save(saved)).rejects.toThrow('видалено');
+    expect(await repo.get(board.id)).toBeUndefined();
+  });
+
+  it('preserves local symbol edits and guards deletion of hidden symbols', async () => {
+    const record = {
+      id: 'arasaac:123',
+      source: 'arasaac' as const,
+      sourceId: '123',
+      keywords: [],
+      attribution: '',
+      labelUk: 'пити',
+    };
+    await db.symbols.add({ ...record, labelUk: 'Напій', favourite: true });
+    const board = await repo.create(
+      'Їдальня',
+      [null, null, null, null, { symbolId: record.id, label: 'пити' }],
+      [record],
+    );
+    expect((await repo.pictures(board)).get(record.id)).toMatchObject({
+      labelUk: 'Напій',
+      favourite: true,
+    });
+    await repo.save({ ...board, size: '2×2' });
+    const regular = TestBed.inject(BoardRepository);
+    expect(await regular.countBoardsUsingSymbol(record.id)).toBe(1);
+    expect(await regular.removeSymbolReferences(record.id)).toBe(1);
+    expect((await repo.get(board.id))?.cells[4]).toBeNull();
+  });
+});

@@ -1,0 +1,83 @@
+app-talk-print {
+  display: block;
+
+  h2 {
+    text-align: center;
+    font-size: 16pt;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+    margin: 1mm 0 2mm;
+  }
+
+  .paper-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(30mm, 1fr));
+    grid-template-rows: repeat(var(--rows), minmax(36mm, 1fr));
+    flex: 1;
+    min-height: 0;
+    // Images must not expand the grid beyond the physical page.
+    contain: size;
+  }
+
+  .paper-slot {
+    min-height: 0;
+    padding: 1mm;
+  }
+
+  .cuts .paper-slot {
+    outline: 0.25mm dashed currentColor;
+  }
+
+  .paper-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    border: 0.8mm solid var(--key, currentColor);
+    border-radius: 2mm;
+    padding: 1mm;
+    font: var(--weight-bold) 12pt/1.1 var(--font-board);
+    text-align: center;
+    overflow-wrap: anywhere;
+    print-color-adjust: exact;
+  }
+
+  .long {
+    font-size: 10pt;
+  }
+
+  img {
+    width: 100%;
+    flex: 1 1 0;
+    min-height: 0;
+    object-fit: contain;
+  }
+}
+
+@media screen {
+  app-talk-print {
+    &:not(.preview) {
+      display: none;
+    }
+    --paper-width: 210mm;
+    width: var(--paper-width);
+    margin-inline: auto;
+    zoom: min(1, calc((100vw - var(--space-10)) / var(--paper-width)));
+    &.landscape {
+      --paper-width: 297mm;
+    }
+    .sheet {
+      height: 297mm;
+    }
+    .sheet--landscape {
+      height: 210mm;
+    }
+  }
+}
+
+@media print {
+  html:has(app-talk-print.landscape) {
+    page: whiteboard;
+  }
+}

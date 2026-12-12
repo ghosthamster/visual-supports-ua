@@ -1,0 +1,199 @@
+<div class="no-print">
+  <div class="row">
+    @if (preview()) {
+      <button class="vs-btn vs-btn--secondary" (click)="preview.set(false)">
+        ← До редагування
+      </button>
+    } @else {
+      <a routerLink="/talk">← Усі дошки спілкування</a>
+    }
+    @if (board()) {
+      <span role="status">
+        @switch (status()) {
+          @case ('saving') {
+            Зберігаємо…
+          }
+          @case ('saved') {
+            ✓ Збережено
+          }
+          @case ('failed') {
+            <button class="vs-btn" (click)="update({})">Зберегти ще раз</button>
+          }
+        }
+      </span>
+    }
+  </div>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+</div>
+@if (board(); as current) {
+  <div class="no-print">
+    @if (preview()) {
+      <h1>Друк на A4</h1>
+      <div class="row panel">
+        <label
+          >Орієнтація
+          <select class="vs-control" [(ngModel)]="landscape">
+            <option [ngValue]="false">Книжкова</option>
+            <option [ngValue]="true">Альбомна</option>
+          </select>
+        </label>
+        <label><input type="checkbox" [(ngModel)]="cuts" />Лінії розрізу</label>
+        <button class="vs-btn" (click)="print()">Друкувати</button>
+      </div>
+    } @else {
+      <div class="row">
+        <h1>{{ current.title }}</h1>
+        <button class="vs-btn" (click)="showing.set(true)">Показати дитині</button>
+        <button class="vs-btn vs-btn--accent" (click)="preview.set(true)">Друк на A4</button>
+      </div>
+      <div class="row panel">
+        <label class="title"
+          >Назва дошки
+          <input
+            #title
+            class="vs-control"
+            [value]="current.title"
+            (change)="rename(title)"
+            (keydown.enter)="title.blur()"
+            maxlength="60"
+          />
+        </label>
+        <label
+          >Сітка
+          <select #size class="vs-control" (change)="resize(size)">
+            @for (item of sizes; track item) {
+              <option [value]="item" [selected]="item === current.size">{{ item }}</option>
+            }
+          </select>
+        </label>
+        <label
+          ><input
+            type="checkbox"
+            [checked]="current.sound"
+            (change)="update({ sound: !current.sound })"
+          />Озвучувати слова</label
+        >
+        <label
+          ><input
+            type="checkbox"
+            [checked]="current.sentence"
+            (change)="update({ sentence: !current.sentence })"
+          />Складати речення</label
+        >
+      </div>
+      @if (current.sound) {
+        <p>
+          Для озвучення потрібен український голос на пристрої. Без нього слова з’являтимуться на
+          екрані без звуку.
+        </p>
+      }
+      @if (hiddenCount()) {
+        <p role="status">
+          Прихованих клітинок із символами — {{ hiddenCount() }}. Збільште сітку, щоб їх побачити.
+        </p>
+      }
+      <p>
+        Натисніть на клітинку, щоб змінити малюнок, підпис або колір. Стрілками можна поміняти
+        клітинки місцями.
+      </p>
+      <div class="scroll">
+        <div class="grid" [style.--columns]="layout().columns">
+          @for (cell of visible(); track $index; let i = $index) {
+            <div class="cell" [id]="'talk-cell-' + i">
+              <app-symbol-card
+                letterCase="asTyped"
+                [ariaLabel]="'Клітинка ' + (i + 1) + ', ' + (cell?.label || 'обрати символ')"
+                [imageUrl]="cell ? (images().get(cell.symbolId) ?? null) : null"
+                [label]="cell?.label ?? ''"
+                [stepColor]="cell?.group ? color(cell!.group!).color : ''"
+                (pick)="edit(i, dialog)"
+              />
+              <div class="moves">
+                <button
+                  class="vs-btn vs-btn--secondary"
+                  [disabled]="$first"
+                  [attr.aria-label]="'Перемістити клітинку ' + (i + 1) + ' назад'"
+                  (click)="move(i, i - 1)"
+                >
+                  ←
+                </button>
+                <button
+                  class="vs-btn vs-btn--secondary"
+                  [disabled]="$last"
+                  [attr.aria-label]="'Перемістити клітинку ' + (i + 1) + ' вперед'"
+                  (click)="move(i, i + 1)"
+                >
+                  →
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+    <dialog #dialog aria-labelledby="cell-title">
+      <h2 id="cell-title">Клітинка {{ index() + 1 }}</h2>
+      @if (draft(); as cell) {
+        @if (records().get(cell.symbolId); as record) {
+          <app-symbol-image [symbol]="record" />
+        }
+        <label
+          >Підпис
+          <input class="vs-control" maxlength="40" [(ngModel)]="cell.label" />
+        </label>
+        @if (cell.label.length > 40) {
+          <p role="alert">Скоротіть підпис до 40 символів, щоб він умістився в клітинці.</p>
+        }
+        <label
+          >Колір за ключем Фіцджеральда
+          <select class="vs-control" [(ngModel)]="cell.group">
+            <option [ngValue]="undefined">Без кольору</option>
+            @for (group of groups; track group.group) {
+              <option [ngValue]="group.group">{{ group.labelUk }}</option>
+            }
+          </select>
+        </label>
+      }
+      <div class="row">
+        <button class="vs-btn vs-btn--secondary" (click)="pick()">
+          {{ draft() ? 'Змінити символ' : 'Обрати символ' }}
+        </button>
+        @if (current.cells[index()]) {
+          <button class="vs-btn vs-btn--secondary" (click)="apply(null, dialog)">
+            Очистити клітинку
+          </button>
+        }
+      </div>
+      <div class="row">
+        <button class="vs-btn vs-btn--secondary" (click)="dialog.close()">Скасувати</button>
+        @if (draft(); as cell) {
+          <button
+            class="vs-btn"
+            [disabled]="!cell.label.trim() || cell.label.length > 40"
+            (click)="apply(cell, dialog)"
+          >
+            Зберегти
+          </button>
+        }
+      </div>
+    </dialog>
+    <app-symbol-picker (picked)="picked($event)" />
+  </div>
+  @if (showing()) {
+    <app-talk-show
+      [board]="current"
+      [images]="images()"
+      (soundChange)="update({ sound: $event })"
+      (exit)="showing.set(false)"
+    />
+  }
+  <app-talk-print
+    [class.preview]="preview()"
+    [board]="current"
+    [images]="images()"
+    [landscape]="landscape()"
+    [cuts]="cuts()"
+  />
+}

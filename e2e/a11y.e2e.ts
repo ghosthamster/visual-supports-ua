@@ -46,6 +46,7 @@ for (const theme of THEMES) {
 
     const pages: [string, string, string][] = [
       ['library', '/', 'Мої дошки'],
+      ['talk boards', '/talk', 'Дошки спілкування'],
       ['activities', '/activities', 'Завдання'],
       ['card sets', '/sets', 'Набори карток'],
       ['card set «Прохання»', '/sets/requests', 'Прохання'],
@@ -63,6 +64,23 @@ for (const theme of THEMES) {
         await expectNoSeriousViolations(page);
       });
     }
+
+    test('talk editor, cell dialog, child view and print preview', async ({ page }) => {
+      await page.goto('/talk');
+      await page.getByRole('button', { name: 'Урок' }).click();
+      await expect(page.getByLabel('Назва дошки')).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await page.getByRole('button', { name: /^Клітинка 1,/ }).click();
+      await expectNoSeriousViolations(page);
+      await page.keyboard.press('Escape');
+      await page.getByLabel('Складати речення').check();
+      await page.getByRole('button', { name: 'Показати дитині' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'читати' }).click();
+      await expectNoSeriousViolations(page);
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Друк на A4' }).click();
+      await expectNoSeriousViolations(page);
+    });
 
     test('board editor', async ({ page }) => {
       await openEditorWithCards(page);

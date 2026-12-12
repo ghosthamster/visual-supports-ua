@@ -1,5 +1,6 @@
 import { inject, Injectable, type OnDestroy } from '@angular/core';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
+import { clearTalkBoardSymbol, talkBoardUsesSymbol } from '../talk-board';
 import { APP_DB } from './app-db';
 import { ArasaacClient } from './arasaac-client';
 import { boardUsesSymbol, clearBoardSymbol } from './board-repository';
@@ -7,26 +8,38 @@ import { newId, requiredLabel } from './record-utils';
 import { clearStorySymbol, storyUsesSymbol } from './story-repository';
 import type { SymbolSearchResult } from './symbol-search.service';
 
-export class SymbolInUseError extends Error {
-  readonly boards: number;
-  readonly stories: number;
+export interface SymbolUsage {
   readonly boardIds: readonly string[];
   readonly storyIds: readonly string[];
+  readonly talkBoardIds: readonly string[];
+}
 
-  constructor(boardIds: readonly string[], storyIds: readonly string[]) {
-    super('Цей символ використовується на дошках або в соціальних історіях.');
+export class SymbolInUseError extends Error implements SymbolUsage {
+  readonly boards: number;
+  readonly stories: number;
+  readonly talkBoards: number;
+  readonly boardIds: readonly string[];
+  readonly storyIds: readonly string[];
+  readonly talkBoardIds: readonly string[];
+
+  constructor({ boardIds, storyIds, talkBoardIds }: SymbolUsage) {
+    super(
+      'Цей символ використовується на дошках, у соціальних історіях або на дошках спілкування.',
+    );
     this.boardIds = [...boardIds];
     this.storyIds = [...storyIds];
+    this.talkBoardIds = [...talkBoardIds];
     this.boards = boardIds.length;
     this.stories = storyIds.length;
+    this.talkBoards = talkBoardIds.length;
   }
 }
 
+/** Separate confirmed snapshots because ids may coincide across tables. */
 export interface DeleteSymbolOptions {
-  /** Snapshot of board ids confirmed by the user for reference removal. */
   confirmedBoardIds?: readonly string[];
-  /** Snapshot of story ids confirmed by the user for reference removal. */
   confirmedStoryIds?: readonly string[];
+  confirmedTalkBoardIds?: readonly string[];
 }
 
 function sameIdSet(actual: readonly string[], expected: readonly string[]): boolean {
@@ -128,53 +141,59 @@ export class SymbolLibraryService implements OnDestroy {
     return this.db.symbols.toArray();
   }
 
-  /** Removes the symbol from the library. Boards that still reference it keep working without a picture. */
-  async delete(id: string): Promise<void> {
-    await this.db.symbols.delete(id);
+  /** Without an explicit confirmation only unused symbols may be deleted. */
+  delete(id: string): Promise<void> {
+    return this.deleteSafely(id);
   }
 
-  /** Returns a consistent snapshot of board and story ids currently referencing this symbol. */
-  async findUsage(id: string): Promise<{ boardIds: string[]; storyIds: string[] }> {
-    const { boards, stories } = this.db;
-    return this.db.transaction('r', boards, stories, async () => {
-      const [affectedBoards, affectedStories] = await Promise.all([
-        boards.filter((board) => boardUsesSymbol(board, id)).toArray(),
-        stories.filter((story) => storyUsesSymbol(story, id)).toArray(),
-      ]);
-      return {
-        boardIds: affectedBoards.map((board) => board.id),
-        storyIds: affectedStories.map((story) => story.id),
-      };
-    });
+  /** Called inside the caller's transaction so the preview and deletion use identical filters. */
+  private async readUsage(id: string) {
+    const [boards, stories, talkBoards] = await Promise.all([
+      this.db.boards.filter((board) => boardUsesSymbol(board, id)).toArray(),
+      this.db.stories.filter((story) => storyUsesSymbol(story, id)).toArray(),
+      this.db.talkBoards.filter((board) => talkBoardUsesSymbol(board, id)).toArray(),
+    ]);
+    const usage: SymbolUsage = {
+      boardIds: boards.map((board) => board.id),
+      storyIds: stories.map((story) => story.id),
+      talkBoardIds: talkBoards.map((board) => board.id),
+    };
+    return { boards, stories, talkBoards, usage };
   }
 
-  /**
-   * Atomically re-checks usage across boards and stories, verifies the affected board and story
-   * ids match the user's confirmed snapshot, removes references, and deletes the symbol in ONE
-   * Dexie transaction. Throws `SymbolInUseError` with the latest ids without deleting if usage
-   * changed after confirmation.
-   */
+  async findUsage(id: string): Promise<SymbolUsage> {
+    const { boards, stories, talkBoards } = this.db;
+    return this.db.transaction(
+      'r',
+      boards,
+      stories,
+      talkBoards,
+      async () => (await this.readUsage(id)).usage,
+    );
+  }
+
+  /** Re-check the confirmed ids, clear references and delete the symbol under one write lock. */
   async deleteSafely(id: string, options: DeleteSymbolOptions = {}): Promise<void> {
-    const confirmedBoardIds = options.confirmedBoardIds ?? [];
-    const confirmedStoryIds = options.confirmedStoryIds ?? [];
-    const { boards, stories, symbols } = this.db;
-    await this.db.transaction('rw', boards, stories, symbols, async () => {
-      const affectedBoards = await boards.filter((board) => boardUsesSymbol(board, id)).toArray();
-      const affectedStories = await stories.filter((story) => storyUsesSymbol(story, id)).toArray();
-      const actualBoardIds = affectedBoards.map((board) => board.id);
-      const actualStoryIds = affectedStories.map((story) => story.id);
+    const { boards, stories, talkBoards, symbols } = this.db;
+    await this.db.transaction('rw', [boards, stories, talkBoards, symbols], async () => {
+      const affected = await this.readUsage(id);
+      const { boardIds, storyIds, talkBoardIds } = affected.usage;
       if (
-        !sameIdSet(actualBoardIds, confirmedBoardIds) ||
-        !sameIdSet(actualStoryIds, confirmedStoryIds)
+        !sameIdSet(boardIds, options.confirmedBoardIds ?? []) ||
+        !sameIdSet(storyIds, options.confirmedStoryIds ?? []) ||
+        !sameIdSet(talkBoardIds, options.confirmedTalkBoardIds ?? [])
       ) {
-        throw new SymbolInUseError(actualBoardIds, actualStoryIds);
+        throw new SymbolInUseError(affected.usage);
       }
       const now = Date.now();
-      for (const board of affectedBoards) {
+      for (const board of affected.boards) {
         await boards.put(clearBoardSymbol(board, id, now));
       }
-      for (const story of affectedStories) {
+      for (const story of affected.stories) {
         await stories.put(clearStorySymbol(story, id, now));
+      }
+      for (const board of affected.talkBoards) {
+        await talkBoards.put(clearTalkBoardSymbol(board, id, now));
       }
       await symbols.delete(id);
     });

@@ -3,6 +3,7 @@ import { expect, horizontalOverflow, test } from './fixtures';
 const ROUTES = [
   '/',
   '/activities',
+  '/talk',
   '/sets',
   '/sets/requests',
   '/stories',
@@ -14,7 +15,9 @@ const ROUTES = [
   '/import',
 ];
 
-const NAV_SWEEP_WIDTHS = [320, 360, 390, 640, 781, 900, 1024, 1180, 1280, 1400] as const;
+const NAV_SWEEP_WIDTHS = [
+  320, 330, 360, 375, 390, 639, 640, 779, 780, 781, 899, 900, 1023, 1024, 1180, 1280, 1400,
+] as const;
 
 // 320 is the narrowest phone width WCAG 1.4.10 (reflow) cares about.
 for (const width of [320, 330, 360]) {
@@ -42,7 +45,7 @@ for (const width of [320, 330, 360]) {
       }
       // Every primary nav tab (links + «Більше» button) is fully visible and not clipped.
       const items = page.locator('.main-nav > a.nav-link, .main-nav > button.nav-more-trigger');
-      await expect(items).toHaveCount(4);
+      await expect(items).toHaveCount(5);
       for (const item of await items.all()) {
         const clipped = await item.evaluate((el) =>
           [...el.querySelectorAll('span')].some(
@@ -63,12 +66,17 @@ for (const theme of ['day', 'contrast'] as const) {
       localStorage.setItem('vs-ua-theme', t);
     }, theme);
     await page.goto('/stories');
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Соціальні історії' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Соціальні історії' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await page.evaluate(() => document.fonts.ready);
 
+    await expect(page.locator('.main-nav > :is(a, button) .nav-label')).toHaveText([
+      'Дошки',
+      'Історії',
+      'Завдання',
+      'Спілкування',
+      'Більше',
+    ]);
     const headerHeights: number[] = [];
 
     for (const width of NAV_SWEEP_WIDTHS) {
@@ -104,15 +112,30 @@ for (const theme of ['day', 'contrast'] as const) {
         const clippedItems = items
           .filter((el) => {
             const label = el.querySelector<HTMLElement>('.nav-label');
-            if (!label) return false;
-            return label.scrollWidth > label.clientWidth + 1 || el.scrollWidth > el.clientWidth + 1;
+            if (!label) return true;
+            const text = label.getBoundingClientRect();
+            const tab = el.getBoundingClientRect();
+            return (
+              parseFloat(getComputedStyle(label).fontSize) < 12 ||
+              tab.left < 0 ||
+              tab.right > innerWidth ||
+              tab.width < 44 ||
+              tab.height < 44 ||
+              text.width === 0 ||
+              text.left < tab.left ||
+              text.right > tab.right ||
+              label.scrollWidth > label.clientWidth + 1 ||
+              el.scrollWidth > el.clientWidth + 1
+            );
           })
           .map((el) => el.textContent?.trim());
         const wrappedItems = items
           .filter((el) => {
             const label = el.querySelector<HTMLElement>('.nav-label');
             if (!label) return false;
-            return label.getClientRects().length > 1;
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            return range.getClientRects().length > 1;
           })
           .map((el) => el.textContent?.trim());
         const brandText = document.querySelector<HTMLElement>('.brand-text');
@@ -122,8 +145,7 @@ for (const theme of ['day', 'contrast'] as const) {
           !!brandStyle &&
           brandStyle.position !== 'absolute' &&
           brandText.getBoundingClientRect().width > 2;
-        const brandClipped =
-          brandVisible && brandText.scrollWidth > brandText.clientWidth + 1;
+        const brandClipped = brandVisible && brandText.scrollWidth > brandText.clientWidth + 1;
         return { clippedItems, wrappedItems, brandClipped };
       });
 

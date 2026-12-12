@@ -11,11 +11,20 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { SymbolRecord } from '../../core/models';
-import { SymbolInUseError, SymbolLibraryService } from '../../core/services/symbol-library.service';
+import {
+  SymbolInUseError,
+  SymbolLibraryService,
+  type SymbolUsage,
+} from '../../core/services/symbol-library.service';
 import { SymbolImage } from './symbol-image';
 import { SymbolPicker } from './symbol-picker';
 
 export type LibraryFilter = 'all' | 'favourites' | 'photos';
+
+function joinList(items: string[]): string {
+  if (items.length < 2) return items.join('');
+  return items.slice(0, -1).join(', ') + ' та ' + items.at(-1);
+}
 
 function messageOf(error: unknown): string {
   return error instanceof Error && error.message
@@ -48,12 +57,26 @@ export class SymbolsPage {
   protected readonly editingId = signal<string | null>(null);
   protected readonly editLabel = signal('');
   protected readonly toDelete = signal<SymbolRecord | null>(null);
-  /** Snapshot of board and story ids showing the symbol that is about to be deleted. */
-  private readonly usedBoardIds = signal<readonly string[]>([]);
-  private readonly usedStoryIds = signal<readonly string[]>([]);
-  protected readonly usedOnBoards = computed(() => this.usedBoardIds().length);
-  protected readonly usedInStories = computed(() => this.usedStoryIds().length);
-  protected readonly isUsed = computed(() => this.usedOnBoards() > 0 || this.usedInStories() > 0);
+  private readonly usage = signal<SymbolUsage>({ boardIds: [], storyIds: [], talkBoardIds: [] });
+  protected readonly usageText = computed(() => {
+    const { boardIds, storyIds, talkBoardIds } = this.usage();
+    const places: string[] = [];
+    const sources: string[] = [];
+    if (boardIds.length) {
+      places.push(`на ${boardIds.length} ${this.boardsWord(boardIds.length)}`);
+      sources.push('дошок');
+    }
+    if (storyIds.length) {
+      places.push(this.storiesPhrase(storyIds.length));
+      sources.push('історій');
+    }
+    if (talkBoardIds.length) {
+      places.push(`на ${talkBoardIds.length} ${this.boardsWord(talkBoardIds.length)} спілкування`);
+      sources.push('дошок спілкування');
+    }
+    if (!places.length) return null;
+    return { places: joinList(places), sources: joinList(sources) };
+  });
   protected readonly error = signal('');
 
   protected readonly counts = computed(() => ({
@@ -117,15 +140,12 @@ export class SymbolsPage {
 
   protected async askDelete(record: SymbolRecord): Promise<void> {
     this.error.set('');
-    let usage: { boardIds: string[]; storyIds: string[] };
     try {
-      usage = await this.library.findUsage(record.id);
+      this.usage.set(await this.library.findUsage(record.id));
     } catch (error) {
       this.error.set(messageOf(error));
       return;
     }
-    this.usedBoardIds.set(usage.boardIds);
-    this.usedStoryIds.set(usage.storyIds);
     this.toDelete.set(record);
     // The dialog body is rendered from toDelete(), so open it only once it exists: the browser
     // then focuses the first button inside.
@@ -140,25 +160,23 @@ export class SymbolsPage {
     else this.toDelete.set(null);
   }
 
-  /** Deletes the symbol, re-checking board and story ids atomically against the confirmed snapshot. */
+  /** Deletes the symbol, re-checking usage atomically against the confirmed snapshot. */
   protected async confirmDelete(clearReferences = false): Promise<void> {
     const record = this.toDelete();
     if (!record) return;
-    const confirmedBoardIds = clearReferences ? this.usedBoardIds() : [];
-    const confirmedStoryIds = clearReferences ? this.usedStoryIds() : [];
-    // «Видалити» on a symbol that is used is not offered; guard the other path as well.
-    if (this.isUsed() && !clearReferences) return;
+    if (this.usageText() && !clearReferences) return;
+    const { boardIds, storyIds, talkBoardIds } = this.usage();
     this.error.set('');
     try {
       await this.library.deleteSafely(record.id, {
-        confirmedBoardIds,
-        confirmedStoryIds,
+        confirmedBoardIds: boardIds,
+        confirmedStoryIds: storyIds,
+        confirmedTalkBoardIds: talkBoardIds,
       });
     } catch (error) {
       if (error instanceof SymbolInUseError) {
         // Usage changed after the dialog opened; refresh the warning and keep the dialog open.
-        this.usedBoardIds.set(error.boardIds);
-        this.usedStoryIds.set(error.storyIds);
+        this.usage.set(error);
         return;
       }
       this.error.set(messageOf(error));

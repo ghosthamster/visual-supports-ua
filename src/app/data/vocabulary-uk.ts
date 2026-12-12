@@ -1131,6 +1131,12 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'requests',
   },
   {
+    uk: 'не',
+    en: ['not', 'no'],
+    arasaacId: 5526,
+    category: 'requests',
+  },
+  {
     uk: 'не знаю',
     aliases: ['не знаю відповіді'],
     en: ["i don't know", 'i do not know', 'do not know'],
@@ -1314,6 +1320,13 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'requests',
   },
   // People
+  {
+    uk: 'я',
+    aliases: ['мене', 'мені'],
+    en: ['I', 'me'],
+    arasaacId: 6632,
+    category: 'people',
+  },
   {
     uk: 'вчитель',
     aliases: ['вчителька', 'учитель', 'учителька', 'педагог', 'вихователь', 'вихователька'],

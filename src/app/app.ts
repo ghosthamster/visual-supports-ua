@@ -43,8 +43,7 @@ export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
   { path: '/', label: 'Дошки', icon: 'boards', exact: true },
   { path: '/stories', label: 'Історії', icon: 'stories' },
   { path: '/activities', label: 'Завдання', icon: 'activities' },
-  // Uncomment to add «Спілкування» as the 4th primary item (5th tab with «Більше»):
-  // { path: '/talk', label: 'Спілкування', icon: 'talk' },
+  { path: '/talk', label: 'Спілкування', icon: 'talk' },
 ];
 
 export const MORE_NAV_ITEMS: readonly NavItem[] = [
