@@ -30,7 +30,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA), Government of Aragon.
   household chores.
 - `vocabulary-uk.spec.ts` enforces unique ids and forms, lower-case Ukrainian letters only, and an
   English term on every entry. Run it after editing the dictionary.
-- Round 3 words (about 1,160) live in `src/app/data/vocabulary-uk-round3.ts`, a generated file
+- The 1,023 round 3 words (1,320 hand-curated ones plus these make the 2,343 total) live in `src/app/data/vocabulary-uk-round3.ts`, a generated file
   (the hand-curated entries stay in `vocabulary-uk.ts`; one array literal of 2,000+ entries is too
   big for the TypeScript compiler). To add or replace a reviewed batch:
   `node scripts/add-vocabulary.mjs words.json`. It checks that every word, alias and pictogram id is

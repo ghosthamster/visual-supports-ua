@@ -115,8 +115,9 @@ export interface CardSetItem {
  *                                     (colours, shapes, sizes, opposites, positions)
  * - `requests` -> Pink   (`#d63d82`): requests, answers and social phrases (так, ні, допоможи, стоп, ще…)
  *
- * The topic `VocabularyCategory` gives the default group; `FITZGERALD_GROUP_OVERRIDES` fixes the entries
- * whose word type differs from their topic.
+ * The topic `VocabularyCategory` gives the default group. A label that starts with an infinitive is
+ * always a verb (green); `FITZGERALD_GROUP_OVERRIDES` fixes the remaining entries whose word type
+ * differs from their topic.
  */
 export type { FitzgeraldGroup } from '../../core/talk-board';
 
@@ -172,8 +173,8 @@ export const FITZGERALD_KEY: readonly FitzgeraldColorSpec[] = [
   },
   {
     group: 'emotions',
-    labelUk: 'Емоції та стани',
-    shortLabelUk: 'Емоції',
+    labelUk: 'Емоції, стани й ознаки',
+    shortLabelUk: 'Емоції й ознаки',
     color: '#2563eb',
     categories: ['emotions', 'descriptors'],
   },
@@ -225,6 +226,12 @@ const FITZGERALD_BY_CATEGORY: Record<VocabularyCategory, FitzgeraldColorSpec> = 
  * category (e.g. verbs stored under food, school, hygiene, routine, play, emotions, or requests).
  */
 export const FITZGERALD_GROUP_OVERRIDES: Readonly<Record<string, FitzgeraldGroup>> = {
+  // People and professions filed under a topic (sport, music, school): the people colour.
+  воротар: 'people',
+  чемпіон: 'people',
+  вокаліст: 'people',
+  гітарист: 'people',
+  випускник: 'people',
   // Routine verbs
   'йти до школи': 'actions',
   роздягнутися: 'actions',
@@ -352,6 +359,28 @@ export const FITZGERALD_GROUP_OVERRIDES: Readonly<Record<string, FitzgeraldGroup
   'мені подобається': 'requests',
 };
 
+/** Ukrainian infinitive endings: -ти, -тися/-тись (reflexive), -чи, -чися/-чись («пекти», «берегтися»). */
+const INFINITIVE = /^[а-щьюяєіїґ'’-]+(?:ти|тися|тись|чи|чися|чись)$/u;
+
+/** Plural nouns and adverbs that only look like infinitives and keep their topic colour. */
+const NOT_INFINITIVES: ReadonlySet<string> = new Set([
+  'фрукти',
+  'шорти',
+  'ноти',
+  'кастаньєти',
+  'навпроти',
+  'мати',
+]);
+
+/**
+ * True when the label starts with an infinitive («відчиняти двері», «дути свічки», «радити»): such
+ * a card is a verb card, whichever topic it was filed under.
+ */
+export function startsWithInfinitive(label: string): boolean {
+  const firstWord = label.trim().toLowerCase().split(/\s+/u)[0] ?? '';
+  return INFINITIVE.test(firstWord) && !NOT_INFINITIVES.has(firstWord);
+}
+
 export function getFitzgeraldSpecForGroup(group: FitzgeraldGroup): FitzgeraldColorSpec {
   return FITZGERALD_BY_GROUP[group];
 }
@@ -364,6 +393,10 @@ export function getFitzgeraldSpec(
     const override = FITZGERALD_GROUP_OVERRIDES[label];
     if (override) {
       return FITZGERALD_BY_GROUP[override];
+    }
+    // Every other verb is recognised by its infinitive, so a newly added word cannot be missed.
+    if (category !== 'actions' && startsWithInfinitive(label)) {
+      return FITZGERALD_BY_GROUP.actions;
     }
   }
   return FITZGERALD_BY_CATEGORY[category];
@@ -845,7 +878,8 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
   {
     id: 'holidays',
     titleUk: 'Свята',
-    descriptionUk: 'Українські та шкільні свята, традиції, привітання й святкові атрибути.',
+    descriptionUk:
+      'Головні свята й святкові речі: день народження, Різдво, новорічна ялинка, писанка, подарунок, торт зі свічками й феєрверк.',
     labels: [
       'свято',
       'день народження',
@@ -1161,13 +1195,11 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
       'широкий',
       'вузький',
       'гладкий',
-      'тонкий',
+      'шорсткий',
       'новий',
       'старий',
       'холодний',
       'теплий',
-      'шорсткий',
-      'тихий',
       'сильний',
       'слабкий',
       'чистий',
@@ -1176,6 +1208,8 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
       'сухий',
       'твердий',
       "м'який",
+      'відкритий',
+      'закритий',
     ],
   },
   {
@@ -1236,7 +1270,7 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
       'змагання',
       'чемпіон',
       "м'яч",
-      'ворота',
+      'футбольні ворота',
       'спортивний костюм',
       'секундомір',
       'естафета',
@@ -1277,10 +1311,9 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
     id: 'holidays-dates',
     titleUk: 'Свята: дати і традиції',
     descriptionUk:
-      'Шкільні та державні свята, святкові традиції й дії: від першого дзвоника до карнавалу.',
+      'Свята, дати й святкові дії: день батька, день святого Валентина, Івана Купала, весілля, карнавал, ярмарок і прикрашання ялинки.',
     labels: [
       'дути свічки',
-      'перший дзвоник',
       'весілля',
       'ярмарок',
       'день батька',
@@ -1418,7 +1451,8 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
   {
     id: 'chores',
     titleUk: 'Домашні справи',
-    descriptionUk: 'Покрокові картки для прибирання, прання та простих справ удома й у класі.',
+    descriptionUk:
+      'Домашні справи та інструменти: прання, прасування, прибирання, шиття, дрібний ремонт, а також відро, пилосос і праска.',
     labels: [
       'прати',
       'прасувати',
@@ -1524,12 +1558,14 @@ export function searchVocabularyForCards(
     const ukNorm = normalizeUkSearch(entry.uk);
     const aliasesNorm = (entry.aliases ?? []).map(normalizeUkSearch);
 
+    // Same order as the symbol search: an exact label, then an exact alias (typing «грати» finds
+    // «гратися» before any word that merely starts with «грати»), then prefixes, then substrings.
     let rank = Number.POSITIVE_INFINITY;
     if (ukNorm === normalized) {
       rank = 0;
-    } else if (ukNorm.startsWith(normalized)) {
-      rank = 1;
     } else if (aliasesNorm.some((alias) => alias === normalized)) {
+      rank = 1;
+    } else if (ukNorm.startsWith(normalized)) {
       rank = 2;
     } else if (aliasesNorm.some((alias) => alias.startsWith(normalized))) {
       rank = 3;

@@ -2060,12 +2060,6 @@ const REQUESTS: VocabularyEntry[] = [
     category: 'requests',
   },
   {
-    uk: 'допоможи мені',
-    en: ['help me', 'help', 'assistance'],
-    arasaacId: 10141,
-    category: 'requests',
-  },
-  {
     uk: 'залиш мене',
     aliases: ['залиш мене в спокої'],
     en: ['leave me alone', 'go away', 'alone'],
@@ -5679,6 +5673,13 @@ const TIME: VocabularyEntry[] = [
     category: 'time',
   },
   {
+    uk: 'лютий місяць',
+    aliases: ['лютого', 'другий місяць'],
+    en: ['February'],
+    arasaacId: 35945,
+    category: 'time',
+  },
+  {
     uk: 'березень',
     aliases: ['березня', 'березень місяць', 'третій місяць'],
     en: ['March'],
@@ -5863,6 +5864,13 @@ const TIME: VocabularyEntry[] = [
 
 // Sport and exercise
 const SPORT: VocabularyEntry[] = [
+  {
+    uk: 'футбольні ворота',
+    aliases: ['воріт футбольних', 'ворота для футболу'],
+    en: ['football goal', 'soccer goal', 'goal'],
+    arasaacId: 27230,
+    category: 'sport',
+  },
   {
     uk: 'присідати',
     aliases: ['присідаю', 'присідає', 'присідання'],
@@ -6961,13 +6969,6 @@ const MUSIC: VocabularyEntry[] = [
 
 // Holidays and celebrations
 const HOLIDAYS: VocabularyEntry[] = [
-  {
-    uk: 'перший дзвоник',
-    aliases: ['початок уроків', 'дзвоник на урок'],
-    en: ['bell'],
-    arasaacId: 6230,
-    category: 'holidays',
-  },
   {
     uk: 'відпустка',
     aliases: ['відпустки', 'відпустку'],

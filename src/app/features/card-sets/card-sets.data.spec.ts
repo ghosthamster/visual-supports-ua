@@ -13,6 +13,7 @@ import {
   resolvePresetCards,
   saveCardSetsPrintSettings,
   searchVocabularyForCards,
+  startsWithInfinitive,
 } from './card-sets.data';
 
 describe('card-sets.data', () => {
@@ -343,6 +344,154 @@ describe('card-sets.data', () => {
     expect(byApostrophe[0]?.uk).toBe("м'яч");
 
     expect(searchVocabularyForCards('   ')).toEqual([]);
+  });
+
+  it('ranks an exact alias ahead of label prefixes and keeps it within the result limit', () => {
+    const grati = searchVocabularyForCards('грати');
+    expect(grati[0]?.uk).toBe('гратися');
+    // Many «грати в …» labels start with the query; none of them may push «гратися» out.
+    expect(grati.length).toBeGreaterThan(1);
+    expect(searchVocabularyForCards('грати', VOCABULARY_UK, 1)[0]?.uk).toBe('гратися');
+
+    // «гра» is an alias of «гратися»; «гра…» labels come after it.
+    expect(searchVocabularyForCards('гра')[0]?.uk).toBe('гратися');
+
+    // An exact label still wins over an exact alias of another entry.
+    const exactLabel = searchVocabularyForCards('пити');
+    expect(exactLabel[0]?.uk).toBe('пити');
+
+    // «пере…»: every result starts with, or contains, the query; the order is deterministic.
+    const pere = searchVocabularyForCards('пере');
+    expect(pere).toHaveLength(12);
+    expect(
+      pere.every(
+        (entry) => entry.uk.includes('пере') || entry.aliases?.some((a) => a.includes('пере')),
+      ),
+    ).toBe(true);
+    expect(searchVocabularyForCards('пере')).toEqual(pere);
+  });
+
+  it('colours every verb with the verb colour, wherever its topic category is', () => {
+    const verbs = [
+      ['відчиняти двері', 'home'],
+      ['зачиняти двері', 'home'],
+      ['зачиняти вікно', 'home'],
+      ['дути свічки', 'holidays'],
+      ['задути свічки', 'holidays'],
+      ['радити', 'people'],
+      ['грати в шахи', 'play'],
+      ['чистити зуби', 'hygiene'],
+      ['сумувати', 'emotions'],
+      ['мерзнути', 'nature'],
+    ] as const;
+    for (const [label, category] of verbs) {
+      expect(startsWithInfinitive(label), label).toBe(true);
+      expect(getFitzgeraldSpec(category, label).group, label).toBe('actions');
+    }
+    // Pairs agree with each other.
+    expect(getFitzgeraldSpec('home', 'зачиняти двері').group).toBe(
+      getFitzgeraldSpec('home', 'відчиняти двері').group,
+    );
+    expect(getFitzgeraldSpec('holidays', 'дути свічки').group).toBe(
+      getFitzgeraldSpec('holidays', 'задути свічки').group,
+    );
+  });
+
+  it('keeps plural nouns and adverbs that only look like infinitives in their topic colour', () => {
+    for (const [label, category, group] of [
+      ['фрукти', 'food', 'nouns'],
+      ['шорти', 'clothes', 'nouns'],
+      ['ноти', 'music', 'nouns'],
+      ['кастаньєти', 'music', 'nouns'],
+      ['мати', 'people', 'people'],
+      ['навпроти', 'descriptors', 'emotions'],
+    ] as const) {
+      expect(startsWithInfinitive(label), label).toBe(false);
+      expect(getFitzgeraldSpec(category, label).group, label).toBe(group);
+    }
+  });
+
+  it('colours no dictionary label that starts with an infinitive as a noun, person or descriptor', () => {
+    const wrong = VOCABULARY_UK.filter(
+      (entry) =>
+        startsWithInfinitive(entry.uk) &&
+        getFitzgeraldSpec(entry.category, entry.uk).group !== 'actions',
+    ).map((entry) => entry.uk);
+    expect(wrong).toEqual([]);
+  });
+
+  it('gives professions and people filed under other topics the people colour', () => {
+    for (const [label, category] of [
+      ['воротар', 'sport'],
+      ['чемпіон', 'sport'],
+      ['вокаліст', 'music'],
+      ['гітарист', 'music'],
+      ['випускник', 'school'],
+      ['хірург', 'people'],
+      ['футболіст', 'people'],
+    ] as const) {
+      expect(getFitzgeraldSpec(category, label).group, label).toBe('people');
+    }
+  });
+
+  it('names the descriptors in the blue legend entry', () => {
+    const blue = FITZGERALD_KEY.find((item) => item.group === 'emotions');
+    expect(blue?.shortLabelUk).toBe('Емоції й ознаки');
+    expect(blue?.labelUk).toContain('ознаки');
+  });
+
+  it('builds the opposites set only from complete pairs', () => {
+    const labels = CARD_SETS_PRESETS.find((set) => set.id === 'descriptors')?.labels ?? [];
+    const pairs = [
+      ['великий', 'маленький'],
+      ['високий', 'низький'],
+      ['довгий', 'короткий'],
+      ['широкий', 'вузький'],
+      ['гладкий', 'шорсткий'],
+      ['новий', 'старий'],
+      ['холодний', 'теплий'],
+      ['сильний', 'слабкий'],
+      ['чистий', 'брудний'],
+      ['мокрий', 'сухий'],
+      ['твердий', "м'який"],
+      ['відкритий', 'закритий'],
+    ];
+    expect([...labels].sort()).toEqual(pairs.flat().sort());
+    for (const [a, b] of pairs) {
+      expect(Math.abs(labels.indexOf(a) - labels.indexOf(b)), `${a}/${b}`).toBe(1);
+    }
+  });
+
+  it('uses a football goal, not a gate, in the sport set and has no school-bell stand-in', () => {
+    const sport = CARD_SETS_PRESETS.find((set) => set.id === 'sport');
+    expect(sport?.labels).not.toContain('ворота');
+    expect(sport?.labels).toContain('футбольні ворота');
+    const goal = resolvePresetCards(sport!).find((card) => card.label === 'футбольні ворота');
+    expect(goal?.arasaacId).toBe(27230);
+    for (const preset of CARD_SETS_PRESETS) {
+      expect(preset.labels, preset.id).not.toContain('перший дзвоник');
+    }
+    // «допоможи мені» is a spelling of «допоможи», not a card with an emergency picture.
+    expect(VOCABULARY_UK.some((entry) => entry.uk === 'допоможи мені')).toBe(false);
+    expect(searchVocabularyForCards('допоможи мені')[0]?.uk).toBe('допоможи');
+  });
+
+  it('has a month entry for лютий that is not the adjective, with the usual forms', () => {
+    const month = VOCABULARY_UK.find((entry) => entry.uk === 'лютий місяць');
+    expect(month?.category).toBe('time');
+    expect(month?.aliases).toEqual(expect.arrayContaining(['лютого', 'другий місяць']));
+    expect(searchVocabularyForCards('лютого')[0]?.uk).toBe('лютий місяць');
+    expect(searchVocabularyForCards('лютий')[0]?.uk).toBe('лютий');
+  });
+
+  it('describes the holidays and chores sets by what they contain', () => {
+    const description = (id: string) =>
+      CARD_SETS_PRESETS.find((set) => set.id === id)?.descriptionUk ?? '';
+    for (const id of ['holidays', 'holidays-dates', 'chores']) {
+      expect(description(id), id).not.toMatch(
+        /шкільн|державн|привітанн|покрокові|у класі|дзвоник/i,
+      );
+    }
   });
 
   it('formats Ukrainian card counts with correct pluralisation', () => {

@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
+  assertBaseParsed,
   DICTIONARY_FILE,
   MAX_CHUNK,
+  parseArgs,
   parseCategories,
   parseEntries,
   run,
@@ -204,4 +206,63 @@ test('drops words that were removed on purpose earlier, with a note, instead of 
   );
   assert.equal(notes.length, 2);
   assert.equal(conflicts.length, 0);
+});
+
+test('reads a dictionary checked out with Windows line endings', async () => {
+  const { args, out } = setup([word('січень', 10)]);
+  writeFileSync(args.dictionary, DICTIONARY.replaceAll('\n', '\r\n'));
+  assert.equal(parseEntries(DICTIONARY.replaceAll('\n', '\r\n')).length, 2);
+  assert.deepEqual(parseCategories(DICTIONARY.replaceAll('\n', '\r\n')), ['food', 'toys', 'time']);
+  const result = await run(args);
+  assert.equal(result.conflicts.length, 0);
+  assert.equal(result.total, 3);
+  assert.deepEqual(labels(out), ['січень']);
+});
+
+test('fails loudly when the base dictionary parses to no entries or fewer than it declares', async () => {
+  assert.throws(() => assertBaseParsed(DICTIONARY, []), /Parsed only 0 base entries/);
+  assert.throws(
+    () => assertBaseParsed(DICTIONARY, parseEntries(DICTIONARY).slice(1)),
+    /only 1 base/,
+  );
+  assertBaseParsed(DICTIONARY, parseEntries(DICTIONARY));
+
+  // An array header the parser does not recognise: nothing would be checked against, so refuse.
+  const { args } = setup([word('січень', 10)]);
+  writeFileSync(
+    args.dictionary,
+    DICTIONARY.replace('const BASE_VOCABULARY: VocabularyEntry[]', 'export const BASE = <T>'),
+  );
+  await assert.rejects(run(args), /Refusing to continue/);
+});
+
+test('rejects an option flag without a value before running', () => {
+  assert.throws(() => parseArgs(['words.json', '--out']), /Option --out needs a value/);
+  assert.throws(
+    () => parseArgs(['--export', '--dry-run', 'words.json']),
+    /Option --export needs a value/,
+  );
+  assert.throws(
+    () => parseArgs(['words.json', '--out', '--dry-run']),
+    /Option --out needs a value/,
+  );
+  assert.throws(() => parseArgs(['words.json', '--nope']), /Unknown option/);
+  const parsed = parseArgs(['words.json', '--out', 'x.ts', '--export', 'NAME', '--dry-run']);
+  assert.deepEqual(
+    [parsed.jsonPath, parsed.out, parsed.exportName, parsed.dryRun],
+    ['words.json', 'x.ts', 'NAME', true],
+  );
+});
+
+test('requires at least one Ukrainian letter in labels and aliases', () => {
+  const { accepted, conflicts } = validateBatch(
+    [word("'", 1), word('- -', 2), word('січень', 3, { aliases: ['-'] }), word('березень', 4)],
+    [],
+    ['time'],
+  );
+  assert.deepEqual(
+    accepted.map((e) => e.uk),
+    ['березень'],
+  );
+  assert.equal(conflicts.filter((c) => c.includes('no Ukrainian letter')).length, 3);
 });

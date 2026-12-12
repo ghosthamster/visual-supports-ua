@@ -36,6 +36,7 @@ export const MAX_CHUNK = 300;
 
 /** Lower-case Ukrainian letters, apostrophe (ASCII or typographic), hyphen and spaces. */
 const UK_TEXT = /^[а-щьюяєіїґ'’ -]+$/;
+const UK_LETTER = /[а-щьюяєіїґ]/;
 
 /** English comment header written above each category's entries. */
 export const CATEGORY_HEADERS = {
@@ -82,9 +83,26 @@ export const EXCLUDED_WORDS = [
 /** Teachers type the apostrophe in several ways; compare them as one letter. */
 export const normalize = (text) => text.replaceAll('’', "'").replaceAll('ʼ', "'").toLowerCase();
 
+/** Source files may have been checked out with Windows line endings; the parsers expect `\n`. */
+export const normalizeNewlines = (source) => source.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+
+/**
+ * Throws when the base dictionary was not parsed completely: no entries at all, or fewer than the
+ * `uk: '...'` lines the file contains (an array header the parser did not recognise).
+ */
+export function assertBaseParsed(source, base) {
+  const declared = (source.match(/^[ \t]+uk:\s*["'`]/gm) ?? []).length;
+  if (base.length === 0 || base.length < declared) {
+    throw new Error(
+      `Parsed only ${base.length} base entries but the dictionary file declares ${declared}. ` +
+        'Refusing to continue: the array layout of vocabulary-uk.ts may have changed.',
+    );
+  }
+}
+
 /** The category names, in the order of the `VocabularyCategory` union. */
 export function parseCategories(source) {
-  const match = /export type VocabularyCategory =([^;]+);/.exec(source);
+  const match = /export type VocabularyCategory =([^;]+);/.exec(normalizeNewlines(source));
   if (!match) {
     throw new Error('Cannot find `export type VocabularyCategory` in the dictionary file.');
   }
@@ -95,7 +113,8 @@ export function parseCategories(source) {
  * Evaluates the entries (pure object literals) of every
  * `const NAME: VocabularyEntry[] = [` ... `];` array in a source file, in order.
  */
-export function parseEntries(source) {
+export function parseEntries(rawSource) {
+  const source = normalizeNewlines(rawSource);
   // Skips the concatenating export (`= [\n  ...A,`): only arrays of object literals count.
   const header = /const \w+: VocabularyEntry\[\] = \[\n(?=\s*(?:\{|\/\/))/g;
   const entries = [];
@@ -161,6 +180,10 @@ export function validateBatch(batch, existing, categories) {
       }
       if (!UK_TEXT.test(text)) {
         fail(`${JSON.stringify(text)} has characters other than lower-case Ukrainian letters`);
+      } else if (!UK_LETTER.test(text)) {
+        fail(
+          `${JSON.stringify(text)} has no Ukrainian letter (only apostrophes, hyphens or spaces)`,
+        );
       }
     }
     if (new Set(aliases).size !== aliases.length) fail('duplicate alias within the entry');
@@ -269,9 +292,10 @@ export async function run({
   dryRun = false,
   prettierOptions,
 }) {
-  const source = readFileSync(dictionary, 'utf8');
+  const source = normalizeNewlines(readFileSync(dictionary, 'utf8'));
   const categories = parseCategories(source);
   const base = parseEntries(source);
+  assertBaseParsed(source, base);
   const batch = JSON.parse(readFileSync(jsonPath, 'utf8'));
 
   const report = validateBatch(batch, base, categories);
@@ -308,13 +332,20 @@ export async function run({
   return result;
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const args = { jsonPath: undefined, out: DEFAULT_OUT, exportName: DEFAULT_EXPORT, dryRun: false };
+  const valueOf = (flag, index) => {
+    const value = argv[index];
+    if (value === undefined || value.startsWith('--')) {
+      throw new Error(`Option ${flag} needs a value.`);
+    }
+    return value;
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--dry-run') args.dryRun = true;
-    else if (arg === '--out') args.out = argv[++i];
-    else if (arg === '--export') args.exportName = argv[++i];
+    else if (arg === '--out') args.out = valueOf(arg, ++i);
+    else if (arg === '--export') args.exportName = valueOf(arg, ++i);
     else if (arg.startsWith('--')) throw new Error(`Unknown option ${arg}`);
     else args.jsonPath = arg;
   }

@@ -1089,6 +1089,7 @@ const BASE_VOCABULARY: VocabularyEntry[] = [
       'потрібна допомога',
       'мені потрібна допомога',
       'допомогти мені',
+      'допоможи мені',
     ],
     en: ['help', 'assist'],
     arasaacId: 32648,
