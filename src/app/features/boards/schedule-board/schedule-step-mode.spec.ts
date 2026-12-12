@@ -40,7 +40,6 @@ describe('ScheduleStepMode', () => {
     let state = done;
     const push = () => {
       fixture.componentRef.setInput('filledSteps', makeSteps(state));
-      fixture.componentRef.setInput('allDone', state.length > 0 && state.every(Boolean));
       fixture.detectChanges();
     };
     fixture.componentInstance.toggleDone.subscribe((index) => {
@@ -58,7 +57,11 @@ describe('ScheduleStepMode', () => {
     push();
   }
 
-  const progress = () => el.querySelector('.step-progress-label')?.textContent?.trim();
+  const progress = () =>
+    el
+      .querySelector('.step-progress-label')
+      ?.textContent?.match(/^\s*Крок \d+ з \d+/)?.[0]
+      .trim();
   const label = () => el.querySelector('.card-label')?.textContent?.trim();
   const button = (text: string) =>
     Array.from(el.querySelectorAll<HTMLButtonElement>('button.step-btn')).find(
@@ -153,7 +156,6 @@ describe('ScheduleStepMode', () => {
     fixture.detectChanges();
     expect(progress()).toBe('Крок 3 з 3');
     fixture.componentRef.setInput('filledSteps', makeSteps([false, false, false]));
-    fixture.componentRef.setInput('allDone', false);
     fixture.detectChanges();
     expect(progress()).toBe('Крок 1 з 3');
   });
@@ -223,6 +225,157 @@ describe('ScheduleStepMode', () => {
       setup([true, true]);
       key('ArrowLeft');
       expect(progress()).toBe('Крок 2 з 2');
+    });
+  });
+
+  it('announces the step text with the progress, in one live region without buttons', () => {
+    setup([false, false]);
+    const live = el.querySelector('.step-progress-label')!;
+    expect(live.getAttribute('role')).toBe('status');
+    expect(live.textContent?.replace(/\s+/g, ' ').trim()).toBe('Крок 1 з 2: Крок 1');
+    expect(live.querySelector('button')).toBeNull();
+    button('Готово, далі').click();
+    fixture.detectChanges();
+    expect(el.querySelector('.step-progress-label')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Крок 2 з 2: Крок 2',
+    );
+  });
+
+  it('puts the finish status on the message only, not on the wrapper with the buttons', () => {
+    setup([true, true]);
+    const finish = el.querySelector('.step-finish')!;
+    expect(finish.getAttribute('role')).toBeNull();
+    const status = finish.querySelector('[role="status"]')!;
+    expect(status.textContent).toContain('Усі кроки виконано');
+    expect(status.querySelector('button')).toBeNull();
+  });
+
+  describe('out of order and changing steps', () => {
+    it('finishes from the first step when every other step was already done', () => {
+      setup([false, true, true, true]);
+      expect(progress()).toBe('Крок 1 з 4');
+      button('Готово, далі').click();
+      fixture.detectChanges();
+      expect(toggled).toEqual([0]);
+      expect(el.querySelector('.step-finish')).not.toBeNull();
+    });
+
+    it('skips steps that are done and goes to the next open one', () => {
+      setup([false, true, false, true]);
+      key('ArrowRight');
+      expect(progress()).toBe('Крок 3 з 4');
+      key('ArrowRight');
+      expect(el.querySelector('.step-finish')).not.toBeNull();
+      expect(toggled).toEqual([0, 2]);
+    });
+
+    it('goes back to an earlier open step before the finish screen', () => {
+      setup([true, false, false]);
+      key('ArrowRight');
+      expect(progress()).toBe('Крок 3 з 3');
+      // The teacher leaves the open step 3 for step 2 and wants to go on again.
+      key('ArrowLeft');
+      key('ArrowRight');
+      expect(progress()).toBe('Крок 3 з 3');
+    });
+
+    it('does not stay on the finish screen when a step is added', () => {
+      setup([true, true]);
+      expect(el.querySelector('.step-finish')).not.toBeNull();
+      fixture.componentRef.setInput('filledSteps', makeSteps([false, true, true]));
+      fixture.detectChanges();
+      expect(el.querySelector('.step-finish')).toBeNull();
+      expect(progress()).toBe('Крок 1 з 3');
+    });
+
+    it('stays inside the steps when steps are removed', () => {
+      setup([false, false, false, false]);
+      key('ArrowRight');
+      key('ArrowRight');
+      key('ArrowRight');
+      expect(progress()).toBe('Крок 4 з 4');
+      fixture.componentRef.setInput('filledSteps', makeSteps([true, true]));
+      fixture.detectChanges();
+      expect(el.querySelector('.step-finish')).not.toBeNull();
+    });
+  });
+
+  describe('focus', () => {
+    afterEach(() => vi.useRealTimers());
+
+    async function settle() {
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(5);
+      fixture.detectChanges();
+    }
+
+    it('moves focus to «Готово, далі» when «Назад» becomes disabled on the first step', async () => {
+      vi.useFakeTimers();
+      setup([true, false]);
+      await settle();
+      const back = button('Назад');
+      back.focus();
+      expect(document.activeElement).toBe(back);
+      back.click();
+      fixture.detectChanges();
+      expect(progress()).toBe('Крок 1 з 2');
+      expect(back.disabled).toBe(true);
+      expect(document.activeElement).toBe(button('Готово, далі'));
+    });
+
+    it('takes focus from the adult’s view switch it was just chosen in', async () => {
+      vi.useFakeTimers();
+      const host = document.createElement('app-schedule-view-switch');
+      const trigger = document.createElement('button');
+      host.append(trigger);
+      document.body.append(host);
+      try {
+        trigger.focus();
+        setup([false, false]);
+        await settle();
+        expect(document.activeElement).toBe(button('Готово, далі'));
+        // The keyboard now works on the steps.
+        expect(key('ArrowRight').defaultPrevented).toBe(true);
+        expect(progress()).toBe('Крок 2 з 2');
+      } finally {
+        host.remove();
+      }
+    });
+
+    it('moves focus back to «Готово, далі» after the corner reset removed its own button', async () => {
+      vi.useFakeTimers();
+      setup([false, false, false]);
+      await settle();
+      button('Готово, далі').click();
+      fixture.detectChanges();
+      button('Готово, далі').click();
+      fixture.detectChanges();
+      expect(progress()).toBe('Крок 3 з 3');
+      // The reset button in the show toolbar takes focus, then leaves with the progress.
+      const reset = document.createElement('button');
+      document.body.append(reset);
+      reset.focus();
+      reset.remove();
+      fixture.componentRef.setInput('filledSteps', makeSteps([false, false, false]));
+      await settle();
+      expect(progress()).toBe('Крок 1 з 3');
+      expect(document.activeElement).toBe(button('Готово, далі'));
+    });
+
+    it('leaves focus alone when it is on something deliberate', async () => {
+      vi.useFakeTimers();
+      setup([false, false]);
+      await settle();
+      const other = document.createElement('button');
+      document.body.append(other);
+      try {
+        other.focus();
+        button('Готово, далі').click();
+        await settle();
+        expect(document.activeElement).toBe(other);
+      } finally {
+        other.remove();
+      }
     });
   });
 

@@ -220,6 +220,22 @@ describe('BackupService', () => {
     await expect(backups.inspectBackup(file)).rejects.toThrow('пошкоджено');
   });
 
+  it('round-trips every schedule show mode and rejects an unknown one', async () => {
+    for (const showMode of ['all', 'nowNext', 'step'] as const) {
+      const board = await boards.create('schedule');
+      board.style.showMode = showMode;
+      const saved = await boards.save(board);
+      const file = await backups.exportBackup();
+      await backups.clearAll();
+      await backups.importBackup(file, 'replace');
+      expect((await boards.get(saved.id))?.style.showMode).toBe(showMode);
+    }
+    const board = await boards.create('schedule');
+    (board.style as { showMode: string }).showMode = 'carousel';
+    const file = new Blob([JSON.stringify({ ...empty, boards: [board] })]);
+    await expect(backups.inspectBackup(file)).rejects.toThrow('пошкоджено');
+  });
+
   it('validates and counts a backup without writing, and clears every table on request', async () => {
     await boards.create('token');
     await db.symbols.add(photo);

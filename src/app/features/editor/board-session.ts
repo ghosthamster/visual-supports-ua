@@ -256,7 +256,11 @@ export class BoardSession {
   setShowMode(showMode: ScheduleShowMode): void {
     const board = this.board();
     if (!board || board.type !== 'schedule' || (board.style.showMode ?? 'all') === showMode) return;
-    this.change({ ...board, style: { ...board.style, showMode } });
+    // Same path as a done tap: it patches just this style field, so a rename elsewhere neither
+    // conflicts nor takes the choice back (a full save would, and Show then reloads the board).
+    this.board.set({ ...board, style: { ...board.style, showMode } });
+    this.pending.push(() => this.repository.setShowMode(board, showMode));
+    void this.flush();
   }
 
   resetDone(): void {

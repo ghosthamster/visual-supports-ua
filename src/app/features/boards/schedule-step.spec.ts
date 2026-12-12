@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { clampPosition, startPosition, stepKeyAction, stepProgressLabel } from './schedule-step';
+import {
+  clampPosition,
+  nextPosition,
+  resolvePosition,
+  startPosition,
+  stepKeyAction,
+  stepProgressLabel,
+} from './schedule-step';
 
 const key = (k: string, mods: Partial<KeyboardEvent> = {}) => ({
   key: k,
@@ -63,5 +70,51 @@ describe('stepProgressLabel', () => {
     expect(stepProgressLabel(0, 7)).toBe('Крок 1 з 7');
     expect(stepProgressLabel(2, 7)).toBe('Крок 3 з 7');
     expect(stepProgressLabel(6, 7)).toBe('Крок 7 з 7');
+  });
+});
+
+describe('nextPosition', () => {
+  it('goes to the next step that is not done', () => {
+    expect(nextPosition([false, false, false], 0)).toBe(1);
+    expect(nextPosition([true, false, true, false], 1)).toBe(3);
+  });
+
+  it('finishes when nothing else is open, whatever order the steps were done in', () => {
+    expect(nextPosition([true, true, true, true], 0)).toBe(4);
+    expect(nextPosition([true, true, true], 2)).toBe(3);
+  });
+
+  it('goes back to an earlier open step before finishing', () => {
+    expect(nextPosition([true, false, true], 2)).toBe(1);
+  });
+
+  it('handles an empty schedule', () => {
+    expect(nextPosition([], 0)).toBe(0);
+  });
+});
+
+describe('resolvePosition', () => {
+  it('follows the board while the teacher has not moved', () => {
+    expect(resolvePosition(null, [true, false, false])).toBe(1);
+    expect(resolvePosition(null, [true, true])).toBe(2);
+  });
+
+  it('keeps the chosen step, inside the steps', () => {
+    expect(resolvePosition(0, [true, true, false])).toBe(0);
+    expect(resolvePosition(9, [false, false, false])).toBe(0);
+    expect(resolvePosition(-3, [true, true])).toBe(0);
+  });
+
+  it('does not stick to the finish screen when a step is inserted or comes undone', () => {
+    // Finished three steps; a new open step appears where the finish screen was.
+    expect(resolvePosition(3, [true, true, true, false])).toBe(3);
+    // The open step is in front: go there, not to the last step.
+    expect(resolvePosition(5, [true, false, true, true, true])).toBe(1);
+    expect(resolvePosition(3, [false, true, true])).toBe(0);
+  });
+
+  it('stays on the finish screen only while every step is done', () => {
+    expect(resolvePosition(3, [true, true, true])).toBe(3);
+    expect(resolvePosition(5, [true, true, true])).toBe(3);
   });
 });

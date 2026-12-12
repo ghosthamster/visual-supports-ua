@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
-import type { Board, BoardItem, BoardType } from '../models';
+import type { Board, BoardItem, BoardType, ScheduleShowMode } from '../models';
 import { clearTalkBoardSymbol, talkBoardUsesSymbol } from '../talk-board';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
@@ -152,6 +152,14 @@ export class BoardRepository {
     return this.updateProgress(board, (stored) => ({
       ...stored,
       items: stored.items.map((item) => ({ ...item, done: false })),
+    }));
+  }
+
+  /** Show mode: only the way a schedule is shown changes, so a concurrent rename survives. */
+  setShowMode(board: Board, showMode: ScheduleShowMode): Promise<Board> {
+    return this.updateProgress(board, (stored) => ({
+      ...stored,
+      style: { ...stored.style, showMode },
     }));
   }
 

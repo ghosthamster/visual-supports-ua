@@ -82,6 +82,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     steps: steps(
       'кран|відкрити кран',
       'умитися',
+      'закрити|закрити кран',
       'рушник|витерти обличчя',
       'дзеркало|подивитися в дзеркало',
     ),
@@ -128,8 +129,8 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     group: 'clothes',
     steps: steps(
       'роздягальня|прийти в роздягальню',
-      'куртка|зняти куртку',
       'шапка|зняти шапку',
+      'куртка|зняти куртку',
       'повісити одяг',
       'роззутися',
       'перевзутися|взути змінне взуття',
@@ -187,6 +188,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     steps: steps(
       'перерва',
       'туалет',
+      'мити руки',
       'пити|напитися води',
       'гратися',
       'шкільний дзвінок|дзвінок',
@@ -291,6 +293,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     group: 'home',
     steps: steps(
       'туалет',
+      'мити руки',
       'піжама|надіти піжаму',
       'чистити зуби',
       'ліжко|лягти в ліжко',
@@ -473,7 +476,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     title: 'Що мені потрібно?',
     type: 'choice',
     group: 'choice',
-    header: 'Мені потрібно...',
+    header: 'Я хочу сказати...',
     steps: steps('допоможи', 'мені потрібна перерва', 'хочу пити', 'туалет'),
   },
   {
@@ -481,7 +484,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     title: 'Що мені потрібно: ще',
     type: 'choice',
     group: 'choice',
-    header: 'Мені потрібно...',
+    header: 'Я хочу сказати...',
     steps: steps('хочу їсти', 'хочу спати', 'мені боляче', 'не розумію'),
   },
   {
@@ -489,7 +492,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     title: 'Що болить?',
     type: 'choice',
     group: 'choice',
-    header: 'У мене болить...',
+    header: 'Що болить?',
     steps: steps('болить голова', 'болить живіт', 'болить зуб', 'болить горло'),
   },
 

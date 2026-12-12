@@ -82,4 +82,53 @@ describe('ScheduleViewSwitch', () => {
     fixture.detectChanges();
     expect(el.querySelector('.panel')).toBeNull();
   });
+
+  it('closes with Escape pressed anywhere, even when focus left the panel', () => {
+    open();
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    outside.focus();
+    let reached = false;
+    const spy = () => (reached = true);
+    document.addEventListener('keydown', spy);
+    try {
+      const escape = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      outside.dispatchEvent(escape);
+      fixture.detectChanges();
+      expect(escape.defaultPrevented).toBe(true);
+      // Nothing after the switch (such as the dialog's own handling) sees this Escape.
+      expect(reached).toBe(false);
+      expect(el.querySelector('.panel')).toBeNull();
+      expect(document.activeElement).toBe(trigger());
+    } finally {
+      document.removeEventListener('keydown', spy);
+      outside.remove();
+    }
+
+    // Closed again: Escape passes straight through to show mode.
+    const again = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(again);
+    expect(again.defaultPrevented).toBe(false);
+  });
+
+  it('points aria-controls at the list only while it exists', () => {
+    expect(trigger().hasAttribute('aria-controls')).toBe(false);
+    open();
+    const id = trigger().getAttribute('aria-controls');
+    expect(id).toBeTruthy();
+    expect(el.querySelector(`#${id}`)).toBe(el.querySelector('.panel'));
+    trigger().click();
+    fixture.detectChanges();
+    expect(trigger().hasAttribute('aria-controls')).toBe(false);
+  });
+
+  it('returns focus to the button after a choice', () => {
+    open();
+    options()[1].click();
+    expect(document.activeElement).toBe(trigger());
+  });
 });

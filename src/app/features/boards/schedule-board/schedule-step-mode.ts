@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
   effect,
   ElementRef,
@@ -14,7 +15,7 @@ import {
 import { BoardStyle, SymbolSize } from '../../../core/models';
 import { reducedMotionSignal } from '../board-motion';
 import { SymbolCard } from '../symbol-card/symbol-card';
-import { clampPosition, startPosition, stepKeyAction, stepProgressLabel } from '../schedule-step';
+import { nextPosition, resolvePosition, stepKeyAction, stepProgressLabel } from '../schedule-step';
 import { ScheduleStep } from './schedule-now-next';
 
 /**
@@ -40,8 +41,8 @@ import { ScheduleStep } from './schedule-now-next';
     } @else if (finished()) {
       <!-- While the shared celebration overlay is up it is the finish screen. -->
       @if (!showCelebration()) {
-        <div class="step-empty step-finish" role="status">
-          <p class="step-empty-title">Усі кроки виконано</p>
+        <div class="step-empty step-finish">
+          <p class="step-empty-title" role="status">Усі кроки виконано</p>
           <div class="step-actions step-actions--finish">
             <button type="button" class="step-btn step-btn--back" (click)="back()">Назад</button>
             <button #againBtn type="button" class="step-btn step-btn--next" (click)="again()">
@@ -52,7 +53,9 @@ import { ScheduleStep } from './schedule-now-next';
       }
     } @else {
       <div class="step-progress">
-        <p class="step-progress-label" aria-live="polite">{{ progressLabel() }}</p>
+        <p class="step-progress-label" role="status" aria-atomic="true">
+          {{ progressLabel() }}<span class="step-progress-text">{{ currentSuffix() }}</span>
+        </p>
         <ol class="step-dots" aria-hidden="true">
           @for (step of filledSteps(); track step.index; let i = $index) {
             <li
@@ -88,6 +91,7 @@ import { ScheduleStep } from './schedule-now-next';
 
       <div class="step-actions">
         <button
+          #backBtn
           type="button"
           class="step-btn step-btn--back"
           [disabled]="position() === 0"
@@ -109,7 +113,6 @@ export class ScheduleStepMode {
   readonly cardSize = input.required<SymbolSize>();
   /** Filled steps only, in schedule order. */
   readonly filledSteps = input.required<readonly ScheduleStep[]>();
-  readonly allDone = input<boolean>(false);
   /** While the shared celebration overlay is up it owns the keyboard. */
   readonly showCelebration = input<boolean>(false);
 
@@ -118,12 +121,14 @@ export class ScheduleStepMode {
   readonly resetAll = output<void>();
 
   protected readonly reducedMotion = reducedMotionSignal();
+  private readonly backBtn = viewChild<ElementRef<HTMLButtonElement>>('backBtn');
   private readonly nextBtn = viewChild<ElementRef<HTMLButtonElement>>('nextBtn');
   private readonly againBtn = viewChild<ElementRef<HTMLButtonElement>>('againBtn');
 
   /** Where the teacher moved to; null follows the board's done state (start or resume). */
   private readonly chosen = signal<number | null>(null);
   private previousDone = 0;
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
 
   private readonly doneCount = computed(
     () => this.filledSteps().filter((step) => step.item.done).length,
@@ -131,9 +136,10 @@ export class ScheduleStepMode {
 
   /** 0-based index among the filled steps; `total` is the finish screen. */
   protected readonly position = computed(() => {
-    const steps = this.filledSteps();
-    const wanted = this.chosen() ?? startPosition(steps.map((step) => !!step.item.done));
-    return clampPosition(wanted, steps.length, this.allDone());
+    return resolvePosition(
+      this.chosen(),
+      this.filledSteps().map((step) => !!step.item.done),
+    );
   });
   protected readonly finished = computed(
     () => this.filledSteps().length > 0 && this.position() >= this.filledSteps().length,
@@ -145,34 +151,53 @@ export class ScheduleStepMode {
   protected readonly progressLabel = computed(() =>
     stepProgressLabel(this.position(), this.filledSteps().length),
   );
+  /** What the screen reader hears after «Крок 2 з 7»: «: намилити руки», the step's own text. */
+  protected readonly currentSuffix = computed(() => {
+    const step = this.shown()[0];
+    const text = step?.label.trim() || step?.item.heading?.trim();
+    return text ? `: ${text}` : '';
+  });
 
   constructor() {
     // «Ще раз», the corner reset and edits from another tab all lower the done count: start over
     // from the first open step rather than staying where the teacher was.
     effect(() => {
       const done = this.doneCount();
-      if (done < this.previousDone) this.chosen.set(null);
+      if (done < this.previousDone) {
+        this.chosen.set(null);
+        // The corner reset button disappears with the progress it clears; keep the keyboard here.
+        this.focusNextIfLost();
+      }
       this.previousDone = done;
     });
     // Keyboard focus follows the active button: the finish screen swaps the buttons.
     effect(() => this.againBtn()?.nativeElement.focus());
-    // Take focus from the dialog's exit button so Space/Enter go on instead of pressing it.
-    effect((cleanup) => {
+    // Take focus from the dialog's exit button, or from the adult's view list the step view was
+    // just chosen in, so Space/Enter/arrows go on instead of pressing or reopening those.
+    effect(() => {
+      if (this.nextBtn()) this.focusNextIfLost();
+    });
+    inject(DestroyRef).onDestroy(() => this.timers.forEach(clearTimeout));
+  }
+
+  /** Moves focus to «Готово, далі» unless the teacher is deliberately somewhere else. */
+  private focusNextIfLost(): void {
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
       const button = this.nextBtn();
       if (!button) return;
-      const timer = setTimeout(() => {
-        const active = this.document.activeElement;
-        if (
-          !active ||
-          active === this.document.body ||
-          active instanceof HTMLDialogElement ||
-          active.classList.contains('show-btn--exit')
-        ) {
-          button.nativeElement.focus({ preventScroll: true });
-        }
-      });
-      cleanup(() => clearTimeout(timer));
+      const active = this.document.activeElement;
+      if (
+        !active ||
+        active === this.document.body ||
+        active instanceof HTMLDialogElement ||
+        active.classList.contains('show-btn--exit') ||
+        active.closest('app-schedule-view-switch')
+      ) {
+        button.nativeElement.focus({ preventScroll: true });
+      }
     });
+    this.timers.add(timer);
   }
 
   protected next(): void {
@@ -181,11 +206,19 @@ export class ScheduleStepMode {
     const step = steps[position];
     if (!step) return;
     if (!step.item.done) this.toggleDone.emit(step.index);
-    this.chosen.set(position + 1);
+    const done = steps.map((entry) => !!entry.item.done);
+    done[position] = true;
+    this.chosen.set(nextPosition(done, position));
   }
 
   protected back(): void {
-    this.chosen.set(Math.max(0, this.position() - 1));
+    const target = Math.max(0, this.position() - 1);
+    this.chosen.set(target);
+    // «Назад» is disabled on the first step; do not leave the keyboard on a dead button.
+    const back = this.backBtn()?.nativeElement;
+    if (target === 0 && back && this.document.activeElement === back) {
+      this.nextBtn()?.nativeElement.focus({ preventScroll: true });
+    }
   }
 
   protected again(): void {

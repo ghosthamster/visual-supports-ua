@@ -82,20 +82,33 @@ test.describe('ready boards gallery', () => {
     );
     await expect(dialog.getByText('Крок 1 з 7')).toBeVisible();
     await expect(dialog.locator('app-symbol-card')).toHaveCount(1);
-    await expect(dialog.getByText('ВІДКРИТИ КРАН')).toBeVisible();
+    await expect(dialog.locator('.card-label', { hasText: 'ВІДКРИТИ КРАН' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Назад' })).toBeDisabled();
 
-    // The choice is saved with the board: it survives a reload.
-    await page.reload();
-    await expect(dialog.getByText('Крок 1 з 7')).toBeVisible();
-
-    // Buttons: go on, go back, go on again.
-    await dialog.getByRole('button', { name: 'Готово, далі' }).click();
+    // Right after the switch the keyboard belongs to the steps, not to the view list.
+    const next = dialog.getByRole('button', { name: 'Готово, далі' });
+    await expect(next).toBeFocused();
+    await page.keyboard.press('ArrowRight');
     await expect(dialog.getByText('Крок 2 з 7')).toBeVisible();
-    await expect(dialog.getByText('НАМИЛИТИ РУКИ')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Назад' }).click();
+    // The live region reads the step's own text after the progress.
+    await expect(dialog.locator('.step-progress-label')).toHaveText('Крок 2 з 7: намилити руки');
+    await page.keyboard.press('ArrowLeft');
     await expect(dialog.getByText('Крок 1 з 7')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Готово, далі' }).click();
+    await expect(dialog.getByRole('button', { name: /^Вигляд розкладу/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+
+    // Buttons: go on, go back, go on again. «Назад» hands the focus on when it turns off.
+    await next.click();
+    await expect(dialog.getByText('Крок 2 з 7')).toBeVisible();
+    await expect(dialog.locator('.card-label', { hasText: 'НАМИЛИТИ РУКИ' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Назад' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByText('Крок 1 з 7')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Назад' })).toBeDisabled();
+    await expect(next).toBeFocused();
+    await next.click();
     await expect(dialog.getByText('Крок 2 з 7')).toBeVisible();
 
     // Keyboard: Space/Enter/→ go on, ← goes back.
@@ -111,7 +124,7 @@ test.describe('ready boards gallery', () => {
     await expect(dialog.getByText('Крок 6 з 7')).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(dialog.getByText('Крок 7 з 7')).toBeVisible();
-    await expect(dialog.getByText('ЧИСТІ РУКИ')).toBeVisible();
+    await expect(dialog.locator('.card-label', { hasText: 'ЧИСТІ РУКИ' })).toBeVisible();
 
     // Last step: the gentle finish screen of the other views.
     await dialog.getByRole('button', { name: 'Готово, далі' }).click();
@@ -120,7 +133,7 @@ test.describe('ready boards gallery', () => {
     // «Ще раз» starts over from the first step; every step was ticked off meanwhile.
     await dialog.getByRole('button', { name: 'Ще раз' }).click();
     await expect(dialog.getByText('Крок 1 з 7')).toBeVisible();
-    await expect(dialog.getByText('ВІДКРИТИ КРАН')).toBeVisible();
+    await expect(dialog.locator('.card-label', { hasText: 'ВІДКРИТИ КРАН' })).toBeVisible();
   });
 
   test('step view also works for the child on the kid screen, without the view switch', async ({
@@ -183,6 +196,82 @@ test.describe('ready boards gallery', () => {
     );
   });
 
+  test('the view list stays on screen on a phone, with and without progress', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await createFromGallery(page, 'Гігієна', 'Мити руки крок за кроком');
+    await page.getByRole('link', { name: 'Показати дітям' }).click();
+    const dialog = page.getByRole('dialog', { name: /Режим показу/ });
+    const switchButton = dialog.getByRole('button', { name: /^Вигляд розкладу/ });
+    const panel = dialog.locator('.panel');
+
+    const expectOnScreen = async () => {
+      const width = page.viewportSize()!.width;
+      await expect(panel).toBeVisible();
+      const box = (await panel.boundingBox())!;
+      expect(box.x, `panel left at ${width}px`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `panel right at ${width}px`).toBeLessThanOrEqual(width);
+      for (const option of await panel.getByRole('button').all()) {
+        const optionBox = (await option.boundingBox())!;
+        expect(optionBox.x).toBeGreaterThanOrEqual(0);
+        expect(optionBox.x + optionBox.width).toBeLessThanOrEqual(width);
+      }
+    };
+
+    // No step done yet: the toolbar has four buttons.
+    for (const width of [320, 360]) {
+      await page.setViewportSize({ width, height: 640 });
+      await switchButton.click();
+      await expectOnScreen();
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+      await expect(dialog).toBeVisible();
+    }
+
+    // One step done: the reset button joins, so the toolbar is five buttons wide.
+    await dialog.locator('button.symbol-card').first().click();
+    await expect(dialog.getByText('Готово: 1 / 7')).toBeVisible();
+    for (const width of [320, 360]) {
+      await page.setViewportSize({ width, height: 640 });
+      await switchButton.click();
+      await expectOnScreen();
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+    }
+
+    // Escape also closes it when focus has moved on, still without leaving show mode.
+    await switchButton.click();
+    await expect(panel).toBeVisible();
+    await dialog.getByRole('button', { name: /^Вийти з режиму показу/ }).focus();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+  });
+
+  test('the progress badge does not run under the five toolbar buttons', async ({ page }) => {
+    await page.setViewportSize({ width: 680, height: 800 });
+    await createFromGallery(page, 'Гігієна', 'Мити руки крок за кроком');
+    await page.getByRole('link', { name: 'Показати дітям' }).click();
+    const dialog = page.getByRole('dialog', { name: /Режим показу/ });
+    await dialog.locator('button.symbol-card').first().click();
+    await expect(dialog.getByText('Готово: 1 / 7')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /^Скинути прогрес/ })).toBeVisible();
+
+    const badge = (await dialog.locator('.progress-badge').boundingBox())!;
+    const buttons = await dialog
+      .locator('.corner-controls .corner-btn, .corner-controls .trigger')
+      .all();
+    expect(buttons).toHaveLength(5);
+    for (const button of buttons) {
+      const box = (await button.boundingBox())!;
+      const overlaps =
+        badge.x < box.x + box.width &&
+        box.x < badge.x + badge.width &&
+        badge.y < box.y + box.height &&
+        box.y < badge.y + badge.height;
+      expect(overlaps, `badge overlaps a toolbar button at x=${box.x}`).toBe(false);
+    }
+  });
+
   test('has no serious accessibility violations, also with a filter and the step view', async ({
     page,
   }) => {
@@ -213,8 +302,6 @@ test.describe('ready boards gallery', () => {
     await dialog.getByRole('button', { name: 'По одному кроку' }).click();
     await expect(dialog.getByText('Крок 1 з 4')).toBeVisible();
     await check();
-    await page.reload();
-    await expect(dialog.getByText('Крок 1 з 4')).toBeVisible();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');

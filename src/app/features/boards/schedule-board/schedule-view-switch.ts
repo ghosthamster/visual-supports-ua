@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DOCUMENT,
+  effect,
   ElementRef,
   inject,
   input,
@@ -26,7 +28,6 @@ export const SCHEDULE_VIEW_LABELS: Readonly<Record<ScheduleShowMode, string>> = 
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:pointerdown)': 'onOutside($event)',
-    '(keydown.escape)': 'onEscape($event)',
   },
   styles: `
     :host {
@@ -56,8 +57,12 @@ export const SCHEDULE_VIEW_LABELS: Readonly<Record<ScheduleShowMode, string>> = 
     .panel {
       position: absolute;
       inset-block-start: calc(100% + 0.4rem);
-      inset-inline-end: 0;
+      inset-inline-start: 0;
       z-index: 40;
+      /* Stays on a 320px phone: the list wraps rather than leaving the screen (see fit()). */
+      box-sizing: border-box;
+      width: max-content;
+      max-width: calc(100vw - 1rem);
       display: grid;
       gap: 0.35rem;
       padding: 0.5rem;
@@ -79,7 +84,6 @@ export const SCHEDULE_VIEW_LABELS: Readonly<Record<ScheduleShowMode, string>> = 
       font-size: 1.05rem;
       font-weight: var(--weight-bold, 700);
       text-align: start;
-      white-space: nowrap;
       cursor: pointer;
     }
     .option[aria-pressed='true'] {
@@ -110,7 +114,7 @@ export const SCHEDULE_VIEW_LABELS: Readonly<Record<ScheduleShowMode, string>> = 
       #trigger
       type="button"
       class="trigger"
-      aria-controls="schedule-view-panel"
+      [attr.aria-controls]="open() ? 'schedule-view-panel' : null"
       [attr.aria-expanded]="open()"
       [attr.aria-label]="'Вигляд розкладу: ' + labels[current()]"
       title="Вигляд розкладу"
@@ -133,7 +137,7 @@ export const SCHEDULE_VIEW_LABELS: Readonly<Record<ScheduleShowMode, string>> = 
       </svg>
     </button>
     @if (open()) {
-      <div id="schedule-view-panel" class="panel" role="group" aria-label="Вигляд розкладу">
+      <div #panel id="schedule-view-panel" class="panel" role="group" aria-label="Вигляд розкладу">
         @for (mode of modes; track mode) {
           <button
             type="button"
@@ -150,7 +154,9 @@ export const SCHEDULE_VIEW_LABELS: Readonly<Record<ScheduleShowMode, string>> = 
 })
 export class ScheduleViewSwitch {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly document = inject(DOCUMENT);
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   protected readonly modes = SCHEDULE_SHOW_MODES;
   protected readonly labels = SCHEDULE_VIEW_LABELS;
@@ -158,6 +164,39 @@ export class ScheduleViewSwitch {
 
   readonly current = input.required<ScheduleShowMode>();
   readonly modeChange = output<ScheduleShowMode>();
+
+  constructor() {
+    // Escape closes the list wherever focus is (it may have left the panel, e.g. on the exit
+    // button); in the capture phase so the dialog does not take it as «leave show mode».
+    effect((cleanup) => {
+      if (!this.open()) return;
+      const onKey = (event: KeyboardEvent) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.open.set(false);
+        this.trigger()?.nativeElement.focus();
+      };
+      this.document.addEventListener('keydown', onKey, true);
+      cleanup(() => this.document.removeEventListener('keydown', onKey, true));
+    });
+    effect(() => {
+      const panel = this.panel()?.nativeElement;
+      if (panel) this.fit(panel);
+    });
+  }
+
+  /** The toolbar sits near the right edge, so nudge the list back inside a narrow screen. */
+  private fit(panel: HTMLElement): void {
+    const margin = 8;
+    const viewport = this.document.documentElement.clientWidth;
+    const rect = panel.getBoundingClientRect();
+    if (!viewport || !rect.width) return;
+    let shift = 0;
+    if (rect.right > viewport - margin) shift = viewport - margin - rect.right;
+    if (rect.left + shift < margin) shift = margin - rect.left;
+    panel.style.translate = shift ? `${shift}px 0` : '';
+  }
 
   protected choose(mode: ScheduleShowMode): void {
     this.open.set(false);
@@ -173,14 +212,5 @@ export class ScheduleViewSwitch {
     ) {
       this.open.set(false);
     }
-  }
-
-  protected onEscape(event: Event): void {
-    if (!this.open()) return;
-    // Close the list, not the whole show mode.
-    event.preventDefault();
-    event.stopPropagation();
-    this.open.set(false);
-    this.trigger()?.nativeElement.focus();
   }
 }
