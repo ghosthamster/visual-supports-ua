@@ -3322,8 +3322,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'інформатика',
     aliases: ['інформатики', 'урок інформатики'],
-    en: ['computer', 'computer science'],
-    arasaacId: 2487,
+    en: ['computer lab', 'computer science'],
+    arasaacId: 9915,
     category: 'school',
   },
   {
@@ -5420,15 +5420,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   // Polite words and social phrases
   {
-    uk: 'будь здоровий',
-    aliases: ['будь здорова', 'будьте здорові'],
-    en: ['sneeze', 'bless you'],
-    arasaacId: 16703,
-    category: 'requests',
-  },
-  {
-    uk: 'я готовий',
-    aliases: ['я готова', 'готовий', 'готова'],
+    uk: 'готовий',
+    aliases: ['готова', 'я готовий', 'я готова'],
     en: ['I am ready'],
     arasaacId: 32820,
     category: 'requests',

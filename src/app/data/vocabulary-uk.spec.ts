@@ -268,11 +268,10 @@ describe('VOCABULARY_UK', () => {
       сирники: 39813,
       паска: 37213,
       колядка: 2778,
-      'будь здоровий': 16703,
-      'я готовий': 32820,
+      готовий: 32820,
       фітбол: 22194,
       блакитний: 3355,
-      інформатика: 2487,
+      інформатика: 9915,
     };
     for (const [label, id] of Object.entries(pinned)) {
       expect(byUk.get(label)?.arasaacId, label).toBe(id);
