@@ -107,6 +107,33 @@ describe('BackupService', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('imports legacy boards unchanged and round-trips optional print preferences', async () => {
+    const legacy = await boards.create('firstThen');
+    const custom = await boards.create('schedule');
+    custom.style.printFormat = 'whiteboard';
+    custom.style.printCardMode = 'cards2';
+    custom.style.printCopies = 2;
+    const saved = await boards.save(custom);
+    const file = await backups.exportBackup();
+    await backups.clearAll();
+    await backups.importBackup(file, 'replace');
+    expect(await boards.get(legacy.id)).toEqual(legacy);
+    expect((await boards.get(legacy.id))?.style.printFormat).toBeUndefined();
+    expect(await boards.get(saved.id)).toEqual(saved);
+  });
+
+  it.each([
+    { printFormat: 'a3' },
+    { printCardMode: 'cards4' },
+    { printCopies: 0 },
+    { printCopies: 1.5 },
+  ])('rejects invalid print preferences %o', async (patch) => {
+    const board = await boards.create('choice');
+    Object.assign(board.style, patch);
+    const file = new Blob([JSON.stringify({ ...empty, boards: [board] })]);
+    await expect(backups.inspectBackup(file)).rejects.toThrow('пошкоджено');
+  });
+
   it('validates and counts a backup without writing, and clears every table on request', async () => {
     await boards.create('token');
     await db.symbols.add(photo);

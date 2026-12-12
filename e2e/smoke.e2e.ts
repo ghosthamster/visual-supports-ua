@@ -64,6 +64,66 @@ test.describe('boards', () => {
     expect(await sheets.count()).toBeGreaterThan(0);
     await expect(sheets.first().locator('.attribution-text')).toContainText('ARASAAC');
   });
+
+  test('workbook strips fill one portrait sheet and remember the copy count', async ({ page }) => {
+    const editor = await createFirstThenBoard(page);
+    await page.goto(editor.replace('/edit', '/print'));
+    const format = page.getByRole('combobox', { name: 'Формат друку' });
+    await expect(format).toHaveValue('a4');
+    await format.selectOption({ label: 'Смужка для зошита' });
+    const strips = page.locator('.workbook-strip');
+    await expect(strips).toHaveCount(3);
+    await expect(strips.first()).toHaveCSS('outline-style', 'dashed');
+    const copies = page.getByRole('combobox', { name: 'Кількість копій на аркуші' });
+    await copies.selectOption('2');
+    await expect(strips).toHaveCount(2);
+    await page.reload();
+    await expect(format).toHaveValue('workbook');
+    await expect(copies).toHaveValue('2');
+    await page.emulateMedia({ media: 'print' });
+    const sheets = page.locator('.print-sheet');
+    await expect(sheets).toHaveCount(1);
+    await expect(sheets.locator('.attribution-text')).toContainText('ARASAAC');
+    expect(await sheets.evaluate((el) => el.clientWidth < el.clientHeight)).toBe(true);
+    expect(
+      await strips.first().evaluate((el) => (el.getBoundingClientRect().width * 25.4) / 96),
+    ).toBeCloseTo(160, 1);
+  });
+
+  test('whiteboard prints a landscape board or one or two separate cards per sheet', async ({
+    page,
+  }) => {
+    const editor = await createFirstThenBoard(page);
+    await addCard(page, 1, 'пити', 'пити');
+    await addCard(page, 2, 'їсти', 'їсти');
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    await page.goto(editor.replace('/edit', '/print'));
+    const format = page.getByRole('combobox', { name: 'Формат друку' });
+    await format.selectOption({ label: 'Для дошки (великий)' });
+    const sheets = page.locator('.print-sheet');
+    await expect(sheets).toHaveCount(1);
+    await expect(sheets.locator('.arrow')).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Кожна картка окремо' }).check();
+    await expect(sheets).toHaveCount(2);
+    await page.emulateMedia({ media: 'print' });
+    // The shell must also start on the named page or Chromium adds a blank portrait sheet.
+    await expect(page.locator('html')).toHaveCSS('page', 'whiteboard');
+    for (const sheet of await sheets.all()) {
+      expect(await sheet.evaluate((el) => el.clientWidth > el.clientHeight)).toBe(true);
+      await expect(sheet.locator('.crop-mark')).toHaveCount(4);
+      await expect(sheet.locator('.attribution-text')).toContainText('ARASAAC');
+      await expect(sheet.locator('.symbol-card')).toHaveCount(1);
+      await expect(sheet.locator('img')).toHaveAttribute('crossorigin', 'anonymous');
+    }
+    await page.emulateMedia({ media: 'screen' });
+    await page.getByRole('combobox', { name: 'Карток на аркуші' }).selectOption({ label: '2' });
+    await expect(sheets).toHaveCount(1);
+    await expect(sheets.locator('.cell.cut-outline')).toHaveCount(2);
+    await format.selectOption('a4');
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('html')).toHaveCSS('page', 'auto');
+    expect(await sheets.evaluate((el) => el.clientWidth < el.clientHeight)).toBe(true);
+  });
 });
 
 test.describe('card sets', () => {

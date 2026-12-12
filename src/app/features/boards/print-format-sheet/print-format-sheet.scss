@@ -1,0 +1,134 @@
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+}
+
+header,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3mm;
+  flex: none;
+}
+
+header {
+  font-size: 24pt;
+  font-weight: 800;
+  span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  small {
+    white-space: nowrap;
+  }
+}
+
+footer {
+  height: 8mm;
+  justify-content: space-between;
+  font-size: 14pt;
+}
+
+.content,
+.token {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  gap: 10mm;
+}
+
+.grid {
+  display: grid;
+  place-items: center;
+  &.single {
+    display: flex;
+  }
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  &.cut-outline {
+    outline-offset: 2mm;
+  }
+}
+
+.cut-outline {
+  outline: 0.3mm dashed #475569;
+  outline-offset: -0.3mm;
+}
+
+.arrow {
+  position: absolute;
+  align-self: center;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.step-number {
+  position: absolute;
+  top: -1.5mm;
+  left: -1.5mm;
+  display: grid;
+  place-items: center;
+  width: 10mm;
+  height: 10mm;
+  border: 0.5mm solid;
+  border-radius: 50%;
+  background: white;
+  font-size: 16pt;
+  font-weight: 800;
+}
+
+.slot {
+  border: 0.6mm solid;
+  border-radius: 50%;
+}
+
+.velcro-center {
+  width: 5mm;
+  height: 5mm;
+  border: 0.4mm dashed;
+  border-radius: 50%;
+}
+
+.workbook-strip {
+  padding: 2.5mm 3mm;
+  header {
+    font-size: 10pt;
+  }
+  .content {
+    gap: 4mm;
+  }
+  .step-number {
+    top: -0.7mm;
+    left: -0.7mm;
+    width: 5mm;
+    height: 5mm;
+    font-size: 8pt;
+    border-width: 0.3mm;
+  }
+  .slot {
+    border-width: 0.4mm;
+  }
+}

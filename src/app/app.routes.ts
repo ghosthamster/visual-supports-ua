@@ -30,6 +30,7 @@ export const routes: Routes = [
   {
     path: 'board/:id/print',
     loadComponent: () => import('./features/editor/board-print-page').then((m) => m.BoardPrintPage),
+    canDeactivate: [saveBoard],
     data: { title: 'Друк' },
   },
   {

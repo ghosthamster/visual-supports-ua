@@ -2,6 +2,7 @@ import {
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   inject,
@@ -10,9 +11,15 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { ARASAAC_ATTRIBUTION } from '../../core/models';
+import { ARASAAC_ATTRIBUTION, BoardStyle, PrintFormat } from '../../core/models';
 import { SettingsService } from '../../core/services/settings.service';
-import { BoardPrintPages } from '../boards';
+import {
+  BoardPrintPages,
+  printableCards,
+  workbookMaxCopies,
+  STRIP_HEIGHT_MM,
+  STRIP_WIDTH_MM,
+} from '../boards';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
 
@@ -22,6 +29,7 @@ import { BoardSession } from './board-session';
   providers: [BoardSession],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
+  host: { '(window:beforeunload)': 'session.guardUnload($event)' },
   styleUrl: './board-print-page.scss',
   template: `
     @if (session.preview(); as board) {
@@ -49,9 +57,90 @@ import { BoardSession } from './board-session';
           Друкувати
         </button>
       </div>
+      <div class="print-options no-print">
+        <label>
+          Формат друку
+          <select
+            class="vs-control"
+            #format
+            [value]="board.style.printFormat ?? 'a4'"
+            (change)="setFormat(format.value)"
+          >
+            <option value="a4">Аркуш A4</option>
+            <option value="workbook">Смужка для зошита</option>
+            <option value="whiteboard">Для дошки (великий)</option>
+          </select>
+        </label>
+        @switch (board.style.printFormat) {
+          @case ('workbook') {
+            <label>
+              Кількість копій на аркуші
+              <select
+                class="vs-control"
+                #copies
+                (change)="update({ printCopies: +copies.value || undefined })"
+              >
+                <option
+                  value=""
+                  [selected]="!board.style.printCopies || board.style.printCopies > maxCopies()"
+                >
+                  Автоматично ({{ maxCopies() }})
+                </option>
+                @for (n of copyChoices(); track n) {
+                  <option [value]="n" [selected]="n === board.style.printCopies">{{ n }}</option>
+                }
+              </select>
+            </label>
+            <small>{{ stripWidth }} × {{ stripHeights[board.type] }} мм</small>
+          }
+          @case ('whiteboard') {
+            <label>
+              <input
+                type="checkbox"
+                #separate
+                [checked]="separateCards()"
+                [disabled]="!hasCards()"
+                (change)="update({ printCardMode: separate.checked ? 'cards1' : 'board' })"
+              />
+              Кожна картка окремо
+            </label>
+            @if (separateCards()) {
+              <label>
+                Карток на аркуші
+                <select
+                  class="vs-control"
+                  #perSheet
+                  [value]="board.style.printCardMode"
+                  (change)="
+                    update({ printCardMode: perSheet.value === 'cards2' ? 'cards2' : 'cards1' })
+                  "
+                >
+                  <option value="cards1">1</option>
+                  <option value="cards2">2</option>
+                </select>
+              </label>
+            } @else if (!hasCards()) {
+              <small>Щоб друкувати картки окремо, додайте символи.</small>
+            }
+            <small>A4, альбомна орієнтація</small>
+          }
+        }
+        @if (session.status() === 'failed') {
+          <div role="alert">
+            Не вдалося зберегти формат друку.
+            <button class="vs-btn" type="button" (click)="session.flush()">Повторити</button>
+          </div>
+        } @else if (session.status() === 'conflict') {
+          <div role="alert">
+            Дошку змінено в іншій вкладці. Налаштування друку не збережено.
+            <button class="vs-btn" type="button" (click)="session.reload()">Оновити дошку</button>
+          </div>
+        }
+      </div>
       @if (attribution() !== undefined) {
         <app-board-print-pages
           [boards]="[board]"
+          [class.landscape]="board.style.printFormat === 'whiteboard'"
           [symbolImages]="session.images()"
           [symbolLabels]="session.labels()"
           [attribution]="attribution()!"
@@ -66,7 +155,17 @@ import { BoardSession } from './board-session';
   `,
 })
 export class BoardPrintPage {
-  protected readonly session = inject(BoardSession);
+  readonly session = inject(BoardSession);
+  protected readonly stripWidth = STRIP_WIDTH_MM;
+  protected readonly stripHeights = STRIP_HEIGHT_MM;
+  protected readonly maxCopies = computed(() => workbookMaxCopies(this.session.preview()!));
+  protected readonly copyChoices = computed(() =>
+    Array.from({ length: this.maxCopies() }, (_, i) => i + 1),
+  );
+  protected readonly hasCards = computed(() => printableCards(this.session.preview()!).length > 0);
+  protected readonly separateCards = computed(
+    () => this.hasCards() && (this.session.board()?.style.printCardMode ?? 'board') !== 'board',
+  );
   protected readonly attribution = signal<string | undefined>(undefined);
   protected readonly cutMarks = signal(true);
   protected readonly velcro = signal(true);
@@ -79,15 +178,28 @@ export class BoardPrintPage {
       .then((settings) => this.attribution.set(settings.attributionText))
       .catch(() => this.attribution.set(ARASAAC_ATTRIBUTION));
     const params = toSignal(inject(ActivatedRoute).queryParamMap);
+    let printedId: string | undefined;
     afterRenderEffect(() => {
-      if (
-        params()?.get('auto') === '1' &&
-        this.session.preview() &&
-        this.attribution() !== undefined
-      ) {
+      const id = this.session.preview()?.id;
+      if (params()?.get('auto') !== '1') {
+        printedId = undefined;
+        return;
+      }
+      if (id && id !== printedId && this.attribution() !== undefined) {
+        printedId = id;
         void this.print();
       }
     });
+  }
+
+  protected setFormat(value: string): void {
+    this.update({ printFormat: value as PrintFormat });
+  }
+
+  protected update(patch: Partial<BoardStyle>): void {
+    // Keep missing symbols and overrides in storage, even if the preview shows an empty slot.
+    const board = this.session.board()!;
+    this.session.change({ ...board, style: { ...board.style, ...patch } });
   }
 
   protected async print(): Promise<void> {

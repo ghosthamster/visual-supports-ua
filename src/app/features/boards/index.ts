@@ -4,6 +4,7 @@ export * from './color-contrast';
 export * from './schedule-show';
 export * from './show-sound.service';
 export * from './print-layout';
+export * from './print-formats';
 export * from './symbol-card/symbol-card';
 export * from './first-then-board/first-then-board';
 export * from './schedule-board/schedule-board';
