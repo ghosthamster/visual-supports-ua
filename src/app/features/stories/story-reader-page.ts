@@ -1,11 +1,16 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ShowBoard } from '../boards';
 import { StoryLoadState } from './story-load-state';
 import { formatStoryText } from './story-pages';
@@ -15,7 +20,7 @@ const SWIPE_THRESHOLD_PX = 50;
 
 @Component({
   selector: 'app-story-reader-page',
-  imports: [ShowBoard, StoryLoadState],
+  imports: [RouterLink, ShowBoard, StoryLoadState],
   providers: [StorySession],
   templateUrl: './story-reader-page.html',
   styleUrl: './story-reader-page.scss',
@@ -26,6 +31,8 @@ const SWIPE_THRESHOLD_PX = 50;
 })
 export class StoryReaderPage {
   readonly session = inject(StorySession);
+  private readonly injector = inject(Injector);
+  private readonly endTitle = viewChild<ElementRef<HTMLElement>>('endTitle');
 
   protected readonly currentPage = linkedSignal<number>(() => {
     this.session.revision();
@@ -76,7 +83,11 @@ export class StoryReaderPage {
       this.liveStatus.set(`Сторінка ${nextIndex + 1} з ${total}`);
     } else {
       this.finished.set(true);
-      this.liveStatus.set('Історію прочитано! Молодець!');
+      this.liveStatus.set('Історію прочитано!');
+      afterNextRender(
+        () => this.endTitle()?.nativeElement.focus(),
+        { injector: this.injector },
+      );
     }
   }
 

@@ -82,6 +82,25 @@
   color: var(--color-text);
 }
 
+.text-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.char-counter {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+
+  &.is-near-limit {
+    color: var(--color-danger);
+    font-weight: var(--weight-bold);
+  }
+}
+
 .story-title {
   width: 100%;
   font-size: var(--text-xl);

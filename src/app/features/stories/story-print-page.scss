@@ -12,6 +12,49 @@
   margin: 0 auto var(--space-6);
 }
 
+.empty-print {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 36rem;
+  margin: var(--space-8) auto;
+  padding: var(--space-6);
+  border: var(--border-width-card) solid var(--color-card-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card-bg);
+  text-align: center;
+
+  h2,
+  p {
+    margin: 0;
+  }
+
+  p {
+    color: var(--color-text-muted);
+  }
+}
+
+.overflow-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 210mm;
+  margin: 0 auto var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-card) solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-danger);
+  font-weight: var(--weight-bold);
+
+  p {
+    margin: 0;
+    flex: 1 1 20rem;
+  }
+}
+
 .option-control,
 .option-checkbox {
   display: inline-flex;
@@ -49,6 +92,11 @@
     margin-inline: auto;
     zoom: min(1, calc((100vw - var(--space-10)) / var(--paper-width)));
   }
+
+  .booklet-page.is-overflowing {
+    outline: 0.9mm solid var(--color-danger);
+    outline-offset: -0.9mm;
+  }
 }
 
 .story-sheet-grid {
@@ -58,6 +106,12 @@
   display: grid;
   color: #000000;
   background: #ffffff;
+
+  @media screen {
+    /* Match the printable A4 body height (275mm sheet minus margins/attribution) so overflow matches print. */
+    flex: 0 0 258mm;
+    height: 258mm;
+  }
 }
 
 .story-sheet-grid.per-1 {
@@ -123,19 +177,32 @@
 }
 
 .booklet-pictures {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 1 0;
+  min-height: 36mm;
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4mm;
+
+  .per-1 & {
+    min-height: 80mm;
+  }
+
+  .per-2 & {
+    min-height: 50mm;
+  }
+
+  .per-4 & {
+    min-height: 36mm;
+  }
 }
 
 .booklet-pic {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   max-height: 100%;
   aspect-ratio: 1;
   padding: 2mm;
@@ -145,26 +212,32 @@
 
   .per-1 & {
     width: min(105mm, 100%);
+    min-height: 75mm;
   }
 
   .per-1 .is-pair & {
     width: min(78mm, 47%);
+    min-height: 65mm;
   }
 
   .per-2 & {
     width: min(56mm, 100%);
+    min-height: 46mm;
   }
 
   .per-2 .is-pair & {
     width: min(54mm, 47%);
+    min-height: 42mm;
   }
 
   .per-4 & {
     width: min(44mm, 100%);
+    min-height: 34mm;
   }
 
   .per-4 .is-pair & {
     width: min(35mm, 48%);
+    min-height: 30mm;
   }
 
   img {
@@ -178,22 +251,24 @@
 .booklet-text {
   flex-shrink: 0;
   margin: 0;
+  max-width: 100%;
   text-align: center;
   font-family: var(--font-board);
   font-weight: 800;
   line-height: 1.3;
   color: #000000;
+  overflow-wrap: anywhere;
 }
 
 .per-1 .booklet-text {
   &.size-m {
-    font-size: 20pt;
+    font-size: 18pt;
   }
   &.size-l {
-    font-size: 25pt;
+    font-size: 22pt;
   }
   &.size-xl {
-    font-size: 30pt;
+    font-size: 26pt;
   }
 }
 

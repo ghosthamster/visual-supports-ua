@@ -266,9 +266,18 @@
           </div>
 
           <div class="text-area">
-            <label class="field-label" [for]="'page-text-' + i">
-              Текст сторінки {{ i + 1 }}
-            </label>
+            <div class="text-head">
+              <label class="field-label" [for]="'page-text-' + i">
+                Текст сторінки {{ i + 1 }}
+              </label>
+              <span
+                class="char-counter"
+                [class.is-near-limit]="page.text.length >= maxPageTextLength - 20"
+                [attr.aria-label]="'Символів: ' + page.text.length + ' з ' + maxPageTextLength"
+              >
+                {{ page.text.length }} / {{ maxPageTextLength }}
+              </span>
+            </div>
             <textarea
               [id]="'page-text-' + i"
               class="vs-control page-text"
@@ -278,6 +287,7 @@
               [class.size-l]="story.style.fontSize === 'L'"
               [class.size-xl]="story.style.fontSize === 'XL'"
               rows="3"
+              [attr.maxlength]="maxPageTextLength"
               placeholder="Одне-два коротких речення від першої особи, наприклад: «Я спокійно чекаю своєї черги.»"
               #textInput
               [value]="page.text"

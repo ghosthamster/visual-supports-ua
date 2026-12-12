@@ -39,6 +39,12 @@ describe('StoryReaderPage', () => {
     },
   };
 
+  const emptyStory: Story = {
+    ...story,
+    id: 'story-empty',
+    pages: [],
+  };
+
   beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [
@@ -46,8 +52,12 @@ describe('StoryReaderPage', () => {
         {
           provide: StoryRepository,
           useValue: {
-            stories: of([story]),
-            get: vi.fn(async (id: string) => (id === story.id ? story : undefined)),
+            stories: of([story, emptyStory]),
+            get: vi.fn(async (id: string) => {
+              if (id === story.id) return story;
+              if (id === emptyStory.id) return emptyStory;
+              return undefined;
+            }),
           },
         },
         {
@@ -147,5 +157,37 @@ describe('StoryReaderPage', () => {
     expect(root.querySelector('.page-sentence')?.textContent?.trim()).toBe(
       'Я відкриваю теплу воду.',
     );
+  });
+
+  it('moves focus to the completion heading when the last «Далі» button unmounts', async () => {
+    await harness.navigateByUrl('/stories/story-read/read', StoryReaderPage);
+    await harness.fixture.whenStable();
+
+    const root = harness.routeNativeElement as HTMLElement;
+    const nextBtn = () => root.querySelector<HTMLButtonElement>('.nav-btn--next')!;
+
+    nextBtn().click();
+    harness.detectChanges();
+    nextBtn().click();
+    harness.detectChanges();
+    nextBtn().focus();
+    nextBtn().click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    const heading = root.querySelector<HTMLElement>('#story-done-title');
+    expect(heading).not.toBeNull();
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('shows a recoverable empty state with a link to the editor when a story has no pages', async () => {
+    await harness.navigateByUrl('/stories/story-empty/read', StoryReaderPage);
+    await harness.fixture.whenStable();
+
+    const root = harness.routeNativeElement as HTMLElement;
+    expect(root.querySelector('#story-empty-title')?.textContent).toContain('немає сторінок');
+    expect(root.querySelector('#story-done-title')).toBeNull();
+    const link = root.querySelector<HTMLAnchorElement>('.empty-story a');
+    expect(link?.getAttribute('href')).toBe('/stories/story-empty/edit');
   });
 });

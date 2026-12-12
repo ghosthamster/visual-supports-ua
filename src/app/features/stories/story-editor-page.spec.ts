@@ -6,9 +6,10 @@ import { routes } from '../../app.routes';
 import type { Story, SymbolRecord } from '../../core/models';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
-import { StoryRepository } from '../../core/services/story-repository';
+import { StoryConflictError, StoryRepository } from '../../core/services/story-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { StoryEditorPage } from './story-editor-page';
+import { MAX_STORY_PAGE_TEXT_LENGTH } from './story-pages';
 
 const soap: SymbolRecord = {
   id: 'arasaac:2964',
@@ -155,5 +156,126 @@ describe('StoryEditorPage', () => {
     repo.save.mockRejectedValueOnce(new Error('disk full'));
     const allowed = await router.navigateByUrl('/stories');
     expect(allowed).toBe(true);
+  });
+
+  it('enforces page text maxlength and shows a live character counter', async () => {
+    await harness.navigateByUrl('/stories/story-1/edit', StoryEditorPage);
+    await harness.fixture.whenStable();
+
+    const root = harness.routeNativeElement as HTMLElement;
+    const textarea = root.querySelector<HTMLTextAreaElement>('#page-text-0')!;
+    const counter = root.querySelector<HTMLElement>('.char-counter')!;
+    expect(textarea.getAttribute('maxlength')).toBe(String(MAX_STORY_PAGE_TEXT_LENGTH));
+    expect(counter.textContent?.trim()).toBe(`15 / ${MAX_STORY_PAGE_TEXT_LENGTH}`);
+
+    const tooLong = 'а'.repeat(MAX_STORY_PAGE_TEXT_LENGTH + 30);
+    textarea.value = tooLong;
+    textarea.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+
+    expect(counter.textContent?.trim()).toBe(
+      `${MAX_STORY_PAGE_TEXT_LENGTH} / ${MAX_STORY_PAGE_TEXT_LENGTH}`,
+    );
+    expect(counter.classList.contains('is-near-limit')).toBe(true);
+  });
+
+  it('enters conflict instead of overwriting remote changes when edited during a cross-tab reload', async () => {
+    const page = await harness.navigateByUrl('/stories/story-1/edit', StoryEditorPage);
+    await harness.fixture.whenStable();
+
+    const remoteSymbol: SymbolRecord = {
+      ...soap,
+      id: 'arasaac:32650',
+      sourceId: '32650',
+      labelUk: 'кран',
+    };
+    let resolveRemoteSymbol!: (record: SymbolRecord | undefined) => void;
+    library.get.mockImplementation((id) => {
+      if (id === remoteSymbol.id) {
+        return new Promise<SymbolRecord | undefined>((resolve) => {
+          resolveRemoteSymbol = resolve;
+        });
+      }
+      return Promise.resolve(id === soap.id ? soap : undefined);
+    });
+
+    // Another tab updates the story with a new symbol and bumps updatedAt.
+    const remote: Story = {
+      ...story,
+      title: 'Версія з іншої вкладки',
+      updatedAt: 50,
+      pages: [{ symbolIds: [remoteSymbol.id], text: 'Віддалений текст.' }],
+    };
+    story = remote;
+    repo.save.mockImplementation(async (changed, expectedUpdatedAt) => {
+      if (expectedUpdatedAt !== story.updatedAt) throw new StoryConflictError();
+      return (story = { ...changed, updatedAt: story.updatedAt + 1 });
+    });
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const check = page.session.checkForChanges();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // User edits the old story while remote pictures are still resolving.
+    const root = harness.routeNativeElement as HTMLElement;
+    const titleInput = root.querySelector<HTMLInputElement>('#story-title')!;
+    titleInput.value = 'Моя локальна правка';
+    titleInput.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+
+    // Now the remote symbol finishes loading.
+    resolveRemoteSymbol(remoteSymbol);
+    await check;
+    await vi.advanceTimersByTimeAsync(1000);
+    harness.detectChanges();
+
+    // Remote revision must NOT have been overwritten; editor enters conflict with local draft intact.
+    expect(story.title).toBe('Версія з іншої вкладки');
+    expect(page.session.status()).toBe('conflict');
+    expect(page.session.story()?.title).toBe('Моя локальна правка');
+    expect(root.querySelector('.conflict')).not.toBeNull();
+  });
+
+  it('keeps unsaved status if conflict reload fails and transitions to deleted if the story was removed', async () => {
+    const page = await harness.navigateByUrl('/stories/story-1/edit', StoryEditorPage);
+    await harness.fixture.whenStable();
+
+    const root = harness.routeNativeElement as HTMLElement;
+    repo.save.mockRejectedValueOnce(new StoryConflictError());
+    const textarea = root.querySelector<HTMLTextAreaElement>('#page-text-0')!;
+    textarea.value = 'Локальний текст';
+    textarea.dispatchEvent(new Event('input'));
+    await page.session.flush();
+    harness.detectChanges();
+
+    expect(page.session.status()).toBe('conflict');
+    expect(root.querySelector('.conflict')).not.toBeNull();
+
+    // Reload fails -> status must remain unsaved ('conflict') and beforeunload still warns.
+    repo.get.mockRejectedValueOnce(new Error('storage offline'));
+    root.querySelector<HTMLButtonElement>('.conflict button')!.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(page.session.status()).toBe('conflict');
+    expect(root.querySelector('.status')?.textContent).toContain('Не збережено');
+    const unloadDuringFailure = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unloadDuringFailure);
+    expect(unloadDuringFailure.defaultPrevented).toBe(true);
+
+    // Story was deleted in another tab -> reload transitions cleanly into deleted() state.
+    repo.get.mockResolvedValueOnce(undefined);
+    root.querySelector<HTMLButtonElement>('.conflict button')!.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(page.session.story()).toBeUndefined();
+    expect(page.session.status()).toBe('saved');
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Цю історію видалено.');
+    const unloadAfterDelete = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unloadAfterDelete);
+    expect(unloadAfterDelete.defaultPrevented).toBe(false);
   });
 });

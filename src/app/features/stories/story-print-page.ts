@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -6,7 +7,9 @@ import {
   ElementRef,
   inject,
   signal,
+  viewChildren,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { SettingsService } from '../../core/services/settings.service';
 import { PrintSheet } from '../boards';
@@ -21,21 +24,27 @@ import { StorySession } from './story-session';
 
 @Component({
   selector: 'app-story-print-page',
-  imports: [PrintSheet, StoryLoadState],
+  imports: [PrintSheet, RouterLink, StoryLoadState],
   providers: [StorySession],
   templateUrl: './story-print-page.html',
   styleUrl: './story-print-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:resize)': 'checkOverflow()',
+  },
 })
 export class StoryPrintPage {
   readonly session = inject(StorySession);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly bookletPages = viewChildren<ElementRef<HTMLElement>>('bookletPage');
 
   protected readonly perSheetOptions = STORY_PAGES_PER_SHEET;
   protected readonly perSheet = signal<StoryPagesPerSheet>(2);
   protected readonly cutLines = signal(true);
   protected readonly attribution = signal<string | undefined>(undefined);
+  protected readonly overflowingPages = signal<number[]>([]);
+  protected readonly overflowingSet = computed(() => new Set(this.overflowingPages()));
 
   protected readonly sheets = computed(() => {
     const story = this.session.story();
@@ -50,6 +59,20 @@ export class StoryPrintPage {
       .load()
       .then((settings) => this.attribution.set(settings.attributionText))
       .catch(() => this.attribution.set(ARASAAC_ATTRIBUTION));
+
+    afterRenderEffect(() => {
+      this.sheets();
+      this.perSheet();
+      this.cutLines();
+      this.attribution();
+      this.session.images();
+      this.bookletPages();
+      this.checkOverflow();
+    });
+
+    void document.fonts?.ready.then(() => {
+      if (!this.destroyRef.destroyed) this.checkOverflow();
+    });
   }
 
   protected setPerSheet(value: string): void {
@@ -72,12 +95,40 @@ export class StoryPrintPage {
       .map((id) => ({ id, src: images[id], alt: labels[id] ?? '' }));
   }
 
+  protected checkOverflow(): void {
+    const overflow: number[] = [];
+    for (const ref of this.bookletPages()) {
+      const cell = ref.nativeElement;
+      const pageNumber = Number(cell.dataset['page']);
+      if (!Number.isFinite(pageNumber) || !cell.clientHeight || !cell.clientWidth) continue;
+      const text = cell.querySelector<HTMLElement>('.booklet-text');
+      const cellOverflows =
+        cell.scrollHeight > cell.clientHeight + 1 || cell.scrollWidth > cell.clientWidth + 1;
+      const textOverflows =
+        !!text &&
+        (text.scrollHeight > text.clientHeight + 1 || text.scrollWidth > text.clientWidth + 1);
+      if (cellOverflows || textOverflows) {
+        overflow.push(pageNumber);
+      }
+    }
+    const previous = this.overflowingPages();
+    if (
+      overflow.length !== previous.length ||
+      overflow.some((value, index) => value !== previous[index])
+    ) {
+      this.overflowingPages.set(overflow);
+    }
+  }
+
   protected async print(): Promise<void> {
     const images = this.element.nativeElement.querySelectorAll('img');
     await Promise.allSettled([
       document.fonts?.ready,
       ...Array.from(images, (image) => image.decode?.()),
     ]);
-    if (!this.destroyRef.destroyed) window.print();
+    if (!this.destroyRef.destroyed) {
+      this.checkOverflow();
+      window.print();
+    }
   }
 }

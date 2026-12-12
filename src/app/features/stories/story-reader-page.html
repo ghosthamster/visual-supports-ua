@@ -15,7 +15,19 @@
     >
       <span class="sr-only" role="status" aria-live="polite">{{ liveStatus() }}</span>
 
-      @if (!finished() && activePage(); as page) {
+      @if (totalPages() === 0) {
+        <section class="end-screen empty-story" aria-labelledby="story-empty-title">
+          <h1 id="story-empty-title" class="end-title">У цій історії ще немає сторінок</h1>
+          <p class="end-subtitle">
+            Додайте хоча б одну сторінку в редакторі, щоб прочитати соціальну історію.
+          </p>
+          <div class="end-actions">
+            <a class="nav-btn nav-btn--next" [routerLink]="['/stories', story.id, 'edit']">
+              Відкрити в редакторі
+            </a>
+          </div>
+        </section>
+      } @else if (!finished() && activePage(); as page) {
         <header class="reader-head">
           <h1 class="story-heading">{{ story.title }}</h1>
           <span class="page-counter" aria-hidden="true">
@@ -101,9 +113,11 @@
               <path d="M20 33l8 8 16-18" />
             </svg>
           </div>
-          <h1 id="story-done-title" class="end-title">Історію прочитано!</h1>
+          <h1 #endTitle id="story-done-title" class="end-title" tabindex="-1">
+            Історію прочитано!
+          </h1>
           <p class="end-story-name">{{ story.title }}</p>
-          <p class="end-subtitle">Молодець! Спокійно та уважно крок за кроком.</p>
+          <p class="end-subtitle">Ми дійшли до кінця історії крок за кроком.</p>
           <div class="end-actions">
             <button type="button" class="nav-btn nav-btn--prev" (click)="prev()">
               <span aria-hidden="true">←</span>

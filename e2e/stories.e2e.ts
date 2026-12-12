@@ -1,5 +1,18 @@
 import { expect, horizontalOverflow, test } from './fixtures';
 
+function countPdfPages(pdf: Buffer): number {
+  const text = pdf.toString('latin1');
+  const matches = text.match(/\/Type\s*\/Page(?![a-zA-Z])/g);
+  return matches ? matches.length : 0;
+}
+
+const STARTER_TITLES = [
+  'Я йду до перукаря',
+  'Коли звучить тривога',
+  'Я чекаю своєї черги',
+  'Я мию руки',
+];
+
 test.describe('social stories', () => {
   test('create from template, edit text, read with keyboard, and open print preview', async ({
     page,
@@ -62,11 +75,158 @@ test.describe('social stories', () => {
     await expect(sheets).toHaveCount(5);
     await expect(sheets.first().locator('.crop-mark')).toHaveCount(0);
 
-    // Verify print stylesheet keeps white paper and hides toolbar.
+    // Verify print stylesheet keeps white paper and hides toolbar and sr-only heading.
     await page.emulateMedia({ media: 'print' });
     await expect(page.locator('.print-tools')).toBeHidden();
+    await expect(page.locator('h1.sr-only')).toBeHidden();
     await expect(sheets.first()).toBeVisible();
   });
+
+  test('prints exact PDF sheet counts (6/3/2) for a 6-page story without an extra title sheet', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Коли звучить тривога/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Друк' }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/print$/);
+
+    const sheets = page.locator('.print-sheet');
+    const select = page.getByLabel('Сторінок на аркуші');
+
+    for (const [perSheet, expectedSheets] of [
+      ['1', 6],
+      ['2', 3],
+      ['4', 2],
+    ] as const) {
+      await select.selectOption(perSheet);
+      await expect(sheets).toHaveCount(expectedSheets);
+      await page.emulateMedia({ media: 'print' });
+      await expect(page.locator('h1.sr-only')).toBeHidden();
+      const pdf = await page.pdf({ format: 'A4', printBackground: true });
+      expect(countPdfPages(pdf), `${perSheet} per sheet PDF page count`).toBe(expectedSheets);
+      await page.emulateMedia({ media: 'screen' });
+    }
+  });
+
+  test('warns on print text overflow instead of clipping silently and preserves picture height', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    // Pick XL uppercase text and fill page 1 up to the 280-char limit so 4-per-sheet overflows.
+    await page.getByRole('button', { name: 'Дуже великий' }).click();
+    await page.getByRole('button', { name: 'ВЕЛИКІ' }).click();
+    const longSentence =
+      'Перед обідом, після прогулянки на свіжому повітрі та після малювання фарбами я відкриваю кран із теплою водою, намилюю долоні та пальчики з усіх боків, а потім ретельно змиваю піну, закриваю кран і витираю руки чистим сухим рушником перед тим, як повернутися до улюблених ігор.';
+    await page.getByLabel('Текст сторінки 1').fill(longSentence);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Друк' }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/print$/);
+
+    // At 4 pages per sheet with XL 280-char text, the cell overflows and shows a Ukrainian warning.
+    await page.getByLabel('Сторінок на аркуші').selectOption('4');
+    const warning = page.locator('.overflow-warning');
+    await expect(warning).toBeVisible();
+    await expect(warning).toContainText('Оберіть менше сторінок на аркуші або скоротіть текст');
+
+    // Pictures inside the overflowing print cell still preserve a visible minimum height.
+    const picBox = await page.locator('.booklet-page').first().locator('.booklet-pic').first().boundingBox();
+    expect(picBox).not.toBeNull();
+    expect(picBox!.height).toBeGreaterThan(40);
+
+    // Switching to 1 page per sheet resolves the overflow and clears the warning.
+    await page.getByLabel('Сторінок на аркуші').selectOption('1');
+    await expect(warning).toBeHidden();
+  });
+
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+  ]) {
+    test(`reader renders every starter story cleanly at ${viewport.width}x${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+
+      for (const title of STARTER_TITLES) {
+        await page.goto('/stories');
+        await page.getByRole('button', { name: new RegExp(`^${title}`) }).click();
+        await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+        await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+        await page.getByRole('link', { name: 'Читати' }).click();
+        await page.waitForURL(/\/stories\/[^/]+\/read$/);
+
+        const dialog = page.getByRole('dialog', { name: new RegExp(title) });
+        const totalDots = await dialog.locator('.dot-btn').count();
+        expect(totalDots).toBeGreaterThanOrEqual(5);
+
+        for (let step = 0; step < totalDots; step++) {
+          await expect(dialog.locator('.page-counter')).toHaveText(`${step + 1} / ${totalDots}`);
+          const card = dialog.locator('.story-page');
+          const sentence = dialog.locator('.page-sentence');
+          const images = dialog.locator('.picture-card img');
+
+          await expect(card).toBeVisible();
+          await expect(sentence).toBeVisible();
+
+          const imgCount = await images.count();
+          expect(imgCount, `${title} page ${step + 1} images`).toBeGreaterThan(0);
+          for (let imgIdx = 0; imgIdx < imgCount; imgIdx++) {
+            const img = images.nth(imgIdx);
+            await expect(img, `${title} page ${step + 1} img ${imgIdx}`).toBeVisible();
+            const imgBox = await img.boundingBox();
+            expect(imgBox, `${title} page ${step + 1} img ${imgIdx}`).not.toBeNull();
+            expect(imgBox!.height, `${title} page ${step + 1} img ${imgIdx} height`).toBeGreaterThan(
+              0,
+            );
+          }
+
+          const cardBox = await card.boundingBox();
+          const textBox = await sentence.boundingBox();
+          expect(cardBox).not.toBeNull();
+          expect(textBox).not.toBeNull();
+          expect(textBox!.x, `${title} page ${step + 1} text left`).toBeGreaterThanOrEqual(
+            cardBox!.x - 1,
+          );
+          expect(
+            textBox!.x + textBox!.width,
+            `${title} page ${step + 1} text right`,
+          ).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1);
+          expect(textBox!.y, `${title} page ${step + 1} text top`).toBeGreaterThanOrEqual(
+            cardBox!.y - 1,
+          );
+          expect(
+            textBox!.y + textBox!.height,
+            `${title} page ${step + 1} text bottom`,
+          ).toBeLessThanOrEqual(cardBox!.y + cardBox!.height + 1);
+
+          const nextBtn = dialog.getByRole('button', { name: /Далі/ });
+          await nextBtn.scrollIntoViewIfNeeded();
+          await expect(nextBtn).toBeVisible();
+          await nextBtn.click();
+        }
+
+        // End screen: restart button must be reachable and restart cleanly.
+        await expect(dialog.getByRole('heading', { name: 'Історію прочитано!' })).toBeVisible();
+        const restartBtn = dialog.getByRole('button', { name: 'Читати ще раз' });
+        await restartBtn.scrollIntoViewIfNeeded();
+        await expect(restartBtn).toBeVisible();
+        const restartBox = await restartBtn.boundingBox();
+        expect(restartBox, `${title} restart button box`).not.toBeNull();
+        expect(restartBox!.y + restartBox!.height).toBeLessThanOrEqual(viewport.height + 1);
+        await restartBtn.click();
+        await expect(dialog.locator('.page-counter')).toContainText(`1 / ${totalDots}`);
+      }
+    });
+  }
 
   test('stories list supports duplicate, rename, and delete', async ({ page }) => {
     await page.goto('/stories');
@@ -101,18 +261,30 @@ test.describe('social stories', () => {
     await expect(cards).toHaveCount(1);
   });
 
-  for (const width of [640, 768, 1024, 1280]) {
-    test(`header with «Історії» fits cleanly at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 });
-      await page.goto('/stories');
-      await expect(page.getByRole('heading', { level: 1, name: 'Соціальні історії' })).toBeVisible();
-      expect(await horizontalOverflow(page)).toBe(0);
-      const nav = await page.getByRole('navigation', { name: 'Основна навігація' }).boundingBox();
-      const theme = await page.getByRole('button', { name: /^Тема/ }).boundingBox();
-      expect(nav).not.toBeNull();
-      expect(theme).not.toBeNull();
-      expect(nav!.x + nav!.width).toBeLessThanOrEqual(width);
-      expect(theme!.x + theme!.width).toBeLessThanOrEqual(width);
-    });
+  for (const theme of ['day', 'contrast'] as const) {
+    for (const width of [640, 781, 860, 900, 1024, 1120, 1180, 1280]) {
+      test(`header with «Історії» fits cleanly at ${width}px (${theme} theme)`, async ({
+        page,
+      }) => {
+        await page.addInitScript((t) => {
+          localStorage.setItem('vs-ua-theme', t);
+        }, theme);
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/stories');
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Соціальні історії' }),
+        ).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        expect(await horizontalOverflow(page)).toBe(0);
+        const brand = await page.locator('.brand').boundingBox();
+        const nav = await page.getByRole('navigation', { name: 'Основна навігація' }).boundingBox();
+        const themeBtn = await page.getByRole('button', { name: /^Тема/ }).boundingBox();
+        for (const box of [brand, nav, themeBtn]) {
+          expect(box).not.toBeNull();
+          expect(box!.x).toBeGreaterThanOrEqual(0);
+          expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+        }
+      });
+    }
   }
 });

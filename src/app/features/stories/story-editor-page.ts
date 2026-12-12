@@ -18,6 +18,7 @@ import { SymbolPicker } from '../symbols/symbol-picker';
 import { StoryLoadState } from './story-load-state';
 import {
   addStoryPage,
+  MAX_STORY_PAGE_TEXT_LENGTH,
   MAX_STORY_PAGES,
   MIN_STORY_PAGES,
   moveStoryPage,
@@ -57,6 +58,7 @@ export class StoryEditorPage {
 
   protected readonly minPages = MIN_STORY_PAGES;
   protected readonly maxPages = MAX_STORY_PAGES;
+  protected readonly maxPageTextLength = MAX_STORY_PAGE_TEXT_LENGTH;
 
   protected readonly fontSizes: readonly { value: StoryFontSize; label: string }[] = [
     { value: 'M', label: 'Середній' },

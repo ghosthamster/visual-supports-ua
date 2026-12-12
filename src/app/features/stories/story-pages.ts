@@ -1,8 +1,14 @@
-import type { LetterCase, StoryPage } from '../../core/models';
+import {
+  MAX_STORY_PAGES,
+  MAX_STORY_PAGE_SYMBOLS,
+  MAX_STORY_PAGE_TEXT_LENGTH,
+  MIN_STORY_PAGES,
+  type LetterCase,
+  type StoryPage,
+} from '../../core/models';
 
-export const MIN_STORY_PAGES = 1;
-export const MAX_STORY_PAGES = 20;
-export const MAX_PAGE_SYMBOLS = 2;
+export { MAX_STORY_PAGES, MAX_STORY_PAGE_TEXT_LENGTH, MIN_STORY_PAGES };
+export const MAX_PAGE_SYMBOLS = MAX_STORY_PAGE_SYMBOLS;
 
 export type StoryPagesPerSheet = 1 | 2 | 4;
 export const STORY_PAGES_PER_SHEET: readonly StoryPagesPerSheet[] = [1, 2, 4];
@@ -78,7 +84,8 @@ export function setPageText(
   text: string,
 ): StoryPage[] {
   if (pageIndex < 0 || pageIndex >= pages.length) return [...pages];
-  return pages.map((page, index) => (index === pageIndex ? { ...page, text } : page));
+  const clamped = text.slice(0, MAX_STORY_PAGE_TEXT_LENGTH);
+  return pages.map((page, index) => (index === pageIndex ? { ...page, text: clamped } : page));
 }
 
 export function formatStoryText(text: string, letterCase: LetterCase): string {
