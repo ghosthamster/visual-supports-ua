@@ -11,10 +11,19 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { ARASAAC_ATTRIBUTION, BoardStyle, PrintFormat } from '../../core/models';
+import {
+  ARASAAC_ATTRIBUTION,
+  PAPER_SIZES,
+  type BoardStyle,
+  type PaperSize,
+  type PrintFormat,
+} from '../../core/models';
 import { SettingsService } from '../../core/services/settings.service';
 import {
   BoardPrintPages,
+  PAPER_LABEL,
+  PAPER_PAGE_MM,
+  paperScale,
   printableCards,
   workbookMaxCopies,
   STRIP_HEIGHT_MM,
@@ -66,11 +75,27 @@ import { BoardSession } from './board-session';
             [value]="board.style.printFormat ?? 'a4'"
             (change)="setFormat(format.value)"
           >
-            <option value="a4">Аркуш A4</option>
+            <option value="a4">Аркуш (A4, A5 або A3)</option>
             <option value="workbook">Смужка для зошита</option>
             <option value="whiteboard">Для дошки (великий)</option>
           </select>
         </label>
+        @if (!board.style.printFormat || board.style.printFormat === 'a4') {
+          <label>
+            Розмір паперу
+            <select class="vs-control" #paper (change)="setPaper(paper.value)">
+              @for (option of papers; track option.value) {
+                <option
+                  [value]="option.value"
+                  [selected]="option.value === (board.style.paperSize ?? 'a4')"
+                >
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </label>
+          <small>{{ paperNote() }}</small>
+        }
         @switch (board.style.printFormat) {
           @case ('workbook') {
             <label>
@@ -167,6 +192,23 @@ export class BoardPrintPage {
   protected readonly separateCards = computed(
     () => this.hasCards() && (this.session.board()?.style.printCardMode ?? 'board') !== 'board',
   );
+  protected readonly papers = PAPER_SIZES.map((value) => ({
+    value,
+    label: {
+      a4: 'A4 — звичайний аркуш',
+      a5: 'A5 — маленькі картки додому',
+      a3: 'A3 — на стіну в класі',
+    }[value],
+  }));
+  protected readonly paperNote = computed(() => {
+    const board = this.session.preview()!;
+    const paper = board.style.paperSize ?? 'a4';
+    const { widthMm, heightMm } = PAPER_PAGE_MM[paper];
+    const percent = Math.round(paperScale(paper) * 100);
+    return paper === 'a4'
+      ? `${PAPER_LABEL[paper]}: ${widthMm} × ${heightMm} мм`
+      : `${PAPER_LABEL[paper]}: ${widthMm} × ${heightMm} мм, картки ${percent}% від A4`;
+  });
   protected readonly attribution = signal<string | undefined>(undefined);
   protected readonly cutMarks = signal(true);
   protected readonly velcro = signal(true);
@@ -195,6 +237,10 @@ export class BoardPrintPage {
 
   protected setFormat(value: string): void {
     this.update({ printFormat: value as PrintFormat });
+  }
+
+  protected setPaper(value: string): void {
+    if (PAPER_SIZES.includes(value as PaperSize)) this.update({ paperSize: value as PaperSize });
   }
 
   protected update(patch: Partial<BoardStyle>): void {

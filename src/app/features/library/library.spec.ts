@@ -3,6 +3,8 @@ import { provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import type { Board, SymbolRecord } from '../../core/models';
 import { BoardRepository } from '../../core/services/board-repository';
+import { BoardShareService } from '../../core/services/board-share.service';
+import { ShareError, type SharePayload } from '../../core/share/board-share';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { BoardTemplateService } from './board-template.service';
@@ -197,5 +199,56 @@ describe('Library', () => {
     await click('Видалити');
     button(root.querySelector('dialog[open]')!, 'Видалити').click();
     expect(repo.delete).toHaveBeenCalledWith('one');
+  });
+
+  describe('opening a board file', () => {
+    const file = new File(['{}'], 'дошка.vsboard.json', { type: 'application/json' });
+    const dropEvent = (files: File[]) => {
+      const event = new Event('drop', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: { files, types: ['Files'] } });
+      return event;
+    };
+
+    it('hands a valid file over to the import page', async () => {
+      const share = TestBed.inject(BoardShareService);
+      const payload = { app: 'visual-supports-ua-board' } as SharePayload;
+      vi.spyOn(share, 'readFile').mockResolvedValue(payload);
+      const handOver = vi.spyOn(share, 'handOver');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const input = root.querySelector<HTMLInputElement>('input[type="file"]')!;
+      expect(input.hidden).toBe(true);
+      Object.defineProperty(input, 'files', { value: [file] });
+      input.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      expect(handOver).toHaveBeenCalledWith(payload);
+      expect(navigate).toHaveBeenCalledWith(['/import']);
+    });
+
+    it('says what is wrong with a file that is not a board, and stays on the page', async () => {
+      const share = TestBed.inject(BoardShareService);
+      vi.spyOn(share, 'readFile').mockRejectedValue(new ShareError('format'));
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      document.dispatchEvent(dropEvent([file]));
+      await fixture.whenStable();
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Це не файл');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('shows a drop hint while a file is dragged over the page', async () => {
+      const over = new Event('dragover', { bubbles: true, cancelable: true });
+      Object.defineProperty(over, 'dataTransfer', { value: { files: [], types: ['Files'] } });
+      document.dispatchEvent(over);
+      await fixture.whenStable();
+      expect(over.defaultPrevented).toBe(true);
+      expect(root.querySelector('.drop')?.textContent).toContain('Відпустіть файл');
+      document.dispatchEvent(new Event('dragleave'));
+      await fixture.whenStable();
+      expect(root.querySelector('.drop')).toBeNull();
+      // Text dragged over the page is none of our business.
+      const text = new Event('dragover', { bubbles: true, cancelable: true });
+      Object.defineProperty(text, 'dataTransfer', { value: { files: [], types: ['text/plain'] } });
+      document.dispatchEvent(text);
+      expect(text.defaultPrevented).toBe(false);
+    });
   });
 });

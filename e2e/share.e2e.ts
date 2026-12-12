@@ -1,0 +1,258 @@
+import { readFile } from 'node:fs/promises';
+import type { Browser, Page } from '@playwright/test';
+import { expect, horizontalOverflow, mockArasaac, test } from './fixtures';
+
+/** Creates a «Спочатку → Потім» board with one card and returns the editor path. */
+async function boardWithCard(page: Page, title: string): Promise<string> {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Спочатку → Потім/ }).click();
+  await page.waitForURL(/\/board\/[^/]+\/edit$/);
+  const name = page.getByLabel('Назва дошки');
+  await name.fill(title);
+  await page.getByRole('button', { name: /^Картка 1\b/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Картка 1' })
+    .getByRole('button', { name: 'Обрати символ' })
+    .click();
+  const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+  await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('пити');
+  await picker.locator('[data-tile^="search:"]').first().click();
+  await picker.getByLabel('Підпис під символом').fill('пити воду');
+  await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+  await expect(picker).toBeHidden();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  return new URL(page.url()).pathname;
+}
+
+/** A second teacher: a fresh browser profile with its own empty library. */
+async function otherTeacher(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({ locale: 'uk-UA' });
+  const page = await context.newPage();
+  await mockArasaac(page);
+  return page;
+}
+
+async function expectReceivedBoard(page: Page, title: string, original: string): Promise<void> {
+  await page.getByRole('button', { name: 'Зберегти собі' }).click();
+  await page.waitForURL(/\/board\/[^/]+\/edit$/);
+  expect(new URL(page.url()).pathname).not.toBe(original);
+  await expect(page.getByLabel('Назва дошки')).toHaveValue(title);
+  await expect(page.getByRole('button', { name: /^Картка 1\W+пити воду/i })).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 3, name: title })).toBeVisible();
+}
+
+test.describe('sharing a board', () => {
+  test('link: copy it, open it in a fresh browser, save, and the board is in the library', async ({
+    page,
+    browser,
+  }) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const original = await boardWithCard(page, 'Дошка для колеги');
+
+    await page.getByRole('button', { name: 'Поділитися' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Поділитися дошкою' });
+    await expect(dialog.getByLabel('Фото на дошці')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Скопіювати посилання' }).click();
+    await expect(dialog.getByText('Посилання скопійовано.')).toBeVisible();
+    const link = await dialog.getByLabel('Посилання на дошку').inputValue();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+    expect(new URL(link).pathname).toBe('/import');
+    expect(link.length).toBeLessThan(8000);
+
+    const colleague = await otherTeacher(browser);
+    await colleague.goto(link);
+    await expect(
+      colleague.getByRole('heading', { level: 1, name: 'Отримана дошка' }),
+    ).toBeVisible();
+    await expect(colleague.getByRole('heading', { name: '«Дошка для колеги»' })).toBeVisible();
+    await expect(colleague.locator('app-board-view img').first()).toBeVisible();
+    // Nothing is saved until they decide.
+    await colleague.goto('/');
+    await expect(colleague.getByText('Тут будуть ваші дошки')).toBeVisible();
+    await colleague.goBack();
+    await expectReceivedBoard(colleague, 'Дошка для колеги', original);
+    await colleague.context().close();
+  });
+
+  test('file: download it, open it from the library, save, and the board is in the library', async ({
+    page,
+    browser,
+  }) => {
+    const original = await boardWithCard(page, 'Файл для колеги');
+    await page.getByRole('button', { name: 'Поділитися' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Поділитися дошкою' });
+    const download = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Завантажити файл' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('Файл для колеги.vsboard.json');
+    const path = (await file.path())!;
+    const content = JSON.parse(await readFile(path, 'utf8')) as {
+      app: string;
+      symbols: { id: string; imageBase64?: string }[];
+    };
+    expect(content.app).toBe('visual-supports-ua-board');
+    expect(content.symbols.length).toBeGreaterThan(0);
+    expect(content.symbols.every((symbol) => !symbol.imageBase64)).toBe(true);
+
+    const colleague = await otherTeacher(browser);
+    await colleague.goto('/');
+    await colleague.locator('input[type="file"]').setInputFiles(path);
+    await colleague.waitForURL('**/import');
+    await expect(colleague.getByRole('heading', { name: '«Файл для колеги»' })).toBeVisible();
+    await expectReceivedBoard(colleague, 'Файл для колеги', original);
+
+    // Receiving the same board again never overwrites: there are now two.
+    await colleague.locator('input[type="file"]').setInputFiles(path);
+    await colleague.waitForURL('**/import');
+    await colleague.getByRole('button', { name: 'Зберегти собі' }).click();
+    await colleague.waitForURL(/\/board\/[^/]+\/edit$/);
+    await colleague.goto('/');
+    await expect(colleague.getByRole('heading', { level: 3, name: 'Файл для колеги' })).toHaveCount(
+      2,
+    );
+    await colleague.context().close();
+  });
+
+  test('a file dropped on the library page opens the import preview', async ({ page, browser }) => {
+    await boardWithCard(page, 'Перетягнута дошка');
+    await page.getByRole('button', { name: 'Поділитися' }).click();
+    const download = page.waitForEvent('download');
+    await page
+      .getByRole('dialog', { name: 'Поділитися дошкою' })
+      .getByRole('button', { name: 'Завантажити файл' })
+      .click();
+    const text = await readFile((await (await download).path())!, 'utf8');
+
+    const colleague = await otherTeacher(browser);
+    await colleague.goto('/');
+    await expect(colleague.getByRole('heading', { level: 1, name: 'Мої дошки' })).toBeVisible();
+    await colleague.evaluate((content) => {
+      const data = new DataTransfer();
+      data.items.add(new File([content], 'дошка.vsboard.json', { type: 'application/json' }));
+      document.body.dispatchEvent(
+        new DragEvent('dragover', { dataTransfer: data, bubbles: true, cancelable: true }),
+      );
+      document.body.dispatchEvent(
+        new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }),
+      );
+    }, text);
+    await colleague.waitForURL('**/import');
+    await expect(colleague.getByRole('heading', { name: '«Перетягнута дошка»' })).toBeVisible();
+    await colleague.context().close();
+  });
+
+  test('broken links and files give a friendly message and save nothing', async ({ page }) => {
+    await page.goto('/import?b=zне-посилання');
+    await expect(page.getByRole('alert')).toContainText('Не вдалося відкрити дошку');
+    await page.goto('/import?b=r' + Buffer.from('{"app":"x"}').toString('base64url'));
+    await expect(page.getByRole('alert')).toContainText('Це не файл і не посилання');
+    await expect(page.getByRole('button', { name: 'Зберегти собі' })).toHaveCount(0);
+
+    await page.goto('/');
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'сміття.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('це не json'),
+    });
+    await expect(page.getByRole('alert')).toContainText('Це не файл і не посилання');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByText('Тут будуть ваші дошки')).toBeVisible();
+  });
+
+  test('the received board fits a phone screen', async ({ page }) => {
+    await boardWithCard(page, 'Для телефону');
+    await page.getByRole('button', { name: 'Поділитися' }).click();
+    const link = await page
+      .getByRole('dialog', { name: 'Поділитися дошкою' })
+      .getByLabel('Посилання на дошку')
+      .inputValue();
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(link);
+    await expect(page.getByRole('button', { name: 'Зберегти собі' })).toBeVisible();
+    expect(await horizontalOverflow(page)).toBe(0);
+  });
+
+  test('the library card has a share button too', async ({ page }) => {
+    await boardWithCard(page, 'З картки бібліотеки');
+    await page.goto('/');
+    const card = page.getByRole('article', { name: 'З картки бібліотеки' });
+    await card.getByRole('button', { name: /Інші дії/ }).click();
+    await card.getByRole('button', { name: 'Поділитися' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Поділитися дошкою' });
+    await expect(dialog.getByLabel('Посилання на дошку')).toHaveValue(/\/import\?b=/);
+    await dialog.getByRole('button', { name: 'Закрити' }).click();
+    await expect(dialog).toBeHidden();
+  });
+});
+
+/** Pages of a PDF and the size of its first page in PostScript points. */
+function pdfInfo(pdf: Buffer): { pages: number; width: number; height: number } {
+  const text = pdf.toString('latin1');
+  const box = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(text);
+  return {
+    pages: (text.match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length,
+    width: Number(box?.[1]),
+    height: Number(box?.[2]),
+  };
+}
+
+test.describe('paper sizes', () => {
+  const POINTS_PER_MM = 72 / 25.4;
+
+  test('A5 and A3 sheets print on matching pages and the choice is remembered', async ({
+    page,
+  }) => {
+    const editor = await boardWithCard(page, 'Дошка для паперу');
+    await page.goto(editor.replace('/edit', '/print'));
+    const paper = page.getByRole('combobox', { name: 'Розмір паперу' });
+    const sheet = page.locator('app-print-sheet');
+    await expect(paper).toHaveValue('a4');
+    await expect(sheet).toHaveAttribute('data-paper', 'a4');
+
+    for (const [value, widthMm, heightMm] of [
+      ['a5', 148, 210],
+      ['a3', 297, 420],
+      ['a4', 210, 297],
+    ] as const) {
+      await paper.selectOption(value);
+      await expect(sheet).toHaveAttribute('data-paper', value);
+      await page.emulateMedia({ media: 'print' });
+      await expect(page.locator('html')).toHaveCSS(
+        'page',
+        value === 'a4' ? 'auto' : `paper-${value}`,
+      );
+      // One board is one sheet, whatever the paper: nothing spills onto a second page.
+      const pdf = pdfInfo(await page.pdf({ preferCSSPageSize: true }));
+      expect(pdf.pages).toBe(1);
+      // Chromium rounds the page to whole pixels, so allow a point or so.
+      expect(Math.abs(pdf.width - widthMm * POINTS_PER_MM)).toBeLessThan(1.5);
+      expect(Math.abs(pdf.height - heightMm * POINTS_PER_MM)).toBeLessThan(1.5);
+      await page.emulateMedia({ media: 'screen' });
+    }
+
+    await paper.selectOption('a5');
+    await page.waitForTimeout(800);
+    await page.reload();
+    await expect(paper).toHaveValue('a5');
+    await expect(page.locator('app-print-sheet')).toHaveAttribute('data-paper', 'a5');
+    await expect(page.getByText(/A5: 148 × 210 мм/)).toBeVisible();
+  });
+
+  test('workbook strips and the whiteboard sheet stay A4 and hide the paper choice', async ({
+    page,
+  }) => {
+    const editor = await boardWithCard(page, 'Лише A4');
+    await page.goto(editor.replace('/edit', '/print'));
+    const paper = page.getByRole('combobox', { name: 'Розмір паперу' });
+    await paper.selectOption('a3');
+    const format = page.getByRole('combobox', { name: 'Формат друку' });
+    for (const label of ['Смужка для зошита', 'Для дошки (великий)']) {
+      await format.selectOption({ label });
+      await expect(paper).toHaveCount(0);
+      await expect(page.locator('app-print-sheet')).toHaveAttribute('data-paper', 'a4');
+    }
+    await format.selectOption('a4');
+    await expect(paper).toHaveValue('a3');
+  });
+});

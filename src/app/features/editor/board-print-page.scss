@@ -58,4 +58,10 @@ app-board-print-page {
   html:has(app-board-print-page .landscape) {
     page: whiteboard;
   }
+  html:has(app-board-print-page app-print-sheet[data-paper='a5']) {
+    page: paper-a5;
+  }
+  html:has(app-board-print-page app-print-sheet[data-paper='a3']) {
+    page: paper-a3;
+  }
 }

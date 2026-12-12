@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import {
   BACKUP_SCHEMA_VERSION,
   HAIR_OPTIONS,
+  PAPER_SIZES,
   PRINT_CARD_MODES,
   PRINT_FORMATS,
   SKIN_OPTIONS,
@@ -83,6 +84,7 @@ function validBoard(board: Board): boolean {
     (board.style.tokenCount === undefined || [3, 5, 10].includes(board.style.tokenCount)) &&
     optionalString(board.style.tokenShape) &&
     (board.style.printFormat === undefined || PRINT_FORMATS.includes(board.style.printFormat)) &&
+    (board.style.paperSize === undefined || PAPER_SIZES.includes(board.style.paperSize)) &&
     (board.style.printCardMode === undefined ||
       PRINT_CARD_MODES.includes(board.style.printCardMode)) &&
     (board.style.printCopies === undefined ||

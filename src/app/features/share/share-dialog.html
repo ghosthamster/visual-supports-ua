@@ -1,0 +1,81 @@
+<dialog #dialog [attr.aria-labelledby]="id + '-title'" (close)="closed()">
+  @if (isOpen()) {
+    <div class="share">
+      <h2 [id]="id + '-title'">Поділитися дошкою</h2>
+      <p class="board-name">«{{ board().title }}»</p>
+
+      @if (photos() > 0) {
+        <fieldset class="photos">
+          <legend>Фото на дошці</legend>
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="withPhotos()"
+              (change)="withPhotos.set(!withPhotos())"
+            />
+            Додати мої фото (файл буде більшим)
+          </label>
+          <p class="warning" role="note">
+            Не діліться фото дітей без дозволу батьків. Файл із фото можна переслати далі, а
+            видалити його в інших людей неможливо.
+          </p>
+        </fieldset>
+      }
+
+      <section aria-labelledby="{{ id }}-file">
+        <h3 [id]="id + '-file'">Файл</h3>
+        <p>
+          Невеликий файл із дошкою. Колега відкриє його на сторінці «Мої дошки».
+          @if (photos() > 0 && !withPhotos()) {
+            Фото в нього не потраплять: ці картки стануть порожніми, а підписи збережуться.
+          }
+        </p>
+        <button type="button" class="primary" [disabled]="busy()" (click)="download()">
+          Завантажити файл
+        </button>
+      </section>
+
+      <section aria-labelledby="{{ id }}-link">
+        <h3 [id]="id + '-link'">Посилання</h3>
+        @if (linkFailed()) {
+          <p role="alert">Не вдалося створити посилання. Скористайтеся файлом.</p>
+        } @else if (!link()) {
+          <p role="status">Створюємо посилання…</p>
+        } @else if (link(); as l) {
+          @if (l.tooLong) {
+            <p role="alert">
+              Посилання вийшло задовгим ({{ l.length }} символів): його можуть обрізати месенджери.
+              Краще надішліть файл.
+            </p>
+          } @else {
+            <p>
+              Посилання містить усю дошку, сервера немає.
+              @if (l.photoSlots > 0) {
+                Фото у посилання не додаються: картки з фото ({{ l.photoSlots }}) стануть порожніми,
+                а підписи збережуться. Щоб передати фото, скористайтеся файлом.
+              }
+            </p>
+            <label>
+              Посилання на дошку
+              <input #linkField type="text" readonly [value]="l.url" (focus)="linkField.select()" />
+            </label>
+            <button type="button" class="primary" (click)="copy()">Скопіювати посилання</button>
+          }
+        }
+        @if (canShare) {
+          <button type="button" [disabled]="!link() && !linkFailed()" (click)="shareNatively()">
+            Надіслати…
+          </button>
+        }
+      </section>
+
+      <p class="note" role="status">{{ status() }}</p>
+      @if (error()) {
+        <p role="alert">{{ error() }}</p>
+      }
+      <div class="row end">
+        <button type="button" (click)="close()">Закрити</button>
+      </div>
+    </div>
+  }
+</dialog>

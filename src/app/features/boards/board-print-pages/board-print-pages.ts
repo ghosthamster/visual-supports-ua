@@ -3,7 +3,7 @@ import { ARASAAC_ATTRIBUTION, Board } from '../../../core/models';
 import { SymbolImageMap, SymbolLabelMap } from '../board-ui.types';
 import { ChoiceBoard } from '../choice-board/choice-board';
 import { FirstThenBoard } from '../first-then-board/first-then-board';
-import { buildBoardsPrintPages } from '../print-layout';
+import { boardPaper, buildBoardsPrintPages } from '../print-layout';
 import { PrintFormatSheet } from '../print-format-sheet/print-format-sheet';
 import { PrintSheet } from '../print-sheet/print-sheet';
 import { ScheduleBoard } from '../schedule-board/schedule-board';
@@ -41,6 +41,7 @@ import { TokenBoard } from '../token-board/token-board';
         [highContrast]="page.board.style.highContrast"
         [isLast]="last"
         [format]="page.board.style.printFormat ?? 'a4'"
+        [paper]="paperOf(page.board)"
       >
         @switch (page.kind) {
           @case ('strips')
@@ -111,4 +112,5 @@ export class BoardPrintPages {
   readonly showVelcroDots = input<boolean>(true);
 
   protected readonly pages = computed(() => buildBoardsPrintPages(this.boards()));
+  protected readonly paperOf = boardPaper;
 }

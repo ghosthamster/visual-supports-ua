@@ -34,6 +34,11 @@ export const routes: Routes = [
     data: { title: 'Друк' },
   },
   {
+    path: 'import',
+    loadComponent: () => import('./features/share/import-page').then((m) => m.ImportPage),
+    data: { title: 'Отримана дошка' },
+  },
+  {
     path: 'sets',
     loadChildren: () =>
       import('./features/card-sets/card-sets.routes').then((m) => m.CARD_SETS_ROUTES),

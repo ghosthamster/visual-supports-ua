@@ -25,6 +25,15 @@
   box-shadow: var(--shadow-lg, 0 8px 32px rgb(20 35 55 / 12%));
 }
 
+/* A5 and A3 sheets print on their own named pages (see _board-print.scss). */
+:host([data-paper='a5']) .sheet {
+  page: paper-a5;
+}
+
+:host([data-paper='a3']) .sheet {
+  page: paper-a3;
+}
+
 /* Whiteboard sheets are A4 landscape: they use the named page declared in _board-print.scss. */
 .sheet--landscape {
   width: 297mm;
@@ -157,6 +166,11 @@
       break-after: auto;
       page-break-after: auto;
     }
+  }
+
+  /* Everything is laid out on the A4 sheet above, then scaled to the paper chosen for the board. */
+  .sheet {
+    zoom: var(--paper-scale, 1);
   }
 
   .sheet--landscape {

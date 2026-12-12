@@ -47,7 +47,11 @@ export type PrintFormat = 'a4' | 'workbook' | 'whiteboard';
 /** Whiteboard only: whole board on a sheet, or every card on its own A4 (1 or 2 per sheet). */
 export type PrintCardMode = 'board' | 'cards1' | 'cards2';
 
+/** Sheet size of the «Аркуш» print format: A5 for take-home cards, A3 for the classroom wall. */
+export type PaperSize = 'a4' | 'a5' | 'a3';
+
 export const PRINT_FORMATS: readonly PrintFormat[] = ['a4', 'workbook', 'whiteboard'];
+export const PAPER_SIZES: readonly PaperSize[] = ['a4', 'a5', 'a3'];
 export const PRINT_CARD_MODES: readonly PrintCardMode[] = ['board', 'cards1', 'cards2'];
 
 export interface BoardStyle {
@@ -69,6 +73,8 @@ export interface BoardStyle {
   tokenShape?: 'star' | 'smiley' | string;
   /** Last chosen print format for this board; absent means A4. */
   printFormat?: PrintFormat;
+  /** Sheet size for the A4-format print (not workbook or whiteboard); absent means A4. */
+  paperSize?: PaperSize;
   /** workbook only: copies of the strip per sheet; absent means as many as fit. */
   printCopies?: number;
   /** whiteboard only: print the whole board or each card on its own A4. */

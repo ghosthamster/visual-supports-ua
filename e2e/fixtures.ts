@@ -18,7 +18,7 @@ const SEARCH_HITS = [
  * Replaces ARASAAC (search API, pictogram images) with fixtures, so e2e runs offline and
  * never depends on the real service. Any other external request fails the test.
  */
-async function mockArasaac(page: Page): Promise<void> {
+export async function mockArasaac(page: Page): Promise<void> {
   await page.route('https://api.arasaac.org/**', (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.includes('/search/')) {

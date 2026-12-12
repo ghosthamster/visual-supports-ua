@@ -178,3 +178,20 @@ small {
     gap: 12px;
   }
 }
+
+.drop {
+  position: fixed;
+  inset: var(--space-4, 16px);
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6, 24px);
+  border: 4px dashed var(--primary);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-xl, 1.5rem);
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}

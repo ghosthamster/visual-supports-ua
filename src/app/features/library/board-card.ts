@@ -12,6 +12,7 @@ import {
 import { RouterLink } from '@angular/router';
 import type { Board } from '../../core/models';
 import { BoardRepository } from '../../core/services/board-repository';
+import { ShareDialog } from '../share/share-dialog';
 import { PreviewSymbol } from './preview-symbol';
 import { templates } from './templates';
 
@@ -33,7 +34,7 @@ function relativeTime(ms: number) {
 
 @Component({
   selector: 'app-board-card',
-  imports: [RouterLink, PreviewSymbol],
+  imports: [RouterLink, PreviewSymbol, ShareDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './board-card.html',
   styleUrls: ['./controls.scss', './board-card.scss'],

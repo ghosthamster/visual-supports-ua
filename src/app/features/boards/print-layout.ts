@@ -1,5 +1,55 @@
-import { Board, SymbolSize } from '../../core/models';
+import { Board, PaperSize, SymbolSize } from '../../core/models';
 import { formatPages, FormatPageSpec } from './print-formats';
+
+/** Physical sheet sizes in portrait, in mm. */
+export const PAPER_PAGE_MM: Record<PaperSize, { widthMm: number; heightMm: number }> = {
+  a4: { widthMm: 210, heightMm: 297 },
+  a5: { widthMm: 148, heightMm: 210 },
+  a3: { widthMm: 297, heightMm: 420 },
+};
+
+export const PAPER_LABEL: Record<PaperSize, string> = { a4: 'A4', a5: 'A5', a3: 'A3' };
+
+/** `@page` margin on every sheet, whatever its size. */
+export const PRINT_PAGE_MARGIN_MM = 10;
+
+/**
+ * Printable box of a sheet that the whole board layout is designed for: A4 portrait,
+ * 210 × 297 mm minus 10 mm margins, and a 2 mm safety buffer in height. Every constant below
+ * (symbol sizes, widths, heights) is in these A4 mm.
+ */
+export const SHEET_DESIGN_MM = { widthMm: 190, heightMm: 275 };
+
+/** Safety buffer (mm) kept free below the sheet so printer rounding never adds a blank page. */
+const PAPER_SAFETY_MM = 2;
+
+/**
+ * The paper a board is printed on. Only the plain sheet format honours the choice: workbook
+ * strips and the whiteboard landscape sheet are A4 by design.
+ */
+export function boardPaper(board: Board): PaperSize {
+  const format = board.style.printFormat;
+  return !format || format === 'a4' ? (board.style.paperSize ?? 'a4') : 'a4';
+}
+
+/**
+ * Factor between the A4 design and a paper size: the layout is computed once in A4 mm (so the
+ * same cards land on the same page for every paper) and the finished sheet is scaled to fit the
+ * printable area of the chosen paper. Rounded down, so a sheet never overflows its page.
+ */
+export function paperScale(paper: PaperSize): number {
+  const { widthMm, heightMm } = PAPER_PAGE_MM[paper];
+  const byWidth = (widthMm - 2 * PRINT_PAGE_MARGIN_MM) / SHEET_DESIGN_MM.widthMm;
+  const byHeight =
+    (heightMm - 2 * PRINT_PAGE_MARGIN_MM - PAPER_SAFETY_MM) / SHEET_DESIGN_MM.heightMm;
+  return Math.floor(Math.min(byWidth, byHeight) * 1000) / 1000;
+}
+
+/** Printed width of a symbol card in mm on the board's paper (S/M/L/XL, scaled). */
+export function printedSymbolMm(board: Board): number {
+  const size = computeBoardPrintLayout(board).effectiveSize;
+  return Math.round(SIZE_PRINT_MM[size] * paperScale(boardPaper(board)) * 10) / 10;
+}
 
 const SIZE_ORDER: readonly SymbolSize[] = ['S', 'M', 'L', 'XL'];
 
@@ -62,6 +112,10 @@ export type BoardPrintPageSpec =
     };
 
 export interface BoardPrintLayout {
+  /** Sheet size the pages are printed on (always A4 for workbook and whiteboard formats). */
+  paper: PaperSize;
+  /** Scale of the A4-designed sheet on that paper; 1 for A4. */
+  scale: number;
   requestedSize: SymbolSize;
   effectiveSize: SymbolSize;
   wasScaledDown: boolean;
@@ -73,6 +127,9 @@ export interface BoardPrintLayout {
   hintUk: string | null;
   pages: BoardPrintPageSpec[];
 }
+
+/** The part of a layout that does not depend on the paper. */
+type SheetLayout = Omit<BoardPrintLayout, 'paper' | 'scale'>;
 
 function largestFittingSize(
   requested: SymbolSize,
@@ -92,7 +149,7 @@ function hasAnyHeading(board: Board): boolean {
   return board.items.some((item) => Boolean(item.heading?.trim()));
 }
 
-function computeFirstThenLayout(board: Board): BoardPrintLayout {
+function computeFirstThenLayout(board: Board): SheetLayout {
   const requestedSize = board.style.symbolSize;
   const count = Math.max(board.items.length, 1);
   // Each arrow is 6mm + 2mm gap on each side = 10mm between cards.
@@ -117,7 +174,7 @@ function computeFirstThenLayout(board: Board): BoardPrintLayout {
   };
 }
 
-function computeChoiceLayout(board: Board): BoardPrintLayout {
+function computeChoiceLayout(board: Board): SheetLayout {
   const requestedSize = board.style.symbolSize;
   const count = Math.max(board.items.length, 1);
   // Each choice cell in print has a dashed cut border: 1.5mm padding × 2 + 0.4mm border × 2 = 3.8mm.
@@ -163,7 +220,7 @@ function computeChoiceLayout(board: Board): BoardPrintLayout {
   };
 }
 
-function computeScheduleLayout(board: Board): BoardPrintLayout {
+function computeScheduleLayout(board: Board, paper: string): SheetLayout {
   const requestedSize = board.style.symbolSize;
   const orientation = board.style.orientation ?? 'vertical';
   const showDoneColumn = Boolean(board.style.showDoneColumn);
@@ -204,7 +261,7 @@ function computeScheduleLayout(board: Board): BoardPrintLayout {
 
     const hintUk =
       totalPages > 1
-        ? `Для друку розклад поділено на ${totalPages} арк. A4, щоб картки ${requestedSize} не обрізалися`
+        ? `Для друку розклад поділено на ${totalPages} арк. ${paper}, щоб картки ${requestedSize} не обрізалися`
         : null;
 
     return {
@@ -277,7 +334,7 @@ function computeScheduleLayout(board: Board): BoardPrintLayout {
 
   let hintUk: string | null = null;
   if (totalPages > 1) {
-    hintUk = `Для друку кроки розміщено по ${columns} у ряд на ${totalPages} арк. A4, щоб усе вмістилося`;
+    hintUk = `Для друку кроки розміщено по ${columns} у ряд на ${totalPages} арк. ${paper}, щоб усе вмістилося`;
   } else if (wasReflowed) {
     hintUk = `Для друку кроки розміщено по ${columns} у ряд, щоб усе вмістилося`;
   }
@@ -293,7 +350,7 @@ function computeScheduleLayout(board: Board): BoardPrintLayout {
   };
 }
 
-function computeTokenLayout(board: Board): BoardPrintLayout {
+function computeTokenLayout(board: Board): SheetLayout {
   const requestedSize = board.style.symbolSize;
   return {
     requestedSize,
@@ -309,17 +366,26 @@ function computeTokenLayout(board: Board): BoardPrintLayout {
   };
 }
 
-export function computeBoardPrintLayout(board: Board): BoardPrintLayout {
+function computeSheetLayout(board: Board): SheetLayout {
   switch (board.type) {
     case 'firstThen':
       return computeFirstThenLayout(board);
     case 'choice':
       return computeChoiceLayout(board);
     case 'schedule':
-      return computeScheduleLayout(board);
+      return computeScheduleLayout(board, PAPER_LABEL[boardPaper(board)]);
     case 'token':
       return computeTokenLayout(board);
   }
+}
+
+/**
+ * Pages and hints for a board. The layout is always worked out in A4 mm; `paper` and `scale`
+ * say how the finished sheets are fitted onto the chosen paper.
+ */
+export function computeBoardPrintLayout(board: Board): BoardPrintLayout {
+  const paper = boardPaper(board);
+  return { ...computeSheetLayout(board), paper, scale: paperScale(paper) };
 }
 
 export function buildBoardsPrintPages(boards: readonly Board[]): BoardPrintPageSpec[] {
