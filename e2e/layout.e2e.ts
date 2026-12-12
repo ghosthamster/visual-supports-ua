@@ -175,6 +175,7 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
   const popover = page.locator('#more-nav-popover');
   await expect(popover).toBeVisible();
   for (const label of [
+    'Шкали',
     'Набори',
     'Символи',
     'Таймер',
@@ -212,7 +213,8 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
   expect(sheetBox!.y + sheetBox!.height).toBeLessThanOrEqual(navBox!.y);
   expect(await horizontalOverflow(page)).toBe(0);
 
-  // Clicking outside closes the sheet.
-  await page.locator('h1').click();
+  // Clicking outside closes the sheet. With eight links it covers most of a short phone screen,
+  // so click the strip of page above it rather than the heading.
+  await page.mouse.click(4, 4);
   await expect(popover).toBeHidden();
 });

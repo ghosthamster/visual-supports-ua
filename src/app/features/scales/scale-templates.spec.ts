@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import {
+  defaultScaleColors,
+  defaultScaleLevels,
+  SCALE_COLOR_PALETTE,
+  type Scale,
+  validScale,
+} from '../../core/scale';
+import { VOCABULARY_UK } from '../../data/vocabulary-uk';
+import { contrastRatio, pickReadableTextColor } from '../boards/color-contrast';
+import { buildScaleFromTemplate, SCALE_TEMPLATES } from './scale-templates';
+
+describe('Scale templates and validation', () => {
+  it('provides 6 starter templates with unique ids and titles covering 3- and 5-level scales', () => {
+    expect(SCALE_TEMPLATES.length).toBeGreaterThanOrEqual(4);
+    expect(SCALE_TEMPLATES.length).toBeLessThanOrEqual(6);
+    expect(SCALE_TEMPLATES).toHaveLength(6);
+
+    const ids = SCALE_TEMPLATES.map((t) => t.id);
+    const titles = SCALE_TEMPLATES.map((t) => t.title);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(titles).size).toBe(titles.length);
+    expect(titles).toEqual([
+      'Мій голос',
+      'Термометр емоцій',
+      'Наскільки гучно',
+      'Мій біль',
+      'Скільки енергії',
+      'Як я себе почуваю',
+    ]);
+    expect(SCALE_TEMPLATES.find((t) => t.title === 'Як я себе почуваю')?.levelCount).toBe(3);
+  });
+
+  it.each(SCALE_TEMPLATES)(
+    'template «$title» references valid pinned VOCABULARY_UK keys and builds a valid scale',
+    (template) => {
+      expect(template.levels).toHaveLength(template.levelCount);
+      expect(template.previewIndex).toBeGreaterThanOrEqual(0);
+      expect(template.previewIndex).toBeLessThan(template.levels.length);
+
+      for (const [index, level] of template.levels.entries()) {
+        expect(level.number).toBe(index + 1);
+        expect(level.label.trim().length).toBeGreaterThan(0);
+        expect(level.description.trim().length).toBeGreaterThan(0);
+        expect(level.strategy.trim().length).toBeGreaterThan(0);
+
+        const vocabEntry = VOCABULARY_UK.find((entry) => entry.uk === level.vocabularyKey);
+        expect(vocabEntry, `Missing vocabulary key: ${level.vocabularyKey}`).toBeDefined();
+        expect(
+          vocabEntry?.arasaacId,
+          `Missing arasaacId for vocabulary key: ${level.vocabularyKey}`,
+        ).toBeTypeOf('number');
+      }
+
+      const built = buildScaleFromTemplate(template);
+      expect(built.pictures).toHaveLength(template.levelCount);
+      const scale: Scale = {
+        id: `test-${template.id}`,
+        title: built.title,
+        levelCount: built.levelCount,
+        levels: built.levels,
+        orientation: built.orientation,
+        sound: true,
+        createdAt: 1,
+        updatedAt: 1,
+      };
+      expect(validScale(scale)).toBe(true);
+    },
+  );
+
+  it('passes WCAG AA contrast checks in color-contrast.ts for every template level and palette colour', () => {
+    const allColors = new Set<string>([
+      ...defaultScaleColors(5),
+      ...defaultScaleColors(3),
+      ...SCALE_COLOR_PALETTE.map((swatch) => swatch.hex),
+      ...SCALE_TEMPLATES.flatMap((t) => t.levels.map((l) => l.color)),
+    ]);
+
+    for (const color of allColors) {
+      const fg = pickReadableTextColor(color);
+      expect(fg, `Unparseable colour ${color}`).not.toBeNull();
+      const ratio = contrastRatio(color, fg);
+      expect(ratio, `Contrast ratio for ${color} with ${fg}`).not.toBeNull();
+      expect(ratio!, `Contrast ratio for ${color} with ${fg}`).toBeGreaterThanOrEqual(4.5);
+    }
+
+    // Default ramps also maintain >= 4.5:1 contrast against white paper and day surface.
+    for (const color of [...defaultScaleColors(5), ...defaultScaleColors(3)]) {
+      expect(contrastRatio(color, '#ffffff')!).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(color, '#f7f4ee')!).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('strictly validates scale records and rejects malformed shapes', () => {
+    const base: Scale = {
+      id: 'scale-1',
+      title: 'Мій голос',
+      levelCount: 3,
+      levels: defaultScaleLevels(3),
+      orientation: 'vertical',
+      sound: true,
+      createdAt: 100,
+      updatedAt: 100,
+    };
+    expect(validScale(base)).toBe(true);
+    expect(validScale({ ...base, title: '  ' })).toBe(false);
+    expect(validScale({ ...base, levelCount: 4 as unknown as 3 })).toBe(false);
+    expect(validScale({ ...base, orientation: 'diagonal' as unknown as 'vertical' })).toBe(false);
+    expect(validScale({ ...base, sound: 'yes' as unknown as boolean })).toBe(false);
+    expect(validScale({ ...base, levels: defaultScaleLevels(5) })).toBe(false);
+    expect(
+      validScale({
+        ...base,
+        levels: base.levels.map((l, i) => (i === 1 ? { ...l, number: 99 } : l)),
+      }),
+    ).toBe(false);
+    expect(
+      validScale({
+        ...base,
+        levels: base.levels.map((l, i) => (i === 0 ? { ...l, color: 'not-a-color' } : l)),
+      }),
+    ).toBe(false);
+    expect(
+      validScale({
+        ...base,
+        levels: base.levels.map((l, i) => (i === 0 ? { ...l, label: '' } : l)),
+      }),
+    ).toBe(false);
+    expect(
+      validScale({
+        ...base,
+        levels: base.levels.map((l, i) => (i === 0 ? { ...l, symbolId: '   ' } : l)),
+      }),
+    ).toBe(false);
+  });
+});

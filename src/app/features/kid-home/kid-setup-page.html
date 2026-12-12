@@ -96,7 +96,8 @@
     </ol>
   } @else {
     <p class="empty-note">
-      Поки нічого не обрано. Додайте нижче дошки, соціальні історії, дошки спілкування або таймер.
+      Поки нічого не обрано. Додайте нижче дошки, соціальні історії, дошки спілкування, шкали або
+      таймер.
     </p>
   }
 </section>
@@ -255,6 +256,46 @@
         <p class="empty-note">
           Збережених дошок спілкування ще немає.
           <a routerLink="/talk" class="inline-link">Перейти до спілкування</a>
+        </p>
+      }
+    </div>
+
+    <div class="picker-group">
+      <h3>Шкали</h3>
+      @if (scaleItems().length) {
+        <ul class="option-grid">
+          @for (entry of scaleItems(); track entry.scale.id) {
+            @let added = selectedIds().has(entry.tileId);
+            <li class="option-card" [class.is-added]="added">
+              <span class="option-thumb" aria-hidden="true">
+                <app-kid-tile-visual kind="scale" [symbolId]="entry.symbolId" />
+              </span>
+              <div class="option-info">
+                <strong class="option-title">{{ entry.scale.title }}</strong>
+                <span class="option-meta">Шкала · {{ entry.levelsLabel }}</span>
+              </div>
+              <button
+                type="button"
+                class="pick-btn"
+                [class.primary]="added"
+                [attr.aria-pressed]="added"
+                [disabled]="!added && isFull()"
+                [attr.aria-label]="
+                  added
+                    ? 'Додано: шкала «' + entry.scale.title + '»'
+                    : 'Додати шкалу «' + entry.scale.title + '»'
+                "
+                (click)="toggleScale(entry.scale)"
+              >
+                {{ added ? 'Додано' : 'Додати' }}
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty-note">
+          Збережених шкал ще немає.
+          <a routerLink="/scales" class="inline-link">Перейти до шкал</a>
         </p>
       }
     </div>

@@ -32,7 +32,7 @@ describe('TalkBoardRepository', () => {
     }
     old.close();
     const board = await repo.create();
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
     for (const name of ['boards', 'symbols', 'childProfiles', 'settings']) {
       expect(await db.table(name).toArray()).toEqual([{ id: name, title: 'Збережено' }]);
     }

@@ -1,11 +1,12 @@
 import type { Board, BoardType, Story } from '../../core/models';
+import type { Scale } from '../../core/scale';
 import { grid, type TalkBoard } from '../../core/talk-board';
 import { clampSeconds } from '../timer/timer-settings';
 
 export const KID_HOME_STORAGE_KEY = 'vs-ua-kid-home';
 export const MAX_KID_TILES = 6;
 
-export type KidTileKind = 'board' | 'story' | 'talk' | 'timer';
+export type KidTileKind = 'board' | 'story' | 'talk' | 'scale' | 'timer';
 
 export interface KidBoardTile {
   readonly id: string;
@@ -25,13 +26,24 @@ export interface KidTalkTile {
   readonly talkBoardId: string;
 }
 
+export interface KidScaleTile {
+  readonly id: string;
+  readonly kind: 'scale';
+  readonly scaleId: string;
+}
+
 export interface KidTimerTile {
   readonly id: string;
   readonly kind: 'timer';
   readonly durationSec: number;
 }
 
-export type KidTileConfig = KidBoardTile | KidStoryTile | KidTalkTile | KidTimerTile;
+export type KidTileConfig =
+  | KidBoardTile
+  | KidStoryTile
+  | KidTalkTile
+  | KidScaleTile
+  | KidTimerTile;
 
 export interface KidHomeConfig {
   readonly tiles: readonly KidTileConfig[];
@@ -41,6 +53,7 @@ export interface KidTileSources {
   readonly boards: readonly Board[];
   readonly stories: readonly Story[];
   readonly talkBoards: readonly TalkBoard[];
+  readonly scales?: readonly Scale[];
 }
 
 export interface ResolvedKidTile {
@@ -75,6 +88,10 @@ export function createStoryTile(storyId: string): KidStoryTile {
 
 export function createTalkTile(talkBoardId: string): KidTalkTile {
   return { id: `talk:${talkBoardId}`, kind: 'talk', talkBoardId };
+}
+
+export function createScaleTile(scaleId: string): KidScaleTile {
+  return { id: `scale:${scaleId}`, kind: 'scale', scaleId };
 }
 
 export function createTimerTile(durationSec: number): KidTimerTile {
@@ -116,6 +133,13 @@ export function firstTalkSymbolId(board: TalkBoard): string | null {
   return null;
 }
 
+export function firstScaleSymbolId(scale: Scale): string | null {
+  for (const level of scale.levels) {
+    if (level.symbolId) return level.symbolId;
+  }
+  return null;
+}
+
 function parseTile(raw: unknown): KidTileConfig | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const value = raw as Record<string, unknown>;
@@ -132,6 +156,10 @@ function parseTile(raw: unknown): KidTileConfig | null {
       const talkBoardId =
         typeof value['talkBoardId'] === 'string' ? value['talkBoardId'].trim() : '';
       return talkBoardId ? createTalkTile(talkBoardId) : null;
+    }
+    case 'scale': {
+      const scaleId = typeof value['scaleId'] === 'string' ? value['scaleId'].trim() : '';
+      return scaleId ? createScaleTile(scaleId) : null;
     }
     case 'timer': {
       const duration = value['durationSec'];
@@ -244,6 +272,7 @@ export function resolveKidTiles(
   const boards = new Map(sources.boards.map((board) => [board.id, board]));
   const stories = new Map(sources.stories.map((story) => [story.id, story]));
   const talkBoards = new Map(sources.talkBoards.map((board) => [board.id, board]));
+  const scales = new Map((sources.scales ?? []).map((scale) => [scale.id, scale]));
   const resolved: ResolvedKidTile[] = [];
 
   for (const config of tiles) {
@@ -289,6 +318,21 @@ export function resolveKidTiles(
           subtitle: `Спілкування · ${talk.size}`,
           symbolId: firstTalkSymbolId(talk),
           route: ['/talk', talk.id, 'show'],
+          queryParams: { from: 'kid' },
+        });
+        break;
+      }
+      case 'scale': {
+        const scale = scales.get(config.scaleId);
+        if (!scale) break;
+        resolved.push({
+          config,
+          id: config.id,
+          kind: 'scale',
+          label: scale.title,
+          subtitle: scale.levelCount === 3 ? 'Шкала · 3 рівні' : 'Шкала · 5 рівнів',
+          symbolId: firstScaleSymbolId(scale),
+          route: ['/scales', scale.id, 'show'],
           queryParams: { from: 'kid' },
         });
         break;

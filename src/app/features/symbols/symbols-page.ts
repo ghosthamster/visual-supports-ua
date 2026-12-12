@@ -57,9 +57,14 @@ export class SymbolsPage {
   protected readonly editingId = signal<string | null>(null);
   protected readonly editLabel = signal('');
   protected readonly toDelete = signal<SymbolRecord | null>(null);
-  private readonly usage = signal<SymbolUsage>({ boardIds: [], storyIds: [], talkBoardIds: [] });
+  private readonly usage = signal<SymbolUsage>({
+    boardIds: [],
+    storyIds: [],
+    talkBoardIds: [],
+    scaleIds: [],
+  });
   protected readonly usageText = computed(() => {
-    const { boardIds, storyIds, talkBoardIds } = this.usage();
+    const { boardIds, storyIds, talkBoardIds, scaleIds } = this.usage();
     const places: string[] = [];
     const sources: string[] = [];
     if (boardIds.length) {
@@ -73,6 +78,10 @@ export class SymbolsPage {
     if (talkBoardIds.length) {
       places.push(`на ${talkBoardIds.length} ${this.boardsWord(talkBoardIds.length)} спілкування`);
       sources.push('дошок спілкування');
+    }
+    if (scaleIds.length) {
+      places.push(this.scalesPhrase(scaleIds.length));
+      sources.push('шкал');
     }
     if (!places.length) return null;
     return { places: joinList(places), sources: joinList(sources) };
@@ -165,13 +174,14 @@ export class SymbolsPage {
     const record = this.toDelete();
     if (!record) return;
     if (this.usageText() && !clearReferences) return;
-    const { boardIds, storyIds, talkBoardIds } = this.usage();
+    const { boardIds, storyIds, talkBoardIds, scaleIds } = this.usage();
     this.error.set('');
     try {
       await this.library.deleteSafely(record.id, {
         confirmedBoardIds: boardIds,
         confirmedStoryIds: storyIds,
         confirmedTalkBoardIds: talkBoardIds,
+        confirmedScaleIds: scaleIds,
       });
     } catch (error) {
       if (error instanceof SymbolInUseError) {
@@ -195,6 +205,12 @@ export class SymbolsPage {
   /** «в 1 історії», «у 2 історіях», «у 21 історії». */
   protected storiesPhrase(count: number): string {
     const word = count % 10 === 1 && count % 100 !== 11 ? 'історії' : 'історіях';
+    return `${count === 1 ? 'в' : 'у'} ${count} ${word}`;
+  }
+
+  /** «в 1 шкалі», «у 2 шкалах», «у 21 шкалі». */
+  protected scalesPhrase(count: number): string {
+    const word = count % 10 === 1 && count % 100 !== 11 ? 'шкалі' : 'шкалах';
     return `${count === 1 ? 'в' : 'у'} ${count} ${word}`;
   }
 

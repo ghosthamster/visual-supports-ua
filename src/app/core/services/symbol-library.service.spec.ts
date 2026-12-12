@@ -4,6 +4,7 @@ import type { AppDb } from '../db';
 import { ARASAAC_ATTRIBUTION } from '../models';
 import { SymbolLibraryService } from './symbol-library.service';
 import { BoardRepository } from './board-repository';
+import { ScaleRepository } from './scale-repository';
 import { StoryRepository } from './story-repository';
 import { TalkBoardRepository } from './talk-board-repository';
 import type { SymbolSearchResult } from './symbol-search.service';
@@ -72,6 +73,15 @@ describe('SymbolLibraryService', () => {
     const talk = await TestBed.inject(TalkBoardRepository).create('Напої', [
       { symbolId: id, label: 'вода' },
     ]);
+    const scale = await TestBed.inject(ScaleRepository).create({
+      title: 'Стан',
+      levelCount: 3,
+      levels: [
+        { number: 1, color: '#246b42', label: 'Добре', symbolId: id },
+        { number: 2, color: '#8c5a0b', label: 'Трохи складно', symbolId: null },
+        { number: 3, color: '#b8332a', label: 'Потрібна допомога', symbolId: null },
+      ],
+    });
     vi.spyOn(db.symbols, 'delete').mockImplementationOnce(() => {
       throw new Error('write failed');
     });
@@ -80,11 +90,13 @@ describe('SymbolLibraryService', () => {
         confirmedBoardIds: [board.id],
         confirmedStoryIds: [story.id],
         confirmedTalkBoardIds: [talk.id],
+        confirmedScaleIds: [scale.id],
       }),
     ).rejects.toThrow('write failed');
     expect(await db.boards.get(board.id)).toEqual(board);
     expect(await db.stories.get(story.id)).toEqual(story);
     expect(await db.talkBoards.get(talk.id)).toEqual(talk);
+    expect(await db.scales.get(scale.id)).toEqual(scale);
     expect(await library.get(id)).toBeDefined();
   });
 

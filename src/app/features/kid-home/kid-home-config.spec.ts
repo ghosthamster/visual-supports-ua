@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Board, Story } from '../../core/models';
+import { defaultScaleLevels, type Scale } from '../../core/scale';
 import type { TalkBoard } from '../../core/talk-board';
 import {
   addKidTile,
   createBoardTile,
+  createScaleTile,
   createStoryTile,
   createTalkTile,
   createTimerTile,
@@ -317,6 +319,43 @@ describe('kid-home-config', () => {
       expect(shortTimerDuration(30)).toBe('30 с');
       expect(shortTimerDuration(60)).toBe('1 хв');
       expect(shortTimerDuration(95)).toBe('1 хв 35 с');
+    });
+
+    it('parses and resolves scale tiles to /scales/:id/show?from=kid', () => {
+      const scale: Scale = {
+        id: 'sc1',
+        title: 'Мій голос',
+        levelCount: 3,
+        levels: defaultScaleLevels(3).map((l, i) => ({
+          ...l,
+          symbolId: i === 1 ? 'arasaac:5936' : null,
+        })),
+        orientation: 'vertical',
+        sound: true,
+        createdAt: 1,
+        updatedAt: 1,
+      };
+      const parsed = parseKidHomeConfig({ tiles: [createScaleTile('sc1'), createScaleTile('gone')] });
+      expect(parsed.tiles).toEqual([createScaleTile('sc1'), createScaleTile('gone')]);
+
+      const resolved = resolveKidTiles(parsed.tiles, {
+        boards: [],
+        stories: [],
+        talkBoards: [],
+        scales: [scale],
+      });
+      expect(resolved).toEqual([
+        {
+          config: createScaleTile('sc1'),
+          id: 'scale:sc1',
+          kind: 'scale',
+          label: 'Мій голос',
+          subtitle: 'Шкала · 3 рівні',
+          symbolId: 'arasaac:5936',
+          route: ['/scales', 'sc1', 'show'],
+          queryParams: { from: 'kid' },
+        },
+      ]);
     });
   });
 });
