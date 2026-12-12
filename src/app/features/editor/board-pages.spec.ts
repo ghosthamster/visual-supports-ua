@@ -38,6 +38,7 @@ describe('Board routes', () => {
     setDone: vi.fn<BoardRepository['setDone']>(),
     resetDone: vi.fn<BoardRepository['resetDone']>(),
     setChoice: vi.fn<BoardRepository['setChoice']>(),
+    setShowMode: vi.fn<BoardRepository['setShowMode']>(),
     duplicate: vi.fn<BoardRepository['duplicate']>(),
   };
   const library = {
@@ -95,6 +96,14 @@ describe('Board routes', () => {
           ...board,
           updatedAt: board.updatedAt + 1,
           items: board.items.map((item, i) => ({ ...item, done: index !== null && i === index })),
+        }),
+    );
+    repo.setShowMode.mockImplementation(
+      async (_shown, showMode) =>
+        (board = {
+          ...board,
+          updatedAt: board.updatedAt + 1,
+          style: { ...board.style, showMode },
         }),
     );
     library.get.mockImplementation(async (id) => (id === water.id ? water : undefined));
@@ -325,6 +334,49 @@ describe('Board routes', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('keeps the view the adult picked when the board was renamed meanwhile', async () => {
+    board.type = 'schedule';
+    board.items = [
+      { symbolId: water.id, done: false, label: 'Пити' },
+      { symbolId: water.id, done: false, label: 'Їсти' },
+    ];
+    await harness.navigateByUrl('/board/a/show');
+    await settle();
+    // Another tab renames the board; the stored copy is newer than the one on screen.
+    board = { ...board, title: 'Нова назва', updatedAt: board.updatedAt + 5 };
+    el('app-schedule-view-switch .trigger').click();
+    await settle();
+    button('По одному кроку').click();
+    await settle();
+    expect(repo.save).not.toHaveBeenCalled();
+    expect(board.style.showMode).toBe('step');
+    expect(board.title).toBe('Нова назва');
+    expect(el('.step-progress-label').textContent).toContain('Крок 1 з 2');
+  });
+
+  it('switches a schedule to «По одному кроку» in Show and saves the choice with the board', async () => {
+    board.type = 'schedule';
+    board.items = [
+      { symbolId: water.id, done: false, label: 'Пити' },
+      { symbolId: water.id, done: false, label: 'Їсти' },
+    ];
+    await harness.navigateByUrl('/board/a/show');
+    await settle();
+    expect(el('app-schedule-step-mode')).toBeNull();
+    el('app-schedule-view-switch .trigger').click();
+    await settle();
+    button('По одному кроку').click();
+    await settle();
+    expect(repo.setShowMode).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 'step');
+    expect(repo.save).not.toHaveBeenCalled();
+    expect(board.style.showMode).toBe('step');
+    expect(el('.step-progress-label').textContent).toContain('Крок 1 з 2');
+    button('Готово, далі').click();
+    await settle();
+    expect(repo.setDone).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 0, true);
+    expect(el('.step-progress-label').textContent).toContain('Крок 2 з 2');
+  });
+
   it('writes choice selection in one transaction and allows guarded corner reset in Show', async () => {
     board.type = 'choice';
     board.items = [
@@ -333,7 +385,8 @@ describe('Board routes', () => {
     ];
     await harness.navigateByUrl('/board/a/show');
     await settle();
-    const cards = harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('button.symbol-card');
+    const cards =
+      harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('button.symbol-card');
     cards[1].click();
     await settle();
     expect(repo.setChoice).toHaveBeenCalledTimes(1);

@@ -16,6 +16,12 @@ export const routes: Routes = [
         data: { title: 'Мої дошки' },
       },
       {
+        path: 'templates',
+        loadComponent: () =>
+          import('./features/library/templates-page').then((m) => m.TemplatesPage),
+        data: { title: 'Готові дошки' },
+      },
+      {
         path: 'board/new/:type',
         loadComponent: () =>
           import('./features/editor/new-board-page').then((m) => m.NewBoardPage),

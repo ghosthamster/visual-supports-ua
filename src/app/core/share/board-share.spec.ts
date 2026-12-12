@@ -519,6 +519,26 @@ describe('validateSharePayload', () => {
     expect(Object.keys(result.board).sort()).toEqual(['items', 'style', 'title', 'type']);
   });
 
+  it('accepts every schedule show mode, including one step at a time, and falls back for others', () => {
+    const schedule = (showMode: string) => {
+      const payload = raw();
+      const item = payload.board.items[0];
+      payload.board.type = 'schedule';
+      payload.board.items = [item, { ...item }, { ...item }];
+      payload.board.style.showMode = showMode;
+      return payload;
+    };
+    for (const showMode of ['all', 'nowNext', 'step']) {
+      expect(validateSharePayload(schedule(showMode)).board.style.showMode).toBe(showMode);
+    }
+    // A mode from a newer version falls back to the default («Усі кроки») instead of failing.
+    for (const unknown of ['carousel', 7, null]) {
+      const result = validateSharePayload(schedule(unknown as string));
+      expect(result.board.style).not.toHaveProperty('showMode');
+      expect(result.board.items).toHaveLength(3);
+    }
+  });
+
   it('resets progress, drops settings that do not belong to the type and unused symbols', () => {
     const payload = raw();
     payload.board.items[0].done = true;

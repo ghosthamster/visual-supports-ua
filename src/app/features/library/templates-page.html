@@ -1,0 +1,73 @@
+<header class="head">
+  <h1>Готові дошки</h1>
+  <p>
+    Виберіть дошку — вона одразу відкриється в редакторі, і її можна змінити. Розклади «крок за
+    кроком» допомагають навчати побутових навичок.
+  </p>
+</header>
+
+<div class="filters">
+  <div class="chips" role="group" aria-label="Розділ">
+    @for (chip of chips; track chip.id) {
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="group() === chip.id"
+        [class.is-active]="group() === chip.id"
+        (click)="group.set(chip.id)"
+      >
+        {{ chip.title }} <span class="count">{{ chip.count }}</span>
+      </button>
+    }
+  </div>
+  <label class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="10" cy="10" r="7" />
+      <path d="m15 15 6 6" stroke-linecap="round" />
+    </svg>
+    <input
+      #search
+      type="search"
+      placeholder="Пошук: назва або крок"
+      aria-label="Пошук готових дошок"
+      [value]="query()"
+      (input)="query.set(search.value)"
+    />
+  </label>
+</div>
+
+<p class="found" role="status">
+  @if (found() === 0) {
+    Нічого не знайдено
+  } @else {
+    Показано дошок: {{ found() }} із {{ total }}
+  }
+</p>
+@if (error()) {
+  <p role="alert">{{ error() }}</p>
+}
+
+@for (section of sections(); track section.group.id) {
+  <section [attr.aria-labelledby]="'group-' + section.group.id">
+    <h2 [id]="'group-' + section.group.id">{{ section.group.title }}</h2>
+    <div class="templates">
+      @for (item of section.tiles; track item.template.id) {
+        <app-template-tile
+          [title]="item.template.title"
+          [badge]="item.badge"
+          [steps]="item.steps"
+          [pictures]="item.pictures"
+          [disabled]="creating()"
+          (pick)="create(item.template)"
+        />
+      }
+    </div>
+  </section>
+} @empty {
+  <div class="empty">
+    <h2>Нічого не знайдено</h2>
+    <button type="button" (click)="reset()">Скинути фільтри</button>
+  </div>
+}
+
+<a routerLink="/" class="back">← До моїх дошок</a>

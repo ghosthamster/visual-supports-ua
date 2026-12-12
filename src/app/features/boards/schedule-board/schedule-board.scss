@@ -50,7 +50,8 @@
   flex-wrap: wrap;
   flex-shrink: 0;
   .mode-show & {
-    padding-right: clamp(9.5rem, 14vw, 13.5rem);
+    /* The fixed corner toolbar: five 44px buttons and four 0.45rem gaps, less 1rem of board margin. */
+    padding-right: calc(220px + 0.8rem);
     /* Narrow phones: the show toolbar gets its own row above the content (see show-board.scss). */
     @media (max-width: 640px) { padding-right: 0; }
   }
@@ -60,7 +61,7 @@
   margin: 0;
   font-size: var(--text-xl, 1.4rem);
   font-weight: var(--weight-extrabold, 800);
-  .mode-show & { font-size: clamp(1.5rem, 3.8vh, 4.25rem); @media (max-width: 640px) { font-size: 1.3rem; } }
+  .mode-show & { font-size: clamp(1.5rem, 3.8vh, 4.25rem); @media (max-width: 640px), (max-height: 500px) { font-size: 1.3rem; } }
   .mode-print & { font-size: 13pt; }
 }
 
@@ -76,7 +77,7 @@
   color: var(--color-success, #1f6b43);
   font-weight: var(--weight-extrabold, 800);
   font-size: clamp(0.95rem, 2.3vh, 2.2rem);
-  .mode-show & { @media (max-width: 640px) { padding: 0.2rem 0.7rem; font-size: 0.9rem; } }
+  .mode-show & { @media (max-width: 640px), (max-height: 500px) { padding: 0.2rem 0.7rem; font-size: 0.9rem; } }
 }
 
 .vertical-layout {

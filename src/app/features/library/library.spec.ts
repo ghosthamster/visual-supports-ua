@@ -8,7 +8,8 @@ import { ShareError, type SharePayload } from '../../core/share/board-share';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { BoardTemplateService } from './board-template.service';
-import { BOARD_TEMPLATES } from './board-templates';
+import { FEATURED_TEMPLATES, TEMPLATE_COUNT } from './board-templates';
+import { BOARD_TEMPLATES } from './board-templates.gallery';
 import { BOARDS_TIMEOUT_MS, Library } from './library';
 import { button, enter, setupDialogs } from './test-controls';
 
@@ -84,7 +85,9 @@ describe('Library', () => {
     const section = root.querySelector('section[aria-labelledby=ready]')!;
     expect(section.querySelector('h2')!.textContent).toBe('Готові шаблони');
     const tiles = section.querySelectorAll<HTMLButtonElement>('.template-tile');
-    expect(tiles).toHaveLength(BOARD_TEMPLATES.length);
+    // The home shows the six featured boards; the rest are in the gallery.
+    expect(tiles).toHaveLength(6);
+    expect(tiles).toHaveLength(FEATURED_TEMPLATES.length);
     expect(tiles[0].textContent).toContain('Ранкова рутина');
     expect(tiles[0].querySelector('.badge')!.textContent).toBe('Розклад');
     for (const tile of tiles) {
@@ -98,17 +101,24 @@ describe('Library', () => {
     }
   });
 
+  it('links to the gallery with the total number of ready boards', () => {
+    const link = root.querySelector<HTMLAnchorElement>('section[aria-labelledby=ready] a');
+    expect(link!.getAttribute('href')).toBe('/templates');
+    expect(link!.textContent!.trim()).toBe(`Усі готові дошки (${TEMPLATE_COUNT})`);
+    expect(BOARD_TEMPLATES.length).toBeGreaterThan(FEATURED_TEMPLATES.length);
+  });
+
   it('creates a board from a template tile, for the selected profile, and opens the editor', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const tiles = root.querySelectorAll<HTMLButtonElement>('.template-tile');
     tiles[3].click();
     // The template service is imported on demand, which whenStable() does not wait for.
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/board', 'one', 'edit']));
-    expect(templateService.create).toHaveBeenCalledWith(BOARD_TEMPLATES[3], {});
+    expect(templateService.create).toHaveBeenCalledWith(FEATURED_TEMPLATES[3], {});
     enter(root, 'select', 'p');
     tiles[0].click();
     await vi.waitFor(() => expect(templateService.create).toHaveBeenCalledTimes(2));
-    expect(templateService.create).toHaveBeenLastCalledWith(BOARD_TEMPLATES[0], {
+    expect(templateService.create).toHaveBeenLastCalledWith(FEATURED_TEMPLATES[0], {
       childProfileId: 'p',
     });
     expect(repo.create).not.toHaveBeenCalled();

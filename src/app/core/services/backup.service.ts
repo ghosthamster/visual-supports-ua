@@ -8,6 +8,7 @@ import {
   PAPER_SIZES,
   PRINT_CARD_MODES,
   PRINT_FORMATS,
+  SCHEDULE_SHOW_MODES,
   SKIN_OPTIONS,
   STORY_FONT_SIZES,
   type AppSettings,
@@ -88,6 +89,8 @@ function validBoard(board: Board): boolean {
     ['S', 'M', 'L', 'XL'].includes(board.style.symbolSize) &&
     (board.style.orientation === undefined ||
       ['horizontal', 'vertical'].includes(board.style.orientation)) &&
+    (board.style.showMode === undefined ||
+      (SCHEDULE_SHOW_MODES as readonly string[]).includes(board.style.showMode)) &&
     (board.style.showDoneColumn === undefined || typeof board.style.showDoneColumn === 'boolean') &&
     (board.style.tokenCount === undefined || [3, 5, 10].includes(board.style.tokenCount)) &&
     optionalString(board.style.tokenShape) &&

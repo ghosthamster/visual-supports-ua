@@ -18,13 +18,16 @@ import { shareErrorMessage } from '../../core/share/board-share';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { BoardCard } from './board-card';
 import {
-  BOARD_TEMPLATES,
   BOARD_TYPE_BADGE,
+  FEATURED_TEMPLATES,
   PREVIEW_PICTOGRAM_IDS,
+  TEMPLATE_COUNT,
+  templatePreview,
   type BoardTemplate,
 } from './board-templates';
 import { templates } from './templates';
 import { TemplateIllustration } from './template-illustration';
+import { TemplateTile } from './template-tile';
 import { WelcomeHero } from './welcome-hero';
 import { shouldShowWelcome, WelcomeState } from './welcome-state';
 
@@ -33,7 +36,7 @@ export const BOARDS_TIMEOUT_MS = 2500;
 
 @Component({
   selector: 'app-library',
-  imports: [BoardCard, RouterLink, TemplateIllustration, WelcomeHero],
+  imports: [BoardCard, RouterLink, TemplateIllustration, TemplateTile, WelcomeHero],
   templateUrl: './library.html',
   styleUrls: ['./controls.scss', './library.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,10 +56,12 @@ export class Library {
   private readonly share = inject(BoardShareService);
   private readonly welcomeState = inject(WelcomeState);
   protected readonly templates = templates;
-  protected readonly readyTemplates = BOARD_TEMPLATES.map((template) => ({
+  /** All ready boards, for the «Усі готові дошки» link; only the featured ones are drawn here. */
+  protected readonly templateCount = TEMPLATE_COUNT;
+  protected readonly readyTemplates = FEATURED_TEMPLATES.map((template) => ({
     template,
     badge: BOARD_TYPE_BADGE[template.type],
-    pictures: template.preview.map((word) =>
+    pictures: templatePreview(template).map((word) =>
       this.arasaac.imageUrl(PREVIEW_PICTOGRAM_IDS[word], { resolution: 300 }),
     ),
   }));
@@ -130,10 +135,6 @@ export class Library {
         ignoreElements(),
       ),
     );
-  }
-
-  protected hide(event: Event) {
-    (event.target as HTMLElement).hidden = true;
   }
 
   protected dismissWelcome(): void {
