@@ -61,6 +61,14 @@ describe('KidLock safety net', () => {
     expect(lock.enforce()).toBe(false);
   });
 
+  it('sends the child back to /kid when a URL cannot be matched during a session', async () => {
+    const { router, session } = await setup();
+    session.start();
+    await router.navigateByUrl('/kid');
+    await router.navigateByUrl('/kid(aux:settings)').catch(() => undefined);
+    await expectUrl(router, '/kid');
+  });
+
   it('re-checks when the tab becomes visible again', async () => {
     const { router, session } = await setup();
     await router.navigateByUrl('/settings');

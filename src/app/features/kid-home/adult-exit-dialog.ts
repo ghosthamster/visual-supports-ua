@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DOCUMENT,
   ElementRef,
@@ -44,6 +45,7 @@ export const ADULT_CHALLENGE_GENERATOR = new InjectionToken<() => AdultChallenge
 })
 export class AdultExitDialog implements OnDestroy {
   private readonly document = inject(DOCUMENT);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly generateChallenge = inject(ADULT_CHALLENGE_GENERATOR);
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   private readonly inputRef = viewChild<ElementRef<HTMLInputElement>>('answerInput');
@@ -64,6 +66,9 @@ export class AdultExitDialog implements OnDestroy {
     this.answer.set('');
     this.error.set('');
     this.isOpen.set(true);
+    // Zoneless: render the new question before the dialog becomes visible, so nobody (a person,
+    // a screen reader or a test) ever sees the previous question in an open dialog.
+    this.cdr.detectChanges();
 
     const dialog = this.dialogRef()?.nativeElement;
     if (dialog && !dialog.open) {

@@ -152,7 +152,7 @@ export class KidSetupPage {
   );
 
   protected readonly unresolvedCount = computed(() =>
-    Math.max(0, this.activeConfigs().length - this.selectedTiles().length),
+    this.loaded() ? Math.max(0, this.activeConfigs().length - this.selectedTiles().length) : 0,
   );
 
   protected readonly selectedIds = computed(

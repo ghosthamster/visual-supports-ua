@@ -1,5 +1,5 @@
 import { DestroyRef, DOCUMENT, inject, Injectable } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, NavigationError, Router } from '@angular/router';
 import { isKidAllowedRoute, KidSession } from './kid-session';
 
 /**
@@ -28,12 +28,20 @@ export class KidLock {
     if (this.started) return;
     this.started = true;
 
+    const win = this.document.defaultView;
+    // A cold load straight onto /kid (a home-screen shortcut) locks from the very first frame,
+    // instead of showing the adult header until the kid chunks have loaded.
+    if (win && /^\/kid\/?$/.test(win.location.pathname)) this.session.start();
+
     const events = this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) this.enforce();
+      // An unmatchable URL (e.g. a malformed outlet) must not leave the child on a blank page.
+      if (event instanceof NavigationError && this.session.active() && !isKidRootUrl(event.url)) {
+        void this.router.navigateByUrl('/kid', { replaceUrl: true });
+      }
     });
     this.destroyRef.onDestroy(() => events.unsubscribe());
 
-    const win = this.document.defaultView;
     const revalidate = (): void => {
       this.session.syncFromStorage();
       this.enforce();
@@ -62,4 +70,9 @@ export class KidLock {
     void this.router.navigateByUrl('/kid', { replaceUrl: true });
     return true;
   }
+}
+
+/** `/kid` itself, with or without a trailing slash or query: never redirect it onto itself. */
+function isKidRootUrl(url: string): boolean {
+  return /^\/kid\/?(?:[?#]|$)/.test(url);
 }

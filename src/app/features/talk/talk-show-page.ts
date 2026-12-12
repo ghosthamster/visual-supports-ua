@@ -64,7 +64,8 @@ export class TalkShowPage {
   private readonly canGoBack = !!this.router.currentNavigation()?.previousNavigation;
   private readonly fromKidParam = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
   private generation = 0;
-  private saving?: Promise<void>;
+  /** True while a sound write loop runs; cleared synchronously when the loop exits. */
+  private flushing = false;
 
   protected readonly fromKid = computed(() => this.kidSession.active() && this.fromKidParam());
   protected readonly board = signal<TalkBoard | undefined>(undefined);
@@ -99,12 +100,9 @@ export class TalkShowPage {
     const current = this.board();
     if (!current) return;
     this.board.set({ ...current, sound });
-    if (!this.saving) {
-      const run = this.flushSound();
-      this.saving = run;
-      void run.finally(() => {
-        if (this.saving === run) this.saving = undefined;
-      });
+    if (!this.flushing) {
+      this.flushing = true;
+      void this.flushSound();
     }
   }
 
@@ -127,6 +125,8 @@ export class TalkShowPage {
       }
     } catch {
       // Keep working in-memory if another tab edited the board.
+    } finally {
+      if (gen === this.generation) this.flushing = false;
     }
   }
 
@@ -143,7 +143,7 @@ export class TalkShowPage {
 
   private async load(id: string): Promise<void> {
     const gen = ++this.generation;
-    this.saving = undefined;
+    this.flushing = false;
     this.board.set(undefined);
     this.records.set(new Map());
     this.error.set('');
