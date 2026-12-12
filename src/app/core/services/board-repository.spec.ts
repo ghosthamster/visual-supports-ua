@@ -215,6 +215,17 @@ describe('BoardRepository', () => {
     }
   });
 
+  it('stores a customised board in one step and nothing when customising fails', async () => {
+    const made = await repo.create('schedule', {}, (board) => ({ ...board, title: 'Ранок' }));
+    expect((await repo.get(made.id))?.title).toBe('Ранок');
+    await expect(
+      repo.create('choice', {}, () => {
+        throw new Error('boom');
+      }),
+    ).rejects.toThrow('boom');
+    expect(await db.boards.count()).toBe(1);
+  });
+
   describe('symbol references', () => {
     async function boardsUsing(id: string) {
       const schedule = await repo.create('schedule');

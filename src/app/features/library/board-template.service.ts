@@ -1,0 +1,92 @@
+import { inject, Injectable } from '@angular/core';
+import {
+  ARASAAC_ATTRIBUTION,
+  type Board,
+  type BoardItem,
+  type SymbolRecord,
+} from '../../core/models';
+import { APP_DB } from '../../core/services/app-db';
+import { ArasaacClient } from '../../core/services/arasaac-client';
+import { BoardRepository } from '../../core/services/board-repository';
+import { SettingsService } from '../../core/services/settings.service';
+import { pictogramId, SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
+import { pinnedId, type BoardTemplate, type TemplateStep } from './board-templates';
+
+@Injectable({ providedIn: 'root' })
+export class BoardTemplateService {
+  private readonly boards = inject(BoardRepository);
+  private readonly library = inject(SymbolLibraryService);
+  private readonly client = inject(ArasaacClient);
+  private readonly settings = inject(SettingsService);
+  private readonly db = inject(APP_DB);
+
+  /** Creates a board from the template and returns it. Pictures are saved like picker picks. */
+  async create(template: BoardTemplate, options: { childProfileId?: string } = {}): Promise<Board> {
+    const { skin, hair } = await this.settings.load();
+    const steps = [...template.steps, ...(template.reward ? [template.reward] : [])];
+    const ids = new Map<TemplateStep, string>();
+    await Promise.all(steps.map(async (s) => ids.set(s, await this.saveSymbol(s, { skin, hair }))));
+
+    const filled = (s: TemplateStep): Partial<BoardItem> => ({
+      symbolId: ids.get(s)!,
+      label: s.label ?? resolveVocabularyEntry(s.word)!.uk,
+    });
+    const fill = (board: Board): Board => {
+      const next: Board = { ...board, title: template.title };
+      switch (template.type) {
+        case 'firstThen':
+          next.items = board.items.map((item, i) => ({ ...item, ...filled(template.steps[i]) }));
+          break;
+        case 'token':
+          next.reward = { ...board.reward!, ...filled(template.reward!) };
+          break;
+        default:
+          next.items = template.steps.map((s) => ({ symbolId: null, done: false, ...filled(s) }));
+      }
+      return next;
+    };
+    return this.boards.create(
+      template.type,
+      options.childProfileId ? { childProfileId: options.childProfileId } : undefined,
+      fill,
+    );
+  }
+
+  private async saveSymbol(
+    step: TemplateStep,
+    options: Parameters<ArasaacClient['imageUrl']>[1],
+  ): Promise<string> {
+    const arasaacId = pinnedId(step.word);
+    if (!arasaacId) throw new Error(`Немає піктограми для «${step.word}».`);
+    const labelUk = resolveVocabularyEntry(step.word)!.uk;
+    const pick = {
+      arasaacId,
+      labelUk,
+      imageUrl: this.client.imageUrl(arasaacId, options),
+      matchedBy: 'pinned' as const,
+    };
+    try {
+      return (await this.library.save(pick)).id;
+    } catch {
+      // Offline: keep the remote address; the picture is fetched when the board is opened online.
+      const id = pictogramId(pick);
+      // Check and insert atomically so a concurrent save of the same symbol is never overwritten.
+      await this.db.transaction('rw', this.db.symbols, async () => {
+        if (await this.db.symbols.get(id)) return;
+        const record: SymbolRecord = {
+          id,
+          source: 'arasaac',
+          sourceId: String(arasaacId),
+          labelUk,
+          keywords: [labelUk],
+          imageUrl: pick.imageUrl,
+          attribution: ARASAAC_ATTRIBUTION,
+          lastUsedAt: Date.now(),
+        };
+        await this.db.symbols.add(record);
+      });
+      return id;
+    }
+  }
+}

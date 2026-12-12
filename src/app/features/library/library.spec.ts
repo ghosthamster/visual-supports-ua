@@ -5,6 +5,8 @@ import type { Board, SymbolRecord } from '../../core/models';
 import { BoardRepository } from '../../core/services/board-repository';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { BoardTemplateService } from './board-template.service';
+import { BOARD_TEMPLATES } from './board-templates';
 import { Library } from './library';
 import { button, enter, setupDialogs } from './test-controls';
 
@@ -13,6 +15,7 @@ describe('Library', () => {
   let root: HTMLElement;
   const boards = new BehaviorSubject<Board[]>([]);
   const repo = { boards, create: vi.fn(), rename: vi.fn(), duplicate: vi.fn(), delete: vi.fn() };
+  const templateService = { create: vi.fn() };
   const symbols = { get: vi.fn(), acquireObjectUrl: vi.fn(), releaseObjectUrl: vi.fn() };
   const board: Board = {
     id: 'one',
@@ -36,6 +39,7 @@ describe('Library', () => {
     vi.resetAllMocks();
     boards.next([board]);
     repo.create.mockResolvedValue(board);
+    templateService.create.mockResolvedValue(board);
     symbols.get.mockImplementation(async (id: string) => ({ id, imageBlob: new Blob() }));
     symbols.acquireObjectUrl.mockImplementation(({ id }: SymbolRecord) => 'blob:' + id);
     TestBed.configureTestingModule({
@@ -47,6 +51,7 @@ describe('Library', () => {
           useValue: { profiles: of([{ id: 'p', displayName: 'Лев' }]) },
         },
         { provide: SymbolLibraryService, useValue: symbols },
+        { provide: BoardTemplateService, useValue: templateService },
       ],
     });
     fixture = TestBed.createComponent(Library);
@@ -70,6 +75,49 @@ describe('Library', () => {
     tiles[0].click();
     await fixture.whenStable();
     expect(repo.create).toHaveBeenLastCalledWith('firstThen', { childProfileId: 'p' });
+  });
+
+  it('lists the ready templates with crossorigin preview pictures and a type badge', () => {
+    const section = root.querySelector('section[aria-labelledby=ready]')!;
+    expect(section.querySelector('h2')!.textContent).toBe('Готові шаблони');
+    const tiles = section.querySelectorAll<HTMLButtonElement>('.template-tile');
+    expect(tiles).toHaveLength(BOARD_TEMPLATES.length);
+    expect(tiles[0].textContent).toContain('Ранкова рутина');
+    expect(tiles[0].querySelector('.badge')!.textContent).toBe('Розклад');
+    for (const tile of tiles) {
+      const pictures = tile.querySelectorAll('img');
+      expect(pictures.length).toBeGreaterThanOrEqual(2);
+      expect(pictures.length).toBeLessThanOrEqual(4);
+      pictures.forEach((img) => {
+        expect(img.getAttribute('crossorigin')).toBe('anonymous');
+        expect(img.src).toMatch(/^https:\/\/static\.arasaac\.org\/pictograms\/\d+\/\d+_300\.png$/);
+      });
+    }
+  });
+
+  it('creates a board from a template tile, for the selected profile, and opens the editor', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const tiles = root.querySelectorAll<HTMLButtonElement>('.template-tile');
+    tiles[3].click();
+    await fixture.whenStable();
+    expect(templateService.create).toHaveBeenCalledWith(BOARD_TEMPLATES[3], {});
+    expect(navigate).toHaveBeenCalledWith(['/board', 'one', 'edit']);
+    enter(root, 'select', 'p');
+    tiles[0].click();
+    await fixture.whenStable();
+    expect(templateService.create).toHaveBeenLastCalledWith(BOARD_TEMPLATES[0], {
+      childProfileId: 'p',
+    });
+    expect(repo.create).not.toHaveBeenCalled();
+  });
+
+  it('shows an error and stays on the page when a template board cannot be created', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    templateService.create.mockRejectedValue(new Error('full'));
+    root.querySelector<HTMLButtonElement>('.template-tile')!.click();
+    await fixture.whenStable();
+    expect(root.querySelector('[role=alert]')!.textContent).toContain('Не вдалося створити');
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('links to the timer from the page header', () => {
@@ -103,12 +151,9 @@ describe('Library', () => {
   });
 
   it('acquires at most four pictures and releases each one on teardown', () => {
-    expect(Array.from(root.querySelectorAll('img'), (image) => image.src)).toEqual([
-      'blob:a',
-      'blob:b',
-      'blob:c',
-      'blob:d',
-    ]);
+    expect(
+      Array.from(root.querySelectorAll<HTMLImageElement>('article img'), (image) => image.src),
+    ).toEqual(['blob:a', 'blob:b', 'blob:c', 'blob:d']);
     expect(symbols.get).toHaveBeenCalledTimes(4);
     fixture.destroy();
     expect(symbols.releaseObjectUrl.mock.calls.flat().sort()).toEqual(['a', 'b', 'c', 'd']);
