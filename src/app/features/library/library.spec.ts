@@ -115,6 +115,9 @@ describe('Library', () => {
     // The template service is imported on demand, which whenStable() does not wait for.
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/board', 'one', 'edit']));
     expect(templateService.create).toHaveBeenCalledWith(FEATURED_TEMPLATES[3], {});
+    // Let the first creation finish (its finally clears the busy flag) before the second click.
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
     enter(root, 'select', 'p');
     tiles[0].click();
     await vi.waitFor(() => expect(templateService.create).toHaveBeenCalledTimes(2));
