@@ -26,7 +26,7 @@ npm test -- --watch=false && npm run e2e # unit + browser tests
 6. **/timer** (button on the library page): Time-Timer-style visual timer with a shrinking disc, «Що потім?» picture,
    hidden digits by default, chime, keeps the screen awake.
 7. **Themes** (sun icon): День / Ніч / Спокійна / Контраст / Авто; compare them side by side on **/themes**.
-8. **/symbols**, **/vocabulary** (378 Ukrainian words at the time of this report, 2,343 now; each with its picture, for a teacher to check),
+8. **/symbols**, **/vocabulary** (378 Ukrainian words at the time of this report, 2,729 now; each with its picture, for a teacher to check),
    **/settings** (backup export/import, child profiles, delete all). Works offline (PWA, installable).
 
 ### Merged PRs

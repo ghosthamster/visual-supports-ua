@@ -44,9 +44,9 @@ const allForms = (entry: VocabularyEntry): string[] => [
 ];
 
 describe('VOCABULARY_UK', () => {
-  it('has between 1200 and 2700 entries', () => {
+  it('has between 1200 and 3500 entries', () => {
     expect(VOCABULARY_UK.length).toBeGreaterThanOrEqual(1200);
-    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(2700);
+    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(3500);
   });
 
   it('pins a pictogram for every entry', () => {
