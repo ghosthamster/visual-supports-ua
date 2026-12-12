@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { vocabularyPicture } from '../activities/activity-config';
-import { DEFAULT_CONFIG, loadGames, poolKeys, STORAGE_KEY } from './game-config';
+import {
+  getFitzgeraldSpec,
+  resolveVocabularyEntry,
+  startsWithInfinitive,
+} from '../card-sets/card-sets.data';
+import { DEFAULT_CONFIG, loadGames, poolKeys, sameTopic, STORAGE_KEY } from './game-config';
 import { dealPairs, oddOneOut, type Pool, receptiveRound, sortRound } from './rounds';
 
 const pools: Pool[] = DEFAULT_CONFIG.groups.map((group) => ({
   name: group.source,
   pictures: poolKeys(group).map((key) => vocabularyPicture(key)!),
 }));
-const [food, clothes, animals] = pools;
+const [food, transport, animals] = pools;
 
 describe('seeded games', () => {
   it('deals exactly two of each picture for every memory size, without mutating the pool', () => {
@@ -25,9 +30,9 @@ describe('seeded games', () => {
   it('removes shared pictograms, variants and duplicate labels from both sides before sampling one outsider', () => {
     const shared = food.pictures[0];
     const mixed = {
-      ...clothes,
+      ...transport,
       pictures: [
-        ...clothes.pictures,
+        ...transport.pictures,
         { ...shared, id: shared.id + ':variant', labelUk: 'інший підпис' },
         { ...animals.pictures[0], labelUk: food.pictures[1].labelUk.toUpperCase() },
       ],
@@ -36,7 +41,7 @@ describe('seeded games', () => {
       const n = 3 + (seed % 2);
       const { cards, answer } = oddOneOut(food, mixed, n, seed);
       expect(cards).toHaveLength(n);
-      expect(cards.filter((p) => clothes.pictures.includes(p))).toEqual([cards[answer!]]);
+      expect(cards.filter((p) => transport.pictures.includes(p))).toEqual([cards[answer!]]);
       expect(cards.filter((p) => food.pictures.slice(2).includes(p))).toHaveLength(n - 1);
       expect(oddOneOut(food, mixed, n, seed)).toEqual({ cards, answer });
     }
@@ -91,5 +96,57 @@ describe('seeded games', () => {
       expect(loadGames(sessionStorage)).toEqual(DEFAULT_CONFIG);
     }
     sessionStorage.removeItem(STORAGE_KEY);
+  });
+});
+
+describe('game sources', () => {
+  const group = (source: string) => ({ source, name: '', picks: [], seed: 123 });
+
+  it('uses small, distinct noun sets by default', () => {
+    expect(sameTopic(DEFAULT_CONFIG.groups)).toBe(false);
+    for (const source of DEFAULT_CONFIG.groups) {
+      expect(source.source).toMatch(/^set:/);
+      const keys = poolKeys(source, false);
+      expect(keys.length).toBeLessThanOrEqual(24);
+      expect(keys.length).toBeGreaterThanOrEqual(8);
+      for (const key of keys) {
+        const entry = resolveVocabularyEntry(key.slice(5))!;
+        expect(getFitzgeraldSpec(entry.category, entry.uk).group).toBe('nouns');
+      }
+    }
+  });
+
+  it('limits a large source to a repeatable sample for the saved selection', () => {
+    const animals = group('category:animals');
+    const sample = poolKeys(animals);
+    expect(sample).toHaveLength(40);
+    expect(poolKeys({ ...animals })).toEqual(sample);
+    expect(poolKeys({ ...animals, seed: 321 })).not.toEqual(sample);
+  });
+
+  it('excludes actions from built-in object pools while preserving single-pool vocabulary', () => {
+    const food = group('set:food');
+    expect(poolKeys(group('category:actions'))).toHaveLength(40);
+    expect(poolKeys(food, false)).toContain('word:їсти');
+    expect(poolKeys(food)).not.toContain('word:їсти');
+    expect(poolKeys(food)).not.toContain('word:пити');
+    expect(poolKeys(food)).toContain('word:яблуко');
+    for (const source of ['category:clothes', 'set:clothing', 'category:food']) {
+      const keys = poolKeys(group(source));
+      expect(keys.length).toBeGreaterThan(0);
+      expect(keys.some((key) => startsWithInfinitive(key.slice(5)))).toBe(false);
+    }
+  });
+
+  it('checks all groups for related preset and vocabulary topics, leaving custom groups independent', () => {
+    for (const pair of [
+      ['set:food', 'set:food-2'],
+      ['set:animals', 'set:wild-animals'],
+      ['set:fruit-veg', 'category:food'],
+      ['category:clothes', 'set:clothing'],
+    ]) {
+      expect(sameTopic([group(pair[0]), group('set:transport'), group(pair[1])])).toBe(true);
+    }
+    expect(sameTopic([group('custom'), group('custom')])).toBe(false);
   });
 });

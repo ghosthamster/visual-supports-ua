@@ -1,8 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
-import { findCardSetPreset } from '../src/app/features/card-sets/card-sets.data';
-import { expect, test } from './fixtures';
+import { DEFAULT_CONFIG, STORAGE_KEY } from '../src/app/features/games/game-config';
+import {
+  findCardSetPreset,
+  arasaacImageUrl,
+  resolveVocabularyEntry,
+} from '../src/app/features/card-sets/card-sets.data';
+import { COLOUR_PNG, expect, test } from './fixtures';
 
-const food = findCardSetPreset('food')!.labels;
+const food = findCardSetPreset('fruit-veg')!.labels;
 const play = (page: Page) => page.getByRole('button', { name: 'Почати гру' });
 const dialog = (page: Page) => page.getByRole('dialog');
 
@@ -35,7 +40,7 @@ test('memory plays offline after setup, keeps matches visible and reshuffles', a
     await cards.nth(i).click();
     await expect(cards.nth(i)).not.toHaveClass(/back/);
     if (await board.locator('.found').count()) break;
-    await expect(board.getByText('Спробуй ще раз')).toBeVisible();
+    await expect(board.getByText('Спробуй ще раз', { exact: true })).toBeVisible();
   }
   await expect(board.locator('.found')).toHaveCount(2);
   await board.locator('.back').first().click();
@@ -74,7 +79,7 @@ test('odd one out uses the selected outsider category and allows another try', a
   const groups = await Promise.all((await cards.all()).map(binFor));
   expect(groups.filter(Boolean)).toHaveLength(1);
   await cards.nth(groups.indexOf(0)).click();
-  await expect(dialog(page).getByText('Спробуй ще раз')).toBeVisible();
+  await expect(dialog(page).getByText('Спробуй ще раз', { exact: true })).toBeVisible();
   await cards.nth(groups.indexOf(1)).click();
   await expect(dialog(page).getByText(/Готово!/)).toBeVisible();
 });
@@ -91,6 +96,7 @@ test('sort from start to finish using only the keyboard', async ({ page }) => {
   await tabTo(page.getByRole('button', { name: 'Розклади по групах' }));
   await page.keyboard.press('Enter');
   await expect(play(page)).toBeEnabled();
+  await expect(page.getByText(/Для гри без інтернету/)).toHaveCount(0);
   await tabTo(play(page));
   await page.keyboard.press('Enter');
   const board = dialog(page);
@@ -114,6 +120,7 @@ test('sorting supports dragging, tapping and three bins on a tablet', async ({ p
   await page.setViewportSize({ width: 768, height: 1024 });
   await setup(page, 'Розклади по групах');
   await page.getByLabel('Кількість груп').selectOption({ label: '3' });
+  await expect(page.getByText(/Для гри без інтернету/)).toHaveCount(0);
   await play(page).click();
   const board = dialog(page);
   const card = board.locator('.movable');
@@ -139,7 +146,7 @@ test('receptive prompt can be repeated and answered from six pictures', async ({
   await play(page).click();
   const board = dialog(page);
   const prompt = await board.getByRole('heading').innerText();
-  const word = prompt.match(/Покажи «(.+)»/)![1];
+  const word = prompt.match(/^Покажи, де (.+)$/)![1];
   await board.getByRole('button', { name: 'Повторити' }).click();
   await expect(board.getByRole('heading')).toHaveText(prompt);
   await expect(board.locator('.card')).toHaveCount(6);
@@ -202,4 +209,141 @@ test('tablet targets stay large with eight pairs and reduced motion', async ({ p
   expect(
     await board.locator('.stage').evaluate((el) => el.scrollHeight - el.clientHeight),
   ).toBeLessThanOrEqual(1);
+});
+
+for (const [width, height] of [
+  [360, 640],
+  [375, 667],
+  [667, 375],
+]) {
+  test(`phone sorting keeps bins, feedback and replay visible at ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await setup(page, 'Розклади по групах');
+    for (const count of [2, 3]) {
+      await page.getByLabel('Кількість груп').selectOption({ label: String(count) });
+      await expect(page.getByText(/Для гри без інтернету/)).toHaveCount(0);
+      await play(page).click();
+      const board = dialog(page);
+      const bins = board.locator('.bin');
+      const card = board.locator('.movable');
+      const feedback = board.locator('.feedback');
+      await expect(bins).toHaveCount(count);
+      for (const bin of await bins.all()) await expect(bin).toBeInViewport({ ratio: 1 });
+      await expect(feedback).toBeInViewport({ ratio: 1 });
+      for (let i = 0; i < 2 * count; i++) {
+        const label = await card.getAttribute('aria-label');
+        const index = findCardSetPreset('animals')!.labels.includes(label!)
+          ? 2
+          : await binFor(card);
+        await card.click();
+        await expect(card).toHaveAttribute('aria-pressed', 'true');
+        await bins.nth(index).click();
+        if (i < 2 * count - 1) await expect(card).not.toHaveAttribute('aria-label', label!);
+      }
+      await expect(board.getByRole('button', { name: 'Ще раз' })).toBeInViewport({ ratio: 1 });
+      await expect(feedback).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Escape');
+    }
+  });
+}
+
+test('grouped games reject related topics and use a fallback for blank names', async ({ page }) => {
+  await setup(page, 'Що зайве?');
+  await page.getByLabel('Основна група').selectOption('set:food');
+  await page.getByLabel('Зайвий малюнок').selectOption('set:food-2');
+  await expect(page.getByText('Оберіть групи з різних тем.')).toBeVisible();
+  await expect(play(page)).toBeDisabled();
+  await page.getByRole('button', { name: 'Розклади по групах' }).click();
+  await page
+    .getByRole('combobox', { name: 'Група 1', exact: true })
+    .selectOption('category:animals');
+  await page
+    .getByRole('combobox', { name: 'Група 2', exact: true })
+    .selectOption('set:wild-animals');
+  await expect(page.getByText('Оберіть групи з різних тем.')).toBeVisible();
+  await expect(play(page)).toBeDisabled();
+  await page.getByRole('combobox', { name: 'Група 1', exact: true }).selectOption('custom');
+  await page.getByLabel('Назва групи 1').fill('  ');
+  await expect(page.locator('.message')).toContainText('Для «Група 1»');
+  await expect(page.locator('.message')).toContainText('Спільні малюнки');
+  await page.getByRole('button', { name: 'Знайди пару' }).click();
+  await expect(page.locator('.message')).toHaveText(
+    'Потрібно різних малюнків: щонайменше 4. Додайте малюнки або змініть набір.',
+  );
+});
+
+test('kid mode starts at the minimum and keeps the deal as background pictures arrive', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ({ key, config }) => {
+      localStorage.setItem(key, JSON.stringify(config));
+      sessionStorage.setItem('vs-ua-kid-session', '1');
+    },
+    { key: STORAGE_KEY, config: { ...DEFAULT_CONFIG, game: 'odd' } },
+  );
+  const early = ['яблуко', 'груша', 'машина'].map((label) =>
+    arasaacImageUrl(resolveVocabularyEntry(label)!.arasaacId!),
+  );
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => (release = resolve));
+  let pending = 0;
+  await page.route('https://static.arasaac.org/**', async (route) => {
+    if (!early.includes(route.request().url())) {
+      pending++;
+      await delayed;
+    }
+    await route.fallback();
+  });
+  try {
+    await page.goto('/games?from=kid');
+    const cards = dialog(page).locator('.card');
+    await expect(cards).toHaveCount(3);
+    const initial = await cards.allTextContents();
+    expect(initial.map((s) => s.trim()).sort()).toEqual(['яблуко', 'груша', 'машина'].sort());
+    await expect.poll(() => pending).toBe(6);
+    release();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async () => (await (await caches.open('vs.games.pictograms.v1')).keys()).length,
+        ),
+      )
+      .toBeGreaterThan(30);
+    await expect(cards).toHaveText(initial);
+  } finally {
+    release();
+  }
+});
+
+test('evicts old game pictures from a previously oversized first-visit cache', async ({ page }) => {
+  await page.goto('/');
+  const apple = arasaacImageUrl(resolveVocabularyEntry('яблуко')!.arasaacId!);
+  await page.evaluate(
+    async ({ url, png }) => {
+      const cache = await caches.open('vs.games.pictograms.v1');
+      for (let i = 0; i < 161; i++) {
+        if (i === 5)
+          await cache.put(
+            url,
+            new Response(Uint8Array.from(png), { headers: { 'Content-Type': 'image/png' } }),
+          );
+        await cache.put('/old-' + i, new Response('old'));
+      }
+    },
+    { url: apple, png: Array.from(COLOUR_PNG) },
+  );
+  await setup(page, 'Знайди пару');
+  await expect(play(page)).toBeEnabled();
+  await expect(page.getByText(/Для гри без інтернету/)).toHaveCount(0);
+  const keys = await page.evaluate(async () => {
+    const cache = await caches.open('vs.games.pictograms.v1');
+    return (await cache.keys()).map((request) => new URL(request.url).pathname);
+  });
+  expect(keys).toHaveLength(160);
+  expect(keys).not.toContain('/old-0');
+  expect(keys).toContain('/old-160');
+  expect(keys).toContain(new URL(apple).pathname);
 });

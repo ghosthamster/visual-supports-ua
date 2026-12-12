@@ -3,17 +3,15 @@ import {
   Component,
   computed,
   DOCUMENT,
+  effect,
   inject,
-  resource,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import type { SymbolRecord } from '../../core/models';
-import { ArasaacClient } from '../../core/services/arasaac-client';
-import { SymbolLibraryService } from '../../core/services/symbol-library.service';
-import { vocabularyPicture } from '../activities/activity-config';
 import { KidSession } from '../kid-home/kid-session';
 import { SymbolImage } from '../symbols/symbol-image';
 import { SymbolPicker } from '../symbols/symbol-picker';
@@ -26,14 +24,17 @@ import {
   loadGames,
   poolKeys,
   requiredCounts,
+  sameTopic,
   SETS,
   STORAGE_KEY,
 } from './game-config';
+import { GamePictures } from './game-pictures';
 import { GamePlay } from './game-play';
 import { distinctPools } from './rounds';
 
 @Component({
   selector: 'app-games-page',
+  providers: [GamePictures],
   imports: [FormsModule, RouterLink, SymbolPicker, SymbolImage, GamePlay],
   templateUrl: './games-page.html',
   styleUrl: './games-page.scss',
@@ -42,8 +43,6 @@ import { distinctPools } from './rounds';
 export class GamesPage {
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
-  private readonly library = inject(SymbolLibraryService);
-  private readonly client = inject(ArasaacClient);
   private readonly picker = viewChild.required(SymbolPicker);
   private picking = 0;
   protected readonly kid = inject(KidSession).active;
@@ -57,89 +56,67 @@ export class GamesPage {
   protected readonly minimum = computed(() => requiredCounts(this.config()));
   protected readonly groups = computed(() => this.config().groups.slice(0, this.minimum().length));
   // Renaming a group, changing counts or toggling labels must not restart downloads.
-  private readonly keys = computed(() => this.groups().map(poolKeys), {
-    equal: (a, b) =>
-      a.length === b.length &&
-      a.every((row, i) => row.length === b[i].length && row.every((key, j) => key === b[i][j])),
-  });
-  protected readonly images = resource({
-    params: this.keys,
-    loader: async ({ params, abortSignal }) => {
-      const records = new Map<string, SymbolRecord>();
-      const cache = await this.firstVisitCache();
-      await Promise.all(
-        [...new Set(params.flat())].map(async (key) => {
-          try {
-            const word = vocabularyPicture(key);
-            if (word?.imageUrl) {
-              // Load the whole pool so reshuffling also works when connectivity drops.
-              const imageBlob = await this.pictureBlob(word.imageUrl, cache, abortSignal);
-              records.set(key, { ...word, imageBlob });
-            } else {
-              const saved = await this.library.get(key);
-              if (saved) records.set(key, saved);
-            }
-          } catch {
-            // Uncached pictograms and deleted picks are excluded from play.
-            abortSignal.throwIfAborted();
-          }
-        }),
-      );
-      return records;
+  private readonly keys = computed(
+    () => this.groups().map((group) => poolKeys(group, this.groups().length > 1)),
+    {
+      equal: (a, b) =>
+        a.length === b.length &&
+        a.every((row, i) => row.length === b[i].length && row.every((key, j) => key === b[i][j])),
     },
-  });
+  );
+  protected readonly images = inject(GamePictures);
   protected readonly pools = computed(() => {
-    const records = this.images.value();
+    const records = this.images.records();
     return distinctPools(
       this.groups().map((group, i) => ({
-        name: groupName(group),
-        pictures: this.keys()[i].flatMap((key) => records?.get(key) ?? []),
+        name: groupName(group, i),
+        pictures: this.keys()[i].flatMap((key) => records.get(key) ?? []),
       })),
     );
   });
+  protected readonly loading = computed(() =>
+    this.keys()
+      .flat()
+      .some((key) => !this.images.records().has(key)),
+  );
   protected readonly missing = computed(
     () =>
-      !this.images.isLoading() &&
+      !this.loading() &&
       this.keys()
         .flat()
-        .some((key) => !this.images.value()?.has(key)),
+        .some((key) => this.images.records().get(key) === null),
   );
   protected readonly problem = computed(() => {
     const pools = this.pools();
-    if (this.config().game === 'sort') {
+    if (sameTopic(this.groups())) return 'Оберіть групи з різних тем.';
+    if (this.game().id === 'sort') {
       const names = pools.map((p) => p.name.toLowerCase());
-      if (names.includes('') || new Set(names).size < names.length)
-        return 'Дайте групам різні назви.';
+      if (new Set(names).size < names.length) return 'Дайте групам різні назви.';
     }
     const index = pools.findIndex((pool, i) => pool.pictures.length < this.minimum()[i]);
-    return index < 0
-      ? ''
-      : 'Для «' +
-          pools[index].name +
-          '» потрібно різних малюнків: щонайменше ' +
-          this.minimum()[index] +
-          '. Додайте малюнки або змініть набір. Спільні малюнки не враховуються.';
+    if (index < 0) return '';
+    const grouped = pools.length > 1;
+    return (
+      (grouped ? 'Для «' + pools[index].name + '» потрібно' : 'Потрібно') +
+      ' різних малюнків: щонайменше ' +
+      this.minimum()[index] +
+      '. Додайте малюнки або змініть набір.' +
+      (grouped ? ' Спільні малюнки не враховуються.' : '')
+    );
   });
+  protected readonly waiting = computed(
+    () => this.loading() && !!this.problem() && !sameTopic(this.groups()),
+  );
 
-  // Angular's service worker caches ARASAAC requests once it controls the tab.
-  // A first visit directly to /games can finish downloading before registration.
-  private async firstVisitCache() {
-    try {
-      return await this.document.defaultView?.caches?.open('vs.games.pictograms.v1');
-    } catch {
-      return undefined;
-    }
+  constructor() {
+    effect(() => {
+      const keys = this.keys();
+      untracked(() => this.images.select(keys));
+    });
   }
 
-  private async pictureBlob(url: string, cache: Cache | undefined, signal: AbortSignal) {
-    const hit = await cache?.match(url).catch(() => undefined);
-    if (hit) return hit.blob();
-    const controlled = this.document.defaultView?.navigator.serviceWorker?.controller;
-    const blob = await this.client.fetchImageBlob(url, signal);
-    if (!controlled && cache) {
-      await cache.put(url, new Response(blob)).catch(() => undefined);
-    }
-    return blob;
+  protected reload() {
+    this.images.select(this.keys());
   }
 
   private storage() {
@@ -167,6 +144,7 @@ export class GamesPage {
   }
 
   protected group(index: number, changes: Partial<Group>) {
+    if (changes.source) changes.seed = Math.floor(Math.random() * 2 ** 32);
     this.change({
       groups: this.config().groups.map((group, i) =>
         i === index ? { ...group, ...changes } : group,

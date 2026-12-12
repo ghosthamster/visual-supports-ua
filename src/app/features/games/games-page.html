@@ -96,7 +96,7 @@
             }
             <div class="strip">
               @for (key of pool.picks; track key) {
-                @let picture = images.value()?.get(key);
+                @let picture = images.records().get(key);
                 <button
                   type="button"
                   class="vs-btn vs-btn--secondary remove"
@@ -124,7 +124,9 @@
           }
         </div>
       }
-      <p>Щоб грати без інтернету, дочекайтеся завантаження малюнків на цьому пристрої.</p>
+      @if (loading()) {
+        <p>Для гри без інтернету дочекайтеся завантаження всіх малюнків.</p>
+      }
     </section>
     <section>
       <h2>Налаштування</h2>
@@ -163,10 +165,10 @@
         type="button"
         class="vs-btn play"
         aria-label="Почати гру"
-        [disabled]="images.isLoading() || !!problem()"
+        [disabled]="!!problem()"
         (click)="playing.set(true)"
       >
-        {{ images.isLoading() ? 'Завантажую малюнки…' : 'Почати гру' }}
+        {{ waiting() ? 'Завантажую малюнки…' : 'Почати гру' }}
       </button>
       @if (notice()) {
         <p role="status">{{ notice() }}</p>
@@ -175,7 +177,7 @@
   </div>
   <app-symbol-picker (picked)="picked($event)" />
 }
-@if (images.isLoading()) {
+@if (waiting()) {
   @if (kid()) {
     <p role="status">Завантажую малюнки…</p>
   }
@@ -184,7 +186,7 @@
     <div class="message" role="status">
       @if (missing()) {
         <p>Не всі малюнки доступні на цьому пристрої.</p>
-        <button type="button" class="vs-btn vs-btn--secondary" (click)="images.reload()">
+        <button type="button" class="vs-btn vs-btn--secondary" (click)="reload()">
           Завантажити ще раз
         </button>
       }
@@ -197,6 +199,6 @@
     <app-game-play [config]="config()" [pools]="pools()" (exit)="exit()" />
   }
 }
-@if (kid() && (images.isLoading() || problem())) {
+@if (kid() && (waiting() || problem())) {
   <a class="vs-btn" routerLink="/kid" [replaceUrl]="true">Назад на дитячий екран</a>
 }

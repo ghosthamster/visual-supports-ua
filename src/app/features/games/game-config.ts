@@ -1,6 +1,11 @@
 import { CATEGORY_LABELS } from '../../data/category-labels';
 import { VOCABULARY_UK } from '../../data/vocabulary-uk';
-import { CARD_SETS_PRESETS } from '../card-sets/card-sets.data';
+import { shuffled } from '../activities/generator';
+import {
+  CARD_SETS_PRESETS,
+  getFitzgeraldSpec,
+  resolveVocabularyEntry,
+} from '../card-sets/card-sets.data';
 import { dealPairs, oddOneOut, type Pool, receptiveRound, sortRound } from './rounds';
 
 export const GAMES = [
@@ -11,14 +16,47 @@ export const GAMES = [
 ] as const;
 export type Game = (typeof GAMES)[number]['id'];
 
+// Presets on a narrower theme still belong to their parent vocabulary topic.
+const topics: Record<string, string> = {
+  'school-day': 'school',
+  'classroom-instructions': 'school',
+  'play-rewards': 'play',
+  rewards: 'play',
+  toys: 'play',
+  clothing: 'clothes',
+  'body-health': 'body',
+  'body-parts': 'body',
+  'colors-shapes': 'descriptors',
+  'weather-seasons': 'nature',
+  'sensory-needs': 'requests',
+  'polite-words': 'requests',
+  'ukrainian-cuisine': 'food',
+  'fruit-veg': 'food',
+  'food-2': 'food',
+  'pets-farm': 'animals',
+  'wild-animals': 'animals',
+  'birds-insects': 'animals',
+  'sea-life': 'animals',
+  professions: 'people',
+  'professions-2': 'people',
+  instruments: 'music',
+  'time-calendar': 'time',
+  'holidays-dates': 'holidays',
+  city: 'places',
+  'emotions-2': 'emotions',
+  chores: 'home',
+};
+
 export const SETS = CARD_SETS_PRESETS.map(({ id, titleUk, labels }) => ({
   id: 'set:' + id,
   name: titleUk,
+  topic: topics[id] ?? id,
   labels,
 }));
 export const CATEGORIES = Object.entries(CATEGORY_LABELS).map(([category, name]) => ({
   id: 'category:' + category,
   name,
+  topic: topics[category] ?? category,
   labels: VOCABULARY_UK.filter((entry) => entry.category === category && entry.arasaacId).map(
     (entry) => entry.uk,
   ),
@@ -30,15 +68,37 @@ export interface Group {
   source: string;
   name: string;
   picks: string[];
+  // Reuse the same sample when reopening a prepared game offline.
+  seed?: number;
 }
 
-export function poolKeys(group: Group) {
+export function sameTopic(groups: Group[]) {
+  const known = groups.flatMap((group) => sources.get(group.source)?.topic ?? []);
+  return new Set(known).size !== known.length;
+}
+
+function isAction(label: string) {
+  const entry = resolveVocabularyEntry(label);
+  return (
+    entry &&
+    (entry.category === 'actions' || getFitzgeraldSpec(entry.category, label).group === 'actions')
+  );
+}
+
+export function poolKeys(group: Group, grouped = true) {
   const source = sources.get(group.source);
-  return source ? source.labels.map((label) => 'word:' + label) : group.picks;
+  if (!source) return group.picks;
+  // The standalone actions category is already homogeneous.
+  const labels =
+    grouped && source.topic !== 'actions'
+      ? source.labels.filter((label) => !isAction(label))
+      : source.labels;
+  const sample = labels.length > 40 ? shuffled(labels, group.seed ?? 0).slice(0, 40) : labels;
+  return sample.map((label) => 'word:' + label);
 }
 
-export function groupName(group: Group) {
-  return sources.get(group.source)?.name ?? group.name.trim();
+export function groupName(group: Group, index: number) {
+  return sources.get(group.source)?.name ?? (group.name.trim() || 'Група ' + (index + 1));
 }
 
 export interface GameConfig {
@@ -53,7 +113,7 @@ export const STORAGE_KEY = 'vs.games.v1';
 export const DEFAULT_CONFIG: GameConfig = {
   game: 'pairs',
   counts: { pairs: 4, odd: 3, sort: 2, show: 3 },
-  groups: ['set:food', 'category:clothes', 'set:animals'].map((source, i) => ({
+  groups: ['set:fruit-veg', 'set:transport', 'set:animals'].map((source, i) => ({
     source,
     name: 'Група ' + (i + 1),
     picks: [],
@@ -76,6 +136,7 @@ export function loadGames(storage: Storage | null): GameConfig {
       value.groups.every(
         (group) =>
           (group.source === 'custom' || sources.has(group.source)) &&
+          (group.seed === undefined || Number.isInteger(group.seed)) &&
           typeof group.name === 'string' &&
           group.name.length <= 40 &&
           Array.isArray(group.picks) &&

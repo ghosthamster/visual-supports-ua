@@ -11,6 +11,9 @@
       @if (game() === 'show') {
         <button type="button" class="vs-btn vs-btn--secondary" (click)="repeat()">Повторити</button>
       }
+      @if ((game() === 'show' || config().speech) && unavailable()) {
+        <small role="status">без звуку</small>
+      }
     </header>
     @if (round().bins; as bins) {
       <div class="sorting">
@@ -100,7 +103,10 @@
       </div>
     }
     <div class="feedback">
-      <span role="status">
+      <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{
+        announcement()
+      }}</span>
+      <span aria-hidden="true">
         @if (feedback() === 'success') {
           <span aria-hidden="true" class="star">★</span>
           {{ done() ? 'Готово!' : 'Чудово!' }}

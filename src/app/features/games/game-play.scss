@@ -7,7 +7,8 @@
   grid-template-rows: auto 1fr auto;
   gap: var(--space-3);
   width: min(100%, 72rem);
-  overflow: auto;
+  height: 100%;
+  overflow: hidden;
   overscroll-behavior: contain;
   padding: var(--space-2);
   font-family: var(--font-board);
@@ -43,6 +44,11 @@ p,
 button {
   min-width: 4rem;
   min-height: 4rem;
+}
+.grid,
+.sorting {
+  min-height: 0;
+  overflow: auto;
 }
 .grid,
 .bins {
@@ -119,7 +125,7 @@ button {
 }
 .sorting {
   display: grid;
-  align-content: center;
+  align-content: safe center;
   gap: var(--space-4);
 }
 .stack {
@@ -162,16 +168,57 @@ button {
   header {
     margin-inline: 0;
   }
-  .stage {
-    padding: var(--space-1);
+  .grid,
+  .bins {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .grid {
-    --columns: 2 !important;
+  .bin:nth-child(3) {
+    grid-column: 1 / -1;
   }
+}
+@media (max-width: 640px), (max-height: 500px) {
+  .stage,
   .card {
     padding: var(--space-1);
+  }
+  .stage,
+  header,
+  .sorting,
+  .bins {
+    gap: var(--space-1);
+  }
+  header {
+    min-height: 3rem;
+  }
+  h1 {
+    font-size: var(--text-xl);
+  }
+  p,
+  .card {
     font-size: var(--text-base);
+  }
+  .card {
     border-radius: var(--radius-md);
+  }
+  .stack {
+    height: clamp(4rem, 16dvh, 8rem);
+  }
+  .bin {
+    min-height: clamp(5rem, 15dvh, 7rem);
+    app-symbol-image {
+      max-height: 9dvh;
+    }
+  }
+}
+@media (max-height: 500px) {
+  .bin,
+  .movable {
+    flex-direction: row;
+    min-height: 4rem;
+    app-symbol-image {
+      max-width: 35%;
+      max-height: 4rem;
+    }
   }
 }
 @media (prefers-reduced-motion: no-preference) {
