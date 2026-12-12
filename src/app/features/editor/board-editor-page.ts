@@ -29,6 +29,7 @@ import {
   resolveItemLabel,
   type TokenSymbolOption,
 } from '../boards';
+import { ShareDialog } from '../share/share-dialog';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
@@ -50,6 +51,7 @@ const limits = {
     SymbolPicker,
     RouterLink,
     NgTemplateOutlet,
+    ShareDialog,
   ],
   providers: [BoardSession],
   templateUrl: './board-editor-page.html',

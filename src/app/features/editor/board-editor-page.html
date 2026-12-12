@@ -50,6 +50,9 @@
     >
       Дублювати
     </button>
+    <button type="button" class="vs-btn vs-btn--secondary" (click)="share.open()">
+      Поділитися
+    </button>
     <a class="vs-btn vs-btn--secondary" [routerLink]="['/board', board.id, 'print']">Друк</a>
     <a class="vs-btn show" [routerLink]="['/board', board.id, 'show']">
       <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -242,6 +245,7 @@
       </button>
     }
   </dialog>
+  <app-share-dialog #share [board]="board" />
   <app-symbol-picker (picked)="assign($event)" />
 } @else {
   <app-board-load-state />

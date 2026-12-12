@@ -113,6 +113,7 @@ describe('BackupService', () => {
     custom.style.printFormat = 'whiteboard';
     custom.style.printCardMode = 'cards2';
     custom.style.printCopies = 2;
+    custom.style.paperSize = 'a3';
     const saved = await boards.save(custom);
     const file = await backups.exportBackup();
     await backups.clearAll();
@@ -125,6 +126,7 @@ describe('BackupService', () => {
   it.each([
     { printFormat: 'a3' },
     { printCardMode: 'cards4' },
+    { paperSize: 'a0' },
     { printCopies: 0 },
     { printCopies: 1.5 },
   ])('rejects invalid print preferences %o', async (patch) => {

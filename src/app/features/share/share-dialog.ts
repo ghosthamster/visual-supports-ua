@@ -1,0 +1,140 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import type { Board } from '../../core/models';
+import { BoardShareService, type ShareLink } from '../../core/services/board-share.service';
+
+let nextId = 0;
+
+/** «Поділитися»: a file and a link for one board. Open it with `open()`. */
+@Component({
+  selector: 'app-share-dialog',
+  templateUrl: './share-dialog.html',
+  styleUrls: ['../library/controls.scss', './share-dialog.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ShareDialog {
+  private readonly service = inject(BoardShareService);
+  readonly board = input.required<Board>();
+
+  protected readonly id = `share-${nextId++}`;
+  protected readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly linkField = viewChild<ElementRef<HTMLInputElement>>('linkField');
+
+  protected readonly isOpen = signal(false);
+  protected readonly withPhotos = signal(false);
+  protected readonly link = signal<ShareLink | null>(null);
+  protected readonly linkFailed = signal(false);
+  protected readonly status = signal('');
+  protected readonly error = signal('');
+  protected readonly busy = signal(false);
+  protected readonly canShare = typeof navigator !== 'undefined' && !!navigator.share;
+  protected readonly photos = computed(() => this.service.countPhotos(this.board()));
+
+  open(): void {
+    this.withPhotos.set(false);
+    this.link.set(null);
+    this.linkFailed.set(false);
+    this.status.set('');
+    this.error.set('');
+    this.isOpen.set(true);
+    this.dialog().nativeElement.showModal();
+    void this.prepareLink();
+  }
+
+  protected close(): void {
+    this.dialog().nativeElement.close();
+  }
+
+  private async prepareLink(): Promise<void> {
+    const board = this.board();
+    try {
+      const link = await this.service.buildLink(board);
+      if (this.isOpen()) this.link.set(link);
+    } catch {
+      this.linkFailed.set(true);
+    }
+  }
+
+  protected async download(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.status.set('');
+    try {
+      const file = await this.service.buildFile(this.board(), this.withPhotos());
+      const url = URL.createObjectURL(file.blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = file.fileName;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      this.status.set(
+        `Файл «${file.fileName}» збережено. Надішліть його колезі: у «Мої дошки» його можна перетягнути на сторінку.`,
+      );
+    } catch {
+      this.error.set('Не вдалося створити файл. Спробуйте ще раз.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async copy(): Promise<void> {
+    const link = this.link();
+    if (!link || link.tooLong) return;
+    this.error.set('');
+    try {
+      await navigator.clipboard.writeText(link.url);
+      this.status.set('Посилання скопійовано.');
+    } catch {
+      // No clipboard access (an insecure page, or a denied permission): let them copy by hand.
+      const field = this.linkField()?.nativeElement;
+      field?.focus();
+      field?.select();
+      this.status.set('Не вдалося скопіювати автоматично. Посилання виділено: натисніть Ctrl+C.');
+    }
+  }
+
+  protected async shareNatively(): Promise<void> {
+    const link = this.link();
+    const board = this.board();
+    this.error.set('');
+    try {
+      if (link && !link.tooLong) {
+        await navigator.share({
+          title: board.title,
+          text: `Дошка «${board.title}»`,
+          url: link.url,
+        });
+        return;
+      }
+      const file = await this.service.buildFile(board, this.withPhotos());
+      const shared = new File([file.blob], file.fileName, { type: 'application/json' });
+      if (navigator.canShare?.({ files: [shared] })) {
+        await navigator.share({ title: board.title, files: [shared] });
+      } else {
+        this.error.set(
+          'На цьому пристрої надіслати файл не вдалося. Завантажте файл і надішліть його.',
+        );
+      }
+    } catch (error) {
+      // Closing the system share sheet is not an error.
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        this.error.set(
+          'Не вдалося поділитися. Спробуйте скопіювати посилання або завантажити файл.',
+        );
+      }
+    }
+  }
+
+  protected closed(): void {
+    this.isOpen.set(false);
+  }
+}

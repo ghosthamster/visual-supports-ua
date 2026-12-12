@@ -1,0 +1,68 @@
+<h1>Отримана дошка</h1>
+
+@if (loading()) {
+  <p role="status">Відкриваємо дошку…</p>
+}
+
+@if (error()) {
+  <div class="problem" role="alert">
+    <h2>Не вдалося відкрити дошку</h2>
+    <p>{{ error() }}</p>
+  </div>
+}
+
+@if (preview(); as board) {
+  <section class="received" aria-labelledby="received-title">
+    <h2 id="received-title">«{{ board.title }}»</h2>
+    <p>
+      {{ typeName() }}. Перегляньте дошку й збережіть її до своїх. Вона з’явиться як нова: ваші
+      дошки не зміняться.
+    </p>
+    @if (photoCount() > 0) {
+      <p>У цій дошці є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
+    }
+    <p class="sr-only">Картки: {{ summary() }}.</p>
+    <div class="preview" inert aria-hidden="true">
+      <app-board-view
+        [board]="board"
+        [symbolImages]="images()"
+        [symbolLabels]="labels()"
+        mode="edit"
+      />
+    </div>
+    @if (saveError()) {
+      <p role="alert">{{ saveError() }}</p>
+    }
+    <div class="row">
+      <button type="button" class="primary" [disabled]="saving()" (click)="save()">
+        Зберегти собі
+      </button>
+      <a routerLink="/">Не зберігати</a>
+    </div>
+    <small class="credit">{{ attribution }}</small>
+  </section>
+} @else if (!loading()) {
+  <section class="pick" aria-labelledby="pick-title">
+    <h2 id="pick-title">Відкрити файл із дошкою</h2>
+    <p>
+      Якщо вам надіслали файл дошки, виберіть його тут або перетягніть на цю сторінку. Якщо
+      надіслали посилання, просто відкрийте його.
+    </p>
+    <div class="row">
+      <button type="button" class="primary" (click)="chooser.click()">Вибрати файл</button>
+      <a routerLink="/">До моїх дошок</a>
+    </div>
+    <input
+      #chooser
+      type="file"
+      hidden
+      accept=".json,application/json"
+      aria-label="Файл із дошкою"
+      (change)="openFile(chooser.files?.[0]); chooser.value = ''"
+    />
+  </section>
+}
+
+@if (dragging()) {
+  <div class="drop" aria-hidden="true">Відпустіть файл тут, щоб відкрити дошку</div>
+}

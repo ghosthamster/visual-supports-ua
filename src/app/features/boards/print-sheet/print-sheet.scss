@@ -25,6 +25,15 @@
   box-shadow: var(--shadow-lg, 0 8px 32px rgb(20 35 55 / 12%));
 }
 
+/* A5 and A3 sheets print on their own named pages (see _board-print.scss). */
+:host([data-paper='a5']) .sheet {
+  page: paper-a5;
+}
+
+:host([data-paper='a3']) .sheet {
+  page: paper-a3;
+}
+
 /* Whiteboard sheets are A4 landscape: they use the named page declared in _board-print.scss. */
 .sheet--landscape {
   width: 297mm;
@@ -159,6 +168,11 @@
     }
   }
 
+  /* Everything is laid out on the A4 sheet above, then scaled to the paper chosen for the board. */
+  .sheet {
+    zoom: var(--paper-scale, 1);
+  }
+
   .sheet--landscape {
     width: 277mm;
     max-width: 277mm;
@@ -176,34 +190,54 @@
     overflow: hidden;
   }
 
+  /*
+   * The sheet is zoomed down on A5 (see above), which would shrink the footer text to ~5pt and
+   * the hairlines to almost nothing. Counter-scale them so they print as legibly as on A4 (the
+   * max() keeps A4's own sizes and never thins the lines on A3, where the zoom is above 1).
+   */
   .print-attribution {
     margin-inline: 4.5mm;
     padding-bottom: 1.5mm;
     color: #000000;
     border-top-color: #000000;
+    border-top-width: max(0.3mm, calc(0.3mm / var(--paper-scale, 1)));
+    font-size: max(7.5pt, calc(6.5pt / var(--paper-scale, 1)));
+  }
+
+  :host-context([data-theme='contrast']) .print-attribution {
+    border-top-width: max(0.6mm, calc(0.6mm / var(--paper-scale, 1)));
   }
 
   .crop-mark {
+    --crop-width: max(0.35mm, calc(0.35mm / var(--paper-scale, 1)));
     border-color: #000000;
 
     &--tl {
       top: 0;
       left: 0;
+      border-top-width: var(--crop-width);
+      border-left-width: var(--crop-width);
     }
 
     &--tr {
       top: 0;
       right: 0;
+      border-top-width: var(--crop-width);
+      border-right-width: var(--crop-width);
     }
 
     &--bl {
       bottom: 0;
       left: 0;
+      border-bottom-width: var(--crop-width);
+      border-left-width: var(--crop-width);
     }
 
     &--br {
       bottom: 0;
       right: 0;
+      border-bottom-width: var(--crop-width);
+      border-right-width: var(--crop-width);
     }
   }
 }

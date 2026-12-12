@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { ARASAAC_ATTRIBUTION, PrintFormat } from '../../../core/models';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ARASAAC_ATTRIBUTION, PaperSize, PrintFormat } from '../../../core/models';
+import { paperScale } from '../print-layout';
 
 @Component({
   selector: 'app-print-sheet',
@@ -9,6 +10,8 @@ import { ARASAAC_ATTRIBUTION, PrintFormat } from '../../../core/models';
   host: {
     '[class.is-last-sheet]': 'isLast()',
     '[attr.data-format]': 'format()',
+    '[attr.data-paper]': 'paper()',
+    '[style.--paper-scale]': 'scale()',
     '[attr.data-theme]': 'highContrast() ? "contrast" : null',
   },
 })
@@ -21,4 +24,8 @@ export class PrintSheet {
   readonly isLast = input<boolean>(false);
   /** Physical format: `whiteboard` is A4 landscape (named @page), the others A4 portrait. */
   readonly format = input<PrintFormat>('a4');
+  /** Sheet size: the A4-designed sheet is scaled to it when printing (see `paperScale`). */
+  readonly paper = input<PaperSize>('a4');
+
+  protected readonly scale = computed(() => paperScale(this.paper()));
 }

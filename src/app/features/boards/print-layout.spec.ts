@@ -9,7 +9,16 @@ import {
   WB_BODY_WIDTH_MM,
   WB_MIN_CARD_MM,
 } from './print-formats';
-import { buildBoardsPrintPages, computeBoardPrintLayout } from './print-layout';
+import {
+  boardPaper,
+  buildBoardsPrintPages,
+  computeBoardPrintLayout,
+  PAPER_PAGE_MM,
+  paperScale,
+  PRINT_PAGE_MARGIN_MM,
+  printedSymbolMm,
+  SHEET_DESIGN_MM,
+} from './print-layout';
 
 function makeBoard(
   type: Board['type'],
@@ -208,5 +217,80 @@ describe('board print formats', () => {
     expect(cards()).toEqual([[0], [2], [3]]);
     board.style.printCardMode = 'cards2';
     expect(cards()).toEqual([[0, 2], [3]]);
+  });
+});
+
+describe('paper sizes', () => {
+  const papers = ['a4', 'a5', 'a3'] as const;
+
+  it('keeps A4 exactly as designed', () => {
+    expect(paperScale('a4')).toBe(1);
+    const board = makeBoard('firstThen', 3, 'M');
+    expect(computeBoardPrintLayout(board)).toMatchObject({ paper: 'a4', scale: 1 });
+    board.style.paperSize = 'a4';
+    expect(computeBoardPrintLayout(board)).toMatchObject({ paper: 'a4', scale: 1 });
+  });
+
+  it('scales the A4-designed sheet to the printable area of A5 and A3', () => {
+    expect(paperScale('a5')).toBe(0.673);
+    expect(paperScale('a3')).toBe(1.447);
+  });
+
+  it.each(papers)('never lets a scaled sheet overflow its %s page', (paper) => {
+    const { widthMm, heightMm } = PAPER_PAGE_MM[paper];
+    const scale = paperScale(paper);
+    expect(SHEET_DESIGN_MM.widthMm * scale).toBeLessThanOrEqual(widthMm - 2 * PRINT_PAGE_MARGIN_MM);
+    expect(SHEET_DESIGN_MM.heightMm * scale).toBeLessThanOrEqual(
+      heightMm - 2 * PRINT_PAGE_MARGIN_MM,
+    );
+    // ... and uses most of it, so A3 is really bigger than A4 and A5 is not tiny.
+    expect(SHEET_DESIGN_MM.widthMm * scale).toBeGreaterThan(
+      (widthMm - 2 * PRINT_PAGE_MARGIN_MM) * 0.98,
+    );
+  });
+
+  it('scales symbol cards with the paper', () => {
+    const base = makeBoard('firstThen', 2, 'M');
+    expect(printedSymbolMm(base)).toBe(48);
+    expect(printedSymbolMm({ ...base, style: { ...base.style, paperSize: 'a5' } })).toBe(32.3);
+    expect(printedSymbolMm({ ...base, style: { ...base.style, paperSize: 'a3' } })).toBe(69.5);
+  });
+
+  it('puts the same cards on the same sheets whatever the paper', () => {
+    for (const type of ['firstThen', 'choice', 'token', 'schedule'] as const) {
+      const board = makeBoard(type, type === 'schedule' ? 10 : 3, 'L');
+      const [a4, a5, a3] = papers.map((paperSize) =>
+        computeBoardPrintLayout({ ...board, style: { ...board.style, paperSize } }),
+      );
+      for (const other of [a5, a3]) {
+        expect(other.pages.map((p) => p.kind)).toEqual(a4.pages.map((p) => p.kind));
+        expect(other.columns).toBe(a4.columns);
+        expect(other.effectiveSize).toBe(a4.effectiveSize);
+      }
+      expect([a4.paper, a5.paper, a3.paper]).toEqual(['a4', 'a5', 'a3']);
+    }
+  });
+
+  it('names the paper in the schedule hints', () => {
+    const board = makeBoard('schedule', 10, 'XL', { paperSize: 'a5' });
+    expect(computeBoardPrintLayout(board).hintUk).toContain('арк. A5');
+    board.style.paperSize = 'a3';
+    expect(computeBoardPrintLayout(board).hintUk).toContain('арк. A3');
+    board.style.paperSize = undefined;
+    expect(computeBoardPrintLayout(board).hintUk).toContain('арк. A4');
+  });
+
+  it('ignores the paper for workbook strips and the whiteboard sheet, which are A4 only', () => {
+    for (const printFormat of ['workbook', 'whiteboard'] as const) {
+      const board = makeBoard('choice', 3, 'M', { printFormat, paperSize: 'a3' });
+      expect(boardPaper(board)).toBe('a4');
+      expect(computeBoardPrintLayout(board)).toMatchObject({ paper: 'a4', scale: 1 });
+      const panels = (b: Board) => formatPages(b)!.map((page) => page.panels);
+      expect(panels(board)).toEqual(
+        panels({ ...board, style: { ...board.style, paperSize: 'a4' } }),
+      );
+    }
+    const sheet = makeBoard('choice', 3, 'M', { printFormat: 'a4', paperSize: 'a5' });
+    expect(boardPaper(sheet)).toBe('a5');
   });
 });

@@ -135,7 +135,19 @@ button.
 **Phase 4: more sources and sharing**
 - Additional symbol sets: Dyvogra (Ukrainian), Mulberry, Sclera, OpenMoji.
 - Share a board as a file or as a link that encodes the board in the URL
-  (still no server).
+  (still no server). **Done:** «Поділитися» in the editor and on the library
+  card; `/import` previews a received board and saves it as a new copy.
+  - File (`*.vsboard.json`): the board plus the symbols it uses. ARASAAC
+    symbols travel as ids only; personal photos are left out unless the
+    sender ticks a checkbox (with a warning about children's photos).
+  - Link (`/import?b=…`): deflate-raw + base64url, never carries photos
+    (those cards become labelled empty slots); above ~8000 characters the
+    dialog suggests the file. The host must serve `index.html` for unknown
+    paths (SPA fallback) so that `/import` opens from a pasted link.
+  - Everything received is validated strictly (`core/share/board-share.ts`).
+- Paper sizes for the plain sheet print format: A4, A5 (take-home cards) and
+  A3 (classroom wall). The layout is worked out once in A4 and the sheet is
+  scaled to the paper; workbook strips and the whiteboard sheet stay A4.
 - English UI.
 
 ## 7. Licensing and attribution

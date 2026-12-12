@@ -46,12 +46,14 @@
       </div>
       @if (more()) {
         <button [disabled]="busy()" (click)="act('duplicate')">Дублювати</button>
+        <button (click)="share.open()">Поділитися</button>
         <button (click)="editing.set(true); error.set('')">Перейменувати</button>
         <button class="remove" (click)="confirm.showModal()">Видалити</button>
       }
     }
   </div>
 </article>
+<app-share-dialog #share [board]="b" />
 <dialog #confirm aria-label="Видалити дошку">
   <h2>Видалити дошку «{{ b.title }}»?</h2>
   <p>Цю дію неможливо скасувати.</p>

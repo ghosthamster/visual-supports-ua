@@ -52,6 +52,7 @@ for (const theme of THEMES) {
       ['themes', '/themes', 'Порівняння тем оформлення'],
       ['timer', '/timer', 'Таймер'],
       ['settings', '/settings', 'Налаштування'],
+      ['import: pick a file', '/import', 'Отримана дошка'],
     ];
     for (const [name, url, heading] of pages) {
       test(name, async ({ page }) => {
@@ -65,6 +66,34 @@ for (const theme of THEMES) {
     test('board editor', async ({ page }) => {
       await openEditorWithCards(page);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    });
+
+    test('share dialog and the received board', async ({ page }) => {
+      await openEditorWithCards(page);
+      await page.getByRole('button', { name: 'Поділитися' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Поділитися дошкою' });
+      const link = await dialog.getByLabel('Посилання на дошку').inputValue();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+      await dialog.getByRole('button', { name: 'Закрити' }).click();
+
+      await page.goto(link);
+      await expect(page.getByRole('button', { name: 'Зберегти собі' })).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
+    test('import: unreadable link', async ({ page }) => {
+      await page.goto('/import?b=zне-посилання');
+      await expect(page.getByRole('alert')).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
+    test('print preview on A5 paper', async ({ page }) => {
+      await openEditorWithCards(page);
+      await page.goto(new URL(page.url()).pathname.replace('/edit', '/print'));
+      await page.getByRole('combobox', { name: 'Розмір паперу' }).selectOption('a5');
+      await expect(page.locator('app-print-sheet')).toHaveAttribute('data-paper', 'a5');
       await expectNoSeriousViolations(page);
     });
 

@@ -11,6 +11,17 @@
   margin: 10mm;
 }
 
+/* Plain sheets can also print on A5 (take-home cards) or A3 (classroom wall). */
+@page paper-a5 {
+  size: A5 portrait;
+  margin: 10mm;
+}
+
+@page paper-a3 {
+  size: A3 portrait;
+  margin: 10mm;
+}
+
 .print-only {
   display: none;
 }

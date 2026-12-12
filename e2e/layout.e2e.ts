@@ -10,6 +10,7 @@ const ROUTES = [
   '/themes',
   '/timer',
   '/settings',
+  '/import',
 ];
 
 // 320 is the narrowest phone width WCAG 1.4.10 (reflow) cares about.

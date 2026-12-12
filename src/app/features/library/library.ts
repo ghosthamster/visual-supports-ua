@@ -5,6 +5,8 @@ import { catchError, from, interval, map, of } from 'rxjs';
 import type { Board, BoardType, ChildProfile } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { BoardRepository } from '../../core/services/board-repository';
+import { BoardShareService } from '../../core/services/board-share.service';
+import { shareErrorMessage } from '../../core/share/board-share';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { BoardCard } from './board-card';
 import { BoardTemplateService } from './board-template.service';
@@ -18,12 +20,19 @@ import { TemplateIllustration } from './template-illustration';
   templateUrl: './library.html',
   styleUrls: ['./controls.scss', './library.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:dragenter)': 'onDragEnter($event)',
+    '(document:dragover)': 'onDragOver($event)',
+    '(document:dragleave)': 'onDragLeave()',
+    '(document:drop)': 'onDrop($event)',
+  },
 })
 export class Library {
   private readonly repo = inject(BoardRepository);
   private readonly router = inject(Router);
   private readonly templateService = inject(BoardTemplateService);
   private readonly arasaac = inject(ArasaacClient);
+  private readonly share = inject(BoardShareService);
   protected readonly templates = templates;
   protected readonly readyTemplates = BOARD_TEMPLATES.map((template) => ({
     template,
@@ -57,6 +66,9 @@ export class Library {
   );
   protected readonly query = signal('');
   protected readonly creating = signal(false);
+  protected readonly dragging = signal(false);
+  private dragDepth = 0;
+  protected readonly importError = signal('');
   protected readonly error = signal('');
   protected readonly now = toSignal(interval(60000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
@@ -85,6 +97,46 @@ export class Library {
     await this.open(async (childProfileId) =>
       childProfileId ? this.repo.create(type, { childProfileId }) : this.repo.create(type),
     );
+  }
+
+  /** A board file from the file picker or dropped on the page: preview it before saving. */
+  protected async openFile(file: File | undefined): Promise<void> {
+    if (!file) return;
+    this.importError.set('');
+    try {
+      this.share.handOver(await this.share.readFile(file));
+    } catch (error) {
+      this.importError.set(shareErrorMessage(error));
+      return;
+    }
+    await this.router.navigate(['/import']);
+  }
+
+  protected onDragEnter(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    this.dragDepth++;
+    this.dragging.set(true);
+  }
+
+  protected onDragOver(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    this.dragging.set(true);
+  }
+
+  /** Moving over child elements fires leave/enter pairs: hide only when the last leave arrives. */
+  protected onDragLeave(): void {
+    this.dragDepth = Math.max(0, this.dragDepth - 1);
+    if (this.dragDepth === 0) this.dragging.set(false);
+  }
+
+  protected onDrop(event: DragEvent): void {
+    this.dragDepth = 0;
+    this.dragging.set(false);
+    if (!event.dataTransfer?.files.length) return;
+    // A file dropped outside the page would make the browser open it and leave the app.
+    event.preventDefault();
+    void this.openFile(event.dataTransfer.files[0]);
   }
 
   private async open(make: (childProfileId: string) => Promise<Board>) {

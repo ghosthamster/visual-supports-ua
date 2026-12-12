@@ -18,6 +18,15 @@
     </svg>
     Таймер
   </a>
+  <button type="button" (click)="chooser.click()">Відкрити файл дошки</button>
+  <input
+    #chooser
+    type="file"
+    hidden
+    accept=".json,application/json"
+    aria-label="Файл із дошкою"
+    (change)="openFile(chooser.files?.[0]); chooser.value = ''"
+  />
   @if (profiles().length) {
     <label class="profile"
       >Профіль дитини
@@ -30,6 +39,13 @@
     </label>
   }
 </div>
+
+@if (importError()) {
+  <p role="alert">{{ importError() }}</p>
+}
+@if (dragging()) {
+  <div class="drop" aria-hidden="true">Відпустіть файл тут, щоб відкрити дошку</div>
+}
 
 <section aria-labelledby="create">
   <div class="row">
