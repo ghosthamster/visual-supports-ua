@@ -4,11 +4,12 @@ import {
   computed,
   DOCUMENT,
   inject,
+  Injector,
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, from, interval, map, of } from 'rxjs';
+import { catchError, from, interval, map, merge, of, tap, timer, ignoreElements } from 'rxjs';
 import type { Board, BoardType, ChildProfile } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { BoardRepository } from '../../core/services/board-repository';
@@ -16,12 +17,19 @@ import { BoardShareService } from '../../core/services/board-share.service';
 import { shareErrorMessage } from '../../core/share/board-share';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { BoardCard } from './board-card';
-import { BoardTemplateService } from './board-template.service';
-import { BOARD_TEMPLATES, BOARD_TYPE_BADGE, pinnedId, type BoardTemplate } from './board-templates';
+import {
+  BOARD_TEMPLATES,
+  BOARD_TYPE_BADGE,
+  PREVIEW_PICTOGRAM_IDS,
+  type BoardTemplate,
+} from './board-templates';
 import { templates } from './templates';
 import { TemplateIllustration } from './template-illustration';
 import { WelcomeHero } from './welcome-hero';
 import { shouldShowWelcome, WelcomeState } from './welcome-state';
+
+/** How long the first read of the saved boards may take before it counts as a storage failure. */
+export const BOARDS_TIMEOUT_MS = 2500;
 
 @Component({
   selector: 'app-library',
@@ -40,7 +48,7 @@ export class Library {
   private readonly document = inject(DOCUMENT);
   private readonly repo = inject(BoardRepository);
   private readonly router = inject(Router);
-  private readonly templateService = inject(BoardTemplateService);
+  private readonly injector = inject(Injector);
   private readonly arasaac = inject(ArasaacClient);
   private readonly share = inject(BoardShareService);
   private readonly welcomeState = inject(WelcomeState);
@@ -49,28 +57,25 @@ export class Library {
     template,
     badge: BOARD_TYPE_BADGE[template.type],
     pictures: template.preview.map((word) =>
-      this.arasaac.imageUrl(pinnedId(word)!, { resolution: 300 }),
+      this.arasaac.imageUrl(PREVIEW_PICTOGRAM_IDS[word], { resolution: 300 }),
     ),
   }));
   protected readonly loadFailed = signal(false);
   protected readonly welcomeDismissed = signal(this.welcomeState.isDismissed());
-  protected readonly boards = toSignal<Board[]>(
-    from(this.repo.boards).pipe(
-      catchError(() => {
-        // IndexedDB can be blocked or full (e.g. some private modes).
-        this.loadFailed.set(true);
-        return of([] as Board[]);
-      }),
-    ),
-  );
+  protected readonly boards = toSignal<Board[]>(this.loadBoards());
   protected readonly showWelcome = computed(
     () => !this.loadFailed() && shouldShowWelcome(this.boards(), this.welcomeDismissed()),
   );
+  /** True while the saved boards are still being read and the welcome banner is undecided. */
+  protected readonly pending = computed(
+    () => !this.loadFailed() && !this.welcomeDismissed() && this.boards() === undefined,
+  );
   protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
-    inject(ChildProfileRepository).profiles,
-    {
-      initialValue: [],
-    },
+    from(inject(ChildProfileRepository).profiles).pipe(
+      // A blocked IndexedDB must not leave the profile picker broken: no profiles, no picker.
+      catchError(() => of([] as ChildProfile[])),
+    ),
+    { initialValue: [] },
   );
   protected readonly names = computed(
     () => new Map(this.profiles().map((p) => [p.id, p.displayName])),
@@ -98,6 +103,35 @@ export class Library {
     );
   });
 
+  /**
+   * The saved boards. A Dexie live query stays silent, rather than failing, when IndexedDB is
+   * unavailable or an upgrade is blocked; after BOARDS_TIMEOUT_MS without a first result the
+   * storage error is shown and the page stays usable. Boards that arrive later still render.
+   */
+  private loadBoards() {
+    let received = false;
+    return merge(
+      from(this.repo.boards).pipe(
+        tap(() => {
+          received = true;
+          this.loadFailed.set(false);
+        }),
+        catchError(() => {
+          // IndexedDB can be blocked or full (e.g. some private modes).
+          received = true;
+          this.loadFailed.set(true);
+          return of([] as Board[]);
+        }),
+      ),
+      timer(BOARDS_TIMEOUT_MS).pipe(
+        tap(() => {
+          if (!received) this.loadFailed.set(true);
+        }),
+        ignoreElements(),
+      ),
+    );
+  }
+
   protected hide(event: Event) {
     (event.target as HTMLElement).hidden = true;
   }
@@ -121,9 +155,13 @@ export class Library {
   }
 
   protected async createFromTemplate(template: BoardTemplate) {
-    await this.open(async (childProfileId) =>
-      this.templateService.create(template, childProfileId ? { childProfileId } : {}),
-    );
+    await this.open(async (childProfileId) => {
+      // Resolving the vocabulary is only needed once a template is picked, so it is loaded then.
+      const { BoardTemplateService } = await import('./board-template.service');
+      return this.injector
+        .get(BoardTemplateService)
+        .create(template, childProfileId ? { childProfileId } : {});
+    });
   }
 
   protected async create(type: BoardType) {

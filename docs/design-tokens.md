@@ -176,7 +176,7 @@ Board components must **not** duplicate `.is-hc` colour overrides:
 
 ## Typography Tokens (`src/styles/_tokens.scss`)
 
-Fonts are **self-hosted** via `@fontsource/nunito` (weights 400, 600, 700, 800; Cyrillic + Latin subsets) and `@fontsource/andika` (weights 400, 700; Cyrillic + Latin subsets) bundled in `angular.json` — there is no external `fonts.googleapis.com` / `fonts.gstatic.com` network dependency.
+Fonts are **self-hosted** via `@fontsource/nunito` (weights 400, 600, 700, 800; Cyrillic + Latin subsets) and `@fontsource/andika` (weights 400, 700; Cyrillic + Latin subsets), declared with `unicode-range` in `src/styles/_fonts.scss` (the @fontsource subset stylesheets omit it, which made browsers fetch every subset) — there is no external `fonts.googleapis.com` / `fonts.gstatic.com` network dependency.
 
 Sized for classroom tablets and interactive whiteboards: base UI copy is **18px** (`1.125rem`) and board labels scale larger for reading from across a room.
 

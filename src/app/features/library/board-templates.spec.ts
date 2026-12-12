@@ -1,5 +1,11 @@
 import { VOCABULARY_UK } from '../../data/vocabulary-uk';
-import { BOARD_TEMPLATES, BOARD_TYPE_BADGE, pinnedId, templateWords } from './board-templates';
+import { pinnedId } from './board-template.service';
+import {
+  BOARD_TEMPLATES,
+  BOARD_TYPE_BADGE,
+  PREVIEW_PICTOGRAM_IDS,
+  templateWords,
+} from './board-templates';
 
 describe('BOARD_TEMPLATES', () => {
   it('has the six ready templates with unique ids and titles', () => {
@@ -23,6 +29,14 @@ describe('BOARD_TEMPLATES', () => {
           'number',
         );
         expect(pinnedId(word)).toBe(known.get(word)!.arasaacId);
+      }
+    }
+  });
+
+  it('keeps the library preview ids in step with the vocabulary', () => {
+    for (const template of BOARD_TEMPLATES) {
+      for (const word of template.preview) {
+        expect(PREVIEW_PICTOGRAM_IDS[word], `«${word}» has no preview id`).toBe(pinnedId(word));
       }
     }
   });

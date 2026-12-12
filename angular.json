@@ -33,18 +33,6 @@
               }
             ],
             "styles": [
-              "@fontsource/nunito/cyrillic-400.css",
-              "@fontsource/nunito/cyrillic-600.css",
-              "@fontsource/nunito/cyrillic-700.css",
-              "@fontsource/nunito/cyrillic-800.css",
-              "@fontsource/nunito/latin-400.css",
-              "@fontsource/nunito/latin-600.css",
-              "@fontsource/nunito/latin-700.css",
-              "@fontsource/nunito/latin-800.css",
-              "@fontsource/andika/cyrillic-400.css",
-              "@fontsource/andika/cyrillic-700.css",
-              "@fontsource/andika/latin-400.css",
-              "@fontsource/andika/latin-700.css",
               "src/styles.scss"
             ]
           },

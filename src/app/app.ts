@@ -9,7 +9,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
+  NavigationCancel,
   NavigationEnd,
+  NavigationError,
   NavigationStart,
   Router,
   RouterLink,
@@ -87,6 +89,11 @@ export class App {
   private readonly themePopover = viewChild<ElementRef<HTMLDivElement>>('themePopover');
 
   private readonly currentUrl = signal(this.router.url);
+  /**
+   * False until the first navigation settles. The footer stays invisible until then: before the
+   * page's chunk has loaded the footer sits high on the screen and would jump when the page fills in.
+   */
+  protected readonly routed = signal(this.router.navigated);
 
   protected readonly moreMenuOpen = signal(false);
   protected readonly morePopoverTop = signal<number | null>(null);
@@ -120,6 +127,13 @@ export class App {
         if (this.themeMenuOpen()) this.closeThemeMenu(false);
       } else if (event instanceof NavigationEnd) {
         this.currentUrl.set(event.urlAfterRedirects);
+      }
+      if (
+        event instanceof NavigationEnd ||
+        event instanceof NavigationCancel ||
+        event instanceof NavigationError
+      ) {
+        this.routed.set(true);
       }
     });
   }

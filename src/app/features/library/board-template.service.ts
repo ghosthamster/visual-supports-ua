@@ -11,7 +11,12 @@ import { BoardRepository } from '../../core/services/board-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { pictogramId, SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
-import { pinnedId, type BoardTemplate, type TemplateStep } from './board-templates';
+import type { BoardTemplate, TemplateStep } from './board-templates';
+
+/** Pinned ARASAAC id of a vocabulary word, or undefined when the word or its pin is missing. */
+export function pinnedId(word: string): number | undefined {
+  return resolveVocabularyEntry(word)?.arasaacId;
+}
 
 @Injectable({ providedIn: 'root' })
 export class BoardTemplateService {

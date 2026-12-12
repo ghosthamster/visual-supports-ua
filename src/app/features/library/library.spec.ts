@@ -1,6 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, type Observable, of, Subject, throwError } from 'rxjs';
 import type { Board, SymbolRecord } from '../../core/models';
 import { BoardRepository } from '../../core/services/board-repository';
 import { BoardShareService } from '../../core/services/board-share.service';
@@ -9,7 +9,7 @@ import { ChildProfileRepository } from '../../core/services/child-profile-reposi
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { BoardTemplateService } from './board-template.service';
 import { BOARD_TEMPLATES } from './board-templates';
-import { Library } from './library';
+import { BOARDS_TIMEOUT_MS, Library } from './library';
 import { button, enter, setupDialogs } from './test-controls';
 
 describe('Library', () => {
@@ -102,12 +102,12 @@ describe('Library', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const tiles = root.querySelectorAll<HTMLButtonElement>('.template-tile');
     tiles[3].click();
-    await fixture.whenStable();
+    // The template service is imported on demand, which whenStable() does not wait for.
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/board', 'one', 'edit']));
     expect(templateService.create).toHaveBeenCalledWith(BOARD_TEMPLATES[3], {});
-    expect(navigate).toHaveBeenCalledWith(['/board', 'one', 'edit']);
     enter(root, 'select', 'p');
     tiles[0].click();
-    await fixture.whenStable();
+    await vi.waitFor(() => expect(templateService.create).toHaveBeenCalledTimes(2));
     expect(templateService.create).toHaveBeenLastCalledWith(BOARD_TEMPLATES[0], {
       childProfileId: 'p',
     });
@@ -118,6 +118,7 @@ describe('Library', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     templateService.create.mockRejectedValue(new Error('full'));
     root.querySelector<HTMLButtonElement>('.template-tile')!.click();
+    await vi.waitFor(() => expect(templateService.create).toHaveBeenCalled());
     await fixture.whenStable();
     expect(root.querySelector('[role=alert]')!.textContent).toContain('Не вдалося створити');
     expect(navigate).not.toHaveBeenCalled();
@@ -288,12 +289,40 @@ describe('Library', () => {
       expect(hero?.textContent).toContain('Створити дошку');
       expect(hero?.textContent).toContain('Взяти готовий шаблон');
       expect(hero?.querySelector('a[href="/sets"]')?.textContent).toContain('Надрукувати картки');
-      expect(hero?.textContent).toContain('Усе зберігається лише у вашому браузері — без реєстрації');
+      expect(hero?.textContent).toContain(
+        'Усе зберігається лише у вашому браузері — без реєстрації',
+      );
       expect(hero?.querySelector('a[href="/settings#backup"]')).not.toBeNull();
 
       boards.next([board]);
       await fixture.whenStable();
       expect(root.querySelector('app-welcome-hero')).toBeNull();
+    });
+
+    it('holds the page back until the boards are read, so the banner cannot push painted tiles down', async () => {
+      const original = repo.boards;
+      const later = new Subject<Board[]>();
+      repo.boards = later as unknown as BehaviorSubject<Board[]>;
+      const slow = TestBed.createComponent(Library);
+      const el = slow.nativeElement as HTMLElement;
+      await slow.whenStable();
+      expect(el.querySelector('.pending')).not.toBeNull();
+      expect(el.querySelector('section')).toBeNull();
+
+      later.next([]);
+      await slow.whenStable();
+      expect(el.querySelector('.pending')).toBeNull();
+      expect(el.querySelector('app-welcome-hero')).not.toBeNull();
+      expect(el.querySelectorAll('section').length).toBeGreaterThan(1);
+
+      // Once the welcome has been dismissed nothing can appear above the tiles: no waiting.
+      localStorage.setItem('vs-ua-welcome-dismissed', '1');
+      repo.boards = new Subject() as unknown as BehaviorSubject<Board[]>;
+      const dismissed = TestBed.createComponent(Library);
+      await dismissed.whenStable();
+      expect((dismissed.nativeElement as HTMLElement).querySelector('.pending')).toBeNull();
+      expect((dismissed.nativeElement as HTMLElement).querySelector('section')).not.toBeNull();
+      repo.boards = original;
     });
 
     it('hides the welcome on dismiss and persists dismissal across component reloads', async () => {
@@ -337,7 +366,9 @@ describe('Library', () => {
         fixture.destroy();
         const returned = TestBed.createComponent(Library);
         await returned.whenStable();
-        expect((returned.nativeElement as HTMLElement).querySelector('app-welcome-hero')).toBeNull();
+        expect(
+          (returned.nativeElement as HTMLElement).querySelector('app-welcome-hero'),
+        ).toBeNull();
       } finally {
         getSpy.mockRestore();
         setSpy.mockRestore();
@@ -374,6 +405,82 @@ describe('Library', () => {
       );
       expect(el.querySelector('app-welcome-hero')).toBeNull();
       expect(el.textContent).not.toContain('Тут будуть ваші дошки');
+    });
+
+    describe('when storage never answers', () => {
+      const setup = (boardsStream: Observable<Board[]>, profilesStream: Observable<unknown[]>) => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          providers: [
+            provideRouter([]),
+            { provide: BoardRepository, useValue: { ...repo, boards: boardsStream } },
+            { provide: ChildProfileRepository, useValue: { profiles: profilesStream } },
+            { provide: SymbolLibraryService, useValue: symbols },
+            { provide: BoardTemplateService, useValue: templateService },
+          ],
+        });
+        const created = TestBed.createComponent(Library);
+        created.detectChanges();
+        return { created, el: created.nativeElement as HTMLElement };
+      };
+
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      it('shows the storage error and usable controls after the timeout, not the welcome', () => {
+        const { created, el } = setup(new Subject<Board[]>(), new Subject<unknown[]>());
+        // Still waiting: nothing is decided yet.
+        expect(el.querySelector('.pending')).not.toBeNull();
+        expect(el.querySelector('.tile')).toBeNull();
+
+        vi.advanceTimersByTime(BOARDS_TIMEOUT_MS);
+        created.detectChanges();
+
+        expect(el.querySelector('.pending')).toBeNull();
+        expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+          'Не вдалося відкрити збережені дошки',
+        );
+        expect(el.querySelector('app-welcome-hero')).toBeNull();
+        expect(el.textContent).not.toContain('Тут будуть ваші дошки');
+        expect(el.querySelectorAll('.tile')).toHaveLength(4);
+        expect(el.querySelectorAll('.template-tile').length).toBeGreaterThan(0);
+      });
+
+      it('falls back to an empty profile list when the profiles stream errors', () => {
+        const { created, el } = setup(
+          of([board]),
+          throwError(() => new Error('IndexedDB blocked')),
+        );
+        created.detectChanges();
+        expect(el.querySelector('select')).toBeNull();
+        expect(el.querySelector('article')).not.toBeNull();
+        expect(el.querySelectorAll('.tile')).toHaveLength(4);
+      });
+
+      it('renders boards normally when they arrive after the timeout', () => {
+        const late = new Subject<Board[]>();
+        const { created, el } = setup(late, of([]));
+        vi.advanceTimersByTime(BOARDS_TIMEOUT_MS);
+        created.detectChanges();
+        expect(el.querySelector('[role="alert"]')).not.toBeNull();
+
+        late.next([board]);
+        created.detectChanges();
+
+        expect(el.querySelector('[role="alert"]')).toBeNull();
+        expect(el.querySelectorAll('article')).toHaveLength(1);
+        expect(el.querySelector('app-welcome-hero')).toBeNull();
+      });
+
+      it('does not report a failure when boards arrive before the timeout', () => {
+        const early = new Subject<Board[]>();
+        const { created, el } = setup(early, of([]));
+        early.next([board]);
+        vi.advanceTimersByTime(BOARDS_TIMEOUT_MS * 2);
+        created.detectChanges();
+        expect(el.querySelector('[role="alert"]')).toBeNull();
+        expect(el.querySelectorAll('article')).toHaveLength(1);
+      });
     });
   });
 });
