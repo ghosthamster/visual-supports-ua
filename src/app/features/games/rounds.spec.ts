@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { vocabularyPicture } from '../activities/activity-config';
 import { CATEGORIES, DEFAULT_CONFIG, loadGames, poolKeys, SETS, STORAGE_KEY } from './game-config';
 import { GAME_TOPICS } from './game-topics';
-import { dealPairs, oddOneOut, type Pool, receptiveRound, sortRound } from './rounds';
+import { BUILTIN_SEQUENCES } from '../activities/sequences';
+import {
+  dealPairs,
+  oddOneOut,
+  type Pool,
+  receptiveRound,
+  type SequenceSource,
+  sequenceRound,
+  sortRound,
+} from './rounds';
 
 const pools: Pool[] = DEFAULT_CONFIG.groups.map((group) => ({
   name: group.source,
@@ -159,5 +168,73 @@ describe('game sources', () => {
       'topic:fruit',
       'topic:mammals',
     ]);
+  });
+});
+
+describe('sequence round', () => {
+  const source = (id: string, length: number): SequenceSource => ({
+    id,
+    title: 'Послідовність ' + length,
+    steps: Array.from({ length }, (_, i) => ({
+      word: 'крок ' + i,
+      label: 'Крок ' + i,
+      symbol: { ...food.pictures[0], id: 'step-' + i },
+    })),
+  });
+
+  it('never leaves the cards in the correct order, for every size and many seeds', () => {
+    for (let length = 3; length <= 6; length++) {
+      for (let seed = 0; seed < 300; seed++) {
+        const { deck } = sequenceRound(source('s', length), 0, seed);
+        expect([...deck].sort()).toEqual(Array.from({ length }, (_, i) => i));
+        expect(
+          deck.every((step, i) => step === i),
+          `${length} steps, seed ${seed}`,
+        ).toBe(false);
+      }
+    }
+  });
+
+  it('repeats for the same seed and varies between seeds', () => {
+    const sequence = source('s', 6);
+    const deck = sequenceRound(sequence, 0, 5).deck;
+    expect(sequenceRound(sequence, 0, 5).deck).toEqual(deck);
+    const decks = new Set(
+      Array.from({ length: 20 }, (_, seed) => sequenceRound(sequence, 0, seed).deck.join()),
+    );
+    expect(decks.size).toBeGreaterThan(5);
+  });
+
+  it('shows every step, or only the first three for beginners', () => {
+    const sequence = source('s', 5);
+    const all = sequenceRound(sequence, 0, 1);
+    expect(all.steps).toEqual(sequence.steps);
+    expect(all.deck).toHaveLength(5);
+    const beginner = sequenceRound(sequence, 3, 1);
+    expect(beginner.steps).toEqual(sequence.steps.slice(0, 3));
+    expect([...beginner.deck].sort()).toEqual([0, 1, 2]);
+    expect(beginner.deck).not.toEqual([0, 1, 2]);
+    // A short sequence is simply shown whole.
+    expect(sequenceRound(source('s', 3), 3, 1).steps).toHaveLength(3);
+  });
+
+  it('rejects fewer than three steps', () => {
+    expect(() => sequenceRound(source('s', 2), 0, 0)).toThrow(RangeError);
+    expect(() => sequenceRound(source('s', 5), 2, 0)).toThrow(RangeError);
+    expect(() => sequenceRound(source('s', 5), 1.5, 0)).toThrow(RangeError);
+    expect(() => sequenceRound(source('s', 5), -1, 0)).toThrow(RangeError);
+  });
+
+  it('plays the built-in sequences without copying their data', () => {
+    for (const { id, title, steps } of BUILTIN_SEQUENCES) {
+      const cards = steps.map(({ word, label }) => ({
+        word,
+        label,
+        symbol: vocabularyPicture('word:' + word)!,
+      }));
+      const round = sequenceRound({ id, title, steps: cards }, 0, 9);
+      expect(round.steps.map((step) => step.word)).toEqual(steps.map((step) => step.word));
+      expect(round.deck.every((step, i) => step === i)).toBe(false);
+    }
   });
 });

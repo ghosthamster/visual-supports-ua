@@ -42,6 +42,12 @@
             @case ('show') {
               <path d="M5 15h7l10-9v28l-10-9H5zM30 13q7 7 0 14M36 6q14 14 0 28" />
             }
+            @case ('sequence') {
+              <rect x="2" y="12" width="11" height="16" rx="2" />
+              <rect x="18" y="12" width="11" height="16" rx="2" />
+              <rect x="34" y="12" width="11" height="16" rx="2" />
+              <path d="M7.5 6v3M23.5 6v3M39.5 6v3M7.5 34h32M35 31l4 3-4 3" />
+            }
           }
         </svg>
         {{ item.title }}
@@ -49,92 +55,123 @@
     }
   </div>
   <div class="options">
-    <section>
-      <h2>Малюнки</h2>
-      @for (pool of groups(); track $index; let i = $index) {
-        <div class="pool">
-          <label>
-            @switch (game().id) {
-              @case ('odd') {
-                {{ i ? 'Зайвий малюнок' : 'Основна група' }}
-              }
-              @case ('sort') {
-                Група {{ i + 1 }}
-              }
-              @default {
-                Джерело малюнків
-              }
+    @if (game().id === 'sequence') {
+      <section>
+        <h2>Послідовності</h2>
+        <label class="check">
+          <input
+            type="checkbox"
+            [ngModel]="config().sequence.all"
+            (ngModelChange)="allSequences($event)"
+          />
+          Усі по черзі
+        </label>
+        @if (!config().sequence.all) {
+          <div class="list" role="group" aria-label="Вибір послідовностей">
+            @for (item of sequences; track item.id) {
+              <label class="check">
+                <input
+                  type="checkbox"
+                  [ngModel]="config().sequence.ids.includes(item.id)"
+                  (ngModelChange)="toggleSequence(item.id, $event)"
+                />
+                {{ item.title }}
+              </label>
             }
-            <select
-              class="vs-control"
-              [ngModel]="pool.source"
-              (ngModelChange)="group(i, { source: $event })"
-            >
-              <option value="custom">Власний вибір</option>
-              <optgroup label="Теми">
-                @for (topic of topics; track topic.id) {
-                  <option [value]="topic.id">{{ topic.name }}</option>
+          </div>
+        }
+        @if (loading()) {
+          <p>Для гри без інтернету дочекайтеся завантаження всіх малюнків.</p>
+        }
+      </section>
+    } @else {
+      <section>
+        <h2>Малюнки</h2>
+        @for (pool of groups(); track $index; let i = $index) {
+          <div class="pool">
+            <label>
+              @switch (game().id) {
+                @case ('odd') {
+                  {{ i ? 'Зайвий малюнок' : 'Основна група' }}
                 }
-              </optgroup>
-              @if (groups().length === 1) {
-                <optgroup label="Набори карток">
-                  @for (set of sets; track set.id) {
-                    <option [value]="set.id">{{ set.name }}</option>
-                  }
-                </optgroup>
-                <optgroup label="Категорії словника">
-                  @for (category of categories; track category.id) {
-                    <option [value]="category.id">{{ category.name }}</option>
-                  }
-                </optgroup>
+                @case ('sort') {
+                  Група {{ i + 1 }}
+                }
+                @default {
+                  Джерело малюнків
+                }
               }
-            </select>
-          </label>
-          @if (pool.source === 'custom') {
-            @if (game().id === 'sort') {
-              <label
-                >Назва групи {{ i + 1
-                }}<input
-                  class="vs-control"
-                  maxlength="40"
-                  [ngModel]="pool.name"
-                  (ngModelChange)="group(i, { name: $event })"
-              /></label>
-            }
-            <div class="strip">
-              @for (key of pool.picks; track key) {
-                @let picture = images.records().get(key);
-                <button
-                  type="button"
-                  class="vs-btn vs-btn--secondary remove"
-                  (click)="remove(i, key)"
-                  [attr.aria-label]="
-                    'Прибрати «' + (picture?.labelUk || 'малюнок ' + ($index + 1)) + '»'
-                  "
-                >
-                  @if (picture) {
-                    <app-symbol-image [symbol]="picture" />
+              <select
+                class="vs-control"
+                [ngModel]="pool.source"
+                (ngModelChange)="group(i, { source: $event })"
+              >
+                <option value="custom">Власний вибір</option>
+                <optgroup label="Теми">
+                  @for (topic of topics; track topic.id) {
+                    <option [value]="topic.id">{{ topic.name }}</option>
                   }
-                  <span aria-hidden="true">×</span>
+                </optgroup>
+                @if (groups().length === 1) {
+                  <optgroup label="Набори карток">
+                    @for (set of sets; track set.id) {
+                      <option [value]="set.id">{{ set.name }}</option>
+                    }
+                  </optgroup>
+                  <optgroup label="Категорії словника">
+                    @for (category of categories; track category.id) {
+                      <option [value]="category.id">{{ category.name }}</option>
+                    }
+                  </optgroup>
+                }
+              </select>
+            </label>
+            @if (pool.source === 'custom') {
+              @if (game().id === 'sort') {
+                <label
+                  >Назва групи {{ i + 1
+                  }}<input
+                    class="vs-control"
+                    maxlength="40"
+                    [ngModel]="pool.name"
+                    (ngModelChange)="group(i, { name: $event })"
+                /></label>
+              }
+              <div class="strip">
+                @for (key of pool.picks; track key) {
+                  @let picture = images.records().get(key);
+                  <button
+                    type="button"
+                    class="vs-btn vs-btn--secondary remove"
+                    (click)="remove(i, key)"
+                    [attr.aria-label]="
+                      'Прибрати «' + (picture?.labelUk || 'малюнок ' + ($index + 1)) + '»'
+                    "
+                  >
+                    @if (picture) {
+                      <app-symbol-image [symbol]="picture" />
+                    }
+                    <span aria-hidden="true">×</span>
+                  </button>
+                }
+                <button type="button" class="vs-btn vs-btn--secondary" (click)="pick(i)">
+                  Додати малюнок
                 </button>
-              }
-              <button type="button" class="vs-btn vs-btn--secondary" (click)="pick(i)">
-                Додати малюнок
-              </button>
-            </div>
-          } @else {
-            <div class="strip" aria-hidden="true">
-              @for (picture of pools()[i].pictures.slice(0, 5); track picture.id) {
-                <app-symbol-image [symbol]="picture" />
-              }
-            </div>
-          }
-        </div>
-      }
-      @if (loading()) {
-        <p>Для гри без інтернету дочекайтеся завантаження всіх малюнків.</p>
-      }
-    </section>
+              </div>
+            } @else {
+              <div class="strip" aria-hidden="true">
+                @for (picture of pools()[i].pictures.slice(0, 5); track picture.id) {
+                  <app-symbol-image [symbol]="picture" />
+                }
+              </div>
+            }
+          </div>
+        }
+        @if (loading()) {
+          <p>Для гри без інтернету дочекайтеся завантаження всіх малюнків.</p>
+        }
+      </section>
+    }
     <section>
       <h2>Налаштування</h2>
       <label
@@ -145,7 +182,7 @@
           (ngModelChange)="count($event)"
         >
           @for (number of game().counts; track number) {
-            <option [ngValue]="number">{{ number }}</option>
+            <option [ngValue]="number">{{ countLabel(number) }}</option>
           }
         </select>
       </label>
@@ -165,6 +202,19 @@
         />
         Озвучувати після натискання
       </label>
+      @if (game().id === 'sequence') {
+        <label class="check">
+          <input
+            type="checkbox"
+            [ngModel]="config().sequence.errorless"
+            (ngModelChange)="sequenceSettings({ errorless: $event })"
+          />
+          Без помилок: картка сама повертається, якщо місце неправильне
+        </label>
+        @if (!config().sequence.errorless) {
+          <p>Дитина розкладає картки як хоче і натискає «Перевірити».</p>
+        }
+      }
       @if (game().id === 'show') {
         <p>Завдання «Покажи…» звучить на початку кожного раунду.</p>
       }
@@ -203,7 +253,11 @@
     </div>
   }
   @if ((playing() || kid()) && !problem()) {
-    <app-game-play [config]="config()" [pools]="pools()" (exit)="exit()" />
+    @if (game().id === 'sequence') {
+      <app-sequence-play [config]="config()" [sequences]="playable()" (exit)="exit()" />
+    } @else {
+      <app-game-play [config]="config()" [pools]="pools()" (exit)="exit()" />
+    }
   }
 }
 @if (kid() && (waiting() || problem())) {

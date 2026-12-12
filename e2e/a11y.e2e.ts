@@ -70,7 +70,13 @@ for (const theme of THEMES) {
       });
     }
 
-    for (const title of ['Знайди пару', 'Що зайве?', 'Розклади по групах', 'Покажи…']) {
+    for (const title of [
+      'Знайди пару',
+      'Що зайве?',
+      'Розклади по групах',
+      'Покажи…',
+      'Що спочатку?',
+    ]) {
       test(`games: ${title}`, async ({ page }) => {
         await page.goto('/games');
         await page.getByRole('button', { name: title, exact: true }).click();
@@ -79,6 +85,31 @@ for (const theme of THEMES) {
         await expectNoSeriousViolations(page);
       });
     }
+
+    test('games: Що спочатку? setup, a chosen card, a wrong place and the check', async ({
+      page,
+    }) => {
+      await page.goto('/games');
+      await page.getByRole('button', { name: 'Що спочатку?', exact: true }).click();
+      await page.getByLabel('Усі по черзі').uncheck();
+      await expectNoSeriousViolations(page);
+      await page.getByLabel('Без помилок', { exact: false }).uncheck();
+      await expectNoSeriousViolations(page);
+      await page.getByRole('button', { name: 'Почати гру' }).click();
+      const board = page.getByRole('dialog');
+      await expect(board.locator('.slot').first()).toBeVisible();
+      await board.locator('.movable').first().click();
+      await expectNoSeriousViolations(page);
+      const count = await board.locator('.slot').count();
+      for (let i = 0; i < count; i++) {
+        if (i) await board.locator('.movable:not(.gone)').first().click();
+        await board.locator('.slot').nth(i).click();
+        await expect(board.locator('.slot.filled')).toHaveCount(i + 1);
+      }
+      await board.getByRole('button', { name: 'Перевірити' }).click();
+      await expect(board.locator('.slot.look').first()).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
 
     test('talk editor, cell dialog, child view and print preview', async ({ page }) => {
       await page.goto('/talk');

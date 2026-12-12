@@ -1,0 +1,113 @@
+<app-show-board
+  [title]="title"
+  [soundToggle]="false"
+  [showReset]="true"
+  (resetBoard)="restart()"
+  (exit)="exit.emit()"
+>
+  <div class="stage">
+    <header>
+      <h1>{{ round().title }}</h1>
+      @if (config().speech && unavailable()) {
+        <small role="status">без звуку</small>
+      }
+    </header>
+    <div
+      class="play"
+      [class.finished]="finished()"
+      [style.--columns]="columns()"
+      [style.--phone-columns]="phoneColumns()"
+    >
+      <div class="slots" role="group" aria-label="Місця по порядку">
+        @for (slot of round().steps; track $index; let i = $index) {
+          @let step = stepAt(i);
+          @let flagged = marked().includes(i);
+          <button
+            #slotButton
+            type="button"
+            class="card slot"
+            [attr.data-slot]="i"
+            [class.filled]="step"
+            [class.look]="flagged"
+            [class.celebrate]="finished()"
+            [class.retry]="retry()?.slot === i"
+            [style.--i]="i"
+            [attr.aria-disabled]="isLocked(i)"
+            [attr.aria-label]="slotLabel(i)"
+            (animationend)="clearRetry()"
+            (click)="tapSlot(i)"
+          >
+            <span class="number" aria-hidden="true">{{ i + 1 }}</span>&ngsp;
+            @if (step) {
+              <app-symbol-image [symbol]="step.symbol" />
+              @if (config().labels) {
+                <span class="caption">{{ step.label }}</span>
+              }
+            }
+          </button>
+        }
+      </div>
+      <div class="tray" role="group" aria-label="Картки">
+        @for (index of round().deck; track index) {
+          @let step = round().steps[index];
+          <button
+            #trayButton
+            type="button"
+            class="card movable"
+            [class.gone]="placed().includes(index)"
+            [class.dragging]="dragging() === index"
+            [class.retry]="retry()?.card === index"
+            [attr.aria-pressed]="selected() === index"
+            [attr.aria-label]="step.label"
+            [style.transform]="dragging() === index ? offset() : ''"
+            (animationend)="clearRetry()"
+            (click)="pick(index, $event)"
+            (pointerdown)="startDrag($event, index)"
+            (pointermove)="moveDrag($event)"
+            (pointerup)="endDrag($event)"
+            (pointercancel)="cancelDrag()"
+            (lostpointercapture)="cancelDrag()"
+          >
+            <app-symbol-image [symbol]="step.symbol" />
+            @if (config().labels) {
+              <span class="caption">{{ step.label }}</span>
+            }
+          </button>
+        }
+      </div>
+    </div>
+    <div class="feedback">
+      <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{
+        announcement()
+      }}</span>
+      <span aria-hidden="true">
+        @switch (feedback()) {
+          @case ('success') {
+            <span class="star">★</span>
+            {{ finished() ? 'Готово!' : 'Чудово!' }}
+          }
+          @case ('retry') {
+            Спробуй ще раз
+          }
+          @case ('look') {
+            Подивись ще раз
+          }
+          @default {
+            {{ hint() }}
+          }
+        }
+      </span>
+      @if (!errorless() && full() && !finished()) {
+        <button #checkButton class="vs-btn" type="button" (click)="check()">Перевірити</button>
+      }
+      @if (finished()) {
+        @if (several()) {
+          <button #advanceButton class="vs-btn" type="button" (click)="next()">Наступна</button>
+          <button class="vs-btn vs-btn--secondary" type="button" (click)="restart()">Ще раз</button>
+        } @else {
+          <button #advanceButton class="vs-btn" type="button" (click)="restart()">Ще раз</button>
+        }
+      }
+    </div>
+  </div>
+</app-show-board>
