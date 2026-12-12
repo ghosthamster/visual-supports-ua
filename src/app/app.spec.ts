@@ -1,17 +1,26 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { SwUpdate, type UnrecoverableStateEvent, type VersionEvent } from '@angular/service-worker';
+import { Subject } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from './app';
 import { routes } from './app.routes';
 import { ThemeService } from './core/theme.service';
+import { KidSession } from './features/kid-home/kid-session';
 
 describe('App', () => {
   beforeEach(async () => {
     localStorage.clear();
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [provideRouter(routes)],
     }).compileComponents();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('renders brand, primary nav links, «Більше» menu, and a single theme menu button', async () => {
@@ -41,6 +50,7 @@ describe('App', () => {
       'Набори',
       'Символи',
       'Таймер',
+      'Дитячий екран',
       'Теми',
       'Налаштування',
       'Про проєкт',
@@ -79,10 +89,10 @@ describe('App', () => {
     expect(document.activeElement).toBe(links[1]);
 
     popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    expect(document.activeElement).toBe(links[5]);
+    expect(document.activeElement).toBe(links[links.length - 1]);
 
     popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    expect(document.activeElement).toBe(links[4]);
+    expect(document.activeElement).toBe(links[links.length - 2]);
 
     popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     expect(document.activeElement).toBe(links[0]);
@@ -237,12 +247,125 @@ describe('App', () => {
 
   it('keeps the footer invisible until the first navigation has finished', async () => {
     const fixture = TestBed.createComponent(App);
-    const footer = (fixture.nativeElement as HTMLElement).querySelector('footer.app-footer');
     await fixture.whenStable();
+    const footer = (fixture.nativeElement as HTMLElement).querySelector('footer.app-footer');
     expect(footer?.classList.contains('unrouted')).toBe(true);
 
     await TestBed.inject(Router).navigateByUrl('/');
     await fixture.whenStable();
     expect(footer?.classList.contains('unrouted')).toBe(false);
+  });
+
+  it('hides shell only during an active kid session on allowed routes, not on raw ?from=kid without a session', async () => {
+    const router = TestBed.inject(Router);
+    const kidSession = TestBed.inject(KidSession);
+
+    // Without an active session, ?from=kid on adult or standalone routes must NOT hide the shell.
+    await router.navigateByUrl('/settings?from=kid');
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('header.app-header')).not.toBeNull();
+    expect(el.querySelector('footer.app-footer')).not.toBeNull();
+
+    await router.navigateByUrl('/timer?from=kid&duration=300');
+    await fixture.whenStable();
+    expect(el.querySelector('header.app-header')).not.toBeNull();
+    expect(el.querySelector('footer.app-footer')).not.toBeNull();
+
+    await router.navigateByUrl('/kid/setup');
+    await fixture.whenStable();
+    expect(el.querySelector('header.app-header')).not.toBeNull();
+    expect(el.querySelector('footer.app-footer')).not.toBeNull();
+
+    // Entering /kid activates the session and hides the shell.
+    await router.navigateByUrl('/kid');
+    await fixture.whenStable();
+    expect(kidSession.active()).toBe(true);
+    expect(el.querySelector('header.app-header')).toBeNull();
+    expect(el.querySelector('footer.app-footer')).toBeNull();
+    expect(el.querySelector('nav')).toBeNull();
+
+    await router.navigateByUrl('/timer?from=kid&duration=300');
+    await fixture.whenStable();
+    expect(el.querySelector('header.app-header')).toBeNull();
+    expect(el.querySelector('footer.app-footer')).toBeNull();
+
+    // Dropping ?from=kid during an active session redirects back to /kid and keeps the shell hidden.
+    await router.navigateByUrl('/timer');
+    await fixture.whenStable();
+    expect(router.url).toBe('/kid');
+    expect(el.querySelector('header.app-header')).toBeNull();
+
+    // Ending the session restores the normal shell on adult routes.
+    kidSession.end();
+    await router.navigateByUrl('/timer');
+    await fixture.whenStable();
+    expect(router.url).toBe('/timer');
+    expect(el.querySelector('header.app-header')).not.toBeNull();
+    expect(el.querySelector('footer.app-footer')).not.toBeNull();
+  });
+
+  it('renders no shell and inerts the page when a session is active on a stale adult route', async () => {
+    const router = TestBed.inject(Router);
+    const kidSession = TestBed.inject(KidSession);
+
+    await router.navigateByUrl('/settings');
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('header.app-header')).not.toBeNull();
+    expect(el.querySelector('main.app-main')?.hasAttribute('inert')).toBe(false);
+
+    // A cached adult page is shown while the tab's session is active: nothing adult may be usable.
+    kidSession.start();
+    await fixture.whenStable();
+    expect(router.url).toBe('/settings');
+    for (const selector of ['header.app-header', 'footer.app-footer', 'nav', '.update-banner']) {
+      expect(el.querySelector(selector), selector).toBeNull();
+    }
+    expect(el.querySelector('a[href="/about"]')).toBeNull();
+    const main = el.querySelector('main.app-main')!;
+    expect(main.hasAttribute('inert')).toBe(true);
+    expect((main as HTMLElement).hidden).toBe(true);
+
+    kidSession.end();
+  });
+
+  it('keeps an update ready banner visible after exiting a kid session', async () => {
+    const versionUpdates = new Subject<VersionEvent>();
+    const unrecoverable = new Subject<UnrecoverableStateEvent>();
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter(routes),
+        { provide: SwUpdate, useValue: { versionUpdates, unrecoverable, activateUpdate: async () => true } },
+      ],
+    }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    const kidSession = TestBed.inject(KidSession);
+    kidSession.start();
+    await router.navigateByUrl('/kid');
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Banner is hidden during kid session even when a new version becomes ready.
+    versionUpdates.next({
+      type: 'VERSION_READY',
+      currentVersion: { hash: 'a' },
+      latestVersion: { hash: 'b' },
+    });
+    await fixture.whenStable();
+    expect(el.querySelector('.update-banner')).toBeNull();
+
+    // After adult exits kid mode, the ready update banner is displayed.
+    kidSession.end();
+    await router.navigateByUrl('/kid/setup');
+    await fixture.whenStable();
+    expect(el.querySelector('.update-banner')?.textContent).toContain('Доступна нова версія');
   });
 });

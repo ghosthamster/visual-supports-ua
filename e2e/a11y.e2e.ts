@@ -53,6 +53,7 @@ for (const theme of THEMES) {
       ['social stories', '/stories', 'Соціальні історії'],
       ['themes', '/themes', 'Порівняння тем оформлення'],
       ['timer', '/timer', 'Таймер'],
+      ['kid home setup', '/kid/setup', 'Дитячий екран'],
       ['settings', '/settings', 'Налаштування'],
       ['about', '/about', 'Про проєкт'],
       ['import: pick a file', '/import', 'Отримана дошка'],

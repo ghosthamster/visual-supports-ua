@@ -22,9 +22,15 @@
             Додайте хоча б одну сторінку в редакторі, щоб прочитати соціальну історію.
           </p>
           <div class="end-actions">
-            <a class="nav-btn nav-btn--next" [routerLink]="['/stories', story.id, 'edit']">
-              Відкрити в редакторі
-            </a>
+            @if (session.fromKid()) {
+              <button type="button" class="nav-btn nav-btn--next" (click)="session.goBack()">
+                Повернутися
+              </button>
+            } @else {
+              <a class="nav-btn nav-btn--next" [routerLink]="['/stories', story.id, 'edit']">
+                Відкрити в редакторі
+              </a>
+            }
           </div>
         </section>
       } @else if (!finished() && activePage(); as page) {

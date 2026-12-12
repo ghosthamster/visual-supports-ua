@@ -1,0 +1,298 @@
+<header class="page-head">
+  <div class="head-copy">
+    <h1>Дитячий екран</h1>
+    <p>
+      Оберіть до {{ maxTiles }} плиток для планшета або інтерактивної дошки. На дитячому екрані
+      немає меню й редакторів — дитина зможе відкривати лише підготовлені підтримки.
+    </p>
+  </div>
+  <div class="head-actions">
+    <button
+      type="button"
+      class="primary launch-btn"
+      [disabled]="selectedTiles().length === 0"
+      (click)="openKidScreen()"
+    >
+      Відкрити дитячий екран
+    </button>
+  </div>
+</header>
+
+<p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+
+@if (loadFailed()) {
+  <p class="load-error" role="alert">
+    Не вдалося завантажити частину збережених матеріалів. Раніше обрані плитки з них збережено —
+    спробуйте оновити сторінку.
+  </p>
+}
+
+@if (saveFailed()) {
+  <p class="save-warning" role="alert">
+    Не вдалося зберегти налаштування в пам’яті браузера. Обрані плитки працюватимуть у цій вкладці,
+    доки вона відкрита.
+  </p>
+}
+
+<section class="panel" aria-labelledby="selected-heading">
+  <div class="section-head">
+    <h2 id="selected-heading">Обрані плитки ({{ activeConfigs().length }} з {{ maxTiles }})</h2>
+    @if (isFull()) {
+      <p class="limit-note" role="status">Досягнуто максимуму — 6 плиток.</p>
+    }
+  </div>
+
+  @if (unresolvedCount() > 0) {
+    <p class="empty-note">
+      Ще {{ unresolvedCount() }} збережених плиток тимчасово недоступні, доки не завантажаться всі
+      матеріали.
+    </p>
+  }
+
+  @if (selectedTiles().length) {
+    <ol class="selected-list">
+      @for (tile of selectedTiles(); track tile.id; let i = $index) {
+        <li class="selected-item">
+          <span class="order-badge" aria-hidden="true">{{ i + 1 }}</span>
+          <span class="item-thumb" aria-hidden="true">
+            <app-kid-tile-visual [kind]="tile.kind" [symbolId]="tile.symbolId" />
+          </span>
+          <div class="item-info">
+            <strong class="item-title">{{ tile.label }}</strong>
+            <span class="item-meta">{{ tile.subtitle }}</span>
+          </div>
+          <div class="item-actions">
+            <button
+              type="button"
+              class="icon-btn"
+              [attr.data-move]="'up-' + tile.id"
+              [disabled]="$first"
+              [attr.aria-label]="'Перемістити «' + tile.label + '» вище'"
+              (click)="move(i, i - 1)"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              class="icon-btn"
+              [attr.data-move]="'down-' + tile.id"
+              [disabled]="$last"
+              [attr.aria-label]="'Перемістити «' + tile.label + '» нижче'"
+              (click)="move(i, i + 1)"
+            >
+              ↓
+            </button>
+            <button
+              type="button"
+              class="remove"
+              [attr.aria-label]="'Прибрати «' + tile.label + '»'"
+              (click)="remove(tile.id, tile.label)"
+            >
+              Прибрати
+            </button>
+          </div>
+        </li>
+      }
+    </ol>
+  } @else {
+    <p class="empty-note">
+      Поки нічого не обрано. Додайте нижче дошки, соціальні історії, дошки спілкування або таймер.
+    </p>
+  }
+</section>
+
+<section class="panel" aria-labelledby="picker-heading">
+  <div class="picker-head">
+    <h2 id="picker-heading">Що додати на екран</h2>
+    @if (profiles().length) {
+      <label class="profile-filter">
+        <span>Профіль дитини</span>
+        <select
+          [value]="selectedProfileId()"
+          (change)="profileId.set($any($event.target).value)"
+        >
+          <option value="">Усі профілі</option>
+          @for (profile of profiles(); track profile.id) {
+            <option [value]="profile.id">{{ profile.displayName }}</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+
+  <div class="picker-groups">
+    <div class="picker-group">
+      <h3>Дошки</h3>
+      @if (filteredBoards().length) {
+        <ul class="option-grid">
+          @for (entry of filteredBoards(); track entry.board.id) {
+            @let added = selectedIds().has(entry.tileId);
+            <li class="option-card" [class.is-added]="added">
+              <span class="option-thumb" aria-hidden="true">
+                <app-kid-tile-visual kind="board" [symbolId]="entry.symbolId" />
+              </span>
+              <div class="option-info">
+                <strong class="option-title">{{ entry.board.title }}</strong>
+                <span class="option-meta">
+                  {{ entry.typeLabel }}
+                  @if (entry.profileName) {
+                    · {{ entry.profileName }}
+                  }
+                </span>
+              </div>
+              <button
+                type="button"
+                class="pick-btn"
+                [class.primary]="added"
+                [attr.aria-pressed]="added"
+                [disabled]="!added && isFull()"
+                [attr.aria-label]="
+                  added
+                    ? 'Додано: дошка «' + entry.board.title + '»'
+                    : 'Додати дошку «' + entry.board.title + '»'
+                "
+                (click)="toggleBoard(entry.board)"
+              >
+                {{ added ? 'Додано' : 'Додати' }}
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty-note">
+          @if (selectedProfileId()) {
+            Для обраного профілю ще немає дошок.
+          } @else {
+            Збережених дошок ще немає.
+            <a routerLink="/" class="inline-link">Перейти до дошок</a>
+          }
+        </p>
+      }
+    </div>
+
+    <div class="picker-group">
+      <h3>Соціальні історії</h3>
+      @if (filteredStories().length) {
+        <ul class="option-grid">
+          @for (entry of filteredStories(); track entry.story.id) {
+            @let added = selectedIds().has(entry.tileId);
+            <li class="option-card" [class.is-added]="added">
+              <span class="option-thumb" aria-hidden="true">
+                <app-kid-tile-visual kind="story" [symbolId]="entry.symbolId" />
+              </span>
+              <div class="option-info">
+                <strong class="option-title">{{ entry.story.title }}</strong>
+                <span class="option-meta">
+                  {{ entry.pagesLabel }}
+                  @if (entry.profileName) {
+                    · {{ entry.profileName }}
+                  }
+                </span>
+              </div>
+              <button
+                type="button"
+                class="pick-btn"
+                [class.primary]="added"
+                [attr.aria-pressed]="added"
+                [disabled]="!added && isFull()"
+                [attr.aria-label]="
+                  added
+                    ? 'Додано: історія «' + entry.story.title + '»'
+                    : 'Додати історію «' + entry.story.title + '»'
+                "
+                (click)="toggleStory(entry.story)"
+              >
+                {{ added ? 'Додано' : 'Додати' }}
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty-note">
+          @if (selectedProfileId()) {
+            Для обраного профілю ще немає соціальних історій.
+          } @else {
+            Збережених історій ще немає.
+            <a routerLink="/stories" class="inline-link">Перейти до історій</a>
+          }
+        </p>
+      }
+    </div>
+
+    <div class="picker-group">
+      <h3>Дошки спілкування</h3>
+      @if (talkItems().length) {
+        <ul class="option-grid">
+          @for (entry of talkItems(); track entry.board.id) {
+            @let added = selectedIds().has(entry.tileId);
+            <li class="option-card" [class.is-added]="added">
+              <span class="option-thumb" aria-hidden="true">
+                <app-kid-tile-visual kind="talk" [symbolId]="entry.symbolId" />
+              </span>
+              <div class="option-info">
+                <strong class="option-title">{{ entry.board.title }}</strong>
+                <span class="option-meta">Сітка {{ entry.board.size }}</span>
+              </div>
+              <button
+                type="button"
+                class="pick-btn"
+                [class.primary]="added"
+                [attr.aria-pressed]="added"
+                [disabled]="!added && isFull()"
+                [attr.aria-label]="
+                  added
+                    ? 'Додано: дошка спілкування «' + entry.board.title + '»'
+                    : 'Додати дошку спілкування «' + entry.board.title + '»'
+                "
+                (click)="toggleTalk(entry.board)"
+              >
+                {{ added ? 'Додано' : 'Додати' }}
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty-note">
+          Збережених дошок спілкування ще немає.
+          <a routerLink="/talk" class="inline-link">Перейти до спілкування</a>
+        </p>
+      }
+    </div>
+
+    <div class="picker-group">
+      <h3>Візуальний таймер</h3>
+      <div class="timer-picker">
+        <span class="option-thumb" aria-hidden="true">
+          <app-kid-tile-visual kind="timer" />
+        </span>
+        <div class="timer-controls">
+          <div class="preset-row" role="group" aria-label="Тривалість таймера">
+            @for (minutes of timerPresets; track minutes) {
+              <button
+                type="button"
+                class="preset-btn"
+                [class.primary]="timerMinutes() === minutes"
+                [attr.aria-pressed]="timerMinutes() === minutes"
+                (click)="timerMinutes.set(minutes)"
+              >
+                {{ minutes }} хв
+              </button>
+            }
+          </div>
+          <button
+            type="button"
+            class="pick-btn"
+            [disabled]="pendingTimerAdded() || isFull()"
+            (click)="addTimer()"
+          >
+            @if (pendingTimerAdded()) {
+              Таймер · {{ pendingTimerLabel() }} додано
+            } @else {
+              Додати таймер · {{ pendingTimerLabel() }}
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

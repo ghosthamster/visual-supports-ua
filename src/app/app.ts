@@ -18,8 +18,9 @@ import {
   RouterLinkActive,
   RouterOutlet,
 } from '@angular/router';
-import { AppUpdate } from './core/app-update';
+import { AppUpdate, AppUpdateService } from './core/app-update';
 import { ThemePreference, ThemeService } from './core/theme.service';
+import { isKidAllowedRoute, KidSession } from './features/kid-home/kid-session';
 
 export type NavIcon =
   | 'boards'
@@ -29,6 +30,7 @@ export type NavIcon =
   | 'sets'
   | 'symbols'
   | 'timer'
+  | 'kid'
   | 'themes'
   | 'settings'
   | 'about';
@@ -53,6 +55,7 @@ export const MORE_NAV_ITEMS: readonly NavItem[] = [
   { path: '/sets', label: 'Набори', icon: 'sets' },
   { path: '/symbols', label: 'Символи', icon: 'symbols', matchPrefixes: ['/vocabulary'] },
   { path: '/timer', label: 'Таймер', icon: 'timer' },
+  { path: '/kid/setup', label: 'Дитячий екран', icon: 'kid', matchPrefixes: ['/kid'] },
   { path: '/themes', label: 'Теми', icon: 'themes' },
   { path: '/settings', label: 'Налаштування', icon: 'settings' },
   { path: '/about', label: 'Про проєкт', icon: 'about' },
@@ -77,6 +80,9 @@ function urlMatchesPrefix(url: string, prefix: string): boolean {
 export class App {
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
+  private readonly kidSession = inject(KidSession);
+  // Keep the update service subscribed even while <app-update> is unmounted in kid mode.
+  protected readonly updateService = inject(AppUpdateService);
   protected readonly themeService = inject(ThemeService);
 
   protected readonly primaryNavItems = PRIMARY_NAV_ITEMS;
@@ -88,12 +94,26 @@ export class App {
   private readonly themeTrigger = viewChild<ElementRef<HTMLButtonElement>>('themeTrigger');
   private readonly themePopover = viewChild<ElementRef<HTMLDivElement>>('themePopover');
 
-  private readonly currentUrl = signal(this.router.url);
+  private readonly currentUrl = signal(this.initialUrl());
   /**
    * False until the first navigation settles. The footer stays invisible until then: before the
    * page's chunk has loaded the footer sits high on the screen and would jump when the page fills in.
    */
   protected readonly routed = signal(this.router.navigated);
+  private readonly routeVersion = signal(0);
+  private readonly routeReady = signal(this.router.navigated);
+  /**
+   * The whole shell (header, «Більше» menu, footer, update banner) is absent for as long as a
+   * child session is active, whatever the current route: if a stale or cached adult page shows
+   * up, it must not offer a single adult link while `KidLock` redirects away.
+   */
+  protected readonly isKidShell = computed(() => this.kidSession.active());
+  /** A session is active but the router rests on an adult route (a redirect is imminent). */
+  protected readonly kidRouteBlocked = computed(() => {
+    this.routeVersion();
+    if (!this.kidSession.active() || !this.routeReady()) return false;
+    return !isKidAllowedRoute(this.router.routerState.snapshot.root);
+  });
 
   protected readonly moreMenuOpen = signal(false);
   protected readonly morePopoverTop = signal<number | null>(null);
@@ -127,6 +147,8 @@ export class App {
         if (this.themeMenuOpen()) this.closeThemeMenu(false);
       } else if (event instanceof NavigationEnd) {
         this.currentUrl.set(event.urlAfterRedirects);
+        this.routeReady.set(true);
+        this.routeVersion.update((v) => v + 1);
       }
       if (
         event instanceof NavigationEnd ||
@@ -461,6 +483,12 @@ export class App {
     const items = this.getMenuItems();
     const active = items.find((item) => item.getAttribute('aria-checked') === 'true');
     (active ?? items[0])?.focus();
+  }
+
+  private initialUrl(): string {
+    const loc = this.document.defaultView?.location;
+    if (this.router.navigated || !loc) return this.router.url;
+    return `${loc.pathname}${loc.search}`;
   }
 
   private updatePopoverPosition(): void {

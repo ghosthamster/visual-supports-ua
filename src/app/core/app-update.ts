@@ -1,4 +1,12 @@
-import { Component, DestroyRef, DOCUMENT, inject, InjectionToken, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  DOCUMENT,
+  inject,
+  Injectable,
+  InjectionToken,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 import { filter } from 'rxjs';
@@ -18,35 +26,49 @@ const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const MIN_UPDATE_CHECK_GAP_MS = 15 * 60 * 1000;
 
 /**
- * Shows an "offline" chip while the browser has no network, a small banner when the service
- * worker has downloaded a new app version (dismissable), and a reload prompt when the worker
- * reports an unrecoverable state. Both sit at the bottom edge and are hidden in print.
+ * Persistent app-scoped update and connectivity state so a ready update or unrecoverable worker
+ * error that arrives while `<app-update>` is unmounted (e.g. during a child session) is still
+ * shown once the adult returns to the normal shell.
  */
-@Component({
-  selector: 'app-update',
-  styleUrl: './app-update.scss',
-  templateUrl: './app-update.html',
-  host: {
-    class: 'no-print',
-    '(window:online)': 'onOnline()',
-    '(window:offline)': 'online.set(false)',
-    '(document:visibilitychange)': 'onVisibilityChange()',
-  },
-})
-export class AppUpdate {
+@Injectable({ providedIn: 'root' })
+export class AppUpdateService {
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
   // Absent when no service worker is provided (tests, dev server).
   private readonly swUpdate = inject(SwUpdate, { optional: true });
   private readonly reloadPage = inject(RELOAD_PAGE);
-  private readonly document = inject(DOCUMENT);
+
   private lastCheck = Date.now();
 
-  protected readonly online = signal(navigator.onLine);
-  protected readonly updateReady = signal(false);
-  protected readonly updating = signal(false);
+  readonly online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
+  readonly updateReady = signal(false);
+  readonly updating = signal(false);
   /** The worker's caches are broken (e.g. a missing hashed file); only a reload recovers. */
-  protected readonly unrecoverable = signal(false);
+  readonly unrecoverable = signal(false);
 
   constructor() {
+    const win = this.document.defaultView;
+    if (win) {
+      const handleOnline = () => {
+        this.online.set(true);
+        this.checkForUpdate(MIN_UPDATE_CHECK_GAP_MS);
+      };
+      const handleOffline = () => this.online.set(false);
+      const handleVisibility = () => {
+        if (this.document.visibilityState === 'visible') {
+          this.checkForUpdate(MIN_UPDATE_CHECK_GAP_MS);
+        }
+      };
+      win.addEventListener('online', handleOnline);
+      win.addEventListener('offline', handleOffline);
+      this.document.addEventListener('visibilitychange', handleVisibility);
+      this.destroyRef.onDestroy(() => {
+        win.removeEventListener('online', handleOnline);
+        win.removeEventListener('offline', handleOffline);
+        this.document.removeEventListener('visibilitychange', handleVisibility);
+      });
+    }
+
     this.swUpdate?.versionUpdates
       .pipe(
         filter((event): event is VersionReadyEvent => event.type === 'VERSION_READY'),
@@ -63,17 +85,8 @@ export class AppUpdate {
         () => this.checkForUpdate(MIN_UPDATE_CHECK_GAP_MS),
         UPDATE_CHECK_INTERVAL_MS,
       );
-      inject(DestroyRef).onDestroy(() => clearInterval(timer));
+      this.destroyRef.onDestroy(() => clearInterval(timer));
     }
-  }
-
-  protected onOnline(): void {
-    this.online.set(true);
-    this.checkForUpdate(MIN_UPDATE_CHECK_GAP_MS);
-  }
-
-  protected onVisibilityChange(): void {
-    if (this.document.visibilityState === 'visible') this.checkForUpdate(MIN_UPDATE_CHECK_GAP_MS);
   }
 
   /** Asks the worker to fetch ngsw.json; a new version then arrives as VERSION_READY. */
@@ -87,15 +100,15 @@ export class AppUpdate {
   }
 
   /** Hides the update banner; a later VERSION_READY shows it again. */
-  protected dismissUpdate(): void {
+  dismissUpdate(): void {
     this.updateReady.set(false);
   }
 
-  protected reloadNow(): void {
+  reloadNow(): void {
     this.reloadPage();
   }
 
-  protected async applyUpdate(): Promise<void> {
+  async applyUpdate(): Promise<void> {
     if (this.updating()) return;
     this.updating.set(true);
     try {
@@ -104,5 +117,39 @@ export class AppUpdate {
       // Reloading still picks up whatever the worker serves next.
     }
     this.reloadPage();
+  }
+}
+
+/**
+ * Shows an "offline" chip while the browser has no network, a small banner when the service
+ * worker has downloaded a new app version (dismissable), and a reload prompt when the worker
+ * reports an unrecoverable state. Both sit at the bottom edge and are hidden in print.
+ */
+@Component({
+  selector: 'app-update',
+  styleUrl: './app-update.scss',
+  templateUrl: './app-update.html',
+  host: {
+    class: 'no-print',
+  },
+})
+export class AppUpdate {
+  private readonly service = inject(AppUpdateService);
+
+  protected readonly online = this.service.online;
+  protected readonly updateReady = this.service.updateReady;
+  protected readonly updating = this.service.updating;
+  protected readonly unrecoverable = this.service.unrecoverable;
+
+  protected dismissUpdate(): void {
+    this.service.dismissUpdate();
+  }
+
+  protected reloadNow(): void {
+    this.service.reloadNow();
+  }
+
+  protected applyUpdate(): Promise<void> {
+    return this.service.applyUpdate();
   }
 }

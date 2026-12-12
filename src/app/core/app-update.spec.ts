@@ -70,9 +70,14 @@ describe('AppUpdate', () => {
       expect(checkForUpdate).not.toHaveBeenCalled();
       vi.advanceTimersByTime(60 * 60 * 1000);
       expect(checkForUpdate).toHaveBeenCalledTimes(1);
+      // The checks belong to the app-wide service, so they keep running while the banner is
+      // unmounted (child session) and stop only with the app itself.
       fixture.destroy();
+      vi.advanceTimersByTime(6 * 60 * 60 * 1000);
+      expect(checkForUpdate).toHaveBeenCalledTimes(2);
+      TestBed.resetTestingModule();
       vi.advanceTimersByTime(12 * 60 * 60 * 1000);
-      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+      expect(checkForUpdate).toHaveBeenCalledTimes(2);
     });
 
     it('skips the six-hour tick when a check just ran', () => {
@@ -204,6 +209,25 @@ describe('AppUpdate', () => {
     button?.click();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(activateUpdate).not.toHaveBeenCalled();
+  });
+
+  it('preserves updateReady and unrecoverable state across component destroy/recreate', () => {
+    const first = create();
+    first.fixture.destroy();
+
+    // Update arrives while the banner component is unmounted (e.g. during a kid session).
+    versionUpdates.next(readyEvent);
+
+    const second = create();
+    expect(second.el.querySelector('.update-banner')?.textContent).toContain('Доступна нова версія');
+
+    second.fixture.destroy();
+    unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'hash mismatch' });
+
+    const third = create();
+    expect(third.el.querySelector('.update-banner')?.textContent).toContain(
+      'Потрібно перезавантажити застосунок',
+    );
   });
 
   it('works without a service worker provider', () => {
