@@ -210,13 +210,13 @@
   }
 }
 
-@media (max-width: 1099.98px) {
+@media (max-width: 1119.98px) {
   .main-nav .nav-link--themes {
     display: none;
   }
 }
 
-@media (max-width: 1150px) and (min-width: 1024px) {
+@media (max-width: 1180px) and (min-width: 900px) {
   .header-inner {
     gap: var(--space-2);
     padding-inline: var(--space-3);
@@ -245,6 +245,14 @@
     padding: 0 var(--space-2);
     font-size: var(--text-sm);
   }
+
+  .nav-label--full {
+    display: none;
+  }
+
+  .nav-label--short {
+    display: inline;
+  }
 }
 
 @media (max-width: 639.98px) {
@@ -269,7 +277,7 @@
     inset: auto 0 0;
     z-index: 20;
     display: grid;
-    // Keep each label visible while sharing spare space between tabs.
+    // Columns share the width equally but never get narrower than their label.
     gap: 0;
     grid-template-columns: repeat(5, minmax(min-content, 1fr));
     padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
@@ -283,7 +291,7 @@
       min-width: 0;
       padding: var(--space-1) 0;
       border-radius: var(--radius-md);
-      font-size: 0.75rem;
+      font-size: 0.7rem;
       line-height: 1.15;
     }
   }

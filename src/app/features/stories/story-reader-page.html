@@ -1,0 +1,122 @@
+@if (session.story(); as story) {
+  <app-show-board
+    [title]="story.title"
+    [closeOnExit]="false"
+    [showReset]="currentPage() > 0 || finished()"
+    [soundToggle]="false"
+    (exit)="session.goBack()"
+    (resetBoard)="restart()"
+  >
+    <div
+      class="reader-stage"
+      (pointerdown)="onPointerDown($event)"
+      (pointerup)="onPointerUp($event)"
+      (pointercancel)="onPointerCancel()"
+    >
+      <span class="sr-only" role="status" aria-live="polite">{{ liveStatus() }}</span>
+
+      @if (!finished() && activePage(); as page) {
+        <header class="reader-head">
+          <h1 class="story-heading">{{ story.title }}</h1>
+          <span class="page-counter" aria-hidden="true">
+            {{ currentPage() + 1 }} / {{ totalPages() }}
+          </span>
+        </header>
+
+        <section
+          class="story-page"
+          [attr.aria-label]="'Сторінка ' + (currentPage() + 1) + ' з ' + totalPages()"
+        >
+          @if (visibleSymbols().length) {
+            <div
+              class="pictures"
+              [class.pictures--pair]="visibleSymbols().length === 2"
+            >
+              @for (item of visibleSymbols(); track item.id + '-' + $index) {
+                <div class="picture-card">
+                  <img crossorigin="anonymous" [src]="item.src" [alt]="item.alt" />
+                </div>
+              }
+            </div>
+          }
+
+          @if (pageText().trim()) {
+            <p
+              class="page-sentence"
+              [class.size-m]="story.style.fontSize === 'M'"
+              [class.size-l]="story.style.fontSize === 'L'"
+              [class.size-xl]="story.style.fontSize === 'XL'"
+              [style.font-family]="story.style.fontFamily || null"
+            >
+              {{ pageText() }}
+            </p>
+          }
+        </section>
+
+        <footer class="reader-nav">
+          <button
+            type="button"
+            class="nav-btn nav-btn--prev"
+            [disabled]="currentPage() === 0"
+            (click)="prev()"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Назад</span>
+          </button>
+
+          <nav class="page-dots" aria-label="Сторінки історії">
+            @for (p of story.pages; track $index; let i = $index) {
+              <button
+                type="button"
+                class="dot-btn"
+                [class.is-active]="currentPage() === i"
+                [attr.aria-current]="currentPage() === i ? 'step' : null"
+                [attr.aria-label]="'Сторінка ' + (i + 1) + ' з ' + totalPages()"
+                (click)="goTo(i)"
+              >
+                <span class="dot" aria-hidden="true"></span>
+              </button>
+            }
+          </nav>
+
+          <button type="button" class="nav-btn nav-btn--next" (click)="next()">
+            <span>Далі</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </footer>
+      } @else {
+        <section class="end-screen" aria-labelledby="story-done-title">
+          <div class="end-badge" aria-hidden="true">
+            <svg
+              viewBox="0 0 64 64"
+              width="72"
+              height="72"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="4.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="32" cy="32" r="26" />
+              <path d="M20 33l8 8 16-18" />
+            </svg>
+          </div>
+          <h1 id="story-done-title" class="end-title">Історію прочитано!</h1>
+          <p class="end-story-name">{{ story.title }}</p>
+          <p class="end-subtitle">Молодець! Спокійно та уважно крок за кроком.</p>
+          <div class="end-actions">
+            <button type="button" class="nav-btn nav-btn--prev" (click)="prev()">
+              <span aria-hidden="true">←</span>
+              <span>Назад</span>
+            </button>
+            <button type="button" class="nav-btn nav-btn--next" (click)="restart()">
+              Читати ще раз
+            </button>
+          </div>
+        </section>
+      }
+    </div>
+  </app-show-board>
+} @else {
+  <app-story-load-state />
+}

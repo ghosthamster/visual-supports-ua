@@ -49,6 +49,7 @@ for (const theme of THEMES) {
       ['activities', '/activities', 'Завдання'],
       ['card sets', '/sets', 'Набори карток'],
       ['card set «Прохання»', '/sets/requests', 'Прохання'],
+      ['social stories', '/stories', 'Соціальні історії'],
       ['themes', '/themes', 'Порівняння тем оформлення'],
       ['timer', '/timer', 'Таймер'],
       ['settings', '/settings', 'Налаштування'],
@@ -116,6 +117,26 @@ for (const theme of THEMES) {
       await page.getByRole('button', { name: 'Запустити таймер' }).click();
       const dialog = page.getByRole('dialog', { name: /Таймер/ });
       await expect(dialog.getByRole('timer')).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
+    test('social story editor, reader, and print', async ({ page }) => {
+      await page.goto('/stories');
+      await page.getByRole('button', { name: /^Я мию руки/ }).click();
+      await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+      await expect(page.getByText('✓ Збережено')).toBeVisible();
+      await expectNoSeriousViolations(page);
+
+      await page.getByRole('link', { name: 'Читати' }).click();
+      await page.waitForURL(/\/stories\/[^/]+\/read$/);
+      await expect(page.getByRole('dialog', { name: /Я мию руки/ })).toBeVisible();
+      await expectNoSeriousViolations(page);
+
+      await page.keyboard.press('Escape');
+      await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+      await page.getByRole('link', { name: 'Друк' }).click();
+      await page.waitForURL(/\/stories\/[^/]+\/print$/);
+      await expect(page.locator('.print-sheet').first()).toBeVisible();
       await expectNoSeriousViolations(page);
     });
   });

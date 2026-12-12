@@ -25,10 +25,12 @@ describe('App', () => {
     expect(el.querySelector('.brand')?.textContent).toContain('Візуальні підтримки');
 
     const navLinks = Array.from(el.querySelectorAll<HTMLAnchorElement>('.main-nav a'));
+    expect(navLinks).toHaveLength(7);
     expect(navLinks.some((a) => a.textContent?.includes('Завдання'))).toBe(true);
     expect(navLinks[0]?.getAttribute('aria-current')).toBe('page');
     expect(navLinks[1]?.getAttribute('aria-current')).toBeNull();
     expect(navLinks.some((a) => a.textContent?.includes('Набори'))).toBe(true);
+    expect(navLinks.some((a) => a.textContent?.includes('Історії'))).toBe(true);
     expect(el.querySelector<HTMLAnchorElement>('#theme-popover a.theme-showcase-link')).not.toBeNull();
     expect(navLinks.at(-1)?.getAttribute('aria-label')).toBe('Налаштування');
     expect(navLinks.at(-1)?.querySelector('.nav-label--short')?.textContent?.trim()).toBe('Опції');

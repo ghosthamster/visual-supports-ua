@@ -5,6 +5,7 @@ const ROUTES = [
   '/activities',
   '/sets',
   '/sets/requests',
+  '/stories',
   '/symbols',
   '/vocabulary',
   '/themes',

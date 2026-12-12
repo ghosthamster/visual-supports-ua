@@ -1,0 +1,78 @@
+import { inject, Injectable } from '@angular/core';
+import { ARASAAC_ATTRIBUTION, type Story, type SymbolRecord } from '../../core/models';
+import { APP_DB } from '../../core/services/app-db';
+import { ArasaacClient } from '../../core/services/arasaac-client';
+import { SettingsService } from '../../core/services/settings.service';
+import { StoryRepository } from '../../core/services/story-repository';
+import { pictogramId, SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
+import { storyTemplatePinnedId, type StoryTemplate } from './story-templates';
+
+@Injectable({ providedIn: 'root' })
+export class StoryTemplateService {
+  private readonly stories = inject(StoryRepository);
+  private readonly library = inject(SymbolLibraryService);
+  private readonly client = inject(ArasaacClient);
+  private readonly settings = inject(SettingsService);
+  private readonly db = inject(APP_DB);
+
+  /** Creates a story from a starter template and saves all referenced symbols locally. */
+  async create(template: StoryTemplate, options: { childProfileId?: string } = {}): Promise<Story> {
+    const { skin, hair } = await this.settings.load();
+    const uniqueWords = [...new Set(template.pages.flatMap((page) => [...page.words]))];
+    const wordToId = new Map<string, string>();
+
+    await Promise.all(
+      uniqueWords.map(async (word) => {
+        wordToId.set(word, await this.saveSymbol(word, { skin, hair }));
+      }),
+    );
+
+    return this.stories.create(
+      options.childProfileId ? { childProfileId: options.childProfileId } : {},
+      (story) => ({
+        ...story,
+        title: template.title,
+        pages: template.pages.map((page) => ({
+          symbolIds: page.words.map((word) => wordToId.get(word)!),
+          text: page.text,
+        })),
+      }),
+    );
+  }
+
+  private async saveSymbol(
+    word: string,
+    options: Parameters<ArasaacClient['imageUrl']>[1],
+  ): Promise<string> {
+    const arasaacId = storyTemplatePinnedId(word);
+    if (!arasaacId) throw new Error(`Немає піктограми для «${word}».`);
+    const labelUk = resolveVocabularyEntry(word)!.uk;
+    const pick = {
+      arasaacId,
+      labelUk,
+      imageUrl: this.client.imageUrl(arasaacId, options),
+      matchedBy: 'pinned' as const,
+    };
+    try {
+      return (await this.library.save(pick)).id;
+    } catch {
+      const id = pictogramId(pick);
+      await this.db.transaction('rw', this.db.symbols, async () => {
+        if (await this.db.symbols.get(id)) return;
+        const record: SymbolRecord = {
+          id,
+          source: 'arasaac',
+          sourceId: String(arasaacId),
+          labelUk,
+          keywords: [labelUk],
+          imageUrl: pick.imageUrl,
+          attribution: ARASAAC_ATTRIBUTION,
+          lastUsedAt: Date.now(),
+        };
+        await this.db.symbols.add(record);
+      });
+      return id;
+    }
+  }
+}

@@ -1,0 +1,92 @@
+@if (session.story(); as story) {
+  <h1 class="sr-only">Друк соціальної історії «{{ story.title }}»</h1>
+
+  <div class="print-tools no-print">
+    <button class="vs-btn vs-btn--secondary" type="button" (click)="session.goBack()">
+      ← Назад
+    </button>
+
+    <label class="option-control">
+      Сторінок на аркуші
+      <select
+        class="vs-control"
+        #perSheetSelect
+        [value]="perSheet()"
+        (change)="setPerSheet(perSheetSelect.value)"
+      >
+        <option value="1">1 на аркуші (велика книжечка)</option>
+        <option value="2">2 на аркуші (формат A5)</option>
+        <option value="4">4 на аркуші (міні-книжечка)</option>
+      </select>
+    </label>
+
+    @if (perSheet() > 1) {
+      <label class="option-checkbox">
+        <input type="checkbox" [checked]="cutLines()" (change)="cutLines.set(!cutLines())" />
+        Лінії розрізу
+      </label>
+    }
+
+    <button
+      type="button"
+      class="vs-btn"
+      [disabled]="attribution() === undefined"
+      (click)="print()"
+    >
+      Друкувати
+    </button>
+  </div>
+
+  @if (attribution() !== undefined) {
+    <div class="sheets-preview">
+      @for (sheet of sheets(); track sheet.sheetNumber) {
+        <app-print-sheet
+          [attribution]="attribution()!"
+          [showCutMarks]="perSheet() > 1 && cutLines()"
+          [showVelcroDots]="false"
+          [isLast]="$last"
+        >
+          <div
+            class="story-sheet-grid"
+            [class.per-1]="perSheet() === 1"
+            [class.per-2]="perSheet() === 2"
+            [class.per-4]="perSheet() === 4"
+            [class.show-cuts]="perSheet() > 1 && cutLines()"
+          >
+            @for (cell of sheet.cells; track cell.pageNumber) {
+              @let pics = visibleSymbols(cell.page.symbolIds);
+              <section class="booklet-page">
+                <header class="booklet-head">
+                  <span class="booklet-title">{{ story.title }}</span>
+                  <span class="booklet-num">{{ cell.pageNumber }} / {{ totalPages() }}</span>
+                </header>
+
+                @if (pics.length) {
+                  <div class="booklet-pictures" [class.is-pair]="pics.length === 2">
+                    @for (pic of pics; track pic.id + '-' + $index) {
+                      <div class="booklet-pic">
+                        <img crossorigin="anonymous" [src]="pic.src" [alt]="pic.alt" />
+                      </div>
+                    }
+                  </div>
+                }
+
+                <p
+                  class="booklet-text"
+                  [class.size-m]="story.style.fontSize === 'M'"
+                  [class.size-l]="story.style.fontSize === 'L'"
+                  [class.size-xl]="story.style.fontSize === 'XL'"
+                  [style.font-family]="story.style.fontFamily || null"
+                >
+                  {{ textFor(cell.page.text) }}
+                </p>
+              </section>
+            }
+          </div>
+        </app-print-sheet>
+      }
+    </div>
+  }
+} @else {
+  <app-story-load-state />
+}

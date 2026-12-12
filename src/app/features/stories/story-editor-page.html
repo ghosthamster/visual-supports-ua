@@ -1,0 +1,303 @@
+@if (session.story(); as story) {
+  <div class="editor-bar">
+    <a class="back" routerLink="/stories">← Історії</a>
+    <span class="status" role="status">
+      @switch (session.status()) {
+        @case ('saved') {
+          ✓ Збережено
+        }
+        @case ('saving') {
+          Зберігаю…
+        }
+        @case ('failed') {
+          Не вдалося зберегти
+        }
+        @case ('conflict') {
+          Не збережено
+        }
+      }
+    </span>
+    @if (session.status() === 'failed') {
+      <button type="button" class="vs-btn" (click)="session.flush()">Повторити</button>
+    }
+    <button
+      class="vs-btn vs-btn--secondary undo"
+      type="button"
+      aria-label="Скасувати останню зміну"
+      title="Скасувати (Ctrl+Z)"
+      [disabled]="!history().length"
+      (click)="undo()"
+    >
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2" />
+      </svg>
+    </button>
+    <button
+      type="button"
+      class="vs-btn vs-btn--secondary"
+      [disabled]="copying()"
+      (click)="duplicate()"
+    >
+      Дублювати
+    </button>
+    <a class="vs-btn vs-btn--secondary" [routerLink]="['/stories', story.id, 'print']">Друк</a>
+    <a class="vs-btn read-btn" [routerLink]="['/stories', story.id, 'read']">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path d="M4 2 18 10 4 18Z" />
+      </svg>
+      Читати
+    </a>
+  </div>
+
+  @if (session.status() === 'conflict') {
+    <div class="conflict" role="alert">
+      Історію змінено в іншій вкладці.
+      <button type="button" class="vs-btn" (click)="session.reload()">
+        Завантажити нову версію
+      </button>
+    </div>
+  }
+  @if (copyError()) {
+    <p class="error-banner" role="alert">Не вдалося створити копію історії.</p>
+  }
+  @if (session.error()) {
+    <p class="error-banner" role="alert">{{ session.error() }}</p>
+  }
+
+  <h1 class="sr-only">Редактор соціальної історії</h1>
+
+  <div class="story-header">
+    <div class="title-field">
+      <label class="field-label" for="story-title">Назва історії</label>
+      <input
+        id="story-title"
+        class="vs-control story-title"
+        #titleInput
+        [value]="story.title"
+        (input)="rename(titleInput.value)"
+        (blur)="titleInput.value = story.title.trim()"
+        (keydown.enter)="titleInput.blur()"
+      />
+    </div>
+
+    <div class="style-controls" role="region" aria-label="Стиль тексту">
+      <div class="style-group">
+        <span class="field-label" id="font-size-label">Розмір тексту</span>
+        <div class="segmented" role="group" aria-labelledby="font-size-label">
+          @for (option of fontSizes; track option.value) {
+            <button
+              type="button"
+              class="seg-btn"
+              [class.is-active]="story.style.fontSize === option.value"
+              [attr.aria-pressed]="story.style.fontSize === option.value"
+              (click)="setFontSize(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="style-group">
+        <span class="field-label" id="letter-case-label">Регістр літер</span>
+        <div class="segmented" role="group" aria-labelledby="letter-case-label">
+          @for (option of letterCases; track option.value) {
+            <button
+              type="button"
+              class="seg-btn"
+              [class.is-active]="story.style.letterCase === option.value"
+              [attr.aria-pressed]="story.style.letterCase === option.value"
+              (click)="setLetterCase(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <span class="sr-only" role="status" aria-live="polite">{{ announcement() }}</span>
+
+  <section class="pages-list" aria-label="Сторінки історії">
+    @for (page of story.pages; track $index; let i = $index) {
+      <article
+        #pageCard
+        class="page-card"
+        [attr.aria-label]="'Сторінка ' + (i + 1)"
+      >
+        <header class="page-head">
+          <h2>Сторінка {{ i + 1 }}</h2>
+          <div class="page-tools">
+            <button
+              type="button"
+              class="vs-btn vs-btn--secondary icon-btn move-up"
+              [disabled]="i === 0"
+              [attr.aria-label]="'Перемістити сторінку ' + (i + 1) + ' вище'"
+              title="Вище"
+              (click)="movePage(i, -1)"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              class="vs-btn vs-btn--secondary icon-btn move-down"
+              [disabled]="i === story.pages.length - 1"
+              [attr.aria-label]="'Перемістити сторінку ' + (i + 1) + ' нижче'"
+              title="Нижче"
+              (click)="movePage(i, 1)"
+            >
+              ↓
+            </button>
+            <button
+              type="button"
+              class="vs-btn vs-btn--secondary remove-btn"
+              [disabled]="story.pages.length <= minPages"
+              [attr.aria-label]="'Видалити сторінку ' + (i + 1)"
+              (click)="removePage(i)"
+            >
+              Видалити
+            </button>
+          </div>
+        </header>
+
+        <div class="page-body">
+          <div class="pictures-area" [attr.aria-label]="'Картинки сторінки ' + (i + 1)">
+            @let firstId = page.symbolIds[0];
+            @let secondId = page.symbolIds[1];
+
+            <div class="picture-slot">
+              @if (firstId && !session.missing(firstId)) {
+                <div class="picture-frame">
+                  @if (session.images()[firstId]; as src) {
+                    <img
+                      crossorigin="anonymous"
+                      [src]="src"
+                      [alt]="session.labels()[firstId] || ''"
+                      loading="lazy"
+                    />
+                  }
+                </div>
+                <div class="slot-actions">
+                  <button
+                    type="button"
+                    class="vs-btn vs-btn--secondary slot-btn"
+                    [attr.aria-label]="'Змінити першу картинку на сторінці ' + (i + 1)"
+                    (click)="openPicker(i, 0)"
+                  >
+                    Змінити
+                  </button>
+                  <button
+                    type="button"
+                    class="vs-btn vs-btn--secondary slot-btn"
+                    [attr.aria-label]="'Прибрати першу картинку на сторінці ' + (i + 1)"
+                    (click)="clearSymbol(i, 0)"
+                  >
+                    Прибрати
+                  </button>
+                </div>
+              } @else {
+                <button
+                  type="button"
+                  class="pick-placeholder"
+                  [attr.aria-label]="'Обрати картинку для сторінки ' + (i + 1)"
+                  (click)="openPicker(i, 0)"
+                >
+                  <span class="plus" aria-hidden="true">+</span>
+                  <span>{{ firstId ? 'Символ видалено — обрати інший' : 'Обрати картинку' }}</span>
+                </button>
+              }
+            </div>
+
+            @if (firstId || secondId) {
+              <div class="picture-slot">
+                @if (secondId && !session.missing(secondId)) {
+                  <div class="picture-frame">
+                    @if (session.images()[secondId]; as src) {
+                      <img
+                        crossorigin="anonymous"
+                        [src]="src"
+                        [alt]="session.labels()[secondId] || ''"
+                        loading="lazy"
+                      />
+                    }
+                  </div>
+                  <div class="slot-actions">
+                    <button
+                      type="button"
+                      class="vs-btn vs-btn--secondary slot-btn"
+                      [attr.aria-label]="'Змінити другу картинку на сторінці ' + (i + 1)"
+                      (click)="openPicker(i, 1)"
+                    >
+                      Змінити
+                    </button>
+                    <button
+                      type="button"
+                      class="vs-btn vs-btn--secondary slot-btn"
+                      [attr.aria-label]="'Прибрати другу картинку на сторінці ' + (i + 1)"
+                      (click)="clearSymbol(i, 1)"
+                    >
+                      Прибрати
+                    </button>
+                  </div>
+                } @else {
+                  <button
+                    type="button"
+                    class="pick-placeholder pick-placeholder--secondary"
+                    [attr.aria-label]="'Додати другу картинку для сторінки ' + (i + 1)"
+                    (click)="openPicker(i, 1)"
+                  >
+                    <span class="plus" aria-hidden="true">+</span>
+                    <span>Додати 2-гу картинку</span>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="text-area">
+            <label class="field-label" [for]="'page-text-' + i">
+              Текст сторінки {{ i + 1 }}
+            </label>
+            <textarea
+              [id]="'page-text-' + i"
+              class="vs-control page-text"
+              [class.case-upper]="story.style.letterCase === 'upper'"
+              [class.case-lower]="story.style.letterCase === 'lower'"
+              [class.size-m]="story.style.fontSize === 'M'"
+              [class.size-l]="story.style.fontSize === 'L'"
+              [class.size-xl]="story.style.fontSize === 'XL'"
+              rows="3"
+              placeholder="Одне-два коротких речення від першої особи, наприклад: «Я спокійно чекаю своєї черги.»"
+              #textInput
+              [value]="page.text"
+              (input)="updateText(i, textInput.value)"
+            ></textarea>
+          </div>
+        </div>
+      </article>
+    }
+  </section>
+
+  @if (story.pages.length < maxPages) {
+    <div class="add-page-row">
+      <button type="button" class="vs-btn vs-btn--secondary add-page-btn" (click)="addPage()">
+        + Додати сторінку
+      </button>
+    </div>
+  }
+
+  <app-symbol-picker (picked)="assignSymbol($event)" />
+} @else {
+  <app-story-load-state />
+}

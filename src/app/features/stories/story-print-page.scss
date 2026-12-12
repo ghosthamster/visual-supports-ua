@@ -1,0 +1,257 @@
+:host {
+  display: block;
+}
+
+.print-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 210mm;
+  margin: 0 auto var(--space-6);
+}
+
+.option-control,
+.option-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.option-control {
+  flex-wrap: wrap;
+
+  select {
+    max-width: 100%;
+  }
+}
+
+.option-checkbox input {
+  width: var(--space-6);
+  height: var(--space-6);
+  accent-color: var(--color-primary);
+}
+
+.sheets-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+@media screen {
+  .sheets-preview {
+    --paper-width: 210mm;
+    width: var(--paper-width);
+    margin-inline: auto;
+    zoom: min(1, calc((100vw - var(--space-10)) / var(--paper-width)));
+  }
+}
+
+.story-sheet-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  color: #000000;
+  background: #ffffff;
+}
+
+.story-sheet-grid.per-1 {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+
+.story-sheet-grid.per-2 {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 5mm;
+}
+
+.story-sheet-grid.per-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 4mm;
+}
+
+.booklet-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4mm;
+  padding: 6mm;
+  border: 0.45mm solid #000000;
+  border-radius: 3mm;
+  background: #ffffff;
+  color: #000000;
+  overflow: hidden;
+  break-inside: avoid;
+}
+
+.show-cuts .booklet-page {
+  border-style: dashed;
+  border-color: #334155;
+  border-radius: 0;
+}
+
+.booklet-head {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3mm;
+  padding-bottom: 2mm;
+  border-bottom: 0.3mm solid #cbd5e1;
+  font-family: var(--font-board);
+  font-size: 9pt;
+  font-weight: 700;
+  color: #334155;
+}
+
+.booklet-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.booklet-num {
+  flex-shrink: 0;
+}
+
+.booklet-pictures {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4mm;
+}
+
+.booklet-pic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 100%;
+  aspect-ratio: 1;
+  padding: 2mm;
+  border: 0.35mm solid #cbd5e1;
+  border-radius: 2.5mm;
+  background: #ffffff;
+
+  .per-1 & {
+    width: min(105mm, 100%);
+  }
+
+  .per-1 .is-pair & {
+    width: min(78mm, 47%);
+  }
+
+  .per-2 & {
+    width: min(56mm, 100%);
+  }
+
+  .per-2 .is-pair & {
+    width: min(54mm, 47%);
+  }
+
+  .per-4 & {
+    width: min(44mm, 100%);
+  }
+
+  .per-4 .is-pair & {
+    width: min(35mm, 48%);
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.booklet-text {
+  flex-shrink: 0;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-board);
+  font-weight: 800;
+  line-height: 1.3;
+  color: #000000;
+}
+
+.per-1 .booklet-text {
+  &.size-m {
+    font-size: 20pt;
+  }
+  &.size-l {
+    font-size: 25pt;
+  }
+  &.size-xl {
+    font-size: 30pt;
+  }
+}
+
+.per-2 .booklet-page {
+  padding: 4.5mm;
+  gap: 3mm;
+}
+
+.per-2 .booklet-text {
+  &.size-m {
+    font-size: 14pt;
+  }
+  &.size-l {
+    font-size: 17pt;
+  }
+  &.size-xl {
+    font-size: 20pt;
+  }
+}
+
+.per-4 .booklet-page {
+  padding: 3.5mm;
+  gap: 2.5mm;
+}
+
+.per-4 .booklet-head {
+  font-size: 7.5pt;
+  padding-bottom: 1.5mm;
+}
+
+.per-4 .booklet-text {
+  &.size-m {
+    font-size: 10.5pt;
+  }
+  &.size-l {
+    font-size: 12.5pt;
+  }
+  &.size-xl {
+    font-size: 14.5pt;
+  }
+}
+
+@media print {
+  .sheets-preview {
+    gap: 0;
+  }
+
+  .booklet-page,
+  .show-cuts .booklet-page {
+    border-color: #000000;
+  }
+
+  .booklet-head {
+    color: #000000;
+    border-bottom-color: #000000;
+  }
+
+  .booklet-pic {
+    border-color: #000000;
+  }
+}

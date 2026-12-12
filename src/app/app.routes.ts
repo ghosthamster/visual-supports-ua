@@ -50,6 +50,11 @@ export const routes: Routes = [
     data: { title: 'Завдання' },
   },
   {
+    path: 'stories',
+    loadChildren: () => import('./features/stories/stories.routes').then((m) => m.STORIES_ROUTES),
+    data: { title: 'Історії' },
+  },
+  {
     path: 'symbols',
     loadComponent: () => import('./features/symbols/symbols-page').then((m) => m.SymbolsPage),
     data: { title: 'Мої символи' },

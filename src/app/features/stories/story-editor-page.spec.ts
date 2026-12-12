@@ -1,0 +1,159 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
+import { routes } from '../../app.routes';
+import type { Story, SymbolRecord } from '../../core/models';
+import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { SettingsService } from '../../core/services/settings.service';
+import { StoryRepository } from '../../core/services/story-repository';
+import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { StoryEditorPage } from './story-editor-page';
+
+const soap: SymbolRecord = {
+  id: 'arasaac:2964',
+  labelUk: 'мило',
+  source: 'arasaac',
+  sourceId: '2964',
+  keywords: ['мило'],
+  attribution: '',
+  imageBlob: new Blob(['png']),
+};
+
+describe('StoryEditorPage', () => {
+  let harness: RouterTestingHarness;
+  let story: Story;
+
+  const repo = {
+    stories: of([]),
+    get: vi.fn<StoryRepository['get']>(),
+    create: vi.fn<StoryRepository['create']>(),
+    save: vi.fn<StoryRepository['save']>(),
+    duplicate: vi.fn<StoryRepository['duplicate']>(),
+    rename: vi.fn<StoryRepository['rename']>(),
+    delete: vi.fn<StoryRepository['delete']>(),
+  };
+
+  const library = {
+    get: vi.fn<SymbolLibraryService['get']>(),
+    all: async () => [soap],
+    recent: async () => [soap],
+    favourites: async () => [],
+    photos: async () => [],
+    acquireObjectUrl: vi.fn(() => 'blob:soap'),
+    releaseObjectUrl: vi.fn(),
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    story = {
+      id: 'story-1',
+      title: 'Я мию руки',
+      createdAt: 1,
+      updatedAt: 1,
+      pages: [
+        { symbolIds: [soap.id], text: 'Перша сторінка.' },
+        { symbolIds: [], text: 'Друга сторінка.' },
+        { symbolIds: [], text: 'Третя сторінка.' },
+      ],
+      style: {
+        fontSize: 'L',
+        letterCase: 'asTyped',
+        fontFamily: 'Nunito',
+      },
+    };
+    repo.get.mockImplementation(async (id) => (id === story.id ? story : undefined));
+    repo.save.mockImplementation(
+      async (changed) => (story = { ...changed, updatedAt: story.updatedAt + 1 }),
+    );
+    library.get.mockImplementation(async (id) => (id === soap.id ? soap : undefined));
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        { provide: StoryRepository, useValue: repo },
+        { provide: SymbolLibraryService, useValue: library },
+        { provide: ChildProfileRepository, useValue: { profiles: of([]) } },
+        {
+          provide: SettingsService,
+          useValue: {
+            load: async () => ({
+              id: 'app',
+              fontFamily: 'Nunito',
+              letterCase: 'asTyped',
+              labelPosition: 'below',
+              pageMarginMm: 10,
+              attributionText: 'ARASAAC',
+            }),
+          },
+        },
+      ],
+    });
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('reorders, adds, and removes pages and autosaves changes', async () => {
+    await harness.navigateByUrl('/stories/story-1/edit', StoryEditorPage);
+    await harness.fixture.whenStable();
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const root = harness.routeNativeElement as HTMLElement;
+    const textareas = () =>
+      Array.from(root.querySelectorAll<HTMLTextAreaElement>('textarea')).map((el) => el.value);
+
+    expect(textareas()).toEqual(['Перша сторінка.', 'Друга сторінка.', 'Третя сторінка.']);
+
+    // Move page 2 up to page 1.
+    root.querySelector<HTMLButtonElement>('button[aria-label="Перемістити сторінку 2 вище"]')?.click();
+    harness.detectChanges();
+    expect(textareas()).toEqual(['Друга сторінка.', 'Перша сторінка.', 'Третя сторінка.']);
+
+    // Add a new page at the end.
+    root.querySelector<HTMLButtonElement>('.add-page-btn')?.click();
+    harness.detectChanges();
+    expect(textareas()).toEqual(['Друга сторінка.', 'Перша сторінка.', 'Третя сторінка.', '']);
+
+    // Remove the 3rd page.
+    root.querySelector<HTMLButtonElement>('button[aria-label="Видалити сторінку 3"]')?.click();
+    harness.detectChanges();
+    expect(textareas()).toEqual(['Друга сторінка.', 'Перша сторінка.', '']);
+
+    // Debounced autosave persists the latest order.
+    await vi.advanceTimersByTimeAsync(600);
+    vi.useRealTimers();
+    await harness.fixture.whenStable();
+    expect(repo.save).toHaveBeenCalledTimes(1);
+    expect(story.pages.map((p) => p.text)).toEqual(['Друга сторінка.', 'Перша сторінка.', '']);
+  });
+
+  it('guards leaving the editor when saving fails and lets the teacher stay', async () => {
+    await harness.navigateByUrl('/stories/story-1/edit', StoryEditorPage);
+    await harness.fixture.whenStable();
+
+    const root = harness.routeNativeElement as HTMLElement;
+    repo.save.mockRejectedValueOnce(new Error('disk full'));
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    const textarea = root.querySelector<HTMLTextAreaElement>('#page-text-0')!;
+    textarea.value = 'Незбережений текст';
+    textarea.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+
+    const router = TestBed.inject(Router);
+    const navigated = await router.navigateByUrl('/stories');
+    expect(navigated).toBe(false);
+    expect(confirmSpy).toHaveBeenCalledOnce();
+    expect(router.url).toBe('/stories/story-1/edit');
+
+    // Confirming allows navigation away.
+    confirmSpy.mockReturnValue(true);
+    repo.save.mockRejectedValueOnce(new Error('disk full'));
+    const allowed = await router.navigateByUrl('/stories');
+    expect(allowed).toBe(true);
+  });
+});
