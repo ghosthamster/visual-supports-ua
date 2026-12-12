@@ -1,7 +1,7 @@
 import { SymbolRecord } from '../../core/models';
 import { normalizeUkSearch } from '../card-sets/card-sets.data';
 import { ActivityConfig } from './activity-config';
-import { findSame, lotto, matchingPairs, shuffled } from './generator';
+import { findSame, lotto, lottoHandsCanDiffer, matchingPairs, shuffled } from './generator';
 
 export type Sheet =
   | { kind: 'pairs'; rows: { target: SymbolRecord; match: SymbolRecord }[]; words: boolean }
@@ -37,6 +37,23 @@ export function worksheets(
   }
   const { seed, count } = config.options[config.kind];
   const chosen = pool.slice(0, count);
+  if (chosen.length < required) {
+    return { pages: [], hint: 'Мінімальна кількість малюнків — ' + required + '.' };
+  }
+  try {
+    return build(config, symbols, pool, chosen, seed);
+  } catch {
+    return { pages: [], hint: 'Не вдалося скласти завдання. Змініть кількість малюнків.' };
+  }
+}
+
+function build(
+  config: ActivityConfig,
+  symbols: Map<string, SymbolRecord>,
+  pool: SymbolRecord[],
+  chosen: SymbolRecord[],
+  seed: number,
+): { pages: Sheet[]; hint?: string } {
   switch (config.kind) {
     case 'pairs': {
       if (
@@ -66,6 +83,15 @@ export function worksheets(
       return { pages: [{ kind: 'sort', categories, cards: shuffled(chosen, seed) }] };
     }
     case 'lotto': {
+      if (!lottoHandsCanDiffer(chosen.length, config.side, config.boards)) {
+        return {
+          pages: [],
+          hint:
+            'Щоб ігрові поля відрізнялися, додайте більше малюнків, ніж ' +
+            config.side ** 2 +
+            ', або зменште кількість полів.',
+        };
+      }
       const { boards, calls } = lotto(chosen, config.side, config.boards, seed);
       const pages: Sheet[] = boards.map((cards, index) => ({
         kind: 'lotto',

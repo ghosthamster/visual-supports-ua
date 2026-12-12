@@ -4,13 +4,16 @@ import { expect, horizontalOverflow, test } from './fixtures';
 async function start(page: Page, activity: string) {
   await page.goto('/activities');
   await page.getByLabel('Замінити малюнки набором').selectOption('school-day');
+  await page.getByRole('button', { name: 'Застосувати' }).click();
   await page.getByRole('button', { name: activity, exact: true }).click();
 }
 
 async function order(page: Page) {
   return page
     .locator('.worksheet img')
-    .evaluateAll((images) => images.map((image) => image.getAttribute('alt')));
+    .evaluateAll((images) =>
+      images.map((image) => image.closest('app-activity-picture')!.getAttribute('data-symbol')),
+    );
 }
 
 async function checkPrint(page: Page, count: number) {
@@ -80,7 +83,11 @@ test('lotto prints six different 4×4 boards and a sheet of calling cards', asyn
   await expect(boards).toHaveCount(6);
   await expect(boards.first().locator('img')).toHaveCount(16);
   const ids = await boards.evaluateAll((els) =>
-    els.map((el) => [...el.querySelectorAll('img')].map((img) => img.alt)),
+    els.map((el) =>
+      [...el.querySelectorAll('app-activity-picture')].map((item) =>
+        item.getAttribute('data-symbol'),
+      ),
+    ),
   );
   expect(new Set(ids.map((items) => items.join('|'))).size).toBe(6);
   await expect(page.locator('.calls .cut')).toHaveCount(new Set(ids.flat()).size);
@@ -118,7 +125,9 @@ test('find the same prints one target among five options in each row', async ({ 
   for (const row of await page.locator('.find').all()) {
     const [target, ...choices] = await row
       .locator('img')
-      .evaluateAll((images) => images.map((img) => img.getAttribute('alt')));
+      .evaluateAll((images) =>
+        images.map((img) => img.closest('app-activity-picture')!.getAttribute('data-symbol')),
+      );
     expect(choices).toHaveLength(5);
     expect(choices.filter((item) => item === target)).toHaveLength(1);
   }
@@ -142,6 +151,7 @@ test('insufficient pictures disable printing, and the picker restores a usable s
   await page.reload();
   await expect(page.getByRole('button', { name: 'Прибрати «Напій»' })).toBeVisible();
   await page.getByLabel('Замінити малюнки набором').selectOption('food');
+  await page.getByRole('button', { name: 'Застосувати' }).click();
   await expect(page.getByRole('button', { name: 'Друкувати' })).toBeEnabled();
 });
 

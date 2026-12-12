@@ -82,9 +82,18 @@ export function lotto<T>(items: readonly T[], side: number, count: number, seed:
   }
 
   const boards: T[][] = [];
+  const hands: Set<T>[] = [];
+  const repeatsHand = (hand: readonly T[]) =>
+    hands.some((other) => hand.every((item) => other.has(item)));
   for (let i = 0; i < count; i++) {
     // Deal cyclically to cover as much of the deck as possible, without repeats on a board.
-    const hand = Array.from({ length: size }, (_, j) => deck[(i * size + j) % deck.length]);
+    let hand = Array.from({ length: size }, (_, j) => deck[(i * size + j) % deck.length]);
+    // Once the deck wraps, a cyclic hand can repeat an earlier board's pictures, and two
+    // children would then win on the same call. Draw fresh hands until the set differs.
+    for (let tries = 0; tries < 64 && repeatsHand(hand); tries++) {
+      hand = shuffle(deck, random).slice(0, size);
+    }
+    hands.push(new Set(hand));
     const board = shuffle(hand, random);
     // Even a 2×2 hand has eight distinct rotations/reversed rotations for at most six boards.
     for (
@@ -97,5 +106,17 @@ export function lotto<T>(items: readonly T[], side: number, count: number, seed:
     }
     boards.push(board);
   }
-  return { boards, calls: deck.slice(0, count * size) };
+  const used = new Set(boards.flat());
+  return { boards, calls: deck.filter((item) => used.has(item)) };
+}
+
+/** True when every board can hold a different set of pictures. */
+export function lottoHandsCanDiffer(pictures: number, side: number, boards: number) {
+  const size = side * side;
+  // C(pictures, size) >= boards, computed incrementally to stay small.
+  let combinations = 1;
+  for (let k = 1; k <= size && combinations < boards; k++) {
+    combinations = (combinations * (pictures - size + k)) / k;
+  }
+  return pictures >= size && combinations >= boards;
 }

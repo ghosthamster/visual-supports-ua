@@ -7,6 +7,7 @@ import { SymbolCard } from '../boards/symbol-card/symbol-card';
   selector: 'app-activity-picture',
   imports: [SymbolCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.data-symbol]': 'symbol().id' },
   template: `
     @if (cardMm(); as size) {
       <app-symbol-card
@@ -18,7 +19,7 @@ import { SymbolCard } from '../boards/symbol-card/symbol-card';
         stepColor="#000"
       />
     } @else if (url()) {
-      <img crossorigin="anonymous" [src]="url()" [alt]="symbol().labelUk" />
+      <img crossorigin="anonymous" [src]="url()" [alt]="label() ? '' : symbol().labelUk" />
     }
     @if (label()) {
       <span [class.long]="label().length > 13">{{ label() }}</span>

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { findSame, lotto, matchingPairs, nextShuffleSeed, shuffled } from './generator';
+import {
+  findSame,
+  lotto,
+  lottoHandsCanDiffer,
+  matchingPairs,
+  nextShuffleSeed,
+  shuffled,
+} from './generator';
 
 const pictures = Array.from({ length: 24 }, (_, index) => index);
 const seeds = [0, -1, 0xffffffff, ...pictures.map((i) => i * 87)];
@@ -53,7 +60,11 @@ describe('worksheet generator', () => {
                 (board) => board.length === side ** 2 && new Set(board).size === board.length,
               ),
             ).toBe(true);
-            expect(calls).toHaveLength(Math.min(count * side ** 2, length));
+            expect(new Set(calls).size).toBe(calls.length);
+            if (lottoHandsCanDiffer(length, side, count)) {
+              const sets = boards.map((board) => [...board].sort((a, b) => a - b).join(','));
+              expect(new Set(sets).size).toBe(count);
+            }
             expect(new Set(calls)).toEqual(new Set(boards.flat()));
             expect(calls.every((id) => ids.includes(id))).toBe(true);
           }
@@ -61,6 +72,16 @@ describe('worksheet generator', () => {
       }
     },
   );
+
+  it('knows when every board can get its own set of pictures', () => {
+    expect(lottoHandsCanDiffer(4, 2, 2)).toBe(false);
+    expect(lottoHandsCanDiffer(5, 2, 5)).toBe(true);
+    expect(lottoHandsCanDiffer(5, 2, 6)).toBe(false);
+    expect(lottoHandsCanDiffer(16, 4, 2)).toBe(false);
+    expect(lottoHandsCanDiffer(17, 4, 6)).toBe(true);
+    expect(lottoHandsCanDiffer(24, 4, 6)).toBe(true);
+    expect(lottoHandsCanDiffer(3, 2, 2)).toBe(false);
+  });
 
   it('replays even a minimum deck for six players', () => {
     const ids = Object.freeze([1, 2, 3, 4]);

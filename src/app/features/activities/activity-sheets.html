@@ -24,7 +24,7 @@
             <p>Ігрове поле № {{ page.number }}</p>
           }
           @case ('calls') {
-            <p>Картки для ведучого · Виріжте по пунктиру.</p>
+            <p>Картки для ведучого · Виріжте за пунктиром.</p>
           }
         }
       </header>
@@ -33,7 +33,10 @@
           <div class="rows">
             @for (row of page.rows; track row.target.id) {
               <div class="pair">
-                <app-activity-picture [symbol]="row.target" [label]="label(row.target.labelUk)" />
+                <app-activity-picture
+                  [symbol]="row.target"
+                  [label]="page.words ? '' : label(row.target.labelUk)"
+                />
                 <span class="dots" aria-hidden="true"></span>
                 @if (page.words) {
                   <strong>{{ format(row.match.labelUk) }}</strong>

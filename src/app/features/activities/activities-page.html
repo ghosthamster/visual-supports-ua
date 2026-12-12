@@ -211,16 +211,25 @@
 
       <section>
         <h2>Малюнки ({{ state.pictures.length }})</h2>
-        <label
-          >Замінити малюнки набором
-          <select #preset class="vs-control" (change)="usePreset(preset.value); preset.value = ''">
-            <option value="" disabled selected>Виберіть набір карток</option>
-            <option value="starter">Їжа та іграшки</option>
-            @for (set of presets; track set.id) {
-              <option [value]="set.id">{{ set.titleUk }}</option>
-            }
-          </select>
-        </label>
+        <div class="preset">
+          <label
+            >Замінити малюнки набором
+            <select #preset class="vs-control">
+              <option value="" disabled selected>Виберіть набір карток</option>
+              <option value="starter">Їжа та іграшки</option>
+              @for (set of presets; track set.id) {
+                <option [value]="set.id">{{ set.titleUk }}</option>
+              }
+            </select>
+          </label>
+          <button
+            class="vs-btn vs-btn--secondary"
+            type="button"
+            (click)="preset.value && usePreset(preset.value)"
+          >
+            Застосувати
+          </button>
+        </div>
         <div class="actions">
           <button class="vs-btn" type="button" (click)="pick()">+ Додати малюнок</button>
           @if (state.pictures.length) {
