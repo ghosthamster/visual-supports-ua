@@ -2,7 +2,7 @@
 
 ## Morning summary
 
-**15 PRs merged into `main`**, all with green CI (lint, 379 unit tests, build, 59 Playwright e2e +
+**16 PRs merged into `main`**, all with green CI (lint, 391 unit tests, build, 60 Playwright e2e +
 axe accessibility scans). Every PR was reviewed by a different model from the one that wrote it,
 then I ran lint/tests/build/e2e myself before merging.
 
@@ -13,7 +13,8 @@ npm test -- --watch=false && npm run e2e # unit + browser tests
 ```
 
 ### What to look at (suggested 15-minute tour)
-1. **/** Library: create a board (first-then, schedule, token board, choice board).
+1. **/** Library: tap one of the **«Готові шаблони»** (Ранкова рутина, Спочатку — потім, Жетони, Вибір: перекус,
+   Укриття під час тривоги, Після школи) for a ready board in one tap, or create your own (first-then, schedule, token, choice).
 2. **Editor**: search symbols in Ukrainian («пити», «перерва», «вареники»), undo, autosave, colours.
 3. **Show mode** (▶ on a board): child-facing full screen for a tablet or whiteboard: huge cards, tap to mark done,
    gentle celebration only when finished, long-press (or double-tap / Esc) exit, optional sounds, reduced-motion safe.
@@ -46,6 +47,7 @@ npm test -- --watch=false && npm run e2e # unit + browser tests
 | 13 | +146 Ukrainian words (378 total), all pictures checked by eye |
 | 14 | Print formats: workbook strips, whiteboard landscape, card per page |
 | 15 | Visual timer |
+| 16 | «Готові шаблони»: 6 ready-made boards on the library page |
 
 ### Known gaps / honest notes
 - **Quota gap 01:30–04:10**: all three providers were out of usage (Codex from 00:05, Gemini 00:39, Claude ~01:30). Partial work
@@ -53,7 +55,7 @@ npm test -- --watch=false && npm run e2e # unit + browser tests
 - Ukrainian wording was reviewed by models only. **A native-speaking teacher should go through /vocabulary**
   (weak matches: вареники uses a generic dumpling picture; кисломолочний сир; no good pictograms for сирники,
   обтяжена ковдра, борщ as a separate card, "all clear"/відбій).
-- Not yet built: ready-made board **templates** on the library page (next on the list), A5/A3 paper sizes,
+- Not yet built: A5/A3 paper sizes,
   sharing boards between devices (by design everything stays local in the browser).
 - `npm audit` reported 7 moderate dev-dependency advisories (not reviewed overnight).
 - Some board SCSS files are not Prettier-formatted (lint passes; formatting isn't enforced in CI).
