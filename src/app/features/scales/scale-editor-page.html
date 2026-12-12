@@ -1,0 +1,240 @@
+<div class="top-bar">
+  <a class="back-link" routerLink="/scales">← Усі шкали</a>
+
+  @if (scale()) {
+    <span class="save-status" role="status" aria-live="polite">
+      @switch (status()) {
+        @case ('saving') {
+          Зберігаємо…
+        }
+        @case ('saved') {
+          ✓ Збережено
+        }
+        @case ('failed') {
+          @if (!validationMessage()) {
+            <button type="button" class="vs-btn vs-btn--secondary" (click)="retrySave()">
+              Зберегти ще раз
+            </button>
+          }
+        }
+      }
+    </span>
+  }
+</div>
+
+@if (error()) {
+  <p class="error-banner" role="alert">{{ error() }}</p>
+}
+
+@if (notice()) {
+  <p class="error-banner" role="status">{{ notice() }}</p>
+}
+
+@if (validationMessage()) {
+  <p class="error-banner" role="alert">{{ validationMessage() }}</p>
+}
+
+@if (loading()) {
+  <p role="status">Відкриваємо шкалу…</p>
+} @else if (scale(); as current) {
+  <div class="header-row">
+    <h1>{{ current.title.trim() || 'Шкала без назви' }}</h1>
+    <div class="header-actions">
+      <a class="vs-btn" [routerLink]="['/scales', current.id, 'show']">Показати дитині</a>
+      <a class="vs-btn vs-btn--accent" [routerLink]="['/scales', current.id, 'print']">Друк на A4</a>
+    </div>
+  </div>
+
+  <section class="settings-panel" aria-label="Налаштування шкали">
+    <label class="field field--title">
+      <span>Назва шкали</span>
+      <input
+        #titleInput
+        type="text"
+        class="vs-control"
+        [attr.maxlength]="maxTitleLength"
+        [value]="current.title"
+        (input)="onTitleInput(titleInput.value)"
+        (change)="onTitleCommit(titleInput)"
+        (keydown.enter)="titleInput.blur()"
+      />
+    </label>
+
+    <label class="field">
+      <span>Кількість рівнів</span>
+      <select
+        #countSelect
+        class="vs-control"
+        [value]="current.levelCount"
+        (change)="onLevelCountChange(countSelect.value)"
+      >
+        <option value="5">5 рівнів</option>
+        <option value="3">3 рівні</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Орієнтація</span>
+      <select
+        #orientationSelect
+        class="vs-control"
+        [value]="current.orientation"
+        (change)="onOrientationChange(orientationSelect.value)"
+      >
+        <option value="vertical">Вертикальна</option>
+        <option value="horizontal">Горизонтальна</option>
+      </select>
+    </label>
+
+    <label class="checkbox-field">
+      <input
+        #soundBox
+        type="checkbox"
+        [checked]="current.sound"
+        (change)="onSoundToggle(soundBox.checked)"
+      />
+      <span>Озвучувати рівні</span>
+    </label>
+  </section>
+
+  @if (hiddenLevelNumbers()) {
+    <p class="hint">
+      Рівні {{ hiddenLevelNumbers() }} приховано, але їхній вміст збережено до закриття сторінки.
+      Поверніть більшу кількість рівнів, щоб відновити їх.
+    </p>
+  }
+
+  @if (current.sound) {
+    <p class="hint">
+      Для озвучення потрібен український голос на пристрої. Без нього рівні підсвічуватимуться без
+      звуку.
+    </p>
+  }
+
+  <section aria-labelledby="levels-heading">
+    <h2 id="levels-heading">Рівні шкали</h2>
+    <ol class="levels-list">
+      @for (level of current.levels; track level.number; let i = $index) {
+        <li class="level-card" [style.--level-color]="level.color">
+          <div
+            class="level-badge"
+            [style.background]="level.color"
+            [style.color]="badgeTextColor(level.color)"
+          >
+            <span class="level-num">{{ level.number }}</span>
+          </div>
+
+          <div class="level-symbol">
+            <button
+              type="button"
+              class="symbol-slot"
+              [attr.aria-label]="
+                level.symbolId
+                  ? 'Змінити піктограму для рівня ' + level.number
+                  : 'Обрати піктограму для рівня ' + level.number
+              "
+              (click)="openSymbolPicker(i)"
+            >
+              @if (level.symbolId && images().get(level.symbolId); as url) {
+                <img crossorigin="anonymous" [src]="url" alt="" />
+              } @else {
+                <span class="symbol-placeholder">Обрати піктограму</span>
+              }
+            </button>
+            @if (level.symbolId) {
+              <button
+                type="button"
+                class="clear-symbol-btn"
+                [attr.aria-label]="'Прибрати піктограму рівня ' + level.number"
+                (click)="clearLevelSymbol(i)"
+              >
+                Прибрати
+              </button>
+            }
+          </div>
+
+          <div class="level-fields">
+            <label class="field">
+              <span>Підпис рівня {{ level.number }}</span>
+              <input
+                #labelInput
+                type="text"
+                class="vs-control"
+                [attr.maxlength]="maxLabelLength"
+                [value]="level.label"
+                (input)="onLevelText(i, 'label', labelInput.value)"
+                (blur)="onLevelBlur(i, 'label', labelInput)"
+              />
+            </label>
+
+            <label class="field">
+              <span>Опис рівня {{ level.number }} (необов’язково)</span>
+              <input
+                #descInput
+                type="text"
+                class="vs-control"
+                [attr.maxlength]="maxDescriptionLength"
+                [value]="level.description ?? ''"
+                placeholder="Коротко: що відбувається на цьому рівні"
+                (input)="onLevelText(i, 'description', descInput.value)"
+                (blur)="onLevelBlur(i, 'description', descInput)"
+              />
+            </label>
+
+            <label class="field">
+              <span>Що можна зробити на рівні {{ level.number }} (необов’язково)</span>
+              <input
+                #strategyInput
+                type="text"
+                class="vs-control"
+                [attr.maxlength]="maxStrategyLength"
+                [value]="level.strategy ?? ''"
+                placeholder="Наприклад: подихати, попросити перерву, одягти навушники"
+                (input)="onLevelText(i, 'strategy', strategyInput.value)"
+                (blur)="onLevelBlur(i, 'strategy', strategyInput)"
+              />
+            </label>
+
+            <div class="color-row">
+              <span class="color-label" [id]="'color-label-' + level.number">Колір рівня</span>
+              <div
+                class="swatches"
+                role="group"
+                [attr.aria-labelledby]="'color-label-' + level.number"
+              >
+                @for (swatch of palette; track swatch.hex) {
+                  <button
+                    type="button"
+                    class="swatch-btn"
+                    [class.is-active]="level.color.toLowerCase() === swatch.hex.toLowerCase()"
+                    [style.background]="swatch.hex"
+                    [style.color]="badgeTextColor(swatch.hex)"
+                    [attr.aria-pressed]="level.color.toLowerCase() === swatch.hex.toLowerCase()"
+                    [attr.aria-label]="'Рівень ' + level.number + ': ' + swatch.nameUk"
+                    (click)="onLevelColor(i, swatch.hex)"
+                  >
+                    @if (level.color.toLowerCase() === swatch.hex.toLowerCase()) {
+                      <span aria-hidden="true">✓</span>
+                    }
+                  </button>
+                }
+                <label class="custom-color">
+                  <span class="sr-only">Власний колір рівня {{ level.number }}</span>
+                  <input
+                    #colorInput
+                    type="color"
+                    [value]="level.color"
+                    [attr.aria-label]="'Власний колір рівня ' + level.number"
+                    (input)="onLevelColor(i, colorInput.value)"
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+        </li>
+      }
+    </ol>
+  </section>
+
+  <app-symbol-picker (picked)="onSymbolPicked($event)" />
+}

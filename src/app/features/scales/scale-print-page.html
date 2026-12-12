@@ -1,0 +1,141 @@
+@if (loading()) {
+  <p class="no-print" role="status">Готуємо шкалу до друку…</p>
+} @else if (error()) {
+  <div class="state-box no-print">
+    <p role="alert">{{ error() }}</p>
+    <a class="vs-btn" routerLink="/scales">До шкал</a>
+  </div>
+} @else if (scale(); as current) {
+  <div class="print-tools no-print">
+    <a class="vs-btn vs-btn--secondary" [routerLink]="['/scales', current.id]">
+      ← До редагування
+    </a>
+
+    <label class="option-control">
+      <span>Формат друку</span>
+      <select
+        #modeSelect
+        class="vs-control"
+        [value]="mode()"
+        (change)="setMode(modeSelect.value)"
+      >
+        <option value="poster">Плакат A4 (1 на аркуші)</option>
+        <option value="cards2">Картки для вирізання (2 на аркуші)</option>
+      </select>
+    </label>
+
+    @if (mode() === 'cards2') {
+      <label class="option-checkbox">
+        <input type="checkbox" [checked]="cutLines()" (change)="cutLines.set(!cutLines())" />
+        <span>Лінії розрізу</span>
+      </label>
+    }
+
+    <button
+      type="button"
+      class="vs-btn"
+      [disabled]="attribution() === undefined"
+      (click)="print()"
+    >
+      Друкувати
+    </button>
+  </div>
+
+  <h1 class="sr-only no-print">Друк шкали «{{ current.title }}»</h1>
+
+  @if (attribution() !== undefined) {
+    <div class="sheets-preview">
+      <app-print-sheet
+        format="a4"
+        [attribution]="attribution()!"
+        [showCutMarks]="mode() === 'cards2' && cutLines()"
+        [showVelcroDots]="false"
+        [matchPrintLayout]="true"
+        [isLast]="true"
+      >
+        @if (mode() === 'poster') {
+          <section class="poster">
+            <header class="poster-head">
+              <h2>{{ current.title }}</h2>
+            </header>
+
+            <div
+              class="poster-levels"
+              [class.is-horizontal]="current.orientation === 'horizontal'"
+              [style.--count]="current.levels.length"
+            >
+              @for (level of current.levels; track level.number) {
+                <article class="poster-level" [style.--level-color]="level.color">
+                  <div
+                    class="poster-num"
+                    [style.background]="level.color"
+                    [style.color]="badgeTextColor(level.color)"
+                  >
+                    {{ level.number }}
+                  </div>
+
+                  @if (level.symbolId && images().get(level.symbolId); as url) {
+                    <div class="poster-pic">
+                      <img crossorigin="anonymous" [src]="url" alt="" />
+                    </div>
+                  }
+
+                  <div class="poster-copy">
+                    <h3 class="poster-label">{{ level.label }}</h3>
+                    @if (level.description) {
+                      <p class="poster-desc">{{ level.description }}</p>
+                    }
+                    @if (level.strategy) {
+                      <p class="poster-strategy">
+                        <strong>Що можна зробити:</strong> {{ level.strategy }}
+                      </p>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
+        } @else {
+          <div class="cards-grid" [class.show-cuts]="cutLines()">
+            @for (copy of cardCopies; track copy) {
+              <section class="cut-card">
+                <header class="card-head">
+                  <h2>{{ current.title }}</h2>
+                </header>
+
+                <div class="card-levels" [style.--count]="current.levels.length">
+                  @for (level of current.levels; track level.number) {
+                    <article class="card-level" [style.--level-color]="level.color">
+                      <div
+                        class="card-num"
+                        [style.background]="level.color"
+                        [style.color]="badgeTextColor(level.color)"
+                      >
+                        {{ level.number }}
+                      </div>
+
+                      @if (level.symbolId && images().get(level.symbolId); as url) {
+                        <div class="card-pic">
+                          <img crossorigin="anonymous" [src]="url" alt="" />
+                        </div>
+                      }
+
+                      <div class="card-copy">
+                        <strong class="card-label">{{ level.label }}</strong>
+                        @if (level.strategy) {
+                          <span class="card-strategy">{{ level.strategy }}</span>
+                        } @else if (level.description) {
+                          <span class="card-strategy">{{ level.description }}</span>
+                        }
+                      </div>
+                    </article>
+                  }
+                </div>
+              </section>
+            }
+          </div>
+        }
+      </app-print-sheet>
+    </div>
+  }
+}

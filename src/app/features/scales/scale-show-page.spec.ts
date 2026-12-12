@@ -1,0 +1,137 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { routes } from '../../app.routes';
+import { defaultScaleLevels, type Scale } from '../../core/scale';
+import { ScaleRepository } from '../../core/services/scale-repository';
+import { KidSession } from '../kid-home/kid-session';
+import { ScaleShowPage } from './scale-show-page';
+
+function makeScale(overrides: Partial<Scale> = {}): Scale {
+  return {
+    id: 'scale-1',
+    title: 'Мій голос',
+    levelCount: 3,
+    levels: defaultScaleLevels(3).map((level) => ({
+      ...level,
+      label: `Рівень ${level.number}`,
+      strategy: `Крок ${level.number}`,
+    })),
+    orientation: 'vertical',
+    sound: false,
+    createdAt: 1,
+    updatedAt: 100,
+    ...overrides,
+  };
+}
+
+describe('ScaleShowPage', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+  });
+
+  afterEach(() => {
+    sessionStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('serializes concurrent sound toggles and highlights tapped levels', async () => {
+    const initial = makeScale({ sound: false, updatedAt: 100 });
+    const pendingSaves: { snapshot: Scale; resolve: (saved: Scale) => void }[] = [];
+
+    const repoStub = {
+      get: vi.fn(async () => initial),
+      pictures: vi.fn(async () => new Map()),
+      save: vi.fn(
+        (scale: Scale) =>
+          new Promise<Scale>((resolve) => {
+            pendingSaves.push({ snapshot: scale, resolve });
+          }),
+      ),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), { provide: ScaleRepository, useValue: repoStub }],
+    });
+
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/scales/scale-1/show', ScaleShowPage);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const root = harness.routeNativeElement!;
+    const soundBtn = () => root.querySelector<HTMLButtonElement>('.corner-btn--sound')!;
+
+    expect(soundBtn().getAttribute('aria-pressed')).toBe('false');
+    soundBtn().click();
+    harness.detectChanges();
+    expect(repoStub.save).toHaveBeenCalledTimes(1);
+    expect(pendingSaves[0].snapshot.sound).toBe(true);
+
+    soundBtn().click();
+    harness.detectChanges();
+    expect(repoStub.save).toHaveBeenCalledTimes(1);
+
+    pendingSaves[0].resolve({ ...pendingSaves[0].snapshot, updatedAt: 101 });
+    await Promise.resolve();
+    await Promise.resolve();
+    harness.detectChanges();
+
+    expect(repoStub.save).toHaveBeenCalledTimes(2);
+    expect(pendingSaves[1].snapshot.sound).toBe(false);
+    expect(pendingSaves[1].snapshot.updatedAt).toBe(101);
+
+    pendingSaves[1].resolve({ ...pendingSaves[1].snapshot, updatedAt: 102 });
+    await Promise.resolve();
+    await Promise.resolve();
+    harness.detectChanges();
+
+    const buttons = root.querySelectorAll<HTMLButtonElement>('.level-btn');
+    expect(buttons).toHaveLength(3);
+    buttons[1].click();
+    harness.detectChanges();
+    expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('.selected-banner')?.textContent).toContain('Крок 2');
+    expect(page).toBeTruthy();
+  });
+
+  it('allows /scales/:id/show?from=kid inside an active kid session and returns to /kid on exit', async () => {
+    const repoStub = {
+      get: vi.fn(async () => makeScale()),
+      pictures: vi.fn(async () => new Map()),
+      save: vi.fn(async (s: Scale) => s),
+      scales: Promise.resolve([] as Scale[]),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), { provide: ScaleRepository, useValue: repoStub }],
+    });
+
+    const kidSession = TestBed.inject(KidSession);
+    const router = TestBed.inject(Router);
+    kidSession.start();
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/scales/scale-1/show?from=kid', ScaleShowPage);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(router.url).toBe('/scales/scale-1/show?from=kid');
+    const dialog = harness.routeNativeElement!.querySelector('dialog.show-dialog')!;
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    await harness.fixture.whenStable();
+    expect(router.url).toBe('/kid');
+
+    // Without ?from=kid during an active kid session, route guard redirects to /kid.
+    await harness.navigateByUrl('/scales/scale-1/show');
+    await harness.fixture.whenStable();
+    expect(router.url).toBe('/kid');
+  });
+});

@@ -1,5 +1,6 @@
 import { inject, Injectable, type OnDestroy } from '@angular/core';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
+import { clearScaleSymbol, scaleUsesSymbol } from '../scale';
 import { clearTalkBoardSymbol, talkBoardUsesSymbol } from '../talk-board';
 import { APP_DB } from './app-db';
 import { ArasaacClient } from './arasaac-client';
@@ -12,26 +13,31 @@ export interface SymbolUsage {
   readonly boardIds: readonly string[];
   readonly storyIds: readonly string[];
   readonly talkBoardIds: readonly string[];
+  readonly scaleIds: readonly string[];
 }
 
 export class SymbolInUseError extends Error implements SymbolUsage {
   readonly boards: number;
   readonly stories: number;
   readonly talkBoards: number;
+  readonly scales: number;
   readonly boardIds: readonly string[];
   readonly storyIds: readonly string[];
   readonly talkBoardIds: readonly string[];
+  readonly scaleIds: readonly string[];
 
-  constructor({ boardIds, storyIds, talkBoardIds }: SymbolUsage) {
+  constructor({ boardIds, storyIds, talkBoardIds, scaleIds }: SymbolUsage) {
     super(
-      'Цей символ використовується на дошках, у соціальних історіях або на дошках спілкування.',
+      'Цей символ використовується на дошках, у соціальних історіях, на дошках спілкування або у шкалах.',
     );
     this.boardIds = [...boardIds];
     this.storyIds = [...storyIds];
     this.talkBoardIds = [...talkBoardIds];
+    this.scaleIds = [...scaleIds];
     this.boards = boardIds.length;
     this.stories = storyIds.length;
     this.talkBoards = talkBoardIds.length;
+    this.scales = scaleIds.length;
   }
 }
 
@@ -40,6 +46,7 @@ export interface DeleteSymbolOptions {
   confirmedBoardIds?: readonly string[];
   confirmedStoryIds?: readonly string[];
   confirmedTalkBoardIds?: readonly string[];
+  confirmedScaleIds?: readonly string[];
 }
 
 function sameIdSet(actual: readonly string[], expected: readonly string[]): boolean {
@@ -148,40 +155,41 @@ export class SymbolLibraryService implements OnDestroy {
 
   /** Called inside the caller's transaction so the preview and deletion use identical filters. */
   private async readUsage(id: string) {
-    const [boards, stories, talkBoards] = await Promise.all([
+    const [boards, stories, talkBoards, scales] = await Promise.all([
       this.db.boards.filter((board) => boardUsesSymbol(board, id)).toArray(),
       this.db.stories.filter((story) => storyUsesSymbol(story, id)).toArray(),
       this.db.talkBoards.filter((board) => talkBoardUsesSymbol(board, id)).toArray(),
+      this.db.scales.filter((scale) => scaleUsesSymbol(scale, id)).toArray(),
     ]);
     const usage: SymbolUsage = {
       boardIds: boards.map((board) => board.id),
       storyIds: stories.map((story) => story.id),
       talkBoardIds: talkBoards.map((board) => board.id),
+      scaleIds: scales.map((scale) => scale.id),
     };
-    return { boards, stories, talkBoards, usage };
+    return { boards, stories, talkBoards, scales, usage };
   }
 
   async findUsage(id: string): Promise<SymbolUsage> {
-    const { boards, stories, talkBoards } = this.db;
+    const { boards, stories, talkBoards, scales } = this.db;
     return this.db.transaction(
       'r',
-      boards,
-      stories,
-      talkBoards,
+      [boards, stories, talkBoards, scales],
       async () => (await this.readUsage(id)).usage,
     );
   }
 
   /** Re-check the confirmed ids, clear references and delete the symbol under one write lock. */
   async deleteSafely(id: string, options: DeleteSymbolOptions = {}): Promise<void> {
-    const { boards, stories, talkBoards, symbols } = this.db;
-    await this.db.transaction('rw', [boards, stories, talkBoards, symbols], async () => {
+    const { boards, stories, talkBoards, scales, symbols } = this.db;
+    await this.db.transaction('rw', [boards, stories, talkBoards, scales, symbols], async () => {
       const affected = await this.readUsage(id);
-      const { boardIds, storyIds, talkBoardIds } = affected.usage;
+      const { boardIds, storyIds, talkBoardIds, scaleIds } = affected.usage;
       if (
         !sameIdSet(boardIds, options.confirmedBoardIds ?? []) ||
         !sameIdSet(storyIds, options.confirmedStoryIds ?? []) ||
-        !sameIdSet(talkBoardIds, options.confirmedTalkBoardIds ?? [])
+        !sameIdSet(talkBoardIds, options.confirmedTalkBoardIds ?? []) ||
+        !sameIdSet(scaleIds, options.confirmedScaleIds ?? [])
       ) {
         throw new SymbolInUseError(affected.usage);
       }
@@ -194,6 +202,9 @@ export class SymbolLibraryService implements OnDestroy {
       }
       for (const board of affected.talkBoards) {
         await talkBoards.put(clearTalkBoardSymbol(board, id, now));
+      }
+      for (const scale of affected.scales) {
+        await scales.put(clearScaleSymbol(scale, id, now));
       }
       await symbols.delete(id);
     });

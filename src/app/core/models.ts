@@ -1,3 +1,4 @@
+import type { Scale } from './scale';
 import type { TalkBoard } from './talk-board';
 
 /**
@@ -162,7 +163,7 @@ export const ARASAAC_ATTRIBUTION =
   'Піктограми: Sergio Palao. Походження: ARASAAC (http://www.arasaac.org). ' +
   'Ліцензія: CC (BY-NC-SA). Власник: Уряд Арагону (Іспанія).';
 
-export const BACKUP_SCHEMA_VERSION = 3;
+export const BACKUP_SCHEMA_VERSION = 4;
 
 export interface BackupFile {
   app: 'visual-supports-ua';
@@ -172,6 +173,7 @@ export interface BackupFile {
   boards: Board[];
   stories: Story[];
   talkBoards: TalkBoard[];
+  scales: Scale[];
   childProfiles: ChildProfile[];
   settings?: AppSettings;
 }

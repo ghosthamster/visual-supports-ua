@@ -54,6 +54,7 @@ describe('Settings', () => {
       boards: 3,
       stories: 4,
       talkBoards: 5,
+      scales: 6,
       profiles: 2,
       symbols: 45,
     });
@@ -61,6 +62,7 @@ describe('Settings', () => {
       boards: 7,
       stories: 8,
       talkBoards: 9,
+      scales: 10,
       profiles: 1,
       symbols: 12,
     });
@@ -161,8 +163,10 @@ describe('Settings', () => {
     await pickFile();
     expect(backup.inspectBackup).toHaveBeenCalledWith(file);
     expect(dialog().textContent).toMatch(/Дошок — 3, символів — 45, профілів —\s*2/);
-    expect(dialog().textContent).toMatch(/соціальних історій —\s*4, дошок спілкування —\s*5/);
-    expect(dialog().textContent).toContain('соціальних історій і дошок спілкування');
+    expect(dialog().textContent).toMatch(
+      /соціальних історій —\s*4, дошок спілкування —\s*5, шкал —\s*6/,
+    );
+    expect(dialog().textContent).toContain('соціальних історій, дошок спілкування і');
     expect(backup.importBackup).not.toHaveBeenCalled();
     await click('Об’єднати');
     expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
@@ -177,7 +181,9 @@ describe('Settings', () => {
     await pickFile();
     await click('Замінити все');
     expect(dialog().textContent).toMatch(/дошок — 7, символів —\s*12, профілів — 1/);
-    expect(dialog().textContent).toMatch(/соціальних історій —\s*8, дошок спілкування —\s*9/);
+    expect(dialog().textContent).toMatch(
+      /соціальних історій —\s*8, дошок спілкування —\s*9, шкал —\s*10/,
+    );
     expect(button(dialog(), 'Підтвердити заміну').disabled).toBe(true);
     expect(backup.importBackup).not.toHaveBeenCalled();
     enter(dialog(), 'input', ' заміниТи ');
