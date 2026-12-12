@@ -3,9 +3,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, from, interval, map, of } from 'rxjs';
 import type { Board, BoardType, ChildProfile } from '../../core/models';
+import { ArasaacClient } from '../../core/services/arasaac-client';
 import { BoardRepository } from '../../core/services/board-repository';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { BoardCard } from './board-card';
+import { BoardTemplateService } from './board-template.service';
+import { BOARD_TEMPLATES, BOARD_TYPE_BADGE, pinnedId, type BoardTemplate } from './board-templates';
 import { templates } from './templates';
 import { TemplateIllustration } from './template-illustration';
 
@@ -19,7 +22,16 @@ import { TemplateIllustration } from './template-illustration';
 export class Library {
   private readonly repo = inject(BoardRepository);
   private readonly router = inject(Router);
+  private readonly templateService = inject(BoardTemplateService);
+  private readonly arasaac = inject(ArasaacClient);
   protected readonly templates = templates;
+  protected readonly readyTemplates = BOARD_TEMPLATES.map((template) => ({
+    template,
+    badge: BOARD_TYPE_BADGE[template.type],
+    pictures: template.preview.map((word) =>
+      this.arasaac.imageUrl(pinnedId(word)!, { resolution: 300 }),
+    ),
+  }));
   protected readonly loadFailed = signal(false);
   protected readonly boards = toSignal<Board[]>(
     from(this.repo.boards).pipe(
@@ -59,15 +71,29 @@ export class Library {
     );
   });
 
+  protected hide(event: Event) {
+    (event.target as HTMLElement).hidden = true;
+  }
+
+  protected async createFromTemplate(template: BoardTemplate) {
+    await this.open(async (childProfileId) =>
+      this.templateService.create(template, childProfileId ? { childProfileId } : {}),
+    );
+  }
+
   protected async create(type: BoardType) {
+    await this.open(async (childProfileId) =>
+      childProfileId ? this.repo.create(type, { childProfileId }) : this.repo.create(type),
+    );
+  }
+
+  private async open(make: (childProfileId: string) => Promise<Board>) {
     if (this.creating()) return;
     this.creating.set(true);
     this.error.set('');
     try {
       const childProfileId = this.selected();
-      const board = childProfileId
-        ? await this.repo.create(type, { childProfileId })
-        : await this.repo.create(type);
+      const board = await make(childProfileId);
       await this.router.navigate(['/board', board.id, 'edit']);
     } catch {
       this.error.set('Не вдалося створити або відкрити дошку. Перевірте збережені дошки.');

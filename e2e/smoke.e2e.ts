@@ -43,6 +43,37 @@ test.describe('boards', () => {
     await expect(page.locator(`a[href="${editor}"]`).first()).toBeVisible();
   });
 
+  test('ready template: one tap opens a prefilled editor, reload keeps the cards', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Готові шаблони' })).toBeVisible();
+    await page.getByRole('button', { name: /^Ранкова рутина/ }).click();
+    await page.waitForURL(/\/board\/[^/]+\/edit$/);
+    await expect(page.getByLabel('Назва дошки')).toHaveValue('Ранкова рутина');
+    const steps = [
+      'прокинутися',
+      'туалет',
+      'мити руки',
+      'одягнутися',
+      'сніданок',
+      'чистити зуби',
+      'йти до школи',
+    ];
+    const expectCards = async () => {
+      for (const [i, step] of steps.entries()) {
+        await expect(
+          page.getByRole('button', { name: new RegExp(`^Картка ${i + 1}\\W+${step}`, 'i') }),
+        ).toBeVisible();
+      }
+    };
+    await expectCards();
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    await page.reload();
+    await expectCards();
+  });
+
   test('show route renders the board', async ({ page }) => {
     const editor = await createFirstThenBoard(page);
     await addCard(page, 1, 'пити', 'пити');
@@ -177,7 +208,7 @@ test.describe('app shell', () => {
 
 test('Now/Next keeps both captions inside the stage across screen sizes', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /Розклад/ }).click();
+  await page.getByRole('button', { name: /^Розклад/ }).click();
   await page.getByRole('button', { name: 'Зараз і далі' }).click();
   const labels = ['йти до школи', 'роздягнутися', 'ранкове коло', 'читати книгу', 'зібрати речі'];
   for (const [i, label] of labels.entries()) {

@@ -1,7 +1,18 @@
 <div class="row between">
   <h1>Мої дошки</h1>
   <a class="timer-link" routerLink="/timer">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
       <circle cx="12" cy="13" r="8" />
       <path d="M12 13V8M9 2h6" />
     </svg>
@@ -41,6 +52,29 @@
   @if (error()) {
     <p role="alert">{{ error() }}</p>
   }
+</section>
+
+<section aria-labelledby="ready">
+  <h2 id="ready">Готові шаблони</h2>
+  <div class="templates">
+    @for (item of readyTemplates; track item.template.id) {
+      <button
+        class="template-tile"
+        [disabled]="creating()"
+        (click)="createFromTemplate(item.template)"
+      >
+        <span class="pictures">
+          @for (src of item.pictures; track $index) {
+            <img crossorigin="anonymous" [src]="src" alt="" loading="lazy" (error)="hide($event)" />
+          }
+        </span>
+        <span class="copy">
+          <strong>{{ item.template.title }}</strong>
+          <span class="badge">{{ item.badge }}</span>
+        </span>
+      </button>
+    }
+  </div>
 </section>
 
 <section aria-labelledby="saved">
