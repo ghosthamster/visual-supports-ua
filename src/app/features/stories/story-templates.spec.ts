@@ -95,6 +95,38 @@ describe('STORY_TEMPLATES', () => {
     expect(airRaid.pages.some((p) => p.text.includes('чекаємо на відбій'))).toBe(true);
     expect(storyTemplatePinnedId('укриття')).toBe(37549);
   });
+
+  it('follows Carol Gray style: no threats, no unkeepable promises, no russianisms', () => {
+    const forbidden: readonly [string, RegExp][] = [
+      ['threat «якщо ти не…»', /(?<!\p{L})якщо ти не(?!\p{L})/iu],
+      ['pain promise', /(?<!\p{L})(не буде боляче|зовсім не боляче|без болю)(?!\p{L})/iu],
+      [
+        'safety guarantee',
+        /(?<!\p{L})(нічого поганого не станеться|нічого не станеться)(?!\p{L})/iu,
+      ],
+      [
+        'russianism',
+        /(?<!\p{L})(приймати участь|на протязі|в даний момент|при зустрічі)(?!\p{L})/iu,
+      ],
+      ['masculine first-person past', /(?<!\p{L})я [\p{L}]+(вся|ив|ів|ав)(?!\p{L})/iu],
+    ];
+    for (const [name, pattern] of forbidden) {
+      for (const template of STORY_TEMPLATES) {
+        for (const page of template.pages) {
+          expect(page.text, `${template.id}: ${name}`).not.toMatch(pattern);
+        }
+        expect(template.summary, `${template.id}: ${name} in summary`).not.toMatch(pattern);
+      }
+    }
+  });
+
+  it('keeps the shelter and blackout stories calm and free of open flames', () => {
+    const shelter = STORY_TEMPLATES.find((t) => t.id === 'in-shelter')!;
+    expect(shelter.pages.map((p) => p.text).join(' ')).toContain('відбій');
+    const outage = STORY_TEMPLATES.find((t) => t.id === 'power-outage')!;
+    expect(storyTemplateWords(outage)).not.toContain('свічка');
+    expect(outage.pages.map((p) => p.text).join(' ')).not.toMatch(/свічк/iu);
+  });
 });
 
 describe('StoryTemplateService', () => {

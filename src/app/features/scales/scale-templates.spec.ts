@@ -25,10 +25,10 @@ describe('Scale templates and validation', () => {
       'Мій біль',
       'Скільки енергії',
       'Як я себе почуваю',
-      'Рівень тривоги',
-      'Рівень втоми',
-      'Розмір проблеми',
-      'Відчуття голоду',
+      'Моя тривога',
+      'Моя втома',
+      'Наскільки велика проблема',
+      'Мій голод',
       'Особистий простір',
       'Наскільки складне завдання',
       'Чи потрібна перерва',
@@ -72,6 +72,21 @@ describe('Scale templates and validation', () => {
         updatedAt: 1,
       };
       expect(validScale(scale)).toBe(true);
+    },
+  );
+
+  it.each(SCALE_TEMPLATES)(
+    'template «$title» is graded: default colour ramp, distinct labels and strategies',
+    (template) => {
+      const ramp = defaultScaleColors(template.levelCount);
+      for (const [index, level] of template.levels.entries()) {
+        expect(level.color, `${template.id} level ${level.number}`).toBe(ramp[index]);
+      }
+      for (const field of ['label', 'description', 'strategy'] as const) {
+        const values = template.levels.map((level) => level[field]);
+        expect(new Set(values).size, `${template.id}: duplicate ${field}`).toBe(values.length);
+      }
+      expect(template.summary.endsWith('.')).toBe(true);
     },
   );
 
