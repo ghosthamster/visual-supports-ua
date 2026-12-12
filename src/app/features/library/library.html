@@ -47,6 +47,14 @@
   <div class="drop" aria-hidden="true">Відпустіть файл тут, щоб відкрити дошку</div>
 }
 
+@if (showWelcome()) {
+  <app-welcome-hero
+    (createBoard)="scrollToSection('create')"
+    (useTemplate)="scrollToSection('ready')"
+    (dismiss)="dismissWelcome()"
+  />
+}
+
 <section aria-labelledby="create">
   <div class="row">
     <h2 id="create">Створити</h2>

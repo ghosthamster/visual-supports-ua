@@ -12,6 +12,7 @@ const ROUTES = [
   '/themes',
   '/timer',
   '/settings',
+  '/about',
   '/import',
 ];
 

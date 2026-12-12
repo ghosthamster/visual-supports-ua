@@ -107,6 +107,11 @@ a {
   color: var(--color-text);
 }
 
+/* Hide the app footer during full-screen board show mode and the running visual timer. */
+app-root:has(app-board-show-page, app-show-board, app-timer-run) .app-footer {
+  display: none;
+}
+
 @media print {
   .no-print,
   .vs-btn,

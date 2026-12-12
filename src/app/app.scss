@@ -1,3 +1,9 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
 .app-header {
   position: sticky;
   top: 0;
@@ -8,7 +14,13 @@
 }
 
 @media (max-height: 600px) {
-  .app-header {
+  :host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.app-header {
     position: static;
   }
 }
@@ -233,9 +245,59 @@
 }
 
 .app-main {
+  width: 100%;
+  flex: 1 0 auto;
   max-width: var(--container-max);
   margin: 0 auto;
   padding: var(--space-6) var(--space-5);
+}
+
+.app-footer {
+  border-top: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.footer-inner {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+}
+
+.footer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-2);
+  margin-inline-start: calc(var(--space-2) * -1);
+  border-radius: var(--radius-sm);
+  color: var(--color-primary);
+  font-weight: var(--weight-bold);
+  text-decoration: none;
+
+  &:hover,
+  &.active {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.footer-credit {
+  margin: 0;
+  line-height: var(--leading-normal);
+
+  a {
+    color: var(--color-primary);
+    font-weight: var(--weight-semibold);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 @media (max-width: 1023.98px) and (min-width: 640px) {
@@ -338,7 +400,21 @@
   }
 
   .app-main {
-    padding: var(--space-4) var(--space-3)
-      calc(var(--touch-target-min) + var(--space-8) + env(safe-area-inset-bottom, 0px));
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .app-footer {
+    padding-bottom: calc(var(--touch-target-min) + var(--space-3) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .footer-inner {
+    padding: var(--space-2) var(--space-3);
+  }
+}
+
+@media print {
+  :host {
+    display: block;
+    min-height: 0;
   }
 }

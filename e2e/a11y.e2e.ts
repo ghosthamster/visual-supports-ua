@@ -54,6 +54,7 @@ for (const theme of THEMES) {
       ['themes', '/themes', 'Порівняння тем оформлення'],
       ['timer', '/timer', 'Таймер'],
       ['settings', '/settings', 'Налаштування'],
+      ['about', '/about', 'Про проєкт'],
       ['import: pick a file', '/import', 'Отримана дошка'],
     ];
     for (const [name, url, heading] of pages) {

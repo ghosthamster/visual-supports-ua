@@ -208,4 +208,21 @@ describe('App', () => {
     popover?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     expect(document.activeElement).toBe(options[3]);
   });
+
+  it('renders a footer with a link to «Про проєкт» and ARASAAC attribution', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/');
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const footer = el.querySelector('footer.app-footer');
+    expect(footer).not.toBeNull();
+    expect(footer?.classList.contains('no-print')).toBe(true);
+    const aboutLink = footer?.querySelector<HTMLAnchorElement>('a[href="/about"]');
+    expect(aboutLink?.textContent?.trim()).toBe('Про проєкт');
+    expect(footer?.textContent).toContain('ARASAAC');
+    expect(footer?.textContent).toContain('Sergio Palao');
+  });
 });
