@@ -7,7 +7,7 @@ import { StoryTemplateService } from './story-template.service';
 import { STORY_TEMPLATES, storyTemplatePinnedId, storyTemplateWords } from './story-templates';
 
 describe('STORY_TEMPLATES', () => {
-  it('defines twelve starter Ukrainian social stories with unique ids and titles', () => {
+  it('defines 36 starter Ukrainian social stories with unique ids and titles', () => {
     expect(STORY_TEMPLATES.map((t) => t.title)).toEqual([
       'Я йду до перукаря',
       'Коли звучить тривога',
@@ -21,8 +21,33 @@ describe('STORY_TEMPLATES', () => {
       'Коли гучно',
       'Я їм у їдальні',
       'Я лягаю спати',
+      'Перший день у школі',
+      'Евакуація з будинку',
+      'Ми в укритті',
+      'У гостях у бабусі й дідуся',
+      'День народження друга',
+      'Коли я програю у грі',
+      'Коли плани змінюються',
+      'Ми йдемо в магазин',
+      'Ми їдемо потягом',
+      'Мені роблять щеплення',
+      'Я здаю аналіз крові',
+      'Купання і миття голови',
+      'Я чищу зуби',
+      'Туалет у школі',
+      'Я прошу про допомогу',
+      'Я ввічливо кажу «ні»',
+      'Я ділюся іграшками',
+      'Новий одяг',
+      'Новий рік',
+      'Я йду в басейн',
+      'День фотографій',
+      'Коли хтось плаче',
+      'Коли вимикають світло',
+      'Ремінь безпеки в машині',
     ]);
     expect(new Set(STORY_TEMPLATES.map((t) => t.id)).size).toBe(STORY_TEMPLATES.length);
+    expect(new Set(STORY_TEMPLATES.map((t) => t.title)).size).toBe(STORY_TEMPLATES.length);
   });
 
   it('references only curated VOCABULARY_UK entries with pinned ARASAAC ids', () => {
@@ -69,6 +94,38 @@ describe('STORY_TEMPLATES', () => {
     const airRaid = STORY_TEMPLATES.find((t) => t.id === 'air-raid')!;
     expect(airRaid.pages.some((p) => p.text.includes('чекаємо на відбій'))).toBe(true);
     expect(storyTemplatePinnedId('укриття')).toBe(37549);
+  });
+
+  it('follows Carol Gray style: no threats, no unkeepable promises, no russianisms', () => {
+    const forbidden: readonly [string, RegExp][] = [
+      ['threat «якщо ти не…»', /(?<!\p{L})якщо ти не(?!\p{L})/iu],
+      ['pain promise', /(?<!\p{L})(не буде боляче|зовсім не боляче|без болю)(?!\p{L})/iu],
+      [
+        'safety guarantee',
+        /(?<!\p{L})(нічого поганого не станеться|нічого не станеться)(?!\p{L})/iu,
+      ],
+      [
+        'russianism',
+        /(?<!\p{L})(приймати участь|на протязі|в даний момент|при зустрічі)(?!\p{L})/iu,
+      ],
+      ['masculine first-person past', /(?<!\p{L})я [\p{L}]+(вся|ив|ів|ав)(?!\p{L})/iu],
+    ];
+    for (const [name, pattern] of forbidden) {
+      for (const template of STORY_TEMPLATES) {
+        for (const page of template.pages) {
+          expect(page.text, `${template.id}: ${name}`).not.toMatch(pattern);
+        }
+        expect(template.summary, `${template.id}: ${name} in summary`).not.toMatch(pattern);
+      }
+    }
+  });
+
+  it('keeps the shelter and blackout stories calm and free of open flames', () => {
+    const shelter = STORY_TEMPLATES.find((t) => t.id === 'in-shelter')!;
+    expect(shelter.pages.map((p) => p.text).join(' ')).toContain('відбій');
+    const outage = STORY_TEMPLATES.find((t) => t.id === 'power-outage')!;
+    expect(storyTemplateWords(outage)).not.toContain('свічка');
+    expect(outage.pages.map((p) => p.text).join(' ')).not.toMatch(/свічк/iu);
   });
 });
 
