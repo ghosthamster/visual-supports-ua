@@ -234,6 +234,27 @@ describe('Library', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
+    it('keeps the drop hint while the pointer crosses child elements', async () => {
+      const fire = (type: string) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'dataTransfer', { value: { files: [], types: ['Files'] } });
+        document.dispatchEvent(event);
+      };
+      const hint = async () => {
+        await fixture.whenStable();
+        return root.querySelector('.drop') !== null;
+      };
+      fire('dragenter');
+      fire('dragover');
+      expect(await hint()).toBe(true);
+      fire('dragenter');
+      fire('dragleave');
+      fire('dragover');
+      expect(await hint()).toBe(true);
+      fire('dragleave');
+      expect(await hint()).toBe(false);
+    });
+
     it('shows a drop hint while a file is dragged over the page', async () => {
       const over = new Event('dragover', { bubbles: true, cancelable: true });
       Object.defineProperty(over, 'dataTransfer', { value: { files: [], types: ['Files'] } });

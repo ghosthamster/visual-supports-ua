@@ -139,9 +139,61 @@ describe('BoardShareService', () => {
     expect(variant).toMatchObject({ source: 'arasaac', sourceId: '6061', labelUk: 'пити' });
     expect(variant?.imageUrl).toContain('skin=black');
     expect(variant?.imageUrl).toContain('hair=red');
-    const photo = await db.symbols.get('photo:p1');
+    // The photo is stored under a fresh id (the board follows it), never the sender's.
+    expect(await db.symbols.get('photo:p1')).toBeUndefined();
+    const photo = await db.symbols.get(saved.items[1].symbolId!);
+    expect(photo?.source).toBe('photo');
     expect(photo?.imageBlob?.type).toBe('image/jpeg');
     expect(photo?.imageVersion).toBeTruthy();
+  });
+
+  it('gives imported photos fresh ids, even when the same id exists locally', async () => {
+    const own = await db.symbols.get('photo:p1');
+    const payload = decodeShareFile(await (await service.buildFile(board(), true)).blob.text());
+    // The receiver has a different child's photo under the very same id.
+    await db.symbols.put({ ...own!, labelUk: 'Чужа дитина', imageBlob: PNG });
+    const saved = await service.importBoard(payload);
+
+    const photoId = saved.items[1].symbolId!;
+    expect(photoId).toMatch(/^photo:[A-Za-z0-9-]+$/);
+    expect(photoId).not.toBe('photo:p1');
+    expect((await db.symbols.get('photo:p1'))?.labelUk).toBe('Чужа дитина');
+    expect((await db.symbols.get('photo:p1'))?.imageBlob?.type).toBe('image/png');
+    const imported = await db.symbols.get(photoId);
+    expect(imported).toMatchObject({ source: 'photo', labelUk: 'Мама' });
+    expect(imported?.imageBlob?.type).toBe('image/jpeg');
+    // Importing again mints another id.
+    const again = await service.importBoard(payload);
+    expect(again.items[1].symbolId).not.toBe(photoId);
+  });
+
+  it('remaps photo ids in the reward and the token shape too', async () => {
+    const tokens = board({
+      type: 'token',
+      items: Array.from({ length: 3 }, () => ({ symbolId: null, done: false })),
+      reward: { symbolId: 'photo:p1', done: false },
+      style: { ...board().style, tokenCount: 3, tokenShape: 'photo:p1' },
+    });
+    const payload = decodeShareFile(await (await service.buildFile(tokens, true)).blob.text());
+    expect(payload.symbols.map((s) => s.id)).toEqual(['photo:p1']);
+    const saved = await service.importBoard(payload);
+    const fresh = saved.reward?.symbolId;
+    expect(fresh).toMatch(/^photo:/);
+    expect(fresh).not.toBe('photo:p1');
+    expect(saved.style.tokenShape).toBe(fresh);
+    expect(await db.symbols.get(fresh!)).toBeTruthy();
+    // Both references share one new photo record.
+    expect((await db.symbols.where('source').equals('photo').toArray()).length).toBe(2);
+  });
+
+  it('fails with a decoding error, not a storage one, for a broken photo', async () => {
+    const payload = decodeShareFile(await (await service.buildFile(board(), true)).blob.text());
+    payload.symbols.find((s) => s.source === 'photo')!.imageBase64 = 'data:image/jpeg;base64,A';
+    const boards = await db.boards.count();
+    const symbols = await db.symbols.count();
+    await expect(service.importBoard(payload)).rejects.toMatchObject({ code: 'image' });
+    expect(await db.boards.count()).toBe(boards);
+    expect(await db.symbols.count()).toBe(symbols);
   });
 
   it('never overwrites: importing twice makes two boards and leaves the old one alone', async () => {

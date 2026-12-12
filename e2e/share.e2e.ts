@@ -239,6 +239,64 @@ test.describe('paper sizes', () => {
     await expect(page.getByText(/A5: 148 × 210 мм/)).toBeVisible();
   });
 
+  test('A5 keeps a readable footer and visible crop marks in print, inside the sheet', async ({
+    page,
+  }) => {
+    const editor = await boardWithCard(page, 'Друк на A5');
+    await page.goto(editor.replace('/edit', '/print'));
+    const paper = page.getByRole('combobox', { name: 'Розмір паперу' });
+    const measure = async (value: 'a3' | 'a4' | 'a5') => {
+      // The paper control is hidden when printing: choose on screen, then measure in print.
+      await paper.selectOption(value);
+      await page.emulateMedia({ media: 'print' });
+      const result = await page.evaluate(() => {
+        const sheet = document.querySelector('.sheet')!;
+        const footer = sheet.querySelector('.print-attribution')!;
+        const mark = sheet.querySelector('.crop-mark--tl')!;
+        const zoom = Number(getComputedStyle(sheet).zoom) || 1;
+        const px = (value: string) => parseFloat(value);
+        // Effective size on paper: CSS value times the sheet zoom (96px = 72pt * 4/3).
+        const pt = (value: string) => (px(value) * zoom * 72) / 96;
+        const sheetBox = sheet.getBoundingClientRect();
+        const footerBox = footer.getBoundingClientRect();
+        const text = footer.querySelector('.attribution-text')!.getBoundingClientRect();
+        return {
+          zoom,
+          footerPt: pt(getComputedStyle(footer).fontSize),
+          // Computed values are before the zoom; borders snap to whole device pixels on screen.
+          dividerCss: px(getComputedStyle(footer).borderTopWidth),
+          cropCss: px(getComputedStyle(mark).borderTopWidth),
+          dividerMm: (px(getComputedStyle(footer).borderTopWidth) * zoom * 25.4) / 96,
+          cropMm: (px(getComputedStyle(mark).borderTopWidth) * zoom * 25.4) / 96,
+          footerInside: footerBox.bottom <= sheetBox.bottom + 0.5 && footerBox.top >= sheetBox.top,
+          textInside: text.right <= footerBox.right + 0.5 && text.bottom <= footerBox.bottom + 0.5,
+        };
+      });
+      if (value !== 'a5') await page.emulateMedia({ media: 'screen' });
+      return result;
+    };
+
+    const a5 = await measure('a5');
+    expect(a5.zoom).toBeLessThan(0.7);
+    expect(a5.footerPt).toBeGreaterThanOrEqual(6.4);
+    // Counter-scaled: 0.3mm / 0.35mm on paper = 1.13px / 1.32px, divided by the zoom.
+    expect(a5.dividerCss).toBeGreaterThanOrEqual(1.4);
+    expect(a5.cropCss).toBeGreaterThanOrEqual(1.4);
+    expect(a5.dividerMm).toBeGreaterThanOrEqual(0.26);
+    expect(a5.cropMm).toBeGreaterThanOrEqual(0.26);
+    expect(a5.footerInside).toBe(true);
+    expect(a5.textInside).toBe(true);
+    expect(pdfInfo(await page.pdf({ preferCSSPageSize: true })).pages).toBe(1);
+    await page.emulateMedia({ media: 'screen' });
+
+    const a4 = await measure('a4');
+    expect(a4.footerPt).toBeGreaterThanOrEqual(6.4);
+    expect(a4.footerInside).toBe(true);
+    const a3 = await measure('a3');
+    expect(a3.footerPt).toBeGreaterThanOrEqual(6.4);
+    expect(a3.footerInside).toBe(true);
+  });
+
   test('workbook strips and the whiteboard sheet stay A4 and hide the paper choice', async ({
     page,
   }) => {

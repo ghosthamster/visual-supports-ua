@@ -7,6 +7,7 @@ import { BoardShareService } from '../../core/services/board-share.service';
 import {
   decodeLinkParam,
   parseArasaacId,
+  ShareError,
   shareErrorMessage,
   type SharePayload,
 } from '../../core/share/board-share';
@@ -21,8 +22,9 @@ import { templates } from '../library/templates';
   styleUrls: ['../library/controls.scss', './import-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
+    '(document:dragenter)': 'onDragEnter($event)',
     '(document:dragover)': 'onDragOver($event)',
-    '(document:dragleave)': 'dragging.set(false)',
+    '(document:dragleave)': 'onDragLeave()',
     '(document:drop)': 'onDrop($event)',
   },
 })
@@ -38,6 +40,9 @@ export class ImportPage {
   protected readonly error = signal('');
   protected readonly saveError = signal('');
   protected readonly payload = signal<SharePayload | null>(null);
+  private dragDepth = 0;
+  /** Bumped on every navigation, so a slow link that was left does not show up afterwards. */
+  private loadId = 0;
 
   /** The received board as the board components expect it. It is never stored as is. */
   protected readonly preview = computed<Board | null>(() => {
@@ -75,6 +80,13 @@ export class ImportPage {
   protected readonly summary = computed(() => {
     const board = this.payload()?.board;
     if (!board) return '';
+    if (board.type === 'token') {
+      const count = board.style.tokenCount ?? board.items.length;
+      const reward = board.reward;
+      const rewardName =
+        reward?.label?.trim() || (reward?.symbolId ? this.labels()[reward.symbolId] : '') || '';
+      return `жетонів: ${count}${rewardName ? `, нагорода: ${rewardName}` : ', без нагороди'}`;
+    }
     const names = board.items.map(
       (item) =>
         item.label?.trim() ||
@@ -91,22 +103,33 @@ export class ImportPage {
   }
 
   private async loadFromLink(param: string | null): Promise<void> {
+    const id = ++this.loadId;
     this.saveError.set('');
     const handed = this.service.takeHandedOver();
     if (handed) {
+      this.loading.set(false);
       this.show(handed);
       return;
     }
-    if (param === null) return;
+    if (param === null) {
+      // Plain /import: forget what the previous link showed.
+      this.loading.set(false);
+      this.payload.set(null);
+      this.error.set('');
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
+    this.payload.set(null);
     try {
-      this.show(await decodeLinkParam(param));
+      const decoded = await decodeLinkParam(param);
+      if (id === this.loadId) this.show(decoded);
     } catch (error) {
+      if (id !== this.loadId) return;
       this.payload.set(null);
       this.error.set(shareErrorMessage(error));
     } finally {
-      this.loading.set(false);
+      if (id === this.loadId) this.loading.set(false);
     }
   }
 
@@ -130,13 +153,26 @@ export class ImportPage {
     }
   }
 
+  protected onDragEnter(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    this.dragDepth++;
+    this.dragging.set(true);
+  }
+
   protected onDragOver(event: DragEvent): void {
     if (!event.dataTransfer?.types.includes('Files')) return;
     event.preventDefault();
     this.dragging.set(true);
   }
 
+  /** Moving over child elements fires leave/enter pairs: hide only when the last leave arrives. */
+  protected onDragLeave(): void {
+    this.dragDepth = Math.max(0, this.dragDepth - 1);
+    if (this.dragDepth === 0) this.dragging.set(false);
+  }
+
   protected onDrop(event: DragEvent): void {
+    this.dragDepth = 0;
     this.dragging.set(false);
     if (!event.dataTransfer?.files.length) return;
     // A file dropped outside the page would make the browser open it and leave the app.
@@ -152,9 +188,11 @@ export class ImportPage {
     try {
       const board = await this.service.importBoard(payload);
       await this.router.navigate(['/board', board.id, 'edit']);
-    } catch {
+    } catch (error) {
       this.saveError.set(
-        'Не вдалося зберегти дошку. Перевірте, чи є місце в браузері, і спробуйте ще раз.',
+        error instanceof ShareError
+          ? error.message
+          : 'Не вдалося зберегти дошку. Перевірте, чи є місце в браузері, і спробуйте ще раз.',
       );
     } finally {
       this.saving.set(false);

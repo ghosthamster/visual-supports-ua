@@ -21,8 +21,9 @@ import { TemplateIllustration } from './template-illustration';
   styleUrls: ['./controls.scss', './library.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
+    '(document:dragenter)': 'onDragEnter($event)',
     '(document:dragover)': 'onDragOver($event)',
-    '(document:dragleave)': 'dragging.set(false)',
+    '(document:dragleave)': 'onDragLeave()',
     '(document:drop)': 'onDrop($event)',
   },
 })
@@ -66,6 +67,7 @@ export class Library {
   protected readonly query = signal('');
   protected readonly creating = signal(false);
   protected readonly dragging = signal(false);
+  private dragDepth = 0;
   protected readonly importError = signal('');
   protected readonly error = signal('');
   protected readonly now = toSignal(interval(60000).pipe(map(() => Date.now())), {
@@ -110,13 +112,26 @@ export class Library {
     await this.router.navigate(['/import']);
   }
 
+  protected onDragEnter(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    this.dragDepth++;
+    this.dragging.set(true);
+  }
+
   protected onDragOver(event: DragEvent): void {
     if (!event.dataTransfer?.types.includes('Files')) return;
     event.preventDefault();
     this.dragging.set(true);
   }
 
+  /** Moving over child elements fires leave/enter pairs: hide only when the last leave arrives. */
+  protected onDragLeave(): void {
+    this.dragDepth = Math.max(0, this.dragDepth - 1);
+    if (this.dragDepth === 0) this.dragging.set(false);
+  }
+
   protected onDrop(event: DragEvent): void {
+    this.dragDepth = 0;
     this.dragging.set(false);
     if (!event.dataTransfer?.files.length) return;
     // A file dropped outside the page would make the browser open it and leave the app.

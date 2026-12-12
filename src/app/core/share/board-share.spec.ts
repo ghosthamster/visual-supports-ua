@@ -287,6 +287,20 @@ describe('link round trip', () => {
     await expectCode(decodeLinkParam(packed), 'unsupported');
   });
 
+  it('says "unsupported", not "corrupt", when the browser rejects the deflate-raw format', async () => {
+    const { payload } = buildSharePayload(board(), library, { includePhotos: false });
+    const packed = await encodeLinkParam(payload);
+    vi.stubGlobal(
+      'DecompressionStream',
+      class {
+        constructor() {
+          throw new TypeError('Unsupported compression format: deflate-raw');
+        }
+      },
+    );
+    await expectCode(decodeLinkParam(packed), 'unsupported');
+  });
+
   it('keeps a realistic board far below the link limit', async () => {
     const big = board({
       type: 'schedule',
@@ -520,6 +534,80 @@ describe('validateSharePayload', () => {
     expect(result.board).not.toHaveProperty('header');
     expect(result.board).not.toHaveProperty('reward');
     expect(result.symbols.map((s) => s.id).sort()).toEqual([photo.id, wash.id].sort());
+  });
+
+  it('keeps the board header for every type except first-then', () => {
+    const items = (n: number) =>
+      Array.from({ length: n }, () => ({ symbolId: wash.id, done: false }));
+    const cases = [
+      ['choice', 2, true],
+      ['schedule', 3, true],
+      ['token', 3, true],
+      ['firstThen', 2, false],
+    ] as const;
+    for (const [type, count, kept] of cases) {
+      const payload = raw();
+      payload.board.type = type;
+      payload.board.items = items(count);
+      payload.board.header = 'Мій заголовок';
+      payload.board.style.tokenCount = 3;
+      if (type === 'token') payload.board.reward = { symbolId: null, done: false, label: 'м’яч' };
+      const result = validateSharePayload(payload);
+      expect(result.board.header, type).toBe(kept ? 'Мій заголовок' : undefined);
+    }
+  });
+
+  it('rejects malformed base64 in a photo picture', () => {
+    const bad = [
+      'data:image/jpeg;base64,A',
+      'data:image/jpeg;base64,AAA',
+      'data:image/jpeg;base64,AAAAA',
+      'data:image/jpeg;base64,AAAA=',
+      'data:image/jpeg;base64,A===',
+      'data:image/jpeg;base64,AA=A',
+      'data:image/jpeg;base64,',
+      'data:image/jpeg;base64,=',
+      'data:image/jpeg;base64,AAAA\nAAAA',
+    ];
+    for (const data of bad) {
+      const payload = raw();
+      payload.symbols[1].imageBase64 = data;
+      expect(() => validateSharePayload(payload), data).toThrow(ShareError);
+    }
+    for (const data of ['data:image/png;base64,AAAA', 'data:image/webp;base64,QQ==', PHOTO_DATA]) {
+      const payload = raw();
+      payload.symbols[1].imageBase64 = data;
+      expect(() => validateSharePayload(payload), data).not.toThrow();
+      // Everything accepted can be decoded.
+      expect(() => atob(data.split(',')[1])).not.toThrow();
+    }
+  });
+
+  it('refuses photos when asked to, as links do', async () => {
+    expect(() => validateSharePayload(raw(), { allowPhotos: false })).toThrow(ShareError);
+    expect(() => validateSharePayload(raw())).not.toThrow();
+    // A link someone crafted by hand, with a photo and its picture inside.
+    const crafted = 'r' + toBase64Url(new TextEncoder().encode(JSON.stringify(raw())));
+    await expectCode(decodeLinkParam(crafted), 'corrupt');
+    const packed = 'z' + (await deflate(JSON.stringify(raw())));
+    await expectCode(decodeLinkParam(packed), 'corrupt');
+  });
+
+  it('rejects ARASAAC ids with leading zeros', () => {
+    expect(parseArasaacId('arasaac:002248')).toBeUndefined();
+    expect(parseArasaacId('arasaac:02248:black:red')).toBeUndefined();
+    expect(parseArasaacId('arasaac:2248')).toEqual({ arasaacId: 2248 });
+    const payload = raw();
+    payload.symbols[0].id = 'arasaac:002248';
+    expect(() => validateSharePayload(payload)).toThrow(ShareError);
+  });
+
+  it('accepts a 200-character label and keyword, so a re-export reads back', () => {
+    const long = 'я'.repeat(200);
+    const longSymbol: SharedSymbol = { ...wash, labelUk: long, keywords: [long] };
+    const { payload } = buildSharePayload(board(), [longSymbol, photo], { includePhotos: true });
+    const again = validateSharePayload(JSON.parse(encodeShareFile(payload)));
+    expect(again.symbols.find((s) => s.id === wash.id)?.keywords).toEqual([long]);
   });
 
   it('normalises legacy font stacks to a bare font name', () => {

@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
-import { ARASAAC_ATTRIBUTION, type Board, type SymbolRecord } from '../models';
+import { ARASAAC_ATTRIBUTION, type Board, type BoardItem, type SymbolRecord } from '../models';
 import {
   buildImportUrl,
   buildSharePayload,
@@ -48,8 +48,14 @@ async function toDataUrl(blob: Blob): Promise<string> {
 
 function fromDataUrl(data: string): Blob {
   const match = /^data:([^,;]*);base64,(.*)$/.exec(data);
-  if (!match) throw new ShareError('corrupt');
-  const bytes = Uint8Array.from(atob(match[2]), (char) => char.charCodeAt(0));
+  if (!match) throw new ShareError('image');
+  let binary: string;
+  try {
+    binary = atob(match[2]);
+  } catch {
+    throw new ShareError('image');
+  }
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
   return new Blob([bytes], { type: match[1] });
 }
 
@@ -131,22 +137,43 @@ export class BoardShareService {
   async importBoard(payload: SharePayload): Promise<Board> {
     const now = Date.now();
     const { board: shared } = payload;
+
+    // A photo always gets a fresh id: a local photo with the same id may be another child's.
+    const remap = new Map<string, string>();
+    for (const symbol of payload.symbols) {
+      if (symbol.source === 'photo') remap.set(symbol.id, 'photo:' + newId());
+    }
+    const mapId = (id: string): string => remap.get(id) ?? id;
+    const mapItem = (item: BoardItem): BoardItem => ({
+      ...item,
+      symbolId: item.symbolId ? mapId(item.symbolId) : null,
+      done: false,
+    });
+
+    const style = { ...shared.style };
+    if (style.tokenShape) style.tokenShape = mapId(style.tokenShape);
     const board: Board = {
       id: newId(),
       type: shared.type,
       title: shared.title,
-      items: shared.items.map((item) => ({ ...item, done: false })),
-      style: { ...shared.style },
+      items: shared.items.map(mapItem),
+      style,
       createdAt: now,
       updatedAt: now,
     };
     if (shared.header !== undefined) board.header = shared.header;
-    if (shared.reward) board.reward = { ...shared.reward, done: false };
+    if (shared.reward) board.reward = mapItem(shared.reward);
+
+    // Decode every photo before touching the database: a bad file must not look like a full disk.
+    const photos = payload.symbols
+      .filter((symbol) => symbol.source === 'photo')
+      .map((symbol) => this.toRecord({ ...symbol, id: mapId(symbol.id) }, now));
 
     const added: SymbolRecord[] = [];
     await this.db.transaction('rw', this.db.symbols, this.db.boards, async () => {
+      await this.db.symbols.bulkAdd(photos);
       for (const symbol of payload.symbols) {
-        if (await this.db.symbols.get(symbol.id)) continue;
+        if (symbol.source === 'photo' || (await this.db.symbols.get(symbol.id))) continue;
         const record = this.toRecord(symbol, now);
         await this.db.symbols.add(record);
         added.push(record);

@@ -164,4 +164,96 @@ describe('ImportPage', () => {
     expect(root.textContent).toContain('є фото (1)');
     expect(root.querySelector('.preview img')?.getAttribute('src')).toBe(photo.imageBase64);
   });
+
+  it('reads a token board as a count and a reward, not as empty slots', async () => {
+    const tokens: Board = {
+      ...board,
+      type: 'token',
+      items: Array.from({ length: 5 }, () => ({ symbolId: null, done: false })),
+      reward: { symbolId: wash.id, done: false },
+      style: { ...board.style, tokenCount: 5 },
+    };
+    service.handOver(buildSharePayload(tokens, [wash], { includePhotos: false }).payload);
+    await open();
+    const text = root.querySelector('.sr-only')?.textContent ?? '';
+    expect(text).toContain('жетонів: 5');
+    expect(text).toContain('нагорода: мити руки');
+    expect(text).not.toContain('порожня картка');
+
+    const labelled: Board = { ...tokens, reward: { symbolId: null, done: false, label: 'м’яч' } };
+    service.handOver(buildSharePayload(labelled, [], { includePhotos: false }).payload);
+    fixture.destroy();
+    await open();
+    expect(root.querySelector('.sr-only')?.textContent).toContain('нагорода: м’яч');
+  });
+
+  it('clears the old preview and error when the link goes away', async () => {
+    await open(await link());
+    expect(root.querySelector('#received-title')).not.toBeNull();
+    params.next(convertToParamMap({}));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.querySelector('#received-title')).toBeNull();
+    expect(root.querySelector('.pick')).not.toBeNull();
+
+    fixture.destroy();
+    await open('zне-посилання');
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    params.next(convertToParamMap({}));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(root.querySelector('.pick')).not.toBeNull();
+  });
+
+  it('keeps the drop hint while the pointer crosses child elements', async () => {
+    await open();
+    const fire = (type: string) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: { files: [], types: ['Files'] } });
+      document.dispatchEvent(event);
+    };
+    const hint = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return root.querySelector('.drop') !== null;
+    };
+    fire('dragenter');
+    fire('dragover');
+    expect(await hint()).toBe(true);
+    // Into a child element: the browser fires enter (child) before leave (parent).
+    fire('dragenter');
+    fire('dragleave');
+    fire('dragover');
+    expect(await hint()).toBe(true);
+    // Out of the page for good.
+    fire('dragleave');
+    expect(await hint()).toBe(false);
+  });
+
+  it('says the photo is damaged, not that the disk is full', async () => {
+    const photo: SharedSymbol = {
+      id: 'photo:p1',
+      source: 'photo',
+      sourceId: '',
+      labelUk: 'Мама',
+      keywords: [],
+      imageBase64: 'data:image/jpeg;base64,A',
+    };
+    const payload = buildSharePayload(
+      { ...board, items: [{ symbolId: photo.id, done: false }, board.items[1]] },
+      [photo],
+      { includePhotos: true },
+    ).payload;
+    service.handOver(payload);
+    await open();
+    root.querySelector<HTMLButtonElement>('button.primary')!.click();
+    await fixture.whenStable();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Фото в цій дошці');
+    });
+    expect(root.textContent).not.toContain('місце в браузері');
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });

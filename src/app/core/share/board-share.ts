@@ -33,7 +33,7 @@ export const MAX_INFLATED_BYTES = 1_000_000;
 
 const MAX_TEXT = 200;
 const MAX_KEYWORDS = 20;
-const MAX_KEYWORD = 100;
+const MAX_KEYWORD = MAX_TEXT;
 const MAX_SYMBOLS = 24;
 const MAX_IMAGE_CHARS = 1_500_000;
 const MAX_FONT = 100;
@@ -58,7 +58,9 @@ export type ShareErrorCode =
   | 'too-large'
   | 'corrupt'
   /** The browser cannot read this link (no decompression support). */
-  | 'unsupported';
+  | 'unsupported'
+  /** A photo in the file could not be decoded. */
+  | 'image';
 
 const messages: Record<ShareErrorCode, string> = {
   format: 'Це не файл і не посилання з дошкою із «Візуальних підтримок».',
@@ -67,6 +69,8 @@ const messages: Record<ShareErrorCode, string> = {
   'too-large': 'Файл або посилання завелике. Попросіть надіслати дошку ще раз.',
   corrupt: 'Дані дошки пошкоджені або неповні. Попросіть надіслати дошку ще раз.',
   unsupported: 'Цей браузер не вміє відкривати такі посилання. Попросіть надіслати файл.',
+  image:
+    'Фото в цій дошці пошкоджене, тому дошку не вдалося зберегти. Попросіть надіслати файл ще раз.',
 };
 
 export class ShareError extends Error {
@@ -231,9 +235,18 @@ function list(value: unknown, max: number): unknown[] {
   return value;
 }
 
-const ARASAAC_ID = /^arasaac:(\d{1,7})(?::([a-zA-Z]{1,12}):([a-zA-Z]{1,12}))?$/;
+const ARASAAC_ID = /^arasaac:([1-9]\d{0,6})(?::([a-zA-Z]{1,12}):([a-zA-Z]{1,12}))?$/;
 const PHOTO_ID = /^photo:[A-Za-z0-9-]{1,64}$/;
-const IMAGE_DATA = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const IMAGE_PREFIX = /^data:image\/(?:jpeg|png|webp);base64,/;
+const BASE64_BODY = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** A supported image data URL whose payload is strict, non-empty base64 (whole quadruples). */
+export function isImageDataUrl(value: string): boolean {
+  const prefix = IMAGE_PREFIX.exec(value);
+  if (!prefix) return false;
+  const body = value.slice(prefix[0].length);
+  return body.length > 0 && body.length % 4 === 0 && BASE64_BODY.test(body);
+}
 
 /** Parsed ARASAAC symbol id, or undefined when it is not a canonical one. */
 export function parseArasaacId(
@@ -258,7 +271,7 @@ export function parseArasaacId(
   };
 }
 
-function symbol(value: unknown): SharedSymbol {
+function symbol(value: unknown, allowPhotos: boolean): SharedSymbol {
   const raw = obj(value);
   const id = text(raw['id'], 80);
   const source = oneOf(raw['source'], ['arasaac', 'photo'] as const);
@@ -266,7 +279,8 @@ function symbol(value: unknown): SharedSymbol {
   if (source === 'arasaac') {
     const parsed = parseArasaacId(id);
     if (!parsed || sourceId !== String(parsed.arasaacId)) fail();
-  } else if (!PHOTO_ID.test(id) || sourceId !== '') {
+  } else if (!allowPhotos || !PHOTO_ID.test(id) || sourceId !== '') {
+    // Links never carry photos (allowPhotos is false for them).
     fail();
   }
   const labelUk = text(raw['labelUk']);
@@ -275,7 +289,7 @@ function symbol(value: unknown): SharedSymbol {
   const out: SharedSymbol = { id, source, sourceId, labelUk, keywords };
   if (raw['imageBase64'] !== undefined) {
     const image = text(raw['imageBase64'], MAX_IMAGE_CHARS);
-    if (source !== 'photo' || !IMAGE_DATA.test(image)) fail();
+    if (source !== 'photo' || !isImageDataUrl(image)) fail();
     out.imageBase64 = image;
   }
   if (source === 'photo' && !out.imageBase64) {
@@ -337,8 +351,16 @@ function style(value: unknown, symbolIds: ReadonlySet<string>): BoardStyle {
   return out;
 }
 
+export interface ValidateOptions {
+  /** Photo symbols are accepted (files). Links must pass false: they never carry photos. */
+  allowPhotos?: boolean;
+}
+
 /** Strictly validates untrusted data and returns a clean copy; throws {@link ShareError}. */
-export function validateSharePayload(input: unknown): SharePayload {
+export function validateSharePayload(
+  input: unknown,
+  { allowPhotos = true }: ValidateOptions = {},
+): SharePayload {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) fail('format');
   const raw = input as Obj;
   if (raw['app'] !== SHARE_APP) fail('format');
@@ -351,7 +373,7 @@ export function validateSharePayload(input: unknown): SharePayload {
   if (typeof type !== 'string' || !BOARD_TYPES.includes(type as BoardType)) fail('type');
   const boardType = type as BoardType;
 
-  const symbols = list(raw['symbols'], MAX_SYMBOLS).map(symbol);
+  const symbols = list(raw['symbols'], MAX_SYMBOLS).map((entry) => symbol(entry, allowPhotos));
   const symbolIds = new Set(symbols.map((entry) => entry.id));
   if (symbolIds.size !== symbols.length) fail();
 
@@ -375,7 +397,8 @@ export function validateSharePayload(input: unknown): SharePayload {
   if (!title.trim()) fail();
   const board: SharedBoard = { type: boardType, title, items, style: boardStyle };
   const header = optText(boardRaw['header']);
-  if (header !== undefined && boardType === 'choice') board.header = header;
+  // The editor offers a header on every type but first-then.
+  if (header !== undefined && boardType !== 'firstThen') board.header = header;
   if (boardType === 'token' && boardRaw['reward'] !== undefined) {
     board.reward = item(boardRaw['reward'], symbolIds);
   }
@@ -495,12 +518,16 @@ export async function decodeLinkParam(param: string): Promise<SharePayload> {
   let bytes = fromBase64Url(param.slice(1));
   if (mode === 'z') {
     if (!canDecompress()) fail('unsupported');
+    let inflater: DecompressionStream;
+    try {
+      inflater = new DecompressionStream('deflate-raw');
+    } catch {
+      // The browser has the API but not this format (older engines): not the link's fault.
+      return fail('unsupported');
+    }
     try {
       bytes = new Uint8Array(
-        await collect(
-          streamOf(bytes).pipeThrough(new DecompressionStream('deflate-raw')),
-          MAX_INFLATED_BYTES,
-        ),
+        await collect(streamOf(bytes).pipeThrough(inflater), MAX_INFLATED_BYTES),
       );
     } catch (error) {
       if (error instanceof ShareError) throw error;
@@ -515,7 +542,7 @@ export async function decodeLinkParam(param: string): Promise<SharePayload> {
   } catch {
     return fail();
   }
-  return validateSharePayload(parsed);
+  return validateSharePayload(parsed, { allowPhotos: false });
 }
 
 /** Full link for a `b` parameter, relative to the app's base address (works under a subpath). */
