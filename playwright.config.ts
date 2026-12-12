@@ -1,7 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const port = 4300;
-
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.e2e.ts',
@@ -10,15 +8,16 @@ export default defineConfig({
   retries: process.env['CI'] ? 1 : 0,
   reporter: process.env['CI'] ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: process.env['E2E_APP_URL'],
     locale: 'uk-UA',
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: `npx ng serve --port ${port}`,
-    url: `http://localhost:${port}`,
-    reuseExistingServer: !process.env['CI'],
+    // Use this run's server even when another checkout is testing at the same time.
+    command: 'npx ng serve --port 0',
+    env: { FORCE_COLOR: '0' },
+    wait: { stdout: /Local:\s+(?<e2e_app_url>http:\/\/localhost:\d+\/)/ },
     timeout: 180_000,
   },
 });

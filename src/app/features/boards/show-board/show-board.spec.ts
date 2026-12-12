@@ -164,8 +164,20 @@ describe('ShowBoard', () => {
       resetBtn.dispatchEvent(new Event('pointerdown'));
       vi.advanceTimersByTime(SHOW_EXIT_HOLD_MS);
       expect(onReset).toHaveBeenCalledTimes(1);
-      return { resetBtn, onReset };
+      return { fixture, resetBtn, onReset };
     }
+
+    it('accepts a keyboard double activation on a new reset button after a hold', () => {
+      const { fixture, onReset } = setup();
+      fixture.componentRef.setInput('showReset', false);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('showReset', true);
+      fixture.detectChanges();
+      const next = fixture.nativeElement.querySelector('.corner-btn--reset') as HTMLButtonElement;
+      next.click();
+      next.click();
+      expect(onReset).toHaveBeenCalledTimes(2);
+    });
 
     it('swallows the click that trails a completed hold', () => {
       const { resetBtn, onReset } = setup();
@@ -200,6 +212,24 @@ describe('ShowBoard', () => {
       resetBtn.click();
       expect(onReset).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it('cancels a pending reset if its button disappears before the hold finishes', () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(ShowBoard);
+    const onReset = vi.fn();
+    fixture.componentInstance.resetBoard.subscribe(onReset);
+    fixture.componentRef.setInput('showReset', true);
+    fixture.detectChanges();
+    const reset = fixture.nativeElement.querySelector('.corner-btn--reset') as HTMLButtonElement;
+    reset.dispatchEvent(new Event('pointerdown'));
+    // A second input clears the last selection, then makes a new one.
+    fixture.componentRef.setInput('showReset', false);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('showReset', true);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(SHOW_EXIT_HOLD_MS);
+    expect(onReset).not.toHaveBeenCalled();
   });
 
   it('moves focus to the exit button when keyboard reset fires from the reset button', () => {

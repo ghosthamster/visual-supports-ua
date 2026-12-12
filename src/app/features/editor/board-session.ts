@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { Board, BoardItem, SymbolRecord } from '../../core/models';
@@ -9,6 +9,8 @@ import {
   BoardRepository,
 } from '../../core/services/board-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+
+export const RELOAD_ON_CONFLICT = new InjectionToken<boolean>('RELOAD_ON_CONFLICT');
 
 interface Picture {
   url: string;
@@ -20,6 +22,7 @@ interface Picture {
 @Injectable()
 export class BoardSession {
   private readonly repository = inject(BoardRepository);
+  private readonly reloadOnConflict = inject(RELOAD_ON_CONFLICT, { optional: true });
   private readonly library = inject(SymbolLibraryService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly pictures = signal(new Map<string, Picture | null>());
@@ -107,7 +110,7 @@ export class BoardSession {
       } while (this.saving !== saving);
       if (!stored) this.deleted();
       else if (stored.updatedAt > this.lastSavedAt) {
-        if (this.pending.length) this.conflict();
+        if (this.pending.length) await this.conflict();
         else await this.load(board.id, stored);
       }
     } catch {
@@ -115,9 +118,15 @@ export class BoardSession {
     }
   }
 
-  private conflict(): void {
+  private async conflict(): Promise<boolean> {
+    // Show has only progress taps. Drop the stale queue before an exit guard can retry it.
+    if (this.reloadOnConflict) {
+      await this.reload();
+      return true;
+    }
     clearTimeout(this.timer);
     this.status.set('conflict');
+    return false;
   }
 
   private deleted(): void {
@@ -137,10 +146,15 @@ export class BoardSession {
     this.pending = [];
     this.saving = Promise.resolve(true);
     this.revision.update((value) => value + 1);
-    this.board.set(undefined);
+    // Reloading the board already on screen keeps it visible until the fresh copy is
+    // ready, so Show stays in fullscreen; resolvePictures releases unused images.
+    const keep = this.board()?.id === id;
+    if (!keep) {
+      this.board.set(undefined);
+      this.releaseUnused(new Set());
+    }
     this.status.set('saved');
     this.error.set('');
-    this.releaseUnused(new Set());
     try {
       const board = stored ?? (await this.repository.get(id));
       if (generation !== this.generation) return;
@@ -224,7 +238,7 @@ export class BoardSession {
     const done = !item.done;
     const items = board.items.map((entry, i) => (i === index ? { ...entry, done } : entry));
     this.board.set({ ...board, items });
-    this.pending.push(() => this.repository.setDone(board.id, index, done));
+    this.pending.push(() => this.repository.setDone(board, index, done));
     void this.flush();
   }
 
@@ -232,7 +246,7 @@ export class BoardSession {
     const board = this.board()!;
     const items = board.items.map((item) => ({ ...item, done: false }));
     this.board.set({ ...board, items });
-    this.pending.push(() => this.repository.resetDone(board.id));
+    this.pending.push(() => this.repository.resetDone(board));
     void this.flush();
   }
 
@@ -247,7 +261,7 @@ export class BoardSession {
       done: index !== null && i === index,
     }));
     this.board.set({ ...board, items });
-    this.pending.push(() => this.repository.setChoice(board.id, index));
+    this.pending.push(() => this.repository.setChoice(board, index));
     void this.flush();
   }
 
@@ -288,8 +302,8 @@ export class BoardSession {
           this.deleted();
           return true;
         }
-        if (error instanceof BoardConflictError) this.conflict();
-        else this.status.set('failed');
+        if (error instanceof BoardConflictError) return this.conflict();
+        this.status.set('failed');
         return false;
       }
     });

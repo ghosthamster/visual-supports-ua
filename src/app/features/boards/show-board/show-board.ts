@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   input,
@@ -95,6 +96,21 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
     }
     return 'Утримуйте або двічі натисніть, щоб скинути';
   });
+
+  constructor() {
+    effect(() => {
+      if (this.showReset()) return;
+      // Removing the button can skip pointerup. Its gesture must not affect new progress.
+      this.lastTapByAction.reset = 0;
+      if (this.holdingAction() === 'reset' || this.completedViaHold === 'reset') {
+        this.onActionPointerCancelled();
+      }
+      if (this.hintAction() === 'reset') {
+        this.clearHintTimer();
+        this.hintAction.set(null);
+      }
+    });
+  }
 
   ngAfterViewInit(): void {
     const active = this.document.activeElement;

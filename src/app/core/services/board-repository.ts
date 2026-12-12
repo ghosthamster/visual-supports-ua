@@ -137,25 +137,48 @@ export class BoardRepository {
     });
   }
 
-  setDone(id: string, index: number, done: boolean): Promise<Board> {
-    return this.update(id, (stored) => ({
+  setDone(board: Board, index: number, done: boolean): Promise<Board> {
+    return this.updateProgress(board, (stored) => ({
       ...stored,
       items: stored.items.map((item, i) => (i === index ? { ...item, done } : item)),
     }));
   }
 
-  resetDone(id: string): Promise<Board> {
-    return this.update(id, (stored) => ({
+  resetDone(board: Board): Promise<Board> {
+    return this.updateProgress(board, (stored) => ({
       ...stored,
       items: stored.items.map((item) => ({ ...item, done: false })),
     }));
   }
 
-  setChoice(id: string, index: number | null): Promise<Board> {
-    return this.update(id, (stored) => ({
+  setChoice(board: Board, index: number | null): Promise<Board> {
+    return this.updateProgress(board, (stored) => ({
       ...stored,
       items: stored.items.map((item, i) => ({ ...item, done: index !== null && i === index })),
     }));
+  }
+
+  private updateProgress(shown: Board, patch: (stored: Board) => Board): Promise<Board> {
+    return this.update(shown.id, (stored) => {
+      // A tap targets the cards the child saw. Allow independent renames and progress
+      // updates, but never apply an old index to a different set or order of cards.
+      if (
+        stored.type !== shown.type ||
+        stored.items.length !== shown.items.length ||
+        stored.items.some((item, i) => {
+          const expected = shown.items[i];
+          return (
+            item.symbolId !== expected.symbolId ||
+            item.label !== expected.label ||
+            item.heading !== expected.heading ||
+            item.color !== expected.color
+          );
+        })
+      ) {
+        throw new BoardConflictError();
+      }
+      return patch(stored);
+    });
   }
 
   private update(id: string, patch: (stored: Board) => Board): Promise<Board> {
