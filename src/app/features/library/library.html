@@ -47,6 +47,14 @@
   <div class="drop" aria-hidden="true">Відпустіть файл тут, щоб відкрити дошку</div>
 }
 
+@if (showWelcome()) {
+  <app-welcome-hero
+    (createBoard)="scrollToSection('create')"
+    (useTemplate)="scrollToSection('ready')"
+    (dismiss)="dismissWelcome()"
+  />
+}
+
 <section aria-labelledby="create">
   <div class="row">
     <h2 id="create">Створити</h2>
@@ -122,8 +130,7 @@
       Не вдалося відкрити збережені дошки. Можливо, браузер блокує сховище (приватний режим) або на
       пристрої закінчилося місце.
     </p>
-  }
-  @if (visible(); as list) {
+  } @else if (visible(); as list) {
     @if (list.length) {
       <div class="cards">
         @for (board of list; track board.id) {

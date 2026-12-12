@@ -1,6 +1,19 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { catchError, from, map, of } from 'rxjs';
 import { type AppSettings, HAIR_OPTIONS, SKIN_OPTIONS } from '../../core/models';
+import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { BackupPanel } from './backup-panel';
 import { ProfilePanel } from './profile-panel';
@@ -13,11 +26,29 @@ import { ProfilePanel } from './profile-panel';
   styleUrls: ['../library/controls.scss', './panel.scss', './settings.scss'],
 })
 export class Settings {
+  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly settings = inject(SettingsService);
+  private readonly profilesRepo = inject(ChildProfileRepository, { optional: true });
   protected readonly draft = signal<AppSettings | undefined>(undefined);
   protected readonly error = signal('');
   protected readonly saved = signal(false);
   protected readonly busy = signal(false);
+  private readonly profilesLoaded = this.profilesRepo
+    ? toSignal(
+        from(this.profilesRepo.profiles).pipe(
+          map(() => true),
+          catchError(() => of(true)),
+        ),
+        { initialValue: false },
+      )
+    : signal(true);
+  private readonly fragmentTarget = signal<{ id: string; seq: number } | null>(null);
+  private readonly contentReady = computed(
+    () => (this.draft() !== undefined || this.error() !== '') && this.profilesLoaded(),
+  );
+  private lastScrolledSeq = 0;
   protected readonly skins = SKIN_OPTIONS;
   protected readonly hair = HAIR_OPTIONS;
   protected readonly skinNames = {
@@ -39,6 +70,25 @@ export class Settings {
 
   constructor() {
     void this.load();
+
+    let seq = 0;
+    this.route?.fragment.pipe(takeUntilDestroyed()).subscribe((fragment) => {
+      this.fragmentTarget.set(fragment ? { id: fragment, seq: ++seq } : null);
+    });
+
+    afterRenderEffect(() => {
+      const targetFragment = this.fragmentTarget();
+      if (!targetFragment || !this.contentReady() || targetFragment.seq === this.lastScrolledSeq) {
+        return;
+      }
+      const target = this.document.getElementById(targetFragment.id);
+      if (!target || !this.host.nativeElement.contains(target)) {
+        return;
+      }
+      this.lastScrolledSeq = targetFragment.seq;
+      target.scrollIntoView?.({ behavior: 'auto', block: 'start' });
+      target.focus({ preventScroll: true });
+    });
   }
 
   protected async load() {

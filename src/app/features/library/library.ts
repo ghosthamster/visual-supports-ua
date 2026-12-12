@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DOCUMENT,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, from, interval, map, of } from 'rxjs';
@@ -13,10 +20,12 @@ import { BoardTemplateService } from './board-template.service';
 import { BOARD_TEMPLATES, BOARD_TYPE_BADGE, pinnedId, type BoardTemplate } from './board-templates';
 import { templates } from './templates';
 import { TemplateIllustration } from './template-illustration';
+import { WelcomeHero } from './welcome-hero';
+import { shouldShowWelcome, WelcomeState } from './welcome-state';
 
 @Component({
   selector: 'app-library',
-  imports: [BoardCard, RouterLink, TemplateIllustration],
+  imports: [BoardCard, RouterLink, TemplateIllustration, WelcomeHero],
   templateUrl: './library.html',
   styleUrls: ['./controls.scss', './library.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,11 +37,13 @@ import { TemplateIllustration } from './template-illustration';
   },
 })
 export class Library {
+  private readonly document = inject(DOCUMENT);
   private readonly repo = inject(BoardRepository);
   private readonly router = inject(Router);
   private readonly templateService = inject(BoardTemplateService);
   private readonly arasaac = inject(ArasaacClient);
   private readonly share = inject(BoardShareService);
+  private readonly welcomeState = inject(WelcomeState);
   protected readonly templates = templates;
   protected readonly readyTemplates = BOARD_TEMPLATES.map((template) => ({
     template,
@@ -42,6 +53,7 @@ export class Library {
     ),
   }));
   protected readonly loadFailed = signal(false);
+  protected readonly welcomeDismissed = signal(this.welcomeState.isDismissed());
   protected readonly boards = toSignal<Board[]>(
     from(this.repo.boards).pipe(
       catchError(() => {
@@ -50,6 +62,9 @@ export class Library {
         return of([] as Board[]);
       }),
     ),
+  );
+  protected readonly showWelcome = computed(
+    () => !this.loadFailed() && shouldShowWelcome(this.boards(), this.welcomeDismissed()),
   );
   protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
     inject(ChildProfileRepository).profiles,
@@ -85,6 +100,24 @@ export class Library {
 
   protected hide(event: Event) {
     (event.target as HTMLElement).hidden = true;
+  }
+
+  protected dismissWelcome(): void {
+    this.welcomeDismissed.set(true);
+    this.welcomeState.dismiss();
+  }
+
+  protected scrollToSection(sectionId: 'create' | 'ready'): void {
+    const heading = this.document.getElementById(sectionId);
+    const section = heading?.closest('section') ?? heading;
+    if (!section) return;
+    const win = this.document.defaultView;
+    const reduced =
+      typeof win?.matchMedia === 'function' &&
+      win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    const firstAction = section.querySelector<HTMLElement>('button:not(:disabled), a[href]');
+    firstAction?.focus({ preventScroll: true });
   }
 
   protected async createFromTemplate(template: BoardTemplate) {

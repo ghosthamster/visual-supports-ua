@@ -86,6 +86,12 @@ export const routes: Routes = [
     data: { title: 'Теми' },
   },
   {
+    path: 'about',
+    loadComponent: () => import('./features/about/about-page').then((m) => m.AboutPage),
+    title: 'Про проєкт',
+    data: { title: 'Про проєкт' },
+  },
+  {
     path: 'demo',
     loadComponent: () => import('./features/boards/demo/boards-demo').then((m) => m.BoardsDemo),
     data: { title: 'Демо дошок' },

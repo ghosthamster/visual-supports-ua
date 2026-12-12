@@ -1,6 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import type { Board, SymbolRecord } from '../../core/models';
 import { BoardRepository } from '../../core/services/board-repository';
 import { BoardShareService } from '../../core/services/board-share.service';
@@ -38,6 +38,7 @@ describe('Library', () => {
   };
 
   beforeEach(async () => {
+    localStorage.clear();
     vi.resetAllMocks();
     boards.next([board]);
     repo.create.mockResolvedValue(board);
@@ -270,6 +271,109 @@ describe('Library', () => {
       Object.defineProperty(text, 'dataTransfer', { value: { files: [], types: ['text/plain'] } });
       document.dispatchEvent(text);
       expect(text.defaultPrevented).toBe(false);
+    });
+  });
+
+  describe('first-visit welcome hero', () => {
+    it('shows only when there are no saved boards and not dismissed, and hides when a board exists', async () => {
+      expect(root.querySelector('app-welcome-hero')).toBeNull();
+
+      boards.next([]);
+      await fixture.whenStable();
+
+      const hero = root.querySelector('app-welcome-hero');
+      expect(hero).not.toBeNull();
+      expect(hero?.classList.contains('no-print')).toBe(true);
+      expect(hero?.querySelectorAll('app-template-illustration')).toHaveLength(4);
+      expect(hero?.textContent).toContain('Створити дошку');
+      expect(hero?.textContent).toContain('Взяти готовий шаблон');
+      expect(hero?.querySelector('a[href="/sets"]')?.textContent).toContain('Надрукувати картки');
+      expect(hero?.textContent).toContain('Усе зберігається лише у вашому браузері — без реєстрації');
+      expect(hero?.querySelector('a[href="/settings#backup"]')).not.toBeNull();
+
+      boards.next([board]);
+      await fixture.whenStable();
+      expect(root.querySelector('app-welcome-hero')).toBeNull();
+    });
+
+    it('hides the welcome on dismiss and persists dismissal across component reloads', async () => {
+      boards.next([]);
+      await fixture.whenStable();
+      expect(root.querySelector('app-welcome-hero')).not.toBeNull();
+
+      const dismissBtn = root.querySelector<HTMLButtonElement>(
+        'app-welcome-hero button[aria-label="Сховати привітання"]',
+      );
+      expect(dismissBtn).not.toBeNull();
+      dismissBtn!.click();
+      await fixture.whenStable();
+
+      expect(root.querySelector('app-welcome-hero')).toBeNull();
+      expect(localStorage.getItem('vs-ua-welcome-dismissed')).toBe('1');
+
+      const reloaded = TestBed.createComponent(Library);
+      await reloaded.whenStable();
+      expect((reloaded.nativeElement as HTMLElement).querySelector('app-welcome-hero')).toBeNull();
+    });
+
+    it('keeps welcome dismissed for the session when localStorage throws', async () => {
+      const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      try {
+        boards.next([]);
+        await fixture.whenStable();
+        const dismissBtn = root.querySelector<HTMLButtonElement>(
+          'app-welcome-hero button[aria-label="Сховати привітання"]',
+        );
+        expect(dismissBtn).not.toBeNull();
+        dismissBtn!.click();
+        await fixture.whenStable();
+        expect(root.querySelector('app-welcome-hero')).toBeNull();
+
+        fixture.destroy();
+        const returned = TestBed.createComponent(Library);
+        await returned.whenStable();
+        expect((returned.nativeElement as HTMLElement).querySelector('app-welcome-hero')).toBeNull();
+      } finally {
+        getSpy.mockRestore();
+        setSpy.mockRestore();
+      }
+    });
+
+    it('suppresses the welcome hero and empty-library state when loading boards fails', async () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          {
+            provide: BoardRepository,
+            useValue: {
+              ...repo,
+              boards: throwError(() => new Error('IndexedDB blocked')),
+            },
+          },
+          {
+            provide: ChildProfileRepository,
+            useValue: { profiles: of([]) },
+          },
+          { provide: SymbolLibraryService, useValue: symbols },
+          { provide: BoardTemplateService, useValue: templateService },
+        ],
+      });
+
+      const failedFixture = TestBed.createComponent(Library);
+      await failedFixture.whenStable();
+      const el = failedFixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+        'Не вдалося відкрити збережені дошки',
+      );
+      expect(el.querySelector('app-welcome-hero')).toBeNull();
+      expect(el.textContent).not.toContain('Тут будуть ваші дошки');
     });
   });
 });
