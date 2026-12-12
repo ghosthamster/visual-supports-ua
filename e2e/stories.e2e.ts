@@ -1,5 +1,6 @@
 import { inflateSync } from 'node:zlib';
-import { expect, test } from './fixtures';
+import { STORY_TEMPLATES } from '../src/app/features/stories/story-templates';
+import { expect, horizontalOverflow, test } from './fixtures';
 
 function countPdfPages(pdf: Buffer): number {
   const text = pdf.toString('latin1');
@@ -127,13 +128,6 @@ function extractPdfText(pdf: Buffer): string {
   }
   return chunks.join('').replace(/\s+/g, ' ').trim();
 }
-
-const STARTER_TITLES = [
-  'Я йду до перукаря',
-  'Коли звучить тривога',
-  'Я чекаю своєї черги',
-  'Я мию руки',
-];
 
 test.describe('social stories', () => {
   test('create from template, edit text, read with keyboard, and open print preview', async ({
@@ -349,12 +343,11 @@ test.describe('social stories', () => {
     { width: 320, height: 568 },
     { width: 568, height: 320 },
   ]) {
-    test(`reader renders every starter story cleanly at ${viewport.width}x${viewport.height}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(viewport);
-
-      for (const title of STARTER_TITLES) {
+    for (const { title, pages } of STORY_TEMPLATES) {
+      test(`reader renders «${title}» cleanly at ${viewport.width}x${viewport.height}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
         await page.goto('/stories');
         await page.getByRole('button', { name: new RegExp(`^${title}`) }).click();
         await page.waitForURL(/\/stories\/[^/]+\/edit$/);
@@ -364,7 +357,8 @@ test.describe('social stories', () => {
         await page.waitForURL(/\/stories\/[^/]+\/read$/);
 
         const dialog = page.getByRole('dialog', { name: new RegExp(title) });
-        const totalDots = await dialog.locator('.dot-btn').count();
+        const totalDots = pages.length;
+        await expect(dialog.locator('.dot-btn')).toHaveCount(totalDots);
         expect(totalDots).toBeGreaterThanOrEqual(5);
 
         for (let step = 0; step < totalDots; step++) {
@@ -383,9 +377,10 @@ test.describe('social stories', () => {
             await expect(img, `${title} page ${step + 1} img ${imgIdx}`).toBeVisible();
             const imgBox = await img.boundingBox();
             expect(imgBox, `${title} page ${step + 1} img ${imgIdx}`).not.toBeNull();
-            expect(imgBox!.height, `${title} page ${step + 1} img ${imgIdx} height`).toBeGreaterThan(
-              0,
-            );
+            expect(
+              imgBox!.height,
+              `${title} page ${step + 1} img ${imgIdx} height`,
+            ).toBeGreaterThan(0);
           }
 
           const cardBox = await card.boundingBox();
@@ -423,9 +418,28 @@ test.describe('social stories', () => {
         expect(restartBox!.y + restartBox!.height).toBeLessThanOrEqual(viewport.height + 1);
         await restartBtn.click();
         await expect(dialog.locator('.page-counter')).toContainText(`1 / ${totalDots}`);
-      }
-    });
+      });
+    }
   }
+
+  test('template cards fit phones and desktops without clipping', async ({ page }) => {
+    await page.goto('/stories');
+    const cards = page.locator('.template-tile');
+    await expect(cards).toHaveCount(STORY_TEMPLATES.length);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await horizontalOverflow(page), String(width)).toBe(0);
+      const clipped = await cards.evaluateAll((items) =>
+        items
+          .filter(
+            (el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
+          )
+          .map((el) => el.textContent),
+      );
+      expect(clipped, String(width)).toEqual([]);
+    }
+  });
 
   test('stories list supports duplicate, rename, and delete', async ({ page }) => {
     await page.goto('/stories');
