@@ -100,7 +100,10 @@ test('kid screen opens the local day with the phone layout and reduced motion', 
   expect(await horizontalOverflow(page)).toBe(0);
 });
 
-test('gallery and A4 landscape preview keep all 56 cards on one sheet', async ({ page }) => {
+type SharedWeek = { board: Record<string, any> };
+
+/** Imports a dense «Шкільний тиждень» (through the public share-file flow) and opens its print preview. */
+async function openWeekPrint(page: Page, edit: (data: SharedWeek) => void) {
   await page.goto('/templates');
   await page.locator('.template-tile').filter({ hasText: 'Шкільний тиждень' }).click();
   await expect(page.getByRole('button', { name: 'Понеділок, 3 картки' })).toBeVisible();
@@ -110,19 +113,13 @@ test('gallery and A4 landscape preview keep all 56 cards on one sheet', async ({
     for (const name of targets) await page.getByRole('checkbox', { name }).check();
     await page.getByRole('button', { name: 'Скопіювати' }).click();
   };
-  // Use the public import flow for a dense schedule with long captions.
   await copy(['Субота', 'Неділя']);
   await page.getByRole('button', { name: 'Поділитися', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Завантажити файл/ }).click();
   const file = await download;
   const data = JSON.parse(await readFile(await file.path(), 'utf8'));
-  data.board.days = data.board.days.map(() => ({ count: 8, note: 'я'.repeat(60) }));
-  data.board.items = Array.from({ length: 56 }, () => ({
-    ...data.board.items[0],
-    label: 'Довгий підпис '.repeat(12),
-  }));
-  data.board.title = 'Тиждень '.repeat(20);
+  edit(data);
   await page.goto('/');
   await page.locator('input[type=file]').setInputFiles({
     name: 'week.vsboard.json',
@@ -132,23 +129,127 @@ test('gallery and A4 landscape preview keep all 56 cards on one sheet', async ({
   await page.getByRole('button', { name: /Зберегти/ }).click();
   await page.getByRole('link', { name: 'Друк', exact: true }).click();
   await expect(page.locator('.sheet--landscape')).toHaveCount(1);
+}
+
+const sheetFits = (page: Page) =>
+  page
+    .locator('.sheet-body')
+    .evaluate(
+      (el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1,
+    );
+
+test('gallery and A4 landscape preview keep all 56 cards on one sheet', async ({ page }) => {
+  await openWeekPrint(page, (data) => {
+    data.board['days'] = data.board['days'].map(() => ({ count: 8, note: 'я'.repeat(60) }));
+    data.board['items'] = Array.from({ length: 56 }, () => ({
+      ...data.board['items'][0],
+      label: 'Довгий підпис '.repeat(12),
+    }));
+    data.board['title'] = 'Тиждень '.repeat(20);
+  });
   await expect(page.locator('.print-day')).toHaveCount(7);
   await expect(page.locator('.week-card img')).toHaveCount(56);
   await expect(page.locator('.print-attribution')).toContainText('ARASAAC');
   await checkAccessibility(page);
   await page.emulateMedia({ media: 'print' });
-  const body = page.locator('.sheet-body');
-  expect(
-    await body.evaluate(
-      (el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1,
-    ),
-  ).toBe(true);
+  expect(await sheetFits(page)).toBe(true);
   expect(
     await page
       .locator('.week-card img')
       .evaluateAll((images) => images.every((img) => img.getBoundingClientRect().height >= 38)),
   ).toBe(true);
+  // A 60-character note wraps onto at most the three lines it has room for, never an ellipsis.
+  expect(
+    await page.locator('.print-day p').evaluateAll((notes) =>
+      notes.map((note) => {
+        const range = document.createRange();
+        range.selectNodeContents(note);
+        const rows = new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top)));
+        return { rows: rows.size, fits: note.scrollHeight <= note.clientHeight };
+      }),
+    ),
+  ).toEqual(Array(7).fill({ rows: 3, fits: true }));
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
   expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
   expect(pdf).toMatch(/\/MediaBox\s*\[0 0 84\d[^ ]* 59\d/);
+});
+
+test('print wraps labels and drops the note row when there are no notes', async ({ page }) => {
+  const labels = ['Кімната відпочинку', 'ПОВІТРЯНА ТРИВОГА'];
+  await openWeekPrint(page, (data) => {
+    data.board['days'] = data.board['days'].map(() => ({ count: 8 }));
+    data.board['items'] = Array.from({ length: 56 }, (_, i) => ({
+      ...data.board['items'][0],
+      label: labels[i % 2],
+    }));
+  });
+  await page.emulateMedia({ media: 'print' });
+  expect(await sheetFits(page)).toBe(true);
+  // With no notes the note track collapses; the room goes to the cards.
+  expect(
+    await page.locator('.print-day p').evaluateAll((notes) => notes.map((n) => n.clientHeight)),
+  ).toEqual(Array(7).fill(0));
+  const lines = await page.locator('.week-card span').evaluateAll((spans) =>
+    spans.map((span) => {
+      const range = document.createRange();
+      range.selectNodeContents(span);
+      const rows = new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top)));
+      return { fits: span.scrollWidth <= span.clientWidth, rows: rows.size };
+    }),
+  );
+  expect(lines).toHaveLength(56);
+  // Nothing needs more than the two allowed lines, so no caption is cut with an ellipsis…
+  expect(lines.every((label) => label.fits && label.rows <= 2)).toBe(true);
+  // …and the longer ones really use the second line instead of an ellipsis on the first.
+  expect(lines.some((label) => label.rows === 2)).toBe(true);
+});
+
+test('high-contrast week prints thick solid black borders', async ({ page }) => {
+  await openWeekPrint(page, (data) => {
+    data.board['style'].highContrast = true;
+  });
+  await page.emulateMedia({ media: 'print' });
+  const borders = await page
+    .locator('.print-day')
+    .first()
+    .evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [
+        style.borderTopStyle,
+        style.borderTopColor,
+        parseFloat(style.borderTopWidth),
+      ] as const;
+    });
+  expect(borders[0]).toBe('solid');
+  expect(borders[1]).toBe('rgb(0, 0, 0)');
+  expect(borders[2]).toBeGreaterThanOrEqual(4); // 1.3 mm ≈ 4.9 px
+  expect(await sheetFits(page)).toBe(true);
+});
+
+test('667×375 landscape phone keeps a whole card on screen under a long note', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto('/templates');
+  await page.locator('.template-tile').filter({ hasText: 'Шкільний тиждень' }).click();
+  // The sticky «Налаштування дошки» bar would cover the week on a short screen.
+  await expect(page.locator('.week-editor .open-sheet')).toHaveCSS('position', 'static');
+  await page.getByLabel(/Нотатка на день/).fill('ж'.repeat(60));
+  await page.getByRole('link', { name: 'Показати дітям' }).click();
+  await expect(page.locator('.day-nav')).toContainText('Понеділок');
+  await expect(page.locator('.note')).toBeVisible();
+  const whole = await page.evaluate(() => {
+    const view = document.querySelector('.vertical-layout')!.getBoundingClientRect();
+    return Array.from(document.querySelectorAll('button.symbol-card')).map((card) => {
+      const box = card.getBoundingClientRect();
+      return {
+        height: box.height,
+        inside:
+          box.top >= Math.max(view.top, 0) - 1 &&
+          box.bottom <= Math.min(view.bottom, innerHeight) + 1 &&
+          box.left >= 0 &&
+          box.right <= innerWidth + 1,
+      };
+    });
+  });
+  expect(whole.some((card) => card.inside && card.height >= 76)).toBe(true);
+  expect(await horizontalOverflow(page)).toBe(0);
 });

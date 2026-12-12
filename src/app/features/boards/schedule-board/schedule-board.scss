@@ -22,6 +22,8 @@
     padding: clamp(0.85rem, 2vmin, 2.5rem);
     border-radius: var(--radius-xl, 28px);
     overflow: hidden;
+    /* Landscape phone: every pixel of height is a card. */
+    @media (max-height: 500px) { padding: 0.5rem; }
   }
 
   &.mode-print {
@@ -38,7 +40,7 @@
   gap: 1rem;
   width: 100%;
   min-height: 0;
-  .mode-show & { flex: 1 1 auto; height: 100%; gap: clamp(0.6rem, 1.5vh, 1.5rem); }
+  .mode-show & { flex: 1 1 auto; height: 100%; gap: clamp(0.6rem, 1.5vh, 1.5rem); @media (max-height: 500px) { gap: 0.35rem; } }
   .mode-print & { gap: 3mm; }
 }
 

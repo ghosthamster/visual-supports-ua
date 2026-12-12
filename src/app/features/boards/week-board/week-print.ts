@@ -16,7 +16,13 @@ import {
   styleUrl: './week-print.scss',
   template: `
     @let style = board().style;
-    <section [style.font-family]="font()" [style.--rows]="rows()" [style.--days]="columns().length">
+    <section
+      [class.dense]="rows() >= 7"
+      [class.has-notes]="hasNotes()"
+      [style.font-family]="font()"
+      [style.--rows]="rows()"
+      [style.--days]="columns().length"
+    >
       <h2>{{ board().title }}</h2>
       <div class="week-grid">
         @for (column of columns(); track column.index) {
@@ -51,6 +57,8 @@ export class WeekPrint {
   protected readonly format = formatLabelCase;
   protected readonly font = computed(() => resolveBoardFontStack(this.board().style.fontFamily));
   protected readonly columns = computed(() => weekColumns(this.board()));
+  /** The note row takes space only when some day has a note. */
+  protected readonly hasNotes = computed(() => this.columns().some((day) => !!day.note));
   protected readonly rows = computed(() =>
     Math.max(3, ...this.columns().map((day) => day.items.length)),
   );

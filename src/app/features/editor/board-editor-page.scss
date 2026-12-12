@@ -217,10 +217,13 @@ app-board-editor-page {
       box-shadow: var(--shadow-md);
     }
   }
-  @media (max-width: 40rem) {
+  /* A sticky bar would cover the week on a short landscape phone, as on a narrow one. */
+  @media (max-width: 40rem), (max-height: 500px) {
     .week-editor .open-sheet {
       position: static;
     }
+  }
+  @media (max-width: 40rem) {
     .week-editor .week-options:first-of-type {
       margin-top: 0;
     }

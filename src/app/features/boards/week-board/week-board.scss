@@ -169,3 +169,31 @@
   min-height: 0;
   flex: 1;
 }
+
+/* Landscape phone (667×375): the day bar, note and header must leave room for a whole card. */
+@media (max-height: 500px) {
+  :host(.show) {
+    gap: var(--space-1);
+  }
+  .day-nav {
+    gap: var(--space-1);
+    button {
+      min-width: 2.5rem;
+      min-height: 2.5rem;
+      font-size: var(--text-lg);
+    }
+    span {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-2);
+    }
+    small {
+      display: inline;
+    }
+  }
+  .note {
+    font-size: var(--text-sm);
+    line-height: 1.25;
+    max-height: 2.5em;
+  }
+}

@@ -1,9 +1,17 @@
 /* A4 landscape. Reserve the rest of the 185 mm sheet body for the attribution and marks. */
 section {
+  /* The note row is only as tall as its three lines of text, and gone when no day has a note. */
+  --note-height: 0mm;
   width: 268mm;
   margin: 2mm auto;
   text-align: center;
   color: var(--color-text);
+  &.has-notes {
+    --note-height: 11.5mm;
+    p {
+      padding: 0.5mm 1mm;
+    }
+  }
 }
 h2,
 h3,
@@ -11,6 +19,9 @@ p,
 span {
   margin: 0;
   overflow: hidden;
+}
+h2,
+h3 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -25,9 +36,9 @@ h2 {
 }
 .print-day {
   min-width: 0;
-  height: 150mm;
+  height: 160mm;
   display: grid;
-  grid-template-rows: 8mm 9mm repeat(var(--rows), minmax(0, 1fr));
+  grid-template-rows: 8mm var(--note-height) repeat(var(--rows), minmax(0, 1fr));
   border: 0.4mm solid currentColor;
   border-radius: 2mm;
 }
@@ -35,15 +46,16 @@ h3 {
   font-size: 12pt;
   line-height: 8mm;
 }
+/* Up to three lines of the teacher's note, wrapped rather than cut off. */
 p {
-  font-size: 9pt;
-  line-height: 4mm;
-  padding-inline: 1mm;
+  box-sizing: border-box;
+  font-size: 8pt;
+  line-height: 1.15;
   overflow-wrap: anywhere;
-  white-space: normal;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 .week-card {
   display: flex;
@@ -53,7 +65,7 @@ p {
   min-width: 0;
   position: relative;
   border-top: 0.3mm dashed currentColor;
-  padding: 0.5mm 1mm;
+  padding: 0.3mm 1mm;
   &.above {
     flex-direction: column-reverse;
   }
@@ -64,12 +76,22 @@ img {
   flex: 1 1 0;
   object-fit: contain;
 }
+/* Labels wrap to two lines («Кімната відпочинку», «ПОВІТРЯНА ТРИВОГА») before they are cut. */
 span {
   max-width: 100%;
-  padding-inline: 2.5mm;
+  /* Keep clear of the velcro dot in the corner. */
+  padding-inline: 3.2mm;
   font-weight: var(--weight-bold);
   font-size: clamp(9pt, calc(60pt / var(--rows)), 13pt);
-  line-height: 1.2;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.dense span {
+  font-size: 8pt;
 }
 .velcro-dot {
   position: absolute;
@@ -79,4 +101,26 @@ span {
   height: 2.5mm;
   border: 0.3mm dashed currentColor;
   border-radius: 50%;
+}
+
+/* CVI high contrast, like the other boards: white paper, thick solid black lines. */
+:host-context([data-theme='contrast']) {
+  section {
+    color: #000000;
+  }
+  .print-day {
+    background: #ffffff;
+    border: 1.3mm solid #000000;
+  }
+  .week-card {
+    border-top: 0.8mm solid #000000;
+  }
+  .velcro-dot {
+    box-sizing: border-box;
+    border: 0.8mm solid #000000;
+  }
+  :is(h3, p, span) {
+    color: #000000;
+    font-weight: 800;
+  }
 }
