@@ -28,26 +28,29 @@ export class BoardTemplateService {
     const ids = new Map<TemplateStep, string>();
     await Promise.all(steps.map(async (s) => ids.set(s, await this.saveSymbol(s, { skin, hair }))));
 
-    const board = await this.boards.create(
-      template.type,
-      options.childProfileId ? { childProfileId: options.childProfileId } : undefined,
-    );
     const filled = (s: TemplateStep): Partial<BoardItem> => ({
       symbolId: ids.get(s)!,
       label: s.label ?? resolveVocabularyEntry(s.word)!.uk,
     });
-    const next: Board = { ...board, title: template.title };
-    switch (template.type) {
-      case 'firstThen':
-        next.items = board.items.map((item, i) => ({ ...item, ...filled(template.steps[i]) }));
-        break;
-      case 'token':
-        next.reward = { ...board.reward!, ...filled(template.reward!) };
-        break;
-      default:
-        next.items = template.steps.map((s) => ({ symbolId: null, done: false, ...filled(s) }));
-    }
-    return this.boards.save(next);
+    const fill = (board: Board): Board => {
+      const next: Board = { ...board, title: template.title };
+      switch (template.type) {
+        case 'firstThen':
+          next.items = board.items.map((item, i) => ({ ...item, ...filled(template.steps[i]) }));
+          break;
+        case 'token':
+          next.reward = { ...board.reward!, ...filled(template.reward!) };
+          break;
+        default:
+          next.items = template.steps.map((s) => ({ symbolId: null, done: false, ...filled(s) }));
+      }
+      return next;
+    };
+    return this.boards.create(
+      template.type,
+      options.childProfileId ? { childProfileId: options.childProfileId } : undefined,
+      fill,
+    );
   }
 
   private async saveSymbol(
@@ -68,7 +71,9 @@ export class BoardTemplateService {
     } catch {
       // Offline: keep the remote address; the picture is fetched when the board is opened online.
       const id = pictogramId(pick);
-      if (!(await this.library.get(id))) {
+      // Check and insert atomically so a concurrent save of the same symbol is never overwritten.
+      await this.db.transaction('rw', this.db.symbols, async () => {
+        if (await this.db.symbols.get(id)) return;
         const record: SymbolRecord = {
           id,
           source: 'arasaac',
@@ -79,8 +84,8 @@ export class BoardTemplateService {
           attribution: ARASAAC_ATTRIBUTION,
           lastUsedAt: Date.now(),
         };
-        await this.db.symbols.put(record);
-      }
+        await this.db.symbols.add(record);
+      });
       return id;
     }
   }

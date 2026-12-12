@@ -64,6 +64,8 @@ export class BoardRepository {
   async create(
     type: BoardType,
     { childProfileId }: { childProfileId?: string } = {},
+    /** Fills the new board before it is stored, so a half-made board is never saved. */
+    customize?: (board: Board) => Board,
   ): Promise<Board> {
     const { fontFamily, letterCase, labelPosition } = await this.settings.load();
     const now = Date.now();
@@ -114,6 +116,7 @@ export class BoardRepository {
         board.style.boardColor = profile.boardColor;
         board.style.symbolSize = profile.preferredSymbolSize;
       }
+      if (customize) board = customize(board);
       await boards.add(board);
     });
     return board;
