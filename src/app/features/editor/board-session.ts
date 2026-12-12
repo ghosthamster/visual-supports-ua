@@ -146,10 +146,15 @@ export class BoardSession {
     this.pending = [];
     this.saving = Promise.resolve(true);
     this.revision.update((value) => value + 1);
-    this.board.set(undefined);
+    // Reloading the board already on screen keeps it visible until the fresh copy is
+    // ready, so Show stays in fullscreen; resolvePictures releases unused images.
+    const keep = this.board()?.id === id;
+    if (!keep) {
+      this.board.set(undefined);
+      this.releaseUnused(new Set());
+    }
     this.status.set('saved');
     this.error.set('');
-    this.releaseUnused(new Set());
     try {
       const board = stored ?? (await this.repository.get(id));
       if (generation !== this.generation) return;
