@@ -3,7 +3,7 @@
 
   @if (scale()) {
     <span class="save-status" role="status" aria-live="polite">
-      @switch (status()) {
+      @switch (pendingStores().length ? 'saving' : status()) {
         @case ('saving') {
           Зберігаємо…
         }
@@ -41,7 +41,9 @@
     <h1>{{ current.title.trim() || 'Шкала без назви' }}</h1>
     <div class="header-actions">
       <a class="vs-btn" [routerLink]="['/scales', current.id, 'show']">Показати дитині</a>
-      <a class="vs-btn vs-btn--accent" [routerLink]="['/scales', current.id, 'print']">Друк на A4</a>
+      <a class="vs-btn vs-btn--accent" [routerLink]="['/scales', current.id, 'print']"
+        >Друк на A4</a
+      >
     </div>
   </div>
 
@@ -64,6 +66,7 @@
       <span>Кількість рівнів</span>
       <select
         #countSelect
+        [disabled]="pendingStores().length > 0"
         class="vs-control"
         [value]="current.levelCount"
         (change)="onLevelCountChange(countSelect.value)"
@@ -106,8 +109,8 @@
 
   @if (current.sound) {
     <p class="hint">
-      Для озвучення потрібен український голос на пристрої. Без нього рівні підсвічуватимуться без
-      звуку.
+      Записи вашого голосу й слова зі словника звучать і без голосу на пристрої. Для решти тексту
+      потрібен український голос на пристрої, інакше рівні підсвічуватимуться без звуку.
     </p>
   }
 
@@ -194,6 +197,13 @@
                 (blur)="onLevelBlur(i, 'strategy', strategyInput)"
               />
             </label>
+
+            <app-voice-recorder
+              [recordingId]="level.recordingId"
+              [label]="'рівень ' + level.number + ', ' + level.label"
+              (recorded)="onRecorded(i, $event)"
+              (removed)="onRecordingRemoved(i)"
+            />
 
             <div class="color-row">
               <span class="color-label" [id]="'color-label-' + level.number">Колір рівня</span>

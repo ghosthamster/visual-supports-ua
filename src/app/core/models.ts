@@ -166,7 +166,17 @@ export const ARASAAC_ATTRIBUTION =
   'Піктограми: Sergio Palao. Походження: ARASAAC (http://www.arasaac.org). ' +
   'Ліцензія: CC (BY-NC-SA). Власник: Уряд Арагону (Іспанія).';
 
-export const BACKUP_SCHEMA_VERSION = 4;
+export const BACKUP_SCHEMA_VERSION = 5;
+
+/** A teacher recording inside a backup: the audio as a base64 data URL. */
+export interface BackupRecording {
+  id: string;
+  mimeType: string;
+  durationMs: number;
+  createdAt: number;
+  /** `data:<mimeType>;base64,...` */
+  audioBase64: string;
+}
 
 export interface BackupFile {
   app: 'visual-supports-ua';
@@ -179,4 +189,10 @@ export interface BackupFile {
   scales: Scale[];
   childProfiles: ChildProfile[];
   settings?: AppSettings;
+  /** Teacher voice recordings used by talk cells and scale levels (since schema 5). */
+  recordings?: BackupRecording[];
+  /** False when the exporter left the voice recordings out (they did not fit, or by choice). */
+  recordingsIncluded?: boolean;
+  /** How many recordings were left out when `recordingsIncluded` is false. */
+  recordingsOmitted?: number;
 }

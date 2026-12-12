@@ -32,12 +32,40 @@ describe('TalkBoardRepository', () => {
     }
     old.close();
     const board = await repo.create();
-    expect(db.verno).toBe(4);
+    expect(db.verno).toBe(5);
     for (const name of ['boards', 'symbols', 'childProfiles', 'settings']) {
       expect(await db.table(name).toArray()).toEqual([{ id: name, title: 'Збережено' }]);
     }
     expect(await db.stories.toArray()).toEqual(version === 2 ? [story] : []);
     expect(await repo.get(board.id)).toEqual(board);
+  });
+
+  it('upgrades a v4 database: keeps talk boards and scales and adds the recordings table', async () => {
+    const old = new Dexie(db.name);
+    old.version(1).stores({
+      symbols: 'id, source, labelUk, *keywords, favourite, lastUsedAt',
+      boards: 'id, type, updatedAt, childProfileId',
+      childProfiles: 'id',
+      settings: 'id',
+    });
+    old.version(2).stores({ stories: 'id, updatedAt, childProfileId' });
+    old.version(3).stores({ talkBoards: 'id, updatedAt' });
+    old.version(4).stores({ scales: 'id, updatedAt' });
+    await old.table('talkBoards').add({ id: 'talk', title: 'Стара дошка', updatedAt: 1 });
+    await old.table('scales').add({ id: 'scale', title: 'Стара шкала', updatedAt: 1 });
+    old.close();
+    await db.open();
+    expect(db.verno).toBe(5);
+    expect(await db.talkBoards.toArray()).toEqual([
+      { id: 'talk', title: 'Стара дошка', updatedAt: 1 },
+    ]);
+    expect(await db.scales.toArray()).toEqual([
+      { id: 'scale', title: 'Стара шкала', updatedAt: 1 },
+    ]);
+    expect(await db.recordings.count()).toBe(0);
+    const blob = new Blob(['x'], { type: 'audio/webm' });
+    await db.recordings.add({ id: 'r', blob, mimeType: 'audio/webm', durationMs: 1, createdAt: 1 });
+    expect(await db.recordings.count()).toBe(1);
   });
 
   it.each([

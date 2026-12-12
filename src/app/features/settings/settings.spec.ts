@@ -2,7 +2,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { ARASAAC_ATTRIBUTION, type AppSettings } from '../../core/models';
-import { BackupService } from '../../core/services/backup.service';
+import { BackupService, RecordingExportError } from '../../core/services/backup.service';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { button, enter, setupDialogs } from '../library/test-controls';
@@ -24,6 +24,7 @@ describe('Settings', () => {
   const profiles = { profiles: of([profile]), create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const backup = {
     exportBackup: vi.fn(),
+    recordingExportInfo: vi.fn(),
     inspectBackup: vi.fn(),
     localCounts: vi.fn(),
     importBackup: vi.fn(),
@@ -57,6 +58,8 @@ describe('Settings', () => {
       scales: 6,
       profiles: 2,
       symbols: 45,
+      recordings: 0,
+      recordingsOmitted: 0,
     });
     backup.localCounts.mockResolvedValue({
       boards: 7,
@@ -65,7 +68,9 @@ describe('Settings', () => {
       scales: 10,
       profiles: 1,
       symbols: 12,
+      recordings: 0,
     });
+    backup.recordingExportInfo.mockResolvedValue({ count: 0, bytes: 0, fits: true });
     TestBed.configureTestingModule({
       providers: [
         { provide: SettingsService, useValue: settings },
@@ -134,6 +139,67 @@ describe('Settings', () => {
     expect(profiles.delete).not.toHaveBeenCalled();
     await click('Видалити', dialog());
     expect(profiles.delete).toHaveBeenCalledWith('p');
+  });
+
+  describe('voice recordings in a backup that is too large', () => {
+    const info = { count: 3, bytes: 45_000_000, fits: false };
+
+    beforeEach(() => {
+      backup.recordingExportInfo.mockResolvedValue(info);
+      backup.exportBackup.mockResolvedValue(new Blob(['data']));
+      vi.stubGlobal(
+        'URL',
+        class extends URL {
+          static override createObjectURL = vi.fn().mockReturnValue('blob:download');
+          static override revokeObjectURL = vi.fn();
+        },
+      );
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+    });
+
+    it('asks first, with the count and size, and exports nothing until the user chooses', async () => {
+      await click('Зберегти резервну копію');
+      expect(backup.exportBackup).not.toHaveBeenCalled();
+      const text = dialog().textContent!;
+      expect(text).toContain('Записів голосу — 3');
+      expect(text).toContain('45');
+      expect(text).toContain('МБ');
+      expect(text).toContain('Експортувати без записів голосу');
+      expect(text).toContain('Скасувати');
+    });
+
+    it('cancelling exports nothing', async () => {
+      await click('Зберегти резервну копію');
+      await click('Скасувати', dialog());
+      expect(backup.exportBackup).not.toHaveBeenCalled();
+    });
+
+    it('exports without recordings on request and says so', async () => {
+      await click('Зберегти резервну копію');
+      await click('Експортувати без записів голосу', dialog());
+      expect(backup.exportBackup).toHaveBeenCalledWith({ recordings: 'omit' });
+      expect(root.textContent).toContain('без записів голосу (пропущено: 3)');
+    });
+
+    it('offers omission when only the final serialized file exceeds the limit', async () => {
+      const info = { count: 1, bytes: 2000, fits: true };
+      backup.recordingExportInfo.mockResolvedValue(info);
+      backup.exportBackup.mockRejectedValueOnce(
+        new RecordingExportError(info, 'Файл перевищує 250 МБ.'),
+      );
+      await click('Зберегти резервну копію');
+      expect(dialog().textContent).toContain('Файл перевищує 250 МБ.');
+      await click('Експортувати без записів голосу', dialog());
+      expect(backup.exportBackup).toHaveBeenLastCalledWith({ recordings: 'omit' });
+    });
+
+    it('a backup that fits is exported with the recordings, and the panel says so', async () => {
+      backup.recordingExportInfo.mockResolvedValue({ count: 2, bytes: 5000, fits: true });
+      await click('Зберегти резервну копію');
+      expect(backup.exportBackup).toHaveBeenCalledWith({ recordings: 'include' });
+      expect(root.textContent).toContain('разом із записами голосу (2)');
+      expect(root.textContent).toContain('записи вашого голосу');
+    });
   });
 
   it('downloads a dated JSON file from a local object URL', async () => {

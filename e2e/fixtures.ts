@@ -98,6 +98,9 @@ export const test = base.extend<{ arasaac: void }>({
         },
       );
       await mockArasaac(page);
+      // Without the voice manifest every word is read by the (mocked) Web Speech voice. The audio
+      // tests register their own route, which takes precedence over this one.
+      await page.route('**/audio/manifest.json', (route) => route.fulfill({ status: 404 }));
       await use();
       expect(leaked, 'unmocked external requests').toEqual([]);
     },

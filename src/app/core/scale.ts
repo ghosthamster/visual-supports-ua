@@ -51,6 +51,8 @@ export interface ScaleLevel {
   symbolId: string | null;
   /** Optional "what I can do" strategy. */
   strategy?: string;
+  /** The teacher's own recording of this level (stored in the `recordings` table). */
+  recordingId?: string;
 }
 
 export interface Scale {
@@ -130,7 +132,9 @@ export function validScaleLevel(level: ScaleLevel, expectedNumber: number): bool
     !!level.label.trim() &&
     (level.description === undefined || typeof level.description === 'string') &&
     (level.symbolId === null || (typeof level.symbolId === 'string' && !!level.symbolId.trim())) &&
-    (level.strategy === undefined || typeof level.strategy === 'string')
+    (level.strategy === undefined || typeof level.strategy === 'string') &&
+    (level.recordingId === undefined ||
+      (typeof level.recordingId === 'string' && !!level.recordingId))
   );
 }
 
