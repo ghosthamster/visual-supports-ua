@@ -4,8 +4,10 @@ import {
   lotto,
   lottoHandsCanDiffer,
   matchingPairs,
+  nextSequenceSeed,
   nextShuffleSeed,
   shuffled,
+  shuffleSequence,
 } from './generator';
 
 const pictures = Array.from({ length: 24 }, (_, index) => index);
@@ -30,6 +32,42 @@ describe('worksheet generator', () => {
       expect(shuffled(items, next)).not.toEqual(shuffled(items, seed));
       seed = next;
     }
+  });
+
+  it('never returns the identity order when shuffling 2 or more sequence steps', () => {
+    const manySeeds = [0, -1, 0xffffffff, ...Array.from({ length: 200 }, (_, i) => i + 1)];
+    for (let n = 2; n <= 6; n++) {
+      const steps = Object.freeze(Array.from({ length: n }, (_, i) => i + 1));
+      const seen = new Set<string>();
+      for (const seed of manySeeds) {
+        const result = shuffleSequence(steps, seed);
+        expect(result).toEqual(shuffleSequence(steps, seed));
+        expect(result).toHaveLength(n);
+        expect(new Set(result)).toEqual(new Set(steps));
+        expect(result.every((value, i) => value === steps[i])).toBe(false);
+        seen.add(result.join(','));
+      }
+      if (n === 2) {
+        expect(seen.size).toBe(1);
+      } else {
+        expect(seen.size).toBeGreaterThan(1);
+      }
+    }
+    expect(shuffleSequence([], 1)).toEqual([]);
+    expect(shuffleSequence([1], 1)).toEqual([1]);
+  });
+
+  it('advances to a visibly different sequence order for 3–6 steps', () => {
+    for (let n = 3; n <= 6; n++) {
+      const steps = Array.from({ length: n }, (_, i) => i + 1);
+      let seed = 1;
+      for (let i = 0; i < 30; i++) {
+        const next = nextSequenceSeed(n, seed);
+        expect(shuffleSequence(steps, next)).not.toEqual(shuffleSequence(steps, seed));
+        seed = next;
+      }
+    }
+    expect(nextSequenceSeed(2, 1)).toBe(2);
   });
 
   it('keeps every match off its own row at every supported size', () => {

@@ -100,6 +100,7 @@ for (const theme of THEMES) {
     for (const [name, button] of [
       ['colouring pages', 'Розмальовка'],
       ['tracing worksheet', 'Пиши по пунктиру'],
+      ['sequencing worksheet', 'Послідовність'],
     ]) {
       test(`activities: ${name}`, async ({ page }) => {
         await page.goto('/activities');
@@ -113,6 +114,17 @@ for (const theme of THEMES) {
         await expectNoSeriousViolations(page);
       });
     }
+
+    test('activities: sequencing custom steps and answer key', async ({ page }) => {
+      await page.goto('/activities');
+      await page.getByRole('button', { name: 'Послідовність', exact: true }).click();
+      await page.getByLabel('Номери на картках').check();
+      await page.getByLabel('Аркуш із відповідями').check();
+      await page.getByRole('button', { name: 'Редагувати як власну' }).click();
+      await expect(page.locator('.print-sheet')).toHaveCount(2);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    });
 
     test('board editor', async ({ page }) => {
       await openEditorWithCards(page);

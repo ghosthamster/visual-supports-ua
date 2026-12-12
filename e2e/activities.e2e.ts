@@ -720,3 +720,121 @@ test('tracing: the instruction says «по контуру» for solid outlines',
   await expect(page.locator('.worksheet header p').first()).toHaveText('Обведи слово по контуру.');
   await expect(page.getByText('До 12 слів, кожне — до 24 символів')).toBeVisible();
 });
+
+test('sequencing: choose built-in sequence, shuffle, toggle options, answer key and print', async ({
+  page,
+}) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Послідовність', exact: true }).click();
+  await expect(page.locator('.worksheet h2').first()).toHaveText('Мию руки');
+  await expect(page.locator('.sequence-slot')).toHaveCount(4);
+  await expect(page.locator('.sequence-slot .slot-number')).toHaveText(['1', '2', '3', '4']);
+  await expect(page.locator('.sequence-card.cut')).toHaveCount(4);
+  await expect(page.locator('.crop-mark')).toHaveCount(4);
+
+  // Cards are shuffled and never in 1..N identity order.
+  const cardOrder = () =>
+    page
+      .locator('.sequence-card')
+      .evaluateAll((cards) => cards.map((card) => Number(card.getAttribute('data-step'))));
+  const firstOrder = await cardOrder();
+  expect(firstOrder).not.toEqual([1, 2, 3, 4]);
+  expect([...firstOrder].sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+
+  // Shuffling again changes the cut-out order while keeping it non-identity.
+  await page.getByRole('button', { name: 'Перемішати ще раз' }).click();
+  await expect.poll(cardOrder).not.toEqual(firstOrder);
+  expect(await cardOrder()).not.toEqual([1, 2, 3, 4]);
+
+  // Switch to a 6-step built-in sequence.
+  await page
+    .getByRole('combobox', { name: 'Послідовність' })
+    .selectOption({ label: 'Печу печиво (6 кроків)' });
+  await expect(page.locator('.worksheet h2').first()).toHaveText('Печу печиво');
+  await expect(page.locator('.sequence-slot')).toHaveCount(6);
+  await expect(page.locator('.sequence-card.cut')).toHaveCount(6);
+  expect(await cardOrder()).not.toEqual([1, 2, 3, 4, 5, 6]);
+
+  // Show/hide labels and numbers on cut-out cards.
+  await expect(page.locator('.sequence-card .card-number')).toHaveCount(0);
+  await page.getByLabel('Номери на картках').check();
+  await expect(page.locator('.sequence-card .card-number')).toHaveCount(6);
+  await expect(page.locator('.sequence-card app-activity-picture span')).toHaveCount(6);
+  await page.getByLabel('Підписи під малюнками').uncheck();
+  await expect(page.locator('.sequence-card app-activity-picture span')).toHaveCount(0);
+  await page.getByLabel('Підписи під малюнками').check();
+
+  // Enable answer-key page and switch to medium (single-strip) size.
+  await page.getByLabel('Аркуш із відповідями').check();
+  await expect(page.locator('.print-sheet')).toHaveCount(2);
+  await expect(page.locator('h2.no-print')).toContainText('2 арк.');
+  await expect(page.locator('.sequence-answer .card-number')).toHaveText([
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+  ]);
+  await page.getByLabel('Розмір карток').selectOption('medium');
+
+  const savedOrder = await cardOrder();
+  await page.reload();
+  await expect(page.locator('.worksheet h2').first()).toHaveText('Печу печиво');
+  await expect(page.locator('.print-sheet')).toHaveCount(2);
+  await expect(page.getByLabel('Номери на картках')).toBeChecked();
+  await expect(page.getByLabel('Аркуш із відповідями')).toBeChecked();
+  await expect(page.getByLabel('Розмір карток')).toHaveValue('medium');
+  expect(await cardOrder()).toEqual(savedOrder);
+
+  await imagesLoaded(page, '.sequence img');
+  await checkSheets(page, 2);
+  await page.emulateMedia({ media: 'screen' });
+
+  // Also verify large size with 6 steps fits A4 without overflow.
+  await page.getByLabel('Розмір карток').selectOption('large');
+  await checkSheets(page, 2);
+});
+
+test('sequencing: teacher builds a custom sequence with the picture picker', async ({ page }) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Послідовність', exact: true }).click();
+  await page.getByLabel('Джерело кроків').selectOption('custom');
+  await expect(page.locator('.hint')).toContainText('щонайменше 2 кроки');
+  await expect(page.getByRole('button', { name: 'Друкувати' })).toBeDisabled();
+
+  const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+  for (const [query, label] of [
+    ['яблуко', 'взяти яблуко'],
+    ['мити руки', 'помити яблуко'],
+    ['їсти', 'з’їсти яблуко'],
+  ]) {
+    await page.getByRole('button', { name: '+ Додати крок' }).click();
+    await picker.getByRole('searchbox').fill(query);
+    await picker.locator('[data-tile^="search:"]').first().click();
+    await picker.getByLabel('Підпис під символом').fill(label);
+    await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+    await expect(picker).toBeHidden();
+  }
+
+  await expect(page.getByRole('button', { name: 'Друкувати' })).toBeEnabled();
+  await expect(page.locator('.sequence-slot')).toHaveCount(3);
+  await expect(page.locator('.sequence-card.cut')).toHaveCount(3);
+
+  // Reorder step 2 up and verify answer key reflects the new order across reload.
+  await page.getByRole('button', { name: 'Перемістити крок 2 вище' }).click();
+  await page.getByLabel('Аркуш із відповідями').check();
+  await expect(page.locator('.sequence-answer app-activity-picture span')).toHaveText([
+    'помити яблуко',
+    'взяти яблуко',
+    'з’їсти яблуко',
+  ]);
+  await page.reload();
+  await expect(page.locator('.sequence-answer app-activity-picture span')).toHaveText([
+    'помити яблуко',
+    'взяти яблуко',
+    'з’їсти яблуко',
+  ]);
+  await imagesLoaded(page, '.sequence img');
+  await checkSheets(page, 2);
+});
