@@ -2,6 +2,7 @@ import { expect, horizontalOverflow, test } from './fixtures';
 
 const ROUTES = [
   '/',
+  '/activities',
   '/sets',
   '/sets/requests',
   '/symbols',

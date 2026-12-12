@@ -1,0 +1,154 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+@media screen {
+  :host {
+    overflow: clip;
+    padding-block: var(--space-1);
+  }
+  app-print-sheet {
+    width: 210mm;
+    margin-inline: auto;
+    zoom: var(--scale);
+  }
+  app-print-sheet + app-print-sheet {
+    margin-top: 6mm;
+  }
+}
+
+// Fixed dimensions inside the shared A4 margins leave room for crop marks and the credit.
+.worksheet {
+  margin: auto;
+  width: 180mm;
+  height: 248mm;
+  color: #000;
+  display: flex;
+  flex-direction: column;
+  gap: 4mm;
+  text-align: center;
+  font-size: 11pt;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+h2 {
+  font-size: 19pt;
+  font-weight: 800;
+}
+
+p {
+  font-size: 13pt;
+  margin-top: 1mm;
+}
+
+.rows,
+.board,
+.categories,
+.calls {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.pair,
+.find {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.pair {
+  grid-template-columns: 52mm 1fr 52mm;
+  padding-block: 1mm;
+  strong {
+    align-self: center;
+    font-size: 14pt;
+  }
+}
+
+.dots {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  &::before,
+  &::after {
+    content: '';
+    border: 1.2mm solid;
+    border-radius: 50%;
+  }
+}
+
+.find {
+  max-height: 55mm;
+  grid-template-columns: 31mm repeat(var(--choices), minmax(0, 1fr));
+  align-content: center;
+  gap: 2mm;
+  padding-block: 2mm;
+  font-size: 9pt;
+
+  & + & {
+    border-top: 0.25mm solid;
+  }
+
+  .target {
+    border: 0.6mm solid;
+    border-radius: 2mm;
+  }
+}
+
+.board {
+  grid-template-columns: repeat(var(--side), minmax(0, 1fr));
+  font-size: 12pt;
+}
+
+.categories {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border: 0.5mm solid;
+}
+
+.column + .column {
+  border-left: 0.5mm solid;
+}
+
+.category {
+  height: 31mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2mm;
+  padding: 1mm;
+  border-bottom: 0.5mm solid;
+  font-size: 12pt;
+  app-activity-picture {
+    flex: 0 0 18mm;
+    height: 22mm;
+  }
+}
+
+.strip {
+  display: grid;
+  grid-template-columns: repeat(6, 28mm);
+  grid-auto-rows: 29mm;
+  justify-content: center;
+  font-size: 8.5pt;
+}
+
+.calls {
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+}
+
+.cut {
+  border: 0.35mm dashed;
+  margin: 0 -0.35mm -0.35mm 0;
+  padding: 2mm;
+}

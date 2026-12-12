@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import {
+  findSame,
+  lotto,
+  lottoHandsCanDiffer,
+  matchingPairs,
+  nextShuffleSeed,
+  shuffled,
+} from './generator';
+
+const pictures = Array.from({ length: 24 }, (_, index) => index);
+const seeds = [0, -1, 0xffffffff, ...pictures.map((i) => i * 87)];
+
+describe('worksheet generator', () => {
+  it('replays the same shuffle without mutating the source', () => {
+    const original = Object.freeze([...pictures]);
+    const result = shuffled(original, 710);
+    expect(result).toEqual(shuffled(original, 710));
+    expect(result).not.toEqual(shuffled(original, 711));
+    expect(new Set(result)).toEqual(new Set(original));
+    expect(shuffled([], 1)).toEqual([]);
+    expect(shuffled([1], 1)).toEqual([1]);
+  });
+
+  it('advances past repeated layouts for a two-card sorting strip', () => {
+    const items = ['a', 'b'];
+    let seed = 1;
+    for (let i = 0; i < 50; i++) {
+      const next = nextShuffleSeed(items, seed);
+      expect(shuffled(items, next)).not.toEqual(shuffled(items, seed));
+      seed = next;
+    }
+  });
+
+  it('keeps every match off its own row at every supported size', () => {
+    for (const seed of seeds) {
+      for (let n = 3; n <= 8; n++) {
+        const ids = pictures.slice(0, n);
+        const pairs = matchingPairs(ids, seed);
+        expect(pairs).toEqual(matchingPairs(ids, seed));
+        expect(pairs.every(({ target, match }) => target !== match)).toBe(true);
+        expect(new Set(pairs.map((row) => row.target))).toEqual(new Set(ids));
+        expect(new Set(pairs.map((row) => row.match))).toEqual(new Set(ids));
+      }
+    }
+  });
+
+  it.each([2, 3, 4])(
+    'deals distinct boards of width %i and calls each used picture once',
+    (side) => {
+      for (const seed of seeds) {
+        for (const count of [2, 3, 4, 5, 6]) {
+          for (const length of [side ** 2, side ** 2 + 1, 24]) {
+            const ids = pictures.slice(0, length);
+            const { boards, calls } = lotto([...ids, ids[0]], side, count, seed);
+            expect(boards).toHaveLength(count);
+            expect(new Set(boards.map((board) => board.join(','))).size).toBe(count);
+            expect(
+              boards.every(
+                (board) => board.length === side ** 2 && new Set(board).size === board.length,
+              ),
+            ).toBe(true);
+            expect(new Set(calls).size).toBe(calls.length);
+            if (lottoHandsCanDiffer(length, side, count)) {
+              const sets = boards.map((board) => [...board].sort((a, b) => a - b).join(','));
+              expect(new Set(sets).size).toBe(count);
+            }
+            expect(new Set(calls)).toEqual(new Set(boards.flat()));
+            expect(calls.every((id) => ids.includes(id))).toBe(true);
+          }
+        }
+      }
+    },
+  );
+
+  it('knows when every board can get its own set of pictures', () => {
+    expect(lottoHandsCanDiffer(4, 2, 2)).toBe(false);
+    expect(lottoHandsCanDiffer(5, 2, 5)).toBe(true);
+    expect(lottoHandsCanDiffer(5, 2, 6)).toBe(false);
+    expect(lottoHandsCanDiffer(16, 4, 2)).toBe(false);
+    expect(lottoHandsCanDiffer(17, 4, 6)).toBe(true);
+    expect(lottoHandsCanDiffer(24, 4, 6)).toBe(true);
+    expect(lottoHandsCanDiffer(3, 2, 2)).toBe(false);
+  });
+
+  it('replays even a minimum deck for six players', () => {
+    const ids = Object.freeze([1, 2, 3, 4]);
+    expect(lotto(ids, 2, 6, 1)).toEqual(lotto(ids, 2, 6, 1));
+    expect(lotto(ids, 2, 6, 1)).not.toEqual(lotto(ids, 2, 6, 2));
+  });
+
+  it.each([4, 5])('includes exactly one match among %i distinct choices', (options) => {
+    const positions = new Set<number>();
+    for (const seed of seeds) {
+      const pool = pictures.slice(0, options);
+      const rows = findSame([...pool, 0, 1], options, options, seed);
+      expect(rows).toEqual(findSame(pool, options, options, seed));
+      expect(new Set(rows.map((row) => row.target))).toEqual(new Set(pool));
+      for (const { target, choices } of rows) {
+        expect(choices).toHaveLength(options);
+        expect(new Set(choices)).toEqual(new Set(pool));
+        expect(choices.filter((id) => id === target)).toHaveLength(1);
+        positions.add(choices.indexOf(target));
+      }
+    }
+    expect(positions.size).toBe(options);
+  });
+
+  it('can use a larger pool for distractors than for targets', () => {
+    const [row] = findSame(pictures, 1, 4, 0);
+    expect(row.target).toBe(0);
+    expect(new Set(row.choices).size).toBe(4);
+  });
+
+  it('rejects impossible or unsupported settings', () => {
+    expect(() => matchingPairs([1, 2], 0)).toThrow(RangeError);
+    expect(() => matchingPairs([1, 2, 2], 0)).toThrow(RangeError);
+    expect(() => matchingPairs(pictures, 0)).toThrow(RangeError);
+    expect(() => lotto([1, 2, 3, 3], 2, 2, 0)).toThrow(RangeError);
+    expect(() => lotto(pictures, 5, 3, 0)).toThrow(RangeError);
+    expect(() => lotto(pictures, 2, 7, 0)).toThrow(RangeError);
+    expect(() => findSame([1, 2, 3, 4], 3, 5, 0)).toThrow(RangeError);
+    expect(() => findSame([1, 2, 3, 4], 6, 4, 0)).toThrow(RangeError);
+    expect(() => findSame(pictures, 4, 3, 0)).toThrow(RangeError);
+  });
+});
