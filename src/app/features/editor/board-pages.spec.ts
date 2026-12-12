@@ -490,9 +490,10 @@ describe('Board routes', () => {
     expect(el('.sheet--landscape')).toBeTruthy();
     el<HTMLInputElement>('.print-options input').click();
     harness.detectChanges();
-    selectPrintOption(1, 'cards2');
     await settle();
-    expect(board.style.printCardMode).toBe('cards2');
+    expect(board.style.printCardMode).toBe('cards1');
+    // Only one printable card here, so the «Карток на аркуші» choice is hidden.
+    expect(root.querySelectorAll('.print-options select')).toHaveLength(1);
     expect(root.querySelectorAll('app-symbol-card')).toHaveLength(1);
     selectPrintOption(0, 'a4');
     expect(el('.first-then-board')).toBeTruthy();

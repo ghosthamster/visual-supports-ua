@@ -74,6 +74,7 @@
                   [shape]="tokenShape()"
                   [imageUrl]="symbolImages()[tokenShape()]"
                   [alt]="symbolLabels()[tokenShape()] || 'Жетон'"
+                  [highContrast]="style().highContrast"
                 />
               } @else if (showVelcroDots()) {
                 <span class="velcro-center"></span>

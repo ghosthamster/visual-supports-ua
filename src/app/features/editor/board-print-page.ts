@@ -104,7 +104,7 @@ import { BoardSession } from './board-session';
               />
               Кожна картка окремо
             </label>
-            @if (separateCards()) {
+            @if (separateCards() && cardCount() > 1) {
               <label>
                 Карток на аркуші
                 <select
@@ -162,7 +162,8 @@ export class BoardPrintPage {
   protected readonly copyChoices = computed(() =>
     Array.from({ length: this.maxCopies() }, (_, i) => i + 1),
   );
-  protected readonly hasCards = computed(() => printableCards(this.session.preview()!).length > 0);
+  protected readonly cardCount = computed(() => printableCards(this.session.preview()!).length);
+  protected readonly hasCards = computed(() => this.cardCount() > 0);
   protected readonly separateCards = computed(
     () => this.hasCards() && (this.session.board()?.style.printCardMode ?? 'board') !== 'board',
   );

@@ -132,3 +132,11 @@ footer {
     border-width: 0.4mm;
   }
 }
+
+// Keep top labels clear of the step-number badge.
+.cell:has(.step-number) ::ng-deep .card-label--above {
+  padding-inline: 9mm;
+}
+.workbook-strip .cell:has(.step-number) ::ng-deep .card-label--above {
+  padding-inline: 4.5mm;
+}

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /** A token piece (star, smiley or a symbol picture) that fills its host box. */
 @Component({
+  host: { '[class.hc]': 'highContrast()' },
   selector: 'app-print-token',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
@@ -41,6 +42,17 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       stroke-width: 4;
       stroke-linecap: round;
     }
+    :host(.hc) :is(.star, .smiley-bg) {
+      fill: #ffffff;
+      stroke: #000000;
+      stroke-width: 4;
+    }
+    :host(.hc) .smiley-feature {
+      fill: #000000;
+    }
+    :host(.hc) .smiley-mouth {
+      stroke: #000000;
+    }
   `,
   template: `
     @if (imageUrl()) {
@@ -66,4 +78,6 @@ export class PrintToken {
   readonly shape = input<string>('star');
   readonly imageUrl = input<string | null>(null);
   readonly alt = input<string>('жетон');
+  /** Monochrome black-on-white pieces for high-contrast boards. */
+  readonly highContrast = input<boolean>(false);
 }
