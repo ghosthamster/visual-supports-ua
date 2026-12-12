@@ -1,0 +1,93 @@
+import type { SymbolRecord } from '../../core/models';
+import { shuffled } from '../activities/generator';
+
+export interface Pool {
+  name: string;
+  pictures: readonly SymbolRecord[];
+}
+
+export interface Round {
+  cards: SymbolRecord[];
+  /** Index of the one correct choice in odd-one-out and receptive identification. */
+  answer?: number;
+  /** Each bin owns its example and the cards to be sorted into it. */
+  bins?: { name: string; example: SymbolRecord; cards: SymbolRecord[] }[];
+}
+
+// Two labels may share a pinned pictogram. Different photos can share a spoken label.
+// Neither makes a fair choice. Remove shared items from *both* groups before sampling.
+function keys(picture: SymbolRecord) {
+  return [
+    picture.source === 'arasaac' ? 'arasaac:' + picture.sourceId : picture.id,
+    'label:' + picture.labelUk.trim().toLowerCase().replace(/[’ʼ`]/gu, "'"),
+  ];
+}
+
+export function distinctPools(pools: readonly Pool[]): Pool[] {
+  const owners = new Map<string, number>();
+  pools.forEach((pool, i) => {
+    for (const picture of pool.pictures) {
+      for (const key of keys(picture)) {
+        if (!owners.has(key)) owners.set(key, i);
+        if (owners.get(key) !== i) owners.set(key, -1);
+      }
+    }
+  });
+  return pools.map(({ name, pictures }, i) => ({
+    name,
+    pictures: pictures.filter((picture) => {
+      const ids = keys(picture);
+      if (ids.some((key) => owners.get(key) !== i)) return false;
+      ids.forEach((key) => owners.delete(key));
+      return true;
+    }),
+  }));
+}
+
+function sample(pool: Pool, count: number, seed: number) {
+  if (!Number.isInteger(count) || pool.pictures.length < count) {
+    throw new RangeError('Недостатньо різних малюнків');
+  }
+  return shuffled(pool.pictures, seed).slice(0, count);
+}
+
+export function dealPairs(pool: Pool, count: number, seed: number): Round {
+  if (count < 2 || count > 8) throw new RangeError('Потрібно від 2 до 8 пар');
+  const chosen = sample(distinctPools([pool])[0], count, seed);
+  return { cards: shuffled([...chosen, ...chosen], seed + 1) };
+}
+
+export function oddOneOut(main: Pool, other: Pool, count: number, seed: number): Round {
+  if (count !== 3 && count !== 4) throw new RangeError('Потрібно 3 або 4 малюнки');
+  const [inside, outside] = distinctPools([main, other]);
+  const [odd] = sample(outside, 1, seed + 1);
+  const cards = shuffled([...sample(inside, count - 1, seed), odd], seed + 2);
+  return { cards, answer: cards.indexOf(odd) };
+}
+
+export function sortRound(pools: readonly Pool[], seed: number): Round {
+  if (pools.length < 2 || pools.length > 3) throw new RangeError('Потрібно 2 або 3 групи');
+  const bins = distinctPools(pools).map((pool, i) => {
+    const [first, second, example] = sample(pool, Math.min(3, pool.pictures.length), seed + i);
+    if (!first) throw new RangeError('Група порожня');
+    return {
+      name: pool.name,
+      example: example ?? first,
+      cards: second ? [first, second] : [first],
+    };
+  });
+  return {
+    bins,
+    cards: shuffled(
+      bins.flatMap((bin) => bin.cards),
+      seed + bins.length,
+    ),
+  };
+}
+
+export function receptiveRound(pool: Pool, count: number, seed: number): Round {
+  if (count < 2 || count > 6) throw new RangeError('Потрібно від 2 до 6 малюнків');
+  const chosen = sample(distinctPools([pool])[0], count, seed);
+  const cards = shuffled(chosen, seed + 1);
+  return { cards, answer: cards.indexOf(chosen[0]) };
+}

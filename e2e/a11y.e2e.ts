@@ -48,6 +48,7 @@ for (const theme of THEMES) {
       ['library', '/', 'Мої дошки'],
       ['talk boards', '/talk', 'Дошки спілкування'],
       ['scales', '/scales', 'Шкали'],
+      ['games', '/games', 'Ігри'],
       ['activities', '/activities', 'Завдання'],
       ['ready boards', '/templates', 'Готові дошки'],
       ['card sets', '/sets', 'Набори карток'],
@@ -65,6 +66,16 @@ for (const theme of THEMES) {
         await page.goto(url);
         await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expectNoSeriousViolations(page);
+      });
+    }
+
+    for (const title of ['Знайди пару', 'Що зайве?', 'Розклади по групах', 'Покажи…']) {
+      test(`games: ${title}`, async ({ page }) => {
+        await page.goto('/games');
+        await page.getByRole('button', { name: title, exact: true }).click();
+        await page.getByRole('button', { name: 'Почати гру' }).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
         await expectNoSeriousViolations(page);
       });
     }

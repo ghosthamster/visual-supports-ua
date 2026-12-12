@@ -6,7 +6,7 @@ import { clampSeconds } from '../timer/timer-settings';
 export const KID_HOME_STORAGE_KEY = 'vs-ua-kid-home';
 export const MAX_KID_TILES = 6;
 
-export type KidTileKind = 'board' | 'story' | 'talk' | 'scale' | 'timer';
+export type KidTileKind = 'board' | 'story' | 'talk' | 'scale' | 'timer' | 'games';
 
 export interface KidBoardTile {
   readonly id: string;
@@ -38,7 +38,10 @@ export interface KidTimerTile {
   readonly durationSec: number;
 }
 
+export const GAMES_TILE = { id: 'games', kind: 'games' } as const;
+
 export type KidTileConfig =
+  | typeof GAMES_TILE
   | KidBoardTile
   | KidStoryTile
   | KidTalkTile
@@ -162,6 +165,8 @@ function parseTile(raw: unknown): KidTileConfig | null {
       const scaleId = typeof value['scaleId'] === 'string' ? value['scaleId'].trim() : '';
       return scaleId ? createScaleTile(scaleId) : null;
     }
+    case 'games':
+      return GAMES_TILE;
     case 'timer': {
       const duration = value['durationSec'];
       if (typeof duration !== 'number' || !Number.isFinite(duration)) return null;
@@ -338,6 +343,17 @@ export function resolveKidTiles(
         });
         break;
       }
+      case 'games':
+        resolved.push({
+          config,
+          ...GAMES_TILE,
+          label: 'Ігри',
+          subtitle: 'Остання налаштована гра',
+          symbolId: null,
+          route: ['/games'],
+          queryParams: { from: 'kid' },
+        });
+        break;
       case 'timer': {
         const duration = shortTimerDuration(config.durationSec);
         resolved.push({

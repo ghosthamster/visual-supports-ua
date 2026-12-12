@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { VocabularyCategory, VocabularyEntry } from '../../data/vocabulary-uk';
 import { SEARCH_VOCABULARY } from '../../core/services/symbol-search.service';
-import { CATEGORY_LABELS, VocabularyPage } from './vocabulary-page';
+import { CATEGORY_LABELS } from '../../data/category-labels';
+import { VocabularyPage } from './vocabulary-page';
 
 const categories = Object.keys(CATEGORY_LABELS) as VocabularyCategory[];
 const entries: VocabularyEntry[] = [

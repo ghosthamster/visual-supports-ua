@@ -31,6 +31,7 @@ export type NavIcon =
   | 'scales'
   | 'sets'
   | 'symbols'
+  | 'games'
   | 'timer'
   | 'kid'
   | 'themes'
@@ -58,6 +59,7 @@ export const MORE_NAV_ITEMS: readonly NavItem[] = [
   { path: '/scales', label: 'Шкали', icon: 'scales' },
   { path: '/sets', label: 'Набори', icon: 'sets' },
   { path: '/symbols', label: 'Символи', icon: 'symbols', matchPrefixes: ['/vocabulary'] },
+  { path: '/games', label: 'Ігри', icon: 'games' },
   { path: '/timer', label: 'Таймер', icon: 'timer' },
   { path: '/kid/setup', label: 'Дитячий екран', icon: 'kid', matchPrefixes: ['/kid'] },
   { path: '/themes', label: 'Теми', icon: 'themes' },
