@@ -71,7 +71,7 @@
   <app-print-sheet
     [attribution]="attribution()"
     [showVelcroDots]="false"
-    [showCutMarks]="page.kind === 'sort' || page.kind === 'calls'"
+    [showCutMarks]="page.kind === 'sort' || page.kind === 'calls' || page.kind === 'sequence'"
     [isLast]="$last"
   >
     <section class="worksheet" [style.font-family]="font()" lang="uk">
@@ -104,6 +104,12 @@
                 page.style === 'outline' ? 'Обведи слово по контуру.' : 'Обведи слово по пунктиру.'
               }}
             </p>
+          }
+          @case ('sequence') {
+            <p>Виріж картки й розклади їх по порядку.</p>
+          }
+          @case ('sequence-key') {
+            <p>Відповіді · Правильна послідовність.</p>
           }
         }
       </header>
@@ -254,6 +260,46 @@
             @for (card of page.cards; track card.id) {
               <app-activity-picture class="cut" [symbol]="card" [label]="label(card.labelUk)" />
             }
+          </div>
+        }
+        @case ('sequence') {
+          <div class="sequence" [attr.data-size]="page.size" [attr.data-steps]="page.steps">
+            <div class="sequence-slots" aria-label="Порожні комірки по порядку">
+              @for (n of range(page.steps); track n) {
+                <div class="sequence-slot">
+                  <span class="slot-number">{{ n }}</span>
+                </div>
+              }
+            </div>
+            <div class="sequence-divider" aria-hidden="true">
+              <span>Виріж за пунктиром</span>
+            </div>
+            <div class="sequence-cards" aria-label="Картки для вирізання">
+              @for (card of page.cards; track card.step) {
+                <div class="sequence-card cut" [attr.data-step]="card.step">
+                  @if (page.cardNumbers) {
+                    <span class="card-number">{{ card.step }}</span>
+                  }
+                  <app-activity-picture [symbol]="card.symbol" [label]="label(card.label)" />
+                </div>
+              }
+            </div>
+          </div>
+        }
+        @case ('sequence-key') {
+          <div
+            class="sequence sequence-key"
+            [attr.data-size]="page.size"
+            [attr.data-steps]="page.cards.length"
+          >
+            <div class="sequence-answers" aria-label="Правильна послідовність">
+              @for (card of page.cards; track card.step) {
+                <div class="sequence-answer" [attr.data-step]="card.step">
+                  <span class="card-number">{{ card.step }}</span>
+                  <app-activity-picture [symbol]="card.symbol" [label]="label(card.label)" />
+                </div>
+              }
+            </div>
           </div>
         }
       }

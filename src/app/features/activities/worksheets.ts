@@ -1,8 +1,23 @@
 import { LetterCase, SymbolRecord } from '../../core/models';
 import { normalizeUkSearch } from '../card-sets/card-sets.data';
-import { ActivityConfig, ColouringLabel, TracingStyle } from './activity-config';
+import {
+  ActivityConfig,
+  ColouringLabel,
+  SEQUENCING_MIN_STEPS,
+  SequencingSize,
+  TracingStyle,
+  vocabularyPicture,
+} from './activity-config';
 import { canColour, chunk } from './colouring';
-import { findSame, lotto, lottoHandsCanDiffer, matchingPairs, shuffled } from './generator';
+import {
+  findSame,
+  lotto,
+  lottoHandsCanDiffer,
+  matchingPairs,
+  shuffled,
+  shuffleSequence,
+} from './generator';
+import { findBuiltinSequence } from './sequences';
 import {
   cleanLabel,
   layoutTracing,
@@ -14,6 +29,13 @@ import {
   tracingText,
 } from './tracing';
 
+export interface SequenceCard {
+  /** 1-based position in the correct sequence. */
+  step: number;
+  symbol: SymbolRecord;
+  label: string;
+}
+
 export type Sheet =
   | { kind: 'pairs'; rows: { target: SymbolRecord; match: SymbolRecord }[]; words: boolean }
   | { kind: 'same'; rows: { target: SymbolRecord; choices: SymbolRecord[] }[] }
@@ -21,7 +43,19 @@ export type Sheet =
   | { kind: 'lotto'; cards: SymbolRecord[]; side: number; number: number }
   | { kind: 'calls'; cards: SymbolRecord[] }
   | { kind: 'colour'; cards: SymbolRecord[]; perPage: number; label: ColouringLabel }
-  | ({ kind: 'trace'; style: TracingStyle } & TracePage<SymbolRecord>);
+  | ({ kind: 'trace'; style: TracingStyle } & TracePage<SymbolRecord>)
+  | {
+      kind: 'sequence';
+      cards: SequenceCard[];
+      steps: number;
+      cardNumbers: boolean;
+      size: SequencingSize;
+    }
+  | {
+      kind: 'sequence-key';
+      cards: SequenceCard[];
+      size: SequencingSize;
+    };
 
 export interface Worksheets {
   pages: Sheet[];
@@ -50,6 +84,8 @@ export function minimum(config: ActivityConfig) {
     case 'colour':
     case 'trace':
       return 1;
+    case 'sequence':
+      return SEQUENCING_MIN_STEPS;
   }
 }
 
@@ -59,6 +95,7 @@ export function worksheets(
   appCase: LetterCase = 'asTyped',
 ): Worksheets {
   if (config.kind === 'trace') return tracing(config, symbols, appCase);
+  if (config.kind === 'sequence') return sequencing(config, symbols);
   const pool = usablePictures(config, symbols);
   const required = minimum(config);
   if (pool.length < required) {
@@ -91,7 +128,8 @@ function build(
 ): Worksheets {
   switch (config.kind) {
     case 'trace':
-      // Words, not pictures, make the sheets; see tracing().
+    case 'sequence':
+      // Handled by tracing() / sequencing() before picture-pool slicing.
       return { pages: [] };
     case 'colour': {
       const { perPage, label } = config.colouring;
@@ -212,4 +250,38 @@ function tracing(
     pages: layout.pages.map((page) => ({ kind: 'trace', style, ...page })),
     note: notes.join(' ') || undefined,
   };
+}
+
+function sequencing(config: ActivityConfig, symbols: Map<string, SymbolRecord>): Worksheets {
+  const { source, presetId, customSteps, cardNumbers, answerKey, size } = config.sequencing;
+  const resolve = (key: string) => symbols.get(key) ?? vocabularyPicture(key);
+  let ordered: SequenceCard[];
+  if (source === 'preset') {
+    const preset = findBuiltinSequence(presetId);
+    if (!preset) {
+      return { pages: [], hint: 'Виберіть послідовність зі списку.' };
+    }
+    ordered = preset.steps.flatMap((item, index) => {
+      const symbol = resolve('word:' + item.word);
+      return symbol ? [{ step: index + 1, symbol, label: item.label || symbol.labelUk }] : [];
+    });
+  } else {
+    ordered = customSteps.flatMap((item) => {
+      const symbol = resolve(item.key);
+      return symbol ? [{ step: 0, symbol, label: item.label.trim() || symbol.labelUk }] : [];
+    });
+    ordered = ordered.map((card, index) => ({ ...card, step: index + 1 }));
+  }
+  if (ordered.length < SEQUENCING_MIN_STEPS) {
+    return {
+      pages: [],
+      hint: 'Додайте щонайменше ' + SEQUENCING_MIN_STEPS + ' кроки, щоб скласти послідовність.',
+    };
+  }
+  const cards = shuffleSequence(ordered, config.options.sequence.seed);
+  const pages: Sheet[] = [{ kind: 'sequence', cards, steps: ordered.length, cardNumbers, size }];
+  if (answerKey) {
+    pages.push({ kind: 'sequence-key', cards: ordered, size });
+  }
+  return { pages };
 }

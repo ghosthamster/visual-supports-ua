@@ -1,5 +1,6 @@
 import { ARASAAC_ATTRIBUTION, SymbolRecord } from '../../core/models';
 import { arasaacImageUrl, resolveVocabularyEntry } from '../card-sets/card-sets.data';
+import { BUILTIN_SEQUENCES } from './sequences';
 import { clampRows } from './tracing';
 
 export const TYPES = [
@@ -9,6 +10,7 @@ export const TYPES = [
   { id: 'same', title: 'Знайди такий самий', quantity: 'Кількість рядків', min: 1, max: 6 },
   { id: 'colour', title: 'Розмальовка', quantity: 'Кількість малюнків', min: 1, max: 24 },
   { id: 'trace', title: 'Пиши по пунктиру', quantity: 'Кількість малюнків', min: 1, max: 12 },
+  { id: 'sequence', title: 'Послідовність', quantity: 'Кількість кроків', min: 2, max: 6 },
 ] as const;
 
 export type Kind = (typeof TYPES)[number]['id'];
@@ -71,6 +73,29 @@ export const TRACING_CASES: readonly { id: TracingCase; title: string }[] = [
   { id: 'lower', title: 'малі літери' },
 ];
 
+export type SequencingSize = 'large' | 'medium';
+
+export interface CustomSequenceStep {
+  key: string;
+  label: string;
+}
+
+export interface SequencingConfig {
+  /** `preset`: built-in sequence from `BUILTIN_SEQUENCES`. `custom`: teacher's picked steps. */
+  source: 'preset' | 'custom';
+  presetId: string;
+  customSteps: CustomSequenceStep[];
+  /** Show step numbers (1..N) as hints on the cut-out cards. */
+  cardNumbers: boolean;
+  /** Print a second page showing the steps in the correct 1..N order. */
+  answerKey: boolean;
+  size: SequencingSize;
+}
+
+export const SEQUENCING_MIN_STEPS = 2;
+export const SEQUENCING_MAX_STEPS = 6;
+export const SEQUENCING_LABEL_MAX = 48;
+
 export interface ActivityConfig {
   kind: Kind;
   options: Record<Kind, Options>;
@@ -83,6 +108,7 @@ export interface ActivityConfig {
   choices: number;
   colouring: ColouringConfig;
   tracing: TracingConfig;
+  sequencing: SequencingConfig;
 }
 
 // Vocabulary keys resolve against the pinned dictionary. Other keys point into IndexedDB.
@@ -123,6 +149,7 @@ const initial: ActivityConfig = {
     same: { title: 'Знайди такий самий', count: 5, labels: false, seed: 1 },
     colour: { title: 'Розмальовка', count: 4, labels: false, seed: 1 },
     trace: { title: 'Пиши по пунктиру', count: 5, labels: false, seed: 1 },
+    sequence: { title: BUILTIN_SEQUENCES[0].title, count: 4, labels: true, seed: 1 },
   },
   pictures: STARTER,
   words: false,
@@ -141,6 +168,14 @@ const initial: ActivityConfig = {
     rows: 5,
     picture: true,
     letterCase: 'app',
+  },
+  sequencing: {
+    source: 'preset',
+    presetId: BUILTIN_SEQUENCES[0].id,
+    customSteps: [],
+    cardNumbers: false,
+    answerKey: false,
+    size: 'large',
   },
 };
 
@@ -173,6 +208,28 @@ function validTracing(value: TracingConfig) {
   );
 }
 
+function validSequencing(value: SequencingConfig) {
+  return (
+    isObject(value) &&
+    (value.source === 'preset' || value.source === 'custom') &&
+    typeof value.presetId === 'string' &&
+    BUILTIN_SEQUENCES.some(({ id }) => id === value.presetId) &&
+    Array.isArray(value.customSteps) &&
+    value.customSteps.length <= SEQUENCING_MAX_STEPS &&
+    value.customSteps.every(
+      (step) =>
+        isObject(step) &&
+        typeof step.key === 'string' &&
+        step.key.length > 0 &&
+        typeof step.label === 'string' &&
+        step.label.length <= SEQUENCING_LABEL_MAX,
+    ) &&
+    typeof value.cardNumbers === 'boolean' &&
+    typeof value.answerKey === 'boolean' &&
+    (value.size === 'large' || value.size === 'medium')
+  );
+}
+
 export function loadConfig(storage: Storage | null): ActivityConfig {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
@@ -186,10 +243,12 @@ export function loadConfig(storage: Storage | null): ActivityConfig {
       options: { ...initial.options, ...(isObject(stored['options']) ? stored['options'] : {}) },
       colouring: stored['colouring'] === undefined ? initial.colouring : stored['colouring'],
       tracing: stored['tracing'] === undefined ? initial.tracing : stored['tracing'],
+      sequencing: stored['sequencing'] === undefined ? initial.sequencing : stored['sequencing'],
     } as ActivityConfig;
     if (
       validColouring(value.colouring) &&
       validTracing(value.tracing) &&
+      validSequencing(value.sequencing) &&
       TYPES.some(({ id }) => id === value.kind) &&
       TYPES.every(({ id, min, max }) => {
         const opts = value.options[id];

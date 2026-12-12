@@ -60,4 +60,8 @@ export class ActivitySheets {
   protected label(text: string) {
     return this.options().labels ? this.format(text) : '';
   }
+
+  protected range(count: number) {
+    return Array.from({ length: count }, (_, index) => index + 1);
+  }
 }

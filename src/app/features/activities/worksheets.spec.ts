@@ -8,6 +8,7 @@ import {
   vocabularyPicture,
 } from './activity-config';
 import { CARD_SETS_PRESETS, resolvePresetCards } from '../card-sets/card-sets.data';
+import { BUILTIN_SEQUENCES } from './sequences';
 import { worksheets } from './worksheets';
 
 describe('worksheet settings and page composition', () => {
@@ -69,18 +70,107 @@ describe('worksheet settings and page composition', () => {
     expect(worksheets({ ...config, categories }, symbols).pages).toHaveLength(0);
   });
 
-  it('keeps settings saved before colouring and tracing existed', () => {
+  it('keeps settings saved before colouring, tracing and sequencing existed', () => {
     const storage = window.sessionStorage;
     try {
-      const { colouring, tracing, ...old } = defaults;
+      const { colouring, tracing, sequencing, ...old } = defaults;
       void colouring;
       void tracing;
+      void sequencing;
       const options = { ...defaults.options } as Record<string, unknown>;
       delete options['colour'];
       delete options['trace'];
+      delete options['sequence'];
       const saved = { ...old, kind: 'lotto', side: 3, options };
       storage.setItem(STORAGE_KEY, JSON.stringify(saved));
       expect(loadConfig(storage)).toEqual({ ...defaults, kind: 'lotto', side: 3 });
+    } finally {
+      storage.removeItem(STORAGE_KEY);
+    }
+  });
+
+  it('migrates settings saved before sequencing existed while keeping colouring and tracing', () => {
+    const storage = window.sessionStorage;
+    try {
+      const { sequencing, ...old } = defaults;
+      void sequencing;
+      const options = { ...defaults.options } as Record<string, unknown>;
+      delete options['sequence'];
+      const saved = {
+        ...old,
+        kind: 'trace',
+        colouring: { perPage: 4, label: 'outline' },
+        tracing: { ...defaults.tracing, text: 'їжак', rows: 6 },
+        options,
+      };
+      storage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      expect(loadConfig(storage)).toEqual({
+        ...defaults,
+        kind: 'trace',
+        colouring: { perPage: 4, label: 'outline' },
+        tracing: { ...defaults.tracing, text: 'їжак', rows: 6 },
+      });
+    } finally {
+      storage.removeItem(STORAGE_KEY);
+    }
+  });
+
+  it('restores valid sequencing settings and falls back for corrupt ones', () => {
+    const storage = window.sessionStorage;
+    try {
+      const config: ActivityConfig = {
+        ...defaults,
+        kind: 'sequence',
+        sequencing: {
+          source: 'custom',
+          presetId: 'brush-teeth',
+          customSteps: [
+            { key: STARTER[0], label: 'перший крок' },
+            { key: STARTER[1], label: 'другий крок' },
+          ],
+          cardNumbers: true,
+          answerKey: true,
+          size: 'medium',
+        },
+      };
+      storage.setItem(STORAGE_KEY, JSON.stringify(config));
+      expect(loadConfig(storage)).toEqual(config);
+
+      for (const bad of [
+        { ...config, sequencing: null },
+        { ...config, sequencing: { ...config.sequencing, source: 'other' } },
+        { ...config, sequencing: { ...config.sequencing, presetId: 'no-such-sequence' } },
+        { ...config, sequencing: { ...config.sequencing, size: 'tiny' } },
+        { ...config, sequencing: { ...config.sequencing, cardNumbers: 'yes' } },
+        { ...config, sequencing: { ...config.sequencing, answerKey: 1 } },
+        {
+          ...config,
+          sequencing: {
+            ...config.sequencing,
+            customSteps: Array.from({ length: 7 }, (_, i) => ({
+              key: STARTER[0],
+              label: String(i),
+            })),
+          },
+        },
+        {
+          ...config,
+          sequencing: {
+            ...config.sequencing,
+            customSteps: [{ key: '', label: 'крок' }],
+          },
+        },
+        {
+          ...config,
+          sequencing: {
+            ...config.sequencing,
+            customSteps: [{ key: STARTER[0], label: 'а'.repeat(49) }],
+          },
+        },
+      ]) {
+        storage.setItem(STORAGE_KEY, JSON.stringify(bad));
+        expect(loadConfig(storage)).toEqual(defaults);
+      }
     } finally {
       storage.removeItem(STORAGE_KEY);
     }
@@ -318,4 +408,99 @@ describe('tracing the labels of every built-in card set', () => {
       }
     },
   );
+});
+
+describe('sequencing worksheets', () => {
+  const defaults = loadConfig(null);
+  const symbols = new Map(STARTER.map((key) => [key, vocabularyPicture(key)!]));
+  const config = (
+    sequencing: Partial<ActivityConfig['sequencing']> = {},
+    seed = 1,
+  ): ActivityConfig => ({
+    ...defaults,
+    kind: 'sequence',
+    options: { ...defaults.options, sequence: { ...defaults.options.sequence, seed } },
+    sequencing: { ...defaults.sequencing, ...sequencing },
+  });
+
+  it('builds a shuffled sheet for every built-in sequence and never returns the identity order', () => {
+    for (const seq of BUILTIN_SEQUENCES) {
+      for (const seed of [1, 2, 7, 42]) {
+        const result = worksheets(config({ presetId: seq.id }, seed), symbols);
+        expect(result.hint, seq.id).toBeUndefined();
+        expect(result.pages, seq.id).toHaveLength(1);
+        const page = result.pages[0];
+        expect(page.kind).toBe('sequence');
+        if (page.kind === 'sequence') {
+          expect(page.steps).toBe(seq.steps.length);
+          expect(page.cards).toHaveLength(seq.steps.length);
+          const steps = page.cards.map((card) => card.step);
+          expect(steps).not.toEqual(seq.steps.map((_, i) => i + 1));
+          expect([...steps].sort((a, b) => a - b)).toEqual(seq.steps.map((_, i) => i + 1));
+        }
+      }
+    }
+  });
+
+  it('adds an ordered answer-key page when enabled', () => {
+    const result = worksheets(
+      config({ presetId: 'wash-hands', answerKey: true, cardNumbers: true, size: 'medium' }),
+      symbols,
+    );
+    expect(result.pages).toHaveLength(2);
+    expect(result.pages[0]).toMatchObject({
+      kind: 'sequence',
+      steps: 4,
+      cardNumbers: true,
+      size: 'medium',
+    });
+    expect(result.pages[1]).toMatchObject({
+      kind: 'sequence-key',
+      size: 'medium',
+    });
+    if (result.pages[1].kind === 'sequence-key') {
+      expect(result.pages[1].cards.map((c) => c.step)).toEqual([1, 2, 3, 4]);
+      expect(result.pages[1].cards.map((c) => c.label)).toEqual([
+        'відкрити кран',
+        'намилити руки',
+        'змити мило',
+        'витерти руки',
+      ]);
+    }
+  });
+
+  it('builds a custom sequence from teacher-picked steps and explains when fewer than two exist', () => {
+    const empty = worksheets(config({ source: 'custom', customSteps: [] }), symbols);
+    expect(empty.pages).toHaveLength(0);
+    expect(empty.hint).toContain('2');
+
+    const one = worksheets(
+      config({ source: 'custom', customSteps: [{ key: STARTER[0], label: 'спочатку' }] }),
+      symbols,
+    );
+    expect(one.pages).toHaveLength(0);
+    expect(one.hint).toContain('2');
+
+    const two = worksheets(
+      config({
+        source: 'custom',
+        customSteps: [
+          { key: STARTER[0], label: 'з’їсти яблуко' },
+          { key: STARTER[1], label: 'погратися кубиками' },
+        ],
+        answerKey: true,
+      }),
+      symbols,
+    );
+    expect(two.pages).toHaveLength(2);
+    if (two.pages[0].kind === 'sequence') {
+      expect(two.pages[0].cards.map((c) => c.step)).toEqual([2, 1]);
+    }
+    if (two.pages[1].kind === 'sequence-key') {
+      expect(two.pages[1].cards.map((c) => c.label)).toEqual([
+        'з’їсти яблуко',
+        'погратися кубиками',
+      ]);
+    }
+  });
 });

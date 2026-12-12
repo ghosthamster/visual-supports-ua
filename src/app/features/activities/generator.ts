@@ -22,6 +22,39 @@ export function shuffled<T>(items: readonly T[], seed: number): T[] {
   return shuffle(items, randomStream(seed));
 }
 
+/**
+ * Seedable shuffle for sequencing cards that never returns the identity order when given
+ * two or more steps. Uses Fisher-Yates on indices with rejection of the identity permutation
+ * and falls back to Sattolo's single-cycle derangement so the guarantee is unconditional.
+ */
+export function shuffleSequence<T>(items: readonly T[], seed: number): T[] {
+  if (items.length < 2) return [...items];
+  const random = randomStream(seed);
+  const indices = Array.from({ length: items.length }, (_, i) => i);
+  const isIdentity = (order: readonly number[]) => order.every((value, i) => value === i);
+  let order = shuffle(indices, random);
+  for (let tries = 0; tries < 16 && isIdentity(order); tries++) {
+    order = shuffle(indices, random);
+  }
+  if (isIdentity(order)) {
+    order = shuffle(indices, random, true);
+  }
+  return order.map((index) => items[index]);
+}
+
+/** Advances past repeated layouts when clicking «Перемішати ще раз» on a sequence. */
+export function nextSequenceSeed(length: number, seed: number) {
+  if (length <= 2) return (seed + 1) >>> 0;
+  const indices = Array.from({ length }, (_, i) => i);
+  const previous = shuffleSequence(indices, seed);
+  let next = (seed + 1) >>> 0;
+  for (let tries = 0; tries < 32; tries++) {
+    if (shuffleSequence(indices, next).some((value, i) => value !== previous[i])) break;
+    next = (next + 1) >>> 0;
+  }
+  return next;
+}
+
 /** Small decks can repeat the same permutation for several consecutive seeds.
  * Sorting and the left column of matching both start with this shuffle.
  */

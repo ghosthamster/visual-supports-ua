@@ -27,6 +27,10 @@ import {
   COLOURING_PER_PAGE,
   loadConfig,
   Options,
+  SEQUENCING_LABEL_MAX,
+  SEQUENCING_MAX_STEPS,
+  SEQUENCING_MIN_STEPS,
+  SequencingConfig,
   STARTER,
   STORAGE_KEY,
   TRACING_CASES,
@@ -37,7 +41,8 @@ import {
   vocabularyPicture,
 } from './activity-config';
 import { ActivitySheets } from './activity-sheets';
-import { nextShuffleSeed } from './generator';
+import { nextSequenceSeed, nextShuffleSeed } from './generator';
+import { BUILTIN_SEQUENCES, findBuiltinSequence } from './sequences';
 import { clampRows, MAX_WORD_LENGTH, MAX_WORDS, rowChoices } from './tracing';
 import { minimum, usablePictures, worksheets } from './worksheets';
 
@@ -53,7 +58,7 @@ export class ActivitiesPage {
   private readonly library = inject(SymbolLibraryService);
   private readonly picker = viewChild.required(SymbolPicker);
   private readonly storage = this.getStorage();
-  private pickingCategory?: number;
+  private pickTarget: 'pictures' | 'sequence' | number = 'pictures';
 
   protected readonly types = TYPES;
   protected readonly colouringPerPage = COLOURING_PER_PAGE;
@@ -63,6 +68,10 @@ export class ActivitiesPage {
   protected readonly tracingTextMax = TRACING_TEXT_MAX;
   protected readonly maxWords = MAX_WORDS;
   protected readonly maxWordLength = MAX_WORD_LENGTH;
+  protected readonly sequences = BUILTIN_SEQUENCES;
+  protected readonly minSequenceSteps = SEQUENCING_MIN_STEPS;
+  protected readonly maxSequenceSteps = SEQUENCING_MAX_STEPS;
+  protected readonly sequenceLabelMax = SEQUENCING_LABEL_MAX;
   protected readonly presets = CARD_SETS_PRESETS;
   protected readonly symbols = signal(new Map<string, SymbolRecord>());
   protected readonly config = signal(loadConfig(this.storage));
@@ -83,6 +92,18 @@ export class ActivitiesPage {
     return Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => min + index);
   });
   protected readonly count = computed(() => Math.min(this.available(), this.options().count));
+  protected readonly presetSteps = computed(() => {
+    const preset = findBuiltinSequence(this.config().sequencing.presetId);
+    if (!preset) return [];
+    return preset.steps.flatMap((step) => {
+      const symbol = vocabularyPicture('word:' + step.word);
+      return symbol ? [{ key: 'word:' + step.word, symbol, label: step.label }] : [];
+    });
+  });
+  protected readonly sequenceStepCount = computed(() => {
+    const seq = this.config().sequencing;
+    return seq.source === 'preset' ? this.presetSteps().length : seq.customSteps.length;
+  });
   protected readonly result = computed(() =>
     worksheets(this.config(), this.symbols(), this.settings()?.letterCase),
   );
@@ -112,10 +133,11 @@ export class ActivitiesPage {
   }
 
   private async restore() {
-    const { pictures, categories } = this.config();
+    const { pictures, categories, sequencing } = this.config();
     const keys = new Set([
       ...pictures,
       ...categories.map((c) => c.image).filter((key) => key !== null),
+      ...sequencing.customSteps.map((step) => step.key),
     ]);
     const records = new Map<string, SymbolRecord>();
     await Promise.all(
@@ -133,6 +155,10 @@ export class ActivitiesPage {
       categories: categories.map((c) =>
         c.image && !records.has(c.image) ? { ...c, image: null } : c,
       ),
+      sequencing: {
+        ...sequencing,
+        customSteps: sequencing.customSteps.filter((step) => records.has(step.key)),
+      },
     });
     this.ready.set(true);
   }
@@ -173,6 +199,79 @@ export class ActivitiesPage {
     this.update({ tracing });
   }
 
+  protected sequence(changes: Partial<SequencingConfig>) {
+    const prev = this.config().sequencing;
+    const next = { ...prev, ...changes };
+    this.update({ sequencing: next });
+    const title = this.config().options.sequence.title.trim();
+    const isAutoTitle =
+      !title || title === 'Послідовність' || BUILTIN_SEQUENCES.some((seq) => seq.title === title);
+    if (isAutoTitle) {
+      if (
+        next.source === 'preset' &&
+        (changes.presetId !== undefined || changes.source === 'preset')
+      ) {
+        const preset = findBuiltinSequence(next.presetId);
+        if (preset) this.configure({ title: preset.title });
+      } else if (changes.source === 'custom') {
+        this.configure({ title: 'Послідовність' });
+      }
+    }
+  }
+
+  protected customizePreset() {
+    const steps = this.presetSteps();
+    const records = new Map(this.symbols());
+    for (const step of steps) {
+      records.set(step.key, step.symbol);
+    }
+    this.symbols.set(records);
+    this.update({
+      sequencing: {
+        ...this.config().sequencing,
+        source: 'custom',
+        customSteps: steps.map(({ key, label }) => ({ key, label })),
+      },
+    });
+    this.notice.set('Кроки скопійовано у власну послідовність.');
+  }
+
+  protected moveSequenceStep(index: number, delta: -1 | 1) {
+    const steps = [...this.config().sequencing.customSteps];
+    const target = index + delta;
+    if (target < 0 || target >= steps.length) return;
+    [steps[index], steps[target]] = [steps[target], steps[index]];
+    this.sequence({ customSteps: steps });
+  }
+
+  protected renameSequenceStep(index: number, label: string) {
+    const steps = this.config().sequencing.customSteps.map((step, i) =>
+      i === index ? { ...step, label } : step,
+    );
+    this.sequence({ customSteps: steps });
+  }
+
+  protected removeSequenceStep(index: number) {
+    const steps = this.config().sequencing.customSteps;
+    const removed = steps[index];
+    this.sequence({ customSteps: steps.filter((_, i) => i !== index) });
+    if (removed) {
+      const label = removed.label || this.symbols().get(removed.key)?.labelUk || '';
+      this.notice.set('Крок «' + label + '» вилучено з послідовності.');
+    }
+  }
+
+  protected clearSequenceSteps() {
+    this.sequence({ customSteps: [] });
+    this.notice.set('');
+  }
+
+  protected stepCountUk(count: number) {
+    if (count === 1) return '1 крок';
+    if (count >= 2 && count <= 4) return count + ' кроки';
+    return count + ' кроків';
+  }
+
   protected changeCategory(index: number, changes: Partial<Category>) {
     this.update({
       categories: this.config().categories.map((c, i) => (i === index ? { ...c, ...changes } : c)),
@@ -192,15 +291,22 @@ export class ActivitiesPage {
     this.notice.set('Малюнки замінено. Набір «' + (preset?.titleUk ?? 'Їжа та іграшки') + '».');
   }
 
-  protected pick(index?: number) {
-    this.pickingCategory = index;
+  protected pick(target: 'pictures' | 'sequence' | number = 'pictures') {
+    this.pickTarget = target;
     this.picker().open();
   }
 
   protected picked(record: SymbolRecord) {
     this.symbols.update((records) => new Map(records).set(record.id, record));
-    if (this.pickingCategory !== undefined) {
-      this.changeCategory(this.pickingCategory, { image: record.id });
+    if (typeof this.pickTarget === 'number') {
+      this.changeCategory(this.pickTarget, { image: record.id });
+      return;
+    }
+    if (this.pickTarget === 'sequence') {
+      const steps = this.config().sequencing.customSteps;
+      if (steps.length >= SEQUENCING_MAX_STEPS) return;
+      this.sequence({ customSteps: [...steps, { key: record.id, label: record.labelUk }] });
+      this.notice.set('Додано крок «' + record.labelUk + '».');
       return;
     }
     const pictures = this.distinct([record.id, ...this.config().pictures]);
@@ -217,6 +323,10 @@ export class ActivitiesPage {
   protected shuffle() {
     const { kind, pictures } = this.config();
     const { seed, count } = this.options();
+    if (kind === 'sequence') {
+      this.configure({ seed: nextSequenceSeed(this.sequenceStepCount(), seed) });
+      return;
+    }
     this.configure({
       seed:
         kind === 'sort' || kind === 'pairs'
