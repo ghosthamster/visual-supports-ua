@@ -79,14 +79,21 @@ export class TalkEditor {
   protected readonly cuts = signal(false);
   protected readonly index = signal(0);
   protected readonly draft = signal<TalkCell | null>(null);
-  // Recordings made in the open dialog (dropped if it is cancelled) and ones it replaced or
-  // removed (dropped once the cell is saved).
+  // Recordings made in the open dialog (dropped if it is cancelled), and every one made while
+  // this editor is open (dropped when it closes, unless a saved board uses them). A recording a
+  // cell stops using is deleted by the board save itself, in the same transaction.
   private madeInDialog = new Set<string>();
-  private replacedInDialog = new Set<string>();
+  private readonly made = new Set<string>();
   private applied = false;
 
   constructor() {
     void this.load(inject(ActivatedRoute).snapshot.paramMap.get('id')!);
+    this.destroy.onDestroy(() => {
+      // Wait for a save that is still running, so a recording it stores is not deleted under it.
+      void (this.saving ?? Promise.resolve()).then(() =>
+        this.recordings.deleteUnreferenced(this.made),
+      );
+    });
     effect((onCleanup) => {
       const records = this.records();
       const urls = new Map<string, string>();
@@ -118,12 +125,17 @@ export class TalkEditor {
 
   protected edit(index: number, dialog: HTMLDialogElement) {
     this.madeInDialog.clear();
-    this.replacedInDialog.clear();
     this.applied = false;
     this.index.set(index);
     const cell = this.visible()[index];
     this.draft.set(cell && { ...cell });
     dialog.showModal();
+  }
+
+  /** The print preview starts at the top, not wherever the editor happened to be scrolled. */
+  protected openPreview() {
+    this.preview.set(true);
+    this.document.defaultView?.scrollTo?.({ top: 0 });
   }
 
   protected pick() {
@@ -141,6 +153,7 @@ export class TalkEditor {
   protected recorded(id: string) {
     this.dropRecording(this.draft()?.recordingId);
     this.madeInDialog.add(id);
+    this.made.add(id);
     this.draft.update((cell) => cell && { ...cell, recordingId: id });
   }
 
@@ -154,26 +167,25 @@ export class TalkEditor {
     });
   }
 
-  /** A recording made in this dialog goes away at once; a saved one only when the cell is saved. */
+  /**
+   * A recording made in this dialog and replaced again goes away at once. A saved one stays until
+   * the board that used it is saved without it: a failed save must never lose it.
+   */
   private dropRecording(id: string | undefined) {
-    if (!id) return;
-    if (this.madeInDialog.delete(id)) void this.recordings.delete(id);
-    else this.replacedInDialog.add(id);
+    if (id && this.madeInDialog.delete(id)) void this.recordings.deleteUnreferenced([id]);
   }
 
-  /** Runs whenever the cell dialog closes: tidy up recordings that are no longer referenced. */
+  /**
+   * Runs whenever the cell dialog closes (Save, Cancel, Escape): dropping the draft destroys the
+   * recorder, which stops a running recording, releases the microphone and stops playback.
+   */
   protected dialogClosed() {
-    if (this.applied) void this.recordings.delete(...this.replacedInDialog);
-    else void this.recordings.delete(...this.madeInDialog);
+    if (!this.applied) void this.recordings.deleteUnreferenced(this.madeInDialog);
     this.madeInDialog.clear();
-    this.replacedInDialog.clear();
+    this.draft.set(null);
   }
 
   protected apply(cell: TalkCell | null, dialog: HTMLDialogElement) {
-    if (!cell) {
-      const old = this.board()!.cells[this.index()]?.recordingId;
-      if (old) this.replacedInDialog.add(old);
-    }
     this.applied = true;
     const cells = [...this.board()!.cells];
     cells[this.index()] = cell && { ...cell, label: cell.label.trim() };

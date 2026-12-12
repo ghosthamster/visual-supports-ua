@@ -191,4 +191,8 @@ export interface BackupFile {
   settings?: AppSettings;
   /** Teacher voice recordings used by talk cells and scale levels (since schema 5). */
   recordings?: BackupRecording[];
+  /** False when the exporter left the voice recordings out (they did not fit, or by choice). */
+  recordingsIncluded?: boolean;
+  /** How many recordings were left out when `recordingsIncluded` is false. */
+  recordingsOmitted?: number;
 }

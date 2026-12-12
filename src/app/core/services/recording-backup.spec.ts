@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../db';
 import { BACKUP_SCHEMA_VERSION, type BackupFile } from '../models';
-import { MAX_RECORDING_BYTES } from '../recording';
-import { BackupService } from './backup.service';
+import { MAX_BACKUP_FILE_BYTES, MAX_RECORDING_BYTES } from '../recording';
+import { BackupService, RecordingsTooLargeError } from './backup.service';
 import { RecordingRepository } from './recording-repository';
+import { SymbolLibraryService } from './symbol-library.service';
 import { ScaleRepository } from './scale-repository';
 import { TalkBoardRepository } from './talk-board-repository';
 import { setupTestDb } from './test-db';
@@ -26,7 +27,15 @@ describe('teacher recordings', () => {
     childProfiles: [],
     recordings: [],
   };
-  const audio = (text = 'голос') => new Blob([text], { type: 'audio/webm;codecs=opus' });
+  /** WebM magic bytes (EBML) followed by filler: big enough and recognisable as real audio. */
+  const webmBytes = (size = 1500) => {
+    const bytes = new Uint8Array(size);
+    bytes.set([0x1a, 0x45, 0xdf, 0xa3]);
+    return bytes;
+  };
+  const toBase64 = (bytes: Uint8Array) =>
+    btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+  const audio = (size = 1500) => new Blob([webmBytes(size)], { type: 'audio/webm;codecs=opus' });
   const file = (patch: Partial<BackupFile>) =>
     new Blob([JSON.stringify({ ...empty, ...patch })], { type: 'application/json' });
 
@@ -78,9 +87,9 @@ describe('teacher recordings', () => {
 
     it('deleting a talk board or a scale removes its recordings only', async () => {
       const { id, board } = await boardWithRecording();
-      const other = await recordings.add(audio('інший'), 10);
+      const other = await recordings.add(audio(1600), 10);
       const scale = await scales.create({ title: 'Шкала', levelCount: 3 });
-      const scaleClip = await recordings.add(audio('рівень'), 10);
+      const scaleClip = await recordings.add(audio(1700), 10);
       await scales.save({
         ...scale,
         levels: scale.levels.map((level, i) =>
@@ -121,7 +130,7 @@ describe('teacher recordings', () => {
       expect(restored?.cells[0]?.recordingId).toBe(id);
       const record = await recordings.get(id);
       expect(record?.mimeType).toBe('audio/webm');
-      expect(await record!.blob.text()).toBe('голос');
+      expect(record!.blob.size).toBe(1500);
     });
 
     it('does not export recordings that no card or level uses', async () => {
@@ -160,13 +169,30 @@ describe('teacher recordings', () => {
       mimeType: 'audio/webm',
       durationMs: 1000,
       createdAt: 1,
-      audioBase64: 'data:audio/webm;base64,AAAA',
+      audioBase64: 'data:audio/webm;base64,' + toBase64(webmBytes(1200)),
     };
     it.each([
       ['a non-audio type', { mimeType: 'text/html', audioBase64: 'data:text/html;base64,AAAA' }],
       ['a type that differs from the data URL', { mimeType: 'audio/ogg' }],
       ['data that is not base64', { audioBase64: 'data:audio/webm;base64,@@@@' }],
       ['empty audio', { audioBase64: 'data:audio/webm;base64,' }],
+      [
+        'audio smaller than 1 KB',
+        { audioBase64: 'data:audio/webm;base64,' + toBase64(webmBytes(900)) },
+      ],
+      [
+        'bytes that are not audio of the declared type',
+        { audioBase64: 'data:audio/webm;base64,' + toBase64(new Uint8Array(1500).fill(65)) },
+      ],
+      [
+        'an Ogg file declared as WebM',
+        {
+          audioBase64:
+            'data:audio/webm;base64,' +
+            toBase64(Uint8Array.from({ length: 1500 }, (_, i) => 'OggS'.charCodeAt(i) || 0)),
+        },
+      ],
+      ['a clip a little over 10 seconds', { durationMs: 10_600 }],
       ['a missing data URL', { audioBase64: undefined }],
       ['an overlong clip', { durationMs: 60_000 }],
       ['a negative duration', { durationMs: -1 }],
@@ -182,6 +208,37 @@ describe('teacher recordings', () => {
       await expect(
         backups.importBackup(file({ recordings: [{ ...good, ...patch }] as never }), 'replace'),
       ).rejects.toThrow('пошкоджено');
+    });
+
+    it('accepts the signatures of every recording format and a 10.5 s clip', async () => {
+      const heads: Record<string, number[]> = {
+        'audio/ogg': [0x4f, 0x67, 0x67, 0x53],
+        'audio/mp4': [0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70],
+        'audio/mpeg': [0x49, 0x44, 0x33],
+        'audio/wav': [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45],
+      };
+      for (const [mimeType, head] of Object.entries(heads)) {
+        const bytes = new Uint8Array(1500);
+        bytes.set(head);
+        const clip = {
+          ...good,
+          mimeType,
+          durationMs: 10_500,
+          audioBase64: `data:${mimeType};base64,` + toBase64(bytes),
+        };
+        await expect(
+          backups.importBackup(file({ recordings: [clip] }), 'replace'),
+        ).resolves.toBeUndefined();
+      }
+    });
+
+    it('refuses a file over 80 MB before reading it', async () => {
+      const huge = new Blob(['{}']);
+      Object.defineProperty(huge, 'size', { value: MAX_BACKUP_FILE_BYTES + 1 });
+      const text = vi.spyOn(huge, 'text');
+      await expect(backups.inspectBackup(huge)).rejects.toThrow('завеликий');
+      await expect(backups.importBackup(huge, 'merge')).rejects.toThrow('завеликий');
+      expect(text).not.toHaveBeenCalled();
     });
 
     it('rejects duplicate recording ids and accepts a valid one', async () => {
@@ -202,6 +259,203 @@ describe('teacher recordings', () => {
       await expect(
         backups.importBackup(file({ talkBoards: [bad as never] }), 'replace'),
       ).rejects.toThrow('пошкоджено');
+    });
+  });
+
+  describe('lifecycle: no recording is lost to a failed save, none is deleted while shared', () => {
+    it('a talk board save that fails validation keeps the old recording', async () => {
+      const { id, board } = await boardWithRecording();
+      const next = await recordings.add(audio(1700), 10);
+      const invalid = {
+        ...board,
+        title: '   ',
+        cells: [{ symbolId: 's', label: 'мама', recordingId: next }],
+      };
+      await expect(talk.save(invalid as never)).rejects.toThrow();
+      expect(await recordings.get(id)).toBeDefined();
+      expect(await recordings.get(next)).toBeDefined();
+      expect((await talk.get(board.id))?.cells[0]?.recordingId).toBe(id);
+    });
+
+    it('a talk board save that conflicts keeps the old recording', async () => {
+      const { id, board } = await boardWithRecording();
+      await talk.save({ ...board, title: 'Інша вкладка' });
+      const stale = { ...board, cells: board.cells.map(() => null) };
+      await expect(talk.save(stale)).rejects.toThrow('вже змінено');
+      expect(await recordings.get(id)).toBeDefined();
+    });
+
+    it('a successful save deletes a replaced, removed or cleared recording in the same step', async () => {
+      const { id, board } = await boardWithRecording();
+      const next = await recordings.add(audio(1700), 10);
+      const replaced = await talk.save({
+        ...board,
+        cells: [{ symbolId: 's', label: 'мама', recordingId: next }, ...board.cells.slice(1)],
+      });
+      expect(await recordings.get(id)).toBeUndefined();
+      expect(await recordings.get(next)).toBeDefined();
+      await talk.save({ ...replaced, cells: replaced.cells.map(() => null) });
+      expect(await recordings.get(next)).toBeUndefined();
+    });
+
+    it('a scale save that fails validation or conflicts keeps the old recording', async () => {
+      const scale = await scales.create({ levelCount: 3 });
+      const clip = await recordings.add(audio(), 10);
+      const saved = await scales.save({
+        ...scale,
+        levels: scale.levels.map((level, i) => (i === 0 ? { ...level, recordingId: clip } : level)),
+      });
+      const without = saved.levels.map((level) => ({ ...level, recordingId: undefined }));
+      await expect(scales.save({ ...saved, title: '  ', levels: without })).rejects.toThrow();
+      await expect(scales.save({ ...saved, updatedAt: 1, levels: without })).rejects.toThrow(
+        'вже змінено',
+      );
+      expect(await recordings.get(clip)).toBeDefined();
+      await scales.save({ ...saved, levels: without });
+      expect(await recordings.get(clip)).toBeUndefined();
+    });
+
+    it('a scale save keeps recordings the editor still holds (cut-off levels)', async () => {
+      const scale = await scales.create({ levelCount: 5 });
+      const clip = await recordings.add(audio(), 10);
+      const saved = await scales.save({
+        ...scale,
+        levels: scale.levels.map((level, i) => (i === 4 ? { ...level, recordingId: clip } : level)),
+      });
+      await scales.save(
+        { ...saved, levelCount: 3, levels: saved.levels.slice(0, 3) },
+        { keepRecordings: [clip] },
+      );
+      expect(await recordings.get(clip)).toBeDefined();
+      await recordings.deleteUnreferenced([clip]);
+      expect(await recordings.get(clip)).toBeUndefined();
+    });
+
+    it('deleting a board keeps a recording another board or scale still uses', async () => {
+      const { id, board } = await boardWithRecording();
+      const twin = await talk.create('Двійник', [
+        { symbolId: 's', label: 'мама', recordingId: id },
+      ]);
+      const scale = await scales.create({ levelCount: 3 });
+      await talk.delete(board.id);
+      expect(await recordings.get(id)).toBeDefined();
+      await scales.save({
+        ...scale,
+        levels: scale.levels.map((level, i) => (i === 0 ? { ...level, recordingId: id } : level)),
+      });
+      await talk.delete(twin.id);
+      expect(await recordings.get(id)).toBeDefined();
+      await scales.delete(scale.id);
+      expect(await recordings.get(id)).toBeUndefined();
+    });
+
+    it('deleteUnreferenced never deletes a used recording', async () => {
+      const { id } = await boardWithRecording();
+      const loose = await recordings.add(audio(), 10);
+      await recordings.deleteUnreferenced([id, loose, undefined]);
+      expect(await recordings.get(id)).toBeDefined();
+      expect(await recordings.get(loose)).toBeUndefined();
+    });
+
+    it('merging a newer imported board deletes the recordings the local one no longer needs', async () => {
+      const { id, board } = await boardWithRecording();
+      const next = await recordings.add(audio(1700), 10);
+      const newer = {
+        ...board,
+        title: 'Новіша',
+        updatedAt: board.updatedAt + 100,
+        cells: [{ symbolId: 's', label: 'мама', recordingId: next }, ...board.cells.slice(1)],
+      };
+      const record = await recordings.get(next);
+      const incoming = file({
+        talkBoards: [newer],
+        recordings: [
+          {
+            id: next,
+            mimeType: 'audio/webm',
+            durationMs: 10,
+            createdAt: record!.createdAt,
+            audioBase64: 'data:audio/webm;base64,' + toBase64(webmBytes(1700)),
+          },
+        ],
+      });
+      await db.recordings.delete(next);
+      await backups.importBackup(incoming, 'merge');
+      expect(await recordings.get(id)).toBeUndefined();
+      expect(await recordings.get(next)).toBeDefined();
+      expect((await talk.get(board.id))?.cells[0]?.recordingId).toBe(next);
+    });
+
+    it('deleting a library symbol clears its cells and their recordings, unless another board shares them', async () => {
+      const library = TestBed.inject(SymbolLibraryService);
+      const shared = await recordings.add(audio(), 10);
+      const solo = await recordings.add(audio(1600), 10);
+      const a = await talk.create('А', [{ symbolId: 'gone', label: 'а', recordingId: solo }]);
+      const b = await talk.create('Б', [
+        { symbolId: 'gone', label: 'б', recordingId: shared },
+        { symbolId: 'kept', label: 'в', recordingId: shared },
+      ]);
+      await library.deleteSafely('gone', { confirmedTalkBoardIds: [a.id, b.id] });
+      expect(await recordings.get(solo)).toBeUndefined();
+      expect(await recordings.get(shared)).toBeDefined();
+      expect((await talk.get(b.id))?.cells[1]?.recordingId).toBe(shared);
+    });
+
+    it('replacing everything on import leaves only the imported recordings', async () => {
+      const { id } = await boardWithRecording();
+      await backups.importBackup(file({}), 'replace');
+      expect(await recordings.get(id)).toBeUndefined();
+    });
+  });
+
+  describe('backup export never drops recordings silently', () => {
+    it('reports how many recordings and bytes would be exported', async () => {
+      await boardWithRecording();
+      await recordings.add(audio(), 1);
+      expect(await backups.recordingExportInfo()).toEqual({ count: 1, bytes: 1500, fits: true });
+    });
+
+    it('refuses when they do not all fit, and exports without them only on request', async () => {
+      const { board } = await boardWithRecording();
+      const second = await recordings.add(audio(1600), 10);
+      await talk.save({
+        ...board,
+        cells: [
+          board.cells[0],
+          { symbolId: 's', label: 'тато', recordingId: second },
+          ...board.cells.slice(2),
+        ],
+      });
+      backups.recordingLimits.bytes = 2000;
+      const info = await backups.recordingExportInfo();
+      expect(info).toEqual({ count: 2, bytes: 3100, fits: false });
+      await expect(backups.exportBackup()).rejects.toBeInstanceOf(RecordingsTooLargeError);
+      await expect(backups.exportBackup()).rejects.toThrow('2');
+
+      const omitted: BackupFile = JSON.parse(
+        await (await backups.exportBackup({ recordings: 'omit' })).text(),
+      );
+      expect(omitted.recordings).toEqual([]);
+      expect(omitted.recordingsIncluded).toBe(false);
+      expect(omitted.recordingsOmitted).toBe(2);
+      expect(omitted.talkBoards[0].cells.some((cell) => cell?.recordingId)).toBe(false);
+      expect(await db.recordings.count()).toBe(2);
+
+      // Restoring such a file says how many recordings were left out.
+      expect(
+        await backups.inspectBackup(await backups.exportBackup({ recordings: 'omit' })),
+      ).toMatchObject({ recordings: 0, recordingsOmitted: 2 });
+    });
+
+    it('a complete export says the recordings are included', async () => {
+      await boardWithRecording();
+      const json: BackupFile = JSON.parse(await (await backups.exportBackup()).text());
+      expect(json.recordingsIncluded).toBe(true);
+      expect(json.recordingsOmitted).toBeUndefined();
+      expect(await backups.inspectBackup(await backups.exportBackup())).toMatchObject({
+        recordings: 1,
+        recordingsOmitted: 0,
+      });
     });
   });
 });

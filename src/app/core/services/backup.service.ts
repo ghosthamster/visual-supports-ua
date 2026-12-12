@@ -23,10 +23,14 @@ import {
 } from '../models';
 import {
   baseMimeType,
+  bytesMatchMimeType,
   isAudioMimeType,
+  MAX_BACKUP_FILE_BYTES,
   MAX_BACKUP_RECORDING_BYTES,
   MAX_RECORDING_BYTES,
   MAX_RECORDING_MS,
+  MIN_RECORDING_BYTES,
+  RECORDING_DURATION_TOLERANCE_MS,
   recordingIdsOf,
   type RecordingRecord,
 } from '../recording';
@@ -34,6 +38,7 @@ import { validScale, type Scale } from '../scale';
 import { validTalkBoard, type TalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
+import { deleteUnreferencedRecordings } from './recording-cleanup';
 
 const invalidBackup = 'Файл резервної копії пошкоджено або має неправильний формат.';
 
@@ -60,6 +65,45 @@ function decodeImage(data: string): Blob {
 
 const MAX_BACKUP_RECORDINGS = 1000;
 
+/** Thrown when the recordings cannot all go into one backup; the caller must ask the user. */
+export class RecordingsTooLargeError extends Error {
+  constructor(
+    readonly info: RecordingExportInfo,
+    limitBytes = MAX_BACKUP_RECORDING_BYTES,
+  ) {
+    super(
+      `Записи голосу (${info.count}, ${megabytes(info.bytes)} МБ) не вміщаються в резервну копію ` +
+        `(ліміт — ${megabytes(limitBytes)} МБ).`,
+    );
+  }
+}
+
+/** What exporting the teacher's recordings would involve. */
+export interface RecordingExportInfo {
+  /** Recordings still used by a talk cell or scale level. */
+  count: number;
+  bytes: number;
+  /** True when all of them fit into a backup. */
+  fits: boolean;
+}
+
+export function megabytes(bytes: number): string {
+  return (bytes / 1_000_000).toLocaleString('uk-UA', { maximumFractionDigits: 1 });
+}
+
+function assertBackupSize(file: Blob): void {
+  if (file.size > MAX_BACKUP_FILE_BYTES) {
+    throw new Error(
+      `Файл завеликий (понад ${megabytes(MAX_BACKUP_FILE_BYTES)} МБ), тож це не схоже на резервну копію застосунку.`,
+    );
+  }
+}
+
+/** The first bytes of a base64 payload, enough to recognise the audio container. */
+function headBytes(base64: string): Uint8Array {
+  return Uint8Array.from(atob(base64.slice(0, 16)), (char) => char.charCodeAt(0));
+}
+
 /** The decoded size of a base64 string, without decoding it. */
 function base64Bytes(data: string): number {
   const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
@@ -78,12 +122,13 @@ function validBackupRecording(item: BackupRecording): boolean {
     match[1] === item.mimeType &&
     isAudioMimeType(item.mimeType) &&
     match[2].length % 4 === 0 &&
-    base64Bytes(match[2]) > 0 &&
+    base64Bytes(match[2]) >= MIN_RECORDING_BYTES &&
     base64Bytes(match[2]) <= MAX_RECORDING_BYTES &&
+    bytesMatchMimeType(item.mimeType, headBytes(match[2])) &&
     typeof item.durationMs === 'number' &&
     Number.isFinite(item.durationMs) &&
     item.durationMs >= 0 &&
-    item.durationMs <= MAX_RECORDING_MS + 2000 &&
+    item.durationMs <= MAX_RECORDING_MS + RECORDING_DURATION_TOLERANCE_MS &&
     typeof item.createdAt === 'number' &&
     Number.isFinite(item.createdAt)
   );
@@ -329,6 +374,10 @@ function parseBackup(text: string) {
       childProfiles,
       settings,
       recordings,
+      recordingsOmitted:
+        backup.recordingsIncluded === false && Number.isInteger(backup.recordingsOmitted)
+          ? Math.max(0, backup.recordingsOmitted!)
+          : 0,
     };
   } catch {
     throw new Error(invalidBackup);
@@ -357,7 +406,52 @@ function mergeSymbol(incoming: SymbolRecord, local?: SymbolRecord): SymbolRecord
 export class BackupService {
   private readonly db = inject(APP_DB);
 
-  async exportBackup(): Promise<Blob> {
+  /** The recordings a backup would carry (those a card or level still uses), newest first. */
+  private usedRecordings(recordings: RecordingRecord[], talkBoards: TalkBoard[], scales: Scale[]) {
+    const used = new Set([
+      ...talkBoards.flatMap((board) => recordingIdsOf(board.cells)),
+      ...scales.flatMap((scale) => recordingIdsOf(scale.levels)),
+    ]);
+    return recordings.filter((record) => used.has(record.id));
+  }
+
+  /** How many recordings, and how many bytes of them, one backup file may carry. */
+  readonly recordingLimits = {
+    count: MAX_BACKUP_RECORDINGS,
+    bytes: MAX_BACKUP_RECORDING_BYTES,
+  };
+
+  private infoOf(records: RecordingRecord[]): RecordingExportInfo {
+    const bytes = records.reduce((sum, record) => sum + record.blob.size, 0);
+    return {
+      count: records.length,
+      bytes,
+      fits:
+        records.length <= this.recordingLimits.count &&
+        bytes <= this.recordingLimits.bytes &&
+        records.every((record) => record.blob.size <= MAX_RECORDING_BYTES),
+    };
+  }
+
+  /** How many recordings (and how much) an export would carry, and whether they all fit. */
+  async recordingExportInfo(): Promise<RecordingExportInfo> {
+    const db = this.db;
+    const [recordings, talkBoards, scales] = await db.transaction('r', db.tables, () =>
+      Promise.all([
+        db.recordings.orderBy('createdAt').reverse().toArray(),
+        db.talkBoards.toArray(),
+        db.scales.toArray(),
+      ]),
+    );
+    return this.infoOf(this.usedRecordings(recordings, talkBoards, scales));
+  }
+
+  /**
+   * Builds the backup file. Recordings are never dropped silently: when they do not all fit,
+   * this throws {@link RecordingsTooLargeError} unless the caller chose `recordings: 'omit'`, in
+   * which case the file says so (`recordingsIncluded: false`).
+   */
+  async exportBackup(options: { recordings?: 'include' | 'omit' } = {}): Promise<Blob> {
     const db = this.db;
     const [symbols, boards, stories, talkBoards, scales, childProfiles, settings, recordings] =
       await db.transaction('r', db.tables, () =>
@@ -372,24 +466,11 @@ export class BackupService {
           db.recordings.orderBy('createdAt').reverse().toArray(),
         ]),
       );
-    // Only recordings that a card or level still uses, newest first, within the size cap.
-    const used = new Set([
-      ...talkBoards.flatMap((board) => recordingIdsOf(board.cells)),
-      ...scales.flatMap((scale) => recordingIdsOf(scale.levels)),
-    ]);
-    const kept: RecordingRecord[] = [];
-    let total = 0;
-    for (const record of recordings) {
-      if (!used.has(record.id) || record.blob.size > MAX_RECORDING_BYTES) continue;
-      if (
-        kept.length >= MAX_BACKUP_RECORDINGS ||
-        total + record.blob.size > MAX_BACKUP_RECORDING_BYTES
-      ) {
-        continue;
-      }
-      total += record.blob.size;
-      kept.push(record);
-    }
+    const used = this.usedRecordings(recordings, talkBoards, scales);
+    const info = this.infoOf(used);
+    const omit = options.recordings === 'omit';
+    if (!omit && !info.fits) throw new RecordingsTooLargeError(info, this.recordingLimits.bytes);
+    const kept = omit ? [] : used;
     const backupRecordings: BackupRecording[] = await Promise.all(
       kept.map(async ({ blob, mimeType, id, durationMs, createdAt }) => ({
         id,
@@ -421,14 +502,24 @@ export class BackupService {
       childProfiles,
       settings,
       recordings: backupRecordings,
+      recordingsIncluded: !omit,
+      ...(omit ? { recordingsOmitted: info.count } : {}),
     };
     return new Blob([JSON.stringify(backup)], { type: 'application/json' });
   }
 
   async inspectBackup(file: Blob) {
-    const { boards, stories, talkBoards, scales, symbols, childProfiles } = parseBackup(
-      await file.text(),
-    );
+    assertBackupSize(file);
+    const {
+      boards,
+      stories,
+      talkBoards,
+      scales,
+      symbols,
+      childProfiles,
+      recordings,
+      recordingsOmitted,
+    } = parseBackup(await file.text());
     return {
       boards: boards.length,
       stories: stories.length,
@@ -436,20 +527,23 @@ export class BackupService {
       scales: scales.length,
       symbols: symbols.length,
       profiles: childProfiles.length,
+      recordings: recordings.length,
+      recordingsOmitted,
     };
   }
 
   /** What a full replace would delete on this device. */
   async localCounts() {
-    const [boards, stories, talkBoards, scales, symbols, profiles] = await Promise.all([
+    const [boards, stories, talkBoards, scales, symbols, profiles, recordings] = await Promise.all([
       this.db.boards.count(),
       this.db.stories.count(),
       this.db.talkBoards.count(),
       this.db.scales.count(),
       this.db.symbols.count(),
       this.db.childProfiles.count(),
+      this.db.recordings.count(),
     ]);
-    return { boards, stories, talkBoards, scales, symbols, profiles };
+    return { boards, stories, talkBoards, scales, symbols, profiles, recordings };
   }
 
   async clearAll(): Promise<void> {
@@ -460,6 +554,7 @@ export class BackupService {
   }
 
   async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<void> {
+    assertBackupSize(file);
     const { symbols, boards, stories, talkBoards, scales, childProfiles, settings, recordings } =
       parseBackup(await file.text());
     const db = this.db;
@@ -503,6 +598,17 @@ export class BackupService {
           ...newScales.flatMap((scale) => recordingIdsOf(scale.levels)),
         ]);
         await db.recordings.bulkPut(recordings.filter(({ id }) => imported.has(id)));
+        // The recordings of local boards and scales that the import replaced may now be unused.
+        await deleteUnreferencedRecordings(db, [
+          ...newTalk.flatMap((board) => {
+            const local = localTalk[talkBoards.indexOf(board)];
+            return local ? recordingIdsOf(local.cells) : [];
+          }),
+          ...newScales.flatMap((scale) => {
+            const local = localScales[scales.indexOf(scale)];
+            return local ? recordingIdsOf(local.levels) : [];
+          }),
+        ]);
         const localSymbols = await db.symbols.bulkGet(symbols.map(({ id }) => id));
         const localBoards = await db.boards.bulkGet(boards.map(({ id }) => id));
         const localStories = await db.stories.bulkGet(stories.map(({ id }) => id));

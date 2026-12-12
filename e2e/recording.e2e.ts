@@ -50,6 +50,7 @@ async function mockMedia(page: Page, mic: Mic = 'ok') {
         Reflect.get(window, 'recordPlayed')(this.src.slice(0, 5));
         return play.call(this);
       };
+      const micStops = (): number => Reflect.get(window, '__tracksStopped') ?? 0;
       if (mode === 'none') {
         Reflect.deleteProperty(window, 'MediaRecorder');
         return;
@@ -60,7 +61,15 @@ async function mockMedia(page: Page, mic: Mic = 'ok') {
           getUserMedia: () =>
             mode === 'denied'
               ? Promise.reject(new DOMException('denied', 'NotAllowedError'))
-              : Promise.resolve({ getTracks: () => [{ stop: () => undefined }] }),
+              : Promise.resolve({
+                  getTracks: () => [
+                    {
+                      stop: () => {
+                        Reflect.set(window, '__tracksStopped', micStops() + 1);
+                      },
+                    },
+                  ],
+                }),
         },
       });
       class FakeRecorder {
@@ -86,6 +95,60 @@ async function mockMedia(page: Page, mic: Mic = 'ok') {
     { wav: WAV_BASE64, mode: mic },
   );
   return { spoken, played };
+}
+
+/** How many microphone tracks the page has released so far. */
+function tracksStopped(page: Page): Promise<number> {
+  return page.evaluate(() => Reflect.get(window, '__tracksStopped') ?? 0);
+}
+
+/** Bumps every saved board's `updatedAt`, as another tab saving it would. */
+async function touchBoards(page: Page, store: 'talkBoards' | 'scales'): Promise<void> {
+  await page.evaluate(
+    (name) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction(name, 'readwrite');
+          const objects = tx.objectStore(name);
+          objects.getAll().onsuccess = (event) => {
+            for (const item of (event.target as IDBRequest).result) {
+              objects.put({ ...item, updatedAt: item.updatedAt + 5000 });
+            }
+          };
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    store,
+  );
+}
+
+/** How many talk cells and scale levels the saved data says have a recording. */
+async function savedRecordingRefs(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['talkBoards', 'scales']);
+          let refs = 0;
+          const count = (items: { recordingId?: string }[]) =>
+            (refs += items.filter((item) => item?.recordingId).length);
+          tx.objectStore('talkBoards').getAll().onsuccess = (event) =>
+            (event.target as IDBRequest).result.forEach((board: { cells: never[] }) =>
+              count(board.cells),
+            );
+          tx.objectStore('scales').getAll().onsuccess = (event) =>
+            (event.target as IDBRequest).result.forEach((scale: { levels: never[] }) =>
+              count(scale.levels),
+            );
+          tx.oncomplete = () => resolve(refs);
+        };
+      }),
+  );
 }
 
 async function recordingCount(page: Page): Promise<number> {
@@ -131,10 +194,9 @@ test('talk: record, play back, save, hear it in show mode, re-record and delete'
   await page.getByRole('button', { name: 'Показати дитині' }).click();
   const show = page.getByRole('dialog', { name: /Режим показу/ });
   played.length = 0;
-  await expect(async () => {
-    await show.getByRole('button', { name: 'я', exact: true }).click();
-    expect(played).toContain('blob:');
-  }).toPass();
+  // The very first tap, no retries: the recording is preloaded, or the tap waits for it.
+  await show.getByRole('button', { name: 'я', exact: true }).click();
+  await expect.poll(() => played).toContain('blob:');
   expect(spoken).not.toContain('я');
   await page.keyboard.press('Escape');
 
@@ -205,10 +267,8 @@ test('scale: record a level, hear it in show mode, and it goes with the scale', 
   ).toBeVisible();
   await page.getByRole('link', { name: 'Показати дитині' }).click();
   const show = page.getByRole('dialog', { name: /Мій голос/ });
-  await expect(async () => {
-    await show.getByRole('button', { name: /^Рівень 2:/ }).click();
-    expect(played).toContain('blob:');
-  }).toPass();
+  await show.getByRole('button', { name: /^Рівень 2:/ }).click();
+  await expect.poll(() => played).toContain('blob:');
   expect(spoken).toEqual([]);
   await page.keyboard.press('Escape');
 
@@ -220,4 +280,118 @@ test('scale: record a level, hear it in show mode, and it goes with the scale', 
     .first()
     .click();
   await expect.poll(() => recordingCount(page)).toBe(0);
+});
+
+test('talk: closing the dialog (Escape) during a recording releases the microphone and keeps nothing', async ({
+  page,
+}) => {
+  await mockMedia(page);
+  await openTalkEditor(page);
+  await page.getByRole('button', { name: 'Клітинка 1, я' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Клітинка 1' });
+  await dialog.getByRole('button', { name: 'Записати голос: я' }).click();
+  await expect(dialog.getByRole('timer')).toContainText('Іде запис');
+  await expect(dialog.getByRole('status')).toHaveText('Запис почався');
+  expect(await tracksStopped(page)).toBe(0);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => tracksStopped(page)).toBe(1);
+
+  // The next card starts clean: nothing from the cancelled recording is attached or stored.
+  await page.getByRole('button', { name: /^Клітинка 2,/ }).click();
+  const next = page.getByRole('dialog', { name: 'Клітинка 2' });
+  await expect(next.getByRole('button', { name: /^Записати голос/ })).toBeVisible();
+  await expect(next.getByRole('timer')).toHaveCount(0);
+  await next.getByRole('button', { name: 'Зберегти' }).click();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  expect(await recordingCount(page)).toBe(0);
+});
+
+test('talk: a failed save never deletes the saved recording, and an abandoned new one is thrown away', async ({
+  page,
+}) => {
+  await mockMedia(page);
+  await openTalkEditor(page);
+  await page.getByRole('button', { name: 'Клітинка 1, я' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Клітинка 1' });
+  await dialog.getByRole('button', { name: 'Записати голос: я' }).click();
+  await dialog.getByRole('button', { name: 'Зупинити запис' }).click();
+  await dialog.getByRole('button', { name: 'Зберегти' }).click();
+  await expect.poll(() => savedRecordingRefs(page)).toBe(1);
+  expect(await recordingCount(page)).toBe(1);
+
+  // Re-record, but the board was changed elsewhere meanwhile, so the save is refused.
+  await page.getByRole('button', { name: 'Клітинка 1, я' }).click();
+  await dialog.getByRole('button', { name: 'Перезаписати' }).click();
+  await dialog.getByRole('button', { name: 'Зупинити запис' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('Запис збережено');
+  await touchBoards(page, 'talkBoards');
+  await dialog.getByRole('button', { name: 'Зберегти' }).click();
+  await expect(page.getByRole('alert').first()).toContainText('вже змінено');
+  // Both clips are still there: the old one is the saved board's, the new one is not lost yet.
+  expect(await recordingCount(page)).toBe(2);
+
+  // Leaving without saving drops only the clip nobody saved.
+  page.once('dialog', (confirmation) => confirmation.accept());
+  await page.getByRole('link', { name: '← Усі дошки спілкування' }).click();
+  await expect.poll(() => recordingCount(page)).toBe(1);
+});
+
+test('scale: leaving the page during a recording releases the microphone', async ({ page }) => {
+  await mockMedia(page);
+  await page.goto('/scales');
+  await page.getByRole('button', { name: /^Мій голос/ }).click();
+  await page.waitForURL(/\/scales\/[^/]+$/);
+  const level = page.getByRole('group', { name: /Власний голос: рівень 2/ });
+  await level.getByRole('button', { name: /Записати голос/ }).click();
+  await expect(level.getByRole('timer')).toContainText('Іде запис');
+  await page.goBack();
+  await expect.poll(() => tracksStopped(page)).toBe(1);
+  expect(await recordingCount(page)).toBe(0);
+});
+
+test('scale: a refused save keeps the saved recording of the level', async ({ page }) => {
+  await mockMedia(page);
+  await page.goto('/scales');
+  await page.getByRole('button', { name: /^Мій голос/ }).click();
+  await page.waitForURL(/\/scales\/[^/]+$/);
+  const level = page.getByRole('group', { name: /Власний голос: рівень 2/ });
+  await level.getByRole('button', { name: /Записати голос/ }).click();
+  await level.getByRole('button', { name: 'Зупинити запис' }).click();
+  await expect.poll(() => savedRecordingRefs(page)).toBe(1);
+  expect(await recordingCount(page)).toBe(1);
+
+  await touchBoards(page, 'scales');
+  await level.getByRole('button', { name: 'Видалити запис' }).click();
+  await expect(page.getByRole('alert').first()).toContainText('вже змінено');
+  expect(await recordingCount(page)).toBe(1);
+});
+
+test('backup: a copy with voice recordings says that they are included', async ({ page }) => {
+  await mockMedia(page);
+  await openTalkEditor(page);
+  await page.getByRole('button', { name: 'Клітинка 1, я' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Клітинка 1' });
+  await dialog.getByRole('button', { name: 'Записати голос: я' }).click();
+  await dialog.getByRole('button', { name: 'Зупинити запис' }).click();
+  await dialog.getByRole('button', { name: 'Зберегти' }).click();
+  await expect.poll(() => savedRecordingRefs(page)).toBe(1);
+
+  await page.goto('/settings');
+  await expect(page.locator('#backup').locator('..')).toContainText('записи вашого голосу');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Зберегти резервну копію' }).click();
+  const file = JSON.parse(
+    await (
+      await (await download).createReadStream()
+    )
+      .toArray()
+      .then((chunks) => Buffer.concat(chunks as Buffer[]).toString('utf8')),
+  );
+  expect(file.recordingsIncluded).toBe(true);
+  expect(file.recordings).toHaveLength(1);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'разом із записами голосу (1)' }),
+  ).toBeVisible();
 });

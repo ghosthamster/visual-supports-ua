@@ -12,8 +12,14 @@ export interface RecordingRecord {
 export const MAX_RECORDING_MS = 10_000;
 /** A recording larger than this is rejected when saving and when importing a backup. */
 export const MAX_RECORDING_BYTES = 1_500_000;
+/** A backup recording smaller than this cannot be real audio. */
+export const MIN_RECORDING_BYTES = 1024;
+/** A saved or imported recording may overshoot the 10 s limit by this much (timer jitter). */
+export const RECORDING_DURATION_TOLERANCE_MS = 500;
 /** Backups carry at most this many bytes of recordings in total. */
 export const MAX_BACKUP_RECORDING_BYTES = 40_000_000;
+/** A backup file larger than this is refused before it is read into memory. */
+export const MAX_BACKUP_FILE_BYTES = 80_000_000;
 
 const AUDIO_TYPE = /^audio\/(?:webm|ogg|mp4|mpeg|wav|x-wav|aac)$/;
 
@@ -34,7 +40,7 @@ export function validRecordingMeta(record: Partial<RecordingRecord>): boolean {
     typeof record.durationMs === 'number' &&
     Number.isFinite(record.durationMs) &&
     record.durationMs >= 0 &&
-    record.durationMs <= MAX_RECORDING_MS + 2000 &&
+    record.durationMs <= MAX_RECORDING_MS + RECORDING_DURATION_TOLERANCE_MS &&
     typeof record.createdAt === 'number' &&
     Number.isFinite(record.createdAt)
   );
@@ -43,4 +49,31 @@ export function validRecordingMeta(record: Partial<RecordingRecord>): boolean {
 /** Ids of the recordings a board or scale refers to. */
 export function recordingIdsOf(items: readonly ({ recordingId?: string } | null | undefined)[]) {
   return [...new Set(items.flatMap((item) => (item?.recordingId ? [item.recordingId] : [])))];
+}
+
+/**
+ * Whether the first bytes of a file look like audio of the declared (base) MIME type. Guards
+ * imported backups against files that merely claim to be audio.
+ */
+export function bytesMatchMimeType(mimeType: string, head: Uint8Array): boolean {
+  const ascii = (from: number, text: string) =>
+    head.length >= from + text.length &&
+    [...text].every((char, i) => head[from + i] === char.charCodeAt(0));
+  switch (baseMimeType(mimeType)) {
+    case 'audio/webm':
+      return head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+    case 'audio/ogg':
+      return ascii(0, 'OggS');
+    case 'audio/mp4':
+      return ascii(4, 'ftyp');
+    case 'audio/mpeg':
+      return ascii(0, 'ID3') || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0);
+    case 'audio/aac':
+      return head[0] === 0xff && (head[1] & 0xf0) === 0xf0;
+    case 'audio/wav':
+    case 'audio/x-wav':
+      return ascii(0, 'RIFF') && ascii(8, 'WAVE');
+    default:
+      return false;
+  }
 }

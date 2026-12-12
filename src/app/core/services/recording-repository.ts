@@ -7,6 +7,7 @@ import {
 } from '../recording';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
+import { deleteUnreferencedRecordings, recordingCleanupTables } from './recording-cleanup';
 
 @Injectable({ providedIn: 'root' })
 export class RecordingRepository {
@@ -42,6 +43,16 @@ export class RecordingRepository {
     );
   }
 
+  /** Deletes recordings no board or scale refers to; ones that are still used are kept. */
+  async deleteUnreferenced(ids: Iterable<string | undefined>): Promise<void> {
+    const wanted = [...ids].filter((id): id is string => !!id);
+    if (!wanted.length) return;
+    await this.db.transaction('rw', recordingCleanupTables(this.db), () =>
+      deleteUnreferencedRecordings(this.db, wanted),
+    );
+  }
+
+  /** Deletes recordings unconditionally. Only for ones that were never saved anywhere. */
   async delete(...ids: (string | undefined)[]): Promise<void> {
     const real = ids.filter((id): id is string => !!id);
     if (real.length) await this.db.recordings.bulkDelete(real);

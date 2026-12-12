@@ -6,11 +6,12 @@
     Резервна копія
   </h2>
   <p>
-    Копія містить дошки, соціальні історії, дошки спілкування, шкали, символи, фотографії, профілі
-    дітей і налаштування. Зберігайте файл у безпечному місці.
+    Копія містить дошки, соціальні історії, дошки спілкування, шкали, символи, фотографії, записи
+    вашого голосу, профілі дітей і налаштування. Якщо записів голосу забагато для одного файлу,
+    застосунок запитає, чи зберегти копію без них. Зберігайте файл у безпечному місці.
   </p>
   <div class="row">
-    <button class="primary" [disabled]="busy()" (click)="download()">
+    <button class="primary" [disabled]="busy()" (click)="download(voiceChoice)">
       Зберегти резервну копію
     </button>
     <button [disabled]="busy()" (click)="picker.click()">Відновити</button>
@@ -46,17 +47,28 @@
     <p>{{ backup.file.name }}</p>
     <strong>
       Дошок — {{ backup.counts.boards }}, символів — {{ backup.counts.symbols }}, профілів —
-      {{ backup.counts.profiles }}, соціальних історій — {{ backup.counts.stories }}, дошок спілкування —
-      {{ backup.counts.talkBoards }}, шкал — {{ backup.counts.scales }}.
+      {{ backup.counts.profiles }}, соціальних історій — {{ backup.counts.stories }}, дошок
+      спілкування — {{ backup.counts.talkBoards }}, шкал — {{ backup.counts.scales }}, записів
+      голосу — {{ backup.counts.recordings }}.
     </strong>
+    @if (backup.counts.recordingsOmitted) {
+      <p role="note">
+        У цьому файлі записів голосу немає: під час збереження їх пропустили ({{
+          backup.counts.recordingsOmitted
+        }}). Картки й рівні відновляться без власного голосу.
+      </p>
+    }
     @if (replacing()) {
       <p>
         На цьому пристрої буде видалено: дошок — {{ backup.local.boards }}, символів —
         {{ backup.local.symbols }}, профілів — {{ backup.local.profiles }}, соціальних історій —
         {{ backup.local.stories }}, дошок спілкування — {{ backup.local.talkBoards }}, шкал —
-        {{ backup.local.scales }}. Цю дію неможливо скасувати.
+        {{ backup.local.scales }}, записів голосу — {{ backup.local.recordings }}. Цю дію неможливо
+        скасувати.
       </p>
-      <button [disabled]="busy()" (click)="download()">Спершу зберегти поточні дані</button>
+      <button [disabled]="busy()" (click)="download(voiceChoice)">
+        Спершу зберегти поточні дані
+      </button>
       <label
         >Введіть ЗАМІНИТИ для підтвердження
         <input
@@ -93,8 +105,8 @@
 <dialog #erase aria-labelledby="erase-title">
   <h2 id="erase-title">Видалити всі дані?</h2>
   <p>
-    Усі дошки, соціальні історії, дошки спілкування, шкали, символи, фотографії, профілі та
-    налаштування в цьому браузері буде видалено назавжди.
+    Усі дошки, соціальні історії, дошки спілкування, шкали, символи, фотографії, записи голосу,
+    профілі та налаштування в цьому браузері буде видалено назавжди.
   </p>
   <label
     >Введіть ВИДАЛИТИ для підтвердження
@@ -108,6 +120,26 @@
       (click)="clear(erase)"
     >
       Видалити всі дані
+    </button>
+  </div>
+</dialog>
+
+<dialog #voiceChoice aria-labelledby="voice-choice-title" (close)="tooLarge.set(undefined)">
+  <h2 id="voice-choice-title">Записів голосу забагато для копії</h2>
+  @if (tooLarge(); as info) {
+    <p>
+      Записів голосу — {{ info.count }}, разом {{ megabytes(info.bytes) }} МБ. В одну резервну копію
+      вміщується не більше {{ megabytes(limitBytes) }} МБ.
+    </p>
+    <p>
+      Можна зберегти копію без записів голосу: вони залишаться на цьому пристрої, але не потраплять
+      у файл. У файлі буде зазначено, що записи не включено.
+    </p>
+  }
+  <div class="row">
+    <button (click)="voiceChoice.close()">Скасувати</button>
+    <button class="primary" [disabled]="busy()" (click)="downloadWithoutRecordings(voiceChoice)">
+      Експортувати без записів голосу
     </button>
   </div>
 </dialog>

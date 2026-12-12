@@ -46,7 +46,7 @@
       <div class="row">
         <h1>{{ current.title }}</h1>
         <button class="vs-btn" (click)="showing.set(true)">Показати дитині</button>
-        <button class="vs-btn vs-btn--accent" (click)="preview.set(true)">Друк на A4</button>
+        <button class="vs-btn vs-btn--accent" (click)="openPreview()">Друк на A4</button>
       </div>
       <div class="row panel">
         <label class="title"
@@ -85,8 +85,8 @@
       </div>
       @if (current.sound) {
         <p>
-          Для озвучення потрібен український голос на пристрої. Без нього слова з’являтимуться на
-          екрані без звуку.
+          Слова зі словника й ваші записи голосу звучать і без голосу на пристрої. Для решти слів
+          потрібен український голос на пристрої, інакше вони з’являтимуться на екрані без звуку.
         </p>
       }
       @if (hiddenCount()) {

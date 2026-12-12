@@ -44,7 +44,8 @@ export class VoiceRecorderService implements OnDestroy {
   private startedAt = 0;
   private chunks: Blob[] = [];
   private resolve?: (clip: RecordedClip | undefined) => void;
-  private cancelled = false;
+  /** Bumped by every `record()` and `cancel()`, so a stale microphone request can tell. */
+  private session = 0;
 
   readonly state = signal<RecorderState>('idle');
   /** Milliseconds recorded so far. */
@@ -69,13 +70,13 @@ export class VoiceRecorderService implements OnDestroy {
       return undefined;
     }
     if (this.state() !== 'idle') return undefined;
+    const session = ++this.session;
     this.state.set('starting');
-    this.cancelled = false;
     try {
       const stream = await this.win!.navigator.mediaDevices.getUserMedia({ audio: true });
-      if (this.cancelled) {
+      if (session !== this.session) {
+        // Cancelled (or the owner was destroyed) while the permission prompt was open.
         stream.getTracks().forEach((track) => track.stop());
-        this.state.set('idle');
         return undefined;
       }
       this.stream = stream;
@@ -103,6 +104,7 @@ export class VoiceRecorderService implements OnDestroy {
         }, 100);
       });
     } catch (error) {
+      if (session !== this.session) return undefined;
       this.release();
       this.error.set(recorderErrorMessage(error));
       return undefined;
@@ -123,7 +125,7 @@ export class VoiceRecorderService implements OnDestroy {
 
   /** Abandons the recording without producing a clip. */
   cancel(): void {
-    this.cancelled = true;
+    this.session++;
     if (this.recorder && this.recorder.state !== 'inactive') {
       this.recorder.onstop = null;
       try {
@@ -133,6 +135,8 @@ export class VoiceRecorderService implements OnDestroy {
       }
     }
     this.finish(true);
+    // Also covers a cancel while the microphone permission is still being asked for.
+    this.release();
   }
 
   private finish(failed: boolean, message?: string): void {

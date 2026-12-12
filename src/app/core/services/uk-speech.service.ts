@@ -5,13 +5,20 @@ import { VoiceSettingsService } from './voice-settings.service';
 
 /**
  * What to say. Priority: a teacher's `recording`, then the pre-generated dictionary voice for the
- * text, then the device's Web Speech voice.
+ * text, then the device's Web Speech voice. A recording that fails to play falls back to the next
+ * one in this order.
  */
 export interface SpeechRequest {
   text: string;
-  /** The teacher's own recording of this text, if there is one. */
-  recording?: Blob;
+  /**
+   * The teacher's own recording of this text, if there is one: the clip itself, or a promise while
+   * it is still being read from storage (the tap then waits briefly, see FIRST_TAP_WAIT_MS).
+   */
+  recording?: Blob | Promise<Blob | undefined>;
 }
+
+/** A tap that arrives before the voice files are ready waits at most this long for them. */
+export const FIRST_TAP_WAIT_MS = 1500;
 
 /** Voices can arrive after the page loads: poll this often, for at most POLL_LIMIT_MS. */
 const POLL_INTERVAL_MS = 250;
@@ -35,6 +42,9 @@ export class UkSpeechService implements OnDestroy {
   private pollStarted = 0;
   private utterance?: SpeechSynthesisUtterance;
   private enabled = true;
+  /** Bumped by every tap and every stop, so a tap that is still waiting can tell it is stale. */
+  private tapId = 0;
+  private waitTimer?: ReturnType<typeof setTimeout>;
 
   /** True when the browser has no Ukrainian voice or no Web Speech synthesis support. */
   readonly unavailable = signal(false);
@@ -89,9 +99,49 @@ export class UkSpeechService implements OnDestroy {
     const recording = typeof request === 'string' ? undefined : request.recording;
     if (!this.enabled || (!text && !recording)) return;
     this.stop();
-    if (recording && this.playClip(URL.createObjectURL(recording), text, true)) return;
+    const tap = this.tapId;
+    const recordingLoading = recording instanceof Promise;
+    if (!recordingLoading && !this.dictionary.loadingNow) {
+      this.play(text, recording as Blob | undefined);
+      return;
+    }
+    // The first tap can beat the preloading of the voice files: hold it (the next tap or a stop
+    // cancels it), then use the best source that is ready, within a short bound.
+    let clip: Blob | undefined;
+    const waits: Promise<unknown>[] = [this.dictionary.load()];
+    if (recordingLoading) {
+      waits.push(
+        recording.then(
+          (blob) => (clip = blob),
+          () => undefined,
+        ),
+      );
+    } else {
+      clip = recording;
+    }
+    const bound = new Promise<void>((resolve) => {
+      this.waitTimer = setTimeout(resolve, FIRST_TAP_WAIT_MS);
+    });
+    void Promise.race([Promise.all(waits), bound]).then(() => {
+      if (tap !== this.tapId) return;
+      clearTimeout(this.waitTimer);
+      this.waitTimer = undefined;
+      this.play(text, clip);
+    });
+  }
+
+  /** Recording, then the dictionary voice file, then the device voice; each falls back to the next. */
+  private play(text: string, recording: Blob | undefined): void {
+    if (recording) {
+      const next = () => this.playDictionary(text);
+      if (this.playClip(URL.createObjectURL(recording), true, next)) return;
+    }
+    this.playDictionary(text);
+  }
+
+  private playDictionary(text: string): void {
     const url = this.dictionary.urlFor(text);
-    if (url && this.playClip(url, text, false)) return;
+    if (url && this.playClip(url, false, () => this.speakWithDevice(text))) return;
     this.speakWithDevice(text);
   }
 
@@ -109,6 +159,9 @@ export class UkSpeechService implements OnDestroy {
   }
 
   stop(): void {
+    this.tapId++;
+    clearTimeout(this.waitTimer);
+    this.waitTimer = undefined;
     this.pending = undefined;
     this.stopClip();
     if (this.utterance) {
@@ -117,8 +170,8 @@ export class UkSpeechService implements OnDestroy {
     }
   }
 
-  /** Plays a recorded clip; if it cannot play, the text is read by the device voice instead. */
-  private playClip(url: string, text: string, isObjectUrl: boolean): boolean {
+  /** Plays a clip; if it cannot play, `next` runs (a clip that cannot even start returns false). */
+  private playClip(url: string, isObjectUrl: boolean, next: () => void): boolean {
     const AudioCtor = this.win?.Audio;
     if (!AudioCtor) {
       if (isObjectUrl) URL.revokeObjectURL(url);
@@ -131,7 +184,7 @@ export class UkSpeechService implements OnDestroy {
       const fallBack = () => {
         if (this.audio !== clip) return;
         this.stopClip();
-        this.speakWithDevice(text);
+        next();
       };
       clip.onended = () => {
         if (this.audio === clip) this.stopClip();

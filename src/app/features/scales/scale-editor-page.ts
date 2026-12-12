@@ -24,6 +24,7 @@ import {
   type ScaleOrientation,
   validScale,
 } from '../../core/scale';
+import { recordingIdsOf } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
@@ -54,6 +55,8 @@ export class ScaleEditorPage {
   private saving?: Promise<void>;
   /** Levels cut off by reducing the level count; restored if the count is raised again. */
   private readonly spareLevels = signal<readonly ScaleLevel[]>([]);
+  /** Every recording made while this scale is open; unsaved ones are deleted when it closes. */
+  private readonly made = new Set<string>();
 
   protected readonly maxTitleLength = MAX_SCALE_TITLE_LENGTH;
   protected readonly maxLabelLength = MAX_SCALE_LABEL_LENGTH;
@@ -111,6 +114,7 @@ export class ScaleEditorPage {
 
     this.destroyRef.onDestroy(() => {
       this.clearDebounce();
+      this.releaseRecordings();
     });
   }
 
@@ -222,9 +226,24 @@ export class ScaleEditorPage {
     }
   }
 
+  /**
+   * Leaving the scale (or opening another): recordings made here that no saved scale uses, and
+   * those of levels that were cut off for good, are deleted. A recording that a save is still
+   * writing is waited for first.
+   */
+  private releaseRecordings(): void {
+    const spare = recordingIdsOf(this.spareLevels());
+    const made = [...this.made];
+    this.made.clear();
+    void (this.saving ?? Promise.resolve()).then(() =>
+      this.recordings.deleteUnreferenced([...made, ...spare]),
+    );
+  }
+
   private async load(id: string): Promise<void> {
     const gen = ++this.generation;
     this.clearDebounce();
+    this.releaseRecordings();
     this.loading.set(true);
     this.error.set('');
     this.scale.set(undefined);
@@ -254,16 +273,15 @@ export class ScaleEditorPage {
     }
   }
 
+  // A replaced or removed recording is deleted by the scale save itself, in the same transaction,
+  // so a failed save never loses it.
   protected onRecorded(index: number, id: string): void {
-    const old = this.scale()?.levels[index]?.recordingId;
+    this.made.add(id);
     this.updateLevel(index, { recordingId: id }, false);
-    void this.recordings.delete(old);
   }
 
   protected onRecordingRemoved(index: number): void {
-    const old = this.scale()?.levels[index]?.recordingId;
     this.updateLevel(index, { recordingId: undefined }, false);
-    void this.recordings.delete(old);
   }
 
   private updateLevel(index: number, patch: Partial<ScaleLevel>, debounced: boolean): void {
@@ -319,7 +337,9 @@ export class ScaleEditorPage {
           this.status.set('failed');
           return;
         }
-        const saved = await this.repo.save(snapshot);
+        const saved = await this.repo.save(snapshot, {
+          keepRecordings: recordingIdsOf(this.spareLevels()),
+        });
         if (gen !== this.generation) return;
         const settled = this.scale() === snapshot;
         // Keep the user's draft untouched (it may be mid-edit); adopt only the new revision,

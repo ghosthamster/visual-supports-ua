@@ -61,7 +61,8 @@ describe('BackupService', () => {
     async (schemaVersion) => {
       const regular = await boards.create('schedule');
       const story = schemaVersion >= 2 ? await stories.create() : undefined;
-      const talk = schemaVersion >= 3 ? await TestBed.inject(TalkBoardRepository).create() : undefined;
+      const talk =
+        schemaVersion >= 3 ? await TestBed.inject(TalkBoardRepository).create() : undefined;
       const old = new Blob([
         JSON.stringify({
           ...empty,
@@ -82,6 +83,8 @@ describe('BackupService', () => {
         scales: 0,
         symbols: 0,
         profiles: 0,
+        recordings: 0,
+        recordingsOmitted: 0,
       });
       await backups.importBackup(old, 'merge');
       expect(await scaleRepo.get(localScale.id)).toEqual(localScale);
@@ -176,8 +179,12 @@ describe('BackupService', () => {
     const saved = await repo.save({ ...board, size: '2×2', sound: false, sentence: true });
     const file = await backups.exportBackup();
     const counts = { boards: 1, stories: 1, talkBoards: 1, scales: 0, symbols: 1, profiles: 0 };
-    expect(await backups.inspectBackup(file)).toEqual(counts);
-    expect(await backups.localCounts()).toEqual(counts);
+    expect(await backups.inspectBackup(file)).toEqual({
+      ...counts,
+      recordings: 0,
+      recordingsOmitted: 0,
+    });
+    expect(await backups.localCounts()).toEqual({ ...counts, recordings: 0 });
     const newer = await repo.save({ ...saved, title: 'Змінено' });
     await backups.importBackup(file, 'merge');
     expect(await repo.get(board.id)).toEqual(newer);
@@ -339,6 +346,8 @@ describe('BackupService', () => {
       scales: 0,
       profiles: 1,
       symbols: 1,
+      recordings: 0,
+      recordingsOmitted: 0,
     });
     await expect(backups.inspectBackup(new Blob(['{']))).rejects.toThrow('пошкоджено');
     for (const table of db.tables) expect(await table.count()).toBe(0);
@@ -395,6 +404,7 @@ describe('BackupService', () => {
       scales: 0,
       symbols: 0,
       profiles: 2,
+      recordings: 0,
     });
   });
 
@@ -510,6 +520,8 @@ describe('BackupService', () => {
       scales: 0,
       symbols: 0,
       profiles: 0,
+      recordings: 0,
+      recordingsOmitted: 0,
     });
     await backups.importBackup(v1, 'merge');
     expect((await boards.get(board.id))?.title).toBe('З v1');

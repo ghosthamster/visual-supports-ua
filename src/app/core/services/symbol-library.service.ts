@@ -1,10 +1,12 @@
 import { inject, Injectable, type OnDestroy } from '@angular/core';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
+import { recordingIdsOf } from '../recording';
 import { clearScaleSymbol, scaleUsesSymbol } from '../scale';
 import { clearTalkBoardSymbol, talkBoardUsesSymbol } from '../talk-board';
 import { APP_DB } from './app-db';
 import { ArasaacClient } from './arasaac-client';
 import { boardUsesSymbol, clearBoardSymbol } from './board-repository';
+import { deleteUnreferencedRecordings } from './recording-cleanup';
 import { newId, requiredLabel } from './record-utils';
 import { clearStorySymbol, storyUsesSymbol } from './story-repository';
 import type { SymbolSearchResult } from './symbol-search.service';
@@ -181,33 +183,44 @@ export class SymbolLibraryService implements OnDestroy {
 
   /** Re-check the confirmed ids, clear references and delete the symbol under one write lock. */
   async deleteSafely(id: string, options: DeleteSymbolOptions = {}): Promise<void> {
-    const { boards, stories, talkBoards, scales, symbols } = this.db;
-    await this.db.transaction('rw', [boards, stories, talkBoards, scales, symbols], async () => {
-      const affected = await this.readUsage(id);
-      const { boardIds, storyIds, talkBoardIds, scaleIds } = affected.usage;
-      if (
-        !sameIdSet(boardIds, options.confirmedBoardIds ?? []) ||
-        !sameIdSet(storyIds, options.confirmedStoryIds ?? []) ||
-        !sameIdSet(talkBoardIds, options.confirmedTalkBoardIds ?? []) ||
-        !sameIdSet(scaleIds, options.confirmedScaleIds ?? [])
-      ) {
-        throw new SymbolInUseError(affected.usage);
-      }
-      const now = Date.now();
-      for (const board of affected.boards) {
-        await boards.put(clearBoardSymbol(board, id, now));
-      }
-      for (const story of affected.stories) {
-        await stories.put(clearStorySymbol(story, id, now));
-      }
-      for (const board of affected.talkBoards) {
-        await talkBoards.put(clearTalkBoardSymbol(board, id, now));
-      }
-      for (const scale of affected.scales) {
-        await scales.put(clearScaleSymbol(scale, id, now));
-      }
-      await symbols.delete(id);
-    });
+    const { boards, stories, talkBoards, scales, symbols, recordings } = this.db;
+    await this.db.transaction(
+      'rw',
+      [boards, stories, talkBoards, scales, symbols, recordings],
+      async () => {
+        const affected = await this.readUsage(id);
+        const { boardIds, storyIds, talkBoardIds, scaleIds } = affected.usage;
+        if (
+          !sameIdSet(boardIds, options.confirmedBoardIds ?? []) ||
+          !sameIdSet(storyIds, options.confirmedStoryIds ?? []) ||
+          !sameIdSet(talkBoardIds, options.confirmedTalkBoardIds ?? []) ||
+          !sameIdSet(scaleIds, options.confirmedScaleIds ?? [])
+        ) {
+          throw new SymbolInUseError(affected.usage);
+        }
+        const now = Date.now();
+        for (const board of affected.boards) {
+          await boards.put(clearBoardSymbol(board, id, now));
+        }
+        for (const story of affected.stories) {
+          await stories.put(clearStorySymbol(story, id, now));
+        }
+        for (const board of affected.talkBoards) {
+          await talkBoards.put(clearTalkBoardSymbol(board, id, now));
+        }
+        // Cleared cells take their teacher recordings with them, unless another board shares them.
+        await deleteUnreferencedRecordings(
+          this.db,
+          affected.talkBoards.flatMap((board) =>
+            recordingIdsOf(board.cells.filter((cell) => cell?.symbolId === id)),
+          ),
+        );
+        for (const scale of affected.scales) {
+          await scales.put(clearScaleSymbol(scale, id, now));
+        }
+        await symbols.delete(id);
+      },
+    );
   }
 
   async photos(): Promise<SymbolRecord[]> {

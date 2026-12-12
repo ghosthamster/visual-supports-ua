@@ -135,4 +135,51 @@ describe('VoiceRecorderService', () => {
     TestBed.resetTestingModule();
     expect(tracksStopped).toBe(1);
   });
+
+  it('cancelling while the permission prompt is open releases the stream when it arrives', async () => {
+    let grant!: (stream: unknown) => void;
+    getUserMedia.mockReturnValue(new Promise((resolve) => (grant = resolve)));
+    const service = TestBed.inject(VoiceRecorderService);
+    const result = service.record();
+    expect(service.state()).toBe('starting');
+    service.cancel();
+    expect(service.state()).toBe('idle');
+    grant({ getTracks: () => [{ stop: () => tracksStopped++ }] });
+    expect(await result).toBeUndefined();
+    expect(tracksStopped).toBe(1);
+    expect(FakeRecorder.instances).toHaveLength(0);
+    expect(service.state()).toBe('idle');
+    expect(service.error()).toBe('');
+  });
+
+  it('a late stream from a cancelled attempt does not disturb a newer recording', async () => {
+    const grants: ((stream: unknown) => void)[] = [];
+    getUserMedia.mockImplementation(() => new Promise((resolve) => grants.push(resolve)));
+    const service = TestBed.inject(VoiceRecorderService);
+    const first = service.record();
+    service.cancel();
+    const second = service.record();
+    grants[1]({ getTracks: () => [{ stop: () => tracksStopped++ }] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.state()).toBe('recording');
+    grants[0]({ getTracks: () => [{ stop: () => tracksStopped++ }] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await first).toBeUndefined();
+    expect(tracksStopped).toBe(1);
+    expect(service.state()).toBe('recording');
+    service.stop();
+    expect(await second).toBeDefined();
+    expect(tracksStopped).toBe(2);
+  });
+
+  it('a refused permission after a cancel shows no error', async () => {
+    let refuse!: (error: unknown) => void;
+    getUserMedia.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    const service = TestBed.inject(VoiceRecorderService);
+    const result = service.record();
+    service.cancel();
+    refuse(new DOMException('no', 'NotAllowedError'));
+    expect(await result).toBeUndefined();
+    expect(service.error()).toBe('');
+  });
 });
