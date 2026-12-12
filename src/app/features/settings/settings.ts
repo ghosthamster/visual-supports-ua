@@ -17,11 +17,12 @@ import { ChildProfileRepository } from '../../core/services/child-profile-reposi
 import { SettingsService } from '../../core/services/settings.service';
 import { BackupPanel } from './backup-panel';
 import { ProfilePanel } from './profile-panel';
+import { VoicePanel } from './voice-panel';
 
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, BackupPanel, ProfilePanel],
+  imports: [FormsModule, BackupPanel, ProfilePanel, VoicePanel],
   templateUrl: './settings.html',
   styleUrls: ['../library/controls.scss', './panel.scss', './settings.scss'],
 })

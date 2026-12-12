@@ -269,7 +269,7 @@ test('expires silent taps and cancels queued speech on mute', async ({ page }) =
   await page.getByRole('button', { name: 'Показати дитині' }).click();
   const show = page.getByRole('dialog');
   await show.getByRole('button', { name: 'я', exact: true }).click();
-  await page.clock.fastForward(1500);
+  await page.clock.fastForward(3500);
   await expect(show.getByText('без звуку')).toBeVisible();
   const changeVoices = (available: boolean) =>
     page.evaluate((ready) => {

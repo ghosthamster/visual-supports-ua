@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
 import { BackupService } from '../../core/services/backup.service';
+import { VoiceSettingsService } from '../../core/services/voice-settings.service';
 import { THEME_STORAGE_KEY, ThemeService } from '../../core/theme.service';
 
 interface PendingBackup {
@@ -27,6 +28,7 @@ function localDate() {
 export class BackupPanel {
   private readonly service = inject(BackupService);
   private readonly theme = inject(ThemeService);
+  private readonly voice = inject(VoiceSettingsService);
   protected readonly confirmed = confirmed;
   protected readonly typedReplace = signal('');
   readonly resetSettings = output<void>();
@@ -109,6 +111,7 @@ export class BackupPanel {
         // Storage may be blocked; the theme is not personal data.
       }
       this.theme.setTheme('auto');
+      this.voice.reset();
       this.resetSettings.emit();
       this.status.set('Усі локальні дані видалено.');
     });
