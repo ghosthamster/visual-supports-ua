@@ -5,6 +5,7 @@ import {
   CARD_SETS_PRESETS,
   CARD_SETS_PRINT_SETTINGS_KEY,
   DEFAULT_CARD_SETS_PRINT_SETTINGS,
+  FITZGERALD_GROUP_OVERRIDES,
   FITZGERALD_KEY,
   formatCardCountUk,
   getFitzgeraldSpec,
@@ -15,9 +16,18 @@ import {
 } from './card-sets.data';
 
 describe('card-sets.data', () => {
-  it('defines all 7 expected preset sets with unique ids and valid metadata', () => {
+  it('defines all 19 expected preset sets with stable existing ids and valid metadata', () => {
     const ids = CARD_SETS_PRESETS.map((set) => set.id);
     expect(new Set(ids).size).toBe(CARD_SETS_PRESETS.length);
+    expect(ids.slice(0, 7)).toEqual([
+      'requests',
+      'emotions',
+      'school-day',
+      'hygiene',
+      'food',
+      'play-rewards',
+      'safety',
+    ]);
     expect(CARD_SETS_PRESETS.map((set) => set.titleUk)).toEqual([
       'Прохання',
       'Емоції',
@@ -26,11 +36,24 @@ describe('card-sets.data', () => {
       'Їжа',
       'Ігри та винагороди',
       'Безпека',
+      'Одяг і одягання',
+      'Тіло і самопочуття',
+      'Інструкції на уроці',
+      'Транспорт',
+      'Тварини',
+      'Кольори і форми',
+      'Числа 0–10',
+      'Погода і пори року',
+      'Сенсорні потреби',
+      'Ввічливі слова',
+      'Свята',
+      'Українська кухня',
     ]);
 
     for (const preset of CARD_SETS_PRESETS) {
       expect(preset.descriptionUk.trim().length).toBeGreaterThan(10);
-      expect(preset.labels.length).toBeGreaterThanOrEqual(4);
+      expect(preset.labels.length).toBeGreaterThanOrEqual(8);
+      expect(preset.labels.length).toBeLessThanOrEqual(24);
       expect(new Set(preset.labels).size).toBe(preset.labels.length);
     }
   });
@@ -55,10 +78,11 @@ describe('card-sets.data', () => {
     expect(missingId).toEqual([]);
   });
 
-  it('resolves every preset label to a card with a 500px ARASAAC static URL', () => {
+  it('resolves every preset label to a unique card with a 500px ARASAAC static URL', () => {
     for (const preset of CARD_SETS_PRESETS) {
       const cards = resolvePresetCards(preset);
-      expect(cards).toHaveLength(preset.labels.length);
+      expect(cards, preset.id).toHaveLength(preset.labels.length);
+      expect(new Set(cards.map((card) => card.arasaacId)).size, preset.id).toBe(cards.length);
       for (const card of cards) {
         expect(card.imageUrl).toBe(arasaacImageUrl(card.arasaacId));
         expect(card.imageUrl).toMatch(
@@ -67,6 +91,14 @@ describe('card-sets.data', () => {
         expect(card.enabled).toBe(true);
       }
     }
+  });
+
+  it('only declares FITZGERALD_GROUP_OVERRIDES for labels that exist in VOCABULARY_UK', () => {
+    const vocabLabels = new Set(VOCABULARY_UK.map((entry) => entry.uk));
+    const unknown = Object.keys(FITZGERALD_GROUP_OVERRIDES).filter(
+      (label) => !vocabLabels.has(label),
+    );
+    expect(unknown).toEqual([]);
   });
 
   it('maps every VocabularyCategory to a documented Fitzgerald colour group', () => {
@@ -107,23 +139,72 @@ describe('card-sets.data', () => {
 
   it('colours cards by word type rather than by vocabulary topic', () => {
     const groupOf = (label: string): string => {
-      const card = resolvePresetCards({ id: 't', titleUk: 't', descriptionUk: 't', labels: [label] })[0];
+      const card = resolvePresetCards({
+        id: 't',
+        titleUk: 't',
+        descriptionUk: 't',
+        labels: [label],
+      })[0];
       return card.fitzgeraldGroup;
     };
 
     // Verbs stored under food, hygiene, school, play and routine topics are green.
-    for (const verb of ['пити', 'їсти', 'читати', 'мити руки', 'гратися', 'йти до школи', 'малювати']) {
+    for (const verb of [
+      'пити',
+      'їсти',
+      'читати',
+      'мити руки',
+      'гратися',
+      'йти до школи',
+      'малювати',
+      'взутися',
+      'відкрити книгу',
+      'задути свічки',
+    ]) {
       expect(groupOf(verb), verb).toBe('actions');
     }
     // Nouns stay orange, people yellow, feelings blue, social phrases pink.
-    for (const noun of ['вода', 'яблуко', 'мило', 'м\'яч', 'туалет', 'сніданок']) {
+    for (const noun of [
+      'вода',
+      'яблуко',
+      'мило',
+      "м'яч",
+      'туалет',
+      'сніданок',
+      'трамвай',
+      'їжак',
+      'коло',
+      "п'ять",
+      'писанка',
+      'котлета',
+    ]) {
       expect(groupOf(noun), noun).toBe('nouns');
     }
-    expect(groupOf('вчитель')).toBe('people');
-    for (const feeling of ['сумний', 'втомлений', 'мені боляче']) {
+    for (const person of ['вчитель', 'кухар', 'військовий']) {
+      expect(groupOf(person), person).toBe('people');
+    }
+    for (const feeling of [
+      'сумний',
+      'втомлений',
+      'мені боляче',
+      'болить вухо',
+      'нежить',
+      'солодкий',
+    ]) {
       expect(groupOf(feeling), feeling).toBe('emotions');
     }
-    for (const phrase of ['так', 'ні', 'допоможи', 'стоп', 'ще', 'готово', 'молодець']) {
+    for (const phrase of [
+      'так',
+      'ні',
+      'допоможи',
+      'стоп',
+      'ще',
+      'готово',
+      'молодець',
+      'доброго ранку',
+      'смачного',
+      'не чіпай',
+    ]) {
       expect(groupOf(phrase), phrase).toBe('requests');
     }
   });
@@ -175,7 +256,12 @@ describe('card-sets.data', () => {
       expect(
         loadCardSetsPrintSettings(
           memoryStorage({
-            [CARD_SETS_PRINT_SETTINGS_KEY]: JSON.stringify({ size: 'XL', font: 5, keyring: 'yes', coloredBorder: true }),
+            [CARD_SETS_PRINT_SETTINGS_KEY]: JSON.stringify({
+              size: 'XL',
+              font: 5,
+              keyring: 'yes',
+              coloredBorder: true,
+            }),
           }),
         ),
       ).toEqual({ ...DEFAULT_CARD_SETS_PRINT_SETTINGS, coloredBorder: true });
@@ -191,7 +277,9 @@ describe('card-sets.data', () => {
         },
       } as unknown as Storage;
       expect(loadCardSetsPrintSettings(broken)).toEqual(DEFAULT_CARD_SETS_PRINT_SETTINGS);
-      expect(() => saveCardSetsPrintSettings(DEFAULT_CARD_SETS_PRINT_SETTINGS, broken)).not.toThrow();
+      expect(() =>
+        saveCardSetsPrintSettings(DEFAULT_CARD_SETS_PRINT_SETTINGS, broken),
+      ).not.toThrow();
     });
   });
 

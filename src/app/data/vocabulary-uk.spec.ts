@@ -32,9 +32,9 @@ const allForms = (entry: VocabularyEntry): string[] => [
 ];
 
 describe('VOCABULARY_UK', () => {
-  it('has between 150 and 450 entries', () => {
-    expect(VOCABULARY_UK.length).toBeGreaterThanOrEqual(150);
-    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(450);
+  it('has between 600 and 900 entries', () => {
+    expect(VOCABULARY_UK.length).toBeGreaterThanOrEqual(600);
+    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(900);
   });
 
   it('pins a pictogram for every entry', () => {
@@ -126,8 +126,48 @@ describe('VOCABULARY_UK', () => {
       'неділя',
       'коридор',
       'ліхтарик',
+      'покласти',
+      'чекай',
+      'не чіпай',
+      'дорога',
+      'пішохідний перехід',
+      'трамвай',
+      'їжак',
+      'коло',
+      'квадрат',
+      'нуль',
+      "п'ять",
+      'десять',
+      'веселка',
+      'болить вухо',
+      'нежить',
+      'зубна щітка',
+      'умивальник',
+      'кран',
+      'беруші',
+      'батут',
+      'доброго ранку',
+      'смачного',
+      'писанка',
+      'прапор україни',
+      'котлета',
+      'буряк',
     ];
     expect(essentials.filter((word) => !known.has(normalize(word)))).toEqual([]);
+  });
+
+  it('maps each Ukrainian word to a single unique pictogram id', () => {
+    const idsByWord = new Map<string, Set<number>>();
+    for (const entry of VOCABULARY_UK) {
+      const key = normalize(entry.uk);
+      const set = idsByWord.get(key) ?? new Set<number>();
+      if (entry.arasaacId !== undefined) {
+        set.add(entry.arasaacId);
+      }
+      idsByWord.set(key, set);
+    }
+    const multiIdWords = [...idsByWord].filter(([, ids]) => ids.size !== 1).map(([word]) => word);
+    expect(multiIdWords).toEqual([]);
   });
 
   it('has no duplicate uk labels', () => {
