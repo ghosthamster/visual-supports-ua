@@ -61,15 +61,45 @@ describe('talk grids', () => {
     });
   });
 
+  it('offers the new topics with distinct titles and appropriate colour groups', () => {
+    const titles = TOPICS.map((topic) => topic.title);
+    expect(new Set(titles).size).toBe(titles.length);
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        'Ранок удома',
+        'Прогулянка',
+        'Магазин',
+        'Лікар',
+        'Свято',
+        'Сенсорна перерва',
+      ]),
+    );
+    const cells = TOPICS.flatMap((topic) => starter(topic).cells);
+    expect(Object.fromEntries(cells.map((cell) => [cell.label, cell.group]))).toMatchObject({
+      сирники: 'nouns',
+      фітбол: 'nouns',
+      стоматолог: 'people',
+      купити: 'actions',
+      'задути свічки': 'actions',
+      'мені потрібна перерва': 'requests',
+      'занадто голосно': 'emotions',
+      'болить вухо': 'emotions',
+    });
+  });
+
   it.each(TOPICS)('uses pinned vocabulary for $title', (topic) => {
     const { pictures, cells } = starter(topic);
-    expect(cells).toHaveLength(12);
-    expect(new Set(cells.map((cell) => cell.symbolId)).size).toBe(12);
+    expect(cells.length).toBeGreaterThanOrEqual(12);
+    expect(cells.length).toBeLessThanOrEqual(24);
+    expect(new Set(cells.map((cell) => cell.symbolId)).size).toBe(cells.length);
+    expect(pictures[topic.preview]).toBeDefined();
+    expect(cells.map((cell) => cell.label)).toEqual(topic.words);
     for (const [i, cell] of cells.entries()) {
+      const label = cell.label === 'хочу' ? 'я хочу' : cell.label;
+      const entry = VOCABULARY_UK.find((word) => word.uk === label);
+      expect(entry?.arasaacId, label).toBeTypeOf('number');
+      expect(cell.symbolId).toBe('arasaac:' + entry?.arasaacId);
       expect(pictures[i].id).toBe(cell.symbolId);
-      expect(VOCABULARY_UK.some((word) => 'arasaac:' + word.arasaacId === cell.symbolId)).toBe(
-        true,
-      );
       expect(cell.group).toBeTruthy();
     }
   });

@@ -272,6 +272,7 @@ export const FITZGERALD_GROUP_OVERRIDES: Readonly<Record<string, FitzgeraldGroup
   вийти: 'actions',
   запитати: 'actions',
   'мені боляче': 'emotions',
+  'занадто голосно': 'emotions',
   // Clothing, waking/sleeping and holiday actions
   застібнути: 'actions',
   розстібнути: 'actions',

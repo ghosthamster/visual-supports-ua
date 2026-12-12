@@ -40,6 +40,22 @@ describe('TalkBoardRepository', () => {
     expect(await repo.get(board.id)).toEqual(board);
   });
 
+  it.each([
+    [12, '3×4', 12],
+    [13, '4×4', 16],
+    [17, '4×6', 24],
+    [24, '4×6', 24],
+  ] as const)('shows all %i starter cells on a %s grid', async (count, size, capacity) => {
+    const cells = Array.from({ length: count }, (_, i) => ({
+      symbolId: String(i),
+      label: String(i),
+    }));
+    const board = await repo.create('Тема', cells);
+    expect(board.size).toBe(size);
+    expect(board.cells).toEqual([...cells, ...Array(capacity - count).fill(null)]);
+    expect(await repo.get(board.id)).toEqual(board);
+  });
+
   it('saves edits and rejects stale saves, including after deletion', async () => {
     const board = await repo.create();
     expect(board.cells).toEqual(Array(12).fill(null));
