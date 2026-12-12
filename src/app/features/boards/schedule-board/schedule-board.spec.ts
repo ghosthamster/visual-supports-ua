@@ -145,7 +145,9 @@ describe('ScheduleBoard', () => {
     expect(el.querySelector('.now-next-slot--next')?.textContent).toContain('ТУАЛЕТ');
 
     // Tapping the current "Зараз" card emits toggleDone(1).
-    const nowCardBtn = el.querySelector('.now-next-slot--now button.symbol-card') as HTMLButtonElement;
+    const nowCardBtn = el.querySelector(
+      '.now-next-slot--now button.symbol-card',
+    ) as HTMLButtonElement;
     nowCardBtn.click();
     expect(toggled).toEqual([1]);
 
@@ -177,7 +179,9 @@ describe('ScheduleBoard', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.now-next-empty')?.textContent).toContain('У розкладі ще немає кроків');
+    expect(el.querySelector('.now-next-empty')?.textContent).toContain(
+      'У розкладі ще немає кроків',
+    );
 
     // Opening a different already-complete schedule must NOT show celebration overlay, only reset button.
     const alreadyDone: Board = {
@@ -198,5 +202,61 @@ describe('ScheduleBoard', () => {
     expect(resetBtn).toBeTruthy();
     resetBtn.click();
     expect(onResetAll).toHaveBeenCalledTimes(1);
+  });
+
+  describe('«По одному кроку»', () => {
+    function open(overrides: Partial<Board['style']> = {}, count = 3) {
+      const fixture = TestBed.createComponent(ScheduleBoard);
+      const toggled: number[] = [];
+      fixture.componentInstance.toggleDone.subscribe((i) => toggled.push(i));
+      const board = makeScheduleBoard(count, { showMode: 'step', ...overrides });
+      board.items[0].done = false;
+      fixture.componentRef.setInput('board', board);
+      fixture.componentRef.setInput('mode', 'show');
+      fixture.detectChanges();
+      return { fixture, toggled, el: fixture.nativeElement as HTMLElement };
+    }
+
+    it('shows one step at a time with its progress, and no ticking by tapping the card', () => {
+      const { el, toggled } = open();
+      expect(el.querySelector('app-schedule-step-mode')).toBeTruthy();
+      expect(el.querySelector('.now-next-stage')).toBeNull();
+      expect(el.querySelector('.step-progress-label')?.textContent?.trim()).toBe('Крок 1 з 3');
+      expect(el.querySelectorAll('app-symbol-card')).toHaveLength(1);
+      expect(el.querySelector('.progress-badge')).toBeNull();
+      expect(el.querySelector('.board-finished-bar')).toBeNull();
+      expect(toggled).toEqual([]);
+    });
+
+    it('«Готово, далі» ticks the step through the usual toggleDone output', () => {
+      const { el, toggled } = open();
+      const next = Array.from(el.querySelectorAll<HTMLButtonElement>('button.step-btn')).find((b) =>
+        b.textContent?.includes('Готово, далі'),
+      )!;
+      next.click();
+      expect(toggled).toEqual([0]);
+    });
+
+    it('is ignored outside show mode, where the full schedule is drawn', () => {
+      const fixture = TestBed.createComponent(ScheduleBoard);
+      fixture.componentRef.setInput('board', makeScheduleBoard(3, { showMode: 'step' }));
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-schedule-step-mode')).toBeNull();
+      expect(el.querySelectorAll('app-symbol-card')).toHaveLength(3);
+    });
+
+    it('celebrates when the last step is done, reusing the shared overlay', () => {
+      const { fixture, el } = open({}, 2);
+      const board = fixture.componentInstance['board']();
+      fixture.componentRef.setInput('board', {
+        ...board,
+        items: board.items.map((item) => ({ ...item, done: true })),
+      });
+      fixture.detectChanges();
+      expect(el.querySelector('.celebration-overlay')?.textContent).toContain(
+        'Усе зроблено! Молодець!',
+      );
+    });
   });
 });

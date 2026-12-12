@@ -4,6 +4,7 @@ const ROUTES = [
   '/',
   '/activities',
   '/talk',
+  '/templates',
   '/sets',
   '/sets/requests',
   '/stories',
@@ -175,6 +176,7 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
   const popover = page.locator('#more-nav-popover');
   await expect(popover).toBeVisible();
   for (const label of [
+    'Готові дошки',
     'Набори',
     'Символи',
     'Таймер',
@@ -212,7 +214,8 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
   expect(sheetBox!.y + sheetBox!.height).toBeLessThanOrEqual(navBox!.y);
   expect(await horizontalOverflow(page)).toBe(0);
 
-  // Clicking outside closes the sheet.
-  await page.locator('h1').click();
+  // Clicking outside closes the sheet. The sheet is tall enough to cover the page heading,
+  // so click the empty corner of the top bar.
+  await page.mouse.click(4, 4);
   await expect(popover).toBeHidden();
 });

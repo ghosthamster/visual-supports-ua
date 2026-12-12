@@ -519,6 +519,21 @@ describe('validateSharePayload', () => {
     expect(Object.keys(result.board).sort()).toEqual(['items', 'style', 'title', 'type']);
   });
 
+  it('accepts every schedule show mode, including one step at a time, and rejects others', () => {
+    const schedule = (showMode: string) => {
+      const payload = raw();
+      const item = payload.board.items[0];
+      payload.board.type = 'schedule';
+      payload.board.items = [item, { ...item }, { ...item }];
+      payload.board.style.showMode = showMode;
+      return payload;
+    };
+    for (const showMode of ['all', 'nowNext', 'step']) {
+      expect(validateSharePayload(schedule(showMode)).board.style.showMode).toBe(showMode);
+    }
+    expect(() => validateSharePayload(schedule('carousel'))).toThrow(ShareError);
+  });
+
   it('resets progress, drops settings that do not belong to the type and unused symbols', () => {
     const payload = raw();
     payload.board.items[0].done = true;

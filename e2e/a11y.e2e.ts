@@ -48,6 +48,7 @@ for (const theme of THEMES) {
       ['library', '/', 'Мої дошки'],
       ['talk boards', '/talk', 'Дошки спілкування'],
       ['activities', '/activities', 'Завдання'],
+      ['ready boards', '/templates', 'Готові дошки'],
       ['card sets', '/sets', 'Набори карток'],
       ['card set «Прохання»', '/sets/requests', 'Прохання'],
       ['social stories', '/stories', 'Соціальні історії'],

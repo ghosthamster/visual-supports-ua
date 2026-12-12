@@ -74,12 +74,21 @@ describe('BoardStyleControls', () => {
     expect(fixture.nativeElement.textContent).toContain('Готово');
     expect(fixture.nativeElement.textContent).toContain('Зараз і далі');
 
-    const nowNextBtn = Array.from(
-      fixture.nativeElement.querySelectorAll('button.seg-btn'),
-    ).find((b) => (b as HTMLElement).textContent?.trim() === 'Зараз і далі') as HTMLButtonElement;
+    const nowNextBtn = Array.from(fixture.nativeElement.querySelectorAll('button.seg-btn')).find(
+      (b) => (b as HTMLElement).textContent?.trim() === 'Зараз і далі',
+    ) as HTMLButtonElement;
     nowNextBtn.click();
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange.mock.calls[0][0].style.showMode).toBe('nowNext');
+
+    const stepBtn = Array.from(fixture.nativeElement.querySelectorAll('button.seg-btn')).find(
+      (b) => (b as HTMLElement).textContent?.trim() === 'По одному кроку',
+    ) as HTMLButtonElement;
+    expect(stepBtn.getAttribute('aria-pressed')).toBe('false');
+    stepBtn.click();
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange.mock.calls[1][0].style.showMode).toBe('step');
+    onChange.mockClear();
 
     fixture.componentRef.setInput('board', makeBoard('token'));
     fixture.detectChanges();
@@ -88,9 +97,9 @@ describe('BoardStyleControls', () => {
       (b) => (b as HTMLElement).textContent?.trim() === '10',
     ) as HTMLButtonElement;
     tenBtn.click();
-    expect(onChange).toHaveBeenCalledTimes(2);
-    expect(onChange.mock.calls[1][0].style.tokenCount).toBe(10);
-    expect(onChange.mock.calls[1][0].items.length).toBe(10);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0].style.tokenCount).toBe(10);
+    expect(onChange.mock.calls[0][0].items.length).toBe(10);
   });
 
   it('reflects current font and token symbol selects on mount/remount and stores bare font names', () => {

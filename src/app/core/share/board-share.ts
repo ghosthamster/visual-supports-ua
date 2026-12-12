@@ -12,6 +12,7 @@ import {
   PAPER_SIZES,
   PRINT_CARD_MODES,
   PRINT_FORMATS,
+  SCHEDULE_SHOW_MODES,
   SKIN_OPTIONS,
   type Board,
   type BoardItem,
@@ -332,7 +333,7 @@ function style(value: unknown, symbolIds: ReadonlySet<string>): BoardStyle {
   const orientation = optOneOf(raw['orientation'], ['vertical', 'horizontal'] as const);
   if (orientation) out.orientation = orientation;
   if (raw['showDoneColumn'] !== undefined) out.showDoneColumn = bool(raw['showDoneColumn']);
-  const showMode = optOneOf(raw['showMode'], ['all', 'nowNext'] as const);
+  const showMode = optOneOf(raw['showMode'], SCHEDULE_SHOW_MODES);
   if (showMode) out.showMode = showMode;
   const tokenCount = optOneOf(raw['tokenCount'], TOKEN_COUNTS);
   if (tokenCount) out.tokenCount = tokenCount;

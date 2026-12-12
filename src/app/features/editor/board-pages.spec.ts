@@ -325,6 +325,30 @@ describe('Board routes', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('switches a schedule to «По одному кроку» in Show and saves the choice with the board', async () => {
+    board.type = 'schedule';
+    board.items = [
+      { symbolId: water.id, done: false, label: 'Пити' },
+      { symbolId: water.id, done: false, label: 'Їсти' },
+    ];
+    await harness.navigateByUrl('/board/a/show');
+    await settle();
+    expect(el('app-schedule-step-mode')).toBeNull();
+    el('app-schedule-view-switch .trigger').click();
+    await settle();
+    button('По одному кроку').click();
+    await settle();
+    expect(repo.save).toHaveBeenCalledWith(
+      expect.objectContaining({ style: expect.objectContaining({ showMode: 'step' }) }),
+      expect.anything(),
+    );
+    expect(el('.step-progress-label').textContent).toContain('Крок 1 з 2');
+    button('Готово, далі').click();
+    await settle();
+    expect(repo.setDone).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 0, true);
+    expect(el('.step-progress-label').textContent).toContain('Крок 2 з 2');
+  });
+
   it('writes choice selection in one transaction and allows guarded corner reset in Show', async () => {
     board.type = 'choice';
     board.items = [
@@ -333,7 +357,8 @@ describe('Board routes', () => {
     ];
     await harness.navigateByUrl('/board/a/show');
     await settle();
-    const cards = harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('button.symbol-card');
+    const cards =
+      harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('button.symbol-card');
     cards[1].click();
     await settle();
     expect(repo.setChoice).toHaveBeenCalledTimes(1);

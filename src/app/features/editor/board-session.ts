@@ -2,7 +2,7 @@ import { Location } from '@angular/common';
 import { computed, DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import type { Board, BoardItem, SymbolRecord } from '../../core/models';
+import type { Board, BoardItem, ScheduleShowMode, SymbolRecord } from '../../core/models';
 import {
   BoardConflictError,
   BoardDeletedError,
@@ -250,6 +250,13 @@ export class BoardSession {
     this.board.set({ ...board, items });
     this.pending.push(() => this.repository.setDone(board, index, done));
     void this.flush();
+  }
+
+  /** Show mode: the adult picks another way to present a schedule; it is saved with the board. */
+  setShowMode(showMode: ScheduleShowMode): void {
+    const board = this.board();
+    if (!board || board.type !== 'schedule' || (board.style.showMode ?? 'all') === showMode) return;
+    this.change({ ...board, style: { ...board.style, showMode } });
   }
 
   resetDone(): void {

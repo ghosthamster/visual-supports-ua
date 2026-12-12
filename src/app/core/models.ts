@@ -56,6 +56,9 @@ export const PRINT_FORMATS: readonly PrintFormat[] = ['a4', 'workbook', 'whitebo
 export const PAPER_SIZES: readonly PaperSize[] = ['a4', 'a5', 'a3'];
 export const PRINT_CARD_MODES: readonly PrintCardMode[] = ['board', 'cards1', 'cards2'];
 
+export type ScheduleShowMode = 'all' | 'nowNext' | 'step';
+export const SCHEDULE_SHOW_MODES: readonly ScheduleShowMode[] = ['all', 'nowNext', 'step'];
+
 export interface BoardStyle {
   symbolSize: SymbolSize;
   labelPosition: LabelPosition;
@@ -67,8 +70,8 @@ export interface BoardStyle {
   orientation?: 'vertical' | 'horizontal';
   /** schedule only */
   showDoneColumn?: boolean;
-  /** schedule only: show full schedule or focus on current/next step in show mode */
-  showMode?: 'all' | 'nowNext';
+  /** schedule only: how show mode presents the steps (all at once, «Зараз / Далі», or one by one) */
+  showMode?: ScheduleShowMode;
   /** token only: number of token slots (3, 5 or 10) */
   tokenCount?: number;
   /** token only: star, smiley or a symbol id */

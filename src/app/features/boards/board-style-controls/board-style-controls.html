@@ -156,6 +156,15 @@
         >
           Зараз і далі
         </button>
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="style().showMode === 'step'"
+          [attr.aria-pressed]="style().showMode === 'step'"
+          (click)="setShowMode('step')"
+        >
+          По одному кроку
+        </button>
       </div>
     </fieldset>
 

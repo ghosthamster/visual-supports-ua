@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { clampPosition, startPosition, stepKeyAction, stepProgressLabel } from './schedule-step';
+
+const key = (k: string, mods: Partial<KeyboardEvent> = {}) => ({
+  key: k,
+  altKey: false,
+  ctrlKey: false,
+  metaKey: false,
+  shiftKey: false,
+  ...mods,
+});
+
+describe('stepKeyAction', () => {
+  it('goes on with Space, Enter and the right arrow', () => {
+    expect(stepKeyAction(key(' '))).toBe('next');
+    expect(stepKeyAction(key('Enter'))).toBe('next');
+    expect(stepKeyAction(key('ArrowRight'))).toBe('next');
+  });
+
+  it('goes back with the left arrow', () => {
+    expect(stepKeyAction(key('ArrowLeft'))).toBe('back');
+  });
+
+  it('ignores other keys and modified keys', () => {
+    expect(stepKeyAction(key('a'))).toBeNull();
+    expect(stepKeyAction(key('Escape'))).toBeNull();
+    expect(stepKeyAction(key('ArrowUp'))).toBeNull();
+    expect(stepKeyAction(key('ArrowRight', { ctrlKey: true }))).toBeNull();
+    expect(stepKeyAction(key('ArrowLeft', { altKey: true }))).toBeNull();
+    expect(stepKeyAction(key('Enter', { metaKey: true }))).toBeNull();
+    expect(stepKeyAction(key('Enter', { shiftKey: true }))).toBeNull();
+  });
+});
+
+describe('startPosition', () => {
+  it('starts at the first step that is not done', () => {
+    expect(startPosition([false, false, false])).toBe(0);
+    expect(startPosition([true, true, false, false])).toBe(2);
+    expect(startPosition([true, false, true, false])).toBe(1);
+  });
+
+  it('starts at the finish screen when everything is done, and at 0 for nothing', () => {
+    expect(startPosition([true, true, true])).toBe(3);
+    expect(startPosition([])).toBe(0);
+  });
+});
+
+describe('clampPosition', () => {
+  it('keeps the position inside the steps', () => {
+    expect(clampPosition(-1, 5, false)).toBe(0);
+    expect(clampPosition(2, 5, false)).toBe(2);
+  });
+
+  it('reaches the finish screen only when every step is done', () => {
+    expect(clampPosition(5, 5, false)).toBe(4);
+    expect(clampPosition(5, 5, true)).toBe(5);
+    expect(clampPosition(9, 5, true)).toBe(5);
+  });
+});
+
+describe('stepProgressLabel', () => {
+  it('counts from one', () => {
+    expect(stepProgressLabel(0, 7)).toBe('Крок 1 з 7');
+    expect(stepProgressLabel(2, 7)).toBe('Крок 3 з 7');
+    expect(stepProgressLabel(6, 7)).toBe('Крок 7 з 7');
+  });
+});

@@ -11,6 +11,7 @@
     [style.--board-raw-color]="boardColor() || null"
   >
     <div class="corner-controls no-print" role="toolbar" aria-label="Керування показом">
+      <ng-content select="[showToolbar]" />
       @if (showReset()) {
         <div class="guarded-wrap">
           <button
