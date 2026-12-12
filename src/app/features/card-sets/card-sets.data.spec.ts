@@ -16,7 +16,7 @@ import {
 } from './card-sets.data';
 
 describe('card-sets.data', () => {
-  it('defines all 28 expected preset sets with stable existing ids and valid metadata', () => {
+  it('defines all 38 expected preset sets with stable existing ids and valid metadata', () => {
     const ids = CARD_SETS_PRESETS.map((set) => set.id);
     expect(new Set(ids).size).toBe(CARD_SETS_PRESETS.length);
     expect(ids.slice(0, 7)).toEqual([
@@ -57,6 +57,16 @@ describe('card-sets.data', () => {
       'Професії',
       'Музичні інструменти',
       'Фрукти та овочі',
+      'Ознаки і протилежності',
+      'Час і календар',
+      'Спорт',
+      'Іграшки',
+      'Свята: дати і традиції',
+      'Професії 2',
+      'У місті',
+      'Почуття 2',
+      'Кухня і їжа 2',
+      'Домашні справи',
     ]);
 
     for (const preset of CARD_SETS_PRESETS) {
@@ -129,6 +139,12 @@ describe('card-sets.data', () => {
       'clothes',
       'home',
       'transport',
+      'descriptors',
+      'time',
+      'sport',
+      'music',
+      'holidays',
+      'toys',
     ];
 
     expect(FITZGERALD_KEY.map((item) => item.group)).toEqual([
@@ -188,12 +204,15 @@ describe('card-sets.data', () => {
       'сніданок',
       'трамвай',
       'їжак',
-      'коло',
       "п'ять",
       'писанка',
       'котлета',
     ]) {
       expect(groupOf(noun), noun).toBe('nouns');
+    }
+    // Descriptors (colours, shapes, sizes, opposites) share the blue state/description colour.
+    for (const descriptor of ['червоний', 'коло', 'великий', 'мокрий', 'новий', 'холодний']) {
+      expect(groupOf(descriptor), descriptor).toBe('emotions');
     }
     for (const person of ['вчитель', 'кухар', 'тренер']) {
       expect(groupOf(person), person).toBe('people');
