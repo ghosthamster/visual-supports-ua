@@ -1,5 +1,6 @@
 import {
   clampVoiceRate,
+  formatVoiceRate,
   DEFAULT_VOICE_RATE,
   onlyBasicVoices,
   pickVoice,
@@ -47,15 +48,15 @@ describe('uk-voice', () => {
 
   it('picks the chosen voice by voiceURI, otherwise the best one', () => {
     const voices = [v('Compact'), v('Lesya (Enhanced)', { voiceURI: 'lesya' })];
-    expect(pickVoice(voices, 'Compact')?.name).toBe('Compact');
+    expect(pickVoice(voices, 'Compact|Compact|uk-UA')?.name).toBe('Compact');
     expect(pickVoice(voices, 'gone')?.name).toBe('Lesya (Enhanced)');
     expect(pickVoice(voices, null)?.name).toBe('Lesya (Enhanced)');
     expect(pickVoice([v('x', { lang: 'en-US' })], null)).toBeUndefined();
   });
 
   it('falls back to name or lang when a voice has no voiceURI', () => {
-    expect(voiceId({ lang: 'uk-UA', name: 'N' })).toBe('N');
-    expect(voiceId({ lang: 'uk' } as SpeechSynthesisVoice)).toBe('uk');
+    expect(voiceId({ lang: 'uk-UA', name: 'N' })).toBe('|N|uk-UA');
+    expect(voiceId({ lang: 'uk' } as SpeechSynthesisVoice)).toBe('||uk');
   });
 
   it('detects when only basic voices exist', () => {
@@ -68,6 +69,8 @@ describe('uk-voice', () => {
     expect(clampVoiceRate(0.1)).toBe(0.7);
     expect(clampVoiceRate(3)).toBe(1.2);
     expect(clampVoiceRate(1.05)).toBe(1.05);
+    expect(clampVoiceRate(0.913)).toBe(0.9);
+    expect(formatVoiceRate(0.9)).toBe('0,9×');
     expect(clampVoiceRate('x')).toBe(DEFAULT_VOICE_RATE);
     expect(clampVoiceRate(Number.NaN)).toBe(0.9);
   });

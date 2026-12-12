@@ -21,16 +21,18 @@
         <option value="" [selected]="selected() === ''">Автоматично (найкращий)</option>
         @for (voice of voices(); track voiceId(voice)) {
           <option [value]="voiceId(voice)" [selected]="selected() === voiceId(voice)">
-            {{ voice.name }}
+            {{ voice.name }}{{ isRemote(voice) ? ' (онлайн)' : '' }}
           </option>
         }
       </select>
     </label>
     <label
-      >Швидкість: {{ rate() }}
+      >Швидкість: {{ rateText() }}
       <input
         type="range"
         name="rate"
+        aria-label="Швидкість читання"
+        [attr.aria-valuetext]="rateText()"
         [min]="minRate"
         [max]="maxRate"
         step="0.05"
@@ -42,7 +44,18 @@
   <div class="row">
     <button class="primary" [disabled]="none()" (click)="preview()">Прослухати</button>
   </div>
-  @if (none()) {
+  <p>
+    Голоси з позначкою «(онлайн)» можуть надсилати текст, який озвучується, у службу виробника
+    браузера. Без інтернету застосунок вибирає голоси, встановлені на пристрої.
+  </p>
+  @if (previewFailed()) {
+    <p role="alert">
+      Не вдалося озвучити цим голосом. Спробуйте обрати інший голос або «Автоматично».
+    </p>
+  }
+  @if (searching()) {
+    <p role="status">Шукаємо український голос…</p>
+  } @else if (none()) {
     <p role="status">
       Українського голосу на цьому пристрої не знайдено, тож картки не озвучуватимуться, поки його
       не буде встановлено.
@@ -53,19 +66,22 @@
       <summary>Як отримати кращий український голос</summary>
       <ul>
         <li>
-          <strong>Microsoft Edge</strong> (комп’ютер): має природні українські голоси — Polina і
-          Ostap. Просто відкрийте цей застосунок в Edge.
+          <strong>iPhone, iPad:</strong> Параметри → Доступність → Озвучений вміст → Голоси →
+          Українська.
         </li>
         <li>
-          <strong>iPhone, iPad, Mac:</strong> Налаштування → Доступність → Озвучений вміст → Голоси
-          → Українська → завантажте Lesya (покращений).
+          <strong>Mac:</strong> Системні параметри → Доступність → Озвучений вміст → Системний
+          голос → Керувати голосами…
         </li>
         <li>
-          <strong>Android:</strong> встановіть «Синтез мовлення Google» (Google Speech Services) і
-          завантажте українські голосові дані.
+          <strong>Android:</strong> Налаштування → Синтез мовлення → Google → встановіть
+          українську.
+        </li>
+        <li>
+          <strong>Windows:</strong> у Microsoft Edge є природні українські голоси (онлайн).
         </li>
       </ul>
-      <p>Після встановлення оновіть сторінку — новий голос з’явиться у списку.</p>
+      <p>Новий голос може з’явитися у списку лише після перезапуску браузера.</p>
     </details>
   }
 </section>

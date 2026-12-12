@@ -29,17 +29,20 @@ function parse(raw: string | null): StoredVoice {
 export class VoiceSettingsService {
   private readonly win = inject(DOCUMENT).defaultView;
   private readonly initial = parse(this.read());
-  /** voiceURI of the chosen voice, or null for «Автоматично». */
-  readonly voiceURI = signal<string | null>(this.initial.voiceURI);
+  /** Id (see voiceId()) of the chosen voice, or null for «Автоматично». */
+  readonly voiceId = signal<string | null>(this.initial.voiceURI);
   readonly rate = signal(this.initial.rate);
+  /** Set for the rest of the session once an online voice failed to speak. */
+  readonly remoteFailed = signal(false);
 
   constructor() {
     const win = this.win;
     if (!win?.addEventListener) return;
     const onStorage = (event: StorageEvent) => {
       if (event.key !== null && event.key !== VOICE_STORAGE_KEY) return;
-      const next = parse(event.newValue);
-      this.voiceURI.set(next.voiceURI);
+      // Re-read storage instead of trusting event.newValue (which may be stale or reordered).
+      const next = parse(this.read());
+      this.voiceId.set(next.voiceURI);
       this.rate.set(next.rate);
     };
     win.addEventListener('storage', onStorage);
@@ -47,7 +50,7 @@ export class VoiceSettingsService {
   }
 
   setVoice(voiceURI: string | null): void {
-    this.voiceURI.set(voiceURI || null);
+    this.voiceId.set(voiceURI || null);
     this.write();
   }
 
@@ -57,7 +60,8 @@ export class VoiceSettingsService {
   }
 
   reset(): void {
-    this.voiceURI.set(null);
+    this.remoteFailed.set(false);
+    this.voiceId.set(null);
     this.rate.set(DEFAULT_VOICE_RATE);
     try {
       this.win?.localStorage?.removeItem(VOICE_STORAGE_KEY);
@@ -78,7 +82,7 @@ export class VoiceSettingsService {
     try {
       this.win?.localStorage?.setItem(
         VOICE_STORAGE_KEY,
-        JSON.stringify({ voiceURI: this.voiceURI(), rate: this.rate() }),
+        JSON.stringify({ voiceURI: this.voiceId(), rate: this.rate() }),
       );
     } catch {
       // Storage may be unavailable; the choice still applies until reload.
