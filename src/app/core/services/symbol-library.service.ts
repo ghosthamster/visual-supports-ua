@@ -2,8 +2,38 @@ import { inject, Injectable, type OnDestroy } from '@angular/core';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
 import { APP_DB } from './app-db';
 import { ArasaacClient } from './arasaac-client';
+import { boardUsesSymbol, clearBoardSymbol } from './board-repository';
 import { newId, requiredLabel } from './record-utils';
+import { clearStorySymbol, storyUsesSymbol } from './story-repository';
 import type { SymbolSearchResult } from './symbol-search.service';
+
+export class SymbolInUseError extends Error {
+  readonly boards: number;
+  readonly stories: number;
+  readonly boardIds: readonly string[];
+  readonly storyIds: readonly string[];
+
+  constructor(boardIds: readonly string[], storyIds: readonly string[]) {
+    super('Цей символ використовується на дошках або в соціальних історіях.');
+    this.boardIds = [...boardIds];
+    this.storyIds = [...storyIds];
+    this.boards = boardIds.length;
+    this.stories = storyIds.length;
+  }
+}
+
+export interface DeleteSymbolOptions {
+  /** Snapshot of board ids confirmed by the user for reference removal. */
+  confirmedBoardIds?: readonly string[];
+  /** Snapshot of story ids confirmed by the user for reference removal. */
+  confirmedStoryIds?: readonly string[];
+}
+
+function sameIdSet(actual: readonly string[], expected: readonly string[]): boolean {
+  if (actual.length !== expected.length) return false;
+  const expectedSet = new Set(expected);
+  return actual.every((id) => expectedSet.has(id));
+}
 
 interface CachedUrl {
   url: string;
@@ -101,6 +131,53 @@ export class SymbolLibraryService implements OnDestroy {
   /** Removes the symbol from the library. Boards that still reference it keep working without a picture. */
   async delete(id: string): Promise<void> {
     await this.db.symbols.delete(id);
+  }
+
+  /** Returns a consistent snapshot of board and story ids currently referencing this symbol. */
+  async findUsage(id: string): Promise<{ boardIds: string[]; storyIds: string[] }> {
+    const { boards, stories } = this.db;
+    return this.db.transaction('r', boards, stories, async () => {
+      const [affectedBoards, affectedStories] = await Promise.all([
+        boards.filter((board) => boardUsesSymbol(board, id)).toArray(),
+        stories.filter((story) => storyUsesSymbol(story, id)).toArray(),
+      ]);
+      return {
+        boardIds: affectedBoards.map((board) => board.id),
+        storyIds: affectedStories.map((story) => story.id),
+      };
+    });
+  }
+
+  /**
+   * Atomically re-checks usage across boards and stories, verifies the affected board and story
+   * ids match the user's confirmed snapshot, removes references, and deletes the symbol in ONE
+   * Dexie transaction. Throws `SymbolInUseError` with the latest ids without deleting if usage
+   * changed after confirmation.
+   */
+  async deleteSafely(id: string, options: DeleteSymbolOptions = {}): Promise<void> {
+    const confirmedBoardIds = options.confirmedBoardIds ?? [];
+    const confirmedStoryIds = options.confirmedStoryIds ?? [];
+    const { boards, stories, symbols } = this.db;
+    await this.db.transaction('rw', boards, stories, symbols, async () => {
+      const affectedBoards = await boards.filter((board) => boardUsesSymbol(board, id)).toArray();
+      const affectedStories = await stories.filter((story) => storyUsesSymbol(story, id)).toArray();
+      const actualBoardIds = affectedBoards.map((board) => board.id);
+      const actualStoryIds = affectedStories.map((story) => story.id);
+      if (
+        !sameIdSet(actualBoardIds, confirmedBoardIds) ||
+        !sameIdSet(actualStoryIds, confirmedStoryIds)
+      ) {
+        throw new SymbolInUseError(actualBoardIds, actualStoryIds);
+      }
+      const now = Date.now();
+      for (const board of affectedBoards) {
+        await boards.put(clearBoardSymbol(board, id, now));
+      }
+      for (const story of affectedStories) {
+        await stories.put(clearStorySymbol(story, id, now));
+      }
+      await symbols.delete(id);
+    });
   }
 
   async photos(): Promise<SymbolRecord[]> {

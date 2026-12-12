@@ -1,0 +1,462 @@
+import { inflateSync } from 'node:zlib';
+import { expect, test } from './fixtures';
+
+function countPdfPages(pdf: Buffer): number {
+  const text = pdf.toString('latin1');
+  const matches = text.match(/\/Type\s*\/Page(?![a-zA-Z])/g);
+  return matches ? matches.length : 0;
+}
+
+/**
+ * Decodes FlateDecode streams and /ToUnicode CMaps from a Chromium-generated PDF
+ * so e2e tests can verify that printed Ukrainian text is actually present in the PDF.
+ */
+function extractPdfText(pdf: Buffer): string {
+  const raw = pdf.toString('latin1');
+  const streams = new Map<number, string>();
+  const objRegex = /(\d+)\s+0\s+obj\b([\s\S]*?)endobj/g;
+  const objBodies = new Map<number, string>();
+
+  for (const match of raw.matchAll(objRegex)) {
+    const num = Number(match[1]);
+    const body = match[2];
+    objBodies.set(num, body);
+    const streamMatch = /stream\r?\n([\s\S]*?)\r?\nendstream/.exec(body);
+    if (!streamMatch) continue;
+    const streamBytes = Buffer.from(streamMatch[1], 'latin1');
+    if (/\/Filter\s*\/FlateDecode/.test(body)) {
+      try {
+        streams.set(num, inflateSync(streamBytes).toString('latin1'));
+      } catch {
+        // Skip non-standard/image streams.
+      }
+    } else {
+      streams.set(num, streamMatch[1]);
+    }
+  }
+
+  const decodeUnicodeHex = (hex: string): string => {
+    let out = '';
+    for (let i = 0; i + 4 <= hex.length; i += 4) {
+      out += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
+    }
+    return out;
+  };
+
+  const parseCMap = (cmap: string): Map<string, string> => {
+    const map = new Map<string, string>();
+    for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+      for (const entry of block[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+        map.set(entry[1].toUpperCase(), decodeUnicodeHex(entry[2]));
+      }
+    }
+    for (const block of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+      for (const entry of block[1].matchAll(
+        /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]+)>|\[([^\]]+)\])/g,
+      )) {
+        const start = parseInt(entry[1], 16);
+        const end = parseInt(entry[2], 16);
+        const width = entry[1].length;
+        if (entry[3]) {
+          let code = parseInt(entry[3], 16);
+          for (let cid = start; cid <= end; cid++, code++) {
+            map.set(
+              cid.toString(16).toUpperCase().padStart(width, '0'),
+              String.fromCodePoint(code),
+            );
+          }
+        } else if (entry[4]) {
+          const targets = [...entry[4].matchAll(/<([0-9A-Fa-f]+)>/g)].map((m) =>
+            decodeUnicodeHex(m[1]),
+          );
+          for (let cid = start, i = 0; cid <= end && i < targets.length; cid++, i++) {
+            map.set(cid.toString(16).toUpperCase().padStart(width, '0'), targets[i]);
+          }
+        }
+      }
+    }
+    return map;
+  };
+
+  // Map font object id -> ToUnicode CMap.
+  const fontCMaps = new Map<number, Map<string, string>>();
+  for (const [num, body] of objBodies) {
+    const toUnicode = /\/ToUnicode\s+(\d+)\s+0\s+R/.exec(body);
+    if (toUnicode) {
+      const cmapStream = streams.get(Number(toUnicode[1]));
+      if (cmapStream) fontCMaps.set(num, parseCMap(cmapStream));
+    }
+  }
+
+  // Map font resource name (/F1, /F2, ...) -> CMap across pages.
+  const namedCMaps = new Map<string, Map<string, string>>();
+  for (const body of objBodies.values()) {
+    const fontDict = /\/Font\s*<<([\s\S]*?)>>/.exec(body);
+    if (!fontDict) continue;
+    for (const ref of fontDict[1].matchAll(/\/(F\d+)\s+(\d+)\s+0\s+R/g)) {
+      const cmap = fontCMaps.get(Number(ref[2]));
+      if (cmap) namedCMaps.set(ref[1], cmap);
+    }
+  }
+
+  const chunks: string[] = [];
+  for (const content of streams.values()) {
+    if (!content.includes('BT')) continue;
+    let activeMap: Map<string, string> | undefined;
+    for (const token of content.matchAll(
+      /\/(F\d+)\s+[\d.]+\s+Tf|<([0-9A-Fa-f]+)>\s*Tj|\[([^\]]+)\]\s*TJ|\b(ET)\b/g,
+    )) {
+      if (token[1]) {
+        activeMap = namedCMaps.get(token[1]);
+      } else if (token[4]) {
+        chunks.push(' ');
+      } else if (activeMap) {
+        const hexParts = token[2]
+          ? [token[2]]
+          : [...token[3].matchAll(/<([0-9A-Fa-f]+)>/g)].map((m) => m[1]);
+        let line = '';
+        for (const hex of hexParts) {
+          const upper = hex.toUpperCase();
+          for (let i = 0; i + 4 <= upper.length; i += 4) {
+            line += activeMap.get(upper.slice(i, i + 4)) ?? '';
+          }
+        }
+        if (line) chunks.push(line);
+      }
+    }
+  }
+  return chunks.join('').replace(/\s+/g, ' ').trim();
+}
+
+const STARTER_TITLES = [
+  'Я йду до перукаря',
+  'Коли звучить тривога',
+  'Я чекаю своєї черги',
+  'Я мию руки',
+];
+
+test.describe('social stories', () => {
+  test('create from template, edit text, read with keyboard, and open print preview', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    await expect(page.getByRole('heading', { level: 1, name: 'Соціальні історії' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Готові шаблони' })).toBeVisible();
+
+    // Create from a starter template in one tap.
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByLabel('Назва історії')).toHaveValue('Я мию руки');
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    // Edit page 1 text and verify autosave + persistence after reload.
+    const page1 = page.getByLabel('Текст сторінки 1');
+    await page1.fill('Перед обідом я спокійно мию руки.');
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByLabel('Текст сторінки 1')).toHaveValue(
+      'Перед обідом я спокійно мию руки.',
+    );
+
+    // Open kid-facing reader and step through all 5 pages with the keyboard.
+    await page.getByRole('link', { name: 'Читати' }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/read$/);
+    const dialog = page.getByRole('dialog', { name: /Я мию руки/ });
+    await expect(dialog.getByText('Перед обідом я спокійно мию руки.')).toBeVisible();
+    await expect(dialog.locator('img').first()).toBeVisible();
+
+    // Advance through all 5 pages using ArrowRight to reach the calm end screen.
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('ArrowRight');
+    }
+    await expect(dialog.getByRole('heading', { name: 'Історію прочитано!' })).toBeVisible();
+
+    // Restart and exit reader via Escape.
+    await dialog.getByRole('button', { name: 'Читати ще раз' }).click();
+    await expect(dialog.getByText('Перед обідом я спокійно мию руки.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+
+    // Open A4 print preview and test 1, 2, 4 pages per sheet + cut lines + attribution.
+    await page.getByRole('link', { name: 'Друк' }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/print$/);
+
+    const sheets = page.locator('.print-sheet');
+    // Default is 2 per sheet -> 5 pages = 3 A4 sheets.
+    await expect(sheets).toHaveCount(3);
+    await expect(sheets.first().locator('.attribution-text')).toContainText('ARASAAC');
+    await expect(sheets.first().locator('.crop-mark')).toHaveCount(4);
+
+    // Switch to 4 per sheet -> 5 pages = 2 A4 sheets.
+    await page.getByLabel('Сторінок на аркуші').selectOption('4');
+    await expect(sheets).toHaveCount(2);
+
+    // Switch to 1 per sheet -> 5 pages = 5 A4 sheets, no cut marks.
+    await page.getByLabel('Сторінок на аркуші').selectOption('1');
+    await expect(sheets).toHaveCount(5);
+    await expect(sheets.first().locator('.crop-mark')).toHaveCount(0);
+
+    // Verify print stylesheet keeps white paper and hides toolbar and sr-only heading.
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.print-tools')).toBeHidden();
+    await expect(page.locator('h1.sr-only')).toBeHidden();
+    await expect(sheets.first()).toBeVisible();
+  });
+
+  test('prints exact PDF sheet counts (6/3/2) for a 6-page story without an extra title sheet', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Коли звучить тривога/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Друк' }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/print$/);
+
+    const sheets = page.locator('.print-sheet');
+    const select = page.getByLabel('Сторінок на аркуші');
+
+    for (const [perSheet, expectedSheets] of [
+      ['1', 6],
+      ['2', 3],
+      ['4', 2],
+    ] as const) {
+      await select.selectOption(perSheet);
+      await expect(sheets).toHaveCount(expectedSheets);
+      await page.emulateMedia({ media: 'print' });
+      await expect(page.locator('h1.sr-only')).toBeHidden();
+      const pdf = await page.pdf({ format: 'A4', printBackground: true });
+      expect(countPdfPages(pdf), `${perSheet} per sheet PDF page count`).toBe(expectedSheets);
+      await page.emulateMedia({ media: 'screen' });
+    }
+  });
+
+  test('warns on print text overflow instead of clipping silently and preserves picture height', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    // Pick XL uppercase text and fill page 1 up to the 280-char limit so 4-per-sheet overflows.
+    await page.getByRole('button', { name: 'Дуже великий' }).click();
+    await page.getByRole('button', { name: 'ВЕЛИКІ' }).click();
+    const longSentence =
+      'Перед обідом, після прогулянки на свіжому повітрі та після малювання фарбами я відкриваю кран із теплою водою, намилюю долоні та пальчики з усіх боків, а потім ретельно змиваю піну, закриваю кран і витираю руки чистим сухим рушником перед тим, як повернутися до улюблених ігор.';
+    await page.getByLabel('Текст сторінки 1').fill(longSentence);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Друк' }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/print$/);
+
+    // At 4 pages per sheet with XL 280-char text, the cell overflows and shows a Ukrainian warning.
+    await page.getByLabel('Сторінок на аркуші').selectOption('4');
+    const warning = page.locator('.overflow-warning');
+    await expect(warning).toBeVisible();
+    await expect(warning).toContainText('Оберіть менше сторінок на аркуші або скоротіть текст');
+
+    // Pictures inside the overflowing print cell still preserve a visible minimum height.
+    const picBox = await page.locator('.booklet-page').first().locator('.booklet-pic').first().boundingBox();
+    expect(picBox).not.toBeNull();
+    expect(picBox!.height).toBeGreaterThan(40);
+
+    // Switching to 1 page per sheet resolves the overflow and clears the warning.
+    await page.getByLabel('Сторінок на аркуші').selectOption('1');
+    await expect(warning).toBeHidden();
+  });
+
+  test('matches print dimensions on screen, warns on 2-picture Nunito XL 269-char 4-up repro, and preserves full PDF text when fitting', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    // Page 1 of «Я мию руки» already has two pictures; set Nunito XL and ~269 chars.
+    await expect(
+      page.getByRole('button', { name: 'Прибрати другу картинку на сторінці 1' }),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Дуже великий' }).click();
+    const text269 =
+      'Перед обідом, після прогулянки надворі та після малювання фарбами я відкриваю кран із теплою водою, намилюю долоні та пальчики з усіх боків, а потім ретельно змиваю піну, закриваю кран та витираю руки чистим і сухим рушником перед тим, як повернутися до улюблених ігор.';
+    expect(text269.length).toBe(269);
+    await page.getByLabel('Текст сторінки 1').fill(text269);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Друк' }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/print$/);
+    await page.evaluate(() => document.fonts.ready);
+    await page.getByLabel('Сторінок на аркуші').selectOption('4');
+
+    // Screen preview cell width and height match actual print layout dimensions.
+    const screenCell = await page.locator('.booklet-page').first().boundingBox();
+    expect(screenCell).not.toBeNull();
+    await page.emulateMedia({ media: 'print' });
+    const printCell = await page.locator('.booklet-page').first().boundingBox();
+    expect(printCell).not.toBeNull();
+    expect(Math.abs(screenCell!.width - printCell!.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(screenCell!.height - printCell!.height)).toBeLessThanOrEqual(2);
+    await page.emulateMedia({ media: 'screen' });
+
+    // Screen preview overflow state must agree with actual print layout, and if no warning shows,
+    // the full 269-char text must be present in the generated PDF.
+    const warning = page.locator('.overflow-warning');
+    const warningVisible = await warning.isVisible();
+    await page.emulateMedia({ media: 'print' });
+    const pdf4 = await page.pdf({ format: 'A4', printBackground: true });
+    const pdf4Text = extractPdfText(pdf4);
+    const cellOverflowsInPrint = await page
+      .locator('.booklet-page')
+      .first()
+      .evaluate((el) => {
+        const text = el.querySelector<HTMLElement>('.booklet-text');
+        const style = getComputedStyle(el);
+        const padBottom = parseFloat(style.paddingBottom) || 0;
+        const borderBottom = parseFloat(style.borderBottomWidth) || 0;
+        const cellRect = el.getBoundingClientRect();
+        const textRect = text?.getBoundingClientRect();
+        const textPastContent =
+          !!textRect && textRect.bottom > cellRect.bottom - borderBottom - padBottom + 2;
+        return el.scrollHeight > el.clientHeight + 1 || textPastContent;
+      });
+    await page.emulateMedia({ media: 'screen' });
+
+    const compact = (value: string) => value.replace(/\s+/g, '');
+
+    expect(warningVisible, 'screen warning must match real print overflow').toBe(
+      cellOverflowsInPrint,
+    );
+    if (!cellOverflowsInPrint) {
+      expect(compact(pdf4Text)).toContain(compact(text269));
+    }
+
+    // Switching to 1-per-sheet clears any warning and includes the full 269-char text in the PDF.
+    await page.getByLabel('Сторінок на аркуші').selectOption('1');
+    await expect(warning).toBeHidden();
+    await page.emulateMedia({ media: 'print' });
+    const pdf1 = await page.pdf({ format: 'A4', printBackground: true });
+    await page.emulateMedia({ media: 'screen' });
+    const pdf1Text = extractPdfText(pdf1);
+    expect(compact(pdf1Text)).toContain(compact(text269));
+  });
+
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+  ]) {
+    test(`reader renders every starter story cleanly at ${viewport.width}x${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+
+      for (const title of STARTER_TITLES) {
+        await page.goto('/stories');
+        await page.getByRole('button', { name: new RegExp(`^${title}`) }).click();
+        await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+        await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+        await page.getByRole('link', { name: 'Читати' }).click();
+        await page.waitForURL(/\/stories\/[^/]+\/read$/);
+
+        const dialog = page.getByRole('dialog', { name: new RegExp(title) });
+        const totalDots = await dialog.locator('.dot-btn').count();
+        expect(totalDots).toBeGreaterThanOrEqual(5);
+
+        for (let step = 0; step < totalDots; step++) {
+          await expect(dialog.locator('.page-counter')).toHaveText(`${step + 1} / ${totalDots}`);
+          const card = dialog.locator('.story-page');
+          const sentence = dialog.locator('.page-sentence');
+          const images = dialog.locator('.picture-card img');
+
+          await expect(card).toBeVisible();
+          await expect(sentence).toBeVisible();
+
+          const imgCount = await images.count();
+          expect(imgCount, `${title} page ${step + 1} images`).toBeGreaterThan(0);
+          for (let imgIdx = 0; imgIdx < imgCount; imgIdx++) {
+            const img = images.nth(imgIdx);
+            await expect(img, `${title} page ${step + 1} img ${imgIdx}`).toBeVisible();
+            const imgBox = await img.boundingBox();
+            expect(imgBox, `${title} page ${step + 1} img ${imgIdx}`).not.toBeNull();
+            expect(imgBox!.height, `${title} page ${step + 1} img ${imgIdx} height`).toBeGreaterThan(
+              0,
+            );
+          }
+
+          const cardBox = await card.boundingBox();
+          const textBox = await sentence.boundingBox();
+          expect(cardBox).not.toBeNull();
+          expect(textBox).not.toBeNull();
+          expect(textBox!.x, `${title} page ${step + 1} text left`).toBeGreaterThanOrEqual(
+            cardBox!.x - 1,
+          );
+          expect(
+            textBox!.x + textBox!.width,
+            `${title} page ${step + 1} text right`,
+          ).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1);
+          expect(textBox!.y, `${title} page ${step + 1} text top`).toBeGreaterThanOrEqual(
+            cardBox!.y - 1,
+          );
+          expect(
+            textBox!.y + textBox!.height,
+            `${title} page ${step + 1} text bottom`,
+          ).toBeLessThanOrEqual(cardBox!.y + cardBox!.height + 1);
+
+          const nextBtn = dialog.getByRole('button', { name: /Далі/ });
+          await nextBtn.scrollIntoViewIfNeeded();
+          await expect(nextBtn).toBeVisible();
+          await nextBtn.click();
+        }
+
+        // End screen: restart button must be reachable and restart cleanly.
+        await expect(dialog.getByRole('heading', { name: 'Історію прочитано!' })).toBeVisible();
+        const restartBtn = dialog.getByRole('button', { name: 'Читати ще раз' });
+        await restartBtn.scrollIntoViewIfNeeded();
+        await expect(restartBtn).toBeVisible();
+        const restartBox = await restartBtn.boundingBox();
+        expect(restartBox, `${title} restart button box`).not.toBeNull();
+        expect(restartBox!.y + restartBox!.height).toBeLessThanOrEqual(viewport.height + 1);
+        await restartBtn.click();
+        await expect(dialog.locator('.page-counter')).toContainText(`1 / ${totalDots}`);
+      }
+    });
+  }
+
+  test('stories list supports duplicate, rename, and delete', async ({ page }) => {
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Коли звучить тривога/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    await page.getByRole('link', { name: '← Історії' }).click();
+    await page.waitForURL(/\/stories$/);
+
+    const cards = page.locator('app-story-card');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText('Коли звучить тривога');
+
+    // Duplicate.
+    await cards.first().getByRole('button', { name: /Інші дії/ }).click();
+    await cards.first().getByRole('button', { name: 'Дублювати' }).click();
+    await expect(cards).toHaveCount(2);
+
+    // Rename the duplicated story.
+    await cards.first().getByRole('button', { name: /Інші дії/ }).click();
+    await cards.first().getByRole('button', { name: 'Перейменувати' }).click();
+    await cards.first().getByLabel('Назва історії').fill('Наше укриття');
+    await cards.first().getByRole('button', { name: 'Зберегти' }).click();
+    await expect(cards.first()).toContainText('Наше укриття');
+
+    // Delete the renamed story.
+    await cards.first().getByRole('button', { name: /Інші дії/ }).click();
+    await cards.first().getByRole('button', { name: 'Видалити' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Видалити історію' });
+    await confirm.getByRole('button', { name: 'Видалити' }).click();
+    await expect(cards).toHaveCount(1);
+  });
+});

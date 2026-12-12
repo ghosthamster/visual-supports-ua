@@ -1,0 +1,132 @@
+@if (session.story(); as story) {
+  <h1 class="sr-only no-print">Друк соціальної історії «{{ story.title }}»</h1>
+
+  <div class="print-tools no-print">
+    <button class="vs-btn vs-btn--secondary" type="button" (click)="session.goBack()">
+      ← Назад
+    </button>
+
+    <label class="option-control">
+      Сторінок на аркуші
+      <select
+        class="vs-control"
+        #perSheetSelect
+        [value]="perSheet()"
+        (change)="setPerSheet(perSheetSelect.value)"
+      >
+        <option value="1">1 на аркуші (велика книжечка)</option>
+        <option value="2">2 на аркуші (формат A5)</option>
+        <option value="4">4 на аркуші (міні-книжечка)</option>
+      </select>
+    </label>
+
+    @if (perSheet() > 1) {
+      <label class="option-checkbox">
+        <input type="checkbox" [checked]="cutLines()" (change)="cutLines.set(!cutLines())" />
+        Лінії розрізу
+      </label>
+    }
+
+    <button
+      type="button"
+      class="vs-btn"
+      [disabled]="attribution() === undefined || totalPages() === 0"
+      (click)="print()"
+    >
+      Друкувати
+    </button>
+  </div>
+
+  @if (totalPages() === 0) {
+    <section class="empty-print no-print" role="status">
+      <h2>У цій історії ще немає сторінок для друку</h2>
+      <p>Додайте хоча б одну сторінку в редакторі, щоб підготувати книжечку до друку.</p>
+      <a class="vs-btn" [routerLink]="['/stories', story.id, 'edit']">Відкрити в редакторі</a>
+    </section>
+  } @else {
+    @if (overflowingPages().length > 0) {
+      <div class="overflow-warning no-print" role="alert">
+        <p>
+          @if (overflowingPages().length === 1) {
+            Текст на сторінці {{ overflowingPages()[0] }} не вміщується у комірку друку повністю.
+          } @else {
+            Текст на сторінках {{ overflowingPages().join(', ') }} не вміщується у комірки друку
+            повністю.
+          }
+          @if (perSheet() > 1) {
+            Оберіть менше сторінок на аркуші або скоротіть текст у редакторі.
+          } @else {
+            Скоротіть текст або зменште розмір шрифту в редакторі.
+          }
+        </p>
+        <a class="vs-btn vs-btn--secondary" [routerLink]="['/stories', story.id, 'edit']">
+          До редактора
+        </a>
+      </div>
+    }
+
+    @if (attribution() !== undefined) {
+      <div class="sheets-preview">
+        @for (sheet of sheets(); track sheet.sheetNumber) {
+          <app-print-sheet
+            [attribution]="attribution()!"
+            [showCutMarks]="perSheet() > 1 && cutLines()"
+            [showVelcroDots]="false"
+            [matchPrintLayout]="true"
+            [isLast]="$last"
+          >
+            <div
+              class="story-sheet-grid"
+              [class.per-1]="perSheet() === 1"
+              [class.per-2]="perSheet() === 2"
+              [class.per-4]="perSheet() === 4"
+              [class.show-cuts]="perSheet() > 1 && cutLines()"
+            >
+              @for (cell of sheet.cells; track cell.pageNumber) {
+                @let pics = visibleSymbols(cell.page.symbolIds);
+                <section
+                  #bookletPage
+                  class="booklet-page"
+                  [attr.data-page]="cell.pageNumber"
+                  [class.is-overflowing]="overflowingSet().has(cell.pageNumber)"
+                >
+                  <header class="booklet-head">
+                    <span class="booklet-title">{{ story.title }}</span>
+                    <span class="booklet-num">{{ cell.pageNumber }} / {{ totalPages() }}</span>
+                  </header>
+
+                  @if (pics.length) {
+                    <div class="booklet-pictures" [class.is-pair]="pics.length === 2">
+                      @for (pic of pics; track pic.id + '-' + $index) {
+                        <div class="booklet-pic">
+                          <img
+                            crossorigin="anonymous"
+                            [src]="pic.src"
+                            [alt]="pic.alt"
+                            (load)="checkOverflow()"
+                          />
+                        </div>
+                      }
+                    </div>
+                  }
+
+                  <p
+                    class="booklet-text"
+                    [class.size-m]="story.style.fontSize === 'M'"
+                    [class.size-l]="story.style.fontSize === 'L'"
+                    [class.size-xl]="story.style.fontSize === 'XL'"
+                    [style.font-family]="story.style.fontFamily || null"
+                  >
+                    {{ textFor(cell.page.text) }}
+                  </p>
+                </section>
+              }
+            </div>
+          </app-print-sheet>
+        }
+      </div>
+    }
+  }
+} @else {
+  <app-story-load-state />
+}

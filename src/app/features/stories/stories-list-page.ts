@@ -1,0 +1,116 @@
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationStart, Router } from '@angular/router';
+import { catchError, from, interval, map, of } from 'rxjs';
+import type { ChildProfile, Story } from '../../core/models';
+import { ArasaacClient } from '../../core/services/arasaac-client';
+import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { StoryRepository } from '../../core/services/story-repository';
+import { StoryCard } from './story-card';
+import { pageCountLabel } from './story-pages';
+import { StoryTemplateService } from './story-template.service';
+import { STORY_TEMPLATES, storyTemplatePinnedId, type StoryTemplate } from './story-templates';
+
+@Component({
+  selector: 'app-stories-list-page',
+  imports: [StoryCard],
+  templateUrl: './stories-list-page.html',
+  styleUrls: ['../library/controls.scss', './stories-list-page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class StoriesListPage {
+  private readonly repo = inject(StoryRepository);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly templateService = inject(StoryTemplateService);
+  private readonly arasaac = inject(ArasaacClient);
+  private navigationGeneration = 0;
+
+  constructor() {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof NavigationStart) {
+        this.navigationGeneration++;
+      }
+    });
+  }
+
+  protected readonly readyTemplates = STORY_TEMPLATES.map((template) => ({
+    template,
+    badge: pageCountLabel(template.pages.length),
+    pictures: template.preview.map((word) =>
+      this.arasaac.imageUrl(storyTemplatePinnedId(word)!, { resolution: 300 }),
+    ),
+  }));
+
+  protected readonly loadFailed = signal(false);
+  protected readonly stories = toSignal<Story[]>(
+    from(this.repo.stories).pipe(
+      catchError(() => {
+        this.loadFailed.set(true);
+        return of([] as Story[]);
+      }),
+    ),
+  );
+  protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
+    inject(ChildProfileRepository).profiles,
+    { initialValue: [] },
+  );
+  protected readonly names = computed(
+    () => new Map(this.profiles().map((profile) => [profile.id, profile.displayName])),
+  );
+  protected readonly profileId = signal('');
+  protected readonly selected = computed(() =>
+    this.names().has(this.profileId()) ? this.profileId() : '',
+  );
+  protected readonly query = signal('');
+  protected readonly creating = signal(false);
+  protected readonly error = signal('');
+  protected readonly now = toSignal(interval(60000).pipe(map(() => Date.now())), {
+    initialValue: Date.now(),
+  });
+
+  protected readonly visible = computed(() => {
+    const term = this.query().trim().toLocaleLowerCase('uk');
+    const profile = this.selected();
+    return this.stories()?.filter(
+      (story) =>
+        (!profile || story.childProfileId === profile) &&
+        story.title.toLocaleLowerCase('uk').includes(term),
+    );
+  });
+
+  protected hide(event: Event): void {
+    (event.target as HTMLElement).hidden = true;
+  }
+
+  protected async createBlank(): Promise<void> {
+    await this.open((childProfileId) =>
+      childProfileId ? this.repo.create({ childProfileId }) : this.repo.create(),
+    );
+  }
+
+  protected async createFromTemplate(template: StoryTemplate): Promise<void> {
+    await this.open((childProfileId) =>
+      this.templateService.create(template, childProfileId ? { childProfileId } : {}),
+    );
+  }
+
+  private async open(make: (childProfileId: string) => Promise<Story>): Promise<void> {
+    if (this.creating()) return;
+    const navGen = this.navigationGeneration;
+    this.creating.set(true);
+    this.error.set('');
+    try {
+      const story = await make(this.selected());
+      if (!this.destroyRef.destroyed && this.navigationGeneration === navGen) {
+        await this.router.navigate(['/stories', story.id, 'edit']);
+      }
+    } catch {
+      if (!this.destroyRef.destroyed) {
+        this.error.set('Не вдалося створити або відкрити історію. Спробуйте ще раз.');
+      }
+    } finally {
+      this.creating.set(false);
+    }
+  }
+}

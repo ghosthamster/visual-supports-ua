@@ -29,7 +29,7 @@ export function resizeTokens(board: Board, count: 3 | 5 | 10): Board {
   };
 }
 
-function usesSymbol(board: Board, symbolId: string): boolean {
+export function boardUsesSymbol(board: Board, symbolId: string): boolean {
   return (
     board.items.some((item) => item.symbolId === symbolId) ||
     board.reward?.symbolId === symbolId ||
@@ -41,7 +41,7 @@ function clearItem(item: BoardItem, symbolId: string): BoardItem {
   return item.symbolId === symbolId ? { ...item, symbolId: null, done: false } : item;
 }
 
-function clearSymbol(board: Board, symbolId: string, now: number): Board {
+export function clearBoardSymbol(board: Board, symbolId: string, now: number): Board {
   const cleared: Board = {
     ...board,
     items: board.items.map((item) => clearItem(item, symbolId)),
@@ -220,7 +220,7 @@ export class BoardRepository {
 
   /** Number of boards that show this symbol: as a step, the reward or the token shape. */
   async countBoardsUsingSymbol(symbolId: string): Promise<number> {
-    return this.db.boards.filter((board) => usesSymbol(board, symbolId)).count();
+    return this.db.boards.filter((board) => boardUsesSymbol(board, symbolId)).count();
   }
 
   /**
@@ -230,11 +230,11 @@ export class BoardRepository {
   async removeSymbolReferences(symbolId: string): Promise<number> {
     return this.db.transaction('rw', this.db.boards, async () => {
       const affected = await this.db.boards
-        .filter((board) => usesSymbol(board, symbolId))
+        .filter((board) => boardUsesSymbol(board, symbolId))
         .toArray();
       const now = Date.now();
       for (const board of affected) {
-        await this.db.boards.put(clearSymbol(board, symbolId, now));
+        await this.db.boards.put(clearBoardSymbol(board, symbolId, now));
       }
       return affected.length;
     });

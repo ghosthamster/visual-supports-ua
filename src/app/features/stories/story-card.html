@@ -1,0 +1,66 @@
+@let s = story();
+<article [attr.aria-label]="s.title">
+  <div class="preview" aria-hidden="true">
+    @for (id of symbols(); track $index) {
+      <app-preview-symbol [id]="id" />
+    }
+  </div>
+  <div class="body">
+    <div class="row between">
+      <small class="badge">{{ pagesBadge() }}</small>
+      <small>змінено {{ changed() }}</small>
+    </div>
+    @if (editing()) {
+      <form (submit)="$event.preventDefault(); act('rename', title.value)">
+        <input
+          #title
+          [value]="s.title"
+          aria-label="Назва історії"
+          (keydown.escape)="editing.set(false); error.set('')"
+        />
+        <div class="row">
+          <button class="primary" [disabled]="busy()">Зберегти</button>
+          <button type="button" (click)="editing.set(false); error.set('')">Скасувати</button>
+        </div>
+      </form>
+    } @else {
+      <h3>{{ s.title }}</h3>
+    }
+    @if (profileName()) {
+      <p>{{ profileName() }}</p>
+    }
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    @if (!editing()) {
+      <div class="actions">
+        <a class="primary" [routerLink]="['/stories', s.id, 'edit']">Редагувати</a>
+        <button
+          type="button"
+          [attr.aria-expanded]="more()"
+          [attr.aria-label]="'Інші дії для «' + s.title + '»'"
+          (click)="more.set(!more())"
+        >
+          •••
+        </button>
+        <a [routerLink]="['/stories', s.id, 'read']">Читати</a>
+        <a [routerLink]="['/stories', s.id, 'print']">Друк</a>
+      </div>
+      @if (more()) {
+        <button type="button" [disabled]="busy()" (click)="act('duplicate')">Дублювати</button>
+        <button type="button" (click)="editing.set(true); error.set('')">Перейменувати</button>
+        <button type="button" class="remove" (click)="confirm.showModal()">Видалити</button>
+      }
+    }
+  </div>
+</article>
+<dialog #confirm aria-label="Видалити історію">
+  <h2>Видалити історію «{{ s.title }}»?</h2>
+  <p>Цю дію неможливо скасувати.</p>
+  <div class="row">
+    <button type="button" (click)="confirm.close()">Скасувати</button>
+    <button type="button" class="danger" [disabled]="busy()" (click)="confirm.close(); act('delete')">
+      Видалити
+    </button>
+  </div>
+</dialog>

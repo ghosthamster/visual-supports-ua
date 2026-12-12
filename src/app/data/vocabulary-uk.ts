@@ -348,6 +348,20 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     arasaacId: 2862,
     category: 'hygiene',
   },
+  {
+    uk: 'умивальник',
+    aliases: ['раковина', 'рукомийник'],
+    en: ['washbasin', 'washbowl'],
+    arasaacId: 2441,
+    category: 'hygiene',
+  },
+  {
+    uk: 'кран',
+    aliases: ['водопровідний кран', 'кран з водою'],
+    en: ['water tap', 'water faucet', 'tap'],
+    arasaacId: 32650,
+    category: 'hygiene',
+  },
   // Food and drink
   {
     uk: 'вода',
@@ -1562,8 +1576,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   {
     uk: 'укриття',
     aliases: ['сховище', 'бомбосховище', 'в укриття', 'до укриття', 'йти в укриття'],
-    en: ['basement'],
-    arasaacId: 8223,
+    en: ['air-raid shelter', 'bomb shelter'],
+    arasaacId: 37549,
     category: 'places',
   },
   {

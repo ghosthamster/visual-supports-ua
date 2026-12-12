@@ -14,7 +14,7 @@ describe('App', () => {
     }).compileComponents();
   });
 
-  it('renders brand, nav links with aria-current, and a single theme menu button', async () => {
+  it('renders brand, primary nav links, «Більше» menu, and a single theme menu button', async () => {
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
 
@@ -24,14 +24,27 @@ describe('App', () => {
 
     expect(el.querySelector('.brand')?.textContent).toContain('Візуальні підтримки');
 
-    const navLinks = Array.from(el.querySelectorAll<HTMLAnchorElement>('.main-nav a'));
-    expect(navLinks.some((a) => a.textContent?.includes('Завдання'))).toBe(true);
-    expect(navLinks[0]?.getAttribute('aria-current')).toBe('page');
-    expect(navLinks[1]?.getAttribute('aria-current')).toBeNull();
-    expect(navLinks.some((a) => a.textContent?.includes('Набори'))).toBe(true);
+    const primaryLinks = Array.from(el.querySelectorAll<HTMLAnchorElement>('.main-nav > a.nav-link'));
+    expect(primaryLinks.map((a) => a.textContent?.trim())).toEqual(['Дошки', 'Історії', 'Завдання']);
+    expect(primaryLinks[0]?.getAttribute('aria-current')).toBe('page');
+    expect(primaryLinks[1]?.getAttribute('aria-current')).toBeNull();
+
+    const moreTrigger = el.querySelector<HTMLButtonElement>('.nav-more-trigger');
+    expect(moreTrigger).not.toBeNull();
+    expect(moreTrigger?.textContent?.trim()).toBe('Більше');
+    expect(moreTrigger?.getAttribute('aria-expanded')).toBe('false');
+    expect(moreTrigger?.getAttribute('aria-controls')).toBe('more-nav-popover');
+    expect(moreTrigger?.classList.contains('active')).toBe(false);
+
+    const moreLinks = Array.from(el.querySelectorAll<HTMLAnchorElement>('#more-nav-popover a'));
+    expect(moreLinks.map((a) => a.textContent?.trim())).toEqual([
+      'Набори',
+      'Символи',
+      'Таймер',
+      'Теми',
+      'Налаштування',
+    ]);
     expect(el.querySelector<HTMLAnchorElement>('#theme-popover a.theme-showcase-link')).not.toBeNull();
-    expect(navLinks.at(-1)?.getAttribute('aria-label')).toBe('Налаштування');
-    expect(navLinks.at(-1)?.querySelector('.nav-label--short')?.textContent?.trim()).toBe('Опції');
 
     // Single 56px theme trigger button; no separate day/night quick toggle or segmented bar
     expect(el.querySelectorAll('.theme-trigger')).toHaveLength(1);
@@ -42,6 +55,87 @@ describe('App', () => {
       n.textContent?.trim(),
     );
     expect(optionLabels).toEqual(['Авто', 'День', 'Ніч', 'Спокійна', 'Контраст']);
+  });
+
+  it('opens «Більше», supports keyboard navigation, and closes on Escape returning focus', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const trigger = el.querySelector<HTMLButtonElement>('.nav-more-trigger')!;
+    const popover = el.querySelector<HTMLDivElement>('#more-nav-popover')!;
+    const links = Array.from(popover.querySelectorAll<HTMLAnchorElement>('a.more-menu-link'));
+
+    trigger.click();
+    await fixture.whenStable();
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(popover.classList.contains('is-open')).toBe(true);
+    expect(document.activeElement).toBe(links[0]);
+
+    popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement).toBe(links[1]);
+
+    popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(document.activeElement).toBe(links[4]);
+
+    popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(document.activeElement).toBe(links[3]);
+
+    popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    expect(document.activeElement).toBe(links[0]);
+
+    popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(popover.classList.contains('is-open')).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('closes «Більше» on outside click and on navigation, and marks «Більше» active for its routes', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/');
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const trigger = el.querySelector<HTMLButtonElement>('.nav-more-trigger')!;
+    const popover = el.querySelector<HTMLDivElement>('#more-nav-popover')!;
+
+    // Outside click closes the menu.
+    trigger.click();
+    await fixture.whenStable();
+    expect(popover.classList.contains('is-open')).toBe(true);
+
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await fixture.whenStable();
+    expect(popover.classList.contains('is-open')).toBe(false);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    // Navigating to a route inside «Більше» closes the menu and marks «Більше» active.
+    trigger.click();
+    await fixture.whenStable();
+    expect(popover.classList.contains('is-open')).toBe(true);
+
+    await router.navigateByUrl('/sets');
+    await fixture.whenStable();
+    expect(popover.classList.contains('is-open')).toBe(false);
+    expect(trigger.classList.contains('active')).toBe(true);
+
+    const setsLink = popover.querySelector<HTMLAnchorElement>('a[href="/sets"]');
+    expect(setsLink?.getAttribute('aria-current')).toBe('page');
+
+    // Sub-route under Symbols (/vocabulary) also keeps «Більше» active.
+    await router.navigateByUrl('/vocabulary');
+    await fixture.whenStable();
+    expect(trigger.classList.contains('active')).toBe(true);
+
+    // Returning to a primary route clears active state on «Більше».
+    await router.navigateByUrl('/stories');
+    await fixture.whenStable();
+    expect(trigger.classList.contains('active')).toBe(false);
   });
 
   it('opens the theme popover, selects a theme, and returns focus to the trigger', async () => {

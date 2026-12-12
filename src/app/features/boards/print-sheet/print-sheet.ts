@@ -9,6 +9,7 @@ import { paperScale } from '../print-layout';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-last-sheet]': 'isLast()',
+    '[class.match-print-layout]': 'matchPrintLayout()',
     '[attr.data-format]': 'format()',
     '[attr.data-paper]': 'paper()',
     '[style.--paper-scale]': 'scale()',
@@ -26,6 +27,8 @@ export class PrintSheet {
   readonly format = input<PrintFormat>('a4');
   /** Sheet size: the A4-designed sheet is scaled to it when printing (see `paperScale`). */
   readonly paper = input<PaperSize>('a4');
+  /** When true, screen preview uses the exact inner printable dimensions (186×272mm) and footer box as print. */
+  readonly matchPrintLayout = input<boolean>(false);
 
   protected readonly scale = computed(() => paperScale(this.paper()));
 }

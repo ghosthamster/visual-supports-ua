@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../db';
 import type { ChildProfile } from '../models';
-import { BoardRepository } from './board-repository';
+import { BoardConflictError, BoardRepository } from './board-repository';
 import { ChildProfileRepository } from './child-profile-repository';
+import { StoryConflictError, StoryRepository } from './story-repository';
 import { setupTestDb } from './test-db';
 
 describe('ChildProfileRepository', () => {
@@ -51,10 +52,26 @@ describe('ChildProfileRepository', () => {
     await expect(repo.create({ ...details, displayName: ' ' })).rejects.toThrow('Введіть ім’я');
     const profile = await repo.create(details);
     const boards = TestBed.inject(BoardRepository);
+    const stories = TestBed.inject(StoryRepository);
     const board = await boards.create('choice', { childProfileId: profile.id });
+    const story = await stories.create({ childProfileId: profile.id });
     await repo.delete(profile.id);
-    const saved = await boards.get(board.id);
-    expect(saved?.style).toEqual(board.style);
-    expect(saved?.childProfileId).toBeUndefined();
+    const savedBoard = await boards.get(board.id);
+    const savedStory = await stories.get(story.id);
+    expect(savedBoard?.style).toEqual(board.style);
+    expect(savedBoard?.childProfileId).toBeUndefined();
+    expect(savedBoard?.updatedAt).toBeGreaterThan(board.updatedAt);
+    expect(savedStory?.childProfileId).toBeUndefined();
+    expect(savedStory?.updatedAt).toBeGreaterThan(story.updatedAt);
+
+    // A stale editor tab holding the pre-delete revision cannot restore the deleted childProfileId.
+    await expect(
+      boards.save({ ...board, title: 'Оновлена дошка' }, board.updatedAt),
+    ).rejects.toBeInstanceOf(BoardConflictError);
+    await expect(
+      stories.save({ ...story, title: 'Оновлена історія' }, story.updatedAt),
+    ).rejects.toBeInstanceOf(StoryConflictError);
+    expect((await boards.get(board.id))?.childProfileId).toBeUndefined();
+    expect((await stories.get(story.id))?.childProfileId).toBeUndefined();
   });
 });

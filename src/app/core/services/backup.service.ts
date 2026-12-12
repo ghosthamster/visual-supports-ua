@@ -2,15 +2,21 @@ import { inject, Injectable } from '@angular/core';
 import {
   BACKUP_SCHEMA_VERSION,
   HAIR_OPTIONS,
+  MAX_STORY_PAGES,
+  MAX_STORY_PAGE_SYMBOLS,
+  MIN_STORY_PAGES,
   PAPER_SIZES,
   PRINT_CARD_MODES,
   PRINT_FORMATS,
   SKIN_OPTIONS,
+  STORY_FONT_SIZES,
   type AppSettings,
   type BackupFile,
   type Board,
   type BoardItem,
   type ChildProfile,
+  type Story,
+  type StoryPage,
   type SymbolRecord,
 } from '../models';
 import { APP_DB } from './app-db';
@@ -94,6 +100,34 @@ function validBoard(board: Board): boolean {
   );
 }
 
+function validStoryPage(page: StoryPage): boolean {
+  return (
+    !!page &&
+    typeof page === 'object' &&
+    strings(page.symbolIds) &&
+    page.symbolIds.length <= MAX_STORY_PAGE_SYMBOLS &&
+    typeof page.text === 'string'
+  );
+}
+
+function validStory(story: Story): boolean {
+  return (
+    typeof story.title === 'string' &&
+    optionalString(story.childProfileId) &&
+    Number.isFinite(story.createdAt) &&
+    Number.isFinite(story.updatedAt) &&
+    Array.isArray(story.pages) &&
+    story.pages.length >= MIN_STORY_PAGES &&
+    story.pages.length <= MAX_STORY_PAGES &&
+    story.pages.every(validStoryPage) &&
+    !!story.style &&
+    typeof story.style === 'object' &&
+    STORY_FONT_SIZES.includes(story.style.fontSize) &&
+    ['upper', 'lower', 'asTyped'].includes(story.style.letterCase) &&
+    optionalString(story.style.fontFamily)
+  );
+}
+
 function validProfile(profile: ChildProfile): boolean {
   return (
     typeof profile.displayName === 'string' &&
@@ -129,8 +163,17 @@ function validRecords<T extends { id: string }>(items: T[], valid: (value: T) =>
   );
 }
 
-// Key each upgrade by its input version. Version 1 currently needs no conversion.
-const migrations = new Map<number, (file: BackupFile) => BackupFile>();
+// Key each upgrade by its input version.
+const migrations = new Map<number, (file: BackupFile) => BackupFile>([
+  [
+    1,
+    (file) => ({
+      ...file,
+      schemaVersion: 2,
+      stories: [],
+    }),
+  ],
+]);
 
 function migrate(backup: BackupFile): BackupFile {
   for (let version = backup.schemaVersion; version < BACKUP_SCHEMA_VERSION; version++) {
@@ -159,12 +202,13 @@ function parseBackup(text: string) {
   }
   try {
     backup = migrate(backup);
-    const { settings, boards, childProfiles } = backup;
+    const { settings, boards, stories, childProfiles } = backup;
     if (
       backup.schemaVersion !== BACKUP_SCHEMA_VERSION ||
       typeof backup.exportedAt !== 'string' ||
       !Number.isFinite(Date.parse(backup.exportedAt)) ||
       !validRecords(boards, validBoard) ||
+      !validRecords(stories, validStory) ||
       !validRecords(childProfiles, validProfile) ||
       !validRecords(backup.symbols, validSymbol) ||
       (settings !== undefined &&
@@ -187,7 +231,7 @@ function parseBackup(text: string) {
             imageVersion: symbol.imageVersion ?? newId(),
           },
     );
-    return { symbols, boards, childProfiles, settings };
+    return { symbols, boards, stories, childProfiles, settings };
   } catch {
     throw new Error(invalidBackup);
   }
@@ -217,13 +261,17 @@ export class BackupService {
 
   async exportBackup(): Promise<Blob> {
     const db = this.db;
-    const [symbols, boards, childProfiles, settings] = await db.transaction('r', db.tables, () =>
-      Promise.all([
-        db.symbols.toArray(),
-        db.boards.toArray(),
-        db.childProfiles.toArray(),
-        db.settings.get('app'),
-      ]),
+    const [symbols, boards, stories, childProfiles, settings] = await db.transaction(
+      'r',
+      db.tables,
+      () =>
+        Promise.all([
+          db.symbols.toArray(),
+          db.boards.toArray(),
+          db.stories.toArray(),
+          db.childProfiles.toArray(),
+          db.settings.get('app'),
+        ]),
     );
     const backup: BackupFile = {
       app: 'visual-supports-ua',
@@ -236,6 +284,7 @@ export class BackupService {
         })),
       ),
       boards,
+      stories,
       childProfiles,
       settings,
     };
@@ -243,18 +292,24 @@ export class BackupService {
   }
 
   async inspectBackup(file: Blob) {
-    const { boards, symbols, childProfiles } = parseBackup(await file.text());
-    return { boards: boards.length, symbols: symbols.length, profiles: childProfiles.length };
+    const { boards, stories, symbols, childProfiles } = parseBackup(await file.text());
+    return {
+      boards: boards.length,
+      stories: stories.length,
+      symbols: symbols.length,
+      profiles: childProfiles.length,
+    };
   }
 
   /** What a full replace would delete on this device. */
   async localCounts() {
-    const [boards, symbols, profiles] = await Promise.all([
+    const [boards, stories, symbols, profiles] = await Promise.all([
       this.db.boards.count(),
+      this.db.stories.count(),
       this.db.symbols.count(),
       this.db.childProfiles.count(),
     ]);
-    return { boards, symbols, profiles };
+    return { boards, stories, symbols, profiles };
   }
 
   async clearAll(): Promise<void> {
@@ -265,22 +320,24 @@ export class BackupService {
   }
 
   async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<void> {
-    const { symbols, boards, childProfiles, settings } = parseBackup(await file.text());
+    const { symbols, boards, stories, childProfiles, settings } = parseBackup(await file.text());
     const db = this.db;
     await db.transaction('rw', db.tables, async () => {
-      // A board may reference a profile that was deleted on the exporting device.
-      const withKnownProfile = (known: Set<string>) => (board: Board) => {
-        if (!board.childProfileId || known.has(board.childProfileId)) return board;
-        const copy = { ...board };
-        delete copy.childProfileId;
-        return copy;
-      };
+      // A board or story may reference a profile that was deleted on the exporting device.
+      const withKnownProfile =
+        <T extends { childProfileId?: string }>(known: Set<string>) =>
+        (record: T): T => {
+          if (!record.childProfileId || known.has(record.childProfileId)) return record;
+          const copy = { ...record };
+          delete copy.childProfileId;
+          return copy;
+        };
       if (mode === 'replace') {
         await Promise.all(db.tables.map((table) => table.clear()));
+        const known = new Set(childProfiles.map((p) => p.id));
         await db.symbols.bulkPut(symbols);
-        await db.boards.bulkPut(
-          boards.map(withKnownProfile(new Set(childProfiles.map((p) => p.id)))),
-        );
+        await db.boards.bulkPut(boards.map(withKnownProfile(known)));
+        await db.stories.bulkPut(stories.map(withKnownProfile(known)));
         if (settings) await db.settings.put(settings);
         await db.childProfiles.bulkPut(childProfiles);
       } else {
@@ -288,6 +345,7 @@ export class BackupService {
         // (including implicit defaults) are only changed by a full restore.
         const localSymbols = await db.symbols.bulkGet(symbols.map(({ id }) => id));
         const localBoards = await db.boards.bulkGet(boards.map(({ id }) => id));
+        const localStories = await db.stories.bulkGet(stories.map(({ id }) => id));
         await db.symbols.bulkPut(symbols.map((symbol, i) => mergeSymbol(symbol, localSymbols[i])));
         // Profiles have no updatedAt, so local profiles win and only new ones are added.
         const localProfileIds = new Set((await db.childProfiles.toArray()).map((p) => p.id));
@@ -299,6 +357,14 @@ export class BackupService {
             .filter((board, i) => {
               const local = localBoards[i];
               return !local || board.updatedAt > local.updatedAt;
+            })
+            .map(withKnownProfile(known)),
+        );
+        await db.stories.bulkPut(
+          stories
+            .filter((story, i) => {
+              const local = localStories[i];
+              return !local || story.updatedAt > local.updatedAt;
             })
             .map(withKnownProfile(known)),
         );
