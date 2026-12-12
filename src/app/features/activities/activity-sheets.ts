@@ -13,12 +13,14 @@ import { AppSettings, ARASAAC_ATTRIBUTION } from '../../core/models';
 import { formatLabelCase, resolveBoardFontStack } from '../boards/board-ui.types';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { Options } from './activity-config';
+import { ActivityLineArt } from './activity-line-art';
 import { ActivityPicture } from './activity-picture';
+import { LETTER_SPACING } from './tracing';
 import { Sheet } from './worksheets';
 
 @Component({
   selector: 'app-activity-sheets',
-  imports: [PrintSheet, ActivityPicture],
+  imports: [PrintSheet, ActivityPicture, ActivityLineArt],
   templateUrl: './activity-sheets.html',
   styleUrl: './activity-sheets.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +34,7 @@ export class ActivitySheets {
     () => this.settings()?.attributionText?.trim() || ARASAAC_ATTRIBUTION,
   );
   protected readonly font = computed(() => resolveBoardFontStack(this.settings()?.fontFamily));
+  protected readonly letterSpacing = LETTER_SPACING;
   protected readonly scale = signal(1);
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly destroy = inject(DestroyRef);

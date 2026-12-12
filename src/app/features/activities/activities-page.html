@@ -2,29 +2,31 @@
   <h1>Завдання</h1>
   @if (ready()) {
     <div class="actions">
-      <button
-        type="button"
-        class="vs-btn vs-btn--secondary"
-        (click)="shuffle()"
-        [disabled]="!result().pages.length"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="22"
-          height="22"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+      @if (config().kind !== 'colour' && config().kind !== 'trace') {
+        <button
+          type="button"
+          class="vs-btn vs-btn--secondary"
+          (click)="shuffle()"
+          [disabled]="!result().pages.length"
         >
-          <path
-            d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3"
-          />
-        </svg>
-        Перемішати ще раз
-      </button>
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3"
+            />
+          </svg>
+          Перемішати ще раз
+        </button>
+      }
       <button
         type="button"
         class="vs-btn vs-btn--accent"
@@ -132,7 +134,7 @@
               </select>
             </label>
           }
-          @if (counts().length) {
+          @if (counts().length && (state.kind !== 'trace' || state.tracing.source === 'pictures')) {
             <label
               >{{ type().quantity }}
               <select
@@ -157,14 +159,147 @@
             Праворуч лише слова
           </label>
         }
-        <label class="check">
-          <input
-            type="checkbox"
-            [ngModel]="current.labels"
-            (ngModelChange)="configure({ labels: $event })"
-          />
-          Підписи під малюнками
-        </label>
+        @if (state.kind !== 'colour' && state.kind !== 'trace') {
+          <label class="check">
+            <input
+              type="checkbox"
+              [ngModel]="current.labels"
+              (ngModelChange)="configure({ labels: $event })"
+            />
+            Підписи під малюнками
+          </label>
+        }
+        @if (state.kind === 'colour') {
+          <div class="fields">
+            <label
+              >Малюнків на аркуші
+              <select
+                class="vs-control"
+                [ngModel]="state.colouring.perPage"
+                (ngModelChange)="colour({ perPage: $event })"
+              >
+                @for (n of colouringPerPage; track n) {
+                  <option [ngValue]="n">{{ n }}</option>
+                }
+              </select>
+            </label>
+            <label
+              >Підпис під малюнком
+              <select
+                class="vs-control"
+                [ngModel]="state.colouring.label"
+                (ngModelChange)="colour({ label: $event })"
+              >
+                @for (item of colouringLabels; track item.id) {
+                  <option [ngValue]="item.id">{{ item.title }}</option>
+                }
+              </select>
+            </label>
+          </div>
+          <p>
+            Розмальовка складається з контурних версій піктограм ARASAAC. Особисті фото не можна
+            перетворити на контур, тому їх тут не використовуємо.
+          </p>
+        }
+        @if (state.kind === 'trace') {
+          <label
+            >Що писати
+            <select
+              class="vs-control"
+              [ngModel]="state.tracing.source"
+              (ngModelChange)="trace({ source: $event })"
+            >
+              <option value="text">Мої слова</option>
+              <option value="pictures">Підписи малюнків зі списку</option>
+            </select>
+          </label>
+          @if (state.tracing.source === 'text') {
+            <label
+              >Слова (кожне з нового рядка або через кому)
+              <textarea
+                class="vs-control"
+                rows="4"
+                lang="uk"
+                [attr.maxlength]="tracingTextMax"
+                [ngModel]="state.tracing.text"
+                (ngModelChange)="trace({ text: $event })"
+              ></textarea>
+            </label>
+            <p>
+              Якщо слово збігається з підписом малюнка зі списку, малюнок з’явиться ліворуч від
+              слова.
+            </p>
+          }
+          <div class="fields">
+            <label
+              >Копій для обведення
+              <select
+                class="vs-control"
+                [ngModel]="state.tracing.copies"
+                (ngModelChange)="trace({ copies: $event })"
+              >
+                @for (n of [2, 3, 4]; track n) {
+                  <option [ngValue]="n">{{ n }}</option>
+                }
+              </select>
+            </label>
+            <label
+              >Розмір літер
+              <select
+                class="vs-control"
+                [ngModel]="state.tracing.size"
+                (ngModelChange)="trace({ size: $event })"
+              >
+                <option value="large">Великі</option>
+                <option value="medium">Середні</option>
+              </select>
+            </label>
+            <label
+              >Рядків на аркуші
+              <select
+                class="vs-control"
+                [ngModel]="state.tracing.rows"
+                (ngModelChange)="trace({ rows: $event })"
+              >
+                @for (n of rowChoices(); track n) {
+                  <option [ngValue]="n">{{ n }}</option>
+                }
+              </select>
+            </label>
+            <label
+              >Вигляд копій
+              <select
+                class="vs-control"
+                [ngModel]="state.tracing.style"
+                (ngModelChange)="trace({ style: $event })"
+              >
+                @for (item of tracingStyles; track item.id) {
+                  <option [ngValue]="item.id">{{ item.title }}</option>
+                }
+              </select>
+            </label>
+            <label
+              >Регістр літер
+              <select
+                class="vs-control"
+                [ngModel]="state.tracing.letterCase"
+                (ngModelChange)="trace({ letterCase: $event })"
+              >
+                @for (item of tracingCases; track item.id) {
+                  <option [ngValue]="item.id">{{ item.title }}</option>
+                }
+              </select>
+            </label>
+          </div>
+          <label class="check">
+            <input
+              type="checkbox"
+              [ngModel]="state.tracing.picture"
+              (ngModelChange)="trace({ picture: $event })"
+            />
+            Показувати малюнок
+          </label>
+        }
         @if (state.kind === 'sort') {
           @for (
             category of state.categories.slice(0, state.columns);
@@ -243,6 +378,12 @@
           }
         </div>
         <p role="status">{{ notice() }}</p>
+        @if (state.kind === 'colour' && state.pictures.length > available()) {
+          <p>
+            Фото в розмальовку не потрапляють: використано {{ available() }} із
+            {{ state.pictures.length }}.
+          </p>
+        }
         @if (state.pictures.length) {
           <p>
             @if (state.kind === 'same') {
@@ -250,7 +391,10 @@
             } @else if (state.kind === 'lotto') {
               Для полів вибираємо малюнки з початку списку. На картках для ведучого — лише малюнки з
               полів.
-            } @else if (state.pictures.length > count()) {
+            } @else if (
+              state.pictures.length > count() &&
+              (state.kind !== 'trace' || state.tracing.source === 'pictures')
+            ) {
               Для завдання беремо перші {{ count() }}.
             }
             Натисніть на малюнок, щоб прибрати його.
@@ -277,6 +421,9 @@
       <h2 class="no-print">
         Перегляд · A4 <span aria-live="polite">({{ result().pages.length }} арк.)</span>
       </h2>
+      @if (result().note; as note) {
+        <p class="hint no-print" role="status">{{ note }}</p>
+      }
       @if (result().hint; as hint) {
         <p class="hint no-print" role="status">{{ hint }}</p>
       } @else {

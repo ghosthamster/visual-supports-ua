@@ -22,16 +22,24 @@ import { SymbolPicker } from '../symbols/symbol-picker';
 import {
   ActivityConfig,
   Category,
+  ColouringConfig,
+  COLOURING_LABELS,
+  COLOURING_PER_PAGE,
   loadConfig,
   Options,
   STARTER,
   STORAGE_KEY,
+  TRACING_CASES,
+  TRACING_STYLES,
+  TRACING_TEXT_MAX,
+  TracingConfig,
   TYPES,
   vocabularyPicture,
 } from './activity-config';
 import { ActivitySheets } from './activity-sheets';
 import { nextShuffleSeed } from './generator';
-import { minimum, worksheets } from './worksheets';
+import { clampRows, rowChoices } from './tracing';
+import { minimum, usablePictures, worksheets } from './worksheets';
 
 @Component({
   selector: 'app-activities-page',
@@ -48,6 +56,11 @@ export class ActivitiesPage {
   private pickingCategory?: number;
 
   protected readonly types = TYPES;
+  protected readonly colouringPerPage = COLOURING_PER_PAGE;
+  protected readonly colouringLabels = COLOURING_LABELS;
+  protected readonly tracingCases = TRACING_CASES;
+  protected readonly tracingStyles = TRACING_STYLES;
+  protected readonly tracingTextMax = TRACING_TEXT_MAX;
   protected readonly presets = CARD_SETS_PRESETS;
   protected readonly symbols = signal(new Map<string, SymbolRecord>());
   protected readonly config = signal(loadConfig(this.storage));
@@ -56,16 +69,21 @@ export class ActivitiesPage {
   protected readonly notice = signal('');
   protected readonly type = computed(() => TYPES.find((t) => t.id === this.config().kind)!);
   protected readonly options = computed(() => this.config().options[this.config().kind]);
+  /** How many of the chosen pictures this worksheet can use (photos have no line art). */
+  protected readonly available = computed(
+    () => usablePictures(this.config(), this.symbols()).length,
+  );
+  protected readonly rowChoices = computed(() => rowChoices(this.config().tracing.size));
   protected readonly counts = computed(() => {
     const config = this.config();
     const min = config.kind === 'same' ? 1 : minimum(config);
-    const max = Math.min(this.type().max, config.pictures.length);
+    const max = Math.min(this.type().max, this.available());
     return Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => min + index);
   });
-  protected readonly count = computed(() =>
-    Math.min(this.config().pictures.length, this.options().count),
+  protected readonly count = computed(() => Math.min(this.available(), this.options().count));
+  protected readonly result = computed(() =>
+    worksheets(this.config(), this.symbols(), this.settings()?.letterCase),
   );
-  protected readonly result = computed(() => worksheets(this.config(), this.symbols()));
 
   constructor() {
     inject(SettingsService)
@@ -140,6 +158,17 @@ export class ActivitiesPage {
       ...config,
       options: { ...config.options, [config.kind]: { ...config.options[config.kind], ...changes } },
     }));
+  }
+
+  protected colour(changes: Partial<ColouringConfig>) {
+    this.update({ colouring: { ...this.config().colouring, ...changes } });
+  }
+
+  protected trace(changes: Partial<TracingConfig>) {
+    const tracing = { ...this.config().tracing, ...changes };
+    // Bigger letters leave room for fewer ruled lines.
+    tracing.rows = clampRows(tracing.rows, tracing.size);
+    this.update({ tracing });
   }
 
   protected changeCategory(index: number, changes: Partial<Category>) {
