@@ -244,6 +244,12 @@
   max-width: var(--container-max);
   margin: 0 auto;
   padding: var(--space-6) var(--space-5);
+
+  &.is-kid-shell {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 .app-footer {

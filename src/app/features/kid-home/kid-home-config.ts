@@ -1,0 +1,306 @@
+import type { Board, BoardType, Story } from '../../core/models';
+import { grid, type TalkBoard } from '../../core/talk-board';
+import { clampSeconds } from '../timer/timer-settings';
+
+export const KID_HOME_STORAGE_KEY = 'vs-ua-kid-home';
+export const MAX_KID_TILES = 6;
+
+export type KidTileKind = 'board' | 'story' | 'talk' | 'timer';
+
+export interface KidBoardTile {
+  readonly id: string;
+  readonly kind: 'board';
+  readonly boardId: string;
+}
+
+export interface KidStoryTile {
+  readonly id: string;
+  readonly kind: 'story';
+  readonly storyId: string;
+}
+
+export interface KidTalkTile {
+  readonly id: string;
+  readonly kind: 'talk';
+  readonly talkBoardId: string;
+}
+
+export interface KidTimerTile {
+  readonly id: string;
+  readonly kind: 'timer';
+  readonly durationSec: number;
+}
+
+export type KidTileConfig = KidBoardTile | KidStoryTile | KidTalkTile | KidTimerTile;
+
+export interface KidHomeConfig {
+  readonly tiles: readonly KidTileConfig[];
+}
+
+export interface KidTileSources {
+  readonly boards: readonly Board[];
+  readonly stories: readonly Story[];
+  readonly talkBoards: readonly TalkBoard[];
+}
+
+export interface ResolvedKidTile {
+  readonly config: KidTileConfig;
+  readonly id: string;
+  readonly kind: KidTileKind;
+  readonly label: string;
+  readonly subtitle: string;
+  readonly symbolId: string | null;
+  readonly route: readonly string[];
+  readonly queryParams: Readonly<Record<string, string>>;
+}
+
+const BOARD_TYPE_LABELS: Record<BoardType, string> = {
+  firstThen: 'Спочатку → Потім',
+  schedule: 'Розклад',
+  token: 'Дошка жетонів',
+  choice: 'Дошка вибору',
+};
+
+export function boardTypeLabel(type: BoardType): string {
+  return BOARD_TYPE_LABELS[type];
+}
+
+export function createBoardTile(boardId: string): KidBoardTile {
+  return { id: `board:${boardId}`, kind: 'board', boardId };
+}
+
+export function createStoryTile(storyId: string): KidStoryTile {
+  return { id: `story:${storyId}`, kind: 'story', storyId };
+}
+
+export function createTalkTile(talkBoardId: string): KidTalkTile {
+  return { id: `talk:${talkBoardId}`, kind: 'talk', talkBoardId };
+}
+
+export function createTimerTile(durationSec: number): KidTimerTile {
+  const clamped = clampSeconds(durationSec);
+  return { id: `timer:${clamped}`, kind: 'timer', durationSec: clamped };
+}
+
+export function shortTimerDuration(seconds: number): string {
+  const clamped = clampSeconds(seconds);
+  const minutes = Math.floor(clamped / 60);
+  const rest = clamped % 60;
+  if (minutes === 0) return `${rest} с`;
+  if (rest === 0) return `${minutes} хв`;
+  return `${minutes} хв ${rest} с`;
+}
+
+export function firstBoardSymbolId(board: Board): string | null {
+  for (const item of board.items) {
+    if (item.symbolId) return item.symbolId;
+  }
+  return board.reward?.symbolId ?? null;
+}
+
+export function firstStorySymbolId(story: Story): string | null {
+  for (const page of story.pages) {
+    for (const id of page.symbolIds) {
+      if (id) return id;
+    }
+  }
+  return null;
+}
+
+export function firstTalkSymbolId(board: TalkBoard): string | null {
+  const visibleCount = grid(board.size).count;
+  for (let i = 0; i < Math.min(visibleCount, board.cells.length); i++) {
+    const cell = board.cells[i];
+    if (cell?.symbolId) return cell.symbolId;
+  }
+  return null;
+}
+
+function parseTile(raw: unknown): KidTileConfig | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const value = raw as Record<string, unknown>;
+  switch (value['kind']) {
+    case 'board': {
+      const boardId = typeof value['boardId'] === 'string' ? value['boardId'].trim() : '';
+      return boardId ? createBoardTile(boardId) : null;
+    }
+    case 'story': {
+      const storyId = typeof value['storyId'] === 'string' ? value['storyId'].trim() : '';
+      return storyId ? createStoryTile(storyId) : null;
+    }
+    case 'talk': {
+      const talkBoardId =
+        typeof value['talkBoardId'] === 'string' ? value['talkBoardId'].trim() : '';
+      return talkBoardId ? createTalkTile(talkBoardId) : null;
+    }
+    case 'timer': {
+      const duration = value['durationSec'];
+      if (typeof duration !== 'number' || !Number.isFinite(duration)) return null;
+      return createTimerTile(duration);
+    }
+    default:
+      return null;
+  }
+}
+
+export function parseKidHomeConfig(raw: unknown): KidHomeConfig {
+  if (typeof raw !== 'object' || raw === null) return { tiles: [] };
+  const value = raw as Record<string, unknown>;
+  if (!Array.isArray(value['tiles'])) return { tiles: [] };
+  const seen = new Set<string>();
+  const tiles: KidTileConfig[] = [];
+  for (const entry of value['tiles']) {
+    if (tiles.length >= MAX_KID_TILES) break;
+    const tile = parseTile(entry);
+    if (!tile || seen.has(tile.id)) continue;
+    seen.add(tile.id);
+    tiles.push(tile);
+  }
+  return { tiles };
+}
+
+export function loadKidHomeConfig(
+  storage: Pick<Storage, 'getItem'> | null = safeStorage(),
+): KidHomeConfig {
+  try {
+    const raw = storage?.getItem(KID_HOME_STORAGE_KEY);
+    return parseKidHomeConfig(raw ? JSON.parse(raw) : null);
+  } catch {
+    return { tiles: [] };
+  }
+}
+
+export function saveKidHomeConfig(
+  config: KidHomeConfig,
+  storage: Pick<Storage, 'setItem'> | null = safeStorage(),
+): void {
+  try {
+    const clean = parseKidHomeConfig(config);
+    storage?.setItem(KID_HOME_STORAGE_KEY, JSON.stringify(clean));
+  } catch {
+    // Private mode or full storage: keep the screen working in memory.
+  }
+}
+
+export function addKidTile(
+  tiles: readonly KidTileConfig[],
+  tile: KidTileConfig,
+): readonly KidTileConfig[] {
+  if (tiles.length >= MAX_KID_TILES) return tiles;
+  if (tiles.some((existing) => existing.id === tile.id)) return tiles;
+  return [...tiles, tile];
+}
+
+export function removeKidTile(
+  tiles: readonly KidTileConfig[],
+  id: string,
+): readonly KidTileConfig[] {
+  const next = tiles.filter((tile) => tile.id !== id);
+  return next.length === tiles.length ? tiles : next;
+}
+
+export function moveKidTile(
+  tiles: readonly KidTileConfig[],
+  from: number,
+  to: number,
+): readonly KidTileConfig[] {
+  if (
+    from === to ||
+    from < 0 ||
+    to < 0 ||
+    from >= tiles.length ||
+    to >= tiles.length ||
+    !Number.isInteger(from) ||
+    !Number.isInteger(to)
+  ) {
+    return tiles;
+  }
+  const next = [...tiles];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+export function resolveKidTiles(
+  tiles: readonly KidTileConfig[],
+  sources: KidTileSources,
+): ResolvedKidTile[] {
+  const boards = new Map(sources.boards.map((board) => [board.id, board]));
+  const stories = new Map(sources.stories.map((story) => [story.id, story]));
+  const talkBoards = new Map(sources.talkBoards.map((board) => [board.id, board]));
+  const resolved: ResolvedKidTile[] = [];
+
+  for (const config of tiles) {
+    switch (config.kind) {
+      case 'board': {
+        const board = boards.get(config.boardId);
+        if (!board) break;
+        resolved.push({
+          config,
+          id: config.id,
+          kind: 'board',
+          label: board.title,
+          subtitle: boardTypeLabel(board.type),
+          symbolId: firstBoardSymbolId(board),
+          route: ['/board', board.id, 'show'],
+          queryParams: { from: 'kid' },
+        });
+        break;
+      }
+      case 'story': {
+        const story = stories.get(config.storyId);
+        if (!story) break;
+        resolved.push({
+          config,
+          id: config.id,
+          kind: 'story',
+          label: story.title,
+          subtitle: 'Соціальна історія',
+          symbolId: firstStorySymbolId(story),
+          route: ['/stories', story.id, 'read'],
+          queryParams: { from: 'kid' },
+        });
+        break;
+      }
+      case 'talk': {
+        const talk = talkBoards.get(config.talkBoardId);
+        if (!talk) break;
+        resolved.push({
+          config,
+          id: config.id,
+          kind: 'talk',
+          label: talk.title,
+          subtitle: `Спілкування · ${talk.size}`,
+          symbolId: firstTalkSymbolId(talk),
+          route: ['/talk', talk.id, 'show'],
+          queryParams: { from: 'kid' },
+        });
+        break;
+      }
+      case 'timer': {
+        const duration = shortTimerDuration(config.durationSec);
+        resolved.push({
+          config,
+          id: config.id,
+          kind: 'timer',
+          label: `Таймер · ${duration}`,
+          subtitle: 'Візуальний таймер',
+          symbolId: null,
+          route: ['/timer'],
+          queryParams: { from: 'kid', duration: String(config.durationSec) },
+        });
+        break;
+      }
+    }
+  }
+
+  return resolved;
+}
+
+function safeStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,270 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.kid-stage {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+
+  /* Reserve clearance below the top-right corner controls on tablets and whiteboards. */
+  @media (min-width: 640.02px) {
+    padding-top: 3.25rem;
+  }
+}
+
+.kid-grid {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  gap: clamp(0.625rem, 2vmin, 1.75rem);
+  overflow: hidden;
+  padding: 2px;
+}
+
+/* Landscape layouts (tablets in landscape, 1920x1080 whiteboards) */
+.kid-grid[data-count='1'] {
+  grid-template-columns: minmax(0, min(36rem, 100%));
+  grid-template-rows: minmax(0, min(36rem, 100%));
+  place-content: center;
+}
+
+.kid-grid[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, min(36rem, 100%));
+  max-width: 74rem;
+  margin-inline: auto;
+  align-content: center;
+}
+
+.kid-grid[data-count='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, min(34rem, 100%));
+  align-content: center;
+}
+
+.kid-grid[data-count='4'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  max-width: 82rem;
+  margin-inline: auto;
+}
+
+.kid-grid[data-count='5'] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+
+  .kid-tile {
+    grid-column: span 2;
+  }
+
+  .kid-tile:nth-child(4) {
+    grid-column: 2 / span 2;
+  }
+
+  .kid-tile:nth-child(5) {
+    grid-column: 4 / span 2;
+  }
+}
+
+.kid-grid[data-count='6'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+/* Portrait layouts (320px phones, portrait tablets) */
+@media (orientation: portrait) {
+  .kid-grid[data-count='1'] {
+    grid-template-columns: minmax(0, min(32rem, 100%));
+    grid-template-rows: minmax(0, min(34rem, 100%));
+    place-content: center;
+  }
+
+  .kid-grid[data-count='2'] {
+    grid-template-columns: minmax(0, min(32rem, 100%));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    max-width: none;
+    justify-content: center;
+    align-content: stretch;
+  }
+
+  .kid-grid[data-count='3'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    align-content: stretch;
+
+    .kid-tile {
+      grid-column: span 2;
+    }
+
+    .kid-tile:nth-child(3) {
+      grid-column: 2 / span 2;
+    }
+  }
+
+  .kid-grid[data-count='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    max-width: none;
+  }
+
+  .kid-grid[data-count='5'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+
+    .kid-tile {
+      grid-column: span 2;
+    }
+
+    .kid-tile:nth-child(4) {
+      grid-column: span 2;
+    }
+
+    .kid-tile:nth-child(5) {
+      grid-column: 2 / span 2;
+    }
+  }
+
+  .kid-grid[data-count='6'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.kid-tile {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.35rem, 1.4vmin, 1rem);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(0.5rem, 1.8vmin, 1.5rem);
+  border: var(--border-width-card, 2px) solid var(--color-card-border);
+  border-radius: var(--radius-xl, 24px);
+  background: var(--color-card-bg);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  overflow: hidden;
+  text-align: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--duration-fast, 120ms) var(--ease-standard),
+    border-color var(--duration-fast, 120ms) var(--ease-standard),
+    background-color var(--duration-fast, 120ms) var(--ease-standard);
+
+  &:hover {
+    border-color: var(--color-primary);
+    background: var(--color-surface-raised);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring-width, 3px) solid var(--color-focus-ring);
+    outline-offset: -3px;
+  }
+}
+
+.kid-tile__picture {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kid-tile__label {
+  flex: 0 0 auto;
+  width: 100%;
+  font-family: var(--font-board);
+  font-size: clamp(1rem, 2.8vmin, 2.25rem);
+  font-weight: var(--weight-extrabold, 800);
+  line-height: 1.15;
+  color: var(--color-text);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.kid-status {
+  margin: 0;
+  font-size: var(--text-xl, 1.5rem);
+  font-weight: var(--weight-bold, 700);
+  color: var(--color-text-muted);
+}
+
+.kid-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4, 16px);
+  max-width: 34rem;
+  padding: var(--space-6, 24px);
+  border: var(--border-width-card, 2px) solid var(--color-card-border);
+  border-radius: var(--radius-xl, 24px);
+  background: var(--color-card-bg);
+  text-align: center;
+}
+
+.kid-empty__title {
+  margin: 0;
+  font-family: var(--font-board);
+  font-size: clamp(1.375rem, 3.2vmin, 2rem);
+  line-height: var(--leading-tight, 1.2);
+}
+
+.kid-empty__hint {
+  margin: 0;
+  font-size: var(--text-base, 1.125rem);
+  color: var(--color-text-muted);
+  line-height: var(--leading-normal, 1.45);
+}
+
+:host-context([data-theme='contrast']) .kid-tile {
+  background: #000000;
+  color: #ffea00;
+  border-color: #ffea00;
+  box-shadow: none;
+
+  &:hover {
+    background: #1a1a1a;
+    border-color: #ffffff;
+  }
+
+  .kid-tile__label {
+    color: #ffea00;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kid-tile {
+    transition: none;
+
+    &:active {
+      transform: none;
+    }
+  }
+}

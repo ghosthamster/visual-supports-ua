@@ -34,11 +34,17 @@ export class BoardSession {
   private saving = Promise.resolve(true);
 
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   readonly canGoBack = !!this.router.currentNavigation()?.previousNavigation;
+  readonly fromKid = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
   readonly revision = signal(0);
 
   goBack(): void {
+    if (this.fromKid()) {
+      void this.router.navigate(['/kid'], { replaceUrl: true });
+      return;
+    }
     if (this.canGoBack) this.location.back();
     else void this.router.navigate(['/board', this.board()!.id, 'edit'], { replaceUrl: true });
   }
@@ -65,11 +71,12 @@ export class BoardSession {
   });
 
   constructor() {
-    inject(ActivatedRoute)
-      .paramMap.pipe(takeUntilDestroyed())
-      .subscribe((params) => {
-        void this.load(params.get('id')!);
-      });
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      this.fromKid.set(params.get('from') === 'kid');
+    });
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      void this.load(params.get('id')!);
+    });
     this.destroyRef.onDestroy(() => {
       this.generation++;
       void this.flush();

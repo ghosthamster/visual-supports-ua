@@ -41,6 +41,7 @@ describe('App', () => {
       'Набори',
       'Символи',
       'Таймер',
+      'Дитячий екран',
       'Теми',
       'Налаштування',
       'Про проєкт',
@@ -79,10 +80,10 @@ describe('App', () => {
     expect(document.activeElement).toBe(links[1]);
 
     popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    expect(document.activeElement).toBe(links[5]);
+    expect(document.activeElement).toBe(links[links.length - 1]);
 
     popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    expect(document.activeElement).toBe(links[4]);
+    expect(document.activeElement).toBe(links[links.length - 2]);
 
     popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     expect(document.activeElement).toBe(links[0]);
@@ -244,5 +245,33 @@ describe('App', () => {
     await TestBed.inject(Router).navigateByUrl('/');
     await fixture.whenStable();
     expect(footer?.classList.contains('unrouted')).toBe(false);
+  });
+
+  it('hides header, nav, and footer on /kid and child modes launched with ?from=kid', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/kid/setup');
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('header.app-header')).not.toBeNull();
+    expect(el.querySelector('footer.app-footer')).not.toBeNull();
+
+    await router.navigateByUrl('/kid');
+    await fixture.whenStable();
+    expect(el.querySelector('header.app-header')).toBeNull();
+    expect(el.querySelector('footer.app-footer')).toBeNull();
+    expect(el.querySelector('nav')).toBeNull();
+
+    await router.navigateByUrl('/timer?from=kid&duration=300');
+    await fixture.whenStable();
+    expect(el.querySelector('header.app-header')).toBeNull();
+    expect(el.querySelector('footer.app-footer')).toBeNull();
+
+    await router.navigateByUrl('/timer');
+    await fixture.whenStable();
+    expect(el.querySelector('header.app-header')).not.toBeNull();
+    expect(el.querySelector('footer.app-footer')).not.toBeNull();
   });
 });

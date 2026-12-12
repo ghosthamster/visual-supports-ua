@@ -1,3 +1,4 @@
+@if (!isKidShell()) {
 <header class="app-header no-print">
   <div class="header-inner">
     <a routerLink="/" class="brand">
@@ -116,6 +117,15 @@
                       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
                         <circle cx="12" cy="13" r="8" />
                         <path d="M12 9v4l2.5 2.5M9 2h6" />
+                      </svg>
+                    }
+                    @case ('kid') {
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
+                        <rect x="6" y="7.5" width="4.5" height="4" rx="1" />
+                        <rect x="13.5" y="7.5" width="4.5" height="4" rx="1" />
+                        <rect x="6" y="13.5" width="4.5" height="3.5" rx="1" />
+                        <rect x="13.5" y="13.5" width="4.5" height="3.5" rx="1" />
                       </svg>
                     }
                     @case ('themes') {
@@ -270,11 +280,13 @@
     </div>
   </div>
 </header>
+}
 
-<main class="app-main">
+<main class="app-main" [class.is-kid-shell]="isKidShell()">
   <router-outlet />
 </main>
 
+@if (!isKidShell()) {
 <footer class="app-footer no-print" [class.unrouted]="!routed()">
   <div class="footer-inner">
     <a
@@ -294,3 +306,4 @@
 </footer>
 
 <app-update />
+}

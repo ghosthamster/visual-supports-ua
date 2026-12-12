@@ -1,9 +1,10 @@
-<header class="head">
-  <h1>Таймер</h1>
-  <p>Диск повільно зменшується — дитина бачить, скільки часу лишилось, і готується до зміни.</p>
-</header>
+@if (!fromKid()) {
+  <header class="head">
+    <h1>Таймер</h1>
+    <p>Диск повільно зменшується — дитина бачить, скільки часу лишилось, і готується до зміни.</p>
+  </header>
 
-<form class="setup" (submit)="$event.preventDefault(); start()">
+  <form class="setup" (submit)="$event.preventDefault(); start()">
   <fieldset class="group">
     <legend>Скільки часу?</legend>
     <div class="presets">
@@ -167,11 +168,12 @@
     </label>
   </fieldset>
 
-  <button type="submit" class="start vs-btn">Запустити таймер</button>
-</form>
+    <button type="submit" class="start vs-btn">Запустити таймер</button>
+  </form>
+}
 
 @if (running()) {
   <app-show-board title="Таймер" [soundToggle]="false" (exit)="stop()">
-    <app-timer-run [settings]="settings()" />
+    <app-timer-run [settings]="runSettings()" />
   </app-show-board>
 }

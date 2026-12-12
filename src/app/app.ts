@@ -29,6 +29,7 @@ export type NavIcon =
   | 'sets'
   | 'symbols'
   | 'timer'
+  | 'kid'
   | 'themes'
   | 'settings'
   | 'about';
@@ -53,6 +54,7 @@ export const MORE_NAV_ITEMS: readonly NavItem[] = [
   { path: '/sets', label: 'Набори', icon: 'sets' },
   { path: '/symbols', label: 'Символи', icon: 'symbols', matchPrefixes: ['/vocabulary'] },
   { path: '/timer', label: 'Таймер', icon: 'timer' },
+  { path: '/kid/setup', label: 'Дитячий екран', icon: 'kid', matchPrefixes: ['/kid'] },
   { path: '/themes', label: 'Теми', icon: 'themes' },
   { path: '/settings', label: 'Налаштування', icon: 'settings' },
   { path: '/about', label: 'Про проєкт', icon: 'about' },
@@ -61,6 +63,14 @@ export const MORE_NAV_ITEMS: readonly NavItem[] = [
 function urlMatchesPrefix(url: string, prefix: string): boolean {
   const path = url.split(/[?#]/)[0] || '/';
   return path === prefix || path.startsWith(`${prefix}/`);
+}
+
+export function isKidShellUrl(url: string): boolean {
+  const [rawPath, query = ''] = url.split('?');
+  const path = rawPath.split('#')[0] || '/';
+  if (path === '/kid' || path === '/kid/') return true;
+  const params = new URLSearchParams(query.split('#')[0]);
+  return params.get('from') === 'kid';
 }
 
 @Component({
@@ -88,12 +98,13 @@ export class App {
   private readonly themeTrigger = viewChild<ElementRef<HTMLButtonElement>>('themeTrigger');
   private readonly themePopover = viewChild<ElementRef<HTMLDivElement>>('themePopover');
 
-  private readonly currentUrl = signal(this.router.url);
+  private readonly currentUrl = signal(this.initialUrl());
   /**
    * False until the first navigation settles. The footer stays invisible until then: before the
    * page's chunk has loaded the footer sits high on the screen and would jump when the page fills in.
    */
   protected readonly routed = signal(this.router.navigated);
+  protected readonly isKidShell = computed(() => isKidShellUrl(this.currentUrl()));
 
   protected readonly moreMenuOpen = signal(false);
   protected readonly morePopoverTop = signal<number | null>(null);
@@ -461,6 +472,12 @@ export class App {
     const items = this.getMenuItems();
     const active = items.find((item) => item.getAttribute('aria-checked') === 'true');
     (active ?? items[0])?.focus();
+  }
+
+  private initialUrl(): string {
+    const loc = this.document.defaultView?.location;
+    if (this.router.navigated || !loc) return this.router.url;
+    return `${loc.pathname}${loc.search}`;
   }
 
   private updatePopoverPosition(): void {

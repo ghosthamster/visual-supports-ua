@@ -1,0 +1,137 @@
+import { Location } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import type { SymbolRecord } from '../../core/models';
+import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { TalkBoardRepository } from '../../core/services/talk-board-repository';
+import type { TalkBoard } from '../../core/talk-board';
+import { TalkShow } from './talk-show';
+
+/** Standalone full-screen child view for a communication board (`/talk/:id/show`). */
+@Component({
+  selector: 'app-talk-show-page',
+  imports: [RouterLink, TalkShow],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (board(); as current) {
+      <app-talk-show
+        [board]="current"
+        [images]="images()"
+        (soundChange)="toggleSound($event)"
+        (exit)="goBack()"
+      />
+    } @else if (error()) {
+      <div class="state-box">
+        <p role="alert">{{ error() }}</p>
+        @if (fromKid()) {
+          <a class="vs-btn" routerLink="/kid">Назад на дитячий екран</a>
+        } @else {
+          <a class="vs-btn" routerLink="/talk">До дошок спілкування</a>
+        }
+      </div>
+    } @else {
+      <div class="state-box">
+        <p role="status">Відкриваю дошку…</p>
+      </div>
+    }
+  `,
+  styles: `
+    .state-box {
+      display: grid;
+      justify-items: start;
+      gap: var(--space-4, 16px);
+      padding: var(--space-6, 24px);
+    }
+  `,
+})
+export class TalkShowPage {
+  private readonly repo = inject(TalkBoardRepository);
+  private readonly library = inject(SymbolLibraryService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+
+  private readonly canGoBack = !!this.router.currentNavigation()?.previousNavigation;
+  private generation = 0;
+
+  protected readonly fromKid = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
+  protected readonly board = signal<TalkBoard | undefined>(undefined);
+  protected readonly records = signal(new Map<string, SymbolRecord>());
+  protected readonly images = signal(new Map<string, string>());
+  protected readonly error = signal('');
+
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      this.fromKid.set(params.get('from') === 'kid');
+    });
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const id = params.get('id');
+      if (id) void this.load(id);
+    });
+    effect((onCleanup) => {
+      const records = this.records();
+      const urls = new Map<string, string>();
+      for (const record of records.values()) {
+        urls.set(record.id, this.library.acquireObjectUrl(record));
+      }
+      this.images.set(urls);
+      onCleanup(() => {
+        for (const record of records.values()) {
+          if (record.imageBlob) this.library.releaseObjectUrl(record.id);
+        }
+      });
+    });
+  }
+
+  protected async toggleSound(sound: boolean): Promise<void> {
+    const current = this.board();
+    if (!current) return;
+    const updated = { ...current, sound };
+    this.board.set(updated);
+    try {
+      const saved = await this.repo.save(updated);
+      if (this.board()?.id === saved.id) this.board.set(saved);
+    } catch {
+      // Keep working in-memory if another tab edited the board.
+    }
+  }
+
+  protected goBack(): void {
+    if (this.fromKid()) {
+      void this.router.navigate(['/kid'], { replaceUrl: true });
+      return;
+    }
+    const id = this.board()?.id;
+    if (this.canGoBack) this.location.back();
+    else if (id) void this.router.navigate(['/talk', id], { replaceUrl: true });
+    else void this.router.navigate(['/talk'], { replaceUrl: true });
+  }
+
+  private async load(id: string): Promise<void> {
+    const gen = ++this.generation;
+    this.board.set(undefined);
+    this.records.set(new Map());
+    this.error.set('');
+    try {
+      const board = await this.repo.get(id);
+      if (gen !== this.generation) return;
+      if (!board) {
+        this.error.set('Дошку не знайдено. Можливо, її видалено.');
+        return;
+      }
+      const pictures = await this.repo.pictures(board);
+      if (gen !== this.generation) return;
+      this.records.set(pictures);
+      this.board.set(board);
+    } catch {
+      if (gen === this.generation) this.error.set('Не вдалося відкрити дошку.');
+    }
+  }
+}

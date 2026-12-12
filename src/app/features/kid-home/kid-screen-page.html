@@ -1,0 +1,33 @@
+<app-show-board
+  title="Дитячий екран"
+  [soundToggle]="false"
+  [showReset]="false"
+  (exit)="exitToSetup()"
+>
+  <div class="kid-stage">
+    @if (!loaded()) {
+      <h1 class="sr-only">Дитячий екран</h1>
+      <p class="kid-status" role="status">Відкриваю дитячий екран…</p>
+    } @else if (tiles().length) {
+      <h1 class="sr-only">Дитячий екран</h1>
+      <div class="kid-grid" [attr.data-count]="tiles().length">
+        @for (tile of tiles(); track tile.id) {
+          <button type="button" class="kid-tile" (click)="openTile(tile)">
+            <span class="kid-tile__picture" aria-hidden="true">
+              <app-kid-tile-visual [kind]="tile.kind" [symbolId]="tile.symbolId" />
+            </span>
+            <span class="kid-tile__label">{{ tile.label }}</span>
+          </button>
+        }
+      </div>
+    } @else {
+      <section class="kid-empty" aria-labelledby="kid-empty-title">
+        <h1 id="kid-empty-title" class="kid-empty__title">Дитячий екран ще не налаштовано</h1>
+        <p class="kid-empty__hint">
+          Дорослий може вийти кнопкою у верхньому правому куті (утримувати або натиснути двічі),
+          щоб додати дошки, історії або таймер.
+        </p>
+      </section>
+    }
+  </div>
+</app-show-board>

@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { ShowSoundService } from '../boards/show-sound.service';
 import {
@@ -21,6 +23,12 @@ import { TimerRun } from './timer-run';
 
 const SECOND_STEP = 5;
 
+function parseDurationParam(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? clampSeconds(parsed) : null;
+}
+
 /** «Таймер»: teacher setup, then the full-screen visual timer. */
 @Component({
   selector: 'app-timer-page',
@@ -32,12 +40,34 @@ const SECOND_STEP = 5;
 })
 export class TimerPage {
   private readonly sound = inject(ShowSoundService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
 
   protected readonly presets = PRESET_MINUTES;
   protected readonly colors = TIMER_COLORS;
   protected readonly settings = signal<TimerSettings>(loadTimerSettings());
+  protected readonly fromKid = signal(this.route?.snapshot.queryParamMap.get('from') === 'kid');
+  private readonly kidDurationSec = signal<number | null>(
+    parseDurationParam(this.route?.snapshot.queryParamMap.get('duration')),
+  );
+  protected readonly runSettings = computed<TimerSettings>(() => {
+    const base = this.settings();
+    const duration = this.kidDurationSec();
+    return this.fromKid() && duration !== null ? { ...base, durationSec: duration } : base;
+  });
   protected readonly running = signal(false);
   protected readonly query = signal('');
+
+  constructor() {
+    this.route?.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const fromKid = params.get('from') === 'kid';
+      this.fromKid.set(fromKid);
+      this.kidDurationSec.set(parseDurationParam(params.get('duration')));
+      if (fromKid && !this.running()) {
+        this.launch(false);
+      }
+    });
+  }
 
   protected readonly minutes = computed(() => Math.floor(this.settings().durationSec / 60));
   protected readonly seconds = computed(() => this.settings().durationSec % 60);
@@ -103,18 +133,25 @@ export class TimerPage {
   }
 
   protected start(): void {
-    const settings = this.settings();
-    saveTimerSettings(settings);
-    this.sound.stopAll();
-    this.sound.setEnabled(settings.sound);
-    // The start tap is the user gesture that lets the end-of-timer chime play later.
-    this.sound.unlock();
-    this.running.set(true);
+    this.launch(true);
   }
 
   protected stop(): void {
     this.sound.close();
     this.running.set(false);
+    if (this.fromKid()) {
+      void this.router?.navigate(['/kid'], { replaceUrl: true });
+    }
+  }
+
+  private launch(persist: boolean): void {
+    const active = this.runSettings();
+    if (persist) saveTimerSettings(this.settings());
+    this.sound.stopAll();
+    this.sound.setEnabled(active.sound);
+    // The start tap is the user gesture that lets the end-of-timer chime play later.
+    this.sound.unlock();
+    this.running.set(true);
   }
 
   private patch(change: Partial<TimerSettings>): void {

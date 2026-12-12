@@ -23,6 +23,7 @@ export class StorySession {
   private readonly library = inject(SymbolLibraryService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
 
   private readonly pictures = signal(new Map<string, Picture | null>());
@@ -35,6 +36,7 @@ export class StorySession {
   private saving = Promise.resolve(true);
 
   readonly canGoBack = !!this.router.currentNavigation()?.previousNavigation;
+  readonly fromKid = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
   readonly revision = signal(0);
   readonly story = signal<Story | undefined>(undefined);
   readonly error = signal('');
@@ -50,12 +52,13 @@ export class StorySession {
   );
 
   constructor() {
-    inject(ActivatedRoute)
-      .paramMap.pipe(takeUntilDestroyed())
-      .subscribe((params) => {
-        const id = params.get('id');
-        if (id) void this.load(id);
-      });
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      this.fromKid.set(params.get('from') === 'kid');
+    });
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const id = params.get('id');
+      if (id) void this.load(id);
+    });
     this.destroyRef.onDestroy(() => {
       this.generation++;
       void this.flush();
@@ -64,6 +67,10 @@ export class StorySession {
   }
 
   goBack(): void {
+    if (this.fromKid()) {
+      void this.router.navigate(['/kid'], { replaceUrl: true });
+      return;
+    }
     const story = this.story();
     if (this.canGoBack) this.location.back();
     else if (story) void this.router.navigate(['/stories', story.id, 'edit'], { replaceUrl: true });

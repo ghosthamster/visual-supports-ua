@@ -75,6 +75,12 @@ export const routes: Routes = [
     data: { title: 'Таймер' },
   },
   {
+    path: 'kid',
+    loadChildren: () =>
+      import('./features/kid-home/kid-home.routes').then((m) => m.KID_HOME_ROUTES),
+    data: { title: 'Дитячий екран' },
+  },
+  {
     path: 'settings',
     loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
     data: { title: 'Налаштування' },
