@@ -18,10 +18,14 @@ export function todayIndex(): number {
   return (new Date().getDay() + 6) % 7;
 }
 
+/** The day a board of `length` days opens on when `today` is the local weekday (0 = Monday). */
+export function openingDayFor(today: number, length: number): number {
+  return today < length ? today : 0;
+}
+
 /** A weekday-only board starts on Monday at the weekend. */
 export function openingDay(length: number): number {
-  const today = todayIndex();
-  return today < length ? today : 0;
+  return openingDayFor(todayIndex(), length);
 }
 
 export function dayLabel(index: number, count: number): string {

@@ -9,10 +9,18 @@ import {
   model,
   output,
   signal,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 import type { Board } from '../../../core/models';
-import { DAY_NAMES, dayLabel, SHORT_DAYS, todayIndex, weekColumns } from '../../../core/week';
+import {
+  DAY_NAMES,
+  dayLabel,
+  openingDayFor,
+  SHORT_DAYS,
+  todayIndex,
+  weekColumns,
+} from '../../../core/week';
 import {
   BoardMode,
   resolveBoardFontStack,
@@ -37,7 +45,7 @@ import { SymbolCard } from '../symbol-card/symbol-card';
     '(document:keydown)': 'onKey($event)',
     '(touchstart)': 'startSwipe($event)',
     '(touchend)': 'endSwipe($event)',
-    '(document:visibilitychange)': 'today.set(localDay())',
+    '(document:visibilitychange)': 'onVisibility()',
   },
 })
 export class WeekBoard {
@@ -53,7 +61,6 @@ export class WeekBoard {
   protected readonly names = DAY_NAMES;
   protected readonly short = SHORT_DAYS;
   protected readonly dayLabel = dayLabel;
-  protected readonly localDay = todayIndex;
   protected readonly today = signal(todayIndex());
   protected readonly label = resolveItemLabel;
   protected readonly image = resolveItemImage;
@@ -75,18 +82,40 @@ export class WeekBoard {
   });
   protected readonly filled = computed(() => this.selected().items.some((item) => item.symbolId));
   private readonly tabs = viewChildren<ElementRef<HTMLButtonElement>>('tab');
+  private readonly prev = viewChild<ElementRef<HTMLButtonElement>>('prev');
+  private readonly next = viewChild<ElementRef<HTMLButtonElement>>('next');
   private touch?: Touch;
 
   constructor() {
-    let timer: ReturnType<typeof setTimeout>;
-    const refresh = () => {
-      this.today.set(todayIndex());
-      const midnight = new Date();
-      midnight.setHours(24, 0, 0, 0);
-      timer = setTimeout(refresh, midnight.getTime() - Date.now());
-    };
-    refresh();
-    inject(DestroyRef).onDestroy(() => clearTimeout(timer));
+    this.refresh();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
+  private timer?: ReturnType<typeof setTimeout>;
+
+  /**
+   * Re-reads the local day and re-arms the timer for the next local midnight. Timers drift or
+   * pause while a device sleeps, so this also runs when the page becomes visible again.
+   */
+  private refresh(): void {
+    clearTimeout(this.timer);
+    const previous = this.today();
+    const current = todayIndex();
+    if (current !== previous) {
+      this.today.set(current);
+      // The kid screen follows the calendar, unless someone is looking at another day.
+      const length = this.columns().length;
+      if (this.mode() === 'show' && this.day() === openingDayFor(previous, length)) {
+        this.day.set(openingDayFor(current, length));
+      }
+    }
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    this.timer = setTimeout(() => this.refresh(), Math.max(midnight.getTime() - Date.now(), 1000));
+  }
+
+  protected onVisibility(): void {
+    if (document.visibilityState === 'visible') this.refresh();
   }
 
   protected go(delta: number): void {
@@ -102,7 +131,13 @@ export class WeekBoard {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     this.go(event.key === 'ArrowLeft' ? -1 : 1);
-    if (editing) this.tabs()[this.day()].nativeElement.focus();
+    // The focused card is replaced by the next day's cards, so keep focus on something that stays.
+    const target = editing
+      ? this.tabs()[this.day()]
+      : event.key === 'ArrowLeft'
+        ? this.prev()
+        : this.next();
+    target?.nativeElement.focus();
   }
 
   protected startSwipe(event: TouchEvent): void {

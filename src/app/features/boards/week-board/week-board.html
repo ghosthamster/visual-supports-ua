@@ -8,6 +8,7 @@
   <div class="day-nav" role="group" aria-label="Перегортання днів">
     <button
       type="button"
+      #prev
       class="vs-btn vs-btn--secondary"
       aria-label="Попередній день"
       (click)="go(-1)"
@@ -22,6 +23,7 @@
     </span>
     <button
       type="button"
+      #next
       class="vs-btn vs-btn--secondary"
       aria-label="Наступний день"
       (click)="go(1)"
