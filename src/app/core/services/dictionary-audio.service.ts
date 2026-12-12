@@ -14,35 +14,15 @@ export function normalizeSpeechText(text: string): string {
     .toLocaleLowerCase('uk-UA');
 }
 
-/**
- * Aliases that mean the same as their label although they are not inflected forms of it. Keep it
- * tiny: a wrong alias makes the app say a different word than the one on the card.
- */
-const ALIAS_ALLOWLIST: ReadonlySet<string> = new Set(['іти до школи']);
+// Limit exceptions to specific alias/label pairs so they cannot voice an unrelated entry.
+const ALIAS_ALLOWLIST = new Map([['іти до школи', 'йти до школи']]);
 
-/** Words shorter than this must match exactly; longer ones may differ after this many letters. */
-const STEM_LENGTH = 4;
-
-/**
- * True when `alias` is just another form of `label` (same number of words, each word equal or
- * sharing its first four letters: «роздягнутись» for «роздягнутися»), or is on the allowlist.
- * A search alias with another meaning («не пий це» for «отрута», «прийшов до школи» for «йти до
- * школи») must not borrow the label's voice file.
- */
+/** Only spelling variants can borrow a label's audio. Search aliases may mean different things. */
 export function aliasSoundsLikeLabel(alias: string, label: string): boolean {
-  if (ALIAS_ALLOWLIST.has(alias)) return true;
-  const a = alias.split(' ');
-  const b = label.split(' ');
-  return (
-    a.length === b.length &&
-    a.every(
-      (word, i) =>
-        word === b[i] ||
-        (word.length >= STEM_LENGTH &&
-          b[i].length >= STEM_LENGTH &&
-          word.slice(0, STEM_LENGTH) === b[i].slice(0, STEM_LENGTH)),
-    )
-  );
+  const key = normalizeSpeechText(alias);
+  const target = normalizeSpeechText(label);
+  const spelling = (word: string) => word.replace(/[\s\p{Dash_Punctuation}]+/gu, ' ');
+  return ALIAS_ALLOWLIST.get(key) === target || spelling(key) === spelling(target);
 }
 
 /**

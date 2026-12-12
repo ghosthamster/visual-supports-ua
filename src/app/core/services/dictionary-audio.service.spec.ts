@@ -17,16 +17,6 @@ describe('normalizeSpeechText', () => {
 
 describe('DictionaryAudioService', () => {
   const entry = VOCABULARY_UK.find((e) => e.aliases?.length && !e.aliases[0].includes(' '))!;
-  // A search alias that is only another form of its label («роздягнутись» for «роздягнутися»).
-  const inflected = VOCABULARY_UK.flatMap((e) =>
-    (e.aliases ?? []).map((alias) => ({ e, alias })),
-  ).find(
-    ({ e, alias }) =>
-      normalizeSpeechText(alias) !== normalizeSpeechText(e.uk) &&
-      aliasSoundsLikeLabel(normalizeSpeechText(alias), normalizeSpeechText(e.uk)),
-  )!;
-  const alias = inflected.alias;
-
   function stubManifest(manifest: unknown, ok = true) {
     const fetchMock = vi.fn().mockResolvedValue({ ok, json: () => Promise.resolve(manifest) });
     vi.stubGlobal('fetch', fetchMock);
@@ -46,11 +36,18 @@ describe('DictionaryAudioService', () => {
     expect(service.urlFor('')).toBeUndefined();
   });
 
-  it('maps an inflected alias to the voiced label', async () => {
-    stubManifest({ [normalizeSpeechText(inflected.e.uk)]: 'abc123.mp3' });
+  it('leaves unrelated aliases and inflections to the device voice', async () => {
+    stubManifest({
+      ножиці: 'scissors.mp3',
+      цукор: 'sugar.mp3',
+      пізно: 'late.mp3',
+      роздягнутися: 'change.mp3',
+    });
     const service = TestBed.inject(DictionaryAudioService);
     await service.load();
-    expect(service.urlFor(alias)).toBe('audio/uk/abc123.mp3');
+    for (const alias of ['ножичок', 'цукорниця', 'пізніше', 'роздягнутись']) {
+      expect(service.urlFor(alias)).toBeUndefined();
+    }
   });
 
   it('does not borrow the voice of a label whose meaning differs', async () => {
@@ -69,8 +66,15 @@ describe('DictionaryAudioService', () => {
     expect(service.urlFor('іти до школи')).toBe('audio/uk/school.mp3');
   });
 
-  it('only treats inflected forms as the same word', () => {
-    expect(aliasSoundsLikeLabel('роздягнутись', 'роздягнутися')).toBe(true);
+  it('accepts only spelling variants and explicit alias/label pairs', () => {
+    expect(aliasSoundsLikeLabel(' МʼЯЧ–антистрес ', "м'яч  антистрес")).toBe(true);
+    expect(aliasSoundsLikeLabel('м’яч-антистрес', "м'яч‑антистрес")).toBe(true);
+    expect(aliasSoundsLikeLabel('іти до школи', 'йти до школи')).toBe(true);
+    expect(aliasSoundsLikeLabel('іти до школи', 'школа')).toBe(false);
+    expect(aliasSoundsLikeLabel('роздягнутись', 'роздягнутися')).toBe(false);
+    expect(aliasSoundsLikeLabel('ножичок', 'ножиці')).toBe(false);
+    expect(aliasSoundsLikeLabel('цукорниця', 'цукор')).toBe(false);
+    expect(aliasSoundsLikeLabel('пізніше', 'пізно')).toBe(false);
     expect(aliasSoundsLikeLabel('не пий це', 'отрута')).toBe(false);
     expect(aliasSoundsLikeLabel('прийшов до школи', 'йти до школи')).toBe(false);
     expect(aliasSoundsLikeLabel('мама', 'тато')).toBe(false);
@@ -79,12 +83,12 @@ describe('DictionaryAudioService', () => {
 
   it('prefers an exact manifest entry over an alias', async () => {
     stubManifest({
-      [normalizeSpeechText(inflected.e.uk)]: 'label.mp3',
-      [normalizeSpeechText(alias)]: 'alias.mp3',
+      'йти до школи': 'label.mp3',
+      'іти до школи': 'alias.mp3',
     });
     const service = TestBed.inject(DictionaryAudioService);
     await service.load();
-    expect(service.urlFor(alias)).toBe('audio/uk/alias.mp3');
+    expect(service.urlFor('іти до школи')).toBe('audio/uk/alias.mp3');
   });
 
   it('loads once and survives a failed or malformed manifest', async () => {

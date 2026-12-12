@@ -249,6 +249,93 @@ describe('UkSpeechService', () => {
       });
     });
 
+    describe('segmented speech', () => {
+      const segments = ['1', '  МАМА ', 'Зроби   вдих'];
+      const text = '1. МАМА. Зроби вдих';
+      const manifest = { '1': 'one.mp3', мама: 'label.mp3', 'зроби вдих': 'strategy.mp3' };
+
+      async function setup(clips: Record<string, string>) {
+        TestBed.resetTestingModule();
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => clips }));
+        TestBed.configureTestingModule({ providers: [UkSpeechService] });
+        await TestBed.inject(DictionaryAudioService).load();
+        vi.useFakeTimers();
+        return TestBed.inject(UkSpeechService);
+      }
+      afterEach(() => vi.useRealTimers());
+
+      it('plays normalized number, label and strategy clips in order with gaps, even if a stored clip is missing', async () => {
+        const service = await setup(manifest);
+        service.speak({ text, segments, recording: Promise.resolve(undefined) });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeAudio.all[0].src).toBe('audio/uk/one.mp3');
+        FakeAudio.all[0].onended?.();
+        expect(FakeAudio.all).toHaveLength(1);
+        vi.advanceTimersByTime(300);
+        expect(FakeAudio.all[1].src).toBe('audio/uk/label.mp3');
+        FakeAudio.all[1].onended?.();
+        vi.advanceTimersByTime(300);
+        expect(FakeAudio.all[2].src).toBe('audio/uk/strategy.mp3');
+        FakeAudio.all[2].onended?.();
+        vi.advanceTimersByTime(300);
+        expect(FakeAudio.all).toHaveLength(3);
+        expect(spoken).toHaveLength(0);
+      });
+
+      it('uses the full device utterance if even one segment has no clip', async () => {
+        const service = await setup({ мама: 'label.mp3', '1': 'one.mp3' });
+        service.speak({ text, segments });
+        expect(FakeAudio.all).toHaveLength(0);
+        expect(spoken.map((u) => u.text)).toEqual([text]);
+      });
+
+      it('plays only available segments when there is no Ukrainian device voice', async () => {
+        voices = [];
+        const service = await setup({ мама: 'label.mp3', 'зроби вдих': 'strategy.mp3' });
+        service.speak({ text, segments });
+        expect(FakeAudio.all[0].src).toBe('audio/uk/label.mp3');
+        FakeAudio.all[0].onended?.();
+        vi.advanceTimersByTime(300);
+        expect(FakeAudio.all[1].src).toBe('audio/uk/strategy.mp3');
+        expect(spoken).toHaveLength(0);
+      });
+
+      it('cancels a gap on stop or a new tap and ignores stale end events', async () => {
+        const service = await setup(manifest);
+        service.speak({ text, segments });
+        FakeAudio.all[0].onended?.();
+        service.stop();
+        vi.advanceTimersByTime(300);
+        expect(FakeAudio.all).toHaveLength(1);
+        service.speak({ text, segments });
+        FakeAudio.all[1].onended?.();
+        service.speak('мама');
+        vi.advanceTimersByTime(300);
+        expect(FakeAudio.all).toHaveLength(3);
+        expect(FakeAudio.all[2].src).toBe('audio/uk/label.mp3');
+        service.speak({ text, segments });
+        const stale = FakeAudio.all[3].onended;
+        service.speak('інше');
+        expect(FakeAudio.all[3].paused).toBe(true);
+        stale?.();
+        vi.advanceTimersByTime(300);
+        expect(FakeAudio.all).toHaveLength(4);
+        expect(spoken.map((u) => u.text)).toEqual(['інше']);
+      });
+
+      it('uses a recording for the whole level and falls back to segments on playback failure', async () => {
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:rec');
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+        const service = await setup(manifest);
+        service.speak({ text, segments, recording: new Blob(['voice']) });
+        expect(FakeAudio.all[0].src).toBe('blob:rec');
+        FakeAudio.all[0].onerror?.();
+        expect(FakeAudio.all[1].src).toBe('audio/uk/one.mp3');
+        FakeAudio.all[1].onerror?.();
+        expect(spoken.map((u) => u.text)).toEqual([text]);
+      });
+    });
+
     it('plays the dictionary file instead of the device voice', () => {
       const service = TestBed.inject(UkSpeechService);
       service.speak('мама');

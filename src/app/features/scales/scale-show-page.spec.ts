@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { defaultScaleLevels, type Scale } from '../../core/scale';
 import { ScaleRepository } from '../../core/services/scale-repository';
+import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { KidSession } from '../kid-home/kid-session';
 import { ScaleShowPage } from './scale-show-page';
 
@@ -40,6 +41,40 @@ describe('ScaleShowPage', () => {
   afterEach(() => {
     sessionStorage.clear();
     vi.restoreAllMocks();
+  });
+
+  it('passes the level number, label and optional strategy separately for dictionary playback', async () => {
+    const initial = makeScale({ sound: true });
+    delete initial.levels[1].strategy;
+    const speak = vi.spyOn(UkSpeechService.prototype, 'speak').mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: ScaleRepository,
+          useValue: {
+            get: async () => initial,
+            pictures: async () => new Map(),
+          },
+        },
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/scales/scale-1/show', ScaleShowPage);
+    await harness.fixture.whenStable();
+    const buttons = harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('.level-btn');
+    buttons[0].click();
+    expect(speak).toHaveBeenCalledWith({
+      text: '1. Рівень 1. Крок 1',
+      segments: ['1', 'Рівень 1', 'Крок 1'],
+      recording: undefined,
+    });
+    buttons[1].click();
+    expect(speak).toHaveBeenLastCalledWith({
+      text: '2. Рівень 2',
+      segments: ['2', 'Рівень 2'],
+      recording: undefined,
+    });
   });
 
   it('serializes concurrent sound toggles and highlights tapped levels', async () => {

@@ -146,12 +146,12 @@ export class ScaleShow {
   protected selectLevel(level: ScaleLevel): void {
     this.selectedNumber.set(level.number);
     this.speech.setEnabled(this.scale().sound);
-    const spoken = level.strategy
-      ? `${level.number}. ${level.label}. ${level.strategy}`
-      : `${level.number}. ${level.label}`;
+    const segments = [String(level.number), level.label];
+    if (level.strategy) segments.push(level.strategy);
     // A recording replaces the whole phrase (label and strategy), as the teacher recorded it.
     this.speech.speak({
-      text: spoken,
+      text: segments.join('. '),
+      segments,
       recording: this.clips.get(level.recordingId),
     });
   }
