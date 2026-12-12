@@ -26,6 +26,10 @@
   <p class="error-banner" role="alert">{{ error() }}</p>
 }
 
+@if (notice()) {
+  <p class="error-banner" role="status">{{ notice() }}</p>
+}
+
 @if (validationMessage()) {
   <p class="error-banner" role="alert">{{ validationMessage() }}</p>
 }
@@ -93,6 +97,13 @@
     </label>
   </section>
 
+  @if (hiddenLevelNumbers()) {
+    <p class="hint">
+      Рівні {{ hiddenLevelNumbers() }} приховано, але їхній вміст збережено до закриття сторінки.
+      Поверніть більшу кількість рівнів, щоб відновити їх.
+    </p>
+  }
+
   @if (current.sound) {
     <p class="hint">
       Для озвучення потрібен український голос на пристрої. Без нього рівні підсвічуватимуться без
@@ -152,7 +163,7 @@
                 [attr.maxlength]="maxLabelLength"
                 [value]="level.label"
                 (input)="onLevelText(i, 'label', labelInput.value)"
-                (blur)="onLevelBlur()"
+                (blur)="onLevelBlur(i, 'label', labelInput)"
               />
             </label>
 
@@ -166,7 +177,7 @@
                 [value]="level.description ?? ''"
                 placeholder="Коротко: що відбувається на цьому рівні"
                 (input)="onLevelText(i, 'description', descInput.value)"
-                (blur)="onLevelBlur()"
+                (blur)="onLevelBlur(i, 'description', descInput)"
               />
             </label>
 
@@ -180,7 +191,7 @@
                 [value]="level.strategy ?? ''"
                 placeholder="Наприклад: подихати, попросити перерву, одягти навушники"
                 (input)="onLevelText(i, 'strategy', strategyInput.value)"
-                (blur)="onLevelBlur()"
+                (blur)="onLevelBlur(i, 'strategy', strategyInput)"
               />
             </label>
 

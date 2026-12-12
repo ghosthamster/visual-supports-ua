@@ -142,4 +142,51 @@ describe('ScaleRepository', () => {
     expect(expanded.slice(0, 3).map((l) => l.label)).toEqual(['Крок 1', 'Крок 2', 'Крок 3']);
     expect(expanded.slice(3).map((l) => l.number)).toEqual([4, 5]);
   });
+
+  it('drops pictures deleted from the library inside the save transaction', async () => {
+    const photo: SymbolRecord = {
+      id: 'photo:abc',
+      source: 'photo',
+      sourceId: 'abc',
+      labelUk: 'фото',
+      keywords: [],
+      attribution: 'Фото',
+    };
+    await db.symbols.add(photo);
+    const created = await repo.create({
+      title: 'Фото',
+      levelCount: 3,
+      levels: defaultScaleLevels(3).map((l, i) => ({ ...l, symbolId: i === 0 ? photo.id : null })),
+    });
+    await db.symbols.delete(photo.id);
+
+    const saved = await repo.save({ ...created, title: 'Фото 2' });
+    expect(saved.levels[0].symbolId).toBeNull();
+    expect((await repo.get(created.id))?.levels[0].symbolId).toBeNull();
+  });
+
+  it('restores spare levels when growing and rejects transparent or non-hex colours', () => {
+    const five = defaultScaleLevels(5).map((l) => ({ ...l, label: `Крок ${l.number}` }));
+    const shrunk = resizeScaleLevels(five, 3);
+    const restored = resizeScaleLevels(shrunk, 5, five.slice(3));
+    expect(restored.map((l) => l.label)).toEqual(five.map((l) => l.label));
+
+    const scale = {
+      id: 's',
+      title: 'Т',
+      levelCount: 3 as const,
+      levels: defaultScaleLevels(3),
+      orientation: 'vertical' as const,
+      sound: true,
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    expect(validScale(scale)).toBe(true);
+    for (const color of ['#0000', '#00000000', 'red', 'rgb(1,2,3)', '#12345', '']) {
+      const bad = { ...scale, levels: scale.levels.map((l, i) => (i === 0 ? { ...l, color } : l)) };
+      expect(validScale(bad), color).toBe(false);
+    }
+    const short = { ...scale, levels: scale.levels.map((l, i) => (i === 0 ? { ...l, color: '#abc' } : l)) };
+    expect(validScale(short)).toBe(true);
+  });
 });

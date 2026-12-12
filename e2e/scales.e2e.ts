@@ -251,3 +251,83 @@ for (const theme of ['day', 'contrast'] as const) {
     expect(await horizontalOverflow(page), 'print @ 320px').toBe(0);
   });
 }
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 320, height: 640 },
+]) {
+  test(`show mode keeps each level's text inside its button and taps select that level @ ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await createFromTemplate(page, 'Мій біль');
+    await page.goto(`${new URL(page.url()).pathname}/show`);
+    const dialog = page.getByRole('dialog', { name: /Мій біль/ });
+    await expect(dialog).toBeVisible();
+
+    const buttons = dialog.locator('.level-btn');
+    const count = await buttons.count();
+    expect(count).toBe(5);
+
+    for (let i = 0; i < count; i++) {
+      const button = buttons.nth(i);
+      await button.scrollIntoViewIfNeeded();
+      const box = (await button.boundingBox())!;
+      const copyBoxes = await button
+        .locator('.level-label, .level-desc, .level-strategy')
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+      for (const text of copyBoxes) {
+        expect(text.top, `level ${i + 1} text top`).toBeGreaterThanOrEqual(box.y - 1);
+        expect(text.bottom, `level ${i + 1} text bottom`).toBeLessThanOrEqual(box.y + box.height + 1);
+        expect(text.right, `level ${i + 1} text right`).toBeLessThanOrEqual(box.x + box.width + 1);
+      }
+
+      // Click the last line of the level's own text: it must select this level, not a neighbour.
+      const last = button.locator('.level-strategy, .level-desc, .level-label').last();
+      await last.scrollIntoViewIfNeeded();
+      const lastBox = (await last.boundingBox())!;
+      await page.mouse.click(lastBox.x + 6, lastBox.y + lastBox.height - 3);
+      for (let j = 0; j < count; j++) {
+        await expect(buttons.nth(j), `tap on level ${i + 1} → level ${j + 1}`).toHaveAttribute(
+          'aria-pressed',
+          j === i ? 'true' : 'false',
+        );
+      }
+    }
+    expect(await horizontalOverflow(page)).toBe(0);
+  });
+}
+
+test('a long unbroken title wraps in kid show mode and in print', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await createFromTemplate(page, 'Мій біль');
+  const longTitle = 'Надзвичайнодовганазвашкалибезпробілівщобперевіритиперенесення'.slice(0, 60);
+  const title = page.getByLabel('Назва шкали');
+  await title.fill(longTitle);
+  await title.press('Enter');
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+  const base = new URL(page.url()).pathname;
+  await page.goto(`${base}/show`);
+  const heading = page.getByRole('dialog').locator('h1');
+  await expect(heading).toHaveText(longTitle);
+  const fits = (el: Element) => el.scrollWidth <= el.clientWidth + 1;
+  expect(await heading.evaluate(fits), 'show h1 not clipped').toBe(true);
+  expect(await heading.evaluate((el) => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+
+  for (const mode of ['poster', 'cards2']) {
+    await page.goto(`${base}/print`);
+    await page.getByLabel('Формат друку').selectOption(mode);
+    const sheetTitle = page
+      .locator('.print-sheet')
+      .getByRole('heading', { name: longTitle })
+      .first();
+    await expect(sheetTitle).toBeVisible();
+    const sheetBox = (await page.locator('.print-sheet').boundingBox())!;
+    const box = (await sheetTitle.boundingBox())!;
+    expect(box.x + box.width, `${mode} title right edge`).toBeLessThanOrEqual(
+      sheetBox.x + sheetBox.width + 1,
+    );
+    expect(await sheetTitle.evaluate(fits), `${mode} title not clipped`).toBe(true);
+  }
+});

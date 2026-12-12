@@ -1,4 +1,7 @@
-import { parseCssColor } from '../features/boards/color-contrast';
+/** Opaque `#rgb` / `#rrggbb` only: what the editor's colour input produces. */
+export function isOpaqueHexColor(color: unknown): color is string {
+  return typeof color === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.trim());
+}
 
 export const SCALE_LEVEL_COUNTS = [3, 5] as const;
 export type ScaleLevelCount = (typeof SCALE_LEVEL_COUNTS)[number];
@@ -76,13 +79,18 @@ export function defaultScaleLevels(levelCount: ScaleLevelCount): ScaleLevel[] {
   }));
 }
 
+/**
+ * Resize to `targetCount` levels. `spare` holds levels previously cut off the end (in order);
+ * when growing, they are restored before defaults are generated.
+ */
 export function resizeScaleLevels(
   levels: readonly ScaleLevel[],
   targetCount: ScaleLevelCount,
+  spare: readonly ScaleLevel[] = [],
 ): ScaleLevel[] {
   const colors = defaultScaleColors(targetCount);
   return Array.from({ length: targetCount }, (_, index) => {
-    const existing = levels[index];
+    const existing = levels[index] ?? spare[index - levels.length];
     if (existing) {
       return {
         ...existing,
@@ -117,8 +125,7 @@ export function validScaleLevel(level: ScaleLevel, expectedNumber: number): bool
     !!level &&
     typeof level === 'object' &&
     level.number === expectedNumber &&
-    typeof level.color === 'string' &&
-    parseCssColor(level.color) !== null &&
+    isOpaqueHexColor(level.color) &&
     typeof level.label === 'string' &&
     !!level.label.trim() &&
     (level.description === undefined || typeof level.description === 'string') &&

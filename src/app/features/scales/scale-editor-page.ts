@@ -49,6 +49,8 @@ export class ScaleEditorPage {
   private generation = 0;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private saving?: Promise<void>;
+  /** Levels cut off by reducing the level count; restored if the count is raised again. */
+  private readonly spareLevels = signal<readonly ScaleLevel[]>([]);
 
   protected readonly maxTitleLength = MAX_SCALE_TITLE_LENGTH;
   protected readonly maxLabelLength = MAX_SCALE_LABEL_LENGTH;
@@ -63,6 +65,15 @@ export class ScaleEditorPage {
   protected readonly error = signal('');
   protected readonly status = signal<'saving' | 'saved' | 'failed'>('saved');
   protected readonly pickingIndex = signal<number | null>(null);
+  protected readonly notice = signal('');
+  protected readonly hiddenLevelNumbers = computed(() => {
+    const current = this.scale();
+    const spare = this.spareLevels();
+    if (!current || !spare.length) return '';
+    const first = current.levels.length + 1;
+    const last = current.levels.length + spare.length;
+    return first === last ? `${first}` : `${first}–${last}`;
+  });
 
   protected readonly validationMessage = computed(() => {
     const current = this.scale();
@@ -125,13 +136,14 @@ export class ScaleEditorPage {
     if (!current || (nextCount !== 3 && nextCount !== 5) || nextCount === current.levelCount) {
       return;
     }
-    this.update(
-      {
-        levelCount: nextCount,
-        levels: resizeScaleLevels(current.levels, nextCount),
-      },
-      false,
-    );
+    // Keep levels that are cut off so raising the count again restores their content.
+    const spare =
+      nextCount < current.levelCount
+        ? [...current.levels.slice(nextCount), ...this.spareLevels()]
+        : this.spareLevels().slice(nextCount - current.levelCount);
+    const levels = resizeScaleLevels(current.levels, nextCount, this.spareLevels());
+    this.spareLevels.set(spare);
+    this.update({ levelCount: nextCount, levels }, false);
   }
 
   protected onOrientationChange(value: string): void {
@@ -153,8 +165,17 @@ export class ScaleEditorPage {
     this.updateLevel(index, { [field]: value }, true);
   }
 
-  protected onLevelBlur(): void {
-    if (this.debounceTimer !== null) {
+  protected onLevelBlur(
+    index: number,
+    field: 'label' | 'description' | 'strategy',
+    input: HTMLInputElement,
+  ): void {
+    // Trim only once editing of this field is over, never while the user is typing.
+    const trimmed = input.value.trim();
+    if (trimmed !== input.value) {
+      input.value = trimmed;
+      this.updateLevel(index, { [field]: trimmed }, false);
+    } else if (this.debounceTimer !== null) {
       this.flushNow();
     }
   }
@@ -208,6 +229,8 @@ export class ScaleEditorPage {
     this.error.set('');
     this.scale.set(undefined);
     this.records.set(new Map());
+    this.spareLevels.set([]);
+    this.notice.set('');
     try {
       const found = await this.repo.get(id);
       if (gen !== this.generation) return;
@@ -288,14 +311,32 @@ export class ScaleEditorPage {
         }
         const saved = await this.repo.save(snapshot);
         if (gen !== this.generation) return;
-        if (this.scale() === snapshot) {
-          this.scale.set(saved);
+        const settled = this.scale() === snapshot;
+        // Keep the user's draft untouched (it may be mid-edit); adopt only the new revision,
+        // plus pictures the repository dropped because they no longer exist.
+        const dropped = new Set(
+          snapshot.levels.flatMap((level, i) =>
+            level.symbolId && !saved.levels[i]?.symbolId ? [level.symbolId] : [],
+          ),
+        );
+        this.scale.update((latest) => {
+          if (!latest || latest.id !== saved.id) return latest;
+          const levels = dropped.size
+            ? latest.levels.map((level) =>
+                level.symbolId && dropped.has(level.symbolId) ? { ...level, symbolId: null } : level,
+              )
+            : latest.levels;
+          return { ...latest, levels, updatedAt: saved.updatedAt };
+        });
+        if (dropped.size) {
+          this.notice.set(
+            'Піктограму не знайдено (її могли видалити), тому її прибрано з шкали. Оберіть іншу.',
+          );
+        }
+        if (settled) {
           this.status.set('saved');
           return;
         }
-        this.scale.update((latest) =>
-          latest && latest.id === saved.id ? { ...latest, updatedAt: saved.updatedAt } : latest,
-        );
       }
     } catch (error) {
       if (gen !== this.generation) return;

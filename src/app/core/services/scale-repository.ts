@@ -86,17 +86,27 @@ export class ScaleRepository {
     return new Map(records.flatMap((record) => (record ? [[record.id, record] as const] : [])));
   }
 
+  /**
+   * Persist `scale`. Pictures that no longer exist in the library (e.g. a photo deleted in
+   * another tab) are dropped from the saved levels inside the same transaction, so a save can
+   * never recreate a dangling reference. Callers compare `levels[].symbolId` to detect that.
+   */
   save(scale: Scale): Promise<Scale> {
-    const { scales } = this.db;
-    return this.db.transaction('rw', scales, async () => {
+    const { scales, symbols } = this.db;
+    return this.db.transaction('rw', scales, symbols, async () => {
       const current = await this.get(scale.id);
       if (!current || current.updatedAt !== scale.updatedAt) {
         throw new Error('Шкалу вже змінено або видалено. Відкрийте її знову.');
       }
+      const ids = [...new Set(scale.levels.flatMap((l) => (l.symbolId ? [l.symbolId.trim()] : [])))];
+      const found = ids.length ? await symbols.bulkGet(ids) : [];
+      const missing = new Set(ids.filter((_, i) => !found[i]));
       const normalized: Scale = {
         ...scale,
         title: scale.title.trim(),
-        levels: scale.levels.map(normalizeLevel),
+        levels: scale.levels.map(normalizeLevel).map((level) =>
+          level.symbolId && missing.has(level.symbolId) ? { ...level, symbolId: null } : level,
+        ),
         updatedAt: Math.max(Date.now(), current.updatedAt + 1),
       };
       if (!validScale(normalized)) {

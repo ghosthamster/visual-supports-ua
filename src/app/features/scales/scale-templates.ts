@@ -46,7 +46,7 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
         label: 'Тиша',
         description: 'Голос відпочиває, навколо тихо.',
         vocabularyKey: 'сидіти тихо',
-        strategy: 'Слухаю очима й вухами, чекаю своєї черги.',
+        strategy: 'Слухаю й чекаю своєї черги.',
       },
       {
         number: 2,
@@ -278,7 +278,7 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
         label: 'Енергія переповнює',
         description: 'Рухи дуже швидкі, складно зупинитися.',
         vocabularyKey: 'стрибати',
-        strategy: 'Безпечно випускаю рух на прогулянці чи фітболі, потім повільно дихаю.',
+        strategy: 'Гуляю або стрибаю на фітболі, потім повільно дихаю.',
       },
     ],
   },

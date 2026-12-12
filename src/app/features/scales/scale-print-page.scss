@@ -82,6 +82,7 @@
 
 .poster-head {
   text-align: center;
+  min-width: 0;
 
   h2 {
     margin: 0;
@@ -89,6 +90,7 @@
     font-weight: var(--weight-extrabold);
     line-height: 1.15;
     color: #000000;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -233,6 +235,7 @@
 
 .card-head {
   text-align: center;
+  min-width: 0;
 
   h2 {
     margin: 0;
@@ -240,6 +243,7 @@
     font-weight: var(--weight-extrabold);
     line-height: 1.15;
     color: #000000;
+    overflow-wrap: anywhere;
   }
 }
 
