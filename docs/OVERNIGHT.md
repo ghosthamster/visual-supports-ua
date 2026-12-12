@@ -1,51 +1,64 @@
 # Overnight log (2026-12-11 → 06:00 2026-12-12)
 
-Owner approved autonomous work. Every PR gets a review from a different model than the one
-that wrote it, plus my own lint/test/build run, before merging to main.
+## Morning summary
 
-## Running / done
-- [x] M0 scaffold, shared models, Dexie schema, ARASAAC spike (main)
-- [x] feat/data-layer: PR #1 merged after Sonnet review + Codex fixes (73 tests). Fixed a Linux-only CI failure myself (Dexie vs Node Blob constructor; src/test-setup.ts).
-- [x] feat/board-ui: PR #2 merged after Codex review + Gemini fixes (60/60 print-to-PDF matrix). I rebased it onto themes and resolved conflicts.
-- [x] feat/vocabulary-uk: PR #4 merged. 231 words, all with verified pictograms, after Gemini language review.
-- [x] feat/themes: PR #3 merged. Compact header with theme menu, bottom tab bar on phones, no flash, self-hosted fonts, print reset.
+**15 PRs merged into `main`** (#15 visual timer merging once its final CI run passes), all with green CI (lint, 379 unit tests, build, 59 Playwright e2e +
+axe accessibility scans). Every PR was reviewed by a different model from the one that wrote it,
+then I ran lint/tests/build/e2e myself before merging.
 
-- [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
+### Try it
+```bash
+nvm use 22 && npm ci && npm start        # http://localhost:4200
+npm test -- --watch=false && npm run e2e # unit + browser tests
+```
 
-- [x] feat/kid-show-mode: PR #9 merged — kid show mode (big cards, celebration only on finishing, long-press/double-tap exit, sounds, reduced motion), white print in all themes, single-write resets, phone layouts fixed. Gemini → Claude reviews ×2 → Gemini + Claude fixes.
-- [x] Editor card buttons: accessible name includes visible text (axe exclusion removed).
-- [x] test/e2e-a11y: PR #11 merged — Playwright e2e (6 smoke flows, 14 axe scans day/night, 24 layout checks at 320–360px), CI e2e job, 320px overflow fixed. Open: editor card aria-label should start with visible caption (axe exclusion in e2e/a11y.e2e.ts).
-- [ ] After 04:10 (Codex/Gemini quota reset): cross-provider post-merge review of Claude-written fixes in #10 (481045c) and #9 nits.
+### What to look at (suggested 15-minute tour)
+1. **/** Library: create a board (first-then, schedule, token board, choice board).
+2. **Editor**: search symbols in Ukrainian («пити», «перерва», «вареники»), undo, autosave, colours.
+3. **Show mode** (▶ on a board): child-facing full screen for a tablet or whiteboard: huge cards, tap to mark done,
+   gentle celebration only when finished, long-press (or double-tap / Esc) exit, optional sounds, reduced-motion safe.
+4. **Print**: «Формат друку»: A4 sheet / **«Смужка для зошита»** (160 mm strips, several copies per A4,
+   cut lines) / **«Для дошки»** (A4 landscape, max size, or each card on its own page for magnets).
+   Every sheet: white paper in all themes, crop marks, ARASAAC attribution.
+5. **/sets** «Набори карток»: 7 ready-made printable sets (Прохання, Емоції, Шкільний день, Гігієна, Їжа,
+   Ігри та винагороди, Безпека incl. укриття/сховатися), S/M/L sizes, Fitzgerald colour borders + legend, key-ring hole.
+6. **/timer** (button on the library page): Time-Timer-style visual timer with a shrinking disc, «Що потім?» picture,
+   hidden digits by default, chime, keeps the screen awake.
+7. **Themes** (sun icon): День / Ніч / Спокійна / Контраст / Авто; compare them side by side on **/themes**.
+8. **/symbols**, **/vocabulary** (378 Ukrainian words, each with its picture, for a teacher to check),
+   **/settings** (backup export/import, child profiles, delete all). Works offline (PWA, installable).
 
-- [x] feat/symbol-picker: PR #5 merged after Codex review + Sonnet fixes (async races, delete-in-use guard, photo validation).
-- [x] feat/board-editor: PR #8 merged (Codex → Claude review → Codex/Sonnet fixes → Gemini review → my fixes). Editor with undo, autosave + cross-tab conflict detection, show route, A4 print.
-- [x] Search labels: translated hits stay unlabelled unless pinned (was labelling a car wash «мити руки"). Fixed on main myself.
+### Merged PRs
+| # | What |
+|---|---|
+| 1 | Data layer: Dexie, ARASAAC search, Ukrainian dictionary search |
+| 2 | Board components + A4 print |
+| 3 | Design tokens, 4 themes, touch-first shell |
+| 4 | Ukrainian vocabulary, 231 verified pictograms |
+| 5 | Symbol picker, saved symbols, vocabulary review page |
+| 6 | Library, child profiles, settings, backup |
+| 7 | PWA offline + update banner |
+| 8 | Board editor, autosave, cross-tab conflicts, show + print routes |
+| 9 | Kid show mode |
+| 10 | «Набори карток» printable sets |
+| 11 | Playwright e2e + axe a11y scans + CI job; 320px overflow fix |
+| 12 | Fixes from Codex post-merge review (stale show taps, reset hold, captions, e2e ports) |
+| 13 | +146 Ukrainian words (378 total), all pictures checked by eye |
+| 14 | Print formats: workbook strips, whiteboard landscape, card per page |
+| 15 | Visual timer |
 
-- [x] feat/library-settings: PR #6 merged after Sonnet review; I fixed the findings (typed confirm for replace, orphan profile ids, load error state) and resolved conflicts.
-- [x] feat/pwa: PR #7 merged. Offline verified in a real browser: pictograms cached (crossorigin added everywhere + regression spec), banner above mobile nav, split ARASAAC data groups.
+### Known gaps / honest notes
+- **Quota gap 01:30–04:10**: all three providers were out of usage (Codex from 00:05, Gemini 00:39, Claude ~01:30). Partial work
+  was saved to WIP branches and finished after the reset; nothing was lost.
+- Ukrainian wording was reviewed by models only. **A native-speaking teacher should go through /vocabulary**
+  (weak matches: вареники uses a generic dumpling picture; кисломолочний сир; no good pictograms for сирники,
+  обтяжена ковдра, борщ as a separate card, "all clear"/відбій).
+- Not yet built: ready-made board **templates** on the library page (next on the list), A5/A3 paper sizes,
+  sharing boards between devices (by design everything stays local in the browser).
+- `npm audit` reported 7 moderate dev-dependency advisories (not reviewed overnight).
+- Some board SCSS files are not Prettier-formatted (lint passes; formatting isn't enforced in CI).
 
-- [x] feat/card-sets: PR #10 merged — «Набори карток» /sets: 8 printable sets (incl. «Безпека» with сховатися), S/M/L, Fitzgerald colours by word type + printed legend, 6mm key-ring hole, remembered print settings. Gemini → Claude review → Claude fixes; post-merge Codex/Gemini review pending (quota).
-
-- [~] feat/print-formats: PR #14 — A4 / workbook strips (160mm) / whiteboard landscape + card-per-page. Codex (from Claude WIP) → Gemini review (3 minor, fixed by me). Merging after CI.
-- [~] feat/visual-timer: PR #15 — /timer. Claude WIP → Gemini → Codex review (5 issues: lingering chime, phone overlap, wake-lock race, late +1 хв, wrong announcement) → Gemini fixing.
-- [x] feat/vocabulary-more: PR #13 merged — 146 new visually-checked words (232 → 378): body/pain, clothing steps, Ukrainian food, weekdays, seasons/weather, colours, places, transport, helpers, обережно/можна. Claude → Gemini review (fixed weekday off-by-one, removed «відбій» from siren, 10 picture swaps, russianisms).
-- [x] PR #12 merged — Codex post-merge review found & fixed: wrong choice saved after reorder in another tab, stale reset hold, Now/Next caption clipping, e2e port collisions; show mode now reloads silently without leaving fullscreen. Claude reviewed.
-- [ ] Next: ready-made board templates on the library page (after timer, both touch library)
-
-Note: 01:30–04:10 all three providers were out of quota (Gemini 00:39, Claude ~01:30, Codex since 00:05); work resumed 04:15.
-
-## Backlog (next, in order)
-1. Integration: library page, board editor with symbol picker (search, recent, favourites, photos), show + print routes wired to Dexie.
-2. Migrate board components to design tokens; kid-facing screen mode: huge cards, tap to mark done, celebration on finish (reduced-motion safe).
-3. Print polish: A4 and A5 options, "for workbook" (half page, staple margin) and "for whiteboard" (large, laminate and cut) presets, cut/Velcro marks, credit line.
-4. Request and emotion cards (Допоможи / Ще / Перерва / Стоп; радий / сумний / злий...) as ready-made sets.
-5. Vocabulary review page: every dictionary word with its picture, for the teacher to approve or swap.
-6. Settings + backup UI (export/import), child profiles.
-7. PWA offline, accessibility pass, e2e smoke test.
-
-## Notes
-- Codex (GPT-6.3 Astra) usage limit hit at ~00:05; its tasks handed to Claude Sonnet 5.5. Codex usable again after 04:06.
-
-## Needs the owner
-- ~~workflow scope~~ done, CI pushed.
-- Hosting choice, product name, code licence.
+### Needs you
+- **Hosting**: GitHub Pages needs a paid plan for a private repo; alternatives: make the repo public, or Netlify/Cloudflare Pages.
+- **Product name** (currently «Візуальні підтримки») and **code licence** (pictograms are CC BY-NC-SA, so the app must stay non-commercial).
+- Teacher review of wording and sets (see above).
