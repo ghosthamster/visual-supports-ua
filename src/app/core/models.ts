@@ -42,6 +42,14 @@ export type SymbolSize = 'S' | 'M' | 'L' | 'XL';
 export type LabelPosition = 'above' | 'below' | 'none';
 export type LetterCase = 'upper' | 'lower' | 'asTyped';
 
+/** Physical use of a printout: A4 sheet, strips for a school workbook, or a big whiteboard sheet. */
+export type PrintFormat = 'a4' | 'workbook' | 'whiteboard';
+/** Whiteboard only: whole board on a sheet, or every card on its own A4 (1 or 2 per sheet). */
+export type PrintCardMode = 'board' | 'cards1' | 'cards2';
+
+export const PRINT_FORMATS: readonly PrintFormat[] = ['a4', 'workbook', 'whiteboard'];
+export const PRINT_CARD_MODES: readonly PrintCardMode[] = ['board', 'cards1', 'cards2'];
+
 export interface BoardStyle {
   symbolSize: SymbolSize;
   labelPosition: LabelPosition;
@@ -59,6 +67,12 @@ export interface BoardStyle {
   tokenCount?: number;
   /** token only: star, smiley or a symbol id */
   tokenShape?: 'star' | 'smiley' | string;
+  /** Last chosen print format for this board; absent means A4. */
+  printFormat?: PrintFormat;
+  /** workbook only: copies of the strip per sheet; absent means as many as fit. */
+  printCopies?: number;
+  /** whiteboard only: print the whole board or each card on its own A4. */
+  printCardMode?: PrintCardMode;
 }
 
 export interface Board {

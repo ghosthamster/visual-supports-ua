@@ -25,6 +25,13 @@
   box-shadow: var(--shadow-lg, 0 8px 32px rgb(20 35 55 / 12%));
 }
 
+/* Whiteboard sheets are A4 landscape: they use the named page declared in _board-print.scss. */
+.sheet--landscape {
+  width: 297mm;
+  min-height: 210mm;
+  page: whiteboard;
+}
+
 :host-context([data-theme='contrast']) .sheet {
   background: #ffffff;
   color: #000000;
@@ -150,6 +157,14 @@
       break-after: auto;
       page-break-after: auto;
     }
+  }
+
+  .sheet--landscape {
+    width: 277mm;
+    max-width: 277mm;
+    height: 188mm;
+    min-height: 188mm;
+    max-height: 188mm;
   }
 
   :host(:last-child) .sheet {

@@ -1,4 +1,5 @@
 import { Board, SymbolSize } from '../../core/models';
+import { formatPages, FormatPageSpec } from './print-formats';
 
 const SIZE_ORDER: readonly SymbolSize[] = ['S', 'M', 'L', 'XL'];
 
@@ -46,6 +47,7 @@ export interface ScheduleSliceSpec {
 }
 
 export type BoardPrintPageSpec =
+  | FormatPageSpec
   | {
       key: string;
       board: Board;
@@ -321,5 +323,5 @@ export function computeBoardPrintLayout(board: Board): BoardPrintLayout {
 }
 
 export function buildBoardsPrintPages(boards: readonly Board[]): BoardPrintPageSpec[] {
-  return boards.flatMap((board) => computeBoardPrintLayout(board).pages);
+  return boards.flatMap((board) => formatPages(board) ?? computeBoardPrintLayout(board).pages);
 }

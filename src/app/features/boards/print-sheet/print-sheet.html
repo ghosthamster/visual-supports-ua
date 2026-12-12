@@ -1,5 +1,7 @@
 <article
   class="sheet print-sheet"
+  [class.sheet--workbook]="format() === 'workbook'"
+  [class.sheet--landscape]="format() === 'whiteboard'"
   [class.hide-velcro]="!showVelcroDots()"
   [class.is-last]="isLast()"
 >

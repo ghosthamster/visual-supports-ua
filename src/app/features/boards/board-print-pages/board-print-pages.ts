@@ -4,6 +4,7 @@ import { SymbolImageMap, SymbolLabelMap } from '../board-ui.types';
 import { ChoiceBoard } from '../choice-board/choice-board';
 import { FirstThenBoard } from '../first-then-board/first-then-board';
 import { buildBoardsPrintPages } from '../print-layout';
+import { PrintFormatSheet } from '../print-format-sheet/print-format-sheet';
 import { PrintSheet } from '../print-sheet/print-sheet';
 import { ScheduleBoard } from '../schedule-board/schedule-board';
 import { TokenBoard } from '../token-board/token-board';
@@ -15,7 +16,7 @@ import { TokenBoard } from '../token-board/token-board';
  */
 @Component({
   selector: 'app-board-print-pages',
-  imports: [PrintSheet, FirstThenBoard, ScheduleBoard, TokenBoard, ChoiceBoard],
+  imports: [PrintSheet, PrintFormatSheet, FirstThenBoard, ScheduleBoard, TokenBoard, ChoiceBoard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -39,8 +40,19 @@ import { TokenBoard } from '../token-board/token-board';
         [showVelcroDots]="showVelcroDots()"
         [highContrast]="page.board.style.highContrast"
         [isLast]="last"
+        [format]="page.board.style.printFormat ?? 'a4'"
       >
         @switch (page.kind) {
+          @case ('strips')
+          @case ('whiteboard') {
+            <app-print-format-sheet
+              [page]="page"
+              [symbolImages]="symbolImages()"
+              [symbolLabels]="symbolLabels()"
+              [showCutMarks]="showCutMarks()"
+              [showVelcroDots]="showVelcroDots()"
+            />
+          }
           @case ('firstThen') {
             <app-first-then-board
               [board]="page.board"

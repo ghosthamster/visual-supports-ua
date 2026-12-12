@@ -5,6 +5,12 @@
   margin: 10mm;
 }
 
+/* Whiteboard format: sheets with `page: whiteboard` print on A4 landscape. */
+@page whiteboard {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
 .print-only {
   display: none;
 }

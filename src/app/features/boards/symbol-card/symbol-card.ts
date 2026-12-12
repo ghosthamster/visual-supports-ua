@@ -29,6 +29,8 @@ import { pickReadableTextColor } from '../color-contrast';
     '[class.high-contrast]': 'highContrast()',
     '[attr.data-theme]': 'highContrast() ? "contrast" : null',
     '[style.font-family]': 'resolvedFontFamily()',
+    '[class.sized-print]': 'printMm() !== null',
+    '[style.--card-size]': 'printSizeCss()',
   },
 })
 export class SymbolCard implements OnDestroy {
@@ -51,6 +53,11 @@ export class SymbolCard implements OnDestroy {
   readonly emptyHint = input<string>('Обрати символ');
   readonly ariaLabel = input<string>('');
   readonly showVelcroDot = input<boolean>(false);
+  /**
+   * Print only: exact card width in mm, overriding the S/M/L/XL print sizes. Used by the
+   * workbook-strip and whiteboard print formats; labels scale with the card.
+   */
+  readonly printMm = input<number | null>(null);
   /** Explicit empty-slot override (e.g. `!item.symbolId`). Falls back to imageUrl/label check. */
   readonly empty = input<boolean | null>(null);
 
@@ -91,6 +98,11 @@ export class SymbolCard implements OnDestroy {
       this.prevDone = currentDone;
     });
   }
+
+  protected readonly printSizeCss = computed(() => {
+    const mm = this.printMm();
+    return mm === null ? null : `${mm}mm`;
+  });
 
   protected readonly isEmpty = computed(() => {
     const explicit = this.empty();

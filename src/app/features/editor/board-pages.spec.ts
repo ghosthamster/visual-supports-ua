@@ -465,6 +465,59 @@ describe('Board routes', () => {
     expect(print).toHaveBeenCalledOnce();
   });
 
+  function selectPrintOption(index: number, value: string) {
+    const select = harness.routeNativeElement!.querySelectorAll('select')[index];
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+  }
+
+  it('switches between formats, saves the original board and preserves missing symbol references', async () => {
+    board.items[1] = { symbolId: 'missing', label: 'Вправа', done: false };
+    await harness.navigateByUrl('/board/a/print');
+    await settle();
+    const root = harness.routeNativeElement!;
+    expect(el('app-print-sheet').dataset['format']).toBe('a4');
+    expect(repo.save).not.toHaveBeenCalled();
+    selectPrintOption(0, 'workbook');
+    expect(root.querySelectorAll('.workbook-strip.cut-outline')).toHaveLength(3);
+    selectPrintOption(1, '2');
+    expect(root.querySelectorAll('.workbook-strip')).toHaveLength(2);
+    await settle();
+    expect(board.style).toMatchObject({ printFormat: 'workbook', printCopies: 2 });
+    expect(board.items[1]).toMatchObject({ symbolId: 'missing', label: 'Вправа' });
+    selectPrintOption(0, 'whiteboard');
+    expect(el('.sheet--landscape')).toBeTruthy();
+    el<HTMLInputElement>('.print-options input').click();
+    harness.detectChanges();
+    await settle();
+    expect(board.style.printCardMode).toBe('cards1');
+    // Only one printable card here, so the «Карток на аркуші» choice is hidden.
+    expect(root.querySelectorAll('.print-options select')).toHaveLength(1);
+    expect(root.querySelectorAll('app-symbol-card')).toHaveLength(1);
+    selectPrintOption(0, 'a4');
+    expect(el('.first-then-board')).toBeTruthy();
+    expect(el('.sheet--landscape')).toBeNull();
+    expect(el('app-print-format-sheet')).toBeNull();
+  });
+
+  it('numbers landscape schedule pages and marks only non-final sheets for continuation', async () => {
+    board.type = 'schedule';
+    board.style.printFormat = 'whiteboard';
+    board.items = Array.from({ length: 10 }, () => ({ symbolId: water.id, done: false }));
+    await harness.navigateByUrl('/board/a/print');
+    await settle();
+    const sheets = harness.routeNativeElement!.querySelectorAll('.sheet--landscape');
+    expect(sheets).toHaveLength(2);
+    for (const sheet of sheets) {
+      expect(sheet.textContent).toContain('Авторство символів');
+      expect(sheet.querySelectorAll('.crop-mark')).toHaveLength(4);
+    }
+    expect(sheets[0].textContent).toContain('продовження →');
+    expect(sheets[1].textContent).not.toContain('продовження →');
+    expect(sheets[1].querySelector('.step-number')?.textContent).toBe('6');
+  });
+
   it('auto-prints once after rendering when requested', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {
       expect(el('.print-attribution').textContent).toContain('Авторство символів');
@@ -472,6 +525,9 @@ describe('Board routes', () => {
     await harness.navigateByUrl('/board/a/print?auto=1');
     await settle();
     await vi.waitFor(() => expect(print).toHaveBeenCalledOnce());
+    selectPrintOption(0, 'workbook');
+    await settle();
+    expect(print).toHaveBeenCalledOnce();
   });
 
   it('creates a valid template and replaces the creation URL', async () => {

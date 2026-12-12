@@ -1,0 +1,96 @@
+@for (panel of panels(); track $index) {
+  <section
+    class="panel"
+    [class.workbook-strip]="workbook()"
+    [class.cut-outline]="workbook() && showCutMarks()"
+    [style.width.mm]="width()"
+    [style.height.mm]="panel.heightMm"
+  >
+    @if (panel.header || (workbook() && panel.part)) {
+      <header [style.height.mm]="panel.headerMm">
+        <span>{{ panel.header }}</span>
+        @if (workbook() && panel.part; as part) {
+          <small>Частина {{ part.number }} з {{ part.total }}</small>
+        }
+      </header>
+    }
+    <div class="content">
+      @if (panel.cells.length) {
+        <div
+          class="grid"
+          [style.grid-template-columns]="'repeat(' + panel.cols + ', auto)'"
+          [style.gap.mm]="panel.gapMm"
+          [class.single]="panel.cells.length === 1"
+        >
+          @for (cell of panel.cells; track cell.index; let last = $last) {
+            <div class="cell" [class.cut-outline]="panel.kind === 'cards' && showCutMarks()">
+              <app-symbol-card
+                mode="print"
+                [printMm]="panel.rewardMm ?? panel.cardMm"
+                [imageUrl]="cell.image"
+                [label]="cell.label"
+                [heading]="cell.heading"
+                [stepColor]="cell.color"
+                [empty]="cell.empty"
+                [highContrast]="style().highContrast"
+                [letterCase]="style().letterCase"
+                [labelPosition]="style().labelPosition"
+                [showVelcroDot]="showVelcroDots()"
+              />
+              @if (board().type === 'schedule') {
+                <span class="step-number">{{ cell.index + 1 }}</span>
+              }
+              @if (panel.kind === 'firstThen' && !last) {
+                <svg
+                  class="arrow"
+                  aria-hidden="true"
+                  viewBox="0 0 48 48"
+                  [style.width.mm]="panel.gapMm"
+                  [style.right.mm]="-panel.gapMm"
+                >
+                  <path d="M8 24H39M27 12L39 24L27 36" />
+                </svg>
+              }
+            </div>
+          }
+        </div>
+      }
+      @if (panel.tokens; as tokens) {
+        <div
+          class="grid"
+          [style.grid-template-columns]="'repeat(' + panel.cols + ', auto)'"
+          [style.gap.mm]="panel.gapMm"
+        >
+          @for (token of tokens; track token) {
+            <div
+              class="token"
+              [style.width.mm]="panel.cardMm"
+              [style.height.mm]="panel.cardMm"
+              [class.slot]="panel.kind === 'token'"
+              [class.cut-outline]="panel.kind === 'token-cutouts' && showCutMarks()"
+            >
+              @if (panel.kind === 'token-cutouts') {
+                <app-print-token
+                  [shape]="tokenShape()"
+                  [imageUrl]="symbolImages()[tokenShape()]"
+                  [alt]="symbolLabels()[tokenShape()] || 'Жетон'"
+                  [highContrast]="style().highContrast"
+                />
+              } @else if (showVelcroDots()) {
+                <span class="velcro-center"></span>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+    @if (!workbook() && panel.part; as part) {
+      <footer>
+        <span>Аркуш {{ part.number }} з {{ part.total }}</span>
+        @if (panel.kind === 'schedule' && part.number < part.total) {
+          <strong>продовження →</strong>
+        }
+      </footer>
+    }
+  </section>
+}

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { ARASAAC_ATTRIBUTION } from '../../../core/models';
+import { ARASAAC_ATTRIBUTION, PrintFormat } from '../../../core/models';
 
 @Component({
   selector: 'app-print-sheet',
@@ -8,6 +8,7 @@ import { ARASAAC_ATTRIBUTION } from '../../../core/models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-last-sheet]': 'isLast()',
+    '[attr.data-format]': 'format()',
     '[attr.data-theme]': 'highContrast() ? "contrast" : null',
   },
 })
@@ -18,4 +19,6 @@ export class PrintSheet {
   readonly highContrast = input<boolean>(false);
   /** Suppresses `break-after: page` on the final sheet in a multi-sheet stack. */
   readonly isLast = input<boolean>(false);
+  /** Physical format: `whiteboard` is A4 landscape (named @page), the others A4 portrait. */
+  readonly format = input<PrintFormat>('a4');
 }

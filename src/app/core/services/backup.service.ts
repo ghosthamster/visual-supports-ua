@@ -2,6 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import {
   BACKUP_SCHEMA_VERSION,
   HAIR_OPTIONS,
+  PRINT_CARD_MODES,
+  PRINT_FORMATS,
   SKIN_OPTIONS,
   type AppSettings,
   type BackupFile,
@@ -80,6 +82,11 @@ function validBoard(board: Board): boolean {
     (board.style.showDoneColumn === undefined || typeof board.style.showDoneColumn === 'boolean') &&
     (board.style.tokenCount === undefined || [3, 5, 10].includes(board.style.tokenCount)) &&
     optionalString(board.style.tokenShape) &&
+    (board.style.printFormat === undefined || PRINT_FORMATS.includes(board.style.printFormat)) &&
+    (board.style.printCardMode === undefined ||
+      PRINT_CARD_MODES.includes(board.style.printCardMode)) &&
+    (board.style.printCopies === undefined ||
+      (Number.isInteger(board.style.printCopies) && board.style.printCopies >= 1)) &&
     typeof board.style.boardColor === 'string' &&
     typeof board.style.highContrast === 'boolean'
   );

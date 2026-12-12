@@ -48,6 +48,45 @@ $contrast-card: ":is([data-theme='contrast'] app-symbol-card, app-symbol-card[da
   }
 }
 
+// Keep physical dimensions independent of the UI font and border weight.
+app-print-format-sheet app-symbol-card.mode-print.sized-print {
+  .symbol-card {
+    height: var(--card-size);
+    &:has(.card-heading) {
+      height: calc(var(--card-size) * 1.15 + 1mm);
+    }
+  }
+  .card-label {
+    font-size: clamp(8pt, calc(var(--card-size) * 0.085), 40pt);
+  }
+  .card-heading {
+    font-size: clamp(7pt, calc(var(--card-size) * 0.07), 34pt);
+    display: grid;
+    place-items: center;
+    height: calc(var(--card-size) * 0.15 + 1mm);
+    padding: 0 0.2em;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    line-height: 1.05;
+  }
+  .card-body {
+    flex: 1 1 0;
+    min-height: 0;
+    aspect-ratio: auto;
+    padding: calc(var(--card-size) * 0.05);
+    gap: calc(var(--card-size) * 0.025);
+  }
+  .card-body:has(.velcro-dot--corner) .card-label--below {
+    padding-inline: min(3mm, calc(var(--card-size) * 0.055));
+  }
+  .velcro-dot--corner {
+    bottom: 0.5mm;
+    right: 0.5mm;
+    width: min(3.5mm, calc(var(--card-size) * 0.08));
+    height: min(3.5mm, calc(var(--card-size) * 0.08));
+  }
+}
+
 /* Shared print chrome across board components */
 .print-fit-hint {
   margin: 0;
