@@ -37,4 +37,22 @@ describe('built-in sequences', () => {
       }
     },
   );
+
+  it('uses «надіти» for clothes and «взути» only for shoes in captions', () => {
+    const labels = BUILTIN_SEQUENCES.flatMap((seq) => seq.steps.map((step) => step.label));
+    // «одягнути» is for dressing someone else; the child puts clothes on themselves.
+    expect(labels.filter((label) => /одягн|одягат|одягти/.test(label))).toEqual(['одягнутися']);
+    const shoeCaptions = labels.filter((text) => /^взут(и|ися)(\s|$)/.test(text));
+    expect(shoeCaptions).toEqual(['взути черевики', 'взути чоботи']);
+  });
+
+  it('keeps pictures that match their captions', () => {
+    const byId = new Map(BUILTIN_SEQUENCES.map((seq) => [seq.id, seq]));
+    // Regression: rinsing showed a shower, painting a pencil drawing, the toilet had no trousers step.
+    const words = (id: string) => byId.get(id)!.steps.map((step) => step.word);
+    expect(words('wash-hands')).not.toContain('полоскати');
+    expect(words('brush-teeth')).toContain('полоскати рот');
+    expect(words('paint-picture')).toContain('малювати фарбами');
+    expect(words('use-toilet')).toContain('надіти штани');
+  });
 });
