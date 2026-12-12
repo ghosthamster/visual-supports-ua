@@ -12,6 +12,12 @@ const ALL_CATEGORIES: VocabularyCategory[] = [
   'places',
   'actions',
   'rewards',
+  'animals',
+  'nature',
+  'body',
+  'clothes',
+  'home',
+  'transport',
 ];
 
 /**
@@ -32,9 +38,9 @@ const allForms = (entry: VocabularyEntry): string[] => [
 ];
 
 describe('VOCABULARY_UK', () => {
-  it('has between 600 and 900 entries', () => {
-    expect(VOCABULARY_UK.length).toBeGreaterThanOrEqual(600);
-    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(900);
+  it('has between 1200 and 1600 entries', () => {
+    expect(VOCABULARY_UK.length).toBeGreaterThanOrEqual(1200);
+    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(1600);
   });
 
   it('pins a pictogram for every entry', () => {
@@ -302,7 +308,15 @@ describe('VOCABULARY_UK', () => {
     }
 
     // Removed entries without a verified accurate pictogram must not reappear.
-    for (const removed of ['гостро', 'листівка', 'піаніно', 'тепло', 'військовий', 'сміливий', 'день матері']) {
+    for (const removed of [
+      'гостро',
+      'листівка',
+      'піаніно',
+      'тепло',
+      'військовий',
+      'сміливий',
+      'день матері',
+    ]) {
       expect(byUk.has(removed), removed).toBe(false);
     }
 
