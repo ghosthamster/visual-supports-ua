@@ -59,7 +59,10 @@ export class AppUpdate {
       .subscribe(() => this.unrecoverable.set(true));
 
     if (this.swUpdate?.isEnabled) {
-      const timer = setInterval(() => this.checkForUpdate(0), UPDATE_CHECK_INTERVAL_MS);
+      const timer = setInterval(
+        () => this.checkForUpdate(MIN_UPDATE_CHECK_GAP_MS),
+        UPDATE_CHECK_INTERVAL_MS,
+      );
       inject(DestroyRef).onDestroy(() => clearInterval(timer));
     }
   }

@@ -5,20 +5,11 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   X-Frame-Options: SAMEORIGIN
 
-# Hashed build output never changes under the same name, so browsers may keep it for a year.
-# The patterns are deliberately narrow: ngsw-worker.js and the other worker scripts are also
-# *.js files, and rules that match one path are merged, so a broad /*.js would clash with the
-# no-cache rules below.
-/main-*.js
-  Cache-Control: public, max-age=31536000, immutable
-/chunk-*.js
-  Cache-Control: public, max-age=31536000, immutable
-/polyfills-*.js
-  Cache-Control: public, max-age=31536000, immutable
-/styles-*.css
-  Cache-Control: public, max-age=31536000, immutable
-/media/*
-  Cache-Control: public, max-age=31536000, immutable
+# Immutable caching for the hashed bundles and fonts is not declared here. Cloudflare serves the
+# SPA index.html for any missing path, so a pattern such as /chunk-*.js would also stamp a
+# year-long immutable header on that HTML (a stale chunk requested after a deploy). Instead
+# scripts/immutable-headers.mjs appends one exact-path rule per real file to the built _headers
+# (it runs as part of `npm run build`).
 
 # The service worker files must always be revalidated so updates reach classrooms.
 /ngsw-worker.js

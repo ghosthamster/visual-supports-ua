@@ -49,7 +49,13 @@ describe('AppUpdate', () => {
         providers: [
           {
             provide: SwUpdate,
-            useValue: { isEnabled: true, versionUpdates, unrecoverable, activateUpdate, checkForUpdate },
+            useValue: {
+              isEnabled: true,
+              versionUpdates,
+              unrecoverable,
+              activateUpdate,
+              checkForUpdate,
+            },
           },
           { provide: RELOAD_PAGE, useValue: reload },
         ],
@@ -66,6 +72,16 @@ describe('AppUpdate', () => {
       expect(checkForUpdate).toHaveBeenCalledTimes(1);
       fixture.destroy();
       vi.advanceTimersByTime(12 * 60 * 60 * 1000);
+      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the six-hour tick when a check just ran', () => {
+      create();
+      vi.advanceTimersByTime(5 * 60 * 60 * 1000 + 50 * 60 * 1000);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+      // The six-hour tick lands ten minutes after the visibility check: inside the throttle.
+      vi.advanceTimersByTime(10 * 60 * 1000);
       expect(checkForUpdate).toHaveBeenCalledTimes(1);
     });
 
