@@ -102,23 +102,39 @@ describe('BoardRepository', () => {
   it('patches only done flags so a concurrent title edit survives', async () => {
     const board = await repo.create('schedule');
     const renamed = await repo.rename(board.id, 'Нова назва');
-    const marked = await repo.setDone(board.id, 1, true);
+    const marked = await repo.setDone(board, 1, true);
     expect(marked.title).toBe('Нова назва');
     expect(marked.items.map((item) => item.done)).toEqual([false, true, false, false, false]);
     expect(marked.updatedAt).toBeGreaterThan(renamed.updatedAt);
     expect(await repo.get(board.id)).toEqual(marked);
-    await repo.setDone(board.id, 3, true);
-    const reset = await repo.resetDone(board.id);
+    await repo.setDone(board, 3, true);
+    const reset = await repo.resetDone(board);
     expect(reset.items.every((item) => !item.done)).toBe(true);
     expect(reset.title).toBe('Нова назва');
     expect(reset.items.map((item) => item.symbolId)).toEqual(board.items.map((i) => i.symbolId));
 
-    const chosen = await repo.setChoice(board.id, 2);
+    const chosen = await repo.setChoice(board, 2);
     expect(chosen.items.map((item) => item.done)).toEqual([false, false, true, false, false]);
-    const switched = await repo.setChoice(board.id, 0);
+    const switched = await repo.setChoice(board, 0);
     expect(switched.items.map((item) => item.done)).toEqual([true, false, false, false, false]);
-    const cleared = await repo.setChoice(board.id, null);
+    const cleared = await repo.setChoice(board, null);
     expect(cleared.items.every((item) => !item.done)).toBe(true);
+  });
+
+  it('rejects stale progress after cards with the same symbol but different labels move', async () => {
+    const board = await repo.create('choice');
+    const shown = await repo.save({
+      ...board,
+      items: [
+        { symbolId: 'drink', label: 'Вода', done: false },
+        { symbolId: 'drink', label: 'Сік', done: true },
+      ],
+    });
+    const reordered = await repo.save({ ...shown, items: [...shown.items].reverse() });
+    await expect(repo.setChoice(shown, 0)).rejects.toBeInstanceOf(BoardConflictError);
+    await expect(repo.setDone(shown, 0, true)).rejects.toBeInstanceOf(BoardConflictError);
+    await expect(repo.resetDone(shown)).rejects.toBeInstanceOf(BoardConflictError);
+    expect(await repo.get(board.id)).toEqual(reordered);
   });
 
   it('does not resurrect a deleted board from a save or a done patch', async () => {
@@ -127,15 +143,15 @@ describe('BoardRepository', () => {
     await expect(repo.save({ ...board, title: 'Ще жива' })).rejects.toBeInstanceOf(
       BoardDeletedError,
     );
-    await expect(repo.setDone(board.id, 0, true)).rejects.toBeInstanceOf(BoardDeletedError);
-    await expect(repo.resetDone(board.id)).rejects.toBeInstanceOf(BoardDeletedError);
-    await expect(repo.setChoice(board.id, 0)).rejects.toBeInstanceOf(BoardDeletedError);
+    await expect(repo.setDone(board, 0, true)).rejects.toBeInstanceOf(BoardDeletedError);
+    await expect(repo.resetDone(board)).rejects.toBeInstanceOf(BoardDeletedError);
+    await expect(repo.setChoice(board, 0)).rejects.toBeInstanceOf(BoardDeletedError);
     expect(await repo.get(board.id)).toBeUndefined();
   });
 
   it('rejects a save based on a version older than the stored board', async () => {
     const board = await repo.create('choice');
-    const other = await repo.setDone(board.id, 0, true);
+    const other = await repo.setDone(board, 0, true);
     await expect(
       repo.save({ ...board, title: 'Застаріла' }, board.updatedAt),
     ).rejects.toBeInstanceOf(BoardConflictError);

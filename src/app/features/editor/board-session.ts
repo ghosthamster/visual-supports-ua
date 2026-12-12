@@ -224,7 +224,7 @@ export class BoardSession {
     const done = !item.done;
     const items = board.items.map((entry, i) => (i === index ? { ...entry, done } : entry));
     this.board.set({ ...board, items });
-    this.pending.push(() => this.repository.setDone(board.id, index, done));
+    this.pending.push(() => this.repository.setDone(board, index, done));
     void this.flush();
   }
 
@@ -232,7 +232,7 @@ export class BoardSession {
     const board = this.board()!;
     const items = board.items.map((item) => ({ ...item, done: false }));
     this.board.set({ ...board, items });
-    this.pending.push(() => this.repository.resetDone(board.id));
+    this.pending.push(() => this.repository.resetDone(board));
     void this.flush();
   }
 
@@ -247,7 +247,7 @@ export class BoardSession {
       done: index !== null && i === index,
     }));
     this.board.set({ ...board, items });
-    this.pending.push(() => this.repository.setChoice(board.id, index));
+    this.pending.push(() => this.repository.setChoice(board, index));
     void this.flush();
   }
 

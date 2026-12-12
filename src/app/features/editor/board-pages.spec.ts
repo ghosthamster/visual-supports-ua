@@ -6,7 +6,11 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { routes } from '../../app.routes';
 import type { Board, SymbolRecord } from '../../core/models';
-import { BoardDeletedError, BoardRepository } from '../../core/services/board-repository';
+import {
+  BoardConflictError,
+  BoardDeletedError,
+  BoardRepository,
+} from '../../core/services/board-repository';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
@@ -70,7 +74,7 @@ describe('Board routes', () => {
       async (changed) => (board = { ...changed, updatedAt: board.updatedAt + 1 }),
     );
     repo.setDone.mockImplementation(
-      async (_id, index, done) =>
+      async (_shown, index, done) =>
         (board = {
           ...board,
           updatedAt: board.updatedAt + 1,
@@ -86,7 +90,7 @@ describe('Board routes', () => {
         }),
     );
     repo.setChoice.mockImplementation(
-      async (_id, index) =>
+      async (_shown, index) =>
         (board = {
           ...board,
           updatedAt: board.updatedAt + 1,
@@ -303,12 +307,12 @@ describe('Board routes', () => {
     expect(button('Скинути')).toBeUndefined();
     el('button.symbol-card').click();
     await settle();
-    expect(repo.setDone).toHaveBeenCalledWith('a', 0, true);
+    expect(repo.setDone).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 0, true);
     expect(board.items[0].done).toBe(true);
     button('Ще раз').click();
     await settle();
     expect(repo.resetDone).toHaveBeenCalledTimes(1);
-    expect(repo.resetDone).toHaveBeenCalledWith('a');
+    expect(repo.resetDone).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
     expect(board.items.every((item) => !item.done)).toBe(true);
     expect(repo.save).not.toHaveBeenCalled();
     // Single tap on exit does not leave; double activation exits.
@@ -333,7 +337,7 @@ describe('Board routes', () => {
     cards[1].click();
     await settle();
     expect(repo.setChoice).toHaveBeenCalledTimes(1);
-    expect(repo.setChoice).toHaveBeenCalledWith('a', 1);
+    expect(repo.setChoice).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 1);
     expect(board.items.map((item) => item.done)).toEqual([false, true]);
     expect(repo.setDone).not.toHaveBeenCalled();
 
@@ -344,8 +348,27 @@ describe('Board routes', () => {
     expect(repo.resetDone).not.toHaveBeenCalled();
     cornerReset.click();
     await settle();
-    expect(repo.resetDone).toHaveBeenCalledWith('a');
+    expect(repo.resetDone).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
     expect(board.items.every((item) => !item.done)).toBe(true);
+  });
+
+  it('blocks stale Show taps and offers to reload when the cards changed', async () => {
+    board.type = 'choice';
+    await harness.navigateByUrl('/board/a/show');
+    await settle();
+    const shown = board;
+    board = { ...board, items: [...board.items].reverse(), updatedAt: board.updatedAt + 1 };
+    repo.setChoice.mockRejectedValueOnce(new BoardConflictError());
+    el('button.symbol-card').click();
+    await settle();
+    expect(repo.setChoice).toHaveBeenCalledWith(shown, null);
+    expect(el('.save-error').textContent).toContain('Прогрес не збережено');
+    expect(el('.presentation').hasAttribute('inert')).toBe(true);
+    button('Завантажити нову версію').click();
+    await settle();
+    expect(el('.save-error')).toBeNull();
+    expect(el('.presentation').hasAttribute('inert')).toBe(false);
+    expect(el('.choice-confirmation').textContent).toContain('Пити');
   });
 
   it('goes back through history from Print opened inside the app', async () => {

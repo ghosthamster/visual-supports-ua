@@ -24,17 +24,24 @@ import { BoardSession } from './board-session';
         [highContrast]="board.style.highContrast"
         [boardColor]="board.style.boardColor"
         [closeOnExit]="false"
-        [showReset]="hasDone()"
+        [showReset]="hasDone() && session.status() !== 'conflict'"
         (exit)="session.goBack()"
         (resetBoard)="session.resetDone()"
       >
-        @if (session.status() === 'failed') {
+        @if (session.status() === 'conflict') {
+          <div class="save-error" role="alert">
+            Картки змінено в іншій вкладці. Прогрес не збережено.
+            <button class="vs-btn" type="button" (click)="session.reload()">
+              Завантажити нову версію
+            </button>
+          </div>
+        } @else if (session.status() === 'failed') {
           <div class="save-error" role="alert">
             Не вдалося зберегти зміни.
             <button class="vs-btn" type="button" (click)="session.flush()">Повторити</button>
           </div>
         }
-        <div class="presentation">
+        <div class="presentation" [attr.inert]="session.status() === 'conflict' ? '' : null">
           <app-board-view
             [board]="board"
             [symbolImages]="session.images()"
