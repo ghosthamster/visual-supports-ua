@@ -13,7 +13,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { catchError, from, of } from 'rxjs';
 import type { Board, Story } from '../../core/models';
+import type { Scale } from '../../core/scale';
 import { BoardRepository } from '../../core/services/board-repository';
+import { ScaleRepository } from '../../core/services/scale-repository';
 import { StoryRepository } from '../../core/services/story-repository';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import type { TalkBoard } from '../../core/talk-board';
@@ -51,6 +53,7 @@ export class KidScreenPage {
   private readonly boardRepo = inject(BoardRepository);
   private readonly storyRepo = inject(StoryRepository);
   private readonly talkRepo = inject(TalkBoardRepository);
+  private readonly scaleRepo = inject(ScaleRepository);
 
   private readonly stageRef = viewChild<ElementRef<HTMLElement>>('stage');
   private readonly exitBtnRef = viewChild<ElementRef<HTMLButtonElement>>('exitBtn');
@@ -92,12 +95,16 @@ export class KidScreenPage {
   private readonly talkBoards = toSignal<TalkBoard[] | undefined>(
     from(this.talkRepo.boards).pipe(catchError(() => of([] as TalkBoard[]))),
   );
+  private readonly scales = toSignal<Scale[] | undefined>(
+    from(this.scaleRepo.scales).pipe(catchError(() => of([] as Scale[]))),
+  );
 
   protected readonly loaded = computed(
     () =>
       this.boards() !== undefined &&
       this.stories() !== undefined &&
-      this.talkBoards() !== undefined,
+      this.talkBoards() !== undefined &&
+      this.scales() !== undefined,
   );
 
   protected readonly tiles = computed(() =>
@@ -105,6 +112,7 @@ export class KidScreenPage {
       boards: this.boards() ?? [],
       stories: this.stories() ?? [],
       talkBoards: this.talkBoards() ?? [],
+      scales: this.scales() ?? [],
     }),
   );
 

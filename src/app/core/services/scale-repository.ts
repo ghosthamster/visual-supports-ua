@@ -1,0 +1,113 @@
+import { inject, Injectable } from '@angular/core';
+import { liveQuery } from 'dexie';
+import type { SymbolRecord } from '../models';
+import {
+  defaultScaleLevels,
+  type Scale,
+  type ScaleLevel,
+  type ScaleLevelCount,
+  type ScaleOrientation,
+  validScale,
+} from '../scale';
+import { APP_DB } from './app-db';
+import { newId } from './record-utils';
+
+export interface CreateScaleOptions {
+  title?: string;
+  levelCount?: ScaleLevelCount;
+  orientation?: ScaleOrientation;
+  levels?: ScaleLevel[];
+  pictures?: SymbolRecord[];
+  sound?: boolean;
+}
+
+function normalizeLevel(level: ScaleLevel, index: number): ScaleLevel {
+  const description = level.description?.trim();
+  const strategy = level.strategy?.trim();
+  return {
+    number: index + 1,
+    color: level.color.trim(),
+    label: level.label.trim(),
+    ...(description ? { description } : {}),
+    symbolId: level.symbolId ? level.symbolId.trim() : null,
+    ...(strategy ? { strategy } : {}),
+  };
+}
+
+@Injectable({ providedIn: 'root' })
+export class ScaleRepository {
+  private readonly db = inject(APP_DB);
+  readonly scales = liveQuery(() => this.db.scales.orderBy('updatedAt').reverse().toArray());
+
+  async create(options: CreateScaleOptions = {}): Promise<Scale> {
+    const levelCount: ScaleLevelCount = options.levelCount ?? 5;
+    const orientation: ScaleOrientation = options.orientation ?? 'vertical';
+    const rawLevels = options.levels ?? defaultScaleLevels(levelCount);
+    const now = Date.now();
+    const scale: Scale = {
+      id: newId(),
+      title: (options.title ?? 'Нова шкала').trim(),
+      levelCount,
+      levels: rawLevels.map(normalizeLevel),
+      orientation,
+      sound: options.sound ?? true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    if (!validScale(scale)) {
+      throw new Error('Перевірте назву шкали та підписи рівнів.');
+    }
+    const pictures = options.pictures ?? [];
+    const { symbols, scales } = this.db;
+    await this.db.transaction('rw', scales, symbols, async () => {
+      if (pictures.length) {
+        // Keep local favourites, renames and cached images for existing starter symbols.
+        const unique = [...new Map(pictures.map((p) => [p.id, p])).values()];
+        const existing = await symbols.bulkGet(unique.map((p) => p.id));
+        await symbols.bulkAdd(unique.filter((_, i) => !existing[i]));
+      }
+      await scales.add(scale);
+    });
+    return scale;
+  }
+
+  get(id: string): Promise<Scale | undefined> {
+    return this.db.scales.get(id);
+  }
+
+  list(): Promise<Scale[]> {
+    return this.db.scales.orderBy('updatedAt').reverse().toArray();
+  }
+
+  async pictures(scale: Scale): Promise<Map<string, SymbolRecord>> {
+    const ids = new Set(scale.levels.flatMap((level) => (level.symbolId ? [level.symbolId] : [])));
+    if (!ids.size) return new Map();
+    const records = await this.db.symbols.bulkGet([...ids]);
+    return new Map(records.flatMap((record) => (record ? [[record.id, record] as const] : [])));
+  }
+
+  save(scale: Scale): Promise<Scale> {
+    const { scales } = this.db;
+    return this.db.transaction('rw', scales, async () => {
+      const current = await this.get(scale.id);
+      if (!current || current.updatedAt !== scale.updatedAt) {
+        throw new Error('Шкалу вже змінено або видалено. Відкрийте її знову.');
+      }
+      const normalized: Scale = {
+        ...scale,
+        title: scale.title.trim(),
+        levels: scale.levels.map(normalizeLevel),
+        updatedAt: Math.max(Date.now(), current.updatedAt + 1),
+      };
+      if (!validScale(normalized)) {
+        throw new Error('Перевірте назву шкали та підписи рівнів.');
+      }
+      await scales.put(normalized);
+      return normalized;
+    });
+  }
+
+  delete(id: string): Promise<void> {
+    return this.db.scales.delete(id);
+  }
+}

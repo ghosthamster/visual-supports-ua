@@ -3,12 +3,13 @@ import {
   Component,
   computed,
   DOCUMENT,
+  effect,
   inject,
   input,
-  OnDestroy,
   output,
   signal,
 } from '@angular/core';
+import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { grid, TalkBoard } from '../../core/talk-board';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { SymbolCard } from '../boards/symbol-card/symbol-card';
@@ -40,6 +41,7 @@ export class SentenceStrip {
 @Component({
   selector: 'app-talk-show',
   imports: [ShowBoard, SymbolCard],
+  providers: [UkSpeechService],
   template: `
     <app-show-board
       [title]="board().title"
@@ -99,45 +101,25 @@ export class SentenceStrip {
   styleUrl: './talk-show.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TalkShow implements OnDestroy {
+export class TalkShow {
   readonly board = input.required<TalkBoard>();
   readonly images = input.required<Map<string, string>>();
   readonly exit = output<void>();
   readonly soundChange = output<boolean>();
-  protected readonly unavailable = signal(false);
+  private readonly speech = inject(UkSpeechService);
+  protected readonly unavailable = this.speech.unavailable;
   protected readonly layout = computed(() => grid(this.board().size));
   protected readonly visible = computed(() => this.board().cells.slice(0, this.layout().count));
   protected readonly strip = new SentenceStrip();
   protected readonly color = getFitzgeraldSpecForGroup;
   private readonly win = inject(DOCUMENT).defaultView;
 
-  private readonly synth = this.win?.speechSynthesis;
-  private voices: SpeechSynthesisVoice[] = [];
-  private pending?: string;
-  private timeout?: ReturnType<typeof setTimeout>;
-  private utterance?: SpeechSynthesisUtterance;
-
-  private readonly refreshVoices = () => {
-    try {
-      this.voices = this.synth?.getVoices() ?? [];
-    } catch {
-      this.voices = [];
-    }
-    this.unavailable.set(!this.voice || !this.win?.SpeechSynthesisUtterance);
-    if (this.voices.length && this.pending) this.playPending();
-  };
-
   constructor() {
-    this.synth?.addEventListener?.('voiceschanged', this.refreshVoices);
-    this.refreshVoices();
-  }
-
-  private get voice() {
-    return this.voices.find((v) => /^uk([-_]|$)/i.test(v.lang));
+    effect(() => this.speech.setEnabled(this.board().sound));
   }
 
   protected changeSound(enabled: boolean) {
-    if (!enabled) this.stop();
+    this.speech.setEnabled(enabled);
     this.soundChange.emit(enabled);
   }
 
@@ -148,71 +130,17 @@ export class TalkShow implements OnDestroy {
   }
 
   protected speak(text: string) {
-    if (!this.board().sound || !text) return;
-    this.stop();
-    if (!this.synth || !this.win?.SpeechSynthesisUtterance) return;
-    if (!this.voices.length) this.refreshVoices();
-    this.pending = text;
-    if (this.voices.length) {
-      this.playPending();
-    } else {
-      // Some engines fill the list without dispatching voiceschanged.
-      this.timeout = setTimeout(() => {
-        this.refreshVoices();
-        this.pending = undefined;
-      }, 800);
-    }
-  }
-
-  private playPending() {
-    clearTimeout(this.timeout);
-    const text = this.pending;
-    this.pending = undefined;
-    const voice = this.voice;
-    if (!text || !voice || !this.board().sound || !this.synth || !this.win) return;
-    try {
-      const message = new this.win.SpeechSynthesisUtterance(text);
-      message.lang = 'uk-UA';
-      message.voice = voice;
-      // Keep a strong reference until the engine finishes or we cancel it.
-      this.utterance = message;
-      message.onend = () => {
-        if (this.utterance === message) this.utterance = undefined;
-      };
-      message.onerror = () => {
-        if (this.utterance !== message) return;
-        this.utterance = undefined;
-        this.unavailable.set(true);
-      };
-      this.unavailable.set(false);
-      this.synth.speak(message);
-    } catch {
-      this.utterance = undefined;
-      this.unavailable.set(true);
-    }
-  }
-
-  private stop() {
-    clearTimeout(this.timeout);
-    this.pending = undefined;
-    if (this.utterance) {
-      this.utterance = undefined;
-      this.synth?.cancel?.();
-    }
+    this.speech.setEnabled(this.board().sound);
+    this.speech.speak(text);
   }
 
   protected removeLast() {
-    this.stop();
+    this.speech.stop();
     this.strip.removeLast();
   }
 
   protected clear() {
-    this.stop();
+    this.speech.stop();
     this.strip.clear();
-  }
-
-  ngOnDestroy() {
-    this.synth?.removeEventListener?.('voiceschanged', this.refreshVoices);
-    this.stop();
   }
 }

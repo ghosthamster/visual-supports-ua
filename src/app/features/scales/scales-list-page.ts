@@ -1,0 +1,89 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { from } from 'rxjs';
+import type { Scale } from '../../core/scale';
+import { ScaleRepository } from '../../core/services/scale-repository';
+import { SymbolImage } from '../symbols/symbol-image';
+import {
+  buildScaleFromTemplate,
+  SCALE_TEMPLATES,
+  type ScaleTemplate,
+} from './scale-templates';
+
+@Component({
+  selector: 'app-scales-list-page',
+  imports: [RouterLink, SymbolImage],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './scales-list-page.html',
+  styleUrl: './scales-list-page.scss',
+})
+export class ScalesListPage {
+  private readonly repo = inject(ScaleRepository);
+  private readonly router = inject(Router);
+
+  protected readonly templates = SCALE_TEMPLATES.map((template) => {
+    const built = buildScaleFromTemplate(template);
+    return {
+      template,
+      picture: built.pictures[template.previewIndex],
+      colors: template.levels.map((level) => level.color),
+    };
+  });
+
+  protected readonly scales = signal<Scale[] | undefined>(undefined);
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+
+  constructor() {
+    from(this.repo.scales)
+      .pipe(takeUntilDestroyed())
+      .subscribe({
+        next: (scales) => this.scales.set(scales),
+        error: () => this.error.set('Не вдалося завантажити шкали.'),
+      });
+  }
+
+  protected levelCountLabel(count: number): string {
+    return count === 3 ? '3 рівні' : '5 рівнів';
+  }
+
+  protected async createEmpty(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const scale = await this.repo.create({ title: 'Нова шкала', levelCount: 5 });
+      await this.router.navigate(['/scales', scale.id]);
+    } catch {
+      this.error.set('Не вдалося створити шкалу. Перевірте, чи є вільне місце на пристрої.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async createFromTemplate(template: ScaleTemplate): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const preset = buildScaleFromTemplate(template);
+      const scale = await this.repo.create(preset);
+      await this.router.navigate(['/scales', scale.id]);
+    } catch {
+      this.error.set('Не вдалося створити шкалу. Перевірте, чи є вільне місце на пристрої.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async remove(scale: Scale): Promise<void> {
+    if (!confirm(`Видалити шкалу «${scale.title}»?`)) return;
+    this.error.set('');
+    try {
+      await this.repo.delete(scale.id);
+    } catch {
+      this.error.set('Не вдалося видалити шкалу.');
+    }
+  }
+}

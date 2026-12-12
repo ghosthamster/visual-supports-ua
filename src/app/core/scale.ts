@@ -1,0 +1,145 @@
+import { parseCssColor } from '../features/boards/color-contrast';
+
+export const SCALE_LEVEL_COUNTS = [3, 5] as const;
+export type ScaleLevelCount = (typeof SCALE_LEVEL_COUNTS)[number];
+
+export const SCALE_ORIENTATIONS = ['vertical', 'horizontal'] as const;
+export type ScaleOrientation = (typeof SCALE_ORIENTATIONS)[number];
+
+export const MAX_SCALE_TITLE_LENGTH = 60;
+export const MAX_SCALE_LABEL_LENGTH = 40;
+export const MAX_SCALE_DESCRIPTION_LENGTH = 120;
+export const MAX_SCALE_STRATEGY_LENGTH = 160;
+
+/**
+ * Default cool/green-to-red palettes. Every swatch has WCAG AA contrast (>= 4.5:1)
+ * with its readable foreground (`pickReadableTextColor`) and strong visual contrast on paper.
+ */
+export const SCALE_COLORS_5 = ['#1f5c99', '#246b42', '#8c5a0b', '#b04a10', '#b8332a'] as const;
+export const SCALE_COLORS_3 = ['#246b42', '#8c5a0b', '#b8332a'] as const;
+
+export interface ScaleColorSwatch {
+  readonly hex: string;
+  readonly nameUk: string;
+}
+
+export const SCALE_COLOR_PALETTE: readonly ScaleColorSwatch[] = [
+  { hex: '#1f5c99', nameUk: 'Синій' },
+  { hex: '#1b6b63', nameUk: 'Бірюзовий' },
+  { hex: '#246b42', nameUk: 'Зелений' },
+  { hex: '#8c5a0b', nameUk: 'Бурштиновий' },
+  { hex: '#e8b923', nameUk: 'Жовтий' },
+  { hex: '#b04a10', nameUk: 'Помаранчевий' },
+  { hex: '#b8332a', nameUk: 'Червоний' },
+  { hex: '#6b3fa0', nameUk: 'Фіолетовий' },
+  { hex: '#4b5563', nameUk: 'Сірий' },
+];
+
+export interface ScaleLevel {
+  /** 1-based level number: 1..3 or 1..5. */
+  number: number;
+  /** CSS colour (hex) for this level. */
+  color: string;
+  /** Short Ukrainian label (e.g. «Шепіт»). */
+  label: string;
+  /** Optional calm clarification in present tense. */
+  description?: string;
+  /** Library symbol id (e.g. `arasaac:5936` or `photo:<uuid>`), or null when unset. */
+  symbolId: string | null;
+  /** Optional "what I can do" strategy. */
+  strategy?: string;
+}
+
+export interface Scale {
+  id: string;
+  title: string;
+  levelCount: ScaleLevelCount;
+  levels: ScaleLevel[];
+  orientation: ScaleOrientation;
+  /** Whether tapping a level speaks it aloud in child show mode. */
+  sound: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export function defaultScaleColors(levelCount: ScaleLevelCount): readonly string[] {
+  return levelCount === 3 ? SCALE_COLORS_3 : SCALE_COLORS_5;
+}
+
+export function defaultScaleLevels(levelCount: ScaleLevelCount): ScaleLevel[] {
+  const colors = defaultScaleColors(levelCount);
+  return colors.map((color, index) => ({
+    number: index + 1,
+    color,
+    label: `Рівень ${index + 1}`,
+    symbolId: null,
+  }));
+}
+
+export function resizeScaleLevels(
+  levels: readonly ScaleLevel[],
+  targetCount: ScaleLevelCount,
+): ScaleLevel[] {
+  const colors = defaultScaleColors(targetCount);
+  return Array.from({ length: targetCount }, (_, index) => {
+    const existing = levels[index];
+    if (existing) {
+      return {
+        ...existing,
+        number: index + 1,
+      };
+    }
+    return {
+      number: index + 1,
+      color: colors[index],
+      label: `Рівень ${index + 1}`,
+      symbolId: null,
+    };
+  });
+}
+
+export function scaleUsesSymbol(scale: Scale, symbolId: string): boolean {
+  return scale.levels.some((level) => level.symbolId === symbolId);
+}
+
+export function clearScaleSymbol(scale: Scale, symbolId: string, now: number): Scale {
+  return {
+    ...scale,
+    levels: scale.levels.map((level) =>
+      level.symbolId === symbolId ? { ...level, symbolId: null } : level,
+    ),
+    updatedAt: Math.max(now, scale.updatedAt + 1),
+  };
+}
+
+export function validScaleLevel(level: ScaleLevel, expectedNumber: number): boolean {
+  return (
+    !!level &&
+    typeof level === 'object' &&
+    level.number === expectedNumber &&
+    typeof level.color === 'string' &&
+    parseCssColor(level.color) !== null &&
+    typeof level.label === 'string' &&
+    !!level.label.trim() &&
+    (level.description === undefined || typeof level.description === 'string') &&
+    (level.symbolId === null || (typeof level.symbolId === 'string' && !!level.symbolId.trim())) &&
+    (level.strategy === undefined || typeof level.strategy === 'string')
+  );
+}
+
+export function validScale(scale: Scale): boolean {
+  return (
+    !!scale &&
+    typeof scale === 'object' &&
+    typeof scale.title === 'string' &&
+    !!scale.title.trim() &&
+    SCALE_LEVEL_COUNTS.includes(scale.levelCount) &&
+    SCALE_ORIENTATIONS.includes(scale.orientation) &&
+    typeof scale.sound === 'boolean' &&
+    Number.isFinite(scale.createdAt) &&
+    Number.isFinite(scale.updatedAt) &&
+    Array.isArray(scale.levels) &&
+    scale.levels.length === scale.levelCount &&
+    scale.levels.every((level, index) => validScaleLevel(level, index + 1))
+  );
+}

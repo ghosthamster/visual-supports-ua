@@ -19,6 +19,7 @@ import {
   type StoryPage,
   type SymbolRecord,
 } from '../models';
+import { validScale } from '../scale';
 import { validTalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
@@ -168,6 +169,7 @@ function validRecords<T extends { id: string }>(items: T[], valid: (value: T) =>
 const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   [1, (file) => ({ ...file, schemaVersion: 2, stories: [] })],
   [2, (file) => ({ ...file, schemaVersion: 3, talkBoards: [] })],
+  [3, (file) => ({ ...file, schemaVersion: 4, scales: [] })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -197,7 +199,7 @@ function parseBackup(text: string) {
   }
   try {
     backup = migrate(backup);
-    const { settings, boards, stories, talkBoards = [], childProfiles } = backup;
+    const { settings, boards, stories, talkBoards = [], scales, childProfiles } = backup;
     if (
       backup.schemaVersion !== BACKUP_SCHEMA_VERSION ||
       typeof backup.exportedAt !== 'string' ||
@@ -205,6 +207,7 @@ function parseBackup(text: string) {
       !validRecords(boards, validBoard) ||
       !validRecords(stories, validStory) ||
       !validRecords(talkBoards, validTalkBoard) ||
+      !validRecords(scales, validScale) ||
       !validRecords(childProfiles, validProfile) ||
       !validRecords(backup.symbols, validSymbol) ||
       (settings !== undefined &&
@@ -227,7 +230,7 @@ function parseBackup(text: string) {
             imageVersion: symbol.imageVersion ?? newId(),
           },
     );
-    return { symbols, boards, stories, talkBoards, childProfiles, settings };
+    return { symbols, boards, stories, talkBoards, scales, childProfiles, settings };
   } catch {
     throw new Error(invalidBackup);
   }
@@ -257,19 +260,18 @@ export class BackupService {
 
   async exportBackup(): Promise<Blob> {
     const db = this.db;
-    const [symbols, boards, stories, talkBoards, childProfiles, settings] = await db.transaction(
-      'r',
-      db.tables,
-      () =>
+    const [symbols, boards, stories, talkBoards, scales, childProfiles, settings] =
+      await db.transaction('r', db.tables, () =>
         Promise.all([
           db.symbols.toArray(),
           db.boards.toArray(),
           db.stories.toArray(),
           db.talkBoards.toArray(),
+          db.scales.toArray(),
           db.childProfiles.toArray(),
           db.settings.get('app'),
         ]),
-    );
+      );
     const backup: BackupFile = {
       app: 'visual-supports-ua',
       schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -283,6 +285,7 @@ export class BackupService {
       boards,
       stories,
       talkBoards,
+      scales,
       childProfiles,
       settings,
     };
@@ -290,11 +293,14 @@ export class BackupService {
   }
 
   async inspectBackup(file: Blob) {
-    const { boards, stories, talkBoards, symbols, childProfiles } = parseBackup(await file.text());
+    const { boards, stories, talkBoards, scales, symbols, childProfiles } = parseBackup(
+      await file.text(),
+    );
     return {
       boards: boards.length,
       stories: stories.length,
       talkBoards: talkBoards.length,
+      scales: scales.length,
       symbols: symbols.length,
       profiles: childProfiles.length,
     };
@@ -302,14 +308,15 @@ export class BackupService {
 
   /** What a full replace would delete on this device. */
   async localCounts() {
-    const [boards, stories, talkBoards, symbols, profiles] = await Promise.all([
+    const [boards, stories, talkBoards, scales, symbols, profiles] = await Promise.all([
       this.db.boards.count(),
       this.db.stories.count(),
       this.db.talkBoards.count(),
+      this.db.scales.count(),
       this.db.symbols.count(),
       this.db.childProfiles.count(),
     ]);
-    return { boards, stories, talkBoards, symbols, profiles };
+    return { boards, stories, talkBoards, scales, symbols, profiles };
   }
 
   async clearAll(): Promise<void> {
@@ -320,7 +327,7 @@ export class BackupService {
   }
 
   async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<void> {
-    const { symbols, boards, stories, talkBoards, childProfiles, settings } = parseBackup(
+    const { symbols, boards, stories, talkBoards, scales, childProfiles, settings } = parseBackup(
       await file.text(),
     );
     const db = this.db;
@@ -341,6 +348,7 @@ export class BackupService {
         await db.boards.bulkPut(boards.map(withKnownProfile(known)));
         await db.stories.bulkPut(stories.map(withKnownProfile(known)));
         await db.talkBoards.bulkPut(talkBoards);
+        await db.scales.bulkPut(scales);
         if (settings) await db.settings.put(settings);
         await db.childProfiles.bulkPut(childProfiles);
       } else {
@@ -351,6 +359,10 @@ export class BackupService {
           talkBoards.filter(
             (board, i) => !localTalk[i] || board.updatedAt > localTalk[i].updatedAt,
           ),
+        );
+        const localScales = await db.scales.bulkGet(scales.map(({ id }) => id));
+        await db.scales.bulkPut(
+          scales.filter((scale, i) => !localScales[i] || scale.updatedAt > localScales[i].updatedAt),
         );
         const localSymbols = await db.symbols.bulkGet(symbols.map(({ id }) => id));
         const localBoards = await db.boards.bulkGet(boards.map(({ id }) => id));
