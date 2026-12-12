@@ -3,6 +3,7 @@ import { expect, horizontalOverflow, test } from './fixtures';
 const ROUTES = [
   '/',
   '/activities',
+  '/talk',
   '/sets',
   '/sets/requests',
   '/stories',
@@ -42,7 +43,7 @@ for (const width of [320, 330, 360]) {
       }
       // Every primary nav tab (links + «Більше» button) is fully visible and not clipped.
       const items = page.locator('.main-nav > a.nav-link, .main-nav > button.nav-more-trigger');
-      await expect(items).toHaveCount(4);
+      await expect(items).toHaveCount(5);
       for (const item of await items.all()) {
         const clipped = await item.evaluate((el) =>
           [...el.querySelectorAll('span')].some(

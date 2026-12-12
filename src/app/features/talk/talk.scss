@@ -1,0 +1,142 @@
+:host {
+  display: block;
+  overflow-wrap: anywhere;
+}
+h1 {
+  font-size: var(--text-2xl);
+  margin: 0;
+  flex: 1 1 16rem;
+}
+h2 {
+  font-size: var(--text-xl);
+}
+p {
+  color: var(--color-text-muted);
+}
+a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  font-weight: var(--weight-bold);
+}
+.row,
+.moves,
+label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.row {
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+.saved,
+.panel,
+dialog {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-sm);
+}
+.saved a {
+  flex: 1 1 10rem;
+}
+.topics {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.topics button {
+  justify-content: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  text-align: left;
+  app-symbol-image {
+    width: 4rem;
+    height: 4rem;
+    margin: 0;
+    flex-shrink: 0;
+    padding: var(--space-1);
+  }
+  font-size: var(--text-lg);
+}
+label {
+  min-height: var(--touch-target-min);
+  min-width: 0;
+  font-weight: var(--weight-bold);
+}
+.title {
+  flex: 1 1 20rem;
+}
+.vs-control {
+  max-width: 100%;
+  min-width: 0;
+  font-weight: var(--weight-regular);
+}
+input[type='checkbox'] {
+  width: var(--space-6);
+  height: var(--space-6);
+  accent-color: var(--color-primary);
+}
+.title input {
+  flex: 1 1 12rem;
+}
+dialog {
+  width: min(32rem, 95vw);
+  max-width: 95vw;
+}
+dialog h2 {
+  margin-top: 0;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+dialog .vs-control {
+  width: 100%;
+}
+dialog label {
+  margin-bottom: var(--space-4);
+}
+app-symbol-image {
+  width: 7rem;
+  height: 7rem;
+  margin-inline: auto;
+  background: var(--color-pictogram-bg);
+  border-radius: var(--radius-md);
+}
+.scroll {
+  overflow-x: auto;
+  padding: var(--space-2);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(7.5rem, 1fr));
+  gap: var(--space-3);
+  margin: auto;
+  max-width: calc(var(--columns) * 15rem);
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+app-symbol-card {
+  width: 100%;
+  --card-font: var(--text-base);
+  --border-width-card: var(--focus-ring-width);
+}
+.moves {
+  justify-content: center;
+  margin-top: auto;
+}
+.moves button {
+  width: var(--touch-target-min);
+  font-size: var(--text-xl);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

@@ -25,7 +25,7 @@ describe('App', () => {
     expect(el.querySelector('.brand')?.textContent).toContain('Візуальні підтримки');
 
     const primaryLinks = Array.from(el.querySelectorAll<HTMLAnchorElement>('.main-nav > a.nav-link'));
-    expect(primaryLinks.map((a) => a.textContent?.trim())).toEqual(['Дошки', 'Історії', 'Завдання']);
+    expect(primaryLinks.map((a) => a.textContent?.trim())).toEqual(['Дошки', 'Історії', 'Завдання', 'Спілкування']);
     expect(primaryLinks[0]?.getAttribute('aria-current')).toBe('page');
     expect(primaryLinks[1]?.getAttribute('aria-current')).toBeNull();
 

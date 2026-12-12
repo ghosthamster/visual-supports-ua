@@ -45,6 +45,11 @@ export const routes: Routes = [
     data: { title: 'Набори карток' },
   },
   {
+    path: 'talk',
+    loadChildren: () => import('./features/talk/talk.routes').then((m) => m.TALK_ROUTES),
+    data: { title: 'Дошки спілкування' },
+  },
+  {
     path: 'activities',
     loadComponent: () => import('./features/activities/activities-page').then((m) => m.ActivitiesPage),
     data: { title: 'Завдання' },

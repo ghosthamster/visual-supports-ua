@@ -220,7 +220,13 @@ export class BoardRepository {
 
   /** Number of boards that show this symbol: as a step, the reward or the token shape. */
   async countBoardsUsingSymbol(symbolId: string): Promise<number> {
-    return this.db.boards.filter((board) => boardUsesSymbol(board, symbolId)).count();
+    const [regular, talk] = await Promise.all([
+      this.db.boards.filter((board) => boardUsesSymbol(board, symbolId)).count(),
+      this.db.talkBoards
+        .filter((board) => board.cells.some((cell) => cell?.symbolId === symbolId))
+        .count(),
+    ]);
+    return regular + talk;
   }
 
   /**
@@ -228,7 +234,7 @@ export class BoardRepository {
    * A cleared step is no longer done. Returns how many boards changed.
    */
   async removeSymbolReferences(symbolId: string): Promise<number> {
-    return this.db.transaction('rw', this.db.boards, async () => {
+    return this.db.transaction('rw', this.db.boards, this.db.talkBoards, async () => {
       const affected = await this.db.boards
         .filter((board) => boardUsesSymbol(board, symbolId))
         .toArray();
@@ -236,7 +242,13 @@ export class BoardRepository {
       for (const board of affected) {
         await this.db.boards.put(clearBoardSymbol(board, symbolId, now));
       }
-      return affected.length;
+      const cleared = await this.db.talkBoards
+        .filter((board) => board.cells.some((cell) => cell?.symbolId === symbolId))
+        .modify((board) => {
+          board.cells = board.cells.map((cell) => (cell?.symbolId === symbolId ? null : cell));
+          board.updatedAt = Math.max(now, board.updatedAt + 1);
+        });
+      return affected.length + cleared;
     });
   }
 

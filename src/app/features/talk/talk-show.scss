@@ -1,0 +1,80 @@
+:host {
+  display: contents;
+}
+.stage {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: 7rem;
+  min-height: var(--touch-target-min);
+}
+
+output {
+  flex: 1;
+  min-width: 0;
+  max-height: 20dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: var(--text-board-heading);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-tight);
+  text-align: center;
+}
+
+.grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(var(--columns), minmax(6rem, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(8rem, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-2);
+  overflow: auto;
+  --show-card-size: 100%;
+  --show-card-height: 100%;
+  --show-card-font: clamp(
+    var(--text-sm),
+    min(2.8vh, 12vw / var(--columns)),
+    var(--text-board-label)
+  );
+  --show-media-min-height: 0;
+  --show-label-wrap: anywhere;
+  &:has(.long) {
+    grid-template-rows: repeat(var(--rows), minmax(12rem, 1fr));
+  }
+}
+
+app-symbol-card {
+  min-height: 0;
+  min-width: 0;
+  &.long {
+    --show-card-font: var(--text-sm);
+  }
+  &.active {
+    border-radius: var(--radius-xl);
+    outline: var(--space-1) solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 640px) {
+  .strip {
+    padding-right: 0;
+    justify-content: center;
+  }
+  output {
+    flex-basis: 100%;
+    min-height: 1.2em;
+  }
+  .grid {
+    gap: var(--space-2);
+  }
+}

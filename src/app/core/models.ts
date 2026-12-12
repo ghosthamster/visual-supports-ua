@@ -1,3 +1,5 @@
+import type { TalkBoard } from './talk-board';
+
 /**
  * Shared data contracts. Every feature (symbols, boards, library, backup)
  * builds on these types. Change them deliberately: they are persisted in
@@ -160,7 +162,7 @@ export const ARASAAC_ATTRIBUTION =
   'Піктограми: Sergio Palao. Походження: ARASAAC (http://www.arasaac.org). ' +
   'Ліцензія: CC (BY-NC-SA). Власник: Уряд Арагону (Іспанія).';
 
-export const BACKUP_SCHEMA_VERSION = 2;
+export const BACKUP_SCHEMA_VERSION = 3;
 
 export interface BackupFile {
   app: 'visual-supports-ua';
@@ -169,6 +171,7 @@ export interface BackupFile {
   symbols: (Omit<SymbolRecord, 'imageBlob'> & { imageBase64?: string })[];
   boards: Board[];
   stories: Story[];
+  talkBoards: TalkBoard[];
   childProfiles: ChildProfile[];
   settings?: AppSettings;
 }
