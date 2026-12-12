@@ -114,3 +114,32 @@ test.describe('app shell', () => {
     expect(backup.boards.map((board) => board.type)).toEqual(['firstThen']);
   });
 });
+
+test('Now/Next keeps both captions readable on a phone after rotation', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Розклад/ }).click();
+  await page.getByRole('button', { name: 'Зараз і далі' }).click();
+  const labels = ['йти до школи', 'роздягнутися', 'ранкове коло', 'читати книгу', 'зібрати речі'];
+  for (const [i, label] of labels.entries()) await addCard(page, i + 1, 'пити', label);
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  await page.getByRole('link', { name: 'Показати дітям' }).click();
+  const cards = page.locator('.now-next-stage .symbol-card');
+  await expect(cards).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  for (const viewport of [
+    { width: 360, height: 740 },
+    { width: 667, height: 320 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const card of await cards.all()) {
+      await expect(card.locator('.card-label')).toBeVisible();
+      expect.soft(await card.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+      expect.soft(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    }
+    const strip = page.locator('.now-next-strip');
+    const rows = await strip.evaluate(
+      (el) => new Set([...el.children].map((child) => child.getBoundingClientRect().top)).size,
+    );
+    expect.soft(rows).toBe(1);
+  }
+});

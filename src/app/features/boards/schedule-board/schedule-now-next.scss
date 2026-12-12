@@ -62,6 +62,8 @@
 }
 
 .now-next-slot {
+  /* Let the stage scroll when the picture and caption need more than their share. */
+  --show-card-min-height: min-content;
   --nn-pill-font: clamp(1.05rem, 3.4vh, 4rem);
   /* Pill height (font × line-height + padding) plus the gap below it. */
   --nn-pill-space: calc(var(--nn-pill-font) * 1.65 + clamp(0.3rem, 1.2vh, 1.25rem));
@@ -72,6 +74,8 @@
   justify-content: center;
   gap: clamp(0.3rem, 1.2vh, 1.25rem);
   min-height: 0;
+
+  app-symbol-card { min-width: min-content; }
 
   &--now {
     --show-card-height: max(9rem, calc(100cqb - var(--nn-pill-space) - 1rem));
@@ -170,8 +174,8 @@
   .now-next-arrow { transform: rotate(90deg); width: clamp(24px, 4vmin, 56px); height: clamp(24px, 4vmin, 56px); }
 }
 
-/* Narrow phones: keep the progress strip to one scrollable line so it never eats the stage. */
-@container show-stage (max-width: 640px) {
+/* Narrow or short screens: keep the progress strip to one scrollable line so it never eats the stage. */
+@container show-stage (max-width: 640px) or (max-height: 480px) {
   .now-next-strip {
     flex-wrap: nowrap;
     justify-content: flex-start;
