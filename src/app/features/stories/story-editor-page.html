@@ -273,7 +273,12 @@
               <span
                 class="char-counter"
                 [class.is-near-limit]="page.text.length >= maxPageTextLength - 20"
-                [attr.aria-label]="'Символів: ' + page.text.length + ' з ' + maxPageTextLength"
+                [class.is-over-limit]="page.text.length > maxPageTextLength"
+                [attr.aria-label]="
+                  page.text.length > maxPageTextLength
+                    ? 'Символів: ' + page.text.length + ' з ' + maxPageTextLength + ' (перевищено ліміт)'
+                    : 'Символів: ' + page.text.length + ' з ' + maxPageTextLength
+                "
               >
                 {{ page.text.length }} / {{ maxPageTextLength }}
               </span>

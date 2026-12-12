@@ -99,6 +99,15 @@
     color: var(--color-danger);
     font-weight: var(--weight-bold);
   }
+
+  &.is-over-limit {
+    color: var(--color-danger);
+    font-weight: var(--weight-extrabold);
+    padding: 0 var(--space-2);
+    border: var(--border-width) solid var(--color-danger);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
 }
 
 .story-title {

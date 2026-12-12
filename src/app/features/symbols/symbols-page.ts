@@ -11,8 +11,6 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { SymbolRecord } from '../../core/models';
-import { BoardRepository } from '../../core/services/board-repository';
-import { StoryRepository } from '../../core/services/story-repository';
 import { SymbolInUseError, SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { SymbolImage } from './symbol-image';
 import { SymbolPicker } from './symbol-picker';
@@ -35,8 +33,6 @@ function messageOf(error: unknown): string {
 })
 export class SymbolsPage {
   private readonly library = inject(SymbolLibraryService);
-  private readonly boards = inject(BoardRepository);
-  private readonly stories = inject(StoryRepository);
   private readonly injector = inject(Injector);
   private readonly deleteDialog = viewChild.required<ElementRef<HTMLDialogElement>>('deleteDialog');
   protected readonly picker = viewChild.required(SymbolPicker);
@@ -52,9 +48,11 @@ export class SymbolsPage {
   protected readonly editingId = signal<string | null>(null);
   protected readonly editLabel = signal('');
   protected readonly toDelete = signal<SymbolRecord | null>(null);
-  /** How many boards and stories show the symbol that is about to be deleted. */
-  protected readonly usedOnBoards = signal(0);
-  protected readonly usedInStories = signal(0);
+  /** Snapshot of board and story ids showing the symbol that is about to be deleted. */
+  private readonly usedBoardIds = signal<readonly string[]>([]);
+  private readonly usedStoryIds = signal<readonly string[]>([]);
+  protected readonly usedOnBoards = computed(() => this.usedBoardIds().length);
+  protected readonly usedInStories = computed(() => this.usedStoryIds().length);
   protected readonly isUsed = computed(() => this.usedOnBoards() > 0 || this.usedInStories() > 0);
   protected readonly error = signal('');
 
@@ -119,19 +117,15 @@ export class SymbolsPage {
 
   protected async askDelete(record: SymbolRecord): Promise<void> {
     this.error.set('');
-    let usedBoards: number;
-    let usedStories: number;
+    let usage: { boardIds: string[]; storyIds: string[] };
     try {
-      [usedBoards, usedStories] = await Promise.all([
-        this.boards.countBoardsUsingSymbol(record.id),
-        this.stories.countStoriesUsingSymbol(record.id),
-      ]);
+      usage = await this.library.findUsage(record.id);
     } catch (error) {
       this.error.set(messageOf(error));
       return;
     }
-    this.usedOnBoards.set(usedBoards);
-    this.usedInStories.set(usedStories);
+    this.usedBoardIds.set(usage.boardIds);
+    this.usedStoryIds.set(usage.storyIds);
     this.toDelete.set(record);
     // The dialog body is rendered from toDelete(), so open it only once it exists: the browser
     // then focuses the first button inside.
@@ -146,25 +140,25 @@ export class SymbolsPage {
     else this.toDelete.set(null);
   }
 
-  /** Deletes the symbol, re-checking board and story usage atomically in one transaction. */
+  /** Deletes the symbol, re-checking board and story ids atomically against the confirmed snapshot. */
   protected async confirmDelete(clearReferences = false): Promise<void> {
     const record = this.toDelete();
     if (!record) return;
-    const usedBoards = this.usedOnBoards();
-    const usedStories = this.usedInStories();
+    const confirmedBoardIds = clearReferences ? this.usedBoardIds() : [];
+    const confirmedStoryIds = clearReferences ? this.usedStoryIds() : [];
     // «Видалити» on a symbol that is used is not offered; guard the other path as well.
-    if ((usedBoards > 0 || usedStories > 0) && !clearReferences) return;
+    if (this.isUsed() && !clearReferences) return;
     this.error.set('');
     try {
       await this.library.deleteSafely(record.id, {
-        clearBoards: clearReferences && usedBoards > 0,
-        clearStories: clearReferences && usedStories > 0,
+        confirmedBoardIds,
+        confirmedStoryIds,
       });
     } catch (error) {
       if (error instanceof SymbolInUseError) {
         // Usage changed after the dialog opened; refresh the warning and keep the dialog open.
-        this.usedOnBoards.set(error.boards);
-        this.usedInStories.set(error.stories);
+        this.usedBoardIds.set(error.boardIds);
+        this.usedStoryIds.set(error.storyIds);
         return;
       }
       this.error.set(messageOf(error));

@@ -47,6 +47,39 @@
   border: 2px solid #000000;
 }
 
+/*
+ * Match the exact printable A4 content box on screen so overflow measurement reflects real print:
+ * @media print gives .sheet 190×275mm with padding 2mm 2mm 1mm -> inner area 186×272mm,
+ * plus .print-attribution with margin-inline 4.5mm and padding-bottom 1.5mm.
+ * On screen, A4 is 210×297mm, so padding 12mm 12mm 13mm yields the exact same 186×272mm inner box.
+ */
+@media screen {
+  :host(.match-print-layout) {
+    .sheet {
+      width: 210mm;
+      height: 297mm;
+      min-height: 297mm;
+      max-height: 297mm;
+      padding: 12mm 12mm 13mm;
+      overflow: hidden;
+    }
+
+    .sheet-body {
+      overflow: hidden;
+    }
+
+    .print-attribution {
+      margin-inline: 4.5mm;
+      padding-bottom: 1.5mm;
+    }
+  }
+
+  :host-context([data-theme='contrast']):host(.match-print-layout) .sheet {
+    border: 0;
+    outline: 2px solid #000000;
+  }
+}
+
 .sheet-body {
   flex: 1 1 auto;
   min-height: 0;

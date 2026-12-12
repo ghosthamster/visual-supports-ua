@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationStart, Router } from '@angular/router';
 import { catchError, from, interval, map, of } from 'rxjs';
 import type { ChildProfile, Story } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
@@ -24,6 +24,15 @@ export class StoriesListPage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly templateService = inject(StoryTemplateService);
   private readonly arasaac = inject(ArasaacClient);
+  private navigationGeneration = 0;
+
+  constructor() {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof NavigationStart) {
+        this.navigationGeneration++;
+      }
+    });
+  }
 
   protected readonly readyTemplates = STORY_TEMPLATES.map((template) => ({
     template,
@@ -88,11 +97,12 @@ export class StoriesListPage {
 
   private async open(make: (childProfileId: string) => Promise<Story>): Promise<void> {
     if (this.creating()) return;
+    const navGen = this.navigationGeneration;
     this.creating.set(true);
     this.error.set('');
     try {
       const story = await make(this.selected());
-      if (!this.destroyRef.destroyed) {
+      if (!this.destroyRef.destroyed && this.navigationGeneration === navGen) {
         await this.router.navigate(['/stories', story.id, 'edit']);
       }
     } catch {

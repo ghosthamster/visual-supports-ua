@@ -38,6 +38,7 @@ export class StoryPrintPage {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly bookletPages = viewChildren<ElementRef<HTMLElement>>('bookletPage');
+  private resizeObserver?: ResizeObserver;
 
   protected readonly perSheetOptions = STORY_PAGES_PER_SHEET;
   protected readonly perSheet = signal<StoryPagesPerSheet>(2);
@@ -66,9 +67,18 @@ export class StoryPrintPage {
       this.cutLines();
       this.attribution();
       this.session.images();
-      this.bookletPages();
+      const pages = this.bookletPages();
+      if (typeof ResizeObserver !== 'undefined') {
+        this.resizeObserver?.disconnect();
+        this.resizeObserver = new ResizeObserver(() => this.checkOverflow());
+        for (const ref of pages) {
+          this.resizeObserver.observe(ref.nativeElement);
+        }
+      }
       this.checkOverflow();
     });
+
+    this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());
 
     void document.fonts?.ready.then(() => {
       if (!this.destroyRef.destroyed) this.checkOverflow();
@@ -102,11 +112,28 @@ export class StoryPrintPage {
       const pageNumber = Number(cell.dataset['page']);
       if (!Number.isFinite(pageNumber) || !cell.clientHeight || !cell.clientWidth) continue;
       const text = cell.querySelector<HTMLElement>('.booklet-text');
+      const style = getComputedStyle(cell);
+      const padBottom = parseFloat(style.paddingBottom) || 0;
+      const borderBottom = parseFloat(style.borderBottomWidth) || 0;
       const cellOverflows =
         cell.scrollHeight > cell.clientHeight + 1 || cell.scrollWidth > cell.clientWidth + 1;
+      let textPushesPastContent = false;
+      if (text) {
+        const cellRect = cell.getBoundingClientRect();
+        const textRect = text.getBoundingClientRect();
+        if (cellRect.height > 0 && textRect.height > 0 && cell.offsetHeight > 0) {
+          const scale = cellRect.height / cell.offsetHeight;
+          const contentBottom = cellRect.bottom - (borderBottom + padBottom) * scale;
+          textPushesPastContent = (textRect.bottom - contentBottom) / scale > 2;
+        } else {
+          textPushesPastContent = text.offsetTop + text.offsetHeight > cell.clientHeight - padBottom + 2;
+        }
+      }
       const textOverflows =
         !!text &&
-        (text.scrollHeight > text.clientHeight + 1 || text.scrollWidth > text.clientWidth + 1);
+        (text.scrollHeight > text.clientHeight + 1 ||
+          text.scrollWidth > text.clientWidth + 1 ||
+          textPushesPastContent);
       if (cellOverflows || textOverflows) {
         overflow.push(pageNumber);
       }

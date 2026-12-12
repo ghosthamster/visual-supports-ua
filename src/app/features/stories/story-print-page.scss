@@ -103,15 +103,10 @@
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
+  width: 100%;
   display: grid;
   color: #000000;
   background: #ffffff;
-
-  @media screen {
-    /* Match the printable A4 body height (275mm sheet minus margins/attribution) so overflow matches print. */
-    flex: 0 0 258mm;
-    height: 258mm;
-  }
 }
 
 .story-sheet-grid.per-1 {
@@ -132,6 +127,7 @@
 }
 
 .booklet-page {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;

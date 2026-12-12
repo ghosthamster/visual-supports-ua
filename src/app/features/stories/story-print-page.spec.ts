@@ -84,4 +84,36 @@ describe('StoryPrintPage', () => {
     expect(printBtn?.disabled).toBe(true);
     expect(root.querySelectorAll('app-print-sheet')).toHaveLength(0);
   });
+
+  it('uses match-print-layout on app-print-sheet and flags text overflowing into cell bottom padding', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/stories/story-print/print', StoryPrintPage);
+    await harness.fixture.whenStable();
+
+    const root = harness.routeNativeElement as HTMLElement;
+    const sheetHost = root.querySelector('app-print-sheet');
+    expect(sheetHost?.classList.contains('match-print-layout')).toBe(true);
+
+    const cell = root.querySelector<HTMLElement>('.booklet-page')!;
+    const text = cell.querySelector<HTMLElement>('.booklet-text')!;
+    Object.defineProperties(cell, {
+      clientWidth: { value: 340, configurable: true },
+      clientHeight: { value: 470, configurable: true },
+      scrollWidth: { value: 340, configurable: true },
+      scrollHeight: { value: 470, configurable: true },
+    });
+    Object.defineProperties(text, {
+      clientWidth: { value: 310, configurable: true },
+      clientHeight: { value: 260, configurable: true },
+      scrollWidth: { value: 310, configurable: true },
+      scrollHeight: { value: 260, configurable: true },
+      offsetTop: { value: 220, configurable: true },
+      offsetHeight: { value: 260, configurable: true },
+    });
+
+    (page as unknown as { checkOverflow(): void }).checkOverflow();
+    await harness.fixture.whenStable();
+
+    expect(root.querySelector('.overflow-warning')?.textContent).toContain('сторінці 1');
+  });
 });

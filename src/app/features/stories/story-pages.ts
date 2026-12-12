@@ -84,8 +84,7 @@ export function setPageText(
   text: string,
 ): StoryPage[] {
   if (pageIndex < 0 || pageIndex >= pages.length) return [...pages];
-  const clamped = text.slice(0, MAX_STORY_PAGE_TEXT_LENGTH);
-  return pages.map((page, index) => (index === pageIndex ? { ...page, text: clamped } : page));
+  return pages.map((page, index) => (index === pageIndex ? { ...page, text } : page));
 }
 
 export function formatStoryText(text: string, letterCase: LetterCase): string {

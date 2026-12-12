@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
-import type { Story, StoryPage } from '../models';
+import type { Story, StoryPage, SymbolRecord } from '../models';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
 import { SettingsService } from './settings.service';
@@ -44,7 +44,10 @@ export class StoryRepository {
   readonly stories = liveQuery(() => this.list());
 
   async create(
-    { childProfileId }: { childProfileId?: string } = {},
+    {
+      childProfileId,
+      ensureSymbols,
+    }: { childProfileId?: string; ensureSymbols?: readonly SymbolRecord[] } = {},
     /** Fills the new story before it is stored, so a half-made story is never saved. */
     customize?: (story: Story) => Story,
   ): Promise<Story> {
@@ -63,8 +66,8 @@ export class StoryRepository {
       updatedAt: now,
     };
 
-    const { stories, childProfiles } = this.db;
-    await this.db.transaction('rw', stories, childProfiles, async () => {
+    const { stories, childProfiles, symbols } = this.db;
+    await this.db.transaction('rw', stories, childProfiles, symbols, async () => {
       if (childProfileId) {
         const profile = await childProfiles.get(childProfileId);
         if (!profile) throw new Error('Профіль не знайдено.');
@@ -79,6 +82,27 @@ export class StoryRepository {
         pages: story.pages.length ? clonePages(story.pages) : [emptyStoryPage()],
         style: { ...story.style },
       };
+      if (ensureSymbols !== undefined) {
+        const referencedIds = [
+          ...new Set(story.pages.flatMap((page) => page.symbolIds).filter(Boolean)),
+        ];
+        if (referencedIds.length) {
+          const fallbackById = new Map(ensureSymbols.map((record) => [record.id, record]));
+          const existing = await symbols.bulkGet(referencedIds);
+          const toRestore: SymbolRecord[] = [];
+          for (let i = 0; i < referencedIds.length; i++) {
+            if (existing[i]) continue;
+            const fallback = fallbackById.get(referencedIds[i]);
+            if (!fallback) {
+              throw new Error('Один із символів історії було видалено. Спробуйте ще раз.');
+            }
+            toRestore.push(fallback);
+          }
+          if (toRestore.length) {
+            await symbols.bulkPut(toRestore);
+          }
+        }
+      }
       await stories.add(story);
     });
     return story;

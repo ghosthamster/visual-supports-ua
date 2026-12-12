@@ -66,10 +66,10 @@ describe('story-pages helpers', () => {
     expect(clearedEmpty[2].symbolIds).toEqual(['first']);
   });
 
-  it('updates page text, enforces the max text length, and formats letter case in Ukrainian', () => {
+  it('updates page text without silently truncating imported text and formats letter case in Ukrainian', () => {
     expect(setPageText(sample, 1, 'Новий текст')[1].text).toBe('Новий текст');
     const longText = 'а'.repeat(MAX_STORY_PAGE_TEXT_LENGTH + 50);
-    expect(setPageText(sample, 1, longText)[1].text).toHaveLength(MAX_STORY_PAGE_TEXT_LENGTH);
+    expect(setPageText(sample, 1, longText)[1].text).toBe(longText);
     expect(formatStoryText('Я мию руки', 'upper')).toBe('Я МИЮ РУКИ');
     expect(formatStoryText('Я мию Руки', 'lower')).toBe('я мию руки');
     expect(formatStoryText('Я мию руки', 'asTyped')).toBe('Я мию руки');

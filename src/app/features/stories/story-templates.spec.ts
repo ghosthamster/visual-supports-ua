@@ -39,6 +39,12 @@ describe('STORY_TEMPLATES', () => {
   });
 
   it('uses accurate pictograms and gender-neutral, grammatical Ukrainian wording', () => {
+    const ungrammaticalAlert = /(?<!\p{L})чекаємо відбій(?!\p{L})/iu;
+    const genderedWording = /(?<!\p{L})(впорався|здоровим|готовий)(?!\p{L})/iu;
+    // Verify the Unicode-aware boundaries actually match Cyrillic words.
+    expect('Ми чекаємо відбій.'.match(ungrammaticalAlert)).not.toBeNull();
+    expect('Я впорався!'.match(genderedWording)).not.toBeNull();
+
     const weakIds = new Set([2272, 2248, 6625, 8223]);
     for (const template of STORY_TEMPLATES) {
       for (const word of storyTemplateWords(template)) {
@@ -46,8 +52,8 @@ describe('STORY_TEMPLATES', () => {
         expect(weakIds.has(id), `${template.id}: «${word}» uses weak pictogram ${id}`).toBe(false);
       }
       for (const page of template.pages) {
-        expect(page.text).not.toMatch(/\bчекаємо відбій\b/i);
-        expect(page.text).not.toMatch(/\b(впорався|здоровим|готовий)\b/i);
+        expect(page.text).not.toMatch(ungrammaticalAlert);
+        expect(page.text).not.toMatch(genderedWording);
       }
     }
     const airRaid = STORY_TEMPLATES.find((t) => t.id === 'air-raid')!;
@@ -100,5 +106,58 @@ describe('StoryTemplateService', () => {
     expect(created.title).toBe('Я мию руки');
     expect(created.pages).toHaveLength(5);
     expect((await db.symbols.count()) > 0).toBe(true);
+  });
+
+  it('re-adds symbols deleted in another tab mid-download inside the final create transaction', async () => {
+    const template = STORY_TEMPLATES[3]; // Я мию руки
+    const firstWordId = `arasaac:${storyTemplatePinnedId(template.pages[0].words[0])!}`;
+    let fetchCount = 0;
+    let releaseLast!: () => void;
+    const totalWords = new Set(template.pages.flatMap((page) => [...page.words])).size;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        fetchCount++;
+        if (fetchCount === totalWords) {
+          await new Promise<void>((resolve) => {
+            releaseLast = resolve;
+          });
+        }
+        return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+      }),
+    );
+
+    const creation = service.create(template);
+    // Wait until the first symbol is stored and the last download is paused.
+    await vi.waitFor(async () => {
+      expect(await db.symbols.get(firstWordId)).toBeDefined();
+      expect(releaseLast).toBeDefined();
+    });
+
+    // Simulate another tab deleting the first symbol while later symbols are still downloading.
+    await db.symbols.delete(firstWordId);
+    expect(await db.symbols.get(firstWordId)).toBeUndefined();
+
+    releaseLast();
+    const created = await creation;
+
+    // The final create transaction must restore the deleted symbol so no dangling reference exists.
+    for (const page of created.pages) {
+      for (const id of page.symbolIds) {
+        expect(await db.symbols.get(id), `symbol ${id} must exist`).toBeDefined();
+      }
+    }
+  });
+
+  it('fails clearly if ensureSymbols validation detects an unrecoverable missing symbol', async () => {
+    await expect(
+      stories.create({ ensureSymbols: [] }, (story) => ({
+        ...story,
+        title: 'Із видаленим символом',
+        pages: [{ symbolIds: ['arasaac:999999'], text: 'Сторінка' }],
+      })),
+    ).rejects.toThrow('видалено');
+    expect(await stories.list()).toHaveLength(0);
   });
 });

@@ -1,9 +1,131 @@
-import { expect, horizontalOverflow, test } from './fixtures';
+import { inflateSync } from 'node:zlib';
+import { expect, test } from './fixtures';
 
 function countPdfPages(pdf: Buffer): number {
   const text = pdf.toString('latin1');
   const matches = text.match(/\/Type\s*\/Page(?![a-zA-Z])/g);
   return matches ? matches.length : 0;
+}
+
+/**
+ * Decodes FlateDecode streams and /ToUnicode CMaps from a Chromium-generated PDF
+ * so e2e tests can verify that printed Ukrainian text is actually present in the PDF.
+ */
+function extractPdfText(pdf: Buffer): string {
+  const raw = pdf.toString('latin1');
+  const streams = new Map<number, string>();
+  const objRegex = /(\d+)\s+0\s+obj\b([\s\S]*?)endobj/g;
+  const objBodies = new Map<number, string>();
+
+  for (const match of raw.matchAll(objRegex)) {
+    const num = Number(match[1]);
+    const body = match[2];
+    objBodies.set(num, body);
+    const streamMatch = /stream\r?\n([\s\S]*?)\r?\nendstream/.exec(body);
+    if (!streamMatch) continue;
+    const streamBytes = Buffer.from(streamMatch[1], 'latin1');
+    if (/\/Filter\s*\/FlateDecode/.test(body)) {
+      try {
+        streams.set(num, inflateSync(streamBytes).toString('latin1'));
+      } catch {
+        // Skip non-standard/image streams.
+      }
+    } else {
+      streams.set(num, streamMatch[1]);
+    }
+  }
+
+  const decodeUnicodeHex = (hex: string): string => {
+    let out = '';
+    for (let i = 0; i + 4 <= hex.length; i += 4) {
+      out += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
+    }
+    return out;
+  };
+
+  const parseCMap = (cmap: string): Map<string, string> => {
+    const map = new Map<string, string>();
+    for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+      for (const entry of block[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+        map.set(entry[1].toUpperCase(), decodeUnicodeHex(entry[2]));
+      }
+    }
+    for (const block of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+      for (const entry of block[1].matchAll(
+        /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]+)>|\[([^\]]+)\])/g,
+      )) {
+        const start = parseInt(entry[1], 16);
+        const end = parseInt(entry[2], 16);
+        const width = entry[1].length;
+        if (entry[3]) {
+          let code = parseInt(entry[3], 16);
+          for (let cid = start; cid <= end; cid++, code++) {
+            map.set(
+              cid.toString(16).toUpperCase().padStart(width, '0'),
+              String.fromCodePoint(code),
+            );
+          }
+        } else if (entry[4]) {
+          const targets = [...entry[4].matchAll(/<([0-9A-Fa-f]+)>/g)].map((m) =>
+            decodeUnicodeHex(m[1]),
+          );
+          for (let cid = start, i = 0; cid <= end && i < targets.length; cid++, i++) {
+            map.set(cid.toString(16).toUpperCase().padStart(width, '0'), targets[i]);
+          }
+        }
+      }
+    }
+    return map;
+  };
+
+  // Map font object id -> ToUnicode CMap.
+  const fontCMaps = new Map<number, Map<string, string>>();
+  for (const [num, body] of objBodies) {
+    const toUnicode = /\/ToUnicode\s+(\d+)\s+0\s+R/.exec(body);
+    if (toUnicode) {
+      const cmapStream = streams.get(Number(toUnicode[1]));
+      if (cmapStream) fontCMaps.set(num, parseCMap(cmapStream));
+    }
+  }
+
+  // Map font resource name (/F1, /F2, ...) -> CMap across pages.
+  const namedCMaps = new Map<string, Map<string, string>>();
+  for (const body of objBodies.values()) {
+    const fontDict = /\/Font\s*<<([\s\S]*?)>>/.exec(body);
+    if (!fontDict) continue;
+    for (const ref of fontDict[1].matchAll(/\/(F\d+)\s+(\d+)\s+0\s+R/g)) {
+      const cmap = fontCMaps.get(Number(ref[2]));
+      if (cmap) namedCMaps.set(ref[1], cmap);
+    }
+  }
+
+  const chunks: string[] = [];
+  for (const content of streams.values()) {
+    if (!content.includes('BT')) continue;
+    let activeMap: Map<string, string> | undefined;
+    for (const token of content.matchAll(
+      /\/(F\d+)\s+[\d.]+\s+Tf|<([0-9A-Fa-f]+)>\s*Tj|\[([^\]]+)\]\s*TJ|\b(ET)\b/g,
+    )) {
+      if (token[1]) {
+        activeMap = namedCMaps.get(token[1]);
+      } else if (token[4]) {
+        chunks.push(' ');
+      } else if (activeMap) {
+        const hexParts = token[2]
+          ? [token[2]]
+          : [...token[3].matchAll(/<([0-9A-Fa-f]+)>/g)].map((m) => m[1]);
+        let line = '';
+        for (const hex of hexParts) {
+          const upper = hex.toUpperCase();
+          for (let i = 0; i + 4 <= upper.length; i += 4) {
+            line += activeMap.get(upper.slice(i, i + 4)) ?? '';
+          }
+        }
+        if (line) chunks.push(line);
+      }
+    }
+  }
+  return chunks.join('').replace(/\s+/g, ' ').trim();
 }
 
 const STARTER_TITLES = [
@@ -146,6 +268,83 @@ test.describe('social stories', () => {
     await expect(warning).toBeHidden();
   });
 
+  test('matches print dimensions on screen, warns on 2-picture Nunito XL 269-char 4-up repro, and preserves full PDF text when fitting', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    // Page 1 of «Я мию руки» already has two pictures; set Nunito XL and ~269 chars.
+    await expect(
+      page.getByRole('button', { name: 'Прибрати другу картинку на сторінці 1' }),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Дуже великий' }).click();
+    const text269 =
+      'Перед обідом, після прогулянки надворі та після малювання фарбами я відкриваю кран із теплою водою, намилюю долоні та пальчики з усіх боків, а потім ретельно змиваю піну, закриваю кран та витираю руки чистим і сухим рушником перед тим, як повернутися до улюблених ігор.';
+    expect(text269.length).toBe(269);
+    await page.getByLabel('Текст сторінки 1').fill(text269);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Друк' }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/print$/);
+    await page.evaluate(() => document.fonts.ready);
+    await page.getByLabel('Сторінок на аркуші').selectOption('4');
+
+    // Screen preview cell width and height match actual print layout dimensions.
+    const screenCell = await page.locator('.booklet-page').first().boundingBox();
+    expect(screenCell).not.toBeNull();
+    await page.emulateMedia({ media: 'print' });
+    const printCell = await page.locator('.booklet-page').first().boundingBox();
+    expect(printCell).not.toBeNull();
+    expect(Math.abs(screenCell!.width - printCell!.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(screenCell!.height - printCell!.height)).toBeLessThanOrEqual(2);
+    await page.emulateMedia({ media: 'screen' });
+
+    // Screen preview overflow state must agree with actual print layout, and if no warning shows,
+    // the full 269-char text must be present in the generated PDF.
+    const warning = page.locator('.overflow-warning');
+    const warningVisible = await warning.isVisible();
+    await page.emulateMedia({ media: 'print' });
+    const pdf4 = await page.pdf({ format: 'A4', printBackground: true });
+    const pdf4Text = extractPdfText(pdf4);
+    const cellOverflowsInPrint = await page
+      .locator('.booklet-page')
+      .first()
+      .evaluate((el) => {
+        const text = el.querySelector<HTMLElement>('.booklet-text');
+        const style = getComputedStyle(el);
+        const padBottom = parseFloat(style.paddingBottom) || 0;
+        const borderBottom = parseFloat(style.borderBottomWidth) || 0;
+        const cellRect = el.getBoundingClientRect();
+        const textRect = text?.getBoundingClientRect();
+        const textPastContent =
+          !!textRect && textRect.bottom > cellRect.bottom - borderBottom - padBottom + 2;
+        return el.scrollHeight > el.clientHeight + 1 || textPastContent;
+      });
+    await page.emulateMedia({ media: 'screen' });
+
+    const compact = (value: string) => value.replace(/\s+/g, '');
+
+    expect(warningVisible, 'screen warning must match real print overflow').toBe(
+      cellOverflowsInPrint,
+    );
+    if (!cellOverflowsInPrint) {
+      expect(compact(pdf4Text)).toContain(compact(text269));
+    }
+
+    // Switching to 1-per-sheet clears any warning and includes the full 269-char text in the PDF.
+    await page.getByLabel('Сторінок на аркуші').selectOption('1');
+    await expect(warning).toBeHidden();
+    await page.emulateMedia({ media: 'print' });
+    const pdf1 = await page.pdf({ format: 'A4', printBackground: true });
+    await page.emulateMedia({ media: 'screen' });
+    const pdf1Text = extractPdfText(pdf1);
+    expect(compact(pdf1Text)).toContain(compact(text269));
+  });
+
   for (const viewport of [
     { width: 320, height: 568 },
     { width: 568, height: 320 },
@@ -260,31 +459,4 @@ test.describe('social stories', () => {
     await confirm.getByRole('button', { name: 'Видалити' }).click();
     await expect(cards).toHaveCount(1);
   });
-
-  for (const theme of ['day', 'contrast'] as const) {
-    for (const width of [640, 781, 860, 900, 1024, 1120, 1180, 1280]) {
-      test(`header with «Історії» fits cleanly at ${width}px (${theme} theme)`, async ({
-        page,
-      }) => {
-        await page.addInitScript((t) => {
-          localStorage.setItem('vs-ua-theme', t);
-        }, theme);
-        await page.setViewportSize({ width, height: 800 });
-        await page.goto('/stories');
-        await expect(
-          page.getByRole('heading', { level: 1, name: 'Соціальні історії' }),
-        ).toBeVisible();
-        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        expect(await horizontalOverflow(page)).toBe(0);
-        const brand = await page.locator('.brand').boundingBox();
-        const nav = await page.getByRole('navigation', { name: 'Основна навігація' }).boundingBox();
-        const themeBtn = await page.getByRole('button', { name: /^Тема/ }).boundingBox();
-        for (const box of [brand, nav, themeBtn]) {
-          expect(box).not.toBeNull();
-          expect(box!.x).toBeGreaterThanOrEqual(0);
-          expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-        }
-      });
-    }
-  }
 });

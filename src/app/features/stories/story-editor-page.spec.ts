@@ -158,7 +158,13 @@ describe('StoryEditorPage', () => {
     expect(allowed).toBe(true);
   });
 
-  it('enforces page text maxlength and shows a live character counter', async () => {
+  it('sets maxlength for typing without silently truncating imported over-limit text and warns on the counter', async () => {
+    const importedLong = 'а'.repeat(MAX_STORY_PAGE_TEXT_LENGTH + 30);
+    story = {
+      ...story,
+      pages: [{ symbolIds: [soap.id], text: importedLong }, ...story.pages.slice(1)],
+    };
+
     await harness.navigateByUrl('/stories/story-1/edit', StoryEditorPage);
     await harness.fixture.whenStable();
 
@@ -166,17 +172,27 @@ describe('StoryEditorPage', () => {
     const textarea = root.querySelector<HTMLTextAreaElement>('#page-text-0')!;
     const counter = root.querySelector<HTMLElement>('.char-counter')!;
     expect(textarea.getAttribute('maxlength')).toBe(String(MAX_STORY_PAGE_TEXT_LENGTH));
-    expect(counter.textContent?.trim()).toBe(`15 / ${MAX_STORY_PAGE_TEXT_LENGTH}`);
+    expect(counter.textContent?.trim()).toBe(
+      `${MAX_STORY_PAGE_TEXT_LENGTH + 30} / ${MAX_STORY_PAGE_TEXT_LENGTH}`,
+    );
+    expect(counter.classList.contains('is-over-limit')).toBe(true);
 
-    const tooLong = 'а'.repeat(MAX_STORY_PAGE_TEXT_LENGTH + 30);
-    textarea.value = tooLong;
+    // Editing an imported over-limit page (e.g. removing one character) must not silently truncate to 280.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const edited = importedLong.slice(0, -1);
+    textarea.value = edited;
     textarea.dispatchEvent(new Event('input'));
     harness.detectChanges();
 
     expect(counter.textContent?.trim()).toBe(
-      `${MAX_STORY_PAGE_TEXT_LENGTH} / ${MAX_STORY_PAGE_TEXT_LENGTH}`,
+      `${MAX_STORY_PAGE_TEXT_LENGTH + 29} / ${MAX_STORY_PAGE_TEXT_LENGTH}`,
     );
-    expect(counter.classList.contains('is-near-limit')).toBe(true);
+    expect(counter.classList.contains('is-over-limit')).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(600);
+    vi.useRealTimers();
+    await harness.fixture.whenStable();
+    expect(story.pages[0].text).toBe(edited);
   });
 
   it('enters conflict instead of overwriting remote changes when edited during a cross-tab reload', async () => {

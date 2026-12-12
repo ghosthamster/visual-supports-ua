@@ -20,21 +20,24 @@ export class StoryTemplateService {
   async create(template: StoryTemplate, options: { childProfileId?: string } = {}): Promise<Story> {
     const { skin, hair } = await this.settings.load();
     const uniqueWords = [...new Set(template.pages.flatMap((page) => [...page.words]))];
-    const wordToId = new Map<string, string>();
+    const wordToRecord = new Map<string, SymbolRecord>();
 
     await Promise.all(
       uniqueWords.map(async (word) => {
-        wordToId.set(word, await this.saveSymbol(word, { skin, hair }));
+        wordToRecord.set(word, await this.saveSymbol(word, { skin, hair }));
       }),
     );
 
+    const ensureSymbols = [...wordToRecord.values()];
     return this.stories.create(
-      options.childProfileId ? { childProfileId: options.childProfileId } : {},
+      options.childProfileId
+        ? { childProfileId: options.childProfileId, ensureSymbols }
+        : { ensureSymbols },
       (story) => ({
         ...story,
         title: template.title,
         pages: template.pages.map((page) => ({
-          symbolIds: page.words.map((word) => wordToId.get(word)!),
+          symbolIds: page.words.map((word) => wordToRecord.get(word)!.id),
           text: page.text,
         })),
       }),
@@ -44,7 +47,7 @@ export class StoryTemplateService {
   private async saveSymbol(
     word: string,
     options: Parameters<ArasaacClient['imageUrl']>[1],
-  ): Promise<string> {
+  ): Promise<SymbolRecord> {
     const arasaacId = storyTemplatePinnedId(word);
     if (!arasaacId) throw new Error(`Немає піктограми для «${word}».`);
     const labelUk = resolveVocabularyEntry(word)!.uk;
@@ -55,24 +58,25 @@ export class StoryTemplateService {
       matchedBy: 'pinned' as const,
     };
     try {
-      return (await this.library.save(pick)).id;
+      return await this.library.save(pick);
     } catch {
       const id = pictogramId(pick);
-      await this.db.transaction('rw', this.db.symbols, async () => {
-        if (await this.db.symbols.get(id)) return;
-        const record: SymbolRecord = {
-          id,
-          source: 'arasaac',
-          sourceId: String(arasaacId),
-          labelUk,
-          keywords: [labelUk],
-          imageUrl: pick.imageUrl,
-          attribution: ARASAAC_ATTRIBUTION,
-          lastUsedAt: Date.now(),
-        };
-        await this.db.symbols.add(record);
+      const fallback: SymbolRecord = {
+        id,
+        source: 'arasaac',
+        sourceId: String(arasaacId),
+        labelUk,
+        keywords: [labelUk],
+        imageUrl: pick.imageUrl,
+        attribution: ARASAAC_ATTRIBUTION,
+        lastUsedAt: Date.now(),
+      };
+      return this.db.transaction('rw', this.db.symbols, async () => {
+        const existing = await this.db.symbols.get(id);
+        if (existing) return existing;
+        await this.db.symbols.add(fallback);
+        return fallback;
       });
-      return id;
     }
   }
 }
