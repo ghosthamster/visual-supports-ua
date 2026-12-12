@@ -111,11 +111,8 @@ describe('SequencePlay', () => {
     expect(slots()[0].getAttribute('aria-disabled')).toBe('true');
     expect(tray().filter((item) => item.classList.contains('gone'))).toEqual([card(0)]);
     expect(status()).toBe(wash.steps[0].label + ' — чудово!');
-    // The caption differs from the dictionary word: the word is passed for its voice file.
-    expect(speak).toHaveBeenCalledExactlyOnceWith({
-      text: 'відкрити кран',
-      segments: ['відкривати кран'],
-    });
+    // The caption itself is spoken: every built-in caption has its own voice file.
+    expect(speak).toHaveBeenCalledExactlyOnceWith('відкрити кран');
   });
 
   it('speaks a plain string when the caption is the dictionary word, and nothing when speech is off', () => {
@@ -326,10 +323,7 @@ describe('SequencePlay', () => {
       const { card, slots, click } = start({ errorless: false, speech: true });
       click(card(0));
       click(slots()[3]);
-      expect(speak).toHaveBeenCalledExactlyOnceWith({
-        text: 'відкрити кран',
-        segments: ['відкривати кран'],
-      });
+      expect(speak).toHaveBeenCalledExactlyOnceWith('відкрити кран');
     });
   });
 });

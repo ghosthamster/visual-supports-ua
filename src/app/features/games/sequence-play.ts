@@ -249,13 +249,10 @@ export class SequencePlay {
     if (this.feedback() === 'look') this.feedback.set(null);
   }
 
-  /**
-   * A label may be a phrase («надіти светр») while the dictionary has the word («светр»): the word
-   * has a voice file, and the device reads the phrase when it has a voice.
-   */
-  private say({ label, word }: SequenceStepCard) {
+  /** Every built-in caption has its own voice file, so the child hears exactly what the card says. */
+  private say({ label }: SequenceStepCard) {
     if (!this.config().speech) return;
-    this.speech.speak(label === word ? label : { text: label, segments: [word] });
+    this.speech.speak(label);
   }
 
   private focusSlot(slot: number) {
