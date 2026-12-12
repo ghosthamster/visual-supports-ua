@@ -6,6 +6,7 @@ import {
   getFitzgeraldSpec,
   resolveVocabularyEntry,
 } from '../card-sets/card-sets.data';
+import { GAME_TOPICS } from './game-topics';
 import { dealPairs, oddOneOut, type Pool, receptiveRound, sortRound } from './rounds';
 
 export const GAMES = [
@@ -16,53 +17,34 @@ export const GAMES = [
 ] as const;
 export type Game = (typeof GAMES)[number]['id'];
 
-// Presets on a narrower theme still belong to their parent vocabulary topic.
-const topics: Record<string, string> = {
-  'school-day': 'school',
-  'classroom-instructions': 'school',
-  'play-rewards': 'play',
-  rewards: 'play',
-  toys: 'play',
-  clothing: 'clothes',
-  'body-health': 'body',
-  'body-parts': 'body',
-  'colors-shapes': 'descriptors',
-  'weather-seasons': 'nature',
-  'sensory-needs': 'requests',
-  'polite-words': 'requests',
-  'ukrainian-cuisine': 'food',
-  'fruit-veg': 'food',
-  'food-2': 'food',
-  'pets-farm': 'animals',
-  'wild-animals': 'animals',
-  'birds-insects': 'animals',
-  'sea-life': 'animals',
-  professions: 'people',
-  'professions-2': 'people',
-  instruments: 'music',
-  'time-calendar': 'time',
-  'holidays-dates': 'holidays',
-  city: 'places',
-  'emotions-2': 'emotions',
-  chores: 'home',
-};
+// Single-pool games can also use actions and people. Omit requests, social
+// phrases and descriptors, including those filed under another category.
+function isPicture(label: string) {
+  const entry = resolveVocabularyEntry(label);
+  if (!entry?.arasaacId || entry.category === 'requests') return false;
+  const { group } = getFitzgeraldSpec(entry.category, label);
+  return group !== 'requests' && group !== 'emotions';
+}
 
 export const SETS = CARD_SETS_PRESETS.map(({ id, titleUk, labels }) => ({
   id: 'set:' + id,
   name: titleUk,
-  topic: topics[id] ?? id,
-  labels,
-}));
-export const CATEGORIES = Object.entries(CATEGORY_LABELS).map(([category, name]) => ({
-  id: 'category:' + category,
-  name,
-  topic: topics[category] ?? category,
-  labels: VOCABULARY_UK.filter((entry) => entry.category === category && entry.arasaacId).map(
-    (entry) => entry.uk,
-  ),
-}));
+  labels: labels.filter(isPicture),
+})).filter(({ labels }) => labels.length >= 2);
+export const CATEGORIES = Object.entries(CATEGORY_LABELS)
+  .map(([category, name]) => ({
+    id: 'category:' + category,
+    name,
+    labels: VOCABULARY_UK.filter((entry) => entry.category === category && isPicture(entry.uk)).map(
+      (entry) => entry.uk,
+    ),
+  }))
+  .filter(({ labels }) => labels.length >= 2);
 
-const sources = new Map([...SETS, ...CATEGORIES].map((source) => [source.id, source]));
+const topicIds = new Set(GAME_TOPICS.map(({ id }) => id));
+const sources = new Map(
+  [...GAME_TOPICS, ...SETS, ...CATEGORIES].map((source) => [source.id, source]),
+);
 
 export interface Group {
   source: string;
@@ -72,27 +54,10 @@ export interface Group {
   seed?: number;
 }
 
-export function sameTopic(groups: Group[]) {
-  const known = groups.flatMap((group) => sources.get(group.source)?.topic ?? []);
-  return new Set(known).size !== known.length;
-}
-
-function isAction(label: string) {
-  const entry = resolveVocabularyEntry(label);
-  return (
-    entry &&
-    (entry.category === 'actions' || getFitzgeraldSpec(entry.category, label).group === 'actions')
-  );
-}
-
-export function poolKeys(group: Group, grouped = true) {
+export function poolKeys(group: Group) {
   const source = sources.get(group.source);
   if (!source) return group.picks;
-  // The standalone actions category is already homogeneous.
-  const labels =
-    grouped && source.topic !== 'actions'
-      ? source.labels.filter((label) => !isAction(label))
-      : source.labels;
+  const { labels } = source;
   const sample = labels.length > 40 ? shuffled(labels, group.seed ?? 0).slice(0, 40) : labels;
   return sample.map((label) => 'word:' + label);
 }
@@ -113,7 +78,7 @@ export const STORAGE_KEY = 'vs.games.v1';
 export const DEFAULT_CONFIG: GameConfig = {
   game: 'pairs',
   counts: { pairs: 4, odd: 3, sort: 2, show: 3 },
-  groups: ['set:fruit-veg', 'set:transport', 'set:animals'].map((source, i) => ({
+  groups: ['topic:fruit', 'topic:transport', 'topic:mammals'].map((source, i) => ({
     source,
     name: 'Група ' + (i + 1),
     picks: [],
@@ -121,6 +86,23 @@ export const DEFAULT_CONFIG: GameConfig = {
   labels: true,
   speech: false,
 };
+
+// Apply the same migration on restore and when switching from a single-pool game.
+// Keep custom pictures and names, even when their group currently uses a preset.
+export function normalizeSources(config: GameConfig): GameConfig {
+  const allowed = config.game === 'odd' || config.game === 'sort' ? topicIds : sources;
+  const used = new Set(config.groups.map((group) => group.source));
+  const groups = config.groups.map((group, i) => {
+    if (group.source === 'custom' || allowed.has(group.source)) return group;
+    const fallback = DEFAULT_CONFIG.groups[i];
+    const { source } = used.has(fallback.source)
+      ? DEFAULT_CONFIG.groups.find((candidate) => !used.has(candidate.source))!
+      : fallback;
+    used.add(source);
+    return { ...group, source };
+  });
+  return { ...config, groups };
+}
 
 export function loadGames(storage: Storage | null): GameConfig {
   try {
@@ -135,7 +117,7 @@ export function loadGames(storage: Storage | null): GameConfig {
       value.groups.length === 3 &&
       value.groups.every(
         (group) =>
-          (group.source === 'custom' || sources.has(group.source)) &&
+          typeof group.source === 'string' &&
           (group.seed === undefined || Number.isInteger(group.seed)) &&
           typeof group.name === 'string' &&
           group.name.length <= 40 &&
@@ -143,7 +125,7 @@ export function loadGames(storage: Storage | null): GameConfig {
           group.picks.every((key) => typeof key === 'string'),
       )
     )
-      return value;
+      return normalizeSources(value);
   } catch {
     // Storage can be blocked or contain an older, invalid configuration.
   }

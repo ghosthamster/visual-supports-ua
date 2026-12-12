@@ -40,6 +40,7 @@
               (pointermove)="moveDrag($event)"
               (pointerup)="endDrag($event)"
               (pointercancel)="cancelDrag()"
+              (lostpointercapture)="cancelDrag()"
             >
               <app-symbol-image [symbol]="card" />
               @if (config().labels) {

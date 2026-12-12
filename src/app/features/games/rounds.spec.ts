@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { vocabularyPicture } from '../activities/activity-config';
-import {
-  getFitzgeraldSpec,
-  resolveVocabularyEntry,
-  startsWithInfinitive,
-} from '../card-sets/card-sets.data';
-import { DEFAULT_CONFIG, loadGames, poolKeys, sameTopic, STORAGE_KEY } from './game-config';
+import { CATEGORIES, DEFAULT_CONFIG, loadGames, poolKeys, SETS, STORAGE_KEY } from './game-config';
+import { GAME_TOPICS } from './game-topics';
 import { dealPairs, oddOneOut, type Pool, receptiveRound, sortRound } from './rounds';
 
 const pools: Pool[] = DEFAULT_CONFIG.groups.map((group) => ({
@@ -102,18 +98,10 @@ describe('seeded games', () => {
 describe('game sources', () => {
   const group = (source: string) => ({ source, name: '', picks: [], seed: 123 });
 
-  it('uses small, distinct noun sets by default', () => {
-    expect(sameTopic(DEFAULT_CONFIG.groups)).toBe(false);
-    for (const source of DEFAULT_CONFIG.groups) {
-      expect(source.source).toMatch(/^set:/);
-      const keys = poolKeys(source, false);
-      expect(keys.length).toBeLessThanOrEqual(24);
-      expect(keys.length).toBeGreaterThanOrEqual(8);
-      for (const key of keys) {
-        const entry = resolveVocabularyEntry(key.slice(5))!;
-        expect(getFitzgeraldSpec(entry.category, entry.uk).group).toBe('nouns');
-      }
-    }
+  it('starts with three distinct curated topics', () => {
+    const ids = DEFAULT_CONFIG.groups.map(({ source }) => source);
+    expect(new Set(ids).size).toBe(3);
+    for (const id of ids) expect(GAME_TOPICS.some((topic) => topic.id === id)).toBe(true);
   });
 
   it('limits a large source to a repeatable sample for the saved selection', () => {
@@ -124,29 +112,52 @@ describe('game sources', () => {
     expect(poolKeys({ ...animals, seed: 321 })).not.toEqual(sample);
   });
 
-  it('excludes actions from built-in object pools while preserving single-pool vocabulary', () => {
-    const food = group('set:food');
+  it('keeps picture actions but removes requests and descriptors from single-pool sources', () => {
     expect(poolKeys(group('category:actions'))).toHaveLength(40);
-    expect(poolKeys(food, false)).toContain('word:їсти');
-    expect(poolKeys(food)).not.toContain('word:їсти');
-    expect(poolKeys(food)).not.toContain('word:пити');
-    expect(poolKeys(food)).toContain('word:яблуко');
-    for (const source of ['category:clothes', 'set:clothing', 'category:food']) {
-      const keys = poolKeys(group(source));
-      expect(keys.length).toBeGreaterThan(0);
-      expect(keys.some((key) => startsWithInfinitive(key.slice(5)))).toBe(false);
+    expect(poolKeys(group('set:food'))).toContain('word:їсти');
+    const labels = [...SETS, ...CATEGORIES].flatMap((source) => source.labels);
+    for (const label of ['солодкий', 'готово', 'стоп', 'молодець', 'мені подобається']) {
+      expect(labels).not.toContain(label);
     }
   });
 
-  it('checks all groups for related preset and vocabulary topics, leaving custom groups independent', () => {
-    for (const pair of [
-      ['set:food', 'set:food-2'],
-      ['set:animals', 'set:wild-animals'],
-      ['set:fruit-veg', 'category:food'],
-      ['category:clothes', 'set:clothing'],
-    ]) {
-      expect(sameTopic([group(pair[0]), group('set:transport'), group(pair[1])])).toBe(true);
-    }
-    expect(sameTopic([group('custom'), group('custom')])).toBe(false);
+  it.each(['odd', 'sort'])(
+    'migrates old %s groups without losing custom picks or options',
+    (game) => {
+      const custom = { ...group('custom'), name: 'Наш клас', picks: ['photo:1'] };
+      const saved = {
+        ...DEFAULT_CONFIG,
+        game,
+        speech: true,
+        groups: [group('set:school-day'), group('category:routine'), custom],
+      };
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      const restored = loadGames(sessionStorage);
+      sessionStorage.removeItem(STORAGE_KEY);
+      expect(restored.game).toBe(game);
+      expect(restored.speech).toBe(true);
+      expect(restored.groups.map((g) => g.source)).toEqual([
+        'topic:fruit',
+        'topic:transport',
+        'custom',
+      ]);
+      expect(restored.groups[2]).toEqual(custom);
+    },
+  );
+
+  it('avoids duplicating an existing topic when replacing a legacy source', () => {
+    const saved = {
+      ...DEFAULT_CONFIG,
+      game: 'sort',
+      groups: [group('set:numbers'), group('topic:fruit'), group('topic:mammals')],
+    };
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    const restored = loadGames(sessionStorage);
+    sessionStorage.removeItem(STORAGE_KEY);
+    expect(restored.groups.map((g) => g.source)).toEqual([
+      'topic:transport',
+      'topic:fruit',
+      'topic:mammals',
+    ]);
   });
 });

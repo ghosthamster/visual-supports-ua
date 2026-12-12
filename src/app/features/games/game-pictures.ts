@@ -32,7 +32,7 @@ export class GamePictures {
   private readonly library = inject(SymbolLibraryService);
   private readonly client = inject(ArasaacClient);
   private readonly selected = new Set<string>();
-  private readonly cache = firstVisitCache(this.win, this.selected);
+  private cache?: Promise<Cache | undefined>;
   private readonly active = new Map<AbortController, string>();
   private queue: string[] = [];
   // A null entry has finished unsuccessfully. Absent keys are still pending.
@@ -86,7 +86,8 @@ export class GamePictures {
   private async load(key: string, signal: AbortSignal) {
     const word = vocabularyPicture(key);
     if (!word?.imageUrl) return this.library.get(key);
-    const cache = await this.cache;
+    // Open and trim lazily, once select() has marked all the pictures to keep.
+    const cache = await (this.cache ??= firstVisitCache(this.win, this.selected));
     const hit = await cache?.match(word.imageUrl).catch(() => undefined);
     if (hit) return { ...word, imageBlob: await hit.blob() };
     signal.throwIfAborted();

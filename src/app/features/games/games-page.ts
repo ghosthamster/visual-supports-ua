@@ -22,14 +22,15 @@ import {
   type Group,
   groupName,
   loadGames,
+  normalizeSources,
   poolKeys,
   requiredCounts,
-  sameTopic,
   SETS,
   STORAGE_KEY,
 } from './game-config';
 import { GamePictures } from './game-pictures';
 import { GamePlay } from './game-play';
+import { GAME_TOPICS } from './game-topics';
 import { distinctPools } from './rounds';
 
 @Component({
@@ -50,20 +51,18 @@ export class GamesPage {
   protected readonly playing = signal(false);
   protected readonly notice = signal('');
   protected readonly games = GAMES;
+  protected readonly topics = GAME_TOPICS;
   protected readonly sets = SETS;
   protected readonly categories = CATEGORIES;
   protected readonly game = computed(() => GAMES.find((g) => g.id === this.config().game)!);
   protected readonly minimum = computed(() => requiredCounts(this.config()));
   protected readonly groups = computed(() => this.config().groups.slice(0, this.minimum().length));
   // Renaming a group, changing counts or toggling labels must not restart downloads.
-  private readonly keys = computed(
-    () => this.groups().map((group) => poolKeys(group, this.groups().length > 1)),
-    {
-      equal: (a, b) =>
-        a.length === b.length &&
-        a.every((row, i) => row.length === b[i].length && row.every((key, j) => key === b[i][j])),
-    },
-  );
+  private readonly keys = computed(() => this.groups().map(poolKeys), {
+    equal: (a, b) =>
+      a.length === b.length &&
+      a.every((row, i) => row.length === b[i].length && row.every((key, j) => key === b[i][j])),
+  });
   protected readonly images = inject(GamePictures);
   protected readonly pools = computed(() => {
     const records = this.images.records();
@@ -86,13 +85,19 @@ export class GamesPage {
         .flat()
         .some((key) => this.images.records().get(key) === null),
   );
-  protected readonly problem = computed(() => {
-    const pools = this.pools();
-    if (sameTopic(this.groups())) return 'Оберіть групи з різних тем.';
+  private readonly groupError = computed(() => {
+    const groups = this.groups();
+    const topics = groups.filter((group) => group.source !== 'custom').map((group) => group.source);
+    if (new Set(topics).size < topics.length) return 'Оберіть групи з різних тем.';
     if (this.game().id === 'sort') {
-      const names = pools.map((p) => p.name.toLowerCase());
+      const names = groups.map((group, i) => groupName(group, i).toLowerCase());
       if (new Set(names).size < names.length) return 'Дайте групам різні назви.';
     }
+    return '';
+  });
+  protected readonly problem = computed(() => {
+    if (this.groupError()) return this.groupError();
+    const pools = this.pools();
     const index = pools.findIndex((pool, i) => pool.pictures.length < this.minimum()[i]);
     if (index < 0) return '';
     const grouped = pools.length > 1;
@@ -105,7 +110,7 @@ export class GamesPage {
     );
   });
   protected readonly waiting = computed(
-    () => this.loading() && !!this.problem() && !sameTopic(this.groups()),
+    () => !this.groupError() && this.loading() && !!this.problem(),
   );
 
   constructor() {
@@ -128,7 +133,7 @@ export class GamesPage {
   }
 
   protected change(changes: Partial<GameConfig>) {
-    this.config.update((config) => ({ ...config, ...changes }));
+    this.config.update((config) => normalizeSources({ ...config, ...changes }));
     // Save in the input event, even if the adult immediately navigates to kid mode.
     try {
       const storage = this.storage();

@@ -71,16 +71,23 @@
               (ngModelChange)="group(i, { source: $event })"
             >
               <option value="custom">Власний вибір</option>
-              <optgroup label="Набори карток">
-                @for (set of sets; track set.id) {
-                  <option [value]="set.id">{{ set.name }}</option>
+              <optgroup label="Теми">
+                @for (topic of topics; track topic.id) {
+                  <option [value]="topic.id">{{ topic.name }}</option>
                 }
               </optgroup>
-              <optgroup label="Категорії словника">
-                @for (category of categories; track category.id) {
-                  <option [value]="category.id">{{ category.name }}</option>
-                }
-              </optgroup>
+              @if (groups().length === 1) {
+                <optgroup label="Набори карток">
+                  @for (set of sets; track set.id) {
+                    <option [value]="set.id">{{ set.name }}</option>
+                  }
+                </optgroup>
+                <optgroup label="Категорії словника">
+                  @for (category of categories; track category.id) {
+                    <option [value]="category.id">{{ category.name }}</option>
+                  }
+                </optgroup>
+              }
             </select>
           </label>
           @if (pool.source === 'custom') {

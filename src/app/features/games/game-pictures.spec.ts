@@ -6,6 +6,32 @@ import { vocabularyPicture } from '../activities/activity-config';
 import { GamePictures } from './game-pictures';
 
 describe('GamePictures', () => {
+  it('waits for the first selection before trimming old cached pictures', async () => {
+    const apple = vocabularyPicture('word:яблуко')!;
+    const oldest = { url: apple.imageUrl };
+    const others = Array.from({ length: 160 }, (_, i) => ({ url: 'old-' + i }));
+    const cache = {
+      keys: vi.fn().mockResolvedValue([oldest, ...others]),
+      delete: vi.fn().mockResolvedValue(true),
+      match: vi.fn().mockResolvedValue({ blob: () => new Blob() }),
+    };
+    const open = vi.fn().mockResolvedValue(cache);
+    vi.stubGlobal('caches', { open });
+    try {
+      TestBed.configureTestingModule({
+        providers: [GamePictures, { provide: SymbolLibraryService, useValue: {} }],
+      });
+      const loader = TestBed.inject(GamePictures);
+      await Promise.resolve();
+      expect(cache.keys).not.toHaveBeenCalled();
+      loader.select([['word:яблуко']]);
+      await vi.waitFor(() => expect(loader.records().get('word:яблуко')).toBeTruthy());
+      expect(cache.delete.mock.calls).toEqual([[others[0]]]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shares six slots across groups and keeps completed and pending picks across edits', async () => {
     const requests = new Map<string, (picture: SymbolRecord) => void>();
     const get = vi.fn(

@@ -157,16 +157,48 @@ describe('GamePlay', () => {
     expect(root.textContent).not.toContain('без звуку');
   });
 
+  it('ignores a Safari mouse click after a drop, then accepts the next tap', () => {
+    const { fixture, buttons } = start('sort', true);
+    const [card] = buttons('.movable');
+    const bin = buttons('.bin')[/яблуко|банан/.test(card.textContent!) ? 0 : 1];
+    const first = card.textContent;
+    card.setPointerCapture = vi.fn();
+    const hitTest = vi.fn().mockReturnValue([bin]);
+    const pointer = (type: string, clientX = 0) =>
+      card.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX }));
+    const click = () => card.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+    const original = document.elementsFromPoint;
+    try {
+      document.elementsFromPoint = hitTest;
+      pointer('pointerdown');
+      pointer('pointermove', 20);
+      pointer('pointerup', 20);
+      pointer('lostpointercapture');
+      click();
+      fixture.detectChanges();
+      expect(card.textContent).not.toBe(first);
+      expect(card.getAttribute('aria-pressed')).toBe('false');
+      expect(speak).toHaveBeenCalledOnce();
+      pointer('pointerdown');
+      pointer('pointerup');
+      click();
+      fixture.detectChanges();
+      expect(card.getAttribute('aria-pressed')).toBe('true');
+    } finally {
+      document.elementsFromPoint = original;
+    }
+  });
+
   it('accepts assistive clicks after cancelling a drag and after restarting mid-drag', () => {
     const { buttons, fixture } = start('sort', true);
     const card = buttons('.movable')[0];
     card.setPointerCapture = vi.fn();
-    for (const cancel of ['pointercancel', 'restart']) {
+    for (const cancel of ['pointercancel', 'lostpointercapture', 'restart']) {
       card.dispatchEvent(new PointerEvent('pointerdown', { isPrimary: true, pointerId: 1 }));
       card.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 20 }));
       fixture.detectChanges();
       expect(card.style.transform).not.toBe('');
-      if (cancel === 'pointercancel') card.dispatchEvent(new PointerEvent('pointercancel'));
+      if (cancel !== 'restart') card.dispatchEvent(new PointerEvent(cancel));
       else fixture.componentInstance['restart']();
       fixture.detectChanges();
       expect(card.style.transform).toBe('');
