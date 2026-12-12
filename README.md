@@ -18,7 +18,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA), Government of Aragon.
 ## Deployment
 
 The app is hosted on Cloudflare (Workers static assets, free plan):
-https://visual-supports-ua.cloudflare-propose666.workers.dev
+https://visualhelp.party
 
 - Every push to `main` deploys automatically: the `deploy` job in `.github/workflows/ci.yml`
   runs after the unit and e2e jobs pass, builds the app and runs `wrangler deploy`.

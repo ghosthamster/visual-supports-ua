@@ -2,6 +2,13 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "visual-supports-ua",
   "compatibility_date": "2026-12-08",
+  // Keep the original workers.dev address working as a fallback.
+  "workers_dev": true,
+  // Custom domains on the visualhelp.party zone; Cloudflare creates the DNS records and certificates.
+  "routes": [
+    { "pattern": "visualhelp.party", "custom_domain": true },
+    { "pattern": "www.visualhelp.party", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist/visual-supports-ua/browser",
     // Deep links such as /board/<id>/show and /import?b=… are client-side routes.
