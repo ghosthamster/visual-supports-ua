@@ -32,8 +32,15 @@ describe('SymbolsPage', () => {
     });
   };
   const labels = () => [...el.querySelectorAll('.tile .cap')].map((cap) => cap.textContent?.trim());
-  const click = (selector: string, index = 0) => {
-    el.querySelectorAll<HTMLElement>(selector)[index].click();
+  // Waits for the target to render first: on slow CI runners the list can lag a change-detection pass.
+  const click = async (selector: string, index = 0) => {
+    let target: HTMLElement | undefined;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      target = el.querySelectorAll<HTMLElement>(selector)[index];
+      expect(target).toBeDefined();
+    });
+    target!.click();
     fixture.detectChanges();
   };
 
@@ -62,14 +69,14 @@ describe('SymbolsPage', () => {
     expect(labels()).toEqual(['вода', 'дім', 'яблуко']);
     const filters = [...el.querySelectorAll('.filters button')].map((b) => b.textContent?.trim());
     expect(filters).toEqual(['Усі (3)', 'Улюблені (1)', 'Фото (1)']);
-    click('.filters button', 1);
+    await click('.filters button', 1);
     expect(labels()).toEqual(['яблуко']);
-    click('.filters button', 2);
+    await click('.filters button', 2);
     expect(labels()).toEqual(['дім']);
   });
 
   it('toggles the favourite star', async () => {
-    click('[aria-label="Додати в улюблені: вода"]');
+    await click('[aria-label="Додати в улюблені: вода"]');
     await waitForUi(async () => {
       expect((await db.symbols.get('arasaac:2'))?.favourite).toBe(true);
       expect(el.querySelector('.filters button:nth-child(2)')?.textContent?.trim()).toBe(
@@ -79,7 +86,7 @@ describe('SymbolsPage', () => {
   });
 
   it('renames a symbol and refuses an empty label', async () => {
-    click('[aria-label="Змінити підпис: вода"]');
+    await click('[aria-label="Змінити підпис: вода"]');
     const input = el.querySelector<HTMLInputElement>('.rename input')!;
     input.value = '  ';
     input.dispatchEvent(new Event('input'));
@@ -99,22 +106,22 @@ describe('SymbolsPage', () => {
   });
 
   it('deletes only after confirmation', async () => {
-    click('[aria-label="Видалити: дім"]');
+    await click('[aria-label="Видалити: дім"]');
     await waitForUi(() => {
       expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
       expect(el.querySelector('dialog h2')?.textContent).toContain('Видалити «дім»?');
     });
-    click('dialog .btn:not(.solid)');
+    await click('dialog .btn:not(.solid)');
     await waitForUi(async () => {
       expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(false);
       expect(await db.symbols.count()).toBe(3);
     });
 
-    click('[aria-label="Видалити: дім"]');
+    await click('[aria-label="Видалити: дім"]');
     await waitForUi(() => {
       expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
     });
-    click('dialog .btn.solid');
+    await click('dialog .btn.solid');
     await waitForUi(async () => {
       expect(await db.symbols.get('photo:1')).toBeUndefined();
       expect(labels()).toEqual(['вода', 'яблуко']);
@@ -136,7 +143,7 @@ describe('SymbolsPage', () => {
 
     it('warns how many boards use it and only deletes with «Видалити й прибрати з дошок»', async () => {
       const { boards, schedule, token } = await useOnBoards();
-      click('[aria-label="Видалити: вода"]');
+      await click('[aria-label="Видалити: вода"]');
       await waitForUi(() => {
         expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
         expect(el.querySelector('dialog .warning')?.textContent).toContain(
@@ -148,18 +155,18 @@ describe('SymbolsPage', () => {
       );
       expect(buttons).toEqual(['Скасувати', 'Видалити й прибрати з дошок']);
 
-      click('dialog .row .btn:not(.solid)');
+      await click('dialog .row .btn:not(.solid)');
       await waitForUi(async () => {
         expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(false);
         expect(await db.symbols.get('arasaac:2')).toBeDefined();
         expect((await boards.get(schedule.id))?.items[0].symbolId).toBe('arasaac:2');
       });
 
-      click('[aria-label="Видалити: вода"]');
+      await click('[aria-label="Видалити: вода"]');
       await waitForUi(() => {
         expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
       });
-      click('dialog .btn.solid');
+      await click('dialog .btn.solid');
       await waitForUi(async () => {
         expect(await db.symbols.get('arasaac:2')).toBeUndefined();
         expect((await boards.get(schedule.id))?.items[0]).toEqual({ symbolId: null, done: false });
@@ -173,17 +180,17 @@ describe('SymbolsPage', () => {
       const board = await boards.create('choice');
       board.items[0] = { symbolId: 'photo:1', done: false };
       await boards.save(board);
-      click('[aria-label="Видалити: дім"]');
+      await click('[aria-label="Видалити: дім"]');
       await waitForUi(() => {
         expect(el.querySelector('dialog .warning')?.textContent).toContain(
           'використовується на 1 дошці',
         );
       });
-      click('dialog .btn:not(.solid)');
+      await click('dialog .btn:not(.solid)');
       await waitForUi(() => {
         expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(false);
       });
-      click('[aria-label="Видалити: вода"]');
+      await click('[aria-label="Видалити: вода"]');
       await waitForUi(() => {
         expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
         expect(el.querySelector('dialog .warning')).toBeNull();
@@ -198,7 +205,7 @@ describe('SymbolsPage', () => {
         opened.push(this.querySelector('h2')?.textContent);
         this.setAttribute('open', '');
       };
-      click('[aria-label="Видалити: вода"]');
+      await click('[aria-label="Видалити: вода"]');
       await waitForUi(() => {
         expect(opened).toEqual(['Видалити «вода»?']);
       });
@@ -210,7 +217,7 @@ describe('SymbolsPage', () => {
       firstBoard.items[0] = { symbolId: 'arasaac:2', done: false };
       await boards.save(firstBoard);
 
-      click('[aria-label="Видалити: вода"]');
+      await click('[aria-label="Видалити: вода"]');
       await waitForUi(() => {
         expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
         expect(el.querySelector('dialog .warning')?.textContent).toContain(
@@ -223,7 +230,7 @@ describe('SymbolsPage', () => {
       secondBoard.items[0] = { symbolId: 'arasaac:2', done: false };
       await boards.save(secondBoard);
 
-      click('dialog .btn.solid');
+      await click('dialog .btn.solid');
       await waitForUi(async () => {
         // Must abort and keep both boards intact, refreshing the warning to 2 boards.
         expect(await db.symbols.get('arasaac:2')).toBeDefined();
@@ -236,7 +243,7 @@ describe('SymbolsPage', () => {
       });
 
       // Confirming again with the refreshed snapshot deletes the symbol and clears both boards.
-      click('dialog .btn.solid');
+      await click('dialog .btn.solid');
       await waitForUi(async () => {
         expect(await db.symbols.get('arasaac:2')).toBeUndefined();
         expect((await boards.get(firstBoard.id))?.items[0].symbolId).toBeNull();
@@ -260,7 +267,7 @@ describe('SymbolsPage', () => {
         pages: [{ symbolIds: ['photo:1'], text: 'Друга' }],
       }));
 
-      click('[aria-label="Видалити: дім"]');
+      await click('[aria-label="Видалити: дім"]');
       await waitForUi(() => {
         expect(el.querySelector('dialog .warning')?.textContent).toContain(
           'Цей символ використовується у 2 історіях',
@@ -270,7 +277,7 @@ describe('SymbolsPage', () => {
         );
       });
 
-      click('dialog .btn.solid');
+      await click('dialog .btn.solid');
       await waitForUi(async () => {
         expect(await db.symbols.get('photo:1')).toBeUndefined();
         expect((await stories.get(first.id))?.pages[0].symbolIds).toEqual(['arasaac:1']);
@@ -281,7 +288,7 @@ describe('SymbolsPage', () => {
 
     it('asks for confirmation again when a hidden talk cell starts using the symbol', async () => {
       const talk = TestBed.inject(TalkBoardRepository);
-      click('[aria-label="Видалити: дім"]');
+      await click('[aria-label="Видалити: дім"]');
       await waitForUi(() =>
         expect(el.querySelector('dialog .solid')?.textContent?.trim()).toBe('Видалити'),
       );
@@ -289,7 +296,7 @@ describe('SymbolsPage', () => {
       board.cells[9] = { symbolId: 'photo:1', label: 'дім' };
       const saved = await talk.save({ ...board, size: '2×2' });
 
-      click('dialog .btn.solid');
+      await click('dialog .btn.solid');
       await waitForUi(() => {
         expect(el.querySelector('dialog .warning')?.textContent).toContain(
           'на 1 дошці спілкування',
@@ -300,7 +307,7 @@ describe('SymbolsPage', () => {
       });
       expect(await db.symbols.get('photo:1')).toBeDefined();
       expect(await talk.get(board.id)).toEqual(saved);
-      click('dialog .btn.solid');
+      await click('dialog .btn.solid');
       await waitForUi(async () => {
         expect(await db.symbols.get('photo:1')).toBeUndefined();
         const cleared = await talk.get(board.id);
@@ -324,7 +331,7 @@ describe('SymbolsPage', () => {
         pages: [{ symbolIds: ['photo:1'], text: 'Сторінка' }],
       }));
 
-      click('[aria-label="Видалити: дім"]');
+      await click('[aria-label="Видалити: дім"]');
       await waitForUi(() => {
         const warning = el.querySelector('dialog .warning')?.textContent ?? '';
         expect(warning).toContain('на 1 дошці');
@@ -335,7 +342,7 @@ describe('SymbolsPage', () => {
         );
       });
 
-      click('dialog .btn.solid');
+      await click('dialog .btn.solid');
       await waitForUi(async () => {
         expect(await db.symbols.get('photo:1')).toBeUndefined();
         expect((await boards.get(board.id))?.items[0].symbolId).toBeNull();
@@ -346,7 +353,7 @@ describe('SymbolsPage', () => {
 
     it('re-checks usage inside the transaction and refuses silent deletion if a story starts using it', async () => {
       const stories = TestBed.inject(StoryRepository);
-      click('[aria-label="Видалити: дім"]');
+      await click('[aria-label="Видалити: дім"]');
       await waitForUi(() => {
         expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
         expect(el.querySelector('dialog .warning')).toBeNull();
@@ -359,7 +366,7 @@ describe('SymbolsPage', () => {
         pages: [{ symbolIds: ['photo:1'], text: 'Щойно додано' }],
       }));
 
-      click('dialog .btn.solid');
+      await click('dialog .btn.solid');
       await waitForUi(async () => {
         // Symbol must NOT be deleted; dialog stays open with the updated story warning.
         expect(await db.symbols.get('photo:1')).toBeDefined();
@@ -381,7 +388,7 @@ describe('SymbolsPage', () => {
         pages: [{ symbolIds: ['photo:1'], text: 'Перша' }],
       }));
 
-      click('[aria-label="Видалити: дім"]');
+      await click('[aria-label="Видалити: дім"]');
       await waitForUi(() => {
         expect(el.querySelector('dialog .warning')?.textContent).toContain(
           'використовується в 1 історії',
@@ -395,7 +402,7 @@ describe('SymbolsPage', () => {
         pages: [{ symbolIds: ['photo:1'], text: 'Друга' }],
       }));
 
-      click('dialog .btn.solid');
+      await click('dialog .btn.solid');
       await waitForUi(async () => {
         expect(await db.symbols.get('photo:1')).toBeDefined();
         expect((await stories.get(first.id))?.pages[0].symbolIds).toEqual(['photo:1']);
