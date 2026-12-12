@@ -17,7 +17,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA), Government of Aragon.
 
 ## Vocabulary and card sets
 
-- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **2,479 words and phrases**,
+- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **2,343 words and phrases**,
   each with a pinned ARASAAC pictogram, in 23 categories (routine, hygiene, body, food, clothes,
   home, school, play, animals, nature, transport, emotions, requests, people, places, actions,
   rewards, descriptors, time, sport, music, holidays, toys). A teacher can review all of it,
