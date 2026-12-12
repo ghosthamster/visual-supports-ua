@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { Board, BoardItem, SymbolRecord } from '../../core/models';
@@ -9,6 +9,8 @@ import {
   BoardRepository,
 } from '../../core/services/board-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+
+export const RELOAD_ON_CONFLICT = new InjectionToken<boolean>('RELOAD_ON_CONFLICT');
 
 interface Picture {
   url: string;
@@ -20,6 +22,7 @@ interface Picture {
 @Injectable()
 export class BoardSession {
   private readonly repository = inject(BoardRepository);
+  private readonly reloadOnConflict = inject(RELOAD_ON_CONFLICT, { optional: true });
   private readonly library = inject(SymbolLibraryService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly pictures = signal(new Map<string, Picture | null>());
@@ -107,7 +110,7 @@ export class BoardSession {
       } while (this.saving !== saving);
       if (!stored) this.deleted();
       else if (stored.updatedAt > this.lastSavedAt) {
-        if (this.pending.length) this.conflict();
+        if (this.pending.length) await this.conflict();
         else await this.load(board.id, stored);
       }
     } catch {
@@ -115,9 +118,15 @@ export class BoardSession {
     }
   }
 
-  private conflict(): void {
+  private async conflict(): Promise<boolean> {
+    // Show has only progress taps. Drop the stale queue before an exit guard can retry it.
+    if (this.reloadOnConflict) {
+      await this.reload();
+      return true;
+    }
     clearTimeout(this.timer);
     this.status.set('conflict');
+    return false;
   }
 
   private deleted(): void {
@@ -288,8 +297,8 @@ export class BoardSession {
           this.deleted();
           return true;
         }
-        if (error instanceof BoardConflictError) this.conflict();
-        else this.status.set('failed');
+        if (error instanceof BoardConflictError) return this.conflict();
+        this.status.set('failed');
         return false;
       }
     });

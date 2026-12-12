@@ -121,13 +121,17 @@ describe('BoardRepository', () => {
     expect(cleared.items.every((item) => !item.done)).toBe(true);
   });
 
-  it('rejects stale progress after cards with the same symbol but different labels move', async () => {
+  it.each([
+    ['label', 'Вода', 'Сік'],
+    ['heading', 'Спочатку', 'Потім'],
+    ['color', '#dc2626', '#16a34a'],
+  ])('rejects stale progress after cards differing only in %s move', async (field, first, second) => {
     const board = await repo.create('choice');
     const shown = await repo.save({
       ...board,
       items: [
-        { symbolId: 'drink', label: 'Вода', done: false },
-        { symbolId: 'drink', label: 'Сік', done: true },
+        { symbolId: 'drink', [field]: first, done: false },
+        { symbolId: 'drink', [field]: second, done: true },
       ],
     });
     const reordered = await repo.save({ ...shown, items: [...shown.items].reverse() });

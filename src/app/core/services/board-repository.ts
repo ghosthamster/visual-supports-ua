@@ -170,7 +170,8 @@ export class BoardRepository {
           return (
             item.symbolId !== expected.symbolId ||
             item.label !== expected.label ||
-            item.heading !== expected.heading
+            item.heading !== expected.heading ||
+            item.color !== expected.color
           );
         })
       ) {

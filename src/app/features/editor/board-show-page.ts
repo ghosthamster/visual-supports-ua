@@ -7,16 +7,19 @@ import {
 } from '@angular/core';
 import { BoardView, ShowBoard } from '../boards';
 import { BoardLoadState } from './board-load-state';
-import { BoardSession } from './board-session';
+import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
 
 @Component({
   selector: 'app-board-show-page',
   imports: [BoardLoadState, BoardView, ShowBoard],
-  providers: [BoardSession],
+  providers: [BoardSession, { provide: RELOAD_ON_CONFLICT, useValue: true }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   styleUrl: './board-show-page.scss',
-  host: { '(window:beforeunload)': 'session.guardUnload($event)' },
+  host: {
+    '(window:beforeunload)': 'session.guardUnload($event)',
+    '(document:visibilitychange)': 'onVisibilityChange()',
+  },
   template: `
     @if (session.preview(); as board) {
       <app-show-board
@@ -24,24 +27,17 @@ import { BoardSession } from './board-session';
         [highContrast]="board.style.highContrast"
         [boardColor]="board.style.boardColor"
         [closeOnExit]="false"
-        [showReset]="hasDone() && session.status() !== 'conflict'"
+        [showReset]="hasDone()"
         (exit)="session.goBack()"
         (resetBoard)="session.resetDone()"
       >
-        @if (session.status() === 'conflict') {
-          <div class="save-error" role="alert">
-            Картки змінено в іншій вкладці. Прогрес не збережено.
-            <button class="vs-btn" type="button" (click)="session.reload()">
-              Завантажити нову версію
-            </button>
-          </div>
-        } @else if (session.status() === 'failed') {
+        @if (session.status() === 'failed') {
           <div class="save-error" role="alert">
             Не вдалося зберегти зміни.
             <button class="vs-btn" type="button" (click)="session.flush()">Повторити</button>
           </div>
         }
-        <div class="presentation" [attr.inert]="session.status() === 'conflict' ? '' : null">
+        <div class="presentation">
           <app-board-view
             [board]="board"
             [symbolImages]="session.images()"
@@ -63,4 +59,8 @@ export class BoardShowPage {
   protected readonly hasDone = computed(() =>
     Boolean(this.session.preview()?.items.some((item) => item.done)),
   );
+
+  protected onVisibilityChange(): void {
+    if (document.visibilityState === 'visible') void this.session.checkForChanges();
+  }
 }

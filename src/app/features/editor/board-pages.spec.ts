@@ -352,7 +352,7 @@ describe('Board routes', () => {
     expect(board.items.every((item) => !item.done)).toBe(true);
   });
 
-  it('blocks stale Show taps and offers to reload when the cards changed', async () => {
+  it('drops stale Show taps and immediately accepts taps on the reloaded cards', async () => {
     board.type = 'choice';
     await harness.navigateByUrl('/board/a/show');
     await settle();
@@ -361,14 +361,45 @@ describe('Board routes', () => {
     repo.setChoice.mockRejectedValueOnce(new BoardConflictError());
     el('button.symbol-card').click();
     await settle();
-    expect(repo.setChoice).toHaveBeenCalledWith(shown, null);
-    expect(el('.save-error').textContent).toContain('Прогрес не збережено');
-    expect(el('.presentation').hasAttribute('inert')).toBe(true);
-    button('Завантажити нову версію').click();
-    await settle();
+    expect(repo.setChoice).toHaveBeenCalledExactlyOnceWith(shown, null);
     expect(el('.save-error')).toBeNull();
     expect(el('.presentation').hasAttribute('inert')).toBe(false);
     expect(el('.choice-confirmation').textContent).toContain('Пити');
+    const reloaded = board;
+    el('button.symbol-card').click();
+    await settle();
+    expect(repo.setChoice).toHaveBeenLastCalledWith(reloaded, null);
+    expect(el('.choice-confirmation')).toBeNull();
+  });
+
+  it('leaves Show without a confirmation if a tap conflicts during exit', async () => {
+    await harness.navigateByUrl('/board/a/show');
+    await settle();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    repo.setDone.mockRejectedValueOnce(new BoardConflictError());
+    el('button.symbol-card').click();
+    expect(await TestBed.inject(Router).navigateByUrl('/board/a/edit')).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(repo.setDone).toHaveBeenCalledOnce();
+    expect(board.items[0].done).toBe(true);
+  });
+
+  it('refreshes Show when returning to a board edited in another tab', async () => {
+    await harness.navigateByUrl('/board/a/show');
+    await settle();
+    board = {
+      ...board,
+      updatedAt: board.updatedAt + 1,
+      items: [{ symbolId: water.id, label: 'Випити води', done: false }, board.items[1]],
+    };
+    setVisibility('hidden');
+    await settle();
+    expect(el('.card-label').textContent).toBe('Пити');
+    setVisibility('visible');
+    await settle();
+    expect(el('.card-label').textContent).toBe('Випити води');
+    expect(el('.save-error')).toBeNull();
+    expect(repo.setDone).not.toHaveBeenCalled();
   });
 
   it('goes back through history from Print opened inside the app', async () => {

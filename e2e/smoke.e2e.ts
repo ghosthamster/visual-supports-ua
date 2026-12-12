@@ -115,27 +115,51 @@ test.describe('app shell', () => {
   });
 });
 
-test('Now/Next keeps both captions readable on a phone after rotation', async ({ page }) => {
+test('Now/Next keeps both captions inside the stage across screen sizes', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Розклад/ }).click();
   await page.getByRole('button', { name: 'Зараз і далі' }).click();
   const labels = ['йти до школи', 'роздягнутися', 'ранкове коло', 'читати книгу', 'зібрати речі'];
-  for (const [i, label] of labels.entries()) await addCard(page, i + 1, 'пити', label);
+  for (const [i, label] of labels.entries()) {
+    await addCard(page, i + 1, 'пити', 'пити');
+    // These steps share one pictogram, so set the caption on each board item.
+    await page.getByRole('button', { name: new RegExp(`^Картка ${i + 1}\\b`) }).click();
+    await page.getByLabel('Підпис на цій дошці').fill(label);
+    await page.getByRole('dialog').getByRole('button', { name: 'Готово' }).click();
+  }
   await expect(page.getByText('✓ Збережено')).toBeVisible();
   await page.getByRole('link', { name: 'Показати дітям' }).click();
-  const cards = page.locator('.now-next-stage .symbol-card');
-  await expect(cards).toHaveCount(2);
+  const stage = page.locator('.now-next-stage');
+  const cards = stage.locator('.symbol-card');
+  await expect(stage.locator('.card-label')).toHaveText(labels.slice(0, 2));
   await page.evaluate(() => document.fonts.ready);
   for (const viewport of [
-    { width: 360, height: 740 },
     { width: 667, height: 320 },
+    { width: 375, height: 667 },
+    { width: 360, height: 740 },
+    { width: 768, height: 1024 },
+    { width: 1280, height: 800 },
   ]) {
     await page.setViewportSize(viewport);
+    const size = `${viewport.width}×${viewport.height}`;
+    const bounds = await stage.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect.soft(await stage.evaluate((el) => el.scrollHeight - el.clientHeight), size).toBe(0);
     for (const card of await cards.all()) {
-      await expect(card.locator('.card-label')).toBeVisible();
+      const label = card.locator('.card-label');
+      await expect(label).toBeVisible();
+      const box = await label.boundingBox();
+      expect(box).not.toBeNull();
+      const context = `${size} ${await label.innerText()}`;
+      expect.soft(box!.x, context).toBeGreaterThanOrEqual(bounds!.x);
+      expect.soft(box!.y, context).toBeGreaterThanOrEqual(bounds!.y);
+      expect.soft(box!.x + box!.width, context).toBeLessThanOrEqual(bounds!.x + bounds!.width);
+      expect.soft(box!.y + box!.height, context).toBeLessThanOrEqual(bounds!.y + bounds!.height);
       expect.soft(await card.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
       expect.soft(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
     }
+    // On larger screens the progress strip can wrap.
+    if (viewport.width > 640 && viewport.height > 480) continue;
     const strip = page.locator('.now-next-strip');
     const rows = await strip.evaluate(
       (el) => new Set([...el.children].map((child) => child.getBoundingClientRect().top)).size,

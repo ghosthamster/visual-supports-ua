@@ -110,7 +110,7 @@
 :host(.mode-show.layout-horizontal) .card-body { flex-direction: row; justify-content: flex-start; aspect-ratio: auto; gap: clamp(0.75rem, 2vw, 2.25rem); padding: clamp(0.45rem, 1vmin, 1.15rem) clamp(0.75rem, 1.8vw, 2rem); text-align: left; }
 
 .card-media { position: relative; display: flex; align-items: center; justify-content: center; flex: 1 1 auto; min-height: 0; width: 100%; }
-:host(.mode-show) .card-media { flex: 1 1 0; min-height: clamp(72px, 12vh, 280px); }
+:host(.mode-show) .card-media { flex: 1 1 0; min-height: var(--show-media-min-height, clamp(72px, 12vh, 280px)); }
 :host(.mode-show.layout-horizontal) .card-media { flex: 0 0 auto; width: var(--show-row-media, clamp(72px, 12vh, 210px)); height: var(--show-row-media, clamp(72px, 12vh, 210px)); min-height: 0; }
 
 .pictogram-tile {

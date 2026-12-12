@@ -62,7 +62,8 @@
 }
 
 .now-next-slot {
-  /* Let the stage scroll when the picture and caption need more than their share. */
+  /* Shrink the picture first. Only unusually tall captions need the scrolling fallback. */
+  --show-media-min-height: min(3rem, 25cqb);
   --show-card-min-height: min-content;
   --nn-pill-font: clamp(1.05rem, 3.4vh, 4rem);
   /* Pill height (font × line-height + padding) plus the gap below it. */
@@ -78,7 +79,7 @@
   app-symbol-card { min-width: min-content; }
 
   &--now {
-    --show-card-height: max(9rem, calc(100cqb - var(--nn-pill-space) - 1rem));
+    --show-card-height: max(5.5rem, calc(100cqb - var(--nn-pill-space) - 0.25rem));
     --show-card-size: clamp(9rem, min(46cqi, calc(var(--show-card-height) * 0.82)), 1200px);
     --show-card-font: clamp(1rem, min(4.8vh, calc(var(--show-card-size) * 0.12)), 11rem);
     --show-heading-font: clamp(0.95rem, min(4.2vh, calc(var(--show-card-size) * 0.1)), 9rem);
@@ -86,8 +87,8 @@
 
   &--next {
     opacity: 0.9;
-    --show-card-height: max(7.5rem, calc((100cqb - var(--nn-pill-space) - 1rem) * 0.82));
-    --show-card-size: clamp(7.5rem, min(34cqi, calc(var(--show-card-height) * 0.82)), 920px);
+    --show-card-height: max(5.5rem, calc((100cqb - var(--nn-pill-space) - 0.25rem) * 0.82));
+    --show-card-size: clamp(8.5rem, min(34cqi, calc(var(--show-card-height) * 0.82)), 920px);
     --show-card-font: clamp(0.95rem, min(4.2vh, calc(var(--show-card-size) * 0.12)), 9.5rem);
     --show-heading-font: clamp(0.9rem, min(4vh, calc(var(--show-card-size) * 0.1)), 8.5rem);
   }
