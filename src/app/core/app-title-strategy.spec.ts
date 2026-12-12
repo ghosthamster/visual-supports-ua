@@ -23,4 +23,25 @@ describe('AppTitleStrategy', () => {
     await router.navigateByUrl('/');
     expect(title.getTitle()).toBe(`Мої дошки — ${APP_TITLE}`);
   });
+
+  it('points the canonical link at the current section, and at the home page for private routes', async () => {
+    const link = document.createElement('link');
+    link.rel = 'canonical';
+    link.href = 'https://visualhelp.party/';
+    document.head.appendChild(link);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        { provide: TitleStrategy, useClass: AppTitleStrategy },
+      ],
+    });
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/about?x=1#top');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/about');
+
+    await router.navigateByUrl('/board/abc/edit');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/');
+    link.remove();
+  });
 });

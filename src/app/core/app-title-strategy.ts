@@ -1,16 +1,41 @@
-import { inject, Injectable } from '@angular/core';
+import { DOCUMENT, inject, Injectable } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRouteSnapshot, RouterStateSnapshot, TitleStrategy } from '@angular/router';
 
 export const APP_TITLE = 'Візуальні підтримки';
+export const SITE_ORIGIN = 'https://visualhelp.party';
+
+/** Sections with their own public page; everything else (boards, imports) counts as the home page. */
+const CANONICAL_SECTIONS = [
+  'stories',
+  'activities',
+  'talk',
+  'sets',
+  'symbols',
+  'vocabulary',
+  'timer',
+  'themes',
+  'about',
+];
 
 @Injectable({ providedIn: 'root' })
 export class AppTitleStrategy extends TitleStrategy {
   private readonly title = inject(Title);
+  private readonly document = inject(DOCUMENT);
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
     const routeTitle = this.buildTitle(snapshot) ?? this.deepestDataTitle(snapshot.root);
     this.title.setTitle(routeTitle ? `${routeTitle} — ${APP_TITLE}` : APP_TITLE);
+    this.updateCanonical(snapshot.url);
+  }
+
+  /** Keeps <link rel="canonical"> in step with the page, so every section is indexed as itself. */
+  private updateCanonical(url: string): void {
+    const section = url.split(/[?#]/)[0].split('/').filter(Boolean)[0] ?? '';
+    const path = CANONICAL_SECTIONS.includes(section) ? `/${section}` : '/';
+    this.document
+      .querySelector('link[rel="canonical"]')
+      ?.setAttribute('href', `${SITE_ORIGIN}${path}`);
   }
 
   private deepestDataTitle(route: ActivatedRouteSnapshot): string | undefined {
