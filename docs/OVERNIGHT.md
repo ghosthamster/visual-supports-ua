@@ -2,7 +2,7 @@
 
 ## Morning summary
 
-**15 PRs merged into `main`** (#15 visual timer merging once its final CI run passes), all with green CI (lint, 379 unit tests, build, 59 Playwright e2e +
+**15 PRs merged into `main`**, all with green CI (lint, 379 unit tests, build, 59 Playwright e2e +
 axe accessibility scans). Every PR was reviewed by a different model from the one that wrote it,
 then I ran lint/tests/build/e2e myself before merging.
 
