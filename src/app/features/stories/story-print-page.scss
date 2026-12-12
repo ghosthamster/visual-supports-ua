@@ -67,8 +67,11 @@
 
 .option-control {
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 
   select {
+    min-width: 0;
     max-width: 100%;
   }
 }

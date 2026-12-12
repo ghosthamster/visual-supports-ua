@@ -11,7 +11,8 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { NavigationStart, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { LetterCase, Story, StoryFontSize, SymbolRecord } from '../../core/models';
 import { StoryRepository } from '../../core/services/story-repository';
 import { SymbolPicker } from '../symbols/symbol-picker';
@@ -51,6 +52,12 @@ export class StoryEditorPage {
   readonly session = inject(StorySession);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private navigationGeneration = 0;
+  private readonly trackNavigation = this.router.events
+    .pipe(takeUntilDestroyed())
+    .subscribe((event) => {
+      if (event instanceof NavigationStart) this.navigationGeneration++;
+    });
   private readonly repository = inject(StoryRepository);
   private readonly injector = inject(Injector);
   private readonly picker = viewChild.required(SymbolPicker);
@@ -136,7 +143,10 @@ export class StoryEditorPage {
   protected updateText(pageIndex: number, text: string): void {
     const story = this.session.story();
     if (!story) return;
-    this.change({ ...story, pages: setPageText(story.pages, pageIndex, text) }, `text:${pageIndex}`);
+    this.change(
+      { ...story, pages: setPageText(story.pages, pageIndex, text) },
+      `text:${pageIndex}`,
+    );
   }
 
   protected openPicker(pageIndex: number, slotIndex: 0 | 1): void {
@@ -219,9 +229,14 @@ export class StoryEditorPage {
     this.copyError.set(false);
     try {
       const story = this.session.story()!;
+      const navGen = this.navigationGeneration;
       if (!(await this.session.flush())) return;
       const copy = await this.repository.duplicate(story.id);
-      if (!this.destroyRef.destroyed && this.session.story()?.id === story.id) {
+      if (
+        !this.destroyRef.destroyed &&
+        this.navigationGeneration === navGen &&
+        this.session.story()?.id === story.id
+      ) {
         await this.router.navigate(['/stories', copy.id, 'edit']);
       }
     } catch {

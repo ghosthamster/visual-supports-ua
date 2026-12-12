@@ -132,6 +132,10 @@ export class StoryRepository {
   }
 
   async duplicate(id: string): Promise<Story> {
+    return this.db.transaction('rw', this.db.stories, async () => this.duplicateInTransaction(id));
+  }
+
+  private async duplicateInTransaction(id: string): Promise<Story> {
     const story = await this.requireStory(id);
     const now = Date.now();
     const copy: Story = {
@@ -148,7 +152,7 @@ export class StoryRepository {
   }
 
   async rename(id: string, title: string): Promise<Story> {
-    return this.db.transaction('rw', this.db.stories, async () => {
+    return this.db.transaction('rw', this.db.stories, this.db.symbols, async () => {
       const story = await this.requireStory(id);
       return this.save({ ...story, title });
     });
@@ -178,10 +182,25 @@ export class StoryRepository {
   }
 
   private update(id: string, patch: (stored: Story) => Story): Promise<Story> {
-    return this.db.transaction('rw', this.db.stories, async () => {
+    return this.db.transaction('rw', this.db.stories, this.db.symbols, async () => {
       const stored = await this.requireStory(id);
+      const next = patch(stored);
+      // An editor (e.g. after undo) may re-introduce a picture deleted in another tab
+      // since it was last saved. Drop such references instead of storing dangling ids.
+      const known = new Set(stored.pages.flatMap((page) => page.symbolIds));
+      const added = [
+        ...new Set(next.pages.flatMap((page) => page.symbolIds).filter((key) => !known.has(key))),
+      ];
+      const present = await this.db.symbols.bulkGet(added);
+      const gone = new Set(added.filter((_, index) => !present[index]));
       const saved: Story = {
-        ...patch(stored),
+        ...next,
+        pages: gone.size
+          ? next.pages.map((page) => ({
+              ...page,
+              symbolIds: page.symbolIds.filter((key) => !gone.has(key)),
+            }))
+          : next.pages,
         updatedAt: Math.max(Date.now(), stored.updatedAt + 1),
       };
       await this.db.stories.put(saved);

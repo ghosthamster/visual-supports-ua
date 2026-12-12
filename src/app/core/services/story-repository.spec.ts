@@ -44,6 +44,23 @@ describe('StoryRepository', () => {
     expect(await repo.list()).toHaveLength(1);
   });
 
+  it('does not re-introduce a picture deleted elsewhere since the last save', async () => {
+    await db.symbols.bulkAdd([
+      { id: 'keep', source: 'arasaac', sourceId: '1', labelUk: 'a', keywords: [], attribution: '' },
+    ]);
+    const story = await repo.create({}, (draft) => ({
+      ...draft,
+      pages: [{ symbolIds: ['keep'], text: 'Текст' }],
+    }));
+    // Undo in the editor brings back 'gone', which another tab deleted meanwhile.
+    const saved = await repo.save({
+      ...story,
+      pages: [{ symbolIds: ['gone', 'keep'], text: 'Текст' }],
+    });
+    expect(saved.pages[0].symbolIds).toEqual(['keep']);
+    expect((await repo.get(story.id))!.pages[0].symbolIds).toEqual(['keep']);
+  });
+
   it('lists newest first, duplicates independently, renames, and deletes', async () => {
     const original = await repo.create({}, (story) => ({
       ...story,

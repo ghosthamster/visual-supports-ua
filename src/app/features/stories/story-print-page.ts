@@ -73,6 +73,9 @@ export class StoryPrintPage {
         this.resizeObserver = new ResizeObserver(() => this.checkOverflow());
         for (const ref of pages) {
           this.resizeObserver.observe(ref.nativeElement);
+          // Cells are fixed-size; a late web font reflows only the text inside them.
+          const text = ref.nativeElement.querySelector<HTMLElement>('.booklet-text');
+          if (text) this.resizeObserver.observe(text);
         }
       }
       this.checkOverflow();
@@ -83,6 +86,12 @@ export class StoryPrintPage {
     void document.fonts?.ready.then(() => {
       if (!this.destroyRef.destroyed) this.checkOverflow();
     });
+    // `fonts.ready` can resolve before a lazily requested font starts loading.
+    const fontsLoaded = () => this.checkOverflow();
+    document.fonts?.addEventListener?.('loadingdone', fontsLoaded);
+    this.destroyRef.onDestroy(() =>
+      document.fonts?.removeEventListener?.('loadingdone', fontsLoaded),
+    );
   }
 
   protected setPerSheet(value: string): void {
@@ -97,7 +106,9 @@ export class StoryPrintPage {
     return story ? formatStoryText(text, story.style.letterCase) : text;
   }
 
-  protected visibleSymbols(symbolIds: readonly string[]): { id: string; src: string; alt: string }[] {
+  protected visibleSymbols(
+    symbolIds: readonly string[],
+  ): { id: string; src: string; alt: string }[] {
     const images = this.session.images();
     const labels = this.session.labels();
     return symbolIds
@@ -126,7 +137,8 @@ export class StoryPrintPage {
           const contentBottom = cellRect.bottom - (borderBottom + padBottom) * scale;
           textPushesPastContent = (textRect.bottom - contentBottom) / scale > 2;
         } else {
-          textPushesPastContent = text.offsetTop + text.offsetHeight > cell.clientHeight - padBottom + 2;
+          textPushesPastContent =
+            text.offsetTop + text.offsetHeight > cell.clientHeight - padBottom + 2;
         }
       }
       const textOverflows =
@@ -153,9 +165,12 @@ export class StoryPrintPage {
       document.fonts?.ready,
       ...Array.from(images, (image) => image.decode?.()),
     ]);
-    if (!this.destroyRef.destroyed) {
-      this.checkOverflow();
-      window.print();
-    }
+    if (this.destroyRef.destroyed) return;
+    const warned = this.overflowingPages().length > 0;
+    this.checkOverflow();
+    // Overflow found only now (e.g. after fonts loaded): show the warning first instead of
+    // printing silently clipped text. A second click prints anyway.
+    if (this.overflowingPages().length > 0 && !warned) return;
+    window.print();
   }
 }

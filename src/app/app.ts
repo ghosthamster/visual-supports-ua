@@ -1,6 +1,21 @@
-import { Component, computed, DOCUMENT, ElementRef, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  NavigationEnd,
+  NavigationStart,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { AppUpdate } from './core/app-update';
 import { ThemePreference, ThemeService } from './core/theme.service';
 
@@ -146,6 +161,22 @@ export class App {
     }
   }
 
+  private focusAfterMoreTrigger(): void {
+    const trigger = this.moreTrigger()?.nativeElement;
+    if (!trigger) return;
+    const focusable = Array.from(
+      this.document.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter(
+      (element) =>
+        element.offsetParent !== null &&
+        !element.closest('[popover]') &&
+        trigger.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    (focusable[0] ?? trigger).focus();
+  }
+
   protected closeMoreMenu(returnFocus: boolean): void {
     const popover = this.morePopover()?.nativeElement;
     this.moreMenuOpen.set(false);
@@ -199,7 +230,11 @@ export class App {
         event.preventDefault();
         this.closeMoreMenu(true);
       } else if (!event.shiftKey && currentIndex === items.length - 1) {
+        // The popover sits outside the tab order next to its trigger; move on explicitly so
+        // focus does not fall back to <body> when it closes.
+        event.preventDefault();
         this.closeMoreMenu(false);
+        this.focusAfterMoreTrigger();
       }
       return;
     }
