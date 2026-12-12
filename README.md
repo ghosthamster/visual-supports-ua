@@ -15,6 +15,20 @@ npm run e2e    # Playwright smoke + axe a11y + 320px layout; ARASAAC is mocked, 
 
 Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA), Government of Aragon.
 
+## Vocabulary and card sets
+
+- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **1,320 words and phrases**,
+  each with a pinned ARASAAC pictogram, in 17 categories (routine, hygiene, body, food, clothes,
+  home, school, play, animals, nature, transport, emotions, requests, people, places, actions,
+  rewards). A teacher can review all of it, picture by picture, on the `/vocabulary` page.
+- It is a lazy chunk: the home page does not download it. Search over it is a linear scan
+  (under 1 ms per query at this size), so no index is needed.
+- `src/app/features/card-sets/card-sets.data.ts` defines **28 ready-made card sets** (`/sets`)
+  built from dictionary labels, including animals, birds and insects, sea life, nature, body parts,
+  professions, instruments, and fruit and vegetables.
+- `vocabulary-uk.spec.ts` enforces unique ids and forms, lower-case Ukrainian letters only, and an
+  English term on every entry. Run it after editing the dictionary.
+
 ## Deployment
 
 The app is hosted on Cloudflare (Workers static assets, free plan):
