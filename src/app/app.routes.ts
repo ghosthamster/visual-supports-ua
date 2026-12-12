@@ -50,6 +50,11 @@ export const routes: Routes = [
     data: { title: 'Словник' },
   },
   {
+    path: 'timer',
+    loadComponent: () => import('./features/timer/timer-page').then((m) => m.TimerPage),
+    data: { title: 'Таймер' },
+  },
+  {
     path: 'settings',
     loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
     data: { title: 'Налаштування' },

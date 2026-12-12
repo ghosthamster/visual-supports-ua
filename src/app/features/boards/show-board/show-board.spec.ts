@@ -1,6 +1,8 @@
+import { Component, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ShowSoundService } from '../show-sound.service';
 import { SHOW_EXIT_HOLD_MS, ShowBoard } from './show-board';
 
 describe('ShowBoard', () => {
@@ -119,6 +121,60 @@ describe('ShowBoard', () => {
     fixture.detectChanges();
 
     expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the corner sound button when the host owns the sound setting', () => {
+    const fixture = TestBed.createComponent(ShowBoard);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button.corner-btn--sound')).toBeTruthy();
+    fixture.componentRef.setInput('soundToggle', false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button.corner-btn--sound')).toBeNull();
+  });
+
+  it('reuses a parent ShowSoundService when provided instead of shadowing it', () => {
+    @Component({
+      selector: 'app-test-sound-child',
+      template: '',
+    })
+    class ChildProbe {
+      readonly sound = inject(ShowSoundService);
+    }
+
+    @Component({
+      imports: [ShowBoard, ChildProbe],
+      providers: [ShowSoundService],
+      template: `
+        @if (open) {
+          <app-show-board [soundToggle]="false">
+            <app-test-sound-child />
+          </app-show-board>
+        }
+      `,
+    })
+    class HostWithSound {
+      open = true;
+      readonly sound = inject(ShowSoundService);
+    }
+
+    const destroySpy = vi.spyOn(ShowSoundService.prototype, 'ngOnDestroy');
+    const fixture = TestBed.createComponent(HostWithSound);
+    fixture.componentInstance.sound.setEnabled(true);
+    fixture.detectChanges();
+
+    const child = fixture.debugElement.children[0].children[0].componentInstance as ChildProbe;
+    expect(child.sound).toBe(fixture.componentInstance.sound);
+    expect(child.sound.enabled()).toBe(true);
+
+    // Unmounting ShowBoard must not destroy the host-owned service.
+    fixture.componentInstance.open = false;
+    fixture.detectChanges();
+    expect(destroySpy).not.toHaveBeenCalled();
+
+    // Destroying the host destroys its provided service once.
+    fixture.destroy();
+    expect(destroySpy).toHaveBeenCalledTimes(1);
+    destroySpy.mockRestore();
   });
 
   it('guards corner reset button with the same 1s long-press or double-tap', () => {

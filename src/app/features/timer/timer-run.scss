@@ -1,0 +1,324 @@
+:host {
+  --timer-fill: var(--color-step-1);
+  --timer-on: var(--color-on-step-1);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(0.5rem, 1.2vmin, 1rem);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  color: var(--color-text);
+  font-family: var(--font-board, var(--font-ui));
+}
+
+:host([data-color='green']) {
+  --timer-fill: var(--color-step-2);
+  --timer-on: var(--color-on-step-2);
+}
+:host([data-color='blue']) {
+  --timer-fill: var(--color-step-3);
+  --timer-on: var(--color-on-step-3);
+}
+:host([data-color='gold']) {
+  --timer-fill: var(--color-step-4);
+  --timer-on: var(--color-on-step-4);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.run-stage {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  container-name: timer-stage;
+}
+
+.run {
+  --disc-size: max(5rem, min(88cqw, 92cqh));
+  --then-size: 0px;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1rem, 4cqw, 4rem);
+  min-height: 0;
+}
+
+.run.has-digits {
+  --disc-size: max(5rem, min(82cqw, calc(92cqh - 5.5rem)));
+}
+
+.run.is-paused {
+  --disc-size: max(5rem, min(82cqw, calc(92cqh - 3.5rem)));
+}
+
+.run.has-digits.is-paused {
+  --disc-size: max(5rem, min(78cqw, calc(92cqh - 8.5rem)));
+}
+
+.run.has-then {
+  --disc-size: max(5rem, min(50cqw, 90cqh));
+  --then-size: max(4rem, min(36cqw, calc(92cqh - 6.5rem)));
+}
+
+.run.has-then.has-digits {
+  --disc-size: max(5rem, min(48cqw, calc(92cqh - 5.5rem)));
+}
+
+.run.has-then.is-paused {
+  --disc-size: max(5rem, min(48cqw, calc(92cqh - 3.5rem)));
+}
+
+.run.has-then.has-digits.is-paused {
+  --disc-size: max(5rem, min(46cqw, calc(92cqh - 8.5rem)));
+}
+
+:host(.is-done) .run.has-then {
+  --disc-size: max(4.5rem, min(34cqw, 60cqh));
+  --then-size: max(5rem, min(48cqw, calc(92cqh - 6.5rem)));
+}
+
+.disc-block {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.disc-wrap {
+  position: relative;
+  width: var(--disc-size);
+  height: var(--disc-size);
+  display: grid;
+  place-items: center;
+}
+
+.disc {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.track {
+  fill: var(--color-surface);
+  stroke: var(--color-border-strong);
+  stroke-width: 3;
+}
+
+.ticks line {
+  stroke: var(--color-border-strong);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.wedge {
+  fill: var(--timer-fill);
+}
+
+.hub {
+  fill: var(--color-surface);
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+}
+
+:host(.is-done) .track {
+  stroke: var(--color-success);
+  stroke-width: 7;
+}
+
+.done-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--disc-size) * 0.04);
+  color: var(--color-text);
+  font-size: calc(var(--disc-size) * 0.16);
+  font-weight: var(--weight-extrabold, 800);
+  line-height: 1;
+  text-align: center;
+}
+
+.done-check {
+  width: calc(var(--disc-size) * 0.24);
+  height: calc(var(--disc-size) * 0.24);
+  color: var(--color-success);
+}
+
+.digits {
+  margin: 0;
+  font-size: clamp(1.75rem, calc(var(--disc-size) * 0.16), 7rem);
+  font-weight: var(--weight-extrabold, 800);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--color-text);
+}
+
+.paused-badge {
+  margin: 0;
+  padding: 0.2rem 0.9rem;
+  border: var(--border-width, 2px) solid var(--color-border-strong);
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: clamp(0.95rem, 2.5cqh, var(--text-lg, 1.25rem));
+  font-weight: var(--weight-bold, 700);
+  line-height: 1.2;
+}
+
+.then {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.then-kicker {
+  color: var(--color-text-muted);
+  font-size: clamp(0.95rem, 2.5cqh, var(--text-lg, 1.25rem));
+  font-weight: var(--weight-bold, 700);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.then-frame {
+  display: block;
+  width: var(--then-size);
+  height: var(--then-size);
+  padding: clamp(0.4rem, 1.5cqmin, 1rem);
+  border: var(--border-width-card, 2px) solid var(--color-card-border);
+  border-radius: var(--radius-xl, 28px);
+  background: var(--color-pictogram-bg);
+  box-shadow: var(--shadow-card);
+}
+
+.then-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+figcaption {
+  max-width: 100%;
+  color: var(--color-text);
+  font-size: clamp(1.25rem, 4.5cqh, var(--text-board-heading, 2rem));
+  font-weight: var(--weight-extrabold, 800);
+  line-height: var(--leading-tight, 1.2);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+:host(.is-done) .then-frame {
+  border-color: var(--color-success);
+  border-width: 6px;
+}
+
+/* Portrait screens (a tablet held upright, a phone): stack the disc above the picture. */
+@container timer-stage (max-aspect-ratio: 1/1) {
+  .run {
+    flex-direction: column;
+    gap: clamp(0.5rem, 2cqh, 1.25rem);
+  }
+  .disc-block {
+    gap: clamp(0.35rem, 1.2cqh, 0.75rem);
+  }
+  .then {
+    gap: clamp(0.25rem, 1cqh, 0.6rem);
+  }
+  .run.has-then {
+    --portrait-space: calc(100cqh - 7.5rem);
+    --disc-size: max(5rem, min(78cqw, calc(var(--portrait-space) * 0.58)));
+    --then-size: max(4rem, min(58cqw, calc(var(--portrait-space) * 0.42)));
+  }
+  .run.has-then.has-digits {
+    --portrait-space: calc(100cqh - 11rem);
+    --disc-size: max(5rem, min(76cqw, calc(var(--portrait-space) * 0.56)));
+    --then-size: max(4rem, min(56cqw, calc(var(--portrait-space) * 0.44)));
+  }
+  .run.has-then.is-paused {
+    --portrait-space: calc(100cqh - 10.5rem);
+    --disc-size: max(5rem, min(76cqw, calc(var(--portrait-space) * 0.56)));
+    --then-size: max(4rem, min(56cqw, calc(var(--portrait-space) * 0.44)));
+  }
+  .run.has-then.has-digits.is-paused {
+    --portrait-space: calc(100cqh - 13.5rem);
+    --disc-size: max(5rem, min(74cqw, calc(var(--portrait-space) * 0.56)));
+    --then-size: max(4rem, min(54cqw, calc(var(--portrait-space) * 0.44)));
+  }
+  :host(.is-done) .run.has-then {
+    --portrait-space: calc(100cqh - 7.5rem);
+    --disc-size: max(4.5rem, min(50cqw, calc(var(--portrait-space) * 0.36)));
+    --then-size: max(5rem, min(76cqw, calc(var(--portrait-space) * 0.64)));
+  }
+}
+
+.teacher-controls {
+  justify-self: start;
+  align-self: end;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+
+.tbtn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 3rem;
+  min-height: 3rem;
+  padding: 0 1rem;
+  border: var(--border-width, 1.5px) solid var(--color-border-strong);
+  border-radius: var(--radius-md, 14px);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base, 1.125rem);
+  font-weight: var(--weight-bold, 700);
+  cursor: pointer;
+  opacity: 0.92;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.tbtn:hover,
+.tbtn:focus-visible {
+  opacity: 1;
+}
+
+.tbtn[aria-pressed='true'] {
+  opacity: 1;
+  border-color: var(--color-primary);
+  background: var(--color-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disc-wrap,
+  .then-frame {
+    transition: none !important;
+  }
+}

@@ -9,13 +9,17 @@ export class ShowSoundService implements OnDestroy {
   readonly enabled = signal(false);
 
   private audioCtx: AudioContext | null = null;
+  private readonly activeNodes = new Set<{ osc: OscillatorNode; gain: GainNode }>();
 
   toggle(): void {
-    this.enabled.update((v) => !v);
+    this.setEnabled(!this.enabled());
   }
 
   setEnabled(value: boolean): void {
     this.enabled.set(value);
+    if (!value) {
+      this.stopAll();
+    }
   }
 
   /** Gentle two-note ascending chime (C5 -> E5) when a step/token/choice is tapped. */
@@ -41,11 +45,63 @@ export class ShowSoundService implements OnDestroy {
     ]);
   }
 
-  ngOnDestroy(): void {
-    if (this.audioCtx) {
-      void this.audioCtx.close().catch(() => undefined);
-      this.audioCtx = null;
+  /**
+   * Creates (or resumes) the AudioContext. Call from a user gesture, so a chime that has to
+   * sound later, with nobody touching the screen, is allowed to play.
+   */
+  unlock(): void {
+    this.ensureContext();
+  }
+
+  /** Soft, slow rising chime (twice) for the end of a visual timer. */
+  playTimerChime(): void {
+    if (!this.enabled()) {
+      return;
     }
+    this.stopAll();
+    const arpeggio = [
+      { freq: 523.25, offsetSec: 0, durationSec: 0.9, gain: 0.09 },
+      { freq: 659.25, offsetSec: 0.35, durationSec: 0.9, gain: 0.09 },
+      { freq: 783.99, offsetSec: 0.7, durationSec: 1.1, gain: 0.09 },
+      { freq: 1046.5, offsetSec: 1.05, durationSec: 1.4, gain: 0.07 },
+    ];
+    this.playNotes([...arpeggio, ...arpeggio.map((n) => ({ ...n, offsetSec: n.offsetSec + 3 }))]);
+  }
+
+  /** Stops and disconnects any playing or future-scheduled chime nodes immediately. */
+  stopAll(): void {
+    for (const { osc, gain } of this.activeNodes) {
+      try {
+        osc.stop();
+      } catch {
+        // Already stopped or never started.
+      }
+      try {
+        osc.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+      try {
+        gain.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    }
+    this.activeNodes.clear();
+  }
+
+  /** Stops all active chimes and closes the owned AudioContext. */
+  close(): void {
+    this.stopAll();
+    if (this.audioCtx) {
+      const ctx = this.audioCtx;
+      this.audioCtx = null;
+      void Promise.resolve(ctx.close?.()).catch(() => undefined);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.close();
   }
 
   private ensureContext(): AudioContext | null {
@@ -97,6 +153,28 @@ export class ShowSoundService implements OnDestroy {
 
         osc.connect(gainNode);
         gainNode.connect(ctx.destination);
+        const entry = { osc, gain: gainNode };
+        this.activeNodes.add(entry);
+        const cleanup = () => {
+          if (!this.activeNodes.delete(entry)) {
+            return;
+          }
+          try {
+            osc.disconnect();
+          } catch {
+            // Already disconnected.
+          }
+          try {
+            gainNode.disconnect();
+          } catch {
+            // Already disconnected.
+          }
+        };
+        if (typeof osc.addEventListener === 'function') {
+          osc.addEventListener('ended', cleanup, { once: true });
+        } else {
+          osc.onended = cleanup;
+        }
         osc.start(start);
         osc.stop(end + 0.02);
       }

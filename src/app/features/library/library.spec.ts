@@ -72,6 +72,12 @@ describe('Library', () => {
     expect(repo.create).toHaveBeenLastCalledWith('firstThen', { childProfileId: 'p' });
   });
 
+  it('links to the timer from the page header', () => {
+    const link = root.querySelector<HTMLAnchorElement>('.row a.timer-link')!;
+    expect(link.textContent!.trim()).toBe('Таймер');
+    expect(link.getAttribute('href')).toBe('/timer');
+  });
+
   it('shows profile, date and action links, combining title search with the selected profile', async () => {
     expect(root.querySelector('article')?.textContent).toContain('Лев');
     expect(root.textContent).toContain('змінено 2 хвилини тому');
