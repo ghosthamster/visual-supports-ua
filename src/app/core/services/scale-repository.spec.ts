@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, from } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDb } from '../db';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
 import { defaultScaleLevels, resizeScaleLevels, validScale } from '../scale';
@@ -17,6 +17,7 @@ describe('ScaleRepository', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await db.delete();
   });
 
@@ -120,6 +121,9 @@ describe('ScaleRepository', () => {
   });
 
   it('lists scales in reverse updatedAt order and deletes cleanly', async () => {
+    // Distinct timestamps: on a fast machine create and save can land in the same millisecond.
+    let clock = 1_700_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
     const first = await repo.create({ title: 'Перша' });
     const second = await repo.create({ title: 'Друга' });
     const updatedFirst = await repo.save({ ...first, title: 'Перша оновлена' });
