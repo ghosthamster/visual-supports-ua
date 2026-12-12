@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Dexie } from 'dexie';
 import {
   BACKUP_SCHEMA_VERSION,
+  backupSchemaVersionFor,
   HAIR_OPTIONS,
   MAX_STORY_PAGES,
   MAX_STORY_PAGE_SYMBOLS,
@@ -295,6 +296,8 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   [2, (file) => ({ ...file, schemaVersion: 3, talkBoards: [] })],
   [3, (file) => ({ ...file, schemaVersion: 4, scales: [] })],
   [4, (file) => ({ ...file, schemaVersion: 5, recordings: [] })],
+  // Version 6 only adds the `week` board type, so nothing in the file changes.
+  [5, (file) => ({ ...file, schemaVersion: 6 })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -511,7 +514,7 @@ export class BackupService {
     );
     const backup: BackupFile = {
       app: 'visual-supports-ua',
-      schemaVersion: BACKUP_SCHEMA_VERSION,
+      schemaVersion: backupSchemaVersionFor(boards),
       exportedAt: new Date().toISOString(),
       symbols: await Promise.all(
         symbols.map(async ({ imageBlob, ...symbol }) => ({

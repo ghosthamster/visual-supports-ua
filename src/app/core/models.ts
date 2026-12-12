@@ -173,7 +173,21 @@ export const ARASAAC_ATTRIBUTION =
   'Піктограми: Sergio Palao. Походження: ARASAAC (http://www.arasaac.org). ' +
   'Ліцензія: CC (BY-NC-SA). Власник: Уряд Арагону (Іспанія).';
 
-export const BACKUP_SCHEMA_VERSION = 5;
+/** The newest schema this app reads. Version 6 added «Тиждень» (`week`) boards. */
+export const BACKUP_SCHEMA_VERSION = 6;
+
+/**
+ * The version written when a backup holds no week boards. Apps from before version 6 reject
+ * `type: 'week'` as corrupt, so ordinary backups keep this number to stay restorable on them.
+ */
+export const BACKUP_BASE_SCHEMA_VERSION = 5;
+
+/** The schema version a file with these boards needs. */
+export function backupSchemaVersionFor(boards: readonly { type: string }[]): number {
+  return boards.some((board) => board.type === 'week')
+    ? BACKUP_SCHEMA_VERSION
+    : BACKUP_BASE_SCHEMA_VERSION;
+}
 
 /** A teacher recording inside a backup: the audio as a base64 data URL. */
 export interface BackupRecording {
