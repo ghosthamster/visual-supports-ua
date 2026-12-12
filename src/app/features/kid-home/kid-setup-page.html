@@ -22,17 +22,32 @@
 
 @if (loadFailed()) {
   <p class="load-error" role="alert">
-    Не вдалося завантажити частину збережених матеріалів. Спробуйте оновити сторінку.
+    Не вдалося завантажити частину збережених матеріалів. Раніше обрані плитки з них збережено —
+    спробуйте оновити сторінку.
+  </p>
+}
+
+@if (saveFailed()) {
+  <p class="save-warning" role="alert">
+    Не вдалося зберегти налаштування в пам’яті браузера. Обрані плитки працюватимуть у цій вкладці,
+    доки вона відкрита.
   </p>
 }
 
 <section class="panel" aria-labelledby="selected-heading">
   <div class="section-head">
-    <h2 id="selected-heading">Обрані плитки ({{ selectedTiles().length }} з {{ maxTiles }})</h2>
+    <h2 id="selected-heading">Обрані плитки ({{ activeConfigs().length }} з {{ maxTiles }})</h2>
     @if (isFull()) {
       <p class="limit-note" role="status">Досягнуто максимуму — 6 плиток.</p>
     }
   </div>
+
+  @if (unresolvedCount() > 0) {
+    <p class="empty-note">
+      Ще {{ unresolvedCount() }} збережених плиток тимчасово недоступні, доки не завантажаться всі
+      матеріали.
+    </p>
+  }
 
   @if (selectedTiles().length) {
     <ol class="selected-list">

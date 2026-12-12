@@ -16,6 +16,7 @@ import {
   resolveKidTiles,
   saveKidHomeConfig,
   shortTimerDuration,
+  tryLoadKidHomeConfig,
 } from './kid-home-config';
 
 function makeBoard(overrides: Partial<Board> = {}): Board {
@@ -117,7 +118,8 @@ describe('kid-home-config', () => {
         },
       };
       expect(loadKidHomeConfig(throwing)).toEqual({ tiles: [] });
-      expect(() => saveKidHomeConfig({ tiles: [createTimerTile(60)] }, throwing)).not.toThrow();
+      expect(tryLoadKidHomeConfig(throwing)).toBeNull();
+      expect(saveKidHomeConfig({ tiles: [createTimerTile(60)] }, throwing)).toBe(false);
     });
 
     it('drops malformed entries, deduplicates ids, clamps timer durations, and caps at 6 tiles', () => {

@@ -159,26 +159,42 @@ export function parseKidHomeConfig(raw: unknown): KidHomeConfig {
   return { tiles };
 }
 
-export function loadKidHomeConfig(
+export function tryLoadKidHomeConfig(
   storage: Pick<Storage, 'getItem'> | null = safeStorage(),
-): KidHomeConfig {
+): KidHomeConfig | null {
+  if (!storage) return null;
+  let raw: string | null;
   try {
-    const raw = storage?.getItem(KID_HOME_STORAGE_KEY);
-    return parseKidHomeConfig(raw ? JSON.parse(raw) : null);
+    raw = storage.getItem(KID_HOME_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return { tiles: [] };
+  try {
+    return parseKidHomeConfig(JSON.parse(raw));
   } catch {
     return { tiles: [] };
   }
 }
 
+export function loadKidHomeConfig(
+  storage: Pick<Storage, 'getItem'> | null = safeStorage(),
+): KidHomeConfig {
+  return tryLoadKidHomeConfig(storage) ?? { tiles: [] };
+}
+
 export function saveKidHomeConfig(
   config: KidHomeConfig,
   storage: Pick<Storage, 'setItem'> | null = safeStorage(),
-): void {
+): boolean {
+  if (!storage) return false;
   try {
     const clean = parseKidHomeConfig(config);
-    storage?.setItem(KID_HOME_STORAGE_KEY, JSON.stringify(clean));
+    storage.setItem(KID_HOME_STORAGE_KEY, JSON.stringify(clean));
+    return true;
   } catch {
     // Private mode or full storage: keep the screen working in memory.
+    return false;
   }
 }
 

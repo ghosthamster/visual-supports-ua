@@ -18,8 +18,9 @@ import {
   RouterLinkActive,
   RouterOutlet,
 } from '@angular/router';
-import { AppUpdate } from './core/app-update';
+import { AppUpdate, AppUpdateService } from './core/app-update';
 import { ThemePreference, ThemeService } from './core/theme.service';
+import { isKidShellRoute, KidSession } from './features/kid-home/kid-session';
 
 export type NavIcon =
   | 'boards'
@@ -65,14 +66,6 @@ function urlMatchesPrefix(url: string, prefix: string): boolean {
   return path === prefix || path.startsWith(`${prefix}/`);
 }
 
-export function isKidShellUrl(url: string): boolean {
-  const [rawPath, query = ''] = url.split('?');
-  const path = rawPath.split('#')[0] || '/';
-  if (path === '/kid' || path === '/kid/') return true;
-  const params = new URLSearchParams(query.split('#')[0]);
-  return params.get('from') === 'kid';
-}
-
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive, AppUpdate],
   selector: 'app-root',
@@ -87,6 +80,9 @@ export function isKidShellUrl(url: string): boolean {
 export class App {
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
+  private readonly kidSession = inject(KidSession);
+  // Keep the update service subscribed even while <app-update> is unmounted in kid mode.
+  protected readonly updateService = inject(AppUpdateService);
   protected readonly themeService = inject(ThemeService);
 
   protected readonly primaryNavItems = PRIMARY_NAV_ITEMS;
@@ -104,7 +100,15 @@ export class App {
    * page's chunk has loaded the footer sits high on the screen and would jump when the page fills in.
    */
   protected readonly routed = signal(this.router.navigated);
-  protected readonly isKidShell = computed(() => isKidShellUrl(this.currentUrl()));
+  private readonly routeVersion = signal(0);
+  private readonly routeReady = signal(this.router.navigated);
+  protected readonly isKidShell = computed(() => {
+    this.routeVersion();
+    const sessionActive = this.kidSession.active();
+    if (!sessionActive) return false;
+    if (!this.routeReady()) return true;
+    return isKidShellRoute(this.router.routerState.snapshot.root, sessionActive);
+  });
 
   protected readonly moreMenuOpen = signal(false);
   protected readonly morePopoverTop = signal<number | null>(null);
@@ -138,6 +142,8 @@ export class App {
         if (this.themeMenuOpen()) this.closeThemeMenu(false);
       } else if (event instanceof NavigationEnd) {
         this.currentUrl.set(event.urlAfterRedirects);
+        this.routeReady.set(true);
+        this.routeVersion.update((v) => v + 1);
       }
       if (
         event instanceof NavigationEnd ||

@@ -2,6 +2,7 @@ import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   signal,
@@ -12,6 +13,7 @@ import type { SymbolRecord } from '../../core/models';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import type { TalkBoard } from '../../core/talk-board';
+import { KidSession } from '../kid-home/kid-session';
 import { TalkShow } from './talk-show';
 
 /** Standalone full-screen child view for a communication board (`/talk/:id/show`). */
@@ -57,11 +59,14 @@ export class TalkShowPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly kidSession = inject(KidSession);
 
   private readonly canGoBack = !!this.router.currentNavigation()?.previousNavigation;
+  private readonly fromKidParam = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
   private generation = 0;
+  private saving?: Promise<void>;
 
-  protected readonly fromKid = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
+  protected readonly fromKid = computed(() => this.kidSession.active() && this.fromKidParam());
   protected readonly board = signal<TalkBoard | undefined>(undefined);
   protected readonly records = signal(new Map<string, SymbolRecord>());
   protected readonly images = signal(new Map<string, string>());
@@ -69,7 +74,7 @@ export class TalkShowPage {
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      this.fromKid.set(params.get('from') === 'kid');
+      this.fromKidParam.set(params.get('from') === 'kid');
     });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id');
@@ -90,14 +95,36 @@ export class TalkShowPage {
     });
   }
 
-  protected async toggleSound(sound: boolean): Promise<void> {
+  protected toggleSound(sound: boolean): void {
     const current = this.board();
     if (!current) return;
-    const updated = { ...current, sound };
-    this.board.set(updated);
+    this.board.set({ ...current, sound });
+    if (!this.saving) {
+      const run = this.flushSound();
+      this.saving = run;
+      void run.finally(() => {
+        if (this.saving === run) this.saving = undefined;
+      });
+    }
+  }
+
+  // Serialize and coalesce sound toggles during a write, carrying forward only the new revision.
+  private async flushSound(): Promise<void> {
+    const gen = this.generation;
     try {
-      const saved = await this.repo.save(updated);
-      if (this.board()?.id === saved.id) this.board.set(saved);
+      while (true) {
+        const snapshot = this.board();
+        if (!snapshot || gen !== this.generation) return;
+        const saved = await this.repo.save(snapshot);
+        if (gen !== this.generation) return;
+        if (this.board() === snapshot) {
+          this.board.set(saved);
+          return;
+        }
+        this.board.update((board) =>
+          board && board.id === saved.id ? { ...board, updatedAt: saved.updatedAt } : board,
+        );
+      }
     } catch {
       // Keep working in-memory if another tab edited the board.
     }
@@ -116,6 +143,7 @@ export class TalkShowPage {
 
   private async load(id: string): Promise<void> {
     const gen = ++this.generation;
+    this.saving = undefined;
     this.board.set(undefined);
     this.records.set(new Map());
     this.error.set('');

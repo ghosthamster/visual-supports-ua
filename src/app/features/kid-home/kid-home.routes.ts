@@ -4,7 +4,8 @@ export const KID_HOME_ROUTES: Routes = [
   {
     path: '',
     loadComponent: () => import('./kid-screen-page').then((m) => m.KidScreenPage),
-    data: { title: 'Дитячий екран' },
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+    data: { title: 'Дитячий екран', kidAllowed: true },
   },
   {
     path: 'setup',

@@ -206,6 +206,25 @@ describe('AppUpdate', () => {
     expect(activateUpdate).not.toHaveBeenCalled();
   });
 
+  it('preserves updateReady and unrecoverable state across component destroy/recreate', () => {
+    const first = create();
+    first.fixture.destroy();
+
+    // Update arrives while the banner component is unmounted (e.g. during a kid session).
+    versionUpdates.next(readyEvent);
+
+    const second = create();
+    expect(second.el.querySelector('.update-banner')?.textContent).toContain('Доступна нова версія');
+
+    second.fixture.destroy();
+    unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'hash mismatch' });
+
+    const third = create();
+    expect(third.el.querySelector('.update-banner')?.textContent).toContain(
+      'Потрібно перезавантажити застосунок',
+    );
+  });
+
   it('works without a service worker provider', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({});

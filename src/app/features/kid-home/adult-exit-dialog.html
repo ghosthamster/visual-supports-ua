@@ -1,0 +1,43 @@
+<dialog
+  #dialog
+  class="adult-gate-dialog"
+  aria-labelledby="adult-exit-title"
+  aria-describedby="adult-exit-desc"
+  (cancel)="onCancel($event)"
+>
+  <form class="adult-gate-form" (submit)="onSubmit($event)" novalidate>
+    <h2 id="adult-exit-title" class="adult-gate__title">Вихід для дорослого</h2>
+    <p id="adult-exit-desc" class="adult-gate__desc">
+      Щоб повернутися до налаштувань, розв’яжіть короткий приклад.
+    </p>
+
+    <label class="adult-gate__field">
+      <span class="adult-gate__question">
+        Скільки буде {{ challenge().a }} + {{ challenge().b }}?
+      </span>
+      <input
+        #answerInput
+        type="text"
+        inputmode="numeric"
+        pattern="[0-9]*"
+        autocomplete="off"
+        class="adult-gate__input"
+        [value]="answer()"
+        [attr.aria-invalid]="error() ? 'true' : null"
+        [attr.aria-describedby]="error() ? 'adult-exit-error' : null"
+        (input)="onAnswerInput($any($event.target).value)"
+      />
+    </label>
+
+    @if (error()) {
+      <p id="adult-exit-error" class="adult-gate__error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="adult-gate__actions">
+      <button type="button" class="adult-gate__btn adult-gate__btn--cancel" (click)="close(true)">
+        Скасувати
+      </button>
+      <button type="submit" class="adult-gate__btn adult-gate__btn--confirm">Вийти</button>
+    </div>
+  </form>
+</dialog>

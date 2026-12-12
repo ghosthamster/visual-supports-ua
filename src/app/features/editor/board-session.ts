@@ -9,6 +9,7 @@ import {
   BoardRepository,
 } from '../../core/services/board-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { KidSession } from '../kid-home/kid-session';
 
 export const RELOAD_ON_CONFLICT = new InjectionToken<boolean>('RELOAD_ON_CONFLICT');
 
@@ -36,8 +37,10 @@ export class BoardSession {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
+  private readonly kidSession = inject(KidSession);
+  private readonly fromKidParam = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
   readonly canGoBack = !!this.router.currentNavigation()?.previousNavigation;
-  readonly fromKid = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
+  readonly fromKid = computed(() => this.kidSession.active() && this.fromKidParam());
   readonly revision = signal(0);
 
   goBack(): void {
@@ -72,7 +75,7 @@ export class BoardSession {
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      this.fromKid.set(params.get('from') === 'kid');
+      this.fromKidParam.set(params.get('from') === 'kid');
     });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       void this.load(params.get('id')!);

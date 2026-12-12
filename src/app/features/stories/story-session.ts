@@ -9,6 +9,7 @@ import {
   StoryRepository,
 } from '../../core/services/story-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { KidSession } from '../kid-home/kid-session';
 
 interface Picture {
   url: string;
@@ -25,6 +26,8 @@ export class StorySession {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
+  private readonly kidSession = inject(KidSession);
+  private readonly fromKidParam = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
 
   private readonly pictures = signal(new Map<string, Picture | null>());
   private generation = 0;
@@ -36,7 +39,7 @@ export class StorySession {
   private saving = Promise.resolve(true);
 
   readonly canGoBack = !!this.router.currentNavigation()?.previousNavigation;
-  readonly fromKid = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
+  readonly fromKid = computed(() => this.kidSession.active() && this.fromKidParam());
   readonly revision = signal(0);
   readonly story = signal<Story | undefined>(undefined);
   readonly error = signal('');
@@ -53,7 +56,7 @@ export class StorySession {
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      this.fromKid.set(params.get('from') === 'kid');
+      this.fromKidParam.set(params.get('from') === 'kid');
     });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id');

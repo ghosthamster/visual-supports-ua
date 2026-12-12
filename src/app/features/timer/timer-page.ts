@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { ShowSoundService } from '../boards/show-sound.service';
+import { KidSession } from '../kid-home/kid-session';
 import {
   clampSeconds,
   loadTimerSettings,
@@ -42,11 +43,13 @@ export class TimerPage {
   private readonly sound = inject(ShowSoundService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
+  private readonly kidSession = inject(KidSession);
 
   protected readonly presets = PRESET_MINUTES;
   protected readonly colors = TIMER_COLORS;
   protected readonly settings = signal<TimerSettings>(loadTimerSettings());
-  protected readonly fromKid = signal(this.route?.snapshot.queryParamMap.get('from') === 'kid');
+  private readonly fromKidParam = signal(this.route?.snapshot.queryParamMap.get('from') === 'kid');
+  protected readonly fromKid = computed(() => this.kidSession.active() && this.fromKidParam());
   private readonly kidDurationSec = signal<number | null>(
     parseDurationParam(this.route?.snapshot.queryParamMap.get('duration')),
   );
@@ -60,10 +63,10 @@ export class TimerPage {
 
   constructor() {
     this.route?.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      const fromKid = params.get('from') === 'kid';
-      this.fromKid.set(fromKid);
+      const fromKidParam = params.get('from') === 'kid';
+      this.fromKidParam.set(fromKidParam);
       this.kidDurationSec.set(parseDurationParam(params.get('duration')));
-      if (fromKid && !this.running()) {
+      if (this.fromKid() && !this.running()) {
         this.launch(false);
       }
     });

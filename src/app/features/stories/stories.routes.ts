@@ -1,4 +1,5 @@
 import { type CanDeactivateFn, Routes } from '@angular/router';
+import { kidSessionGuard } from '../kid-home/kid-session';
 import type { StorySession } from './story-session';
 
 const saveStory: CanDeactivateFn<{ session: StorySession }> = (page) => page.session.canLeave();
@@ -18,7 +19,9 @@ export const STORIES_ROUTES: Routes = [
   {
     path: ':id/read',
     loadComponent: () => import('./story-reader-page').then((m) => m.StoryReaderPage),
-    data: { title: 'Читання історії' },
+    canActivate: [kidSessionGuard],
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+    data: { title: 'Читання історії', kidAllowed: true, kidRequireFrom: true },
   },
   {
     path: ':id/print',

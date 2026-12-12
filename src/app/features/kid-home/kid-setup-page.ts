@@ -30,17 +30,15 @@ import {
   firstBoardSymbolId,
   firstStorySymbolId,
   firstTalkSymbolId,
-  KID_HOME_STORAGE_KEY,
-  type KidHomeConfig,
   type KidTileConfig,
-  loadKidHomeConfig,
   MAX_KID_TILES,
   moveKidTile,
   removeKidTile,
   resolveKidTiles,
-  saveKidHomeConfig,
   shortTimerDuration,
 } from './kid-home-config';
+import { KidHomeStore } from './kid-home-store';
+import { KidSession } from './kid-session';
 import { KidTileVisual } from './kid-tile-visual';
 
 /** Adult setup page (`/kid/setup`): pick and order up to 6 tiles for the child home screen. */
@@ -50,14 +48,13 @@ import { KidTileVisual } from './kid-tile-visual';
   templateUrl: './kid-setup-page.html',
   styleUrls: ['../library/controls.scss', './kid-setup-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    '(window:storage)': 'onStorage($event)',
-  },
 })
 export class KidSetupPage {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
+  private readonly store = inject(KidHomeStore);
+  private readonly kidSession = inject(KidSession);
   private readonly boardRepo = inject(BoardRepository);
   private readonly storyRepo = inject(StoryRepository);
   private readonly talkRepo = inject(TalkBoardRepository);
@@ -66,16 +63,22 @@ export class KidSetupPage {
   protected readonly maxTiles = MAX_KID_TILES;
   protected readonly timerPresets = PRESET_MINUTES;
   protected readonly timerMinutes = signal<number>(5);
-  protected readonly loadFailed = signal(false);
+  protected readonly boardsFailed = signal(false);
+  protected readonly storiesFailed = signal(false);
+  protected readonly talkFailed = signal(false);
+  protected readonly loadFailed = computed(
+    () => this.boardsFailed() || this.storiesFailed() || this.talkFailed(),
+  );
+  protected readonly saveFailed = this.store.saveFailed;
   protected readonly announcement = signal('');
   protected readonly profileId = signal('');
 
-  protected readonly config = signal<KidHomeConfig>(loadKidHomeConfig());
+  protected readonly config = this.store.config;
 
   protected readonly boards = toSignal<Board[] | undefined>(
     from(this.boardRepo.boards).pipe(
       catchError(() => {
-        this.loadFailed.set(true);
+        this.boardsFailed.set(true);
         return of([] as Board[]);
       }),
     ),
@@ -83,7 +86,7 @@ export class KidSetupPage {
   protected readonly stories = toSignal<Story[] | undefined>(
     from(this.storyRepo.stories).pipe(
       catchError(() => {
-        this.loadFailed.set(true);
+        this.storiesFailed.set(true);
         return of([] as Story[]);
       }),
     ),
@@ -91,7 +94,7 @@ export class KidSetupPage {
   protected readonly talkBoards = toSignal<TalkBoard[] | undefined>(
     from(this.talkRepo.boards).pipe(
       catchError(() => {
-        this.loadFailed.set(true);
+        this.talkFailed.set(true);
         return of([] as TalkBoard[]);
       }),
     ),
@@ -116,6 +119,30 @@ export class KidSetupPage {
     this.profileNames().has(this.profileId()) ? this.profileId() : '',
   );
 
+  /**
+   * Tiles kept in config: drops references confirmed deleted from sources that loaded cleanly,
+   * while preserving unresolved references from any source that failed to load.
+   */
+  protected readonly activeConfigs = computed<readonly KidTileConfig[]>(() => {
+    const raw = this.config().tiles;
+    if (!this.loaded()) return raw;
+    const boardIds = new Set((this.boards() ?? []).map((b) => b.id));
+    const storyIds = new Set((this.stories() ?? []).map((s) => s.id));
+    const talkIds = new Set((this.talkBoards() ?? []).map((t) => t.id));
+    return raw.filter((tile) => {
+      switch (tile.kind) {
+        case 'board':
+          return this.boardsFailed() || boardIds.has(tile.boardId);
+        case 'story':
+          return this.storiesFailed() || storyIds.has(tile.storyId);
+        case 'talk':
+          return this.talkFailed() || talkIds.has(tile.talkBoardId);
+        case 'timer':
+          return true;
+      }
+    });
+  });
+
   protected readonly selectedTiles = computed(() =>
     resolveKidTiles(this.config().tiles, {
       boards: this.boards() ?? [],
@@ -124,11 +151,15 @@ export class KidSetupPage {
     }),
   );
 
-  protected readonly selectedIds = computed(
-    () => new Set(this.selectedTiles().map((tile) => tile.id)),
+  protected readonly unresolvedCount = computed(() =>
+    Math.max(0, this.activeConfigs().length - this.selectedTiles().length),
   );
 
-  protected readonly isFull = computed(() => this.selectedTiles().length >= MAX_KID_TILES);
+  protected readonly selectedIds = computed(
+    () => new Set(this.activeConfigs().map((tile) => tile.id)),
+  );
+
+  protected readonly isFull = computed(() => this.activeConfigs().length >= MAX_KID_TILES);
 
   protected readonly filteredBoards = computed(() => {
     const profile = this.selectedProfileId();
@@ -173,21 +204,15 @@ export class KidSetupPage {
   );
 
   constructor() {
-    // Once IndexedDB has loaded, silently drop references to items deleted elsewhere so they
-    // never block adding new tiles up to the 6-tile limit.
+    // Once IndexedDB has loaded, silently drop references confirmed deleted from sources that
+    // loaded cleanly, while preserving references belonging to any source that failed to load.
     effect(() => {
-      if (!this.loaded() || this.loadFailed()) return;
-      const valid = this.selectedTiles().map((tile) => tile.config);
+      if (!this.loaded()) return;
+      const valid = this.activeConfigs();
       if (valid.length !== this.config().tiles.length) {
         this.commit(valid);
       }
     });
-  }
-
-  protected onStorage(event: StorageEvent): void {
-    if (event.key === null || event.key === KID_HOME_STORAGE_KEY) {
-      this.config.set(loadKidHomeConfig());
-    }
   }
 
   protected toggleBoard(board: Board): void {
@@ -219,17 +244,22 @@ export class KidSetupPage {
   protected move(fromIndex: number, toIndex: number): void {
     const resolved = this.selectedTiles();
     const moved = resolved[fromIndex];
-    if (!moved || toIndex < 0 || toIndex >= resolved.length) return;
-    const next = moveKidTile(this.activeConfigs(), fromIndex, toIndex);
+    const target = resolved[toIndex];
+    if (!moved || !target) return;
+    const current = this.activeConfigs();
+    const actualFrom = current.findIndex((tile) => tile.id === moved.id);
+    const actualTo = current.findIndex((tile) => tile.id === target.id);
+    if (actualFrom < 0 || actualTo < 0) return;
+    const next = moveKidTile(current, actualFrom, actualTo);
     this.commit(next);
-    this.announcement.set(`«${moved.label}» тепер на позиції ${toIndex + 1} з ${next.length}.`);
+    this.announcement.set(`«${moved.label}» тепер на позиції ${toIndex + 1} з ${resolved.length}.`);
 
     const movingUp = toIndex < fromIndex;
     const preferred = movingUp
       ? toIndex > 0
         ? 'up'
         : 'down'
-      : toIndex < next.length - 1
+      : toIndex < resolved.length - 1
         ? 'down'
         : 'up';
     afterNextRender(
@@ -243,7 +273,8 @@ export class KidSetupPage {
 
   protected openKidScreen(): void {
     if (!this.selectedTiles().length) return;
-    void this.router.navigate(['/kid']);
+    this.kidSession.start();
+    void this.router.navigate(['/kid'], { replaceUrl: true });
   }
 
   private toggleTile(tile: KidTileConfig, label: string): void {
@@ -258,13 +289,7 @@ export class KidSetupPage {
     this.announcement.set(`Додано: ${label}.`);
   }
 
-  private activeConfigs(): readonly KidTileConfig[] {
-    return this.loaded() ? this.selectedTiles().map((tile) => tile.config) : this.config().tiles;
-  }
-
   private commit(tiles: readonly KidTileConfig[]): void {
-    const next: KidHomeConfig = { tiles };
-    this.config.set(next);
-    saveKidHomeConfig(next);
+    this.store.setTiles(tiles);
   }
 }
