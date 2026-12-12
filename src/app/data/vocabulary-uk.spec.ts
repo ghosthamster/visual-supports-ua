@@ -32,9 +32,9 @@ const allForms = (entry: VocabularyEntry): string[] => [
 ];
 
 describe('VOCABULARY_UK', () => {
-  it('has between 150 and 450 entries', () => {
-    expect(VOCABULARY_UK.length).toBeGreaterThanOrEqual(150);
-    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(450);
+  it('has between 600 and 900 entries', () => {
+    expect(VOCABULARY_UK.length).toBeGreaterThanOrEqual(600);
+    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(900);
   });
 
   it('pins a pictogram for every entry', () => {
@@ -126,8 +126,48 @@ describe('VOCABULARY_UK', () => {
       'неділя',
       'коридор',
       'ліхтарик',
+      'покласти',
+      'чекай',
+      'не чіпай',
+      'дорога',
+      'пішохідний перехід',
+      'трамвай',
+      'їжак',
+      'коло',
+      'квадрат',
+      'нуль',
+      "п'ять",
+      'десять',
+      'веселка',
+      'болить вухо',
+      'нежить',
+      'зубна щітка',
+      'умивальник',
+      'кран',
+      'беруші',
+      'батут',
+      'доброго ранку',
+      'смачного',
+      'писанка',
+      'прапор україни',
+      'котлета',
+      'буряк',
     ];
     expect(essentials.filter((word) => !known.has(normalize(word)))).toEqual([]);
+  });
+
+  it('maps each Ukrainian word to a single unique pictogram id', () => {
+    const idsByWord = new Map<string, Set<number>>();
+    for (const entry of VOCABULARY_UK) {
+      const key = normalize(entry.uk);
+      const set = idsByWord.get(key) ?? new Set<number>();
+      if (entry.arasaacId !== undefined) {
+        set.add(entry.arasaacId);
+      }
+      idsByWord.set(key, set);
+    }
+    const multiIdWords = [...idsByWord].filter(([, ids]) => ids.size !== 1).map(([word]) => word);
+    expect(multiIdWords).toEqual([]);
   });
 
   it('has no duplicate uk labels', () => {
@@ -220,5 +260,37 @@ describe('VOCABULARY_UK', () => {
       Object.entries(DELIBERATELY_SHARED_IDS).map(([id, labels]) => [Number(id), labels]),
     );
     expect([...shared].sort()).toEqual([...expected].sort());
+  });
+
+  it('pins visually verified pictogram ids for previously mis-mapped entries', () => {
+    const byUk = new Map(VOCABULARY_UK.map((entry) => [entry.uk, entry]));
+    const pinned: Record<string, number> = {
+      трикутник: 4763,
+      горіхи: 20105,
+      швидко: 5306,
+      писанка: 37466,
+      'добрий день': 38592,
+      покласти: 6989,
+      самостійно: 22147,
+      котлета: 26122,
+      какати: 16709,
+      пісяти: 37457,
+      'пішохідний перехід': 3430,
+      десять: 29254,
+      'крісло колісне': 6212,
+      сонечко: 2924,
+    };
+    for (const [label, expectedId] of Object.entries(pinned)) {
+      expect(byUk.get(label)?.arasaacId, label).toBe(expectedId);
+    }
+
+    // Removed entries without a verified accurate pictogram must not reappear.
+    for (const removed of ['гостро', 'листівка', 'піаніно', 'тепло', 'військовий', 'сміливий', 'день матері']) {
+      expect(byUk.has(removed), removed).toBe(false);
+    }
+
+    // Reverted pre-existing aliases must resolve to their original entries.
+    expect(byUk.get('світлофор')?.aliases).toContain('переходити дорогу');
+    expect(byUk.get('ялинка')?.aliases).toContain('новий рік');
   });
 });
