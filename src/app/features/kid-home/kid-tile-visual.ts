@@ -68,6 +68,23 @@ import type { KidTileKind } from './kid-home-config';
             <path d="M104 28H74a14 14 0 0 0-14 14v54a10 10 0 0 1 10-10h34Z" />
           </svg>
         }
+        @case ('scale') {
+          <svg
+            class="tile-svg tile-svg--scale"
+            viewBox="0 0 120 120"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <rect x="18" y="76" width="20" height="26" rx="5" class="scale-bar-1" />
+            <rect x="50" y="50" width="20" height="52" rx="5" class="scale-bar-2" />
+            <rect x="82" y="20" width="20" height="82" rx="5" class="scale-bar-3" />
+          </svg>
+        }
         @default {
           <svg
             class="tile-svg tile-svg--board"
@@ -140,6 +157,21 @@ import type { KidTileKind } from './kid-home-config';
       fill: var(--color-step-2-bg, #e6f5ec);
     }
 
+    .scale-bar-1 {
+      stroke: var(--color-step-2, #246b42);
+      fill: var(--color-step-2-bg, #e7f5ec);
+    }
+
+    .scale-bar-2 {
+      stroke: var(--color-step-4, #8c5a0b);
+      fill: var(--color-step-4-bg, #fcf3de);
+    }
+
+    .scale-bar-3 {
+      stroke: var(--color-step-1, #b8332a);
+      fill: var(--color-step-1-bg, #fdeceb);
+    }
+
     :host-context([data-theme='contrast']) {
       background: #ffffff;
 
@@ -162,7 +194,10 @@ import type { KidTileKind } from './kid-home-config';
       }
 
       .board-step-1,
-      .board-step-2 {
+      .board-step-2,
+      .scale-bar-1,
+      .scale-bar-2,
+      .scale-bar-3 {
         stroke: #000000;
         fill: #ffea00;
       }

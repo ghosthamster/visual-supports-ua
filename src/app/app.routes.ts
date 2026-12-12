@@ -67,6 +67,11 @@ export const routes: Routes = [
         data: { title: 'Дошки спілкування' },
       },
       {
+        path: 'scales',
+        loadChildren: () => import('./features/scales/scales.routes').then((m) => m.SCALES_ROUTES),
+        data: { title: 'Шкали' },
+      },
+      {
         path: 'activities',
         loadComponent: () =>
           import('./features/activities/activities-page').then((m) => m.ActivitiesPage),

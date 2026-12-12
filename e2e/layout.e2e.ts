@@ -177,6 +177,7 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
   await expect(popover).toBeVisible();
   for (const label of [
     'Готові дошки',
+    'Шкали',
     'Набори',
     'Символи',
     'Таймер',
@@ -214,7 +215,7 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
   expect(sheetBox!.y + sheetBox!.height).toBeLessThanOrEqual(navBox!.y);
   expect(await horizontalOverflow(page)).toBe(0);
 
-  // Clicking outside closes the sheet. The sheet is tall enough to cover the page heading,
+  // Clicking outside closes the sheet. With nine links it covers most of a short phone screen,
   // so click the empty corner of the top bar.
   await page.mouse.click(4, 4);
   await expect(popover).toBeHidden();

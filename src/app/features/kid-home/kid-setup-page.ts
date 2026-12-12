@@ -13,8 +13,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, from, of } from 'rxjs';
 import type { Board, ChildProfile, Story } from '../../core/models';
+import type { Scale } from '../../core/scale';
 import { BoardRepository } from '../../core/services/board-repository';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { ScaleRepository } from '../../core/services/scale-repository';
 import { StoryRepository } from '../../core/services/story-repository';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import type { TalkBoard } from '../../core/talk-board';
@@ -24,10 +26,12 @@ import {
   addKidTile,
   boardTypeLabel,
   createBoardTile,
+  createScaleTile,
   createStoryTile,
   createTalkTile,
   createTimerTile,
   firstBoardSymbolId,
+  firstScaleSymbolId,
   firstStorySymbolId,
   firstTalkSymbolId,
   type KidTileConfig,
@@ -58,6 +62,7 @@ export class KidSetupPage {
   private readonly boardRepo = inject(BoardRepository);
   private readonly storyRepo = inject(StoryRepository);
   private readonly talkRepo = inject(TalkBoardRepository);
+  private readonly scaleRepo = inject(ScaleRepository);
   private readonly profileRepo = inject(ChildProfileRepository);
 
   protected readonly maxTiles = MAX_KID_TILES;
@@ -66,8 +71,10 @@ export class KidSetupPage {
   protected readonly boardsFailed = signal(false);
   protected readonly storiesFailed = signal(false);
   protected readonly talkFailed = signal(false);
+  protected readonly scalesFailed = signal(false);
   protected readonly loadFailed = computed(
-    () => this.boardsFailed() || this.storiesFailed() || this.talkFailed(),
+    () =>
+      this.boardsFailed() || this.storiesFailed() || this.talkFailed() || this.scalesFailed(),
   );
   protected readonly saveFailed = this.store.saveFailed;
   protected readonly announcement = signal('');
@@ -99,6 +106,14 @@ export class KidSetupPage {
       }),
     ),
   );
+  protected readonly scales = toSignal<Scale[] | undefined>(
+    from(this.scaleRepo.scales).pipe(
+      catchError(() => {
+        this.scalesFailed.set(true);
+        return of([] as Scale[]);
+      }),
+    ),
+  );
   protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
     from(this.profileRepo.profiles).pipe(catchError(() => of([] as ChildProfile[]))),
     { initialValue: [] },
@@ -108,7 +123,8 @@ export class KidSetupPage {
     () =>
       this.boards() !== undefined &&
       this.stories() !== undefined &&
-      this.talkBoards() !== undefined,
+      this.talkBoards() !== undefined &&
+      this.scales() !== undefined,
   );
 
   protected readonly profileNames = computed(
@@ -129,6 +145,7 @@ export class KidSetupPage {
     const boardIds = new Set((this.boards() ?? []).map((b) => b.id));
     const storyIds = new Set((this.stories() ?? []).map((s) => s.id));
     const talkIds = new Set((this.talkBoards() ?? []).map((t) => t.id));
+    const scaleIds = new Set((this.scales() ?? []).map((s) => s.id));
     return raw.filter((tile) => {
       switch (tile.kind) {
         case 'board':
@@ -137,6 +154,8 @@ export class KidSetupPage {
           return this.storiesFailed() || storyIds.has(tile.storyId);
         case 'talk':
           return this.talkFailed() || talkIds.has(tile.talkBoardId);
+        case 'scale':
+          return this.scalesFailed() || scaleIds.has(tile.scaleId);
         case 'timer':
           return true;
       }
@@ -148,6 +167,7 @@ export class KidSetupPage {
       boards: this.boards() ?? [],
       stories: this.stories() ?? [],
       talkBoards: this.talkBoards() ?? [],
+      scales: this.scales() ?? [],
     }),
   );
 
@@ -193,6 +213,15 @@ export class KidSetupPage {
     })),
   );
 
+  protected readonly scaleItems = computed(() =>
+    (this.scales() ?? []).map((scale) => ({
+      scale,
+      tileId: createScaleTile(scale.id).id,
+      levelsLabel: scale.levelCount === 3 ? '3 рівні' : '5 рівнів',
+      symbolId: firstScaleSymbolId(scale),
+    })),
+  );
+
   protected readonly pendingTimerTile = computed(() => createTimerTile(this.timerMinutes() * 60));
 
   protected readonly pendingTimerAdded = computed(() =>
@@ -225,6 +254,10 @@ export class KidSetupPage {
 
   protected toggleTalk(board: TalkBoard): void {
     this.toggleTile(createTalkTile(board.id), board.title);
+  }
+
+  protected toggleScale(scale: Scale): void {
+    this.toggleTile(createScaleTile(scale.id), scale.title);
   }
 
   protected addTimer(): void {

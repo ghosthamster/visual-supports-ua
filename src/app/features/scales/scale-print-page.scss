@@ -1,0 +1,324 @@
+:host {
+  display: block;
+}
+
+.state-box {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+}
+
+.print-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 210mm;
+  margin: 0 auto var(--space-6);
+
+  a {
+    text-decoration: none;
+  }
+}
+
+.option-control,
+.option-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.option-control {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+
+  select {
+    min-width: 0;
+    max-width: 100%;
+    font-weight: var(--weight-regular);
+  }
+}
+
+.option-checkbox input {
+  width: var(--space-6);
+  height: var(--space-6);
+  accent-color: var(--color-primary);
+}
+
+.sheets-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+@media screen {
+  .sheets-preview {
+    --paper-width: 210mm;
+    width: var(--paper-width);
+    margin-inline: auto;
+    zoom: min(1, calc((100vw - var(--space-10)) / var(--paper-width)));
+  }
+}
+
+/* --- Poster mode (1 full A4 portrait sheet) --- */
+
+.poster {
+  display: flex;
+  flex-direction: column;
+  gap: 4mm;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  color: #000000;
+  background: #ffffff;
+}
+
+.poster-head {
+  text-align: center;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: 20pt;
+    font-weight: var(--weight-extrabold);
+    line-height: 1.15;
+    color: #000000;
+    overflow-wrap: anywhere;
+  }
+}
+
+.poster-levels {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(var(--count, 5), minmax(0, 1fr));
+  gap: 3mm;
+  contain: size;
+}
+
+.poster-levels.is-horizontal {
+  grid-template-columns: repeat(var(--count, 5), minmax(0, 1fr));
+  grid-template-rows: 1fr;
+}
+
+.poster-level {
+  display: flex;
+  align-items: center;
+  gap: 3.5mm;
+  min-width: 0;
+  min-height: 0;
+  padding: 2.5mm 3.5mm;
+  background: #ffffff;
+  border: 0.7mm solid #000000;
+  border-left: 3.2mm solid var(--level-color, #000000);
+  border-radius: 3mm;
+  print-color-adjust: exact;
+  overflow: hidden;
+}
+
+.poster-levels.is-horizontal .poster-level {
+  flex-direction: column;
+  justify-content: flex-start;
+  text-align: center;
+  border-left-width: 0.7mm;
+  border-top: 3.2mm solid var(--level-color, #000000);
+  padding: 3mm 2mm;
+}
+
+.poster-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 13mm;
+  height: 13mm;
+  border-radius: 2.5mm;
+  font-size: 18pt;
+  font-weight: var(--weight-extrabold);
+  flex-shrink: 0;
+  print-color-adjust: exact;
+}
+
+.poster-pic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24mm;
+  height: 24mm;
+  flex-shrink: 0;
+  background: #ffffff;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+}
+
+.poster-levels.is-horizontal .poster-pic {
+  width: 22mm;
+  height: 22mm;
+}
+
+.poster-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1mm;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.poster-label {
+  margin: 0;
+  font-size: 14pt;
+  font-weight: var(--weight-extrabold);
+  line-height: 1.15;
+  color: #000000;
+}
+
+.poster-desc {
+  margin: 0;
+  font-size: 10.5pt;
+  line-height: 1.25;
+  color: #1c242b;
+}
+
+.poster-strategy {
+  margin: 0;
+  font-size: 10pt;
+  line-height: 1.25;
+  color: #000000;
+}
+
+/* --- Cut-out cards mode (2 per A4 portrait sheet) --- */
+
+.cards-grid {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 1fr;
+  gap: 6mm;
+  color: #000000;
+  background: #ffffff;
+  contain: size;
+}
+
+.cut-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3mm;
+  min-width: 0;
+  min-height: 0;
+  padding: 4mm;
+  border: 0.6mm solid #000000;
+  border-radius: 3mm;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.cards-grid.show-cuts .cut-card {
+  outline: 0.35mm dashed #000000;
+  outline-offset: 2mm;
+}
+
+.card-head {
+  text-align: center;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: 13.5pt;
+    font-weight: var(--weight-extrabold);
+    line-height: 1.15;
+    color: #000000;
+    overflow-wrap: anywhere;
+  }
+}
+
+.card-levels {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(var(--count, 5), minmax(0, 1fr));
+  gap: 2.2mm;
+}
+
+.card-level {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  min-width: 0;
+  min-height: 0;
+  padding: 1.8mm 2mm;
+  border: 0.45mm solid #000000;
+  border-left: 2.2mm solid var(--level-color, #000000);
+  border-radius: 2mm;
+  background: #ffffff;
+  print-color-adjust: exact;
+  overflow: hidden;
+}
+
+.card-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 8mm;
+  height: 8mm;
+  border-radius: 1.5mm;
+  font-size: 12pt;
+  font-weight: var(--weight-extrabold);
+  flex-shrink: 0;
+  print-color-adjust: exact;
+}
+
+.card-pic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 13mm;
+  height: 13mm;
+  flex-shrink: 0;
+  background: #ffffff;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+}
+
+.card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5mm;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.card-label {
+  font-size: 9.5pt;
+  font-weight: var(--weight-extrabold);
+  line-height: 1.15;
+  color: #000000;
+}
+
+.card-strategy {
+  font-size: 8pt;
+  line-height: 1.2;
+  color: #1c242b;
+}

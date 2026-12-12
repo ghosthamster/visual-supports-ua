@@ -47,6 +47,7 @@ for (const theme of THEMES) {
     const pages: [string, string, string][] = [
       ['library', '/', 'Мої дошки'],
       ['talk boards', '/talk', 'Дошки спілкування'],
+      ['scales', '/scales', 'Шкали'],
       ['activities', '/activities', 'Завдання'],
       ['ready boards', '/templates', 'Готові дошки'],
       ['card sets', '/sets', 'Набори карток'],

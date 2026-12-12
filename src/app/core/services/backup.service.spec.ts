@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ScaleRepository } from './scale-repository';
 import { TalkBoardRepository } from './talk-board-repository';
 import { setupTestDb } from './test-db';
 import type { AppDb } from '../db';
@@ -36,6 +37,7 @@ describe('BackupService', () => {
     boards: [],
     stories: [],
     talkBoards: [],
+    scales: [],
     childProfiles: [],
   };
 
@@ -52,6 +54,87 @@ describe('BackupService', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     await db.delete();
+  });
+
+  it.each([1, 2, 3])(
+    'migrates v%i backups without scales to v4 in both merge and replace modes',
+    async (schemaVersion) => {
+      const regular = await boards.create('schedule');
+      const story = schemaVersion >= 2 ? await stories.create() : undefined;
+      const talk = schemaVersion >= 3 ? await TestBed.inject(TalkBoardRepository).create() : undefined;
+      const old = new Blob([
+        JSON.stringify({
+          ...empty,
+          boards: [regular],
+          stories: story ? [story] : undefined,
+          talkBoards: talk ? [talk] : undefined,
+          scales: undefined,
+          schemaVersion,
+        }),
+      ]);
+      await backups.clearAll();
+      const scaleRepo = TestBed.inject(ScaleRepository);
+      const localScale = await scaleRepo.create({ title: 'Локальна шкала' });
+      expect(await backups.inspectBackup(old)).toEqual({
+        boards: 1,
+        stories: story ? 1 : 0,
+        talkBoards: talk ? 1 : 0,
+        scales: 0,
+        symbols: 0,
+        profiles: 0,
+      });
+      await backups.importBackup(old, 'merge');
+      expect(await scaleRepo.get(localScale.id)).toEqual(localScale);
+      expect(await boards.get(regular.id)).toEqual(regular);
+      await backups.importBackup(old, 'replace');
+      expect(await scaleRepo.list()).toEqual([]);
+      expect(await boards.list()).toEqual([regular]);
+    },
+  );
+
+  it('round-trips scales, merges by updatedAt, and rejects malformed v4 scale records', async () => {
+    const scaleRepo = TestBed.inject(ScaleRepository);
+    const created = await scaleRepo.create({
+      title: 'Мій голос',
+      levelCount: 3,
+      orientation: 'horizontal',
+      sound: false,
+    });
+    const file = await backups.exportBackup();
+    const parsed: BackupFile = JSON.parse(await file.text());
+    expect(parsed.schemaVersion).toBe(4);
+    expect(parsed.scales).toEqual([created]);
+
+    expect(await backups.inspectBackup(file)).toMatchObject({ scales: 1 });
+    expect(await backups.localCounts()).toMatchObject({ scales: 1 });
+
+    // Newer local scale wins on merge.
+    const newer = await scaleRepo.save({ ...created, title: 'Оновлений голос' });
+    await backups.importBackup(file, 'merge');
+    expect(await scaleRepo.get(created.id)).toEqual(newer);
+
+    // Replace restores backup scale and drops extras.
+    await scaleRepo.create({ title: 'Зайва шкала' });
+    await backups.importBackup(file, 'replace');
+    expect(await scaleRepo.list()).toEqual([created]);
+
+    // Rejects missing scales array in v4 and malformed scale entries.
+    const missingScales = new Blob([JSON.stringify({ ...empty, scales: undefined })]);
+    await expect(backups.inspectBackup(missingScales)).rejects.toThrow('пошкоджено');
+
+    for (const patch of [
+      { title: '   ' },
+      { levelCount: 4 },
+      { orientation: 'diagonal' },
+      { sound: 'yes' },
+      { levels: [] },
+      { levels: created.levels.map((l, i) => (i === 0 ? { ...l, color: 'bad' } : l)) },
+      { levels: created.levels.map((l, i) => (i === 1 ? { ...l, number: 5 } : l)) },
+    ]) {
+      const bad = new Blob([JSON.stringify({ ...empty, scales: [{ ...created, ...patch }] })]);
+      await expect(backups.importBackup(bad, 'replace')).rejects.toThrow('пошкоджено');
+    }
+    expect(await scaleRepo.list()).toEqual([created]);
   });
 
   it.each([1, 2, BACKUP_SCHEMA_VERSION])(
@@ -92,7 +175,7 @@ describe('BackupService', () => {
     board.cells[9] = { label: 'дай', group: 'requests', symbolId: photo.id };
     const saved = await repo.save({ ...board, size: '2×2', sound: false, sentence: true });
     const file = await backups.exportBackup();
-    const counts = { boards: 1, stories: 1, talkBoards: 1, symbols: 1, profiles: 0 };
+    const counts = { boards: 1, stories: 1, talkBoards: 1, scales: 0, symbols: 1, profiles: 0 };
     expect(await backups.inspectBackup(file)).toEqual(counts);
     expect(await backups.localCounts()).toEqual(counts);
     const newer = await repo.save({ ...saved, title: 'Змінено' });
@@ -253,6 +336,7 @@ describe('BackupService', () => {
       boards: 1,
       stories: 0,
       talkBoards: 0,
+      scales: 0,
       profiles: 1,
       symbols: 1,
     });
@@ -308,6 +392,7 @@ describe('BackupService', () => {
       boards: 1,
       stories: 0,
       talkBoards: 0,
+      scales: 0,
       symbols: 0,
       profiles: 2,
     });
@@ -422,6 +507,7 @@ describe('BackupService', () => {
       boards: 1,
       stories: 0,
       talkBoards: 0,
+      scales: 0,
       symbols: 0,
       profiles: 0,
     });
