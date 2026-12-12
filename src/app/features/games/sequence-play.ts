@@ -45,10 +45,12 @@ export class SequencePlay {
   private readonly trayButtons = viewChildren<ElementRef<HTMLButtonElement>>('trayButton');
   private readonly advanceButton = viewChild<ElementRef<HTMLButtonElement>>('advanceButton');
   private readonly checkButton = viewChild<ElementRef<HTMLButtonElement>>('checkButton');
-  private readonly index = signal(0);
+  // The sequence is kept by id: the list may grow while pictures load, which would shift positions.
+  private readonly currentId = linkedSignal(() => untracked(this.sequences)[0]?.id);
   private readonly seed = signal(Math.floor(Math.random() * 2 ** 32));
   private drag?: { pointer: number; x: number; y: number; step: number };
-  private suppressClick = false;
+  /** The card whose click is expected to follow a drop; that one click is ignored. */
+  private suppressedStep: number | null = null;
   private attempts = 0;
 
   protected readonly title = SEQUENCE_TITLE;
@@ -56,8 +58,9 @@ export class SequencePlay {
   // New pictures can join the next deal without changing the cards mid-turn.
   protected readonly round = computed(() => {
     const list = untracked(this.sequences);
+    const id = this.currentId();
     return sequenceRound(
-      list[this.index() % list.length],
+      list.find((source) => source.id === id) ?? list[0],
       this.config().counts.sequence,
       this.seed(),
     );
@@ -107,16 +110,19 @@ export class SequencePlay {
 
   /** Same sequence, new order of cards. */
   protected restart() {
-    this.reset(this.index(), nextSequenceSeed(this.round().steps.length, this.seed()));
+    this.reset(this.round().id, nextSequenceSeed(this.round().steps.length, this.seed()));
   }
 
+  /** Moves past the sequence being played, wherever it now lies in the list. */
   protected next() {
-    const count = untracked(this.sequences).length;
-    this.reset((this.index() + 1) % count, (this.seed() + 1) >>> 0);
+    const list = untracked(this.sequences);
+    const at = list.findIndex((source) => source.id === this.round().id);
+    this.reset(list[(at + 1) % list.length].id, (this.seed() + 1) >>> 0);
   }
 
-  private reset(index: number, seed: number) {
-    this.index.set(index);
+  private reset(id: string, seed: number) {
+    this.speech.stop();
+    this.currentId.set(id);
     this.seed.set(seed);
     this.selected.set(null);
     this.retry.set(null);
@@ -126,7 +132,7 @@ export class SequencePlay {
     this.announcement.set('');
     this.attempts = 0;
     this.cancelDrag();
-    this.suppressClick = false;
+    this.suppressedStep = null;
     this.focusTray();
   }
 
@@ -134,13 +140,13 @@ export class SequencePlay {
   protected pick(step: number, event?: MouseEvent) {
     // Safari may dispatch a plain MouseEvent after pointerup and lostpointercapture.
     // A new pointerdown starts a real tap. Keyboard clicks have detail zero.
-    if (event?.detail && this.suppressClick) {
-      this.suppressClick = false;
+    if (event?.detail && this.suppressedStep === step) {
+      this.suppressedStep = null;
       return;
     }
     if (this.selected() === step) {
       this.selected.set(null);
-      this.announcement.set('Картку знято');
+      this.announcement.set('Вибір скасовано');
       return;
     }
     this.select(step);
@@ -154,6 +160,7 @@ export class SequencePlay {
     this.retry.set(null);
     this.feedback.set(null);
     this.clearMarks();
+    this.say(this.round().steps[step]);
     this.announcement.set(this.round().steps[step].label + '. Обери місце');
   }
 
@@ -240,7 +247,7 @@ export class SequencePlay {
     this.finished.set(true);
     this.feedback.set('success');
     this.marked.set([]);
-    this.announcement.set((last ? last + ' — ' : '') + 'готово!');
+    this.announcement.set((last ? last + ' — ' : '') + 'Готово!');
     afterNextRender(() => this.advanceButton()?.nativeElement.focus(), { injector: this.injector });
   }
 
@@ -275,9 +282,13 @@ export class SequencePlay {
   protected startDrag(event: PointerEvent, step: number) {
     if (!event.isPrimary || event.button !== 0) return;
     this.cancelDrag();
-    this.suppressClick = false;
+    this.suppressedStep = null;
     this.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, step };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    try {
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    } catch {
+      // The pointer may already be gone; the drag then ends with its pointerup or pointercancel.
+    }
   }
 
   protected moveDrag(event: PointerEvent) {
@@ -294,10 +305,10 @@ export class SequencePlay {
 
   protected endDrag(event: PointerEvent) {
     if (this.drag?.pointer !== event.pointerId) return;
-    const dragged = this.dragging() !== null;
+    const dragged = this.dragging();
     this.cancelDrag();
-    if (!dragged) return;
-    this.suppressClick = true;
+    if (dragged === null) return;
+    this.suppressedStep = dragged;
     const target = this.document
       .elementsFromPoint(event.clientX, event.clientY)
       .find((el) => el.hasAttribute('data-slot'));

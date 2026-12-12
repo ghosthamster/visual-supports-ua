@@ -120,4 +120,22 @@ describe('«Що спочатку?» settings', () => {
     }
     expect(playableSequences(config({ all: false, ids: [] }), loaded)).toEqual([]);
   });
+
+  it('needs only the pictures of the shown steps, so a missing later one does not bar a short game', () => {
+    const [first] = BUILTIN_SEQUENCES;
+    const loaded = everything(sequenceKeys(config()));
+    const lastMissing = new Map(loaded).set(sequenceKey(first.steps.at(-1)!.word), null);
+    // Every step is shown, so the sequence waits for its last picture.
+    expect(playableSequences(config(), lastMissing).map(({ id }) => id)).not.toContain(first.id);
+    // The first three are shown: the same state is enough, and the order is kept.
+    const short = playableSequences(config({}, 3), lastMissing).find(({ id }) => id === first.id)!;
+    expect(short.steps.slice(0, 3).map((step) => step.word)).toEqual(
+      first.steps.slice(0, 3).map((step) => step.word),
+    );
+    // A hole inside the shown steps still keeps the sequence out.
+    const holeInside = new Map(loaded).set(sequenceKey(first.steps[1].word), null);
+    expect(playableSequences(config({}, 3), holeInside).map(({ id }) => id)).not.toContain(
+      first.id,
+    );
+  });
 });

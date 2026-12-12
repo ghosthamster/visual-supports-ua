@@ -1,10 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { vocabularyPicture } from '../activities/activity-config';
 import { BUILTIN_SEQUENCES } from '../activities/sequences';
 import { DEFAULT_CONFIG, type GameConfig, playableSequences, sequenceKeys } from './game-config';
+import type { SequenceSource } from './rounds';
 import { SequencePlay } from './sequence-play';
 
 const records = new Map(sequenceKeys(DEFAULT_CONFIG).map((key) => [key, vocabularyPicture(key)!]));
@@ -13,12 +14,14 @@ const morning = BUILTIN_SEQUENCES.find((sequence) => sequence.id === 'morning')!
 
 describe('SequencePlay', () => {
   const speak = vi.fn();
+  const stop = vi.fn();
   const unavailable = signal(false);
   beforeEach(() => {
     speak.mockReset();
+    stop.mockReset();
     unavailable.set(false);
     TestBed.configureTestingModule({ imports: [SequencePlay] }).overrideComponent(SequencePlay, {
-      set: { providers: [{ provide: UkSpeechService, useValue: { speak, unavailable } }] },
+      set: { providers: [{ provide: UkSpeechService, useValue: { speak, stop, unavailable } }] },
     });
   });
 
@@ -111,19 +114,32 @@ describe('SequencePlay', () => {
     expect(slots()[0].getAttribute('aria-disabled')).toBe('true');
     expect(tray().filter((item) => item.classList.contains('gone'))).toEqual([card(0)]);
     expect(status()).toBe(wash.steps[0].label + ' — чудово!');
-    // The caption itself is spoken: every built-in caption has its own voice file.
-    expect(speak).toHaveBeenCalledExactlyOnceWith('відкрити кран');
+    // The caption itself is spoken, as the card is chosen and as it is placed: every built-in
+    // caption has its own voice file.
+    expect(speak.mock.calls).toEqual([['відкрити кран'], ['відкрити кран']]);
   });
 
   it('speaks a plain string when the caption is the dictionary word, and nothing when speech is off', () => {
     const spoken = start({ speech: true, ids: [morning.id] });
     spoken.click(spoken.card(0));
     spoken.click(spoken.slots()[0]);
-    expect(speak).toHaveBeenCalledExactlyOnceWith('прокинутися');
+    expect(speak.mock.calls).toEqual([['прокинутися'], ['прокинутися']]);
     speak.mockReset();
     const quiet = start();
     quiet.click(quiet.card(0));
     quiet.click(quiet.slots()[0]);
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('reads a card aloud when it is chosen, not when it is put back, and not with speech off', () => {
+    const loud = start({ speech: true });
+    loud.click(loud.card(1));
+    expect(speak).toHaveBeenCalledExactlyOnceWith('намилити руки');
+    loud.click(loud.card(1));
+    expect(speak).toHaveBeenCalledOnce();
+    speak.mockReset();
+    const quiet = start();
+    quiet.click(quiet.card(1));
     expect(speak).not.toHaveBeenCalled();
   });
 
@@ -144,7 +160,8 @@ describe('SequencePlay', () => {
     expect(card(0).classList).not.toContain('gone');
     expect(status()).toBe('Спроба 1. відкрити кран: спробуй інше місце');
     expect(text()).toContain('Спробуй ще раз');
-    expect(speak).not.toHaveBeenCalled();
+    // Only the choosing of the card was read; a miss says nothing.
+    expect(speak).toHaveBeenCalledExactlyOnceWith('відкрити кран');
     // The wiggle ends, and a second miss is counted as the next try.
     slots()[2].dispatchEvent(new Event('animationend'));
     fixture.detectChanges();
@@ -169,7 +186,7 @@ describe('SequencePlay', () => {
     click(card(1));
     click(card(1));
     expect(card(1).getAttribute('aria-pressed')).toBe('false');
-    expect(status()).toBe('Картку знято');
+    expect(status()).toBe('Вибір скасовано');
   });
 
   it('celebrates the finished sequence and offers «Ще раз» only when one sequence is chosen', () => {
@@ -306,7 +323,7 @@ describe('SequencePlay', () => {
       click(button('Перевірити')!);
       expect(slots().some((slot) => slot.classList.contains('look'))).toBe(false);
       expect(button('Ще раз')).toBeDefined();
-      expect(status()).toBe('готово!');
+      expect(status()).toBe('Готово!');
     });
 
     it('swaps a card that lands on a taken place back to the tray', () => {
@@ -323,7 +340,170 @@ describe('SequencePlay', () => {
       const { card, slots, click } = start({ errorless: false, speech: true });
       click(card(0));
       click(slots()[3]);
-      expect(speak).toHaveBeenCalledExactlyOnceWith('відкрити кран');
+      expect(speak.mock.calls).toEqual([['відкрити кран'], ['відкрити кран']]);
+    });
+  });
+
+  describe('when the list of sequences grows during play', () => {
+    const grow = (fixture: ReturnType<typeof start>['fixture'], list: SequenceSource[]) => {
+      fixture.componentRef.setInput('sequences', list);
+      fixture.detectChanges();
+    };
+    const toRound = (fixture: ReturnType<typeof start>['fixture']) =>
+      fixture.componentInstance['round']().id;
+
+    it('«Ще раз» replays the same sequence, not the one that now lies at its old position', () => {
+      const { fixture, text } = start({ ids: [wash.id] });
+      const [playable] = fixture.componentInstance.sequences();
+      const added = { ...playable, id: 'extra', title: 'Ще одна' };
+      grow(fixture, [added, playable]);
+      expect(text()).toContain('Мию руки');
+      fixture.componentInstance['restart']();
+      fixture.detectChanges();
+      expect(toRound(fixture)).toBe(wash.id);
+      expect(text()).toContain('Мию руки');
+      expect(text()).not.toContain('Ще одна');
+    });
+
+    it('«Наступна» moves past the sequence being played', () => {
+      const { fixture, root, click, button, text, settle } = start({ ids: [wash.id, morning.id] });
+      const [first, second] = fixture.componentInstance.sequences();
+      grow(fixture, [{ ...second, id: 'extra', title: 'Ще одна' }, first, second]);
+      expect(toRound(fixture)).toBe(first.id);
+      const slots = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.slot'));
+      const cards = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.movable'));
+      first.steps.forEach((step, i) => {
+        click(cards().find((card) => card.getAttribute('aria-label') === step.label)!);
+        click(slots()[i]);
+      });
+      click(button('Наступна')!);
+      settle();
+      // Counting by position would have gone back to the first place in the list.
+      expect(toRound(fixture)).toBe(second.id);
+      expect(text()).toContain('Ранок');
+    });
+
+    it('stops the voice when the game is dealt again', () => {
+      const { fixture, click, button, card, slots, sequence } = start({ speech: true });
+      sequence.steps.forEach((_, i) => {
+        click(card(i));
+        click(slots()[i]);
+      });
+      stop.mockClear();
+      click(button('Ще раз')!);
+      expect(stop).toHaveBeenCalledOnce();
+      expect(fixture.componentInstance['finished']()).toBe(false);
+    });
+  });
+
+  describe('dragging a card', () => {
+    const original = document.elementsFromPoint;
+    afterEach(() => {
+      document.elementsFromPoint = original;
+    });
+
+    function drag() {
+      const game = start();
+      const { fixture, slots, card } = game;
+      const hit = vi.fn();
+      document.elementsFromPoint = hit;
+      const pointer = (target: HTMLElement, type: string, clientX = 0) =>
+        target.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX }));
+      const tap = (target: HTMLElement) =>
+        target.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+      const prepare = (step: number) => {
+        const element = card(step);
+        element.setPointerCapture = vi.fn();
+        return element;
+      };
+      // Drops a card on the given place, as a finger would, and lifts.
+      const drop = (element: HTMLElement, slot: number) => {
+        hit.mockReturnValue([slots()[slot]]);
+        pointer(element, 'pointerdown');
+        pointer(element, 'pointermove', 20);
+        pointer(element, 'pointerup', 20);
+        fixture.detectChanges();
+      };
+      return { ...game, hit, pointer, tap, prepare, drop };
+    }
+
+    it('places a dropped card, and ignores the Safari click that follows only for that card', () => {
+      const { fixture, slots, card, pointer, tap, prepare, drop } = drag();
+      const wrong = prepare(1);
+      const other = prepare(2);
+      // Dropped on the wrong place, the card goes back to the tray.
+      drop(wrong, 0);
+      expect(slots()[0].getAttribute('aria-label')).toBe('Місце 1, порожнє');
+      pointer(wrong, 'lostpointercapture');
+      tap(wrong);
+      fixture.detectChanges();
+      expect(wrong.getAttribute('aria-pressed')).toBe('false');
+      // The ignoring was for that one card: another tap is a tap.
+      tap(other);
+      fixture.detectChanges();
+      expect(other.getAttribute('aria-pressed')).toBe('true');
+      // A new press on the first card is a real tap again.
+      pointer(wrong, 'pointerdown');
+      pointer(wrong, 'pointerup');
+      tap(wrong);
+      fixture.detectChanges();
+      expect(wrong.getAttribute('aria-pressed')).toBe('true');
+      expect(card(1)).toBe(wrong);
+    });
+
+    it('fills the right place with a dropped card', () => {
+      const { fixture, slots, prepare, drop, tray } = drag();
+      const right = prepare(0);
+      drop(right, 0);
+      expect(slots()[0].getAttribute('aria-label')).toBe('1 ' + wash.steps[0].label);
+      expect(tray().filter((item) => item.classList.contains('gone'))).toEqual([right]);
+      expect(fixture.componentInstance['selected']()).toBeNull();
+    });
+
+    it('does not let a keyboard click be swallowed by an earlier drop', () => {
+      const { fixture, click, prepare, drop } = drag();
+      const wrong = prepare(1);
+      drop(wrong, 0);
+      // A click with detail zero is from the keyboard or a screen reader.
+      click(wrong);
+      expect(wrong.getAttribute('aria-pressed')).toBe('true');
+      expect(fixture.componentInstance['selected']()).toBe(1);
+    });
+
+    it('goes on when the browser refuses pointer capture', () => {
+      const { slots, prepare, drop, fixture } = drag();
+      const right = prepare(0);
+      right.setPointerCapture = vi.fn(() => {
+        throw new DOMException('The pointer is gone', 'NotFoundError');
+      });
+      drop(right, 0);
+      expect(slots()[0].getAttribute('aria-label')).toBe('1 ' + wash.steps[0].label);
+      expect(fixture.componentInstance['dragging']()).toBeNull();
+    });
+
+    it('accepts clicks after a drag is cancelled, loses capture, or the game restarts mid-drag', () => {
+      const { fixture, pointer, tap, prepare } = drag();
+      const card = prepare(1);
+      for (const end of ['pointercancel', 'lostpointercapture', 'restart']) {
+        pointer(card, 'pointerdown');
+        pointer(card, 'pointermove', 20);
+        fixture.detectChanges();
+        expect(card.style.transform).not.toBe('');
+        if (end === 'restart') fixture.componentInstance['restart']();
+        else pointer(card, end);
+        fixture.detectChanges();
+        expect(card.style.transform).toBe('');
+        expect(fixture.componentInstance['dragging']()).toBeNull();
+        // A moved card stays chosen after a cancel, but a restart clears the choice.
+        const chosen = end !== 'restart';
+        expect(card.getAttribute('aria-pressed')).toBe(String(chosen));
+        // The next click is a tap that counts, not one swallowed after the drag.
+        tap(card);
+        fixture.detectChanges();
+        expect(card.getAttribute('aria-pressed')).toBe(String(!chosen));
+        if (!chosen) tap(card);
+        fixture.detectChanges();
+      }
     });
   });
 });

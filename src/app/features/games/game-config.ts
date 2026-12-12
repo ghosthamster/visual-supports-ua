@@ -225,11 +225,10 @@ export function playableSequences(
       const symbol = records.get(sequenceKey(word));
       return symbol ? [{ word, label: label || symbol.labelUk, symbol }] : [];
     });
-    const shown = config.counts.sequence || steps.length;
-    // A hole in the first steps would shift the order, so every shown step must be present.
-    const complete = cards.length === steps.length;
-    return complete && Math.min(shown, steps.length) >= SEQUENCE_MIN_STEPS
-      ? [{ id, title, steps: cards }]
-      : [];
+    const shown = Math.min(config.counts.sequence || steps.length, steps.length);
+    // A hole among the shown steps would shift the order; one beyond them is never dealt.
+    const complete =
+      cards.length >= shown && cards.slice(0, shown).every(({ word }, i) => word === steps[i].word);
+    return complete && shown >= SEQUENCE_MIN_STEPS ? [{ id, title, steps: cards }] : [];
   });
 }

@@ -162,10 +162,6 @@ button {
     visibility: hidden;
   }
 }
-.retry {
-  outline: 3px dashed var(--color-step-3-border);
-  outline-offset: 2px;
-}
 .star {
   display: inline-block;
   font-size: var(--text-2xl);
@@ -188,6 +184,7 @@ button {
 @media (max-width: 640px) {
   header {
     margin-inline: 0;
+    min-height: 3rem;
   }
 }
 @media (min-width: 641px) and (max-width: 820px) {
@@ -204,9 +201,6 @@ button {
   header,
   .play {
     gap: var(--space-1);
-  }
-  header {
-    min-height: 3rem;
   }
   h1 {
     font-size: var(--text-xl);
@@ -240,10 +234,17 @@ button {
   .slot:not(.filled) .number {
     font-size: var(--text-xl);
   }
+  // A small badge in the corner, so it stays off a caption of three lines.
+  .slot.filled .number {
+    top: 2px;
+    left: 2px;
+    min-width: 1.25em;
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .retry {
-    outline: none;
     animation: wiggle var(--duration-slow) var(--ease-standard);
   }
   .movable:not(.dragging) {
@@ -255,6 +256,13 @@ button {
   .celebrate {
     animation: pop var(--duration-slow) var(--ease-out) backwards;
     animation-delay: calc(var(--i) * 90ms);
+  }
+}
+// Without the wiggle, the retry shows as a ring made of box-shadow; the focus ring stays an outline.
+@media (prefers-reduced-motion: reduce) {
+  .retry {
+    border-style: dashed;
+    box-shadow: 0 0 0 3px var(--color-step-3-border);
   }
 }
 @keyframes wiggle {
