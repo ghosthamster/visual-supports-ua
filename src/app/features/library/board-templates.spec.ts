@@ -1,15 +1,19 @@
 import { VOCABULARY_UK } from '../../data/vocabulary-uk';
 import { pinnedId } from './board-template.service';
 import {
-  BOARD_TEMPLATES,
   BOARD_TYPE_BADGE,
+  FEATURED_TEMPLATES,
   PREVIEW_PICTOGRAM_IDS,
+  TEMPLATE_COUNT,
+  TEMPLATE_GROUPS,
+  templatePreview,
   templateWords,
 } from './board-templates';
+import { BOARD_TEMPLATES } from './board-templates.gallery';
 
 describe('BOARD_TEMPLATES', () => {
-  it('has the six ready templates with unique ids and titles', () => {
-    expect(BOARD_TEMPLATES.map((t) => t.title)).toEqual([
+  it('keeps the six original templates on the library home, in order', () => {
+    expect(FEATURED_TEMPLATES.map((t) => t.title)).toEqual([
       'Ранкова рутина',
       'Спочатку — потім: урок → перерва',
       'Жетони: 5 зірочок',
@@ -17,7 +21,54 @@ describe('BOARD_TEMPLATES', () => {
       'Укриття під час тривоги',
       'Після школи',
     ]);
+  });
+
+  it('shows the gallery size on the home page link without loading the gallery data', () => {
+    expect(TEMPLATE_COUNT).toBe(BOARD_TEMPLATES.length);
+    expect(BOARD_TEMPLATES.slice(0, FEATURED_TEMPLATES.length)).toEqual([...FEATURED_TEMPLATES]);
+  });
+
+  it('has a large gallery with unique ids and unique titles', () => {
+    expect(BOARD_TEMPLATES.length).toBeGreaterThanOrEqual(36);
     expect(new Set(BOARD_TEMPLATES.map((t) => t.id)).size).toBe(BOARD_TEMPLATES.length);
+    expect(new Set(BOARD_TEMPLATES.map((t) => t.title)).size).toBe(BOARD_TEMPLATES.length);
+  });
+
+  it('puts every template in a known group and leaves no group empty', () => {
+    const ids = TEMPLATE_GROUPS.map((g) => g.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const template of BOARD_TEMPLATES) {
+      expect(ids, `${template.id}: unknown group «${template.group}»`).toContain(template.group);
+    }
+    for (const group of TEMPLATE_GROUPS) {
+      expect(
+        BOARD_TEMPLATES.filter((t) => t.group === group.id).length,
+        `group «${group.title}» is empty`,
+      ).toBeGreaterThan(0);
+    }
+  });
+
+  it('has the step-by-step groups the teachers asked for', () => {
+    const titles = (group: string) =>
+      BOARD_TEMPLATES.filter((t) => t.group === group).map((t) => t.title);
+    expect(titles('hygiene')).toEqual(
+      expect.arrayContaining([
+        'Мити руки крок за кроком',
+        'Чистити зуби крок за кроком',
+        'Піти в туалет крок за кроком',
+        'Прийняти душ крок за кроком',
+        'Розчесатися',
+      ]),
+    );
+    expect(titles('clothes')).toEqual(
+      expect.arrayContaining(['Одягнутися взимку', 'Роздягнутися в школі', 'Перевзутися']),
+    );
+    expect(titles('school')).toEqual(
+      expect.arrayContaining(['Початок уроку', 'Зібрати рюкзак', 'Перерва', 'У їдальні']),
+    );
+    expect(titles('home')).toEqual(
+      expect.arrayContaining(['Вечірня рутина', 'Лягти спати', 'Прибрати іграшки']),
+    );
   });
 
   it('references only labels that exist in VOCABULARY_UK with a pinned ARASAAC id', () => {
@@ -34,18 +85,21 @@ describe('BOARD_TEMPLATES', () => {
   });
 
   it('keeps the library preview ids in step with the vocabulary', () => {
-    for (const template of BOARD_TEMPLATES) {
-      for (const word of template.preview) {
+    expect(FEATURED_TEMPLATES.length).toBe(6);
+    for (const template of FEATURED_TEMPLATES) {
+      expect(template.preview, `${template.id} needs an explicit preview`).toBeDefined();
+      for (const word of templatePreview(template)) {
         expect(PREVIEW_PICTOGRAM_IDS[word], `«${word}» has no preview id`).toBe(pinnedId(word));
       }
     }
   });
 
-  it('fits each board type and shows 3–4 preview pictures', () => {
+  it('fits each board type and shows 2–4 preview pictures', () => {
     for (const template of BOARD_TEMPLATES) {
       expect(BOARD_TYPE_BADGE[template.type]).toBeTruthy();
-      expect(template.preview.length).toBeGreaterThanOrEqual(2);
-      expect(template.preview.length).toBeLessThanOrEqual(4);
+      const preview = templatePreview(template);
+      expect(preview.length, `${template.id} preview`).toBeGreaterThanOrEqual(2);
+      expect(preview.length, `${template.id} preview`).toBeLessThanOrEqual(4);
       if (template.type === 'firstThen') expect(template.steps).toHaveLength(2);
       if (template.type === 'token') expect(template.reward).toBeDefined();
       else expect(template.steps.length).toBeGreaterThan(0);
@@ -53,5 +107,54 @@ describe('BOARD_TEMPLATES', () => {
       const words = template.steps.map((s) => s.word);
       expect(new Set(words).size).toBe(words.length);
     }
+  });
+
+  it('stays inside what the editor allows for each board type', () => {
+    for (const template of BOARD_TEMPLATES) {
+      const count = template.steps.length;
+      if (template.type === 'schedule') {
+        expect(count, template.id).toBeGreaterThanOrEqual(3);
+        expect(count, template.id).toBeLessThanOrEqual(10);
+      }
+      if (template.type === 'choice') {
+        expect(count, template.id).toBeGreaterThanOrEqual(2);
+        expect(count, template.id).toBeLessThanOrEqual(4);
+      }
+      if (template.type === 'token') {
+        expect([undefined, 3, 5, 10], template.id).toContain(template.tokenCount);
+      } else {
+        expect(template.tokenCount, template.id).toBeUndefined();
+      }
+      if (template.header !== undefined) expect(template.type).toBe('choice');
+    }
+  });
+
+  it('names every step, and a rename is never empty or the same as the word', () => {
+    for (const template of BOARD_TEMPLATES) {
+      for (const s of [...template.steps, ...(template.reward ? [template.reward] : [])]) {
+        expect(s.word.trim(), template.id).not.toBe('');
+        if (s.label !== undefined) {
+          expect(s.label.trim(), `${template.id}: «${s.word}»`).not.toBe('');
+          expect(s.label, `${template.id}: «${s.word}» renamed to itself`).not.toBe(s.word);
+        }
+      }
+    }
+  });
+
+  it('has step-by-step schedules of 4–8 steps for the daily skills', () => {
+    const washHands = BOARD_TEMPLATES.find((t) => t.id === 'wash-hands')!;
+    expect(washHands.type).toBe('schedule');
+    expect(washHands.steps).toHaveLength(7);
+    const winter = BOARD_TEMPLATES.find((t) => t.id === 'dress-winter')!;
+    expect(winter.steps.map((s) => s.word)).toEqual([
+      'штани',
+      'светр',
+      'шкарпетки',
+      'черевики',
+      'куртка',
+      'шапка',
+      'шарф',
+      'рукавички',
+    ]);
   });
 });

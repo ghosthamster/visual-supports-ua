@@ -87,33 +87,16 @@
     <h2 id="ready">Готові шаблони</h2>
     <div class="templates">
       @for (item of readyTemplates; track item.template.id) {
-        <button
-          class="template-tile"
+        <app-template-tile
+          [title]="item.template.title"
+          [badge]="item.badge"
+          [pictures]="item.pictures"
           [disabled]="creating()"
-          (click)="createFromTemplate(item.template)"
-        >
-          <span class="pictures">
-            @for (src of item.pictures; track $index) {
-              <img
-                crossorigin="anonymous"
-                [src]="src"
-                alt=""
-                width="300"
-                height="300"
-                loading="lazy"
-                decoding="async"
-                fetchpriority="low"
-                (error)="hide($event)"
-              />
-            }
-          </span>
-          <span class="copy">
-            <strong>{{ item.template.title }}</strong>
-            <span class="badge">{{ item.badge }}</span>
-          </span>
-        </button>
+          (pick)="createFromTemplate(item.template)"
+        />
       }
     </div>
+    <a class="gallery-link" routerLink="/templates">Усі готові дошки ({{ templateCount }})</a>
   </section>
 
   <section aria-labelledby="saved">

@@ -4,7 +4,7 @@ import { ArasaacClient } from '../../core/services/arasaac-client';
 import { BoardRepository } from '../../core/services/board-repository';
 import { setupTestDb } from '../../core/services/test-db';
 import { BoardTemplateService, pinnedId } from './board-template.service';
-import { BOARD_TEMPLATES } from './board-templates';
+import { BOARD_TEMPLATES } from './board-templates.gallery';
 
 // Dexie captures the Blob constructor at module load (see symbol-library.service.spec).
 await vi.hoisted(async () => {
@@ -83,6 +83,49 @@ describe('BoardTemplateService', () => {
     expect(choice.header).toBe('Я хочу...');
     expect(choice.items.map((i) => i.label)).toEqual(['яблуко', 'банан', 'печиво', 'вода']);
   });
+
+  it('sizes token boards and sets the choice header from the template', async () => {
+    const three = await service.create(template('tokens-3-tablet'));
+    expect(three.items).toHaveLength(3);
+    expect(three.style.tokenCount).toBe(3);
+    expect(three.reward).toMatchObject({ label: 'планшет' });
+    const ten = await service.create(template('tokens-10-gift'));
+    expect(ten.items).toHaveLength(10);
+    expect(ten.style.tokenCount).toBe(10);
+
+    const feelings = await service.create(template('choice-feelings'));
+    expect(feelings.header).toBe('Я почуваюся...');
+    expect(feelings.items.map((i) => i.label)).toEqual([
+      'веселий',
+      'сумний',
+      'сердитий',
+      'наляканий',
+    ]);
+  });
+
+  it('names the steps of a step-by-step schedule on the board', async () => {
+    const board = await service.create(template('wash-hands'));
+    expect(board.items.map((i) => i.label)).toEqual([
+      'відкрити кран',
+      'намилити руки',
+      'потерти руки',
+      'змити мило',
+      'закрити кран',
+      'витерти руки',
+      'чисті руки',
+    ]);
+    expect(board.items.every((i) => i.symbolId && !i.done)).toBe(true);
+  });
+
+  it('can create every ready template', async () => {
+    for (const t of BOARD_TEMPLATES) {
+      const board = await service.create(t);
+      expect(board.type, t.id).toBe(t.type);
+      expect(board.title, t.id).toBe(t.title);
+      if (t.type === 'token') expect(board.reward?.symbolId, t.id).toBeTruthy();
+      else expect(board.items, t.id).toHaveLength(t.steps.length);
+    }
+  }, 60_000);
 
   it('uses the selected child profile', async () => {
     const profile = {
