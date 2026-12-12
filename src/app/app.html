@@ -282,7 +282,12 @@
 </header>
 }
 
-<main class="app-main" [class.is-kid-shell]="isKidShell()">
+<main
+  class="app-main"
+  [class.is-kid-shell]="isKidShell()"
+  [hidden]="kidRouteBlocked()"
+  [attr.inert]="kidRouteBlocked() ? '' : null"
+>
   <router-outlet />
 </main>
 

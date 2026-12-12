@@ -20,7 +20,7 @@ import {
 } from '@angular/router';
 import { AppUpdate, AppUpdateService } from './core/app-update';
 import { ThemePreference, ThemeService } from './core/theme.service';
-import { isKidShellRoute, KidSession } from './features/kid-home/kid-session';
+import { isKidAllowedRoute, KidSession } from './features/kid-home/kid-session';
 
 export type NavIcon =
   | 'boards'
@@ -102,12 +102,17 @@ export class App {
   protected readonly routed = signal(this.router.navigated);
   private readonly routeVersion = signal(0);
   private readonly routeReady = signal(this.router.navigated);
-  protected readonly isKidShell = computed(() => {
+  /**
+   * The whole shell (header, «Більше» menu, footer, update banner) is absent for as long as a
+   * child session is active, whatever the current route: if a stale or cached adult page shows
+   * up, it must not offer a single adult link while `KidLock` redirects away.
+   */
+  protected readonly isKidShell = computed(() => this.kidSession.active());
+  /** A session is active but the router rests on an adult route (a redirect is imminent). */
+  protected readonly kidRouteBlocked = computed(() => {
     this.routeVersion();
-    const sessionActive = this.kidSession.active();
-    if (!sessionActive) return false;
-    if (!this.routeReady()) return true;
-    return isKidShellRoute(this.router.routerState.snapshot.root, sessionActive);
+    if (!this.kidSession.active() || !this.routeReady()) return false;
+    return !isKidAllowedRoute(this.router.routerState.snapshot.root);
   });
 
   protected readonly moreMenuOpen = signal(false);

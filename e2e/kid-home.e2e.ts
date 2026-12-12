@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { expect, horizontalOverflow, test } from './fixtures';
+import { seedThreeSupports, solveAdultGateQuestion } from './kid-helpers';
 
 async function expectNoSeriousViolations(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page })
@@ -17,15 +18,6 @@ async function expectNoSeriousViolations(page: Page): Promise<void> {
   ).toEqual([]);
 }
 
-async function solveAdultGateQuestion(dialog: Locator): Promise<number> {
-  const text = (await dialog.locator('.adult-gate__question').textContent()) ?? '';
-  const match = /(\d+)\s*\+\s*(\d+)/.exec(text);
-  if (!match) {
-    throw new Error(`Could not parse adult gate question: ${text}`);
-  }
-  return Number(match[1]) + Number(match[2]);
-}
-
 async function holdExitButtonWithMouse(page: Page, holdMs = 2150): Promise<void> {
   const exitBtn = page.locator('.kid-exit-btn');
   const box = await exitBtn.boundingBox();
@@ -36,38 +28,6 @@ async function holdExitButtonWithMouse(page: Page, holdMs = 2150): Promise<void>
   await page.mouse.down();
   await page.waitForTimeout(holdMs);
   await page.mouse.up();
-}
-
-/** Creates a saved board, a social story, and a talk board using the built-in templates. */
-async function seedThreeSupports(page: Page): Promise<{
-  boardId: string;
-  boardTitle: string;
-  storyTitle: string;
-  talkTitle: string;
-}> {
-  // 1. Create a board from a ready template so it has pictograms.
-  await page.goto('/');
-  await page.getByRole('button', { name: /Спочатку → Потім/ }).first().click();
-  await page.waitForURL(/\/board\/[^/]+\/edit$/);
-  const boardId = /\/board\/([^/]+)\/edit$/.exec(page.url())![1];
-  const boardTitle = await page.getByLabel('Назва дошки').inputValue();
-  await expect(page.getByText('✓ Збережено')).toBeVisible();
-
-  // 2. Create a social story from a template.
-  await page.goto('/stories');
-  await page.getByRole('button', { name: /^Я мию руки/ }).click();
-  await page.waitForURL(/\/stories\/[^/]+\/edit$/);
-  const storyTitle = await page.getByLabel('Назва історії').inputValue();
-  await expect(page.getByText('✓ Збережено')).toBeVisible();
-
-  // 3. Create a talk board from a topic.
-  await page.goto('/talk');
-  await page.getByRole('button', { name: 'Урок' }).click();
-  await page.waitForURL(/\/talk\/[^/]+$/);
-  const talkTitle = await page.getByLabel('Назва дошки').inputValue();
-  await expect(page.getByText('✓ Збережено')).toBeVisible();
-
-  return { boardId, boardTitle, storyTitle, talkTitle };
 }
 
 test.describe('kid home screen', () => {

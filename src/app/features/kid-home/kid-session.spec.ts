@@ -40,6 +40,33 @@ describe('KidSession and kidSessionGuard', () => {
       expect(sessionStorage.getItem(KID_SESSION_STORAGE_KEY)).toBeNull();
     });
 
+    it('syncFromStorage() follows the tab flag in both directions', () => {
+      TestBed.configureTestingModule({});
+      const session = TestBed.inject(KidSession);
+      expect(session.active()).toBe(false);
+
+      // A later document of the tab started a session; this stale instance catches up.
+      sessionStorage.setItem(KID_SESSION_STORAGE_KEY, '1');
+      session.syncFromStorage();
+      expect(session.active()).toBe(true);
+
+      // An adult ended it elsewhere.
+      sessionStorage.removeItem(KID_SESSION_STORAGE_KEY);
+      session.syncFromStorage();
+      expect(session.active()).toBe(false);
+    });
+
+    it('syncFromStorage() keeps the in-memory session when storage cannot be written or read', () => {
+      TestBed.configureTestingModule({});
+      const session = TestBed.inject(KidSession);
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      session.start();
+      session.syncFromStorage();
+      expect(session.active()).toBe(true);
+    });
+
     it('falls back to in-memory state when sessionStorage throws', () => {
       vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
         throw new Error('blocked');
@@ -173,6 +200,13 @@ describe('KidSession and kidSessionGuard', () => {
       expect(router.url).toBe('/talk/t1/show?from=kid');
       await router.navigateByUrl('/talk/t1/show');
       expect(router.url).toBe('/kid');
+
+      // The guard re-reads the tab flag, so a session started in another document still locks.
+      session.end();
+      sessionStorage.setItem(KID_SESSION_STORAGE_KEY, '1');
+      await router.navigateByUrl('/settings');
+      expect(router.url).toBe('/kid');
+      expect(session.active()).toBe(true);
 
       // Ending the session unlocks adult routes again
       session.end();

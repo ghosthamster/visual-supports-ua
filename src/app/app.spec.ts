@@ -247,8 +247,8 @@ describe('App', () => {
 
   it('keeps the footer invisible until the first navigation has finished', async () => {
     const fixture = TestBed.createComponent(App);
-    const footer = (fixture.nativeElement as HTMLElement).querySelector('footer.app-footer');
     await fixture.whenStable();
+    const footer = (fixture.nativeElement as HTMLElement).querySelector('footer.app-footer');
     expect(footer?.classList.contains('unrouted')).toBe(true);
 
     await TestBed.inject(Router).navigateByUrl('/');
@@ -304,6 +304,32 @@ describe('App', () => {
     expect(router.url).toBe('/timer');
     expect(el.querySelector('header.app-header')).not.toBeNull();
     expect(el.querySelector('footer.app-footer')).not.toBeNull();
+  });
+
+  it('renders no shell and inerts the page when a session is active on a stale adult route', async () => {
+    const router = TestBed.inject(Router);
+    const kidSession = TestBed.inject(KidSession);
+
+    await router.navigateByUrl('/settings');
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('header.app-header')).not.toBeNull();
+    expect(el.querySelector('main.app-main')?.hasAttribute('inert')).toBe(false);
+
+    // A cached adult page is shown while the tab's session is active: nothing adult may be usable.
+    kidSession.start();
+    await fixture.whenStable();
+    expect(router.url).toBe('/settings');
+    for (const selector of ['header.app-header', 'footer.app-footer', 'nav', '.update-banner']) {
+      expect(el.querySelector(selector), selector).toBeNull();
+    }
+    expect(el.querySelector('a[href="/about"]')).toBeNull();
+    const main = el.querySelector('main.app-main')!;
+    expect(main.hasAttribute('inert')).toBe(true);
+    expect((main as HTMLElement).hidden).toBe(true);
+
+    kidSession.end();
   });
 
   it('keeps an update ready banner visible after exiting a kid session', async () => {

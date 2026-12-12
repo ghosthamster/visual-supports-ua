@@ -23,12 +23,13 @@ function safeSessionStorage(): Storage | null {
   }
 }
 
-function readStoredSession(storage: Pick<Storage, 'getItem'> | null): boolean {
-  if (!storage) return false;
+/** `true`/`false` when storage answered, `null` when it is missing or blocked. */
+function readStoredSession(storage: Pick<Storage, 'getItem'> | null): boolean | null {
+  if (!storage) return null;
   try {
     return storage.getItem(KID_SESSION_STORAGE_KEY) === '1';
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -36,10 +37,16 @@ function readStoredSession(storage: Pick<Storage, 'getItem'> | null): boolean {
  * Tracks whether the current browser tab is locked in an active child session (`/kid`).
  * Persists opportunistically to `sessionStorage` so reload keeps the child locked in,
  * with an in-memory fallback when storage is unavailable or blocked.
+ *
+ * `sessionStorage` is the source of truth shared by every document the tab has shown. A page
+ * restored from the back/forward cache keeps its old in-memory signal, so call
+ * {@link syncFromStorage} whenever a page may have been resurrected (see `KidLock`).
  */
 @Injectable({ providedIn: 'root' })
 export class KidSession {
-  private readonly _active = signal<boolean>(readStoredSession(safeSessionStorage()));
+  private readonly _active = signal<boolean>(readStoredSession(safeSessionStorage()) ?? false);
+  /** Set once a write failed: storage cannot be trusted, so memory stays authoritative. */
+  private memoryOnly = false;
   readonly active = this._active.asReadonly();
 
   start(): void {
@@ -48,6 +55,7 @@ export class KidSession {
       safeSessionStorage()?.setItem(KID_SESSION_STORAGE_KEY, '1');
     } catch {
       // Private mode or blocked sessionStorage: keep session active in memory.
+      this.memoryOnly = true;
     }
   }
 
@@ -57,7 +65,19 @@ export class KidSession {
       safeSessionStorage()?.removeItem(KID_SESSION_STORAGE_KEY);
     } catch {
       // Ignore blocked storage; in-memory state is already cleared.
+      this.memoryOnly = true;
     }
+  }
+
+  /**
+   * Re-reads the tab's `sessionStorage` flag. A document restored from the back/forward cache
+   * (or any stale instance) may disagree with the tab: the child may have started a session in
+   * a later document, or an adult may have ended it. No-op while storage is unusable.
+   */
+  syncFromStorage(): void {
+    if (this.memoryOnly) return;
+    const stored = readStoredSession(safeSessionStorage());
+    if (stored !== null && stored !== this._active()) this._active.set(stored);
   }
 }
 
@@ -116,6 +136,7 @@ export const noMatrixParamsMatch: CanMatchFn = (_route, segments: UrlSegment[]) 
  */
 export const kidSessionGuard: CanActivateFn = (_route, state) => {
   const session = inject(KidSession);
+  session.syncFromStorage();
   if (!session.active()) return true;
   if (isKidAllowedRoute(state.root)) return true;
   const router = inject(Router);

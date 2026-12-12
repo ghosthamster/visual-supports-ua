@@ -70,9 +70,14 @@ describe('AppUpdate', () => {
       expect(checkForUpdate).not.toHaveBeenCalled();
       vi.advanceTimersByTime(60 * 60 * 1000);
       expect(checkForUpdate).toHaveBeenCalledTimes(1);
+      // The checks belong to the app-wide service, so they keep running while the banner is
+      // unmounted (child session) and stop only with the app itself.
       fixture.destroy();
+      vi.advanceTimersByTime(6 * 60 * 60 * 1000);
+      expect(checkForUpdate).toHaveBeenCalledTimes(2);
+      TestBed.resetTestingModule();
       vi.advanceTimersByTime(12 * 60 * 60 * 1000);
-      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+      expect(checkForUpdate).toHaveBeenCalledTimes(2);
     });
 
     it('skips the six-hour tick when a check just ran', () => {
