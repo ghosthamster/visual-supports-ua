@@ -27,6 +27,7 @@ export class StorySession {
 
   private readonly pictures = signal(new Map<string, Picture | null>());
   private generation = 0;
+  private editSeq = 0;
   private pictureRequest = 0;
   private timer?: ReturnType<typeof setTimeout>;
   private pending: (() => Promise<Story>)[] = [];
@@ -82,7 +83,8 @@ export class StorySession {
   }
 
   reload(): Promise<void> {
-    return this.load(this.story()!.id);
+    const id = this.story()?.id;
+    return id ? this.load(id) : Promise.resolve();
   }
 
   async checkForChanges(): Promise<void> {
@@ -100,7 +102,7 @@ export class StorySession {
       } while (this.saving !== saving);
       if (!stored) this.deleted();
       else if (stored.updatedAt > this.lastSavedAt) {
-        if (this.pending.length) {
+        if (this.pending.length || this.status() === 'conflict') {
           clearTimeout(this.timer);
           this.status.set('conflict');
         } else {
@@ -113,6 +115,7 @@ export class StorySession {
   }
 
   change(story: Story, debounce = 0, picked?: SymbolRecord): void {
+    this.editSeq++;
     this.story.set(story);
     this.error.set('');
     const generation = this.generation;
@@ -188,30 +191,56 @@ export class StorySession {
 
   private async load(id: string, stored?: Story): Promise<void> {
     const generation = ++this.generation;
-    clearTimeout(this.timer);
-    this.pending = [];
-    this.saving = Promise.resolve(true);
-    this.revision.update((value) => value + 1);
+    const editSeq = this.editSeq;
     const keep = this.story()?.id === id;
     if (!keep) {
+      clearTimeout(this.timer);
+      this.pending = [];
+      this.saving = Promise.resolve(true);
+      this.revision.update((value) => value + 1);
       this.story.set(undefined);
       this.releaseUnused(new Set());
+      this.status.set('saved');
     }
-    this.status.set('saved');
     this.error.set('');
     try {
       const story = stored ?? (await this.repository.get(id));
       if (generation !== this.generation) return;
       if (!story) {
-        this.error.set('Історію не знайдено. Можливо, її видалено або збережено в іншому браузері.');
+        if (keep) {
+          this.deleted();
+        } else {
+          this.error.set('Історію не знайдено. Можливо, її видалено або збережено в іншому браузері.');
+        }
         return;
       }
+      const ids = this.collectSymbolIds(story);
+      const fetched = await this.fetchPictureRecords(ids);
+      if (generation !== this.generation) return;
+      if (keep && editSeq !== this.editSeq) {
+        // Local edits arrived while the remote revision was loading; enter conflict instead
+        // of overwriting the local edit or advancing lastSavedAt over the remote revision.
+        clearTimeout(this.timer);
+        this.status.set('conflict');
+        return;
+      }
+      clearTimeout(this.timer);
+      this.pending = [];
+      this.saving = Promise.resolve(true);
       this.lastSavedAt = story.updatedAt;
-      await this.resolvePictures(story);
-      if (generation === this.generation) this.story.set(story);
+      this.pictureRequest++;
+      this.commitPictures(ids, fetched);
+      if (keep) this.revision.update((value) => value + 1);
+      this.status.set('saved');
+      this.story.set(story);
     } catch {
       if (generation === this.generation) {
-        this.error.set('Не вдалося відкрити історію. Спробуйте ще раз.');
+        if (keep && editSeq !== this.editSeq) {
+          clearTimeout(this.timer);
+          this.status.set('conflict');
+        } else {
+          this.error.set('Не вдалося відкрити історію. Спробуйте ще раз.');
+        }
       }
     }
   }
@@ -223,26 +252,43 @@ export class StorySession {
     if (!ids.size) this.pictures.set(new Map());
   }
 
-  private async resolvePictures(story: Story, picked?: SymbolRecord): Promise<void> {
-    const request = ++this.pictureRequest;
-    const generation = this.generation;
+  private collectSymbolIds(story: Story): Set<string> {
     const ids = new Set<string>();
     for (const page of story.pages) {
       for (const id of page.symbolIds) {
         if (id) ids.add(id);
       }
     }
+    return ids;
+  }
+
+  private async fetchPictureRecords(
+    ids: Set<string>,
+    picked?: SymbolRecord,
+  ): Promise<readonly (readonly [string, SymbolRecord | undefined])[]> {
     const previous = this.pictures();
-    const retained = new Set([...ids].filter((id) => previous.has(id) && id !== picked?.id));
-    if (retained.size === ids.size && retained.size === previous.size) return;
-    const records = await Promise.all(
-      [...ids]
-        .filter((id) => !retained.has(id))
-        .map(async (id) => [id, picked?.id === id ? picked : await this.library.get(id)] as const),
+    const toFetch = [...ids].filter((id) => !previous.has(id) || id === picked?.id);
+    if (!toFetch.length) return [];
+    return Promise.all(
+      toFetch.map(
+        async (id) => [id, picked?.id === id ? picked : await this.library.get(id)] as const,
+      ),
     );
-    if (generation !== this.generation || request !== this.pictureRequest) return;
+  }
+
+  private commitPictures(
+    ids: Set<string>,
+    fetched: readonly (readonly [string, SymbolRecord | undefined])[],
+    picked?: SymbolRecord,
+  ): void {
+    const previous = this.pictures();
+    const fetchedIds = new Set(fetched.map(([id]) => id));
+    const retained = new Set(
+      [...ids].filter((id) => previous.has(id) && !fetchedIds.has(id) && id !== picked?.id),
+    );
+    if (retained.size === ids.size && retained.size === previous.size && !fetched.length) return;
     const next = new Map([...previous].filter(([id]) => retained.has(id)));
-    for (const [id, record] of records) {
+    for (const [id, record] of fetched) {
       next.set(
         id,
         record
@@ -256,5 +302,14 @@ export class StorySession {
     }
     this.releaseUnused(retained);
     this.pictures.set(next);
+  }
+
+  private async resolvePictures(story: Story, picked?: SymbolRecord): Promise<void> {
+    const request = ++this.pictureRequest;
+    const generation = this.generation;
+    const ids = this.collectSymbolIds(story);
+    const fetched = await this.fetchPictureRecords(ids, picked);
+    if (generation !== this.generation || request !== this.pictureRequest) return;
+    this.commitPictures(ids, fetched, picked);
   }
 }

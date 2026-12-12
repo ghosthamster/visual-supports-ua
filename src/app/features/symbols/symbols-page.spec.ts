@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import type { AppDb } from '../../core/db';
 import type { SymbolRecord } from '../../core/models';
 import { BoardRepository } from '../../core/services/board-repository';
+import { StoryRepository } from '../../core/services/story-repository';
 import { setupTestDb } from '../../core/services/test-db';
 import { SymbolsPage } from './symbols-page';
 
@@ -164,6 +165,85 @@ describe('SymbolsPage', () => {
       };
       await click('[aria-label="Видалити: вода"]');
       expect(opened).toEqual(['Видалити «вода»?']);
+    });
+  });
+
+  describe('deleting a symbol that stories use', () => {
+    it('warns how many stories use it and removes story references atomically with deletion', async () => {
+      const stories = TestBed.inject(StoryRepository);
+      const first = await stories.create({}, (s) => ({
+        ...s,
+        title: 'Історія 1',
+        pages: [{ symbolIds: ['photo:1', 'arasaac:1'], text: 'Перша' }],
+      }));
+      const second = await stories.create({}, (s) => ({
+        ...s,
+        title: 'Історія 2',
+        pages: [{ symbolIds: ['photo:1'], text: 'Друга' }],
+      }));
+
+      await click('[aria-label="Видалити: дім"]');
+      expect(el.querySelector('dialog .warning')?.textContent).toContain(
+        'Цей символ використовується у 2 історіях',
+      );
+      expect(el.querySelector('dialog .solid')?.textContent?.trim()).toBe(
+        'Видалити й прибрати з історій',
+      );
+
+      await click('dialog .btn.solid');
+      expect(await db.symbols.get('photo:1')).toBeUndefined();
+      expect((await stories.get(first.id))?.pages[0].symbolIds).toEqual(['arasaac:1']);
+      expect((await stories.get(second.id))?.pages[0].symbolIds).toEqual([]);
+      expect(labels()).toEqual(['вода', 'яблуко']);
+    });
+
+    it('counts both boards and stories and clears all references in one transaction', async () => {
+      const boards = TestBed.inject(BoardRepository);
+      const stories = TestBed.inject(StoryRepository);
+      const board = await boards.create('choice');
+      board.items[0] = { symbolId: 'photo:1', done: false };
+      await boards.save(board);
+      const story = await stories.create({}, (s) => ({
+        ...s,
+        pages: [{ symbolIds: ['photo:1'], text: 'Сторінка' }],
+      }));
+
+      await click('[aria-label="Видалити: дім"]');
+      const warning = el.querySelector('dialog .warning')?.textContent ?? '';
+      expect(warning).toContain('на 1 дошці');
+      expect(warning).toContain('в 1 історії');
+      expect(el.querySelector('dialog .solid')?.textContent?.trim()).toBe(
+        'Видалити й прибрати з дошок та історій',
+      );
+
+      await click('dialog .btn.solid');
+      expect(await db.symbols.get('photo:1')).toBeUndefined();
+      expect((await boards.get(board.id))?.items[0].symbolId).toBeNull();
+      expect((await stories.get(story.id))?.pages[0].symbolIds).toEqual([]);
+    });
+
+    it('re-checks usage inside the transaction and refuses silent deletion if a story starts using it', async () => {
+      const stories = TestBed.inject(StoryRepository);
+      await click('[aria-label="Видалити: дім"]');
+      expect(el.querySelector('dialog .warning')).toBeNull();
+      expect(el.querySelector('dialog .solid')?.textContent?.trim()).toBe('Видалити');
+
+      // Another tab adds the photo to a story while the confirmation dialog is open.
+      await stories.create({}, (s) => ({
+        ...s,
+        pages: [{ symbolIds: ['photo:1'], text: 'Щойно додано' }],
+      }));
+
+      await click('dialog .btn.solid');
+      // Symbol must NOT be deleted; dialog stays open with the updated story warning.
+      expect(await db.symbols.get('photo:1')).toBeDefined();
+      expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
+      expect(el.querySelector('dialog .warning')?.textContent).toContain(
+        'використовується в 1 історії',
+      );
+      expect(el.querySelector('dialog .solid')?.textContent?.trim()).toBe(
+        'Видалити й прибрати з історій',
+      );
     });
   });
 });

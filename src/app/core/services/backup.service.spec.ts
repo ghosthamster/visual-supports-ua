@@ -371,6 +371,28 @@ describe('BackupService', () => {
     await expect(
       backups.inspectBackup(new Blob([JSON.stringify({ ...empty, stories: [badStyle] })])),
     ).rejects.toThrow('пошкоджено');
+
+    const emptyPages = { ...local, pages: [] };
+    await expect(
+      backups.inspectBackup(new Blob([JSON.stringify({ ...empty, stories: [emptyPages] })])),
+    ).rejects.toThrow('пошкоджено');
+
+    const tooManyPages = {
+      ...local,
+      pages: Array.from({ length: 21 }, (_, i) => ({ symbolIds: [], text: `Сторінка ${i + 1}` })),
+    };
+    await expect(
+      backups.inspectBackup(new Blob([JSON.stringify({ ...empty, stories: [tooManyPages] })])),
+    ).rejects.toThrow('пошкоджено');
+
+    const maxValidPages = {
+      ...local,
+      id: 'story-20',
+      pages: Array.from({ length: 20 }, (_, i) => ({ symbolIds: [], text: `Сторінка ${i + 1}` })),
+    };
+    expect(
+      await backups.inspectBackup(new Blob([JSON.stringify({ ...empty, stories: [maxValidPages] })])),
+    ).toMatchObject({ stories: 1 });
   });
 
   it('rolls back the entire replacement on a write failure', async () => {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { catchError, from, interval, map, of } from 'rxjs';
@@ -21,6 +21,7 @@ import { STORY_TEMPLATES, storyTemplatePinnedId, type StoryTemplate } from './st
 export class StoriesListPage {
   private readonly repo = inject(StoryRepository);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly templateService = inject(StoryTemplateService);
   private readonly arasaac = inject(ArasaacClient);
 
@@ -91,9 +92,13 @@ export class StoriesListPage {
     this.error.set('');
     try {
       const story = await make(this.selected());
-      await this.router.navigate(['/stories', story.id, 'edit']);
+      if (!this.destroyRef.destroyed) {
+        await this.router.navigate(['/stories', story.id, 'edit']);
+      }
     } catch {
-      this.error.set('Не вдалося створити або відкрити історію. Спробуйте ще раз.');
+      if (!this.destroyRef.destroyed) {
+        this.error.set('Не вдалося створити або відкрити історію. Спробуйте ще раз.');
+      }
     } finally {
       this.creating.set(false);
     }

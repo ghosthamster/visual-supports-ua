@@ -2,6 +2,9 @@ import { inject, Injectable } from '@angular/core';
 import {
   BACKUP_SCHEMA_VERSION,
   HAIR_OPTIONS,
+  MAX_STORY_PAGES,
+  MAX_STORY_PAGE_SYMBOLS,
+  MIN_STORY_PAGES,
   PAPER_SIZES,
   PRINT_CARD_MODES,
   PRINT_FORMATS,
@@ -102,7 +105,7 @@ function validStoryPage(page: StoryPage): boolean {
     !!page &&
     typeof page === 'object' &&
     strings(page.symbolIds) &&
-    page.symbolIds.length <= 2 &&
+    page.symbolIds.length <= MAX_STORY_PAGE_SYMBOLS &&
     typeof page.text === 'string'
   );
 }
@@ -114,6 +117,8 @@ function validStory(story: Story): boolean {
     Number.isFinite(story.createdAt) &&
     Number.isFinite(story.updatedAt) &&
     Array.isArray(story.pages) &&
+    story.pages.length >= MIN_STORY_PAGES &&
+    story.pages.length <= MAX_STORY_PAGES &&
     story.pages.every(validStoryPage) &&
     !!story.style &&
     typeof story.style === 'object' &&

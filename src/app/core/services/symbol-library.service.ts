@@ -2,8 +2,19 @@ import { inject, Injectable, type OnDestroy } from '@angular/core';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
 import { APP_DB } from './app-db';
 import { ArasaacClient } from './arasaac-client';
+import { boardUsesSymbol, clearBoardSymbol } from './board-repository';
 import { newId, requiredLabel } from './record-utils';
+import { clearStorySymbol, storyUsesSymbol } from './story-repository';
 import type { SymbolSearchResult } from './symbol-search.service';
+
+export class SymbolInUseError extends Error {
+  constructor(
+    readonly boards: number,
+    readonly stories: number,
+  ) {
+    super('Цей символ використовується на дошках або в соціальних історіях.');
+  }
+}
 
 interface CachedUrl {
   url: string;
@@ -101,6 +112,38 @@ export class SymbolLibraryService implements OnDestroy {
   /** Removes the symbol from the library. Boards that still reference it keep working without a picture. */
   async delete(id: string): Promise<void> {
     await this.db.symbols.delete(id);
+  }
+
+  /**
+   * Atomically re-checks usage across boards and stories, removes references when permitted,
+   * and deletes the symbol in ONE Dexie transaction. Throws `SymbolInUseError` without deleting
+   * if boards or stories use the symbol and their removal was not confirmed.
+   */
+  async deleteSafely(
+    id: string,
+    options: { clearReferences?: boolean; clearBoards?: boolean; clearStories?: boolean } = {},
+  ): Promise<void> {
+    const clearBoards = options.clearBoards ?? options.clearReferences ?? false;
+    const clearStories = options.clearStories ?? options.clearReferences ?? false;
+    const { boards, stories, symbols } = this.db;
+    await this.db.transaction('rw', boards, stories, symbols, async () => {
+      const affectedBoards = await boards.filter((board) => boardUsesSymbol(board, id)).toArray();
+      const affectedStories = await stories.filter((story) => storyUsesSymbol(story, id)).toArray();
+      if (
+        (affectedBoards.length > 0 && !clearBoards) ||
+        (affectedStories.length > 0 && !clearStories)
+      ) {
+        throw new SymbolInUseError(affectedBoards.length, affectedStories.length);
+      }
+      const now = Date.now();
+      for (const board of affectedBoards) {
+        await boards.put(clearBoardSymbol(board, id, now));
+      }
+      for (const story of affectedStories) {
+        await stories.put(clearStorySymbol(story, id, now));
+      }
+      await symbols.delete(id);
+    });
   }
 
   async photos(): Promise<SymbolRecord[]> {

@@ -129,6 +129,10 @@ export interface AppSettings {
 
 export type StoryFontSize = 'M' | 'L' | 'XL';
 export const STORY_FONT_SIZES: readonly StoryFontSize[] = ['M', 'L', 'XL'];
+export const MIN_STORY_PAGES = 1;
+export const MAX_STORY_PAGES = 20;
+export const MAX_STORY_PAGE_SYMBOLS = 2;
+export const MAX_STORY_PAGE_TEXT_LENGTH = 280;
 
 export interface StoryPage {
   /** 1–2 pictogram or photo ids from the symbol library (empty until picked). */

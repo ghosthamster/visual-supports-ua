@@ -22,11 +22,11 @@ function clonePages(pages: readonly StoryPage[]): StoryPage[] {
   }));
 }
 
-function usesSymbol(story: Story, symbolId: string): boolean {
+export function storyUsesSymbol(story: Story, symbolId: string): boolean {
   return story.pages.some((page) => page.symbolIds.includes(symbolId));
 }
 
-function clearSymbol(story: Story, symbolId: string, now: number): Story {
+export function clearStorySymbol(story: Story, symbolId: string, now: number): Story {
   return {
     ...story,
     pages: story.pages.map((page) => ({
@@ -136,18 +136,18 @@ export class StoryRepository {
 
   /** Number of stories that show this symbol on any page. */
   async countStoriesUsingSymbol(symbolId: string): Promise<number> {
-    return this.db.stories.filter((story) => usesSymbol(story, symbolId)).count();
+    return this.db.stories.filter((story) => storyUsesSymbol(story, symbolId)).count();
   }
 
   /** Clears every reference to the symbol across all stories. Returns how many stories changed. */
   async removeSymbolReferences(symbolId: string): Promise<number> {
     return this.db.transaction('rw', this.db.stories, async () => {
       const affected = await this.db.stories
-        .filter((story) => usesSymbol(story, symbolId))
+        .filter((story) => storyUsesSymbol(story, symbolId))
         .toArray();
       const now = Date.now();
       for (const story of affected) {
-        await this.db.stories.put(clearSymbol(story, symbolId, now));
+        await this.db.stories.put(clearStorySymbol(story, symbolId, now));
       }
       return affected.length;
     });
