@@ -32,9 +32,102 @@ const allForms = (entry: VocabularyEntry): string[] => [
 ];
 
 describe('VOCABULARY_UK', () => {
-  it('has between 150 and 250 entries', () => {
+  it('has between 150 and 450 entries', () => {
     expect(VOCABULARY_UK.length).toBeGreaterThanOrEqual(150);
-    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(250);
+    expect(VOCABULARY_UK.length).toBeLessThanOrEqual(450);
+  });
+
+  it('pins a pictogram for every entry', () => {
+    expect(VOCABULARY_UK.filter((e) => e.arasaacId === undefined).map((e) => e.uk)).toEqual([]);
+  });
+
+  it('keeps every pinned pictogram id unique (no id is shared between two words)', () => {
+    const ids = VOCABULARY_UK.map((e) => e.arasaacId);
+    const duplicated = ids.filter((id, i) => ids.indexOf(id) !== i);
+    expect([...new Set(duplicated)]).toEqual([]);
+  });
+
+  it('has an English search term on every entry', () => {
+    expect(VOCABULARY_UK.filter((e) => e.en.length < 1).map((e) => e.uk)).toEqual([]);
+  });
+
+  it('covers the classroom essentials: social phrases, needs, clothing, food, time and safety', () => {
+    const known = new Set(VOCABULARY_UK.flatMap(allForms));
+    const essentials = [
+      'привіт',
+      'бувай',
+      'дякую',
+      'будь ласка',
+      'вибач',
+      'моя черга',
+      'твоя черга',
+      'поділися',
+      'болить живіт',
+      'болить голова',
+      'холодно',
+      'жарко',
+      'голодний',
+      'хочу пити',
+      'втомився',
+      'тиша',
+      'обійми',
+      'гойдатися',
+      'сенсорна кімната',
+      'ковдра',
+      'логопед',
+      'психолог',
+      'басейн',
+      'музика',
+      'англійська',
+      'екскурсія',
+      'свято',
+      'концерт',
+      'їдальня',
+      'роздягальня',
+      'медпункт',
+      'бібліотека',
+      'спортзал',
+      'автобус',
+      'машина',
+      'магазин',
+      'лікарня',
+      'шапка',
+      'куртка',
+      'штани',
+      'шкарпетки',
+      'черевики',
+      'застібнути',
+      "зав'язати шнурки",
+      'борщ',
+      'каша',
+      'вареники',
+      'млинці',
+      'компот',
+      'кефір',
+      'хліб',
+      'суп',
+      'банан',
+      'груша',
+      'печиво',
+      'мама',
+      'тато',
+      'бабуся',
+      'дідусь',
+      'брат',
+      'сестра',
+      'друг',
+      'асистент',
+      'сьогодні',
+      'завтра',
+      'ранок',
+      'вечір',
+      'ніч',
+      'понеділок',
+      'неділя',
+      'коридор',
+      'ліхтарик',
+    ];
+    expect(essentials.filter((word) => !known.has(normalize(word)))).toEqual([]);
   });
 
   it('has no duplicate uk labels', () => {
