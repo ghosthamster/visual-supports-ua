@@ -21,12 +21,21 @@ describe('AboutPage', () => {
 
     // Features (matching main)
     expect(text).toContain('Візуальні дошки');
+    expect(text).toContain('По одному кроку');
+    expect(text).toContain('Тиждень');
+    expect(text).toContain('Готові дошки');
+    expect(text).toContain('Шкали');
     expect(text).toContain('Набори карток');
     expect(text).toContain('Соціальні історії');
     expect(text).toContain('Дошки спілкування');
     expect(text).toContain('озвученням українською');
+    expect(text).toContain('Ігри');
+    expect(text).toContain('Що спочатку?');
     expect(text).toContain('Друковані завдання');
+    expect(text).toContain('Послідовність');
+    expect(text).toContain('Озвучення й записи голосу');
     expect(text).toContain('Візуальний таймер');
+    expect(text).toContain('Дитячий екран');
     expect(text).toContain('Обмін дошками');
     expect(text).toContain('файлу або короткого посилання');
     expect(text).toContain('Формати друку');
@@ -37,6 +46,9 @@ describe('AboutPage', () => {
 
     // Data & privacy
     expect(text).toContain('IndexedDB');
+    expect(text).toContain('Aoede');
+    expect(text).toContain('власних файлів застосунку');
+    expect(text).toContain('Власні записи голосу');
     expect(text).not.toContain('ніколи не залишають пристрій');
     expect(text).not.toContain('слотами');
     expect(text).toContain('Застосунок нічого не надсилає автоматично');

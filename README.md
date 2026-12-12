@@ -1,19 +1,66 @@
 # Візуальні підтримки (Visual Supports UA)
 
-Free, non-commercial web app for building printable visual supports in Ukrainian
-(first-then boards, visual schedules, token boards, choice boards). Local-only: data stays in
-the browser. See [PLAN.md](PLAN.md) and [docs/spike-arasaac.md](docs/spike-arasaac.md).
+Free, non-commercial Angular 22 web app for building printable and on-screen visual supports in
+Ukrainian for teachers, assistants, and parents of autistic children. Local-only: data stays in
+the browser (IndexedDB), with JSON backup/restore and offline PWA support. See [PLAN.md](PLAN.md)
+and [docs/spike-arasaac.md](docs/spike-arasaac.md).
 
 ```bash
 nvm use        # Node 22
 npm ci
 npm start      # http://localhost:4200
-npm run lint && npx ng test --watch=false && npm run build
+npm run lint && npx ng test --watch=false && npm run test:scripts && npm run build
 npx playwright install chromium   # once
 npm run e2e    # Playwright smoke + axe a11y + 320px layout; ARASAAC is mocked, runs offline
 ```
 
-Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA), Government of Aragon.
+Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
+
+## Features
+
+- **Visual boards (`/`, `/templates`):** first-then («Спочатку → Потім»), daily schedules
+  («Розклад дня», with check-off and step-by-step «По одному кроку» show modes), 5- or 7-day
+  weekly schedules («Тиждень»), token boards («Жетони»), and choice boards («Вибір»). The
+  «Готові дошки» gallery (`/templates`) provides **56 ready-made board templates** in 9 groups
+  (6 featured on `/`). Supports board sharing by file or short link (`/import`), plus A4, A5, A3,
+  workbook-strip, and classroom-board print layouts.
+- **Self-regulation scales (`/scales`, «Шкали»):** vertical 3- or 5-level graded scales with
+  **13 ready-made templates**, full-screen show mode with read-aloud or teacher voice recordings,
+  and A4 poster + cut-out card printing.
+- **Communication boards (`/talk`, «Дошки спілкування»):** symbol grids with **25 ready-made
+  topics**, sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
+- **Social stories (`/stories`, «Соціальні історії»):** step-by-step illustrated stories with
+  **36 ready-made templates**, editor, reader, and A4 printing.
+- **Picture games (`/games`, «Ігри»):** **5 calm tablet games** — «Знайди пару», «Що зайве?»,
+  «Розклади по групах», «Покажи…», and «Що спочатку?» — using **16 curated game topics**, card
+  sets, dictionary categories, custom picks, or the built-in sequences.
+- **Printable worksheets (`/activities`, «Завдання»):** **7 worksheet types** — «Знайди пару»,
+  «Лото», «Сортування», «Знайди такий самий», «Розмальовка», «Пиши по пунктиру», and
+  «Послідовність» (with **17 built-in 3–6 step sequences** and a custom sequence builder).
+- **Card sets (`/sets`, «Набори карток»):** **59 ready-made printable card sets** with S/M/L
+  sizes, Fitzgerald colour borders, and cut/key-ring guides.
+- **Classroom & child tools:** visual timer (`/timer`), child-facing home screen (`/kid`,
+  «Дитячий екран») with guarded exit, custom symbols and photos (`/symbols`), 4 colour themes +
+  auto (`/themes`), and voice, profile, and backup settings (`/settings`).
+
+## Voice files and read-aloud
+
+Read-aloud uses **teacher recording → pre-generated voice file → device Web Speech** in priority
+order, with automatic Ukrainian voice ranking and voice/speed settings in `/settings`:
+
+- **Pre-generated audio (`public/audio/uk/`):** **3,595 MP3 files** (content-hashed filenames,
+  served with immutable caching) covering every one of the **3,413 dictionary words**, plus
+  built-in scale template phrases, built-in sequence captions, and the «Покажи, де» game prompt.
+- **Manifest (`public/audio/manifest.json`):** maps normalised lower-case Ukrainian text to its
+  MP3 filename and is loaded lazily at runtime.
+- **Generation:** voice files are generated offline with a local script outside the repo using
+  Google Cloud Text-to-Speech, voice `uk-UA-Chirp3-HD-Aoede`. No API keys or credentials live in
+  the repo.
+- **Guard test:** `scripts/audio-manifest.test.mjs` (`npm run test:scripts`) verifies that every
+  built-in sequence caption is in the manifest and every manifest entry points to an existing file
+  in `public/audio/uk/`.
+- **Teacher recordings:** recorded in the talk-board cell and scale-level editors, stored locally
+  in IndexedDB, included in backups (within size limits), and never embedded in board share links.
 
 ## Vocabulary and card sets
 
