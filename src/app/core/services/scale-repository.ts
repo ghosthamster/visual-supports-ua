@@ -9,8 +9,10 @@ import {
   type ScaleOrientation,
   validScale,
 } from '../scale';
+import { recordingIdsOf } from '../recording';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
+import { deleteUnreferencedRecordings, recordingCleanupTables } from './recording-cleanup';
 
 export interface CreateScaleOptions {
   title?: string;
@@ -19,6 +21,11 @@ export interface CreateScaleOptions {
   levels?: ScaleLevel[];
   pictures?: SymbolRecord[];
   sound?: boolean;
+}
+
+export interface SaveScaleOptions {
+  /** Recordings that must survive this save even though no level uses them any more. */
+  keepRecordings?: Iterable<string>;
 }
 
 function normalizeLevel(level: ScaleLevel, index: number): ScaleLevel {
@@ -31,6 +38,7 @@ function normalizeLevel(level: ScaleLevel, index: number): ScaleLevel {
     ...(description ? { description } : {}),
     symbolId: level.symbolId ? level.symbolId.trim() : null,
     ...(strategy ? { strategy } : {}),
+    ...(level.recordingId ? { recordingId: level.recordingId } : {}),
   };
 }
 
@@ -91,33 +99,63 @@ export class ScaleRepository {
    * another tab) are dropped from the saved levels inside the same transaction, so a save can
    * never recreate a dangling reference. Callers compare `levels[].symbolId` to detect that.
    */
-  save(scale: Scale): Promise<Scale> {
+  save(scale: Scale, options: SaveScaleOptions = {}): Promise<Scale> {
     const { scales, symbols } = this.db;
-    return this.db.transaction('rw', scales, symbols, async () => {
+    return this.db.transaction('rw', [...recordingCleanupTables(this.db), symbols], async () => {
       const current = await this.get(scale.id);
       if (!current || current.updatedAt !== scale.updatedAt) {
         throw new Error('Шкалу вже змінено або видалено. Відкрийте її знову.');
       }
-      const ids = [...new Set(scale.levels.flatMap((l) => (l.symbolId ? [l.symbolId.trim()] : [])))];
+      const ids = [
+        ...new Set(scale.levels.flatMap((l) => (l.symbolId ? [l.symbolId.trim()] : []))),
+      ];
       const found = ids.length ? await symbols.bulkGet(ids) : [];
       const missing = new Set(ids.filter((_, i) => !found[i]));
       const normalized: Scale = {
         ...scale,
         title: scale.title.trim(),
-        levels: scale.levels.map(normalizeLevel).map((level) =>
-          level.symbolId && missing.has(level.symbolId) ? { ...level, symbolId: null } : level,
-        ),
+        levels: scale.levels
+          .map(normalizeLevel)
+          .map((level) =>
+            level.symbolId && missing.has(level.symbolId) ? { ...level, symbolId: null } : level,
+          ),
         updatedAt: Math.max(Date.now(), current.updatedAt + 1),
       };
+      // A spare level may outlive a shared recording deleted by another owner's cleanup.
+      const recordingIds = recordingIdsOf(normalized.levels);
+      if (recordingIds.length) {
+        const existing = new Set(
+          await this.db.recordings.where('id').anyOf(recordingIds).primaryKeys(),
+        );
+        for (const level of normalized.levels) {
+          if (level.recordingId && !existing.has(level.recordingId)) delete level.recordingId;
+        }
+      }
       if (!validScale(normalized)) {
         throw new Error('Перевірте назву шкали та підписи рівнів.');
       }
       await scales.put(normalized);
+      // Recordings of replaced or removed levels go in the same transaction as the save, unless
+      // the editor still holds them (levels cut off by a lower level count can be restored).
+      const kept = new Set([
+        ...recordingIdsOf(normalized.levels),
+        ...(options.keepRecordings ?? []),
+      ]);
+      await deleteUnreferencedRecordings(
+        this.db,
+        recordingIdsOf(current.levels).filter((id) => !kept.has(id)),
+      );
       return normalized;
     });
   }
 
+  /** Deletes the scale together with the teacher recordings only it uses. */
   delete(id: string): Promise<void> {
-    return this.db.scales.delete(id);
+    const { scales } = this.db;
+    return this.db.transaction('rw', recordingCleanupTables(this.db), async () => {
+      const scale = await scales.get(id);
+      await scales.delete(id);
+      await deleteUnreferencedRecordings(this.db, recordingIdsOf(scale?.levels ?? []));
+    });
   }
 }

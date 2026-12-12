@@ -7,6 +7,7 @@ import {
   inject,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -24,16 +25,19 @@ import {
   type ScaleOrientation,
   validScale,
 } from '../../core/scale';
+import { recordingIdsOf } from '../../core/recording';
+import { RecordingRepository } from '../../core/services/recording-repository';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
+import { VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolPicker } from '../symbols/symbol-picker';
 
 const AUTOSAVE_DEBOUNCE_MS = 250;
 
 @Component({
   selector: 'app-scale-editor-page',
-  imports: [RouterLink, SymbolPicker],
+  imports: [RouterLink, SymbolPicker, VoiceRecorder],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scale-editor-page.html',
   styleUrl: './scale-editor-page.scss',
@@ -41,16 +45,23 @@ const AUTOSAVE_DEBOUNCE_MS = 250;
 })
 export class ScaleEditorPage {
   private readonly repo = inject(ScaleRepository);
+  private readonly recordings = inject(RecordingRepository);
   private readonly library = inject(SymbolLibraryService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly picker = viewChild(SymbolPicker);
+  private readonly recorders = viewChildren(VoiceRecorder);
+  protected readonly pendingStores = computed(() =>
+    this.recorders().flatMap((recorder) => recorder.pendingStore() ?? []),
+  );
 
   private generation = 0;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private saving?: Promise<void>;
   /** Levels cut off by reducing the level count; restored if the count is raised again. */
   private readonly spareLevels = signal<readonly ScaleLevel[]>([]);
+  /** Every recording made while this scale is open; unsaved ones are deleted when it closes. */
+  private readonly made = new Set<string>();
 
   protected readonly maxTitleLength = MAX_SCALE_TITLE_LENGTH;
   protected readonly maxLabelLength = MAX_SCALE_LABEL_LENGTH;
@@ -108,6 +119,7 @@ export class ScaleEditorPage {
 
     this.destroyRef.onDestroy(() => {
       this.clearDebounce();
+      this.releaseRecordings();
     });
   }
 
@@ -206,25 +218,39 @@ export class ScaleEditorPage {
   }
 
   async canLeave(): Promise<boolean> {
+    // Another level's clip can finish recording while we wait, so drain until none are pending.
+    while (this.pendingStores().length) await Promise.all(this.pendingStores());
     if (this.debounceTimer !== null) {
       this.flushNow();
     }
     await this.saving;
-    return (
-      this.status() === 'saved' ||
-      confirm('Зміни не збережено. Вийти без збереження?')
-    );
+    return this.status() === 'saved' || confirm('Зміни не збережено. Вийти без збереження?');
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {
-    if (this.debounceTimer !== null || this.status() !== 'saved') {
+    if (this.pendingStores().length || this.debounceTimer !== null || this.status() !== 'saved') {
       event.preventDefault();
     }
+  }
+
+  /**
+   * Leaving the scale (or opening another): recordings made here that no saved scale uses, and
+   * those of levels that were cut off for good, are deleted. A recording that a save is still
+   * writing is waited for first.
+   */
+  private releaseRecordings(): void {
+    const spare = recordingIdsOf(this.spareLevels());
+    const made = [...this.made];
+    this.made.clear();
+    void (this.saving ?? Promise.resolve()).then(() =>
+      this.recordings.deleteUnreferenced([...made, ...spare]),
+    );
   }
 
   private async load(id: string): Promise<void> {
     const gen = ++this.generation;
     this.clearDebounce();
+    this.releaseRecordings();
     this.loading.set(true);
     this.error.set('');
     this.scale.set(undefined);
@@ -254,12 +280,21 @@ export class ScaleEditorPage {
     }
   }
 
+  // A replaced or removed recording is deleted by the scale save itself, in the same transaction,
+  // so a failed save never loses it.
+  protected onRecorded(index: number, id: string): void {
+    this.made.add(id);
+    this.updateLevel(index, { recordingId: id }, false);
+  }
+
+  protected onRecordingRemoved(index: number): void {
+    this.updateLevel(index, { recordingId: undefined }, false);
+  }
+
   private updateLevel(index: number, patch: Partial<ScaleLevel>, debounced: boolean): void {
     const current = this.scale();
     if (!current || index < 0 || index >= current.levels.length) return;
-    const levels = current.levels.map((level, i) =>
-      i === index ? { ...level, ...patch } : level,
-    );
+    const levels = current.levels.map((level, i) => (i === index ? { ...level, ...patch } : level));
     this.update({ levels }, debounced);
   }
 
@@ -303,34 +338,49 @@ export class ScaleEditorPage {
     this.error.set('');
     try {
       while (true) {
+        if (this.pendingStores().length) await Promise.all(this.pendingStores());
         const snapshot = this.scale();
         if (!snapshot || gen !== this.generation) return;
         if (!validScale(snapshot)) {
           this.status.set('failed');
           return;
         }
-        const saved = await this.repo.save(snapshot);
+        const saved = await this.repo.save(snapshot, {
+          keepRecordings: recordingIdsOf(this.spareLevels()),
+        });
         if (gen !== this.generation) return;
         const settled = this.scale() === snapshot;
         // Keep the user's draft untouched (it may be mid-edit); adopt only the new revision,
-        // plus pictures the repository dropped because they no longer exist.
+        // plus missing pictures and recordings dropped by the repository.
         const dropped = new Set(
           snapshot.levels.flatMap((level, i) =>
             level.symbolId && !saved.levels[i]?.symbolId ? [level.symbolId] : [],
           ),
         );
+        const droppedClips = new Set(
+          snapshot.levels.flatMap((level, i) =>
+            level.recordingId && !saved.levels[i]?.recordingId ? [level.recordingId] : [],
+          ),
+        );
         this.scale.update((latest) => {
           if (!latest || latest.id !== saved.id) return latest;
-          const levels = dropped.size
-            ? latest.levels.map((level) =>
-                level.symbolId && dropped.has(level.symbolId) ? { ...level, symbolId: null } : level,
-              )
-            : latest.levels;
+          const levels = latest.levels.map((level) => {
+            if (level.symbolId && dropped.has(level.symbolId)) level = { ...level, symbolId: null };
+            if (level.recordingId && droppedClips.has(level.recordingId)) {
+              level = { ...level, recordingId: undefined };
+            }
+            return level;
+          });
           return { ...latest, levels, updatedAt: saved.updatedAt };
         });
         if (dropped.size) {
           this.notice.set(
             'Піктограму не знайдено (її могли видалити), тому її прибрано з шкали. Оберіть іншу.',
+          );
+        }
+        if (droppedClips.size) {
+          this.notice.set(
+            'Запис голосу не знайдено на цьому пристрої. За потреби запишіть голос знову.',
           );
         }
         if (settled) {

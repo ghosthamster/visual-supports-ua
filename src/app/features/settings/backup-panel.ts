@@ -1,5 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
-import { BackupService } from '../../core/services/backup.service';
+import { MAX_BACKUP_RECORDING_BYTES } from '../../core/recording';
+import {
+  BackupService,
+  RecordingExportError,
+  megabytes,
+  type RecordingExportInfo,
+} from '../../core/services/backup.service';
 import { VoiceSettingsService } from '../../core/services/voice-settings.service';
 import { THEME_STORAGE_KEY, ThemeService } from '../../core/theme.service';
 
@@ -30,6 +36,12 @@ export class BackupPanel {
   private readonly theme = inject(ThemeService);
   private readonly voice = inject(VoiceSettingsService);
   protected readonly confirmed = confirmed;
+  protected readonly megabytes = megabytes;
+  protected readonly limitBytes = MAX_BACKUP_RECORDING_BYTES;
+  /** Set while the user is asked what to do with recordings that do not fit into the file. */
+  protected readonly tooLarge = signal<(RecordingExportInfo & { reason?: string }) | undefined>(
+    undefined,
+  );
   protected readonly typedReplace = signal('');
   readonly resetSettings = output<void>();
   protected readonly pending = signal<PendingBackup | undefined>(undefined);
@@ -57,18 +69,49 @@ export class BackupPanel {
     }
   }
 
-  protected download() {
+  protected download(choice?: HTMLDialogElement) {
     return this.run(async () => {
-      const url = URL.createObjectURL(await this.service.exportBackup());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'vizualni-pidtrymky-' + localDate() + '.json';
+      const info = await this.service.recordingExportInfo();
+      if (!info.fits) {
+        // Never drop recordings silently: ask first.
+        this.tooLarge.set(info);
+        choice?.showModal();
+        return;
+      }
       try {
-        link.click();
-      } finally {
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        await this.save('include', info);
+      } catch (error) {
+        if (!(error instanceof RecordingExportError)) throw error;
+        this.tooLarge.set({ ...error.info, reason: error.message });
+        choice?.showModal();
       }
     });
+  }
+
+  protected downloadWithoutRecordings(choice: HTMLDialogElement) {
+    const info = this.tooLarge();
+    choice.close();
+    if (!info) return;
+    return this.run(() => this.save('omit', info));
+  }
+
+  private async save(recordings: 'include' | 'omit', info: RecordingExportInfo) {
+    const url = URL.createObjectURL(await this.service.exportBackup({ recordings }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'vizualni-pidtrymky-' + localDate() + '.json';
+    try {
+      link.click();
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    this.status.set(
+      recordings === 'omit'
+        ? `Резервну копію збережено без записів голосу (пропущено: ${info.count}). Вони залишилися на цьому пристрої.`
+        : info.count
+          ? `Резервну копію збережено разом із записами голосу (${info.count}).`
+          : 'Резервну копію збережено. Записів голосу немає.',
+    );
   }
 
   protected inspect(input: HTMLInputElement, dialog: HTMLDialogElement) {

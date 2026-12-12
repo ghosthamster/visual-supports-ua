@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -9,9 +10,26 @@ import {
   signal,
 } from '@angular/core';
 import type { Scale, ScaleLevel } from '../../core/scale';
+import { recordingIdsOf } from '../../core/recording';
+import { RecordingRepository } from '../../core/services/recording-repository';
+import { RecordingClips } from '../recording/recording-clips';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
 import { ShowBoard } from '../boards/show-board/show-board';
+
+const NUMBER_WORDS: readonly string[] = [
+  'нуль',
+  'один',
+  'два',
+  'три',
+  'чотири',
+  "п'ять",
+  'шість',
+  'сім',
+  'вісім',
+  "дев'ять",
+  'десять',
+];
 
 @Component({
   selector: 'app-scale-show',
@@ -112,6 +130,9 @@ export class ScaleShow {
   readonly soundChange = output<boolean>();
 
   private readonly speech = inject(UkSpeechService);
+  private readonly recordings = inject(RecordingRepository);
+  /** The teacher's recordings used by this scale, preloaded when it opens. */
+  private readonly clips = new RecordingClips();
   protected readonly unavailable = this.speech.unavailable;
   protected readonly selectedNumber = signal<number | null>(null);
 
@@ -123,6 +144,8 @@ export class ScaleShow {
 
   constructor() {
     effect(() => this.speech.setEnabled(this.scale().sound));
+    effect(() => this.clips.load(this.recordings, recordingIdsOf(this.scale().levels)));
+    inject(DestroyRef).onDestroy(() => this.clips.dispose());
   }
 
   protected badgeTextColor(hex: string): string {
@@ -137,9 +160,14 @@ export class ScaleShow {
   protected selectLevel(level: ScaleLevel): void {
     this.selectedNumber.set(level.number);
     this.speech.setEnabled(this.scale().sound);
-    const spoken = level.strategy
-      ? `${level.number}. ${level.label}. ${level.strategy}`
-      : `${level.number}. ${level.label}`;
-    this.speech.speak(spoken);
+    // The dictionary keys numbers as words («один»), not digits.
+    const segments = [NUMBER_WORDS[level.number] ?? String(level.number), level.label];
+    if (level.strategy) segments.push(level.strategy);
+    // A recording replaces the whole phrase (label and strategy), as the teacher recorded it.
+    this.speech.speak({
+      text: [String(level.number), ...segments.slice(1)].join('. '),
+      segments,
+      recording: this.clips.get(level.recordingId),
+    });
   }
 }

@@ -80,3 +80,21 @@ test('skips immutable caching with a warning when the rule limit would be exceed
   assert.match(result.warning, /exceed/);
   assert.ok(!result.text.includes('immutable'));
 });
+
+test('the checked-in _headers keeps the audio rules and leaves room for the generated ones', () => {
+  const text = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
+  assert.ok(text.includes(`/audio/uk/*\n  ${IMMUTABLE}\n`), 'voice files are immutable');
+  assert.ok(
+    text.includes('/audio/manifest.json\n  Cache-Control: no-cache'),
+    'manifest revalidates',
+  );
+  // One rule for all voice files: the bundle rules generated at build time need the rest.
+  assert.ok(countRules(text) <= 20, `static rules: ${countRules(text)}`);
+});
+
+test('the Permissions-Policy lets this site use the microphone (teacher recordings)', () => {
+  const text = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
+  const policy = text.split('\n').find((line) => line.includes('Permissions-Policy'));
+  assert.match(policy, /microphone=\(self\)/);
+  assert.match(policy, /camera=\(\)/);
+});
