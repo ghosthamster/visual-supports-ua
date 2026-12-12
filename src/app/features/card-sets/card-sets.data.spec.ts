@@ -16,7 +16,7 @@ import {
 } from './card-sets.data';
 
 describe('card-sets.data', () => {
-  it('defines all 19 expected preset sets with stable existing ids and valid metadata', () => {
+  it('defines all 28 expected preset sets with stable existing ids and valid metadata', () => {
     const ids = CARD_SETS_PRESETS.map((set) => set.id);
     expect(new Set(ids).size).toBe(CARD_SETS_PRESETS.length);
     expect(ids.slice(0, 7)).toEqual([
@@ -48,6 +48,15 @@ describe('card-sets.data', () => {
       'Ввічливі слова',
       'Свята',
       'Українська кухня',
+      'Домашні тварини',
+      'Дикі тварини',
+      'Птахи і комахи',
+      'Морські мешканці',
+      'Природа',
+      'Частини тіла',
+      'Професії',
+      'Музичні інструменти',
+      'Фрукти та овочі',
     ]);
 
     for (const preset of CARD_SETS_PRESETS) {
@@ -114,6 +123,12 @@ describe('card-sets.data', () => {
       'places',
       'actions',
       'rewards',
+      'animals',
+      'nature',
+      'body',
+      'clothes',
+      'home',
+      'transport',
     ];
 
     expect(FITZGERALD_KEY.map((item) => item.group)).toEqual([
