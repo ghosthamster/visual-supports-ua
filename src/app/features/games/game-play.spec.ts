@@ -105,9 +105,12 @@ describe('GamePlay', () => {
     const { root, cards, click, buttons } = start('show');
     const prompt = root.querySelector('h1')!.textContent!;
     expect(prompt).toMatch(/^Покажи, де (яблуко|банан)$/);
-    expect(speak).toHaveBeenCalledWith(prompt);
+    const word = prompt.replace('Покажи, де ', '');
+    // The prompt and the word are separate dictionary voice files; the device reads the full text.
+    const request = { text: prompt, segments: ['Покажи, де', word] };
+    expect(speak).toHaveBeenCalledWith(request);
     click(buttons('header button')[0]);
-    expect(speak).toHaveBeenNthCalledWith(2, prompt);
+    expect(speak).toHaveBeenNthCalledWith(2, request);
     click(cards.find((card) => prompt.includes(card.textContent!.trim()))!);
     expect(speak).toHaveBeenCalledTimes(2);
     expect(root.textContent).toContain('Готово!');

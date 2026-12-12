@@ -21,6 +21,8 @@ import { SymbolImage } from '../symbols/symbol-image';
 import { buildRound, type GameConfig, GAMES } from './game-config';
 import type { Pool } from './rounds';
 
+export const SHOW_PROMPT = 'Покажи, де';
+
 @Component({
   selector: 'app-game-play',
   imports: [ShowBoard, SymbolImage],
@@ -53,7 +55,7 @@ export class GamePlay implements OnInit {
   );
   protected readonly prompt = computed(() =>
     this.game() === 'show'
-      ? 'Покажи, де ' + this.round().cards[this.round().answer!].labelUk
+      ? SHOW_PROMPT + ' ' + this.round().cards[this.round().answer!].labelUk
       : this.title(),
   );
   protected readonly columns = computed(() => {
@@ -91,7 +93,10 @@ export class GamePlay implements OnInit {
   }
 
   protected repeat() {
-    this.speech.speak(this.prompt());
+    if (this.game() !== 'show') return this.speech.speak(this.prompt());
+    // «Покажи, де» and the word each have a dictionary voice file; the device reads the whole prompt.
+    const label = this.round().cards[this.round().answer!].labelUk;
+    this.speech.speak({ text: this.prompt(), segments: [SHOW_PROMPT, label] });
   }
 
   protected restart() {
