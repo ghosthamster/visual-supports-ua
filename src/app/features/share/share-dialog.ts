@@ -141,9 +141,11 @@ export class ShareDialog {
   /** A ShareError says what is wrong; a photo-heavy file that is too large also gets a way out. */
   private failure(error: unknown, fallback: string): string {
     if (!(error instanceof ShareError)) return fallback;
-    return error.code === 'too-large' && this.withPhotos() && this.photos() > 0
-      ? `${error.message} Спробуйте поділитися без фото: зніміть позначку «Додати мої фото».`
-      : error.message;
+    // ShareError messages are written for the person receiving a board; the sender needs their own.
+    if (error.code !== 'too-large') return fallback;
+    return this.withPhotos() && this.photos() > 0
+      ? 'Дошка з фото завелика для файлу. Спробуйте поділитися без фото: зніміть позначку «Додати мої фото».'
+      : 'Дошка завелика для файлу. Приберіть частину карток і спробуйте ще раз.';
   }
 
   protected closed(): void {

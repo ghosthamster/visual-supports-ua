@@ -133,7 +133,7 @@ describe('ShareDialog', () => {
     click('Завантажити файл');
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(root.querySelector('[role="alert"]')?.textContent).toContain('завелике');
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Дошка завелика для файлу');
     });
     expect(root.textContent).not.toContain('без фото');
     root.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
