@@ -26,10 +26,13 @@ that wrote it, plus my own lint/test/build run, before merging to main.
 
 - [x] feat/card-sets: PR #10 merged — «Набори карток» /sets: 8 printable sets (incl. «Безпека» with сховатися), S/M/L, Fitzgerald colours by word type + printed legend, 6mm key-ring hole, remembered print settings. Gemini → Claude review → Claude fixes; post-merge Codex/Gemini review pending (quota).
 
-- [~] feat/print-formats: «Формат друку» — A4 / workbook strips (≤160mm, several per sheet) / whiteboard (A4 landscape, big; each card full-page) (Claude)
-- [~] feat/visual-timer: /timer — Time-Timer-style shrinking disc, «Що потім?» picture, wake lock, tablet/whiteboard fullscreen (Claude)
-- [~] feat/vocabulary-more: grow dictionary 233 → ~420 verified pins (body/sensory/social/school/food/safety) (Claude)
+- [~] feat/print-formats: «Формат друку» — A4 / workbook strips (≤160mm, several per sheet) / whiteboard (A4 landscape, big; each card full-page) (Claude) — Claude hit 5h limit ~01:30; WIP saved (wip/print-formats), Codex finishing from 04:15
+- [~] feat/visual-timer: /timer — Time-Timer-style shrinking disc, «Що потім?» picture, wake lock, tablet/whiteboard fullscreen (Claude) — Claude hit limit; WIP (≈2.4k lines) on wip/timer, Gemini finishing from 04:15
+- [~] feat/vocabulary-more: Claude hit limit before committing; restarted 04:15 with ~120 prioritised words (Claude)
+- [~] Codex post-merge review of Claude-written fixes in #9/#10/#11 + editor a11y
 - [ ] Next: ready-made board templates on the library page (after timer, both touch library)
+
+Note: 01:30–04:10 all three providers were out of quota (Gemini 00:39, Claude ~01:30, Codex since 00:05); work resumed 04:15.
 
 ## Backlog (next, in order)
 1. Integration: library page, board editor with symbol picker (search, recent, favourites, photos), show + print routes wired to Dexie.
