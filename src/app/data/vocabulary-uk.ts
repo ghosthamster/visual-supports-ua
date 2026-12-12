@@ -6167,13 +6167,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'nature',
   },
   {
-    uk: 'іній',
-    aliases: ['інею'],
-    en: ['frost'],
-    arasaacId: 34323,
-    category: 'nature',
-  },
-  {
     uk: 'повінь',
     aliases: ['повені'],
     en: ['flood'],
@@ -6342,11 +6335,11 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'nature',
   },
   {
-    uk: 'стовбур',
-    aliases: ['стовбури', 'стовбурчик'],
-    en: ['trunk'],
+    uk: 'хобот',
+    aliases: ['хобота', 'хоботом'],
+    en: ['elephant trunk', 'trunk'],
     arasaacId: 7287,
-    category: 'nature',
+    category: 'animals',
   },
   {
     uk: 'корінь',
@@ -6364,7 +6357,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'паросток',
-    aliases: ['паростки', 'росток'],
+    aliases: ['паростки', 'пагін'],
     en: ['sprout'],
     arasaacId: 17183,
     category: 'nature',
@@ -6620,13 +6613,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['вказівного пальця'],
     en: ['forefinger', 'index finger'],
     arasaacId: 7791,
-    category: 'body',
-  },
-  {
-    uk: 'вітамін',
-    aliases: ['вітамінів', 'вітаміни'],
-    en: ['vitamins'],
-    arasaacId: 9170,
     category: 'body',
   },
   {
@@ -6960,13 +6946,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['ясен'],
     en: ['gum'],
     arasaacId: 39875,
-    category: 'body',
-  },
-  {
-    uk: 'інвалідне крісло',
-    aliases: ['інвалідного крісла'],
-    en: ['wheelchair', 'motorized wheelchair', 'electric wheelchair'],
-    arasaacId: 9121,
     category: 'body',
   },
   {
@@ -8250,13 +8229,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'actions',
   },
   {
-    uk: 'вертіти',
-    aliases: ['верчу', 'вертить', 'повертіти'],
-    en: ['turn over', 'turn'],
-    arasaacId: 9889,
-    category: 'actions',
-  },
-  {
     uk: 'вибачатися',
     aliases: ['вибачаюся', 'вибачається', 'вибачитися'],
     en: ['sorry', 'forgive', "i'm sorry!"],
@@ -8299,7 +8271,7 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'відмикати',
-    aliases: ['відмикаю', 'відмикає', 'відмкнути'],
+    aliases: ['відмикаю', 'відмикає', 'відімкнути'],
     en: ['open the lock', 'open lock', 'unlock'],
     arasaacId: 11161,
     category: 'actions',
@@ -8435,8 +8407,8 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'actions',
   },
   {
-    uk: 'згинати',
-    aliases: ['згинаю', 'згинає', 'згнути'],
+    uk: 'нахилятися',
+    aliases: ['нахилитися', 'нахиляюся', 'нахиляється'],
     en: ['bend', 'lean'],
     arasaacId: 9003,
     category: 'actions',
@@ -8519,15 +8491,9 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: "м'яти",
-    aliases: ['мну', 'мне', 'помясти'],
+    aliases: ['мну', 'мне', "пом'яти"],
     en: ['crumple', 'wrinkle'],
     arasaacId: 3254,
-    category: 'actions',
-  },
-  {
-    uk: 'малювати олівцем',
-    en: ['draw', 'mark', 'trace'],
-    arasaacId: 5506,
     category: 'actions',
   },
   {
@@ -8622,14 +8588,14 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
   },
   {
     uk: 'полоскати',
-    aliases: ['полощу', 'полоще', 'полоснути'],
+    aliases: ['полощу', 'полоще', 'прополоскати'],
     en: ['rinse'],
     arasaacId: 21343,
     category: 'actions',
   },
   {
-    uk: 'потягуватися',
-    aliases: ['потягуюся', 'потягується', 'потягнутися'],
+    uk: 'розтягувати',
+    aliases: ['розтягнути', 'розтягую', 'розтягує'],
     en: ['stretch'],
     arasaacId: 8574,
     category: 'actions',
@@ -8697,13 +8663,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     category: 'actions',
   },
   {
-    uk: 'рити',
-    aliases: ['рию', 'риє', 'вирити'],
-    en: ['unearth', 'exhume', 'excavate'],
-    arasaacId: 32378,
-    category: 'actions',
-  },
-  {
     uk: "розв'язувати",
     aliases: ["розв'язую", "розв'язує", "розв'язати"],
     en: ['untie', 'unleash'],
@@ -8729,12 +8688,6 @@ export const VOCABULARY_UK: VocabularyEntry[] = [
     aliases: ['розумію', 'розуміє', 'зрозуміти'],
     en: ['understand', 'understandable', 'intelligible'],
     arasaacId: 11697,
-    category: 'actions',
-  },
-  {
-    uk: 'різати папір',
-    en: ['cut'],
-    arasaacId: 5975,
     category: 'actions',
   },
   {
