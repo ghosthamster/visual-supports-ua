@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "visual-supports-ua",
+  "compatibility_date": "2026-12-08",
+  "assets": {
+    "directory": "./dist/visual-supports-ua/browser",
+    // Deep links such as /board/<id>/show and /import?b=… are client-side routes.
+    "not_found_handling": "single-page-application"
+  }
+}
