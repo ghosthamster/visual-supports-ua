@@ -49,6 +49,7 @@ for (const theme of THEMES) {
       ['card sets', '/sets', 'Набори карток'],
       ['card set «Прохання»', '/sets/requests', 'Прохання'],
       ['themes', '/themes', 'Порівняння тем оформлення'],
+      ['timer', '/timer', 'Таймер'],
       ['settings', '/settings', 'Налаштування'],
     ];
     for (const [name, url, heading] of pages) {
@@ -76,6 +77,15 @@ for (const theme of THEMES) {
       const picker = page.getByRole('dialog', { name: 'Вибір символу' });
       await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('пити');
       await expect(picker.locator('[data-tile^="search:"]').first()).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
+    test('running visual timer', async ({ page }) => {
+      await page.goto('/timer');
+      await page.getByRole('button', { name: 'обід', exact: true }).click();
+      await page.getByRole('button', { name: 'Запустити таймер' }).click();
+      const dialog = page.getByRole('dialog', { name: /Таймер/ });
+      await expect(dialog.getByRole('timer')).toBeVisible();
       await expectNoSeriousViolations(page);
     });
   });

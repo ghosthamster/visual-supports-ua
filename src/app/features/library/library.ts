@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, from, interval, map, of } from 'rxjs';
 import type { Board, BoardType, ChildProfile } from '../../core/models';
 import { BoardRepository } from '../../core/services/board-repository';
@@ -11,7 +11,7 @@ import { TemplateIllustration } from './template-illustration';
 
 @Component({
   selector: 'app-library',
-  imports: [BoardCard, TemplateIllustration],
+  imports: [BoardCard, RouterLink, TemplateIllustration],
   templateUrl: './library.html',
   styleUrls: ['./controls.scss', './library.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

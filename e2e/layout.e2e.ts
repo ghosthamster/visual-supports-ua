@@ -1,6 +1,15 @@
 import { expect, horizontalOverflow, test } from './fixtures';
 
-const ROUTES = ['/', '/sets', '/sets/requests', '/symbols', '/vocabulary', '/themes', '/settings'];
+const ROUTES = [
+  '/',
+  '/sets',
+  '/sets/requests',
+  '/symbols',
+  '/vocabulary',
+  '/themes',
+  '/timer',
+  '/settings',
+];
 
 // 320 is the narrowest phone width WCAG 1.4.10 (reflow) cares about.
 for (const width of [320, 330, 360]) {

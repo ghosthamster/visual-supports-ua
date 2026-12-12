@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -32,7 +33,20 @@ type GuardedAction = 'exit' | 'reset';
   templateUrl: './show-board.html',
   styleUrl: './show-board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ShowSoundService],
+  providers: [
+    {
+      provide: ShowSoundService,
+      useFactory: () => {
+        const inherited = inject(ShowSoundService, { optional: true, skipSelf: true });
+        if (inherited) {
+          return inherited;
+        }
+        const own = new ShowSoundService();
+        inject(DestroyRef).onDestroy(() => own.ngOnDestroy());
+        return own;
+      },
+    },
+  ],
   host: {
     '(document:fullscreenchange)': 'onFullscreenChange()',
     '[attr.data-theme]': 'highContrast() ? "contrast" : null',
@@ -49,6 +63,8 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   readonly closeOnExit = input<boolean>(true);
   /** Show a long-press / double-tap guarded reset button in the corner controls. */
   readonly showReset = input<boolean>(false);
+  /** Show the corner sound button. Hosts that own their sound setting (the timer) hide it. */
+  readonly soundToggle = input<boolean>(true);
 
   readonly exit = output<void>();
   readonly resetBoard = output<void>();

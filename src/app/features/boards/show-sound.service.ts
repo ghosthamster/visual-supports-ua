@@ -41,6 +41,28 @@ export class ShowSoundService implements OnDestroy {
     ]);
   }
 
+  /**
+   * Creates (or resumes) the AudioContext. Call from a user gesture, so a chime that has to
+   * sound later, with nobody touching the screen, is allowed to play.
+   */
+  unlock(): void {
+    this.ensureContext();
+  }
+
+  /** Soft, slow rising chime (twice) for the end of a visual timer. */
+  playTimerChime(): void {
+    if (!this.enabled()) {
+      return;
+    }
+    const arpeggio = [
+      { freq: 523.25, offsetSec: 0, durationSec: 0.9, gain: 0.09 },
+      { freq: 659.25, offsetSec: 0.35, durationSec: 0.9, gain: 0.09 },
+      { freq: 783.99, offsetSec: 0.7, durationSec: 1.1, gain: 0.09 },
+      { freq: 1046.5, offsetSec: 1.05, durationSec: 1.4, gain: 0.07 },
+    ];
+    this.playNotes([...arpeggio, ...arpeggio.map((n) => ({ ...n, offsetSec: n.offsetSec + 3 }))]);
+  }
+
   ngOnDestroy(): void {
     if (this.audioCtx) {
       void this.audioCtx.close().catch(() => undefined);

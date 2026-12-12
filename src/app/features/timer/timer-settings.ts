@@ -1,0 +1,173 @@
+import { VOCABULARY_UK, type VocabularyEntry } from '../../data/vocabulary-uk';
+
+export const TIMER_STORAGE_KEY = 'vs-ua-timer';
+
+export const MIN_SECONDS = 5;
+export const MAX_SECONDS = 99 * 60 + 55;
+export const PRESET_MINUTES = [1, 2, 3, 5, 10, 15] as const;
+
+export type TimerColor = 'red' | 'green' | 'blue' | 'gold';
+
+/** Each colour is bound to a step token pair, so it adapts to every theme. */
+export const TIMER_COLORS: readonly { id: TimerColor; label: string; step: 1 | 2 | 3 | 4 }[] = [
+  { id: 'red', label: 'Червоний', step: 1 },
+  { id: 'green', label: 'Зелений', step: 2 },
+  { id: 'blue', label: 'Синій', step: 3 },
+  { id: 'gold', label: 'Золотий', step: 4 },
+];
+
+export interface TimerThen {
+  arasaacId: number;
+  label: string;
+}
+
+export interface TimerSettings {
+  durationSec: number;
+  color: TimerColor;
+  then: TimerThen | null;
+  showDigits: boolean;
+  sound: boolean;
+}
+
+export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
+  durationSec: 5 * 60,
+  color: 'red',
+  then: null,
+  showDigits: false,
+  sound: true,
+};
+
+export function clampSeconds(seconds: number): number {
+  if (!Number.isFinite(seconds)) return DEFAULT_TIMER_SETTINGS.durationSec;
+  return Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, Math.round(seconds)));
+}
+
+export function pictogramUrl(id: number): string {
+  return `https://static.arasaac.org/pictograms/${id}/${id}_500.png`;
+}
+
+export function pictogramThumbUrl(id: number): string {
+  return `https://static.arasaac.org/pictograms/${id}/${id}_300.png`;
+}
+
+/** Validates whatever is stored: a bad or hand-edited value falls back to its default. */
+export function parseTimerSettings(raw: unknown): TimerSettings {
+  const defaults = DEFAULT_TIMER_SETTINGS;
+  if (typeof raw !== 'object' || raw === null) return { ...defaults };
+  const value = raw as Record<string, unknown>;
+  const color = TIMER_COLORS.find((c) => c.id === value['color'])?.id ?? defaults.color;
+  const then = value['then'] as Partial<TimerThen> | null | undefined;
+  const validThen =
+    then &&
+    typeof then === 'object' &&
+    typeof then.arasaacId === 'number' &&
+    Number.isInteger(then.arasaacId) &&
+    then.arasaacId > 0 &&
+    typeof then.label === 'string' &&
+    then.label.length > 0 &&
+    then.label.length <= 80
+      ? { arasaacId: then.arasaacId, label: then.label }
+      : null;
+  return {
+    durationSec: typeof value['durationSec'] === 'number' ? clampSeconds(value['durationSec']) : defaults.durationSec,
+    color,
+    then: validThen,
+    showDigits: typeof value['showDigits'] === 'boolean' ? value['showDigits'] : defaults.showDigits,
+    sound: typeof value['sound'] === 'boolean' ? value['sound'] : defaults.sound,
+  };
+}
+
+export function loadTimerSettings(storage: Pick<Storage, 'getItem'> | null = safeStorage()): TimerSettings {
+  try {
+    const text = storage?.getItem(TIMER_STORAGE_KEY);
+    return parseTimerSettings(text ? JSON.parse(text) : null);
+  } catch {
+    return { ...DEFAULT_TIMER_SETTINGS };
+  }
+}
+
+export function saveTimerSettings(
+  settings: TimerSettings,
+  storage: Pick<Storage, 'setItem'> | null = safeStorage(),
+): void {
+  try {
+    storage?.setItem(TIMER_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Private mode or full storage: the timer still works, it just forgets the settings.
+  }
+}
+
+function safeStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+// --- «Що потім?» pictogram options -------------------------------------------------------
+
+export interface ThenOption {
+  arasaacId: number;
+  label: string;
+  searchText: string[];
+}
+
+function normalize(text: string): string {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[’ʼ`‘´]/gu, "'")
+    .trim();
+}
+
+/** What a teacher is most likely to announce after a timer, shown before they type anything. */
+const POPULAR_LABELS = [
+  'їсти',
+  'пити',
+  'обід',
+  'сніданок',
+  'прогулянка',
+  'перерва',
+  'урок',
+  'мити руки',
+  'піти в туалет',
+  'малювати',
+  'читати',
+  'танцювати',
+  'співати',
+  'фізкультура',
+  'додому',
+  'сон',
+];
+
+function toOption(entry: VocabularyEntry): ThenOption | null {
+  if (!entry.arasaacId) return null;
+  return {
+    arasaacId: entry.arasaacId,
+    label: entry.uk,
+    searchText: [entry.uk, ...(entry.aliases ?? [])].map(normalize),
+  };
+}
+
+export const THEN_OPTIONS: readonly ThenOption[] = VOCABULARY_UK.map(toOption).filter(
+  (option): option is ThenOption => option !== null,
+);
+
+export const POPULAR_THEN_OPTIONS: readonly ThenOption[] = POPULAR_LABELS.map((label) =>
+  THEN_OPTIONS.find((option) => option.label === label),
+).filter((option): option is ThenOption => option !== undefined);
+
+export const THEN_RESULT_LIMIT = 24;
+
+export function searchThenOptions(query: string): readonly ThenOption[] {
+  const term = normalize(query);
+  if (!term) return POPULAR_THEN_OPTIONS;
+  const starts: ThenOption[] = [];
+  const contains: ThenOption[] = [];
+  for (const option of THEN_OPTIONS) {
+    if (option.searchText.some((text) => text.startsWith(term))) starts.push(option);
+    else if (option.searchText.some((text) => text.includes(term))) contains.push(option);
+  }
+  return [...starts, ...contains].slice(0, THEN_RESULT_LIMIT);
+}
