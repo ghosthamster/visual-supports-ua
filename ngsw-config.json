@@ -25,6 +25,16 @@
           "/media/*.woff2"
         ]
       }
+    },
+    {
+      "name": "audio",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": [
+          "/audio/**"
+        ]
+      }
     }
   ],
   "dataGroups": [
