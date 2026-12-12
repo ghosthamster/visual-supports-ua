@@ -11,10 +11,8 @@ import { contrastRatio, pickReadableTextColor } from '../boards/color-contrast';
 import { buildScaleFromTemplate, SCALE_TEMPLATES } from './scale-templates';
 
 describe('Scale templates and validation', () => {
-  it('provides 6 starter templates with unique ids and titles covering 3- and 5-level scales', () => {
-    expect(SCALE_TEMPLATES.length).toBeGreaterThanOrEqual(4);
-    expect(SCALE_TEMPLATES.length).toBeLessThanOrEqual(6);
-    expect(SCALE_TEMPLATES).toHaveLength(6);
+  it('provides 13 starter templates with unique ids and titles covering 3- and 5-level scales', () => {
+    expect(SCALE_TEMPLATES).toHaveLength(13);
 
     const ids = SCALE_TEMPLATES.map((t) => t.id);
     const titles = SCALE_TEMPLATES.map((t) => t.title);
@@ -27,8 +25,17 @@ describe('Scale templates and validation', () => {
       'Мій біль',
       'Скільки енергії',
       'Як я себе почуваю',
+      'Рівень тривоги',
+      'Рівень втоми',
+      'Розмір проблеми',
+      'Відчуття голоду',
+      'Особистий простір',
+      'Наскільки складне завдання',
+      'Чи потрібна перерва',
     ]);
     expect(SCALE_TEMPLATES.find((t) => t.title === 'Як я себе почуваю')?.levelCount).toBe(3);
+    expect(SCALE_TEMPLATES.find((t) => t.title === 'Особистий простір')?.levelCount).toBe(3);
+    expect(SCALE_TEMPLATES.find((t) => t.title === 'Чи потрібна перерва')?.levelCount).toBe(3);
   });
 
   it.each(SCALE_TEMPLATES)(

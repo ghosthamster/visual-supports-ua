@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { TOPICS } from '../src/app/features/talk/topics';
 import { expect, horizontalOverflow, test } from './fixtures';
 
 async function start(page: Page, title = 'Базові слова') {
@@ -203,7 +204,7 @@ for (const theme of ['day', 'night', 'calm', 'contrast']) {
     await page.goto('/');
     await page.getByRole('link', { name: 'Спілкування' }).click();
     await expect(page.getByRole('heading', { name: 'Дошки спілкування' })).toBeVisible();
-    await expect(page.locator('.topics button')).toHaveCount(12);
+    await expect(page.locator('.topics button')).toHaveCount(TOPICS.length);
     await page.evaluate(() => document.fonts.ready);
     for (const width of [320, 640, 781, 900, 1024, 1180, 1220, 1300]) {
       await page.setViewportSize({ width, height: 760 });

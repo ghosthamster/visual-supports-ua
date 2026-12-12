@@ -7,7 +7,7 @@ import { StoryTemplateService } from './story-template.service';
 import { STORY_TEMPLATES, storyTemplatePinnedId, storyTemplateWords } from './story-templates';
 
 describe('STORY_TEMPLATES', () => {
-  it('defines twelve starter Ukrainian social stories with unique ids and titles', () => {
+  it('defines 36 starter Ukrainian social stories with unique ids and titles', () => {
     expect(STORY_TEMPLATES.map((t) => t.title)).toEqual([
       'Я йду до перукаря',
       'Коли звучить тривога',
@@ -21,8 +21,33 @@ describe('STORY_TEMPLATES', () => {
       'Коли гучно',
       'Я їм у їдальні',
       'Я лягаю спати',
+      'Перший день у школі',
+      'Евакуація з будинку',
+      'Ми в укритті',
+      'У гостях у бабусі й дідуся',
+      'День народження друга',
+      'Коли я програю у грі',
+      'Коли плани змінюються',
+      'Ми йдемо в магазин',
+      'Ми їдемо потягом',
+      'Мені роблять щеплення',
+      'Я здаю аналіз крові',
+      'Купання і миття голови',
+      'Я чищу зуби',
+      'Туалет у школі',
+      'Я прошу про допомогу',
+      'Я ввічливо кажу «ні»',
+      'Я ділюся іграшками',
+      'Новий одяг',
+      'Новий рік',
+      'Я йду в басейн',
+      'День фотографій',
+      'Коли хтось плаче',
+      'Коли вимикають світло',
+      'Ремінь безпеки в машині',
     ]);
     expect(new Set(STORY_TEMPLATES.map((t) => t.id)).size).toBe(STORY_TEMPLATES.length);
+    expect(new Set(STORY_TEMPLATES.map((t) => t.title)).size).toBe(STORY_TEMPLATES.length);
   });
 
   it('references only curated VOCABULARY_UK entries with pinned ARASAAC ids', () => {
