@@ -1,5 +1,6 @@
 import { DOCUMENT, inject, Injectable, type OnDestroy, signal } from '@angular/core';
 import { bestLocalVoice, isRemoteVoice, pickVoice, rankUkrainianVoices } from '../uk-voice';
+import { AudioBlobCache } from './audio-blob-cache.service';
 import { DictionaryAudioService } from './dictionary-audio.service';
 import { VoiceSettingsService } from './voice-settings.service';
 
@@ -37,6 +38,7 @@ export class UkSpeechService implements OnDestroy {
   private readonly synth = this.win?.speechSynthesis;
   private readonly settings = inject(VoiceSettingsService);
   private readonly dictionary = inject(DictionaryAudioService);
+  private readonly blobs = inject(AudioBlobCache);
   private audio?: HTMLAudioElement;
   private objectUrl?: string;
   private voices: SpeechSynthesisVoice[] = [];
@@ -152,6 +154,8 @@ export class UkSpeechService implements OnDestroy {
     }
 
     const tap = this.tapId;
+    // Start loading every segment now (the cache shares in-flight loads), so the gaps stay short.
+    for (const url of urls) void this.blobs.get(url);
     const playAt = (index: number) => {
       if (tap !== this.tapId) return;
       const advance = () => {
@@ -168,7 +172,12 @@ export class UkSpeechService implements OnDestroy {
           this.speakWithDevice(text);
         }
       };
-      if (!this.playClip(urls[index], false, failed, advance)) failed();
+      // The file is played from a Blob, not from its URL: see AudioBlobCache. A file that cannot be
+      // loaded counts as a playback failure. A tap or stop meanwhile makes this result stale.
+      void this.blobs.get(urls[index]).then((blob) => {
+        if (tap !== this.tapId) return;
+        if (!blob || !this.playClip(URL.createObjectURL(blob), true, failed, advance)) failed();
+      });
     };
     playAt(0);
   }
@@ -212,10 +221,11 @@ export class UkSpeechService implements OnDestroy {
       if (isObjectUrl) URL.revokeObjectURL(url);
       return false;
     }
+    // Owned from here on: stopClip revokes it, including when the element cannot be created.
+    this.objectUrl = isObjectUrl ? url : undefined;
     try {
       const clip = new AudioCtor();
       this.audio = clip;
-      this.objectUrl = isObjectUrl ? url : undefined;
       const fallBack = () => {
         if (this.audio !== clip) return;
         this.stopClip();
