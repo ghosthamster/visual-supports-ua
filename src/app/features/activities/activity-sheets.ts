@@ -86,6 +86,7 @@ export class ActivitySheets {
     });
 
     afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') return;
       // Fit the physical A4 sheet without reflowing its contents on narrow screens.
       const observer = new ResizeObserver(([entry]) => {
         this.scale.set(Math.min(1, entry.contentRect.width / ((210 * 96) / 25.4)));
