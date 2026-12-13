@@ -127,6 +127,7 @@ describe('BackupService', () => {
         symbols: 0,
         profiles: 0,
         recordings: 0,
+      passports: 0,
         recordingsOmitted: 0,
       });
       await backups.importBackup(old, 'merge');
@@ -225,9 +226,10 @@ describe('BackupService', () => {
     expect(await backups.inspectBackup(file)).toEqual({
       ...counts,
       recordings: 0,
+      passports: 0,
       recordingsOmitted: 0,
     });
-    expect(await backups.localCounts()).toEqual({ ...counts, recordings: 0 });
+    expect(await backups.localCounts()).toEqual({ ...counts, recordings: 0, passports: 0 });
     const newer = await repo.save({ ...saved, title: 'Змінено' });
     await backups.importBackup(file, 'merge');
     expect(await repo.get(board.id)).toEqual(newer);
@@ -390,6 +392,7 @@ describe('BackupService', () => {
       profiles: 1,
       symbols: 1,
       recordings: 0,
+      passports: 0,
       recordingsOmitted: 0,
     });
     await expect(backups.inspectBackup(new Blob(['{']))).rejects.toThrow('пошкоджено');
@@ -448,6 +451,7 @@ describe('BackupService', () => {
       symbols: 0,
       profiles: 2,
       recordings: 0,
+      passports: 0,
     });
   });
 
@@ -564,6 +568,7 @@ describe('BackupService', () => {
       symbols: 0,
       profiles: 0,
       recordings: 0,
+      passports: 0,
       recordingsOmitted: 0,
     });
     await backups.importBackup(v1, 'merge');

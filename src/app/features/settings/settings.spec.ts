@@ -75,6 +75,7 @@ describe('Settings', () => {
       profiles: 2,
       symbols: 45,
       recordings: 0,
+      passports: 2,
       recordingsOmitted: 0,
     });
     backup.localCounts.mockResolvedValue({
@@ -85,6 +86,7 @@ describe('Settings', () => {
       profiles: 1,
       symbols: 12,
       recordings: 0,
+      passports: 3,
     });
     backup.recordingExportInfo.mockResolvedValue({ count: 0, bytes: 0, fits: true });
     TestBed.configureTestingModule({
@@ -261,9 +263,9 @@ describe('Settings', () => {
     expect(backup.inspectBackup).toHaveBeenCalledWith(file);
     expect(dialog().textContent).toMatch(/Дошок — 3, символів — 45, профілів —\s*2/);
     expect(dialog().textContent).toMatch(
-      /соціальних історій —\s*4, дошок спілкування —\s*5, шкал —\s*6/,
+      /соціальних історій —\s*4, дошок спілкування —\s*5, шкал —\s*6, паспортів дітей —\s*2/,
     );
-    expect(dialog().textContent).toContain('соціальних історій, дошок спілкування і');
+    expect(dialog().textContent).toContain('соціальних історій, дошок спілкування,');
     expect(backup.importBackup).not.toHaveBeenCalled();
     await click('Об’єднати');
     expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
@@ -293,7 +295,7 @@ describe('Settings', () => {
     await click('Замінити все');
     expect(dialog().textContent).toMatch(/дошок — 7, символів —\s*12, профілів — 1/);
     expect(dialog().textContent).toMatch(
-      /соціальних історій —\s*8, дошок спілкування —\s*9, шкал —\s*10/,
+      /соціальних історій —\s*8, дошок спілкування —\s*9, шкал —\s*10, паспортів дітей —\s*3/,
     );
     expect(button(dialog(), 'Підтвердити заміну').disabled).toBe(true);
     expect(backup.importBackup).not.toHaveBeenCalled();

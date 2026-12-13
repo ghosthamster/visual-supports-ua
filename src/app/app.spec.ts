@@ -50,6 +50,7 @@ describe('App', () => {
     expect(moreLinks.map((a) => a.textContent?.trim())).toEqual([
       'Готові дошки',
       'Шкали',
+      'Паспорт дитини',
       'Набори',
       'Символи',
       'Ігри',
@@ -110,8 +111,10 @@ describe('App', () => {
   });
 
   it('closes «Більше» on outside click and on navigation, and marks «Більше» active for its routes', async () => {
-    // Keep the production routes and guards without rendering the entire dictionary in jsdom.
-    TestBed.overrideProvider(SEARCH_VOCABULARY, { useValue: [] });
+    // Exercise the real vocabulary route without rendering thousands of unrelated tiles.
+    TestBed.overrideProvider(SEARCH_VOCABULARY, {
+      useValue: [{ uk: 'книга', en: ['book'], category: 'school' }],
+    });
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
 
@@ -144,6 +147,11 @@ describe('App', () => {
 
     const setsLink = popover.querySelector<HTMLAnchorElement>('a[href="/sets"]');
     expect(setsLink?.getAttribute('aria-current')).toBe('page');
+
+    await router.navigateByUrl('/passports');
+    await fixture.whenStable();
+    expect(trigger.classList.contains('active')).toBe(true);
+    expect(popover.querySelector('a[href="/passports"]')?.getAttribute('aria-current')).toBe('page');
 
     // Sub-route under Symbols (/vocabulary) also keeps «Більше» active.
     await router.navigateByUrl('/vocabulary');

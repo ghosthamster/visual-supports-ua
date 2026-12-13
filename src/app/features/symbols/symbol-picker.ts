@@ -133,8 +133,11 @@ export class SymbolPicker implements OnDestroy {
   /** Key of the tile that opened the confirm step, to put focus back on Back. */
   private chosenKey: string | null = null;
 
-  /** Opens the modal with a fresh search tab. Focus returns to the opener on close. */
-  async open(): Promise<void> {
+  /**
+   * Opens the modal, on the search tab unless another is asked for (e.g. «Мої фото» to choose a
+   * photo). Focus returns to the opener on close.
+   */
+  async open(initialTab: PickerTab = 'search'): Promise<void> {
     const dialog = this.dialog().nativeElement;
     if (dialog.open) return;
     this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -142,7 +145,11 @@ export class SymbolPicker implements OnDestroy {
     this.active = true;
     const session = this.session;
     dialog.showModal();
-    this.focusAfterRender(this.queryInput);
+    if (initialTab === 'search') this.focusAfterRender(this.queryInput);
+    else {
+      void this.selectTab(initialTab, false);
+      dialog.querySelector<HTMLElement>('#picker-tab-' + initialTab)?.focus();
+    }
     try {
       const { skin, hair } = await this.settings.load();
       if (session !== this.session) return;
