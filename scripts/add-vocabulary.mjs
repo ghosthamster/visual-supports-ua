@@ -382,6 +382,9 @@ async function main() {
   for (const [category, count] of result.byCategory) {
     console.log(`  ${category.padEnd(12)} ${count}`);
   }
+  if (result.written) {
+    console.log('\nNext: node scripts/build-vocabulary-pins.mjs (regenerates the slim pin index).');
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

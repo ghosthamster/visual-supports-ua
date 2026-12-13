@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { CARD_SETS_PRESETS, CARD_SETS_PRINT_SETTINGS_KEY } from './card-sets.data';
 import { CARD_SETS_ROUTES } from './card-sets.routes';
@@ -101,8 +101,14 @@ describe('Card sets feature', () => {
     input!.dispatchEvent(new Event('input'));
     harness.detectChanges();
 
+    // The dictionary is a lazy chunk: the first search shows a loading line, then the results.
+    expect(el.textContent).toContain('Завантажуємо словник');
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(el.querySelectorAll('.search-result-btn').length).toBeGreaterThan(0);
+    });
+    expect(el.textContent).not.toContain('Завантажуємо словник');
     const results = Array.from(el.querySelectorAll<HTMLButtonElement>('.search-result-btn'));
-    expect(results.length).toBeGreaterThan(0);
     const alarmResult = results.find((btn) => btn.textContent?.includes('повітряна тривога'));
     expect(alarmResult).toBeDefined();
 

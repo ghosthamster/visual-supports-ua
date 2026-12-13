@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { type VocabularyCategory, type VocabularyEntry } from '../../data/vocabulary-uk';
 import { ArasaacClient } from '../../core/services/arasaac-client';
-import { SEARCH_VOCABULARY } from '../../core/services/symbol-search.service';
+import { VocabularyService } from '../../core/services/vocabulary.service';
 import { CATEGORY_LABELS } from '../../data/category-labels';
 
 interface Group {
@@ -29,27 +29,42 @@ function normalize(text: string): string {
 })
 export class VocabularyPage {
   private readonly client = inject(ArasaacClient);
-  private readonly vocabulary = inject(SEARCH_VOCABULARY);
+  private readonly dictionary = inject(VocabularyService);
+  /** The full dictionary is a lazy chunk: empty until it has loaded. */
+  private readonly vocabulary = computed(() => this.dictionary.entries() ?? []);
 
   protected readonly filter = signal('');
   protected readonly onlyMissing = signal(false);
+  protected readonly loading = computed(() => this.dictionary.entries() === null);
+  protected readonly loadFailed = this.dictionary.loadFailed;
 
-  protected readonly total = this.vocabulary.length;
-  protected readonly missing = this.vocabulary.filter((entry) => !entry.arasaacId).length;
+  protected readonly total = computed(() => this.vocabulary().length);
+  protected readonly missing = computed(
+    () => this.vocabulary().filter((entry) => !entry.arasaacId).length,
+  );
+
+  constructor() {
+    void this.dictionary.load().catch(() => undefined);
+  }
+
+  protected retry(): void {
+    void this.dictionary.load().catch(() => undefined);
+  }
 
   protected readonly groups = computed<Group[]>(() => {
+    const vocabulary = this.vocabulary();
     const query = normalize(this.filter());
     const onlyMissing = this.onlyMissing();
     const known = Object.keys(CATEGORY_LABELS);
     const order = [
       ...known,
-      ...new Set(this.vocabulary.map((entry) => entry.category).filter((c) => !known.includes(c))),
+      ...new Set(vocabulary.map((entry) => entry.category).filter((c) => !known.includes(c))),
     ];
     return order
       .map((category) => ({
         category,
         label: CATEGORY_LABELS[category as VocabularyCategory] ?? category,
-        entries: this.vocabulary.filter(
+        entries: vocabulary.filter(
           (entry) =>
             entry.category === category &&
             (!onlyMissing || !entry.arasaacId) &&
