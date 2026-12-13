@@ -622,6 +622,27 @@ describe('connect worksheets', () => {
     );
   });
 
+  it('uses the available pictures up to the saved count and skips missing records', () => {
+    const available = new Map(symbols);
+    available.delete(STARTER[1]);
+    const pictures = STARTER.slice(0, 5);
+    const [page] = worksheets({ ...config({}, 6), pictures }, available).pages;
+    expect(page).toMatchObject({
+      kind: 'connect',
+      pictures: pictures.flatMap((key) => available.get(key) ?? []),
+    });
+  });
+
+  it('rejects blank labels and labels that become identical in the printed case', () => {
+    const records = new Map(symbols);
+    records.set(STARTER[0], { ...records.get(STARTER[0])!, labelUk: '   ' });
+    expect(worksheets(config(), records).pages).toHaveLength(0);
+    records.set(STARTER[0], { ...records.get(STARTER[0])!, labelUk: 'Straße' });
+    records.set(STARTER[1], { ...records.get(STARTER[1])!, labelUk: 'Strasse' });
+    expect(worksheets(config({ letterCase: 'upper' }), records).pages).toHaveLength(0);
+    expect(worksheets(config({ letterCase: 'app' }), records, 'upper').pages).toHaveLength(0);
+  });
+
   it('asks for at least three pictures and for different labels', () => {
     const few = new Map(STARTER.slice(0, 2).map((key) => [key, symbols.get(key)!]));
     const result = worksheets({ ...config(), pictures: STARTER.slice(0, 2) }, few);

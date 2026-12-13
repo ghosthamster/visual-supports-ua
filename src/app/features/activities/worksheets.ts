@@ -148,18 +148,21 @@ function build(
       // Handled by tracing() / sequencing() before picture-pool slicing.
       return { pages: [] };
     case 'connect': {
-      const words = chosen.map((record) => cleanLabel(record.labelUk));
+      const { letterCase, answerKey } = config.connect;
+      const words = chosen.map((record) =>
+        tracingText(cleanLabel(record.labelUk), letterCase, appCase),
+      );
+      if (words.some((word) => !word)) {
+        return { pages: [], hint: 'Для цього завдання виберіть малюнки з підписами.' };
+      }
       if (new Set(words.map(normalizeUkSearch)).size < chosen.length) {
         return { pages: [], hint: 'Для цього завдання виберіть малюнки з різними підписами.' };
       }
-      const { letterCase, answerKey } = config.connect;
-      const lines = connectLines(chosen, seed);
+      const lines = connectLines(words, seed);
       const page = {
         kind: 'connect' as const,
-        pictures: lines.left,
-        words: lines.right.map((record) =>
-          tracingText(cleanLabel(record.labelUk), letterCase, appCase),
-        ),
+        pictures: chosen,
+        words: lines.right,
         answers: lines.answers,
       };
       const pages: Sheet[] = [{ ...page, key: false }];
