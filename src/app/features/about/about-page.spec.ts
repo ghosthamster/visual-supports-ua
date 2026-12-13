@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
-import { version as packageVersion } from '../../../../package.json';
+import { formatBuildDate } from './about-page';
 import { AboutPage } from './about-page';
 
 describe('AboutPage', () => {
-  it('renders features, local data info, ARASAAC attribution, tips, feedback placeholder, and version', async () => {
+  it('renders features, local data info, ARASAAC attribution, tips, feedback link, and version', async () => {
     await TestBed.configureTestingModule({
       imports: [AboutPage],
       providers: [provideRouter([])],
@@ -77,9 +77,24 @@ describe('AboutPage', () => {
     expect(text).toContain('колонтитули');
     expect(text).toContain('Ламінування');
 
-    // Feedback placeholder (no invented email or link) and version
-    expect(text).toContain('Зворотний зв’язок: незабаром');
+    // Feedback goes to the public issue tracker (no invented email) and the version is not a placeholder
+    expect(text).toContain('Повідомити про помилку чи ідею — GitHub');
+    expect(text).not.toContain('незабаром');
+    const feedback = el.querySelector<HTMLAnchorElement>('a[href*="github.com"]');
+    expect(feedback?.getAttribute('href')).toBe(
+      'https://github.com/ghosthamster/visual-supports-ua/issues',
+    );
+    expect(feedback?.rel).toContain('noopener');
     expect(el.querySelector('a[href^="mailto:"]')).toBeNull();
-    expect(text).toContain(packageVersion);
+    expect(text).toContain('Версія застосунку:');
+    expect(text).not.toContain('0.0.0');
+  });
+
+  it('formats the build date in Ukrainian', () => {
+    expect(formatBuildDate('2026-12-14')).toBe('14 грудня 2026');
+    expect(formatBuildDate('2027-03-01')).toBe('1 березня 2027');
+    expect(formatBuildDate(null)).toBeNull();
+    expect(formatBuildDate('14.12.2026')).toBeNull();
+    expect(formatBuildDate('2026-13-01')).toBeNull();
   });
 });

@@ -60,7 +60,11 @@ test.describe('first-visit welcome and /about', () => {
     await expect(page.locator('main')).toContainText('CC BY-NC-SA 4.0');
     await expect(page.locator('main')).toContainText('На початковий екран');
     await expect(page.locator('main')).toContainText('Фактичний розмір / 100%');
-    await expect(page.locator('main')).toContainText('Зворотний зв’язок: незабаром');
+    await expect(page.getByRole('link', { name: /Повідомити про помилку чи ідею/ })).toHaveAttribute(
+      'href',
+      'https://github.com/ghosthamster/visual-supports-ua/issues',
+    );
+    await expect(page.locator('main')).not.toContainText('0.0.0');
     await expect(page.locator('main')).toContainText('Застосунок нічого не надсилає автоматично');
     await expect(page.locator('main')).not.toContainText('ніколи не залишають пристрій');
   });
