@@ -415,8 +415,26 @@ describe('UkSpeechService', () => {
       await flush();
       expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
       expect(FakeAudio.all).toHaveLength(1);
-      expect(audio().played).toEqual([expect.stringMatching(/^data:/), 'blob:audio/uk/aaa.mp3']);
+      expect(audio().clips).toEqual(['blob:audio/uk/aaa.mp3']);
       expect(spoken).toEqual([]);
+    });
+
+    it('unlocks the element again on every tap, so a first tap outside a gesture does not lock it', async () => {
+      const service = TestBed.inject(UkSpeechService);
+      service.speak('мама');
+      await flush();
+      service.speak('мама');
+      await flush();
+      const unlocks = audio().played.filter((src) => src.startsWith('data:'));
+      expect(unlocks).toHaveLength(2);
+      // Each unlock comes right before its clip, never after it.
+      expect(
+        audio()
+          .played.map((src) => (src.startsWith('data:') ? 'u' : 'c'))
+          .join(''),
+      ).toBe('ucuc');
+      expect(audio().src).toBe('blob:audio/uk/aaa.mp3');
+      expect(audio().paused).toBe(false);
     });
 
     it('aborts a superseded MP3 request without clearing its replacement', async () => {

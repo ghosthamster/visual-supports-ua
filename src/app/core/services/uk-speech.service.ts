@@ -151,11 +151,17 @@ export class UkSpeechService implements OnDestroy {
     });
   }
 
-  /** WebKit grants playback per element. Prime it in the tap, before waiting for any files. */
+  /**
+   * WebKit grants playback per element, and only to a play() call made inside a user gesture.
+   * Prime the element in the tap, before waiting for any files. This runs on every tap, not just
+   * the first: a first speak() that is not a gesture (a game that reads its prompt when it opens)
+   * is refused, and the element would then stay locked for the whole session. The element is idle
+   * here (stopPlayback ran first), and the unlock source is dropped before the real clip is set.
+   */
   private unlockAudio(): void {
-    if (this.audio || !this.win?.Audio) return;
+    if (!this.win?.Audio) return;
     try {
-      this.audio = new this.win.Audio();
+      this.audio ??= new this.win.Audio();
       this.audio.src = SILENT_WAV;
       void this.audio.play()?.catch(() => undefined);
     } catch {
