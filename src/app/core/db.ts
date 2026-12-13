@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
+import type { KeyringSet } from './keyring';
 import type { AppSettings, Board, ChildProfile, Story, SymbolRecord } from './models';
 import type { RecordingRecord } from './recording';
 import type { Scale } from './scale';
@@ -14,6 +15,7 @@ export class AppDb extends Dexie {
   childProfiles!: EntityTable<ChildProfile, 'id'>;
   settings!: EntityTable<AppSettings, 'id'>;
   recordings!: EntityTable<RecordingRecord, 'id'>;
+  keyringSets!: EntityTable<KeyringSet, 'id'>;
 
   constructor(name = 'visual-supports-ua') {
     super(name);
@@ -34,6 +36,8 @@ export class AppDb extends Dexie {
     this.version(4).stores({ scales: 'id, updatedAt' });
     // Teacher voice recordings (blobs), referenced by id from talk cells and scale levels.
     this.version(5).stores({ recordings: 'id, createdAt' });
+    // «Картки на брелок»: printable keyring card sets. Existing tables are untouched.
+    this.version(6).stores({ keyringSets: 'id, updatedAt' });
   }
 }
 

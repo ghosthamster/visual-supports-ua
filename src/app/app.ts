@@ -29,6 +29,7 @@ export type NavIcon =
   | 'talk'
   | 'templates'
   | 'scales'
+  | 'keyrings'
   | 'sets'
   | 'symbols'
   | 'games'
@@ -58,6 +59,7 @@ export const MORE_NAV_ITEMS: readonly NavItem[] = [
   { path: '/templates', label: 'Готові дошки', icon: 'templates' },
   { path: '/scales', label: 'Шкали', icon: 'scales' },
   { path: '/sets', label: 'Набори', icon: 'sets' },
+  { path: '/keyrings', label: 'Картки на брелок', icon: 'keyrings' },
   { path: '/symbols', label: 'Символи', icon: 'symbols', matchPrefixes: ['/vocabulary'] },
   { path: '/games', label: 'Ігри', icon: 'games' },
   { path: '/timer', label: 'Таймер', icon: 'timer' },

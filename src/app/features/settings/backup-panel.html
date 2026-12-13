@@ -48,7 +48,8 @@
     <strong>
       Дошок — {{ backup.counts.boards }}, символів — {{ backup.counts.symbols }}, профілів —
       {{ backup.counts.profiles }}, соціальних історій — {{ backup.counts.stories }}, дошок
-      спілкування — {{ backup.counts.talkBoards }}, шкал — {{ backup.counts.scales }}, записів
+      спілкування — {{ backup.counts.talkBoards }}, шкал — {{ backup.counts.scales }}, наборів
+      на брелок — {{ backup.counts.keyringSets }}, записів
       голосу — {{ backup.counts.recordings }}.
     </strong>
     @if (backup.counts.recordingsOmitted) {
@@ -63,7 +64,7 @@
         На цьому пристрої буде видалено: дошок — {{ backup.local.boards }}, символів —
         {{ backup.local.symbols }}, профілів — {{ backup.local.profiles }}, соціальних історій —
         {{ backup.local.stories }}, дошок спілкування — {{ backup.local.talkBoards }}, шкал —
-        {{ backup.local.scales }}, записів голосу — {{ backup.local.recordings }}. Цю дію неможливо
+        {{ backup.local.scales }}, наборів на брелок — {{ backup.local.keyringSets }}, записів голосу — {{ backup.local.recordings }}. Цю дію неможливо
         скасувати.
       </p>
       <button [disabled]="busy()" (click)="download(voiceChoice)">

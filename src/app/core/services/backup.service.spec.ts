@@ -124,6 +124,7 @@ describe('BackupService', () => {
         stories: story ? 1 : 0,
         talkBoards: talk ? 1 : 0,
         scales: 0,
+        keyringSets: 0,
         symbols: 0,
         profiles: 0,
         recordings: 0,
@@ -221,7 +222,7 @@ describe('BackupService', () => {
     board.cells[9] = { label: 'дай', group: 'requests', symbolId: photo.id };
     const saved = await repo.save({ ...board, size: '2×2', sound: false, sentence: true });
     const file = await backups.exportBackup();
-    const counts = { boards: 1, stories: 1, talkBoards: 1, scales: 0, symbols: 1, profiles: 0 };
+    const counts = { boards: 1, stories: 1, talkBoards: 1, scales: 0, keyringSets: 0, symbols: 1, profiles: 0 };
     expect(await backups.inspectBackup(file)).toEqual({
       ...counts,
       recordings: 0,
@@ -387,6 +388,7 @@ describe('BackupService', () => {
       stories: 0,
       talkBoards: 0,
       scales: 0,
+      keyringSets: 0,
       profiles: 1,
       symbols: 1,
       recordings: 0,
@@ -445,6 +447,7 @@ describe('BackupService', () => {
       stories: 0,
       talkBoards: 0,
       scales: 0,
+      keyringSets: 0,
       symbols: 0,
       profiles: 2,
       recordings: 0,
@@ -561,6 +564,7 @@ describe('BackupService', () => {
       stories: 0,
       talkBoards: 0,
       scales: 0,
+      keyringSets: 0,
       symbols: 0,
       profiles: 0,
       recordings: 0,

@@ -72,6 +72,12 @@ export const routes: Routes = [
         data: { title: 'Шкали' },
       },
       {
+        path: 'keyrings',
+        loadChildren: () =>
+          import('./features/keyrings/keyrings.routes').then((m) => m.KEYRINGS_ROUTES),
+        data: { title: 'Картки на брелок' },
+      },
+      {
         path: 'games',
         loadComponent: () => import('./features/games/games-page').then((m) => m.GamesPage),
         canActivate: [kidSessionGuard],

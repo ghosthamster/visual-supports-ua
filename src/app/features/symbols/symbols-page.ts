@@ -65,9 +65,10 @@ export class SymbolsPage {
     storyIds: [],
     talkBoardIds: [],
     scaleIds: [],
+    keyringSetIds: [],
   });
   protected readonly usageText = computed(() => {
-    const { boardIds, storyIds, talkBoardIds, scaleIds } = this.usage();
+    const { boardIds, storyIds, talkBoardIds, scaleIds, keyringSetIds } = this.usage();
     const places: string[] = [];
     const sources: string[] = [];
     if (boardIds.length) {
@@ -85,6 +86,10 @@ export class SymbolsPage {
     if (scaleIds.length) {
       places.push(this.scalesPhrase(scaleIds.length));
       sources.push('шкал');
+    }
+    if (keyringSetIds.length) {
+      places.push(this.keyringSetsPhrase(keyringSetIds.length));
+      sources.push('наборів карток на брелок');
     }
     if (!places.length) return null;
     return { places: joinList(places), sources: joinList(sources) };
@@ -187,7 +192,7 @@ export class SymbolsPage {
     const record = this.toDelete();
     if (!record) return;
     if (this.usageText() && !clearReferences) return;
-    const { boardIds, storyIds, talkBoardIds, scaleIds } = this.usage();
+    const { boardIds, storyIds, talkBoardIds, scaleIds, keyringSetIds } = this.usage();
     this.error.set('');
     try {
       await this.library.deleteSafely(record.id, {
@@ -195,6 +200,7 @@ export class SymbolsPage {
         confirmedStoryIds: storyIds,
         confirmedTalkBoardIds: talkBoardIds,
         confirmedScaleIds: scaleIds,
+        confirmedKeyringSetIds: keyringSetIds,
       });
     } catch (error) {
       if (error instanceof SymbolInUseError) {
@@ -225,6 +231,12 @@ export class SymbolsPage {
   protected scalesPhrase(count: number): string {
     const word = count % 10 === 1 && count % 100 !== 11 ? 'шкалі' : 'шкалах';
     return `${count === 1 ? 'в' : 'у'} ${count} ${word}`;
+  }
+
+  /** «в 1 наборі карток на брелок», «у 2 наборах карток на брелок». */
+  protected keyringSetsPhrase(count: number): string {
+    const word = count % 10 === 1 && count % 100 !== 11 ? 'наборі' : 'наборах';
+    return `${count === 1 ? 'в' : 'у'} ${count} ${word} карток на брелок`;
   }
 
   protected onPicked(): void {
