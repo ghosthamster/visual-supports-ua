@@ -31,7 +31,7 @@
         type="button"
         class="vs-btn vs-btn--accent"
         (click)="print()"
-        [disabled]="!result().pages.length"
+        [disabled]="!result().pages.length || !!printHint()"
       >
         <svg
           viewBox="0 0 24 24"
@@ -163,7 +163,7 @@
             Праворуч лише слова
           </label>
         }
-        @if (state.kind !== 'colour' && state.kind !== 'trace') {
+        @if (state.kind !== 'colour' && state.kind !== 'trace' && state.kind !== 'connect') {
           <label class="check">
             <input
               type="checkbox"
@@ -362,6 +362,33 @@
             />
             Аркуш із відповідями
           </label>
+        }
+        @if (state.kind === 'connect') {
+          <label
+            >Регістр літер
+            <select
+              class="vs-control"
+              [ngModel]="state.connect.letterCase"
+              (ngModelChange)="connect({ letterCase: $event })"
+            >
+              @for (item of tracingCases; track item.id) {
+                <option [ngValue]="item.id">{{ item.title }}</option>
+              }
+            </select>
+          </label>
+          <label class="check">
+            <input
+              type="checkbox"
+              [ngModel]="state.connect.answerKey"
+              (ngModelChange)="connect({ answerKey: $event })"
+            />
+            Аркуш із відповідями
+          </label>
+          <p>
+            Ліворуч — малюнки, праворуч — їхні назви в іншому порядку. Дитина з’єднує крапку біля
+            кожного малюнка з крапкою біля відповідного слова. На аркуші з відповідями ці лінії
+            показано сірим кольором.
+          </p>
         }
         @if (state.kind === 'sort') {
           @for (
@@ -593,6 +620,9 @@
       @if (result().hint; as hint) {
         <p class="hint no-print" role="status">{{ hint }}</p>
       } @else {
+        @if (printHint(); as hint) {
+          <p class="hint no-print" role="status">{{ hint }}</p>
+        }
         <app-activity-sheets [pages]="result().pages" [options]="current" [settings]="settings()" />
       }
     </div>

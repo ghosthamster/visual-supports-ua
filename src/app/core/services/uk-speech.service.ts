@@ -67,6 +67,9 @@ export class UkSpeechService implements OnDestroy {
   /** True when the browser has no Ukrainian voice or no Web Speech synthesis support. */
   readonly unavailable = signal(false);
 
+  /** The current request exhausted its recorded and dictionary audio sources. */
+  readonly usingDevice = signal(false);
+
   /** Available Ukrainian voices, best first, without duplicates. */
   readonly ukVoices = signal<SpeechSynthesisVoice[]>([]);
 
@@ -272,8 +275,12 @@ export class UkSpeechService implements OnDestroy {
 
   private speakWithDevice(text: string): void {
     this.abortFetch();
-    if (!text || !this.enabled) return;
-    if (!this.synth || !this.win?.SpeechSynthesisUtterance) return;
+    if (!this.enabled) return;
+    this.usingDevice.set(true);
+    if (!text || !this.synth || !this.win?.SpeechSynthesisUtterance) {
+      this.unavailable.set(true);
+      return;
+    }
     this.refreshVoices();
     this.pending = text;
     if (this.voice) {
@@ -291,6 +298,7 @@ export class UkSpeechService implements OnDestroy {
 
   private stopPlayback(): void {
     this.tapId++;
+    this.usingDevice.set(false);
     clearTimeout(this.gapTimer);
     this.gapTimer = undefined;
     clearTimeout(this.waitTimer);

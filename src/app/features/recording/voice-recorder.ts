@@ -8,11 +8,13 @@ import {
   inject,
   Injector,
   input,
+  type OnChanges,
   type OnDestroy,
+  type SimpleChanges,
   output,
   signal,
 } from '@angular/core';
-import { MAX_RECORDING_MS } from '../../core/recording';
+import { MAX_RECORDING_MS, type RecordingRecord } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { VoiceRecorderService } from '../../core/services/voice-recorder.service';
 
@@ -89,8 +91,8 @@ const WARN_SECONDS_LEFT = 3;
         <p role="alert">{{ text }}</p>
       }
       <p class="hint">
-        Запис триває до {{ max }} с і зберігається лише на цьому пристрої. У посилання на дошку він
-        не потрапляє.
+        Запис триває до {{ max }} с. Він зберігається на цьому пристрої та входить до резервної
+        копії, якщо ви зберігаєте її із записами. У посилання для обміну запис не потрапляє.
       </p>
       <div class="visually-hidden" role="status" aria-live="polite">
         @for (item of announcements(); track item.id) {
@@ -128,8 +130,10 @@ const WARN_SECONDS_LEFT = 3;
     }
   `,
 })
-export class VoiceRecorder implements OnDestroy {
+export class VoiceRecorder implements OnChanges, OnDestroy {
   readonly recordingId = input<string | undefined>();
+  /** Editors with atomic saves keep new and undoable clips in memory. */
+  readonly drafts = input<Map<string, RecordingRecord>>();
   /** What is being recorded, for screen readers. */
   readonly label = input('');
   /** A new recording was stored under this id. */
@@ -189,6 +193,19 @@ export class VoiceRecorder implements OnDestroy {
     });
   }
 
+  ngOnChanges(changes: SimpleChanges): void {
+    // An editor can reuse the same controls for a different page after reorder, undo or reload.
+    if (changes['recordingId'] || changes['drafts']) {
+      this.playGeneration++;
+      this.stopPlayback();
+      this.message.set('');
+    }
+    if (changes['drafts'] && !changes['drafts'].firstChange && this.busy()) {
+      this.recordGeneration++;
+      this.recorder.cancel();
+    }
+  }
+
   protected seconds(): number {
     return Math.floor(this.recorder.elapsedMs() / 1000);
   }
@@ -233,9 +250,10 @@ export class VoiceRecorder implements OnDestroy {
     try {
       const clip = await this.recorder.record();
       if (!clip || generation !== this.recordGeneration) return;
+      const drafts = this.drafts();
       let id: string;
       try {
-        id = await this.repo.add(clip.blob, clip.durationMs);
+        id = await this.repo.add(clip.blob, clip.durationMs, drafts);
       } catch (error) {
         if (generation === this.recordGeneration) {
           this.message.set(
@@ -248,10 +266,11 @@ export class VoiceRecorder implements OnDestroy {
       }
       if (generation !== this.recordGeneration) {
         // Closed or superseded while the clip was being stored: nobody owns it, so remove it.
-        await this.repo.delete(id).catch(() => undefined);
+        if (drafts) drafts.delete(id);
+        else await this.repo.delete(id).catch(() => undefined);
         return;
       }
-      this.announce('Запис збережено');
+      if (!drafts) this.announce('Запис збережено');
       this.recorded.emit(id);
     } finally {
       if (!this.destroyed) {
@@ -277,7 +296,7 @@ export class VoiceRecorder implements OnDestroy {
     this.message.set('');
     const generation = ++this.playGeneration;
     try {
-      const blob = (await this.repo.blobs([id])).get(id);
+      const blob = this.drafts()?.get(id)?.blob ?? (await this.repo.blobs([id])).get(id);
       if (generation !== this.playGeneration) return;
       if (!blob) throw new Error('missing');
       this.stopPlayback();

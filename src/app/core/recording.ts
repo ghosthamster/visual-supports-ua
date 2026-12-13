@@ -50,7 +50,7 @@ export function validRecordingMeta(record: Partial<RecordingRecord>): boolean {
   );
 }
 
-/** Ids of the recordings a board or scale refers to. */
+/** Ids of the recordings a board, scale or story refers to. */
 export function recordingIdsOf(items: readonly ({ recordingId?: string } | null | undefined)[]) {
   return [...new Set(items.flatMap((item) => (item?.recordingId ? [item.recordingId] : [])))];
 }

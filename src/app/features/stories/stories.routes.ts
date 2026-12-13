@@ -1,8 +1,7 @@
 import { type CanDeactivateFn, Routes } from '@angular/router';
 import { kidSessionGuard } from '../kid-home/kid-session';
-import type { StorySession } from './story-session';
 
-const saveStory: CanDeactivateFn<{ session: StorySession }> = (page) => page.session.canLeave();
+const saveStory: CanDeactivateFn<{ canLeave(): Promise<boolean> }> = (page) => page.canLeave();
 
 export const STORIES_ROUTES: Routes = [
   {

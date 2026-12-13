@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  connectLines,
   findSame,
   lotto,
   lottoHandsCanDiffer,
@@ -160,5 +161,50 @@ describe('worksheet generator', () => {
     expect(() => findSame([1, 2, 3, 4], 3, 5, 0)).toThrow(RangeError);
     expect(() => findSame([1, 2, 3, 4], 6, 4, 0)).toThrow(RangeError);
     expect(() => findSame(pictures, 4, 3, 0)).toThrow(RangeError);
+  });
+
+  it('connects pictures to words in a shuffled right column that is never in the left order', () => {
+    const manySeeds = [...seeds, ...Array.from({ length: 200 }, (_, i) => i + 1)];
+    for (let n = 3; n <= 6; n++) {
+      const ids = pictures.slice(0, n);
+      const outcomes = new Set<string>();
+      for (const seed of manySeeds) {
+        const lines = connectLines(ids, seed);
+        expect(lines).toEqual(connectLines(ids, seed));
+        expect(lines.left).toEqual(ids);
+        expect(new Set(lines.right)).toEqual(new Set(ids));
+        expect(lines.right).toHaveLength(n);
+        expect(lines.right).not.toEqual(ids);
+        outcomes.add(lines.right.join(','));
+      }
+      expect(outcomes.size).toBeGreaterThan(1);
+    }
+  });
+
+  it('maps every picture to the right-column row that holds its word', () => {
+    for (let n = 3; n <= 6; n++) {
+      const ids = pictures.slice(0, n);
+      for (const seed of seeds) {
+        const { left, right, answers } = connectLines(ids, seed);
+        expect(answers).toHaveLength(n);
+        // Every right-column row is the answer of exactly one picture.
+        expect([...answers].sort((a, b) => a - b)).toEqual(ids.map((_, i) => i));
+        expect(answers.every((row, i) => right[row] === left[i])).toBe(true);
+      }
+    }
+  });
+
+  it('keeps connecting to 3–6 distinct pictures', () => {
+    expect(() => connectLines(pictures.slice(0, 2), 1)).toThrow(RangeError);
+    expect(() => connectLines(pictures.slice(0, 7), 1)).toThrow(RangeError);
+    expect(() => connectLines([1, 2, 2, 3], 1)).toThrow(RangeError);
+    expect(() => connectLines(pictures.slice(0, 3), 1)).not.toThrow();
+    expect(() => connectLines(pictures.slice(0, 6), 1)).not.toThrow();
+  });
+
+  it('does not change the pictures it was given', () => {
+    const ids = Object.freeze(pictures.slice(0, 5));
+    expect(() => connectLines(ids, 9)).not.toThrow();
+    expect(ids).toEqual(pictures.slice(0, 5));
   });
 });

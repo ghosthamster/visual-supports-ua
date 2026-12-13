@@ -24,6 +24,7 @@ import {
   Category,
   ColouringConfig,
   COLOURING_LABELS,
+  ConnectConfig,
   COLOURING_PER_PAGE,
   loadConfig,
   Options,
@@ -56,6 +57,10 @@ import { minimum, usablePictures, worksheets } from './worksheets';
 export class ActivitiesPage {
   private readonly document = inject(DOCUMENT);
   private readonly library = inject(SymbolLibraryService);
+  private readonly sheets = viewChild(ActivitySheets);
+  protected readonly printHint = computed(() =>
+    this.config().kind === 'connect' ? this.sheets()?.connectPrintHint() : '',
+  );
   private readonly picker = viewChild.required(SymbolPicker);
   private readonly storage = this.getStorage();
   private pickTarget: 'pictures' | 'sequence' | number = 'pictures';
@@ -199,6 +204,10 @@ export class ActivitiesPage {
     this.update({ tracing });
   }
 
+  protected connect(changes: Partial<ConnectConfig>) {
+    this.update({ connect: { ...this.config().connect, ...changes } });
+  }
+
   protected sequence(changes: Partial<SequencingConfig>) {
     const prev = this.config().sequencing;
     const next = { ...prev, ...changes };
@@ -327,6 +336,11 @@ export class ActivitiesPage {
       this.configure({ seed: nextSequenceSeed(this.sequenceStepCount(), seed) });
       return;
     }
+    if (kind === 'connect') {
+      // The same order of the same pictures would look like nothing happened.
+      this.configure({ seed: nextSequenceSeed(this.count(), seed) });
+      return;
+    }
     this.configure({
       seed:
         kind === 'sort' || kind === 'pairs'
@@ -336,6 +350,6 @@ export class ActivitiesPage {
   }
 
   protected print() {
-    if (this.result().pages.length) this.document.defaultView?.print();
+    if (this.result().pages.length && !this.printHint()) this.document.defaultView?.print();
   }
 }

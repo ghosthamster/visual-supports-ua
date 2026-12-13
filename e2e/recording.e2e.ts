@@ -206,6 +206,31 @@ test('talk: Save waits for a stopped recording to be stored', async ({ page }) =
   await expect.poll(() => savedRecordingRefs(page)).toBe(1);
 });
 
+test('story: wait for a stopped clip, play it once, and keep undo audio out of storage', async ({
+  page,
+}) => {
+  const { spoken, played } = await mockMedia(page);
+  const finish = await delayClipStore(page);
+  await page.goto('/stories');
+  await page.getByRole('button', { name: /^Я мию руки/ }).click();
+  await page.getByRole('checkbox', { name: /Читати сторінки/ }).check();
+  const first = page.getByRole('group', { name: 'Власний голос: сторінка 1', exact: true });
+  await first.getByRole('button', { name: /Записати голос/ }).click();
+  await first.getByRole('button', { name: 'Зупинити запис' }).click();
+  await page.getByRole('link', { name: 'Читати', exact: true }).click();
+  await finish();
+  await expect(page.getByRole('button', { name: 'Прочитати сторінку 1 вголос' })).toBeVisible();
+  await expect.poll(() => played.filter((src) => src === 'blob:')).toHaveLength(1);
+  expect(spoken).toEqual([]);
+  await page.keyboard.press('Escape');
+  await first.getByRole('button', { name: 'Видалити запис' }).click();
+  await expect.poll(() => recordingCount(page)).toBe(0);
+  await page.getByRole('button', { name: 'Скасувати останню зміну' }).click();
+  await expect.poll(() => recordingCount(page)).toBe(1);
+  await page.reload();
+  await expect(first.getByRole('button', { name: 'Прослухати' })).toBeVisible();
+});
+
 test('scale: navigation waits for the stopped clip and its level to be saved', async ({ page }) => {
   await mockMedia(page);
   const finish = await delayClipStore(page);

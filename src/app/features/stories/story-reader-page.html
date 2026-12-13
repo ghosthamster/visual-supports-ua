@@ -3,8 +3,9 @@
     [title]="story.title"
     [closeOnExit]="false"
     [showReset]="currentPage() > 0 || finished()"
-    [soundToggle]="false"
-    (exit)="session.goBack()"
+    [speechEnabled]="soundEnabled()"
+    (speechEnabledChange)="changeSound($event)"
+    (exit)="leave()"
     (resetBoard)="restart()"
   >
     <div
@@ -46,10 +47,7 @@
           [attr.aria-label]="'Сторінка ' + (currentPage() + 1) + ' з ' + totalPages()"
         >
           @if (visibleSymbols().length) {
-            <div
-              class="pictures"
-              [class.pictures--pair]="visibleSymbols().length === 2"
-            >
+            <div class="pictures" [class.pictures--pair]="visibleSymbols().length === 2">
               @for (item of visibleSymbols(); track item.id + '-' + $index) {
                 <div class="picture-card">
                   <img crossorigin="anonymous" [src]="item.src" [alt]="item.alt" />
@@ -68,6 +66,37 @@
             >
               {{ pageText() }}
             </p>
+          }
+
+          @if (canRead()) {
+            <div class="read-aloud">
+              <button
+                type="button"
+                class="read-btn"
+                [disabled]="!soundEnabled()"
+                [attr.aria-label]="'Прочитати сторінку ' + (currentPage() + 1) + ' вголос'"
+                (click)="read()"
+              >
+                <svg
+                  width="28"
+                  height="28"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M11 5 6 9H3v6h3l5 4V5Z" fill="currentColor" />
+                  <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+                </svg>
+                <span>Прочитати сторінку</span>
+              </button>
+              @if (!soundEnabled() || silent()) {
+                <small class="muted-note" role="status">без звуку</small>
+              }
+            </div>
           }
         </section>
 

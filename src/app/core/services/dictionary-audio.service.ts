@@ -1,4 +1,4 @@
-import { DestroyRef, DOCUMENT, inject, Injectable } from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 
 /** Where the pre-generated voice files live (relative to <base href>). */
 export const AUDIO_MANIFEST_URL = 'audio/manifest.json';
@@ -34,7 +34,7 @@ export function aliasSoundsLikeLabel(alias: string, label: string): boolean {
 @Injectable({ providedIn: 'root' })
 export class DictionaryAudioService {
   private readonly doc = inject(DOCUMENT);
-  private files: Record<string, string> = {};
+  private readonly files = signal<Record<string, string>>({});
   private aliases = new Map<string, string>();
   private loading?: Promise<void>;
   private loaded = false;
@@ -73,7 +73,8 @@ export class DictionaryAudioService {
   urlFor(text: string): string | undefined {
     const key = normalizeSpeechText(text);
     if (!key) return undefined;
-    const file = this.files[key] ?? this.files[this.aliases.get(key) ?? ''];
+    const files = this.files();
+    const file = files[key] ?? files[this.aliases.get(key) ?? ''];
     return typeof file === 'string' && /^[A-Za-z0-9]+\.mp3$/.test(file)
       ? AUDIO_FOLDER + file
       : undefined;
@@ -82,8 +83,8 @@ export class DictionaryAudioService {
   private async fetchAll(): Promise<boolean> {
     const [files, aliases] = await Promise.all([this.fetchManifest(), this.buildAliases()]);
     if (!files || !aliases) return false;
-    this.files = files;
     this.aliases = aliases;
+    this.files.set(files);
     return true;
   }
 

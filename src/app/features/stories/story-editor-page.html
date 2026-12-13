@@ -25,7 +25,7 @@
       type="button"
       aria-label="Скасувати останню зміну"
       title="Скасувати (Ctrl+Z)"
-      [disabled]="!history().length"
+      [disabled]="!history().length || recordingBusy()"
       (click)="undo()"
     >
       <svg
@@ -62,7 +62,7 @@
   @if (session.status() === 'conflict') {
     <div class="conflict" role="alert">
       Історію змінено в іншій вкладці.
-      <button type="button" class="vs-btn" (click)="session.reload()">
+      <button type="button" class="vs-btn" [disabled]="recordingBusy()" (click)="session.reload()">
         Завантажити нову версію
       </button>
     </div>
@@ -72,6 +72,9 @@
   }
   @if (session.error()) {
     <p class="error-banner" role="alert">{{ session.error() }}</p>
+  }
+  @if (session.notice()) {
+    <p class="error-banner" role="status">{{ session.notice() }}</p>
   }
 
   <h1 class="sr-only">Редактор соціальної історії</h1>
@@ -124,6 +127,23 @@
           }
         </div>
       </div>
+
+      <div class="style-group">
+        <label class="checkbox-field">
+          <input
+            #autoReadBox
+            type="checkbox"
+            [checked]="story.autoRead === true"
+            aria-describedby="auto-read-hint"
+            (change)="setAutoRead(autoReadBox.checked)"
+          />
+          <span>Читати сторінки вголос автоматично</span>
+        </label>
+        <small id="auto-read-hint" class="field-hint">
+          Коли відкривається сторінка, звучить ваш запис. Якщо його немає, текст читає голос
+          застосунку або пристрою.
+        </small>
+      </div>
     </div>
   </div>
 
@@ -131,18 +151,14 @@
 
   <section class="pages-list" aria-label="Сторінки історії">
     @for (page of story.pages; track $index; let i = $index) {
-      <article
-        #pageCard
-        class="page-card"
-        [attr.aria-label]="'Сторінка ' + (i + 1)"
-      >
+      <article #pageCard class="page-card" [attr.aria-label]="'Сторінка ' + (i + 1)">
         <header class="page-head">
           <h2>Сторінка {{ i + 1 }}</h2>
           <div class="page-tools">
             <button
               type="button"
               class="vs-btn vs-btn--secondary icon-btn move-up"
-              [disabled]="i === 0"
+              [disabled]="i === 0 || recordingBusy()"
               [attr.aria-label]="'Перемістити сторінку ' + (i + 1) + ' вище'"
               title="Вище"
               (click)="movePage(i, -1)"
@@ -152,7 +168,7 @@
             <button
               type="button"
               class="vs-btn vs-btn--secondary icon-btn move-down"
-              [disabled]="i === story.pages.length - 1"
+              [disabled]="i === story.pages.length - 1 || recordingBusy()"
               [attr.aria-label]="'Перемістити сторінку ' + (i + 1) + ' нижче'"
               title="Нижче"
               (click)="movePage(i, 1)"
@@ -162,7 +178,7 @@
             <button
               type="button"
               class="vs-btn vs-btn--secondary remove-btn"
-              [disabled]="story.pages.length <= minPages"
+              [disabled]="story.pages.length <= minPages || recordingBusy()"
               [attr.aria-label]="'Видалити сторінку ' + (i + 1)"
               (click)="removePage(i)"
             >
@@ -276,7 +292,11 @@
                 [class.is-over-limit]="page.text.length > maxPageTextLength"
                 [attr.aria-label]="
                   page.text.length > maxPageTextLength
-                    ? 'Символів: ' + page.text.length + ' з ' + maxPageTextLength + ' (перевищено ліміт)'
+                    ? 'Символів: ' +
+                      page.text.length +
+                      ' з ' +
+                      maxPageTextLength +
+                      ' (перевищено ліміт)'
                     : 'Символів: ' + page.text.length + ' з ' + maxPageTextLength
                 "
               >
@@ -298,6 +318,16 @@
               [value]="page.text"
               (input)="updateText(i, textInput.value)"
             ></textarea>
+            <div class="voice-area">
+              <h3 class="field-label">Мій голос для сторінки {{ i + 1 }}</h3>
+              <app-voice-recorder
+                [recordingId]="page.recordingId"
+                [drafts]="session.recordingDrafts()"
+                [label]="'сторінка ' + (i + 1)"
+                (recorded)="onRecorded(i, $event)"
+                (removed)="onRecordingRemoved(i)"
+              />
+            </div>
           </div>
         </div>
       </article>

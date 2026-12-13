@@ -3,6 +3,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { Story, SymbolRecord } from '../../core/models';
+import { recordingIdsOf, type RecordingRecord } from '../../core/recording';
 import {
   StoryConflictError,
   StoryDeletedError,
@@ -44,6 +45,14 @@ export class StorySession {
   readonly story = signal<Story | undefined>(undefined);
   readonly error = signal('');
   readonly status = signal<'saved' | 'saving' | 'failed' | 'conflict'>('saved');
+  /** Said once when a save had to drop a page recording that no longer exists on this device. */
+  readonly notice = signal('');
+  /** A remote revision must not move another page under a live microphone. */
+  recordingBusy: () => boolean = () => false;
+  readonly recordingDrafts = computed(() => {
+    this.revision();
+    return new Map<string, RecordingRecord>();
+  });
 
   readonly images = computed(() =>
     Object.fromEntries(Array.from(this.pictures(), ([id, picture]) => [id, picture?.url ?? ''])),
@@ -112,7 +121,7 @@ export class StorySession {
       } while (this.saving !== saving);
       if (!stored) this.deleted();
       else if (stored.updatedAt > this.lastSavedAt) {
-        if (this.pending.length || this.status() === 'conflict') {
+        if (this.pending.length || this.recordingBusy() || this.status() === 'conflict') {
           clearTimeout(this.timer);
           this.status.set('conflict');
         } else {
@@ -132,7 +141,15 @@ export class StorySession {
     void this.resolvePictures(story, picked).catch(() => {
       if (generation === this.generation) this.error.set('Не вдалося завантажити символи.');
     });
-    this.pending = [() => this.repository.save(story, this.lastSavedAt)];
+    this.pending = [
+      async () => {
+        const saved = await this.repository.save(story, this.lastSavedAt, {
+          drafts: this.recordingDrafts(),
+        });
+        this.dropLostRecordings(story, saved);
+        return saved;
+      },
+    ];
     if (this.status() === 'conflict') return;
     this.status.set('saving');
     clearTimeout(this.timer);
@@ -188,6 +205,27 @@ export class StorySession {
     return this.saving;
   }
 
+  /** The repository drops references to recordings that are gone; do the same in the editor. */
+  private dropLostRecordings(sent: Story, saved: Story): void {
+    const kept = new Set(recordingIdsOf(saved.pages));
+    const lost = new Set(recordingIdsOf(sent.pages).filter((id) => !kept.has(id)));
+    if (!lost.size) return;
+    this.story.update((latest) =>
+      latest && latest.id === saved.id
+        ? {
+            ...latest,
+            pages: latest.pages.map((page) => {
+              if (!page.recordingId || !lost.has(page.recordingId)) return page;
+              const { recordingId, ...rest } = page;
+              void recordingId;
+              return rest;
+            }),
+          }
+        : latest,
+    );
+    this.notice.set('Запис голосу не знайдено на цьому пристрої. За потреби запишіть голос знову.');
+  }
+
   private deleted(): void {
     this.generation++;
     clearTimeout(this.timer);
@@ -213,6 +251,7 @@ export class StorySession {
       this.status.set('saved');
     }
     this.error.set('');
+    this.notice.set('');
     try {
       const story = stored ?? (await this.repository.get(id));
       if (generation !== this.generation) return;
@@ -220,14 +259,16 @@ export class StorySession {
         if (keep) {
           this.deleted();
         } else {
-          this.error.set('Історію не знайдено. Можливо, її видалено або збережено в іншому браузері.');
+          this.error.set(
+            'Історію не знайдено. Можливо, її видалено або збережено в іншому браузері.',
+          );
         }
         return;
       }
       const ids = this.collectSymbolIds(story);
       const fetched = await this.fetchPictureRecords(ids);
       if (generation !== this.generation) return;
-      if (keep && editSeq !== this.editSeq) {
+      if (keep && (editSeq !== this.editSeq || this.recordingBusy())) {
         // Local edits arrived while the remote revision was loading; enter conflict instead
         // of overwriting the local edit or advancing lastSavedAt over the remote revision.
         clearTimeout(this.timer);
@@ -245,7 +286,7 @@ export class StorySession {
       this.story.set(story);
     } catch {
       if (generation === this.generation) {
-        if (keep && editSeq !== this.editSeq) {
+        if (keep && (editSeq !== this.editSeq || this.recordingBusy())) {
           clearTimeout(this.timer);
           this.status.set('conflict');
         } else {

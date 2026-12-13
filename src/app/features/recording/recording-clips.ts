@@ -1,32 +1,34 @@
+import { signal } from '@angular/core';
 import type { RecordingRepository } from '../../core/services/recording-repository';
 
 /**
- * The teacher's recordings for the board or scale that is shown, preloaded when the show mode
+ * The teacher's recordings for the board, scale or story that is shown, preloaded when the show mode
  * opens. `get` hands back the clip at once when it is loaded (playing inside the tap keeps
  * iOS happy), or a promise while it is still loading.
  */
 export class RecordingClips {
-  private clips: Map<string, Blob> | undefined = new Map();
+  private readonly clips = signal<Map<string, Blob> | undefined>(new Map());
   private loading: Promise<Map<string, Blob>> = Promise.resolve(new Map());
   private generation = 0;
   private key = '';
 
   /** Starts loading these ids; a newer call supersedes an older one that is still running. */
   load(repo: RecordingRepository, ids: readonly string[]): void {
-    const key = [...ids].sort().join('|');
+    const key = JSON.stringify([...ids].sort());
     // The board changed in some other way (a sound toggle): keep what is already loaded.
     if (key === this.key && this.generation > 0) return;
     this.key = key;
     const generation = ++this.generation;
     if (!ids.length) {
-      this.clips = new Map();
-      this.loading = Promise.resolve(this.clips);
+      const empty = new Map<string, Blob>();
+      this.clips.set(empty);
+      this.loading = Promise.resolve(empty);
       return;
     }
-    this.clips = undefined;
+    this.clips.set(undefined);
     this.loading = repo.blobs(ids).catch(() => new Map<string, Blob>());
     void this.loading.then((clips) => {
-      if (generation === this.generation) this.clips = clips;
+      if (generation === this.generation) this.clips.set(clips);
     });
   }
 
@@ -35,9 +37,15 @@ export class RecordingClips {
     this.generation++;
   }
 
+  /** A pending load may still supply the clip. */
+  missing(id: string): boolean {
+    return this.clips()?.has(id) === false;
+  }
+
   get(id: string | undefined): Blob | Promise<Blob | undefined> | undefined {
     if (!id) return undefined;
-    if (this.clips) return this.clips.get(id);
+    const clips = this.clips();
+    if (clips) return clips.get(id);
     const generation = this.generation;
     return this.loading.then((clips) =>
       generation === this.generation ? clips.get(id) : undefined,
