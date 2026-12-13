@@ -79,6 +79,23 @@ export function matchingPairs<T>(items: readonly T[], seed: number) {
   return left.map((target, i) => ({ target, match: right[i] }));
 }
 
+/**
+ * Picture-to-word worksheet: the pictures keep their order in the left column, the same items
+ * come back in the right column in a seeded shuffle that is never the identity order.
+ * `answers[i]` is the right-column position of the word for `left[i]`.
+ */
+export function connectLines<T>(items: readonly T[], seed: number) {
+  if (items.length < 3 || items.length > 6 || new Set(items).size !== items.length) {
+    throw new RangeError('Connecting needs 3–6 distinct pictures');
+  }
+  const order = shuffleSequence(
+    items.map((_, index) => index),
+    seed,
+  );
+  const answers = items.map((_, index) => order.indexOf(index));
+  return { left: [...items], right: order.map((index) => items[index]), answers };
+}
+
 export function findSame<T>(items: readonly T[], rows: number, options: number, seed: number) {
   const pool = [...new Set(items)];
   if (

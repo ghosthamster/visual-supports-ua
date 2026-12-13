@@ -838,3 +838,134 @@ test('sequencing: teacher builds a custom sequence with the picture picker', asy
   await imagesLoaded(page, '.sequence img');
   await checkSheets(page, 2);
 });
+
+test('connect: pictures on the left, shuffled words on the right, dots, answer key and print', async ({
+  page,
+}) => {
+  await start(page, 'З’єднай лінією');
+  await expect(page.locator('.worksheet h2').first()).toHaveText('З’єднай лінією');
+  const rows = () => page.locator('.connect-picture').count();
+  expect(await rows()).toBe(5);
+  await expect(page.locator('.connect-word')).toHaveCount(5);
+  // A clear dot at the start and at the end of every row, and no lines on the blank sheet.
+  await expect(page.locator('.connect-lines .dot')).toHaveCount(10);
+  await expect(page.locator('.connect-lines .answer')).toHaveCount(0);
+  await expect(page.locator('.connect-lines')).toHaveAttribute('aria-hidden', 'true');
+  // Words never come in the order of the pictures.
+  const pictureWords = () =>
+    page
+      .locator('.connect-picture img')
+      .evaluateAll((images) => images.map((image) => (image as HTMLImageElement).alt));
+  const words = () => page.locator('.connect-word').allTextContents();
+  const lowered = (list: string[]) => list.map((word) => word.toLocaleLowerCase('uk-UA'));
+  expect(lowered(await words())).not.toEqual(lowered(await pictureWords()));
+  expect(lowered(await words()).sort()).toEqual(lowered(await pictureWords()).sort());
+
+  const original = await words();
+  await page.getByRole('button', { name: 'Перемішати ще раз' }).click();
+  await expect.poll(words).not.toEqual(original);
+  expect(lowered(await words())).not.toEqual(lowered(await pictureWords()));
+
+  // 3 to 6 rows.
+  await page.getByLabel('Кількість малюнків').selectOption({ label: '3' });
+  await expect(page.locator('.connect-picture')).toHaveCount(3);
+  await page.getByLabel('Кількість малюнків').selectOption({ label: '6' });
+  await expect(page.locator('.connect-word')).toHaveCount(6);
+  await expect(page.getByLabel('Кількість малюнків').locator('option')).toHaveText([
+    '3',
+    '4',
+    '5',
+    '6',
+  ]);
+
+  // Word case, and the saved answer-key page.
+  await page.getByLabel('Регістр літер').selectOption({ label: 'ВЕЛИКІ літери' });
+  const upper = await words();
+  expect(upper.every((word) => word === word.toLocaleUpperCase('uk-UA'))).toBe(true);
+  await page.getByLabel('Регістр літер').selectOption({ label: 'малі літери' });
+  const lower = await words();
+  expect(lower.every((word) => word === word.toLocaleLowerCase('uk-UA'))).toBe(true);
+  await page.getByLabel('Аркуш із відповідями').check();
+  await expect(page.locator('.print-sheet')).toHaveCount(2);
+  await expect(page.locator('h2.no-print')).toContainText('2 арк.');
+  await expect(page.locator('.connect[data-key="true"] .answer')).toHaveCount(6);
+  await expect(page.locator('.connect[data-key="true"] .connect-lines')).toHaveAttribute(
+    'role',
+    'img',
+  );
+  const saved = await words();
+  await page.reload();
+  await expect(page.getByLabel('Регістр літер').locator('option:checked')).toHaveText(
+    'малі літери',
+  );
+  await expect(page.getByLabel('Аркуш із відповідями')).toBeChecked();
+  await expect(page.locator('.print-sheet')).toHaveCount(2);
+  expect(await words()).toEqual(saved);
+
+  await imagesLoaded(page, '.connect img');
+  await checkSheets(page, 2);
+  await page.emulateMedia({ media: 'screen' });
+  for (const count of ['3', '4', '5']) {
+    await page.getByLabel('Кількість малюнків').selectOption({ label: count });
+    await checkSheets(page, 2);
+    await page.emulateMedia({ media: 'screen' });
+  }
+});
+
+test('connect: an answer line ends at the dot of the right word', async ({ page }) => {
+  await start(page, 'З’єднай лінією');
+  await page.getByLabel('Аркуш із відповідями').check();
+  await imagesLoaded(page, '.connect img');
+  const key = page.locator('.connect[data-key="true"]');
+  const matches = await key.evaluate((el) => {
+    const pictures = [...el.querySelectorAll('.connect-picture img')].map((i) =>
+      (i as HTMLImageElement).alt.toLocaleLowerCase('uk-UA'),
+    );
+    const words = [...el.querySelectorAll('.connect-word')].map((w) =>
+      (w.textContent ?? '').toLocaleLowerCase('uk-UA'),
+    );
+    const svg = el.querySelector('.connect-lines')!;
+    const box = svg.getBoundingClientRect();
+    const scale = box.height / 204;
+    const dots = [...svg.querySelectorAll('.dot')];
+    const rowOf = (y: number) => Math.round(y / scale / (204 / words.length) - 0.5);
+    return [...svg.querySelectorAll('.answer')].map((line) => {
+      const from = rowOf(Number(line.getAttribute('y1')) * scale);
+      const to = rowOf(Number(line.getAttribute('y2')) * scale);
+      return { picture: pictures[from], word: words[to], dots: dots.length };
+    });
+  });
+  expect(matches).toHaveLength(5);
+  expect(matches.every(({ picture, word }) => picture === word)).toBe(true);
+});
+
+test('connect: failed pictures block printing until removed', async ({ page }) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'З’єднай лінією', exact: true }).click();
+  const print = page.getByRole('button', { name: 'Друкувати' });
+  await expect(print).toBeEnabled();
+  const url = await page.locator('.connect-picture img').first().getAttribute('src');
+  await page.route(url!, (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('.hint')).toContainText('Не вдалося завантажити');
+  await expect(print).toBeDisabled();
+  await page.locator('.pictures .thumb').first().click();
+  await expect(print).toBeEnabled();
+});
+
+test('connect: prevent printing a custom label across adjacent rows', async ({ page }) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'З’єднай лінією', exact: true }).click();
+  await page.getByLabel('Кількість малюнків').selectOption({ label: '6' });
+  await page.getByRole('button', { name: 'Додати малюнок' }).click();
+  const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+  await picker.getByRole('searchbox').fill('пити');
+  await picker.locator('[data-tile^="search:"]').first().click();
+  await picker.getByLabel('Підпис під символом').fill('Дуже довгий підпис '.repeat(8));
+  await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+  await expect(page.locator('.hint')).toContainText('Підпис не вміщується');
+  const print = page.getByRole('button', { name: 'Друкувати' });
+  await expect(print).toBeDisabled();
+  await page.locator('.pictures .thumb').first().click();
+  await expect(print).toBeEnabled();
+});
