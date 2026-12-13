@@ -128,16 +128,18 @@ test.describe('print to PDF', () => {
   });
 
   const cases: { name: string; size: string; sides: string; pages: number; sheets: number }[] = [
-    // 10 prayers: S fits 15 per sheet, M 9, L 4.
+    // 10 requests: S fits 15 per sheet, M 9, L 4.
     { name: 'S single', size: 'S', sides: 'single', pages: 1, sheets: 1 },
     { name: 'M single', size: 'M', sides: 'single', pages: 2, sheets: 2 },
     { name: 'L single', size: 'L', sides: 'single', pages: 3, sheets: 3 },
     // Double-sided: a back page for every front page.
     { name: 'S duplex', size: 'S', sides: 'duplex', pages: 2, sheets: 2 },
     { name: 'M duplex', size: 'M', sides: 'duplex', pages: 4, sheets: 4 },
-    // Folded cards are twice as tall: S 6 per sheet, M 3.
+    { name: 'L duplex', size: 'L', sides: 'duplex', pages: 6, sheets: 6 },
+    // Folded cards are twice as tall: S 6 per sheet, M 3, L 2.
     { name: 'S fold', size: 'S', sides: 'fold', pages: 2, sheets: 2 },
     { name: 'M fold', size: 'M', sides: 'fold', pages: 4, sheets: 4 },
+    { name: 'L fold', size: 'L', sides: 'fold', pages: 5, sheets: 5 },
   ];
 
   for (const { name, size, sides, pages, sheets } of cases) {
@@ -188,13 +190,38 @@ test('cards print at their exact size, and the back page is mirrored over the fr
     expect(backLeft + behind.width + frontLeft, `${size} mirrored`).toBeCloseTo(210 * MM, 0);
     expect(behind.y - backSheet.y, `${size} same row`).toBeCloseTo(box.y - frontSheet.y, 0);
 
-    // The hole mark is 6 mm across.
+    // Measure the rendered marks including the rounded border, not just their CSS offsets.
     const hole = (await card.locator('.hole').first().boundingBox())!;
+    const backHole = (await back.locator('.hole').first().boundingBox())!;
     expect(hole.width).toBeCloseTo(6 * MM, 0);
+    expect(hole.x - box.x).toBeCloseTo(3 * MM, 0);
+    expect(hole.y - box.y).toBeCloseTo(3 * MM, 0);
+    expect(hole.x - frontSheet.x + backHole.x - backSheet.x + backHole.width).toBeCloseTo(
+      210 * MM,
+      0,
+    );
+    expect(hole.y - frontSheet.y).toBeCloseTo(backHole.y - backSheet.y, 0);
     await page.emulateMedia({ media: 'screen' });
     await page.goBack();
     await expect(page.getByLabel('Назва набору')).toBeVisible();
   }
+});
+
+test('rounded folded cards have matching punch marks across the fold', async ({ page }) => {
+  await createFromPreset(page);
+  await choose(page, 'Двобічний друк / складання', 'fold');
+  await choose(page, 'Отвір для кільця', 'br');
+  await page.getByRole('link', { name: 'Друк на A4' }).click();
+  await page.emulateMedia({ media: 'print' });
+  const card = page.locator('.card').first();
+  const box = (await card.boundingBox())!;
+  const fold = (await page.locator('.fold').first().boundingBox())!;
+  const upper = (await card.locator('.hole').first().boundingBox())!;
+  const lower = (await card.locator('.hole').last().boundingBox())!;
+  expect(fold.y - box.y).toBeCloseTo(80 * MM, 0);
+  expect(lower.x).toBeCloseTo(upper.x, 0);
+  expect(lower.y + lower.height - fold.y).toBeCloseTo(fold.y - upper.y, 0);
+  expect(box.y + box.height - lower.y - lower.height).toBeCloseTo(3 * MM, 0);
 });
 
 test('the hole mark follows the chosen corner and rounded corners can be switched off', async ({

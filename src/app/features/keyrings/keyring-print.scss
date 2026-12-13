@@ -65,9 +65,14 @@
   background: transparent;
   color: #000000;
 
-  &.is-rounded {
+  /* Keep the border out of the panel layout so it cannot shift the punch marks. */
+  &.is-rounded::after {
+    content: '';
+    position: absolute;
+    inset: 0;
     border: 0.3mm solid #000000;
-    border-radius: calc(var(--radius, 4mm));
+    border-radius: var(--radius, 4mm);
+    pointer-events: none;
   }
 }
 
