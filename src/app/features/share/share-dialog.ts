@@ -149,6 +149,8 @@ export class ShareDialog {
   }
 
   protected closed(): void {
+    // `close` is a queued task: after a quick reopen it belongs to the previous session.
+    if (this.dialog().nativeElement.open) return;
     this.isOpen.set(false);
   }
 }

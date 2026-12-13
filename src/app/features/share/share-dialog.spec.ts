@@ -102,6 +102,19 @@ describe('ShareDialog', () => {
     expect(link.labels?.[0].textContent).toContain('Посилання на дошку');
   });
 
+  it('ignores a late close event from a previous session after the dialog was reopened', async () => {
+    await open();
+    const dialog = root.querySelector('dialog')!;
+    // Browsers queue `close`, so it can arrive after the dialog was opened again.
+    dialog.open = false;
+    await open();
+    dialog.dispatchEvent(new Event('close'));
+    fixture.detectChanges();
+    expect(dialog.open).toBe(true);
+    expect(root.querySelector('h2')?.textContent).toBe('Поділитися дошкою');
+    expect(root.querySelector('input[readonly]')).not.toBeNull();
+  });
+
   it('warns about children’s photos, keeps them out by default and tells about the link', async () => {
     await open();
     expect(root.textContent).toContain('Не діліться фото дітей');

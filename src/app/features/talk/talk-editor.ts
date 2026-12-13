@@ -125,7 +125,9 @@ export class TalkEditor {
   }
 
   protected edit(index: number, dialog: HTMLDialogElement) {
-    this.madeInDialog.clear();
+    // The previous session's `close` event may still be queued (it is ignored once the dialog is
+    // open again, see dialogClosed), so settle that session's recordings here.
+    this.settleDialogRecordings();
     this.applied = false;
     this.index.set(index);
     const cell = this.visible()[index];
@@ -179,11 +181,19 @@ export class TalkEditor {
   /**
    * Runs whenever the cell dialog closes (Save, Cancel, Escape): dropping the draft destroys the
    * recorder, which stops a running recording, releases the microphone and stops playback.
+   *
+   * Browsers fire `close` as a queued task. If the dialog was reopened meanwhile the event belongs
+   * to the previous session and must not clear the new cell's draft.
    */
-  protected dialogClosed() {
+  protected dialogClosed(dialog: HTMLDialogElement) {
+    if (dialog.open) return;
+    this.settleDialogRecordings();
+    this.draft.set(null);
+  }
+
+  private settleDialogRecordings() {
     if (!this.applied) void this.recordings.deleteUnreferenced(this.madeInDialog);
     this.madeInDialog.clear();
-    this.draft.set(null);
   }
 
   protected apply(cell: TalkCell | null, dialog: HTMLDialogElement) {

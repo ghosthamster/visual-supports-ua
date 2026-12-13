@@ -257,6 +257,20 @@ describe('Settings', () => {
     expect(dialog()).toBeNull();
   });
 
+  it('ignores a late close event from a previous review once the dialog is open again', async () => {
+    await pickFile();
+    const review = dialog();
+    // Browsers queue `close`: the dialog is closed and reopened before the event arrives.
+    review.open = false;
+    await pickFile();
+    review.dispatchEvent(new Event('close'));
+    await fixture.whenStable();
+    expect(dialog()).toBe(review);
+    expect(review.textContent).toMatch(/Дошок — 3, символів — 45/);
+    await click('Об’єднати');
+    expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
+  });
+
   it('allows cancellation and requires a separate confirmation for replacement', async () => {
     await pickFile();
     await click('Замінити все');
