@@ -38,6 +38,7 @@ describe('UkSpeechService', () => {
     spoken.length = 0;
     localStorage.removeItem(VOICE_STORAGE_KEY);
     voices = [voice('Compact'), voice('Lesya (Enhanced)', { voiceURI: 'lesya' })];
+    vi.stubGlobal('Audio', undefined);
     vi.stubGlobal('speechSynthesis', {
       getVoices: () => voices,
       cancel: () => undefined,
@@ -214,13 +215,22 @@ describe('UkSpeechService', () => {
       static all: FakeAudio[] = [];
       static playResult: () => Promise<void> = () => Promise.resolve();
       src = '';
-      paused = false;
+      paused = true;
+      played: string[] = [];
+      get clips() {
+        return this.played.filter((src) => !src.startsWith('data:'));
+      }
       onended: (() => void) | null = null;
       onerror: (() => void) | null = null;
       constructor() {
         FakeAudio.all.push(this);
       }
       play() {
+        this.paused = false;
+        this.played.push(this.src);
+        if (this.src.startsWith('data:')) {
+          return Promise.reject(new DOMException('interrupted unlock', 'AbortError'));
+        }
         return FakeAudio.playResult();
       }
       pause() {
@@ -233,6 +243,7 @@ describe('UkSpeechService', () => {
         // Nothing to load in the fake.
       }
     }
+    const audio = () => FakeAudio.all[0];
     const files: Record<string, string> = { мама: 'audio/uk/aaa.mp3' };
     const sources = new WeakMap<Blob, string>();
     function audioResponse(url: string) {
@@ -282,18 +293,23 @@ describe('UkSpeechService', () => {
         const service = await setup(manifest);
         service.speak({ text, segments, recording: Promise.resolve(undefined) });
         await vi.advanceTimersByTimeAsync(0);
-        expect(FakeAudio.all[0].src).toBe('blob:audio/uk/one.mp3');
-        FakeAudio.all[0].onended?.();
+        expect(audio().src).toBe('blob:audio/uk/one.mp3');
+        const firstEnd = audio().onended!;
+        const firstError = audio().onerror!;
+        firstEnd();
         await vi.advanceTimersByTimeAsync(149);
-        expect(FakeAudio.all).toHaveLength(1);
+        expect(audio().clips).toHaveLength(1);
         await vi.advanceTimersByTimeAsync(1);
-        expect(FakeAudio.all[1].src).toBe('blob:audio/uk/label.mp3');
-        FakeAudio.all[1].onended?.();
+        firstEnd();
+        firstError();
+        expect(audio().src).toBe('blob:audio/uk/label.mp3');
+        audio().onended?.();
         await vi.advanceTimersByTimeAsync(150);
-        expect(FakeAudio.all[2].src).toBe('blob:audio/uk/strategy.mp3');
-        FakeAudio.all[2].onended?.();
+        expect(audio().src).toBe('blob:audio/uk/strategy.mp3');
+        audio().onended?.();
         await vi.advanceTimersByTimeAsync(150);
-        expect(FakeAudio.all).toHaveLength(3);
+        expect(FakeAudio.all).toHaveLength(1);
+        expect(audio().clips).toHaveLength(3);
         expect(spoken).toHaveLength(0);
       });
 
@@ -301,7 +317,7 @@ describe('UkSpeechService', () => {
         const service = await setup({ мама: 'label.mp3', один: 'one.mp3' });
         service.speak({ text, segments });
         await vi.advanceTimersByTimeAsync(0);
-        expect(FakeAudio.all).toHaveLength(0);
+        expect(audio().clips).toEqual([]);
         expect(spoken.map((u) => u.text)).toEqual([text]);
       });
 
@@ -310,10 +326,10 @@ describe('UkSpeechService', () => {
         const service = await setup({ мама: 'label.mp3', 'зроби вдих': 'strategy.mp3' });
         service.speak({ text, segments });
         await vi.advanceTimersByTimeAsync(0);
-        expect(FakeAudio.all[0].src).toBe('blob:audio/uk/label.mp3');
-        FakeAudio.all[0].onended?.();
+        expect(audio().src).toBe('blob:audio/uk/label.mp3');
+        audio().onended?.();
         await vi.advanceTimersByTimeAsync(150);
-        expect(FakeAudio.all[1].src).toBe('blob:audio/uk/strategy.mp3');
+        expect(audio().src).toBe('blob:audio/uk/strategy.mp3');
         expect(spoken).toHaveLength(0);
       });
 
@@ -321,36 +337,36 @@ describe('UkSpeechService', () => {
         const service = await setup(manifest);
         service.speak({ text, segments });
         await vi.advanceTimersByTimeAsync(0);
-        FakeAudio.all[0].onended?.();
+        audio().onended?.();
         service.stop();
         await vi.advanceTimersByTimeAsync(150);
-        expect(FakeAudio.all).toHaveLength(1);
+        expect(audio().clips).toHaveLength(1);
         service.speak({ text, segments });
         await vi.advanceTimersByTimeAsync(0);
-        FakeAudio.all[1].onended?.();
+        audio().onended?.();
         service.speak('мама');
         await vi.advanceTimersByTimeAsync(150);
-        expect(FakeAudio.all).toHaveLength(3);
-        expect(FakeAudio.all[2].src).toBe('blob:audio/uk/label.mp3');
+        expect(audio().clips).toHaveLength(3);
+        expect(audio().src).toBe('blob:audio/uk/label.mp3');
         service.speak({ text, segments });
         await vi.advanceTimersByTimeAsync(0);
-        const stale = FakeAudio.all[3].onended;
+        const stale = audio().onended;
         service.speak('інше');
-        expect(FakeAudio.all[3].paused).toBe(true);
+        expect(audio().paused).toBe(true);
         stale?.();
         await vi.advanceTimersByTimeAsync(150);
-        expect(FakeAudio.all).toHaveLength(4);
+        expect(audio().clips).toHaveLength(4);
         expect(spoken.map((u) => u.text)).toEqual(['інше']);
       });
 
       it('uses a recording for the whole level and falls back to segments on playback failure', async () => {
         const service = await setup(manifest);
         service.speak({ text, segments, recording: new Blob(['voice']) });
-        expect(FakeAudio.all[0].src).toBe('blob:rec');
-        FakeAudio.all[0].onerror?.();
+        expect(audio().src).toBe('blob:rec');
+        audio().onerror?.();
         await vi.advanceTimersByTimeAsync(0);
-        expect(FakeAudio.all[1].src).toBe('blob:audio/uk/one.mp3');
-        FakeAudio.all[1].onerror?.();
+        expect(audio().src).toBe('blob:audio/uk/one.mp3');
+        audio().onerror?.();
         expect(spoken.map((u) => u.text)).toEqual([text]);
       });
     });
@@ -362,7 +378,7 @@ describe('UkSpeechService', () => {
       expect(vi.mocked(fetch).mock.calls[0][0]).toBe(files['мама']);
       expect(URL.createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
       expect(FakeAudio.all).toHaveLength(1);
-      expect(FakeAudio.all[0].src).toBe('blob:audio/uk/aaa.mp3');
+      expect(audio().src).toBe('blob:audio/uk/aaa.mp3');
       expect(spoken).toHaveLength(0);
     });
 
@@ -377,7 +393,7 @@ describe('UkSpeechService', () => {
       }
       service.speak('0');
       await flush();
-      expect(FakeAudio.all[30].src).toBe('blob:audio/uk/0.mp3');
+      expect(audio().src).toBe('blob:audio/uk/0.mp3');
       expect(fetch).toHaveBeenCalledTimes(30);
       expect(URL.createObjectURL).toHaveBeenCalledTimes(30);
       expect(URL.revokeObjectURL).not.toHaveBeenCalled();
@@ -390,6 +406,47 @@ describe('UkSpeechService', () => {
       expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:audio/uk/0.mp3');
     });
 
+    it('shares an in-flight fetch across repeated taps and plays only for the last tap', async () => {
+      const service = TestBed.inject(UkSpeechService);
+      service.speak('мама');
+      service.speak('мама');
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(false);
+      await flush();
+      expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+      expect(FakeAudio.all).toHaveLength(1);
+      expect(audio().played).toEqual([expect.stringMatching(/^data:/), 'blob:audio/uk/aaa.mp3']);
+      expect(spoken).toEqual([]);
+    });
+
+    it('aborts a superseded MP3 request without clearing its replacement', async () => {
+      const service = TestBed.inject(UkSpeechService);
+      vi.spyOn(TestBed.inject(DictionaryAudioService), 'urlFor').mockImplementation(
+        (key) => `audio/uk/${key}.mp3`,
+      );
+      let finish!: (response: Response) => void;
+      vi.mocked(fetch)
+        .mockImplementationOnce(
+          (_url, init) =>
+            new Promise((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () =>
+                reject(new DOMException('stop', 'AbortError')),
+              );
+            }),
+        )
+        .mockReturnValueOnce(new Promise<Response>((resolve) => (finish = resolve)));
+      service.speak('мама');
+      service.speak('тато');
+      expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(true);
+      await flush();
+      service.speak('тато');
+      expect(fetch).toHaveBeenCalledTimes(2);
+      finish(new Response('mp3', { headers: { 'Content-Type': 'audio/mpeg' } }));
+      await flush();
+      expect(audio().clips).toHaveLength(1);
+      expect(spoken).toEqual([]);
+    });
+
     it('ignores a late dictionary response after a newer tap and a late failure after stop', async () => {
       const service = TestBed.inject(UkSpeechService);
       let finish!: (response: Response) => void;
@@ -400,15 +457,17 @@ describe('UkSpeechService', () => {
 
       service.speak('мама');
       service.speak('тато');
+      expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(true);
       finish(new Response('mp3'));
       await flush();
       service.speak('мама');
       service.stop();
+      expect(vi.mocked(fetch).mock.calls[1][1]?.signal?.aborted).toBe(true);
       fail(new TypeError('offline'));
       await flush();
 
       expect(URL.createObjectURL).not.toHaveBeenCalled();
-      expect(FakeAudio.all).toHaveLength(0);
+      expect(audio().clips).toEqual([]);
       expect(spoken.map((u) => u.text)).toEqual(['тато']);
     });
 
@@ -422,24 +481,24 @@ describe('UkSpeechService', () => {
       service.speak('мама');
       await flush();
       expect(spoken.map((u) => u.text)).toEqual(['мама', 'мама']);
-      expect(FakeAudio.all).toHaveLength(0);
+      expect(audio().clips).toEqual([]);
       service.speak('мама');
       await flush();
-      expect(FakeAudio.all[0].src).toBe('blob:audio/uk/aaa.mp3');
+      expect(audio().src).toBe('blob:audio/uk/aaa.mp3');
     });
 
     it('reads words that have no file with the device voice', () => {
       TestBed.inject(UkSpeechService).speak('невідоме');
-      expect(FakeAudio.all).toHaveLength(0);
+      expect(audio().clips).toEqual([]);
       expect(spoken.map((u) => u.text)).toEqual(['невідоме']);
     });
 
     it('falls back to the device voice when the audio element fails', async () => {
       TestBed.inject(UkSpeechService).speak('мама');
       await flush();
-      FakeAudio.all[0].onerror?.();
+      audio().onerror?.();
       expect(spoken.map((u) => u.text)).toEqual(['мама']);
-      expect(FakeAudio.all[0].paused).toBe(true);
+      expect(audio().paused).toBe(true);
     });
 
     it('falls back when playback is refused, but not when it is merely interrupted', async () => {
@@ -459,19 +518,36 @@ describe('UkSpeechService', () => {
       service.speak({ text: 'мама', recording: new Blob(['x'], { type: 'audio/webm' }) });
       expect(fetch).not.toHaveBeenCalled();
       expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
-      expect(FakeAudio.all[0].src).toBe('blob:rec');
+      expect(audio().src).toBe('blob:rec');
       expect(spoken).toHaveLength(0);
-      FakeAudio.all[0].onended?.();
+      audio().onended?.();
       expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:rec');
+    });
+
+    it('releases a replaced recording and ignores its late playback rejection', async () => {
+      const service = TestBed.inject(UkSpeechService);
+      let fail!: (error: Error) => void;
+      FakeAudio.playResult = () => new Promise<void>((_, reject) => (fail = reject));
+      service.speak({ text: 'інше', recording: new Blob(['x']) });
+      FakeAudio.playResult = () => Promise.resolve();
+      service.speak('мама');
+      expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:rec');
+      await flush();
+      fail(new DOMException('no', 'NotAllowedError'));
+      await flush();
+      expect(FakeAudio.all).toHaveLength(1);
+      expect(audio().src).toBe('blob:audio/uk/aaa.mp3');
+      expect(audio().paused).toBe(false);
+      expect(spoken).toEqual([]);
     });
 
     it('a recording that fails falls back to the dictionary file, then to the device voice', async () => {
       TestBed.inject(UkSpeechService).speak({ text: 'мама', recording: new Blob(['x']) });
-      FakeAudio.all[0].onerror?.();
+      audio().onerror?.();
       await flush();
-      expect(FakeAudio.all[1].src).toBe('blob:audio/uk/aaa.mp3');
+      expect(audio().src).toBe('blob:audio/uk/aaa.mp3');
       expect(spoken).toHaveLength(0);
-      FakeAudio.all[1].onerror?.();
+      audio().onerror?.();
       expect(spoken.map((u) => u.text)).toEqual(['мама']);
     });
 
@@ -486,13 +562,13 @@ describe('UkSpeechService', () => {
       };
       TestBed.inject(UkSpeechService).speak({ text: 'мама', recording: new Blob(['x']) });
       await flush();
-      expect(FakeAudio.all[1].src).toBe('blob:audio/uk/aaa.mp3');
+      expect(audio().src).toBe('blob:audio/uk/aaa.mp3');
       expect(spoken).toHaveLength(0);
     });
 
     it('a failed recording of a word without a dictionary file goes to the device voice', () => {
       TestBed.inject(UkSpeechService).speak({ text: 'невідоме', recording: new Blob(['x']) });
-      FakeAudio.all[0].onerror?.();
+      audio().onerror?.();
       expect(spoken.map((u) => u.text)).toEqual(['невідоме']);
     });
 
@@ -533,13 +609,18 @@ describe('UkSpeechService', () => {
       });
       afterEach(() => vi.useRealTimers());
 
-      it('is held, then plays the dictionary file as soon as it is ready', async () => {
-        TestBed.inject(UkSpeechService).speak('мама');
+      it('unlocks synchronously on the first tap, then plays on that element when ready', async () => {
+        const service = TestBed.inject(UkSpeechService);
         expect(FakeAudio.all).toHaveLength(0);
+        service.speak('мама');
+        expect(audio().played).toEqual([expect.stringMatching(/^data:audio\/wav;base64,/)]);
+        expect(audio().paused).toBe(true);
+        expect(fetch).not.toHaveBeenCalled();
         expect(spoken).toHaveLength(0);
         loading.finish();
         await vi.advanceTimersByTimeAsync(0);
-        expect(FakeAudio.all[0].src).toBe('blob:audio/uk/aaa.mp3');
+        expect(audio().src).toBe('blob:audio/uk/aaa.mp3');
+        expect(FakeAudio.all).toHaveLength(1);
         expect(spoken).toHaveLength(0);
       });
 
@@ -547,11 +628,11 @@ describe('UkSpeechService', () => {
         const service = TestBed.inject(UkSpeechService);
         let resolve!: (blob: Blob) => void;
         service.speak({ text: 'мама', recording: new Promise<Blob>((r) => (resolve = r)) });
-        expect(FakeAudio.all).toHaveLength(0);
+        expect(audio().clips).toEqual([]);
         loading.finish();
         resolve(clip());
         await vi.advanceTimersByTimeAsync(0);
-        expect(FakeAudio.all[0].src).toBe('blob:rec');
+        expect(audio().src).toBe('blob:rec');
       });
 
       it('gives up after the bound and falls back to the device voice', async () => {
@@ -562,7 +643,7 @@ describe('UkSpeechService', () => {
         await vi.advanceTimersByTimeAsync(FIRST_TAP_WAIT_MS - 1);
         expect(spoken).toHaveLength(0);
         await vi.advanceTimersByTimeAsync(2);
-        expect(FakeAudio.all).toHaveLength(0);
+        expect(audio().clips).toEqual([]);
         expect(spoken.map((u) => u.text)).toEqual(['мама']);
       });
 
@@ -574,7 +655,7 @@ describe('UkSpeechService', () => {
         service.stop();
         loading.finish();
         await vi.advanceTimersByTimeAsync(FIRST_TAP_WAIT_MS * 2);
-        expect(FakeAudio.all).toHaveLength(0);
+        expect(audio().clips).toEqual([]);
         expect(spoken).toHaveLength(0);
         service.speak('невідоме');
         expect(spoken.map((u) => u.text)).toEqual(['невідоме']);
@@ -587,7 +668,7 @@ describe('UkSpeechService', () => {
         loading.finish();
         await vi.advanceTimersByTimeAsync(0);
         expect(FakeAudio.all).toHaveLength(1);
-        expect(FakeAudio.all[0].src).toBe('blob:audio/uk/aaa.mp3');
+        expect(audio().src).toBe('blob:audio/uk/aaa.mp3');
         expect(spoken).toHaveLength(0);
       });
     });
@@ -597,19 +678,22 @@ describe('UkSpeechService', () => {
       service.speak('мама');
       await flush();
       service.speak('мама');
+      expect(audio().paused).toBe(true);
+      expect(audio().src).toBe('');
       await flush();
-      expect(FakeAudio.all[0].paused).toBe(true);
-      expect(FakeAudio.all[1].paused).toBe(false);
+      expect(audio().paused).toBe(false);
       service.setEnabled(false);
-      expect(FakeAudio.all[1].paused).toBe(true);
+      expect(audio().paused).toBe(true);
       service.speak('мама');
       await flush();
-      expect(FakeAudio.all).toHaveLength(2);
+      expect(audio().clips).toHaveLength(2);
       service.setEnabled(true);
       service.speak('мама');
       await flush();
       TestBed.resetTestingModule();
-      expect(FakeAudio.all[2].paused).toBe(true);
+      expect(FakeAudio.all).toHaveLength(1);
+      expect(audio().paused).toBe(true);
+      expect(audio().src).toBe('');
     });
   });
 });

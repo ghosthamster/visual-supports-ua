@@ -40,10 +40,13 @@ async function mockOutputs(page: Page) {
       },
     });
     const play = HTMLMediaElement.prototype.play;
+    const watched = new WeakSet<HTMLMediaElement>();
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-      this.addEventListener('playing', () => Reflect.get(window, 'recordPlayed')(this.src), {
-        once: true,
-      });
+      // The silent unlock is paused immediately. Observe each reused element just once.
+      if (!watched.has(this)) {
+        watched.add(this);
+        this.addEventListener('playing', () => Reflect.get(window, 'recordPlayed')(this.src));
+      }
       return play.call(this);
     };
   });
@@ -77,6 +80,7 @@ test('dictionary words play their voice file; other words and broken files use t
   // The very first tap: no retries, and the file is played.
   await show.getByRole('button', { name: 'я', exact: true }).click();
   await expect.poll(() => played[0]).toMatch(/^blob:/);
+  expect(played).toHaveLength(1);
   const spokenSoFar = spoken.length;
 
   await show.getByRole('button', { name: 'хочу', exact: true }).click();
