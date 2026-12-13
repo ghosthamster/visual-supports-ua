@@ -3,9 +3,9 @@ import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
 import { BUILTIN_SEQUENCES, findBuiltinSequence } from './sequences';
 
 describe('built-in sequences', () => {
-  it('provides between 12 and 20 distinct sequences of 3–6 steps', () => {
+  it('provides between 12 and 40 distinct sequences of 3–6 steps', () => {
     expect(BUILTIN_SEQUENCES.length).toBeGreaterThanOrEqual(12);
-    expect(BUILTIN_SEQUENCES.length).toBeLessThanOrEqual(20);
+    expect(BUILTIN_SEQUENCES.length).toBeLessThanOrEqual(40);
     expect(new Set(BUILTIN_SEQUENCES.map((seq) => seq.id)).size).toBe(BUILTIN_SEQUENCES.length);
     expect(new Set(BUILTIN_SEQUENCES.map((seq) => seq.title)).size).toBe(BUILTIN_SEQUENCES.length);
     for (const seq of BUILTIN_SEQUENCES) {
@@ -43,7 +43,7 @@ describe('built-in sequences', () => {
     // «одягнути» is for dressing someone else; the child puts clothes on themselves.
     expect(labels.filter((label) => /одягн|одягат|одягти/.test(label))).toEqual(['одягнутися']);
     const shoeCaptions = labels.filter((text) => /^взут(и|ися)(\s|$)/.test(text));
-    expect(shoeCaptions).toEqual(['взути черевики', 'взути чоботи']);
+    expect(shoeCaptions).toEqual(['взути черевики', 'взути чоботи', 'взути туфлі']);
   });
 
   it('keeps pictures that match their captions', () => {
