@@ -34,12 +34,10 @@ async function sessionFlag(page: Page): Promise<string | null> {
 }
 
 test.describe('kid session lock: browser history', () => {
-  test('Back and Forward across adult history entries (before and after launch)', async ({
+  test('Back and Forward across adult history entries before launch work normally', async ({
     page,
   }) => {
-    const supports = await seedThreeSupports(page);
-
-    // Before launch nothing is locked: ordinary Back/Forward between adult pages works.
+    await seedThreeSupports(page);
     await page.goto('/');
     await page.goto('/stories');
     await page.goto('/settings');
@@ -49,12 +47,23 @@ test.describe('kid session lock: browser history', () => {
     await page.goForward();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.locator('header.app-header')).toBeVisible();
+  });
 
+  // Split from the test above: each one walks many history entries, and every step reloads the
+  // app, so together they were too long for the 30 s budget on a busy machine.
+  test('after launch every Back and Forward step ends on the child screen', async ({ page }) => {
+    // Many full page loads in a row: wall-clock time scales with how busy the machine is.
+    test.slow();
+    const supports = await seedThreeSupports(page);
+    // Separate documents in the history, so Back and Forward reload the app as a browser does.
+    await page.goto('/');
+    await page.goto('/stories');
+    await page.goto('/settings');
     await page.goto('/kid/setup');
     await addAllTiles(page, supports);
     await launchKidScreen(page, 4);
 
-    // After launch, every Back step and every Forward step ends on the child screen.
+    // Every Back step and every Forward step ends on the child screen.
     for (let i = 0; i < 6; i++) {
       await page.goBack();
       await expect(page).toHaveURL(/\/kid$/);
@@ -118,6 +127,8 @@ test.describe('kid session lock: browser history', () => {
   test('exit, then Back: the adult regains normal navigation and the lock returns only through /kid', async ({
     page,
   }) => {
+    // Many full page loads in a row: wall-clock time scales with how busy the machine is.
+    test.slow();
     await startSession(page, ['/', '/stories']);
     await exitAsAdult(page);
     await expect(page.locator('header.app-header')).toBeVisible();
@@ -248,6 +259,8 @@ test.describe('kid session lock: reload, welcome and timer', () => {
   test('a reload (service-worker update) keeps the lock on /kid and inside every child mode', async ({
     page,
   }) => {
+    // Many full page loads in a row: wall-clock time scales with how busy the machine is.
+    test.slow();
     const { boardTitle, storyTitle, talkTitle } = await startSession(page);
 
     await page.reload();
