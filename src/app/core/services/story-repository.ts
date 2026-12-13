@@ -1,12 +1,19 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { Story, StoryPage, SymbolRecord } from '../models';
+import { recordingIdsOf } from '../recording';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
+import { deleteUnreferencedRecordings, recordingCleanupTables } from './recording-cleanup';
 import { SettingsService } from './settings.service';
 
 export class StoryDeletedError extends Error {}
 export class StoryConflictError extends Error {}
+
+export interface SaveStoryOptions {
+  /** Recordings that must survive this save even though no page uses them (the editor's undo). */
+  keepRecordings?: Iterable<string>;
+}
 
 const DEFAULT_STORY_TITLE = 'Нова соціальна історія';
 const MAX_PAGE_SYMBOLS = 2;
@@ -19,6 +26,7 @@ function clonePages(pages: readonly StoryPage[]): StoryPage[] {
   return pages.map((page) => ({
     symbolIds: page.symbolIds.filter(Boolean).slice(0, MAX_PAGE_SYMBOLS),
     text: page.text,
+    ...(page.recordingId ? { recordingId: page.recordingId } : {}),
   }));
 }
 
@@ -116,19 +124,27 @@ export class StoryRepository {
     return this.db.stories.orderBy('updatedAt').reverse().toArray();
   }
 
-  async save(story: Story, expectedUpdatedAt = story.updatedAt): Promise<Story> {
+  async save(
+    story: Story,
+    expectedUpdatedAt = story.updatedAt,
+    options: SaveStoryOptions = {},
+  ): Promise<Story> {
     const title = story.title.trim();
     if (!title) throw new Error('Введіть назву історії.');
     const pages = story.pages.length ? clonePages(story.pages) : [emptyStoryPage()];
-    return this.update(story.id, (stored) => {
-      if (stored.updatedAt !== expectedUpdatedAt) throw new StoryConflictError();
-      return {
-        ...story,
-        title,
-        pages,
-        style: { ...story.style },
-      };
-    });
+    return this.update(
+      story.id,
+      (stored) => {
+        if (stored.updatedAt !== expectedUpdatedAt) throw new StoryConflictError();
+        return {
+          ...story,
+          title,
+          pages,
+          style: { ...story.style },
+        };
+      },
+      options,
+    );
   }
 
   async duplicate(id: string): Promise<Story> {
@@ -152,14 +168,24 @@ export class StoryRepository {
   }
 
   async rename(id: string, title: string): Promise<Story> {
-    return this.db.transaction('rw', this.db.stories, this.db.symbols, async () => {
-      const story = await this.requireStory(id);
-      return this.save({ ...story, title });
-    });
+    return this.db.transaction(
+      'rw',
+      [...recordingCleanupTables(this.db), this.db.symbols],
+      async () => {
+        const story = await this.requireStory(id);
+        return this.save({ ...story, title });
+      },
+    );
   }
 
+  /** Deletes the story together with the teacher recordings only it uses. */
   async delete(id: string): Promise<void> {
-    await this.db.stories.delete(id);
+    const { stories } = this.db;
+    await this.db.transaction('rw', recordingCleanupTables(this.db), async () => {
+      const story = await stories.get(id);
+      await stories.delete(id);
+      await deleteUnreferencedRecordings(this.db, recordingIdsOf(story?.pages ?? []));
+    });
   }
 
   /** Number of stories that show this symbol on any page. */
@@ -181,8 +207,19 @@ export class StoryRepository {
     });
   }
 
-  private update(id: string, patch: (stored: Story) => Story): Promise<Story> {
-    return this.db.transaction('rw', this.db.stories, this.db.symbols, async () => {
+  /**
+   * Writes the patched story. Recordings the stored revision used and this one no longer does
+   * (a cleared recording, a deleted page) are deleted in the same transaction unless another
+   * owner or `keepRecordings` still holds them, so a failed save never loses a clip and a
+   * successful one leaves no orphans.
+   */
+  private update(
+    id: string,
+    patch: (stored: Story) => Story,
+    options: SaveStoryOptions = {},
+  ): Promise<Story> {
+    const { symbols } = this.db;
+    return this.db.transaction('rw', [...recordingCleanupTables(this.db), symbols], async () => {
       const stored = await this.requireStory(id);
       const next = patch(stored);
       // An editor (e.g. after undo) may re-introduce a picture deleted in another tab
@@ -193,17 +230,33 @@ export class StoryRepository {
       ];
       const present = await this.db.symbols.bulkGet(added);
       const gone = new Set(added.filter((_, index) => !present[index]));
+      // Likewise for a recording that another owner's clean-up deleted since the last save.
+      const clips = recordingIdsOf(next.pages);
+      const found = clips.length
+        ? new Set(await this.db.recordings.where('id').anyOf(clips).primaryKeys())
+        : new Set<string>();
+      const lostClips = new Set(clips.filter((clip) => !found.has(clip)));
       const saved: Story = {
         ...next,
-        pages: gone.size
-          ? next.pages.map((page) => ({
-              ...page,
-              symbolIds: page.symbolIds.filter((key) => !gone.has(key)),
-            }))
-          : next.pages,
+        pages:
+          gone.size || lostClips.size
+            ? next.pages.map((page) => {
+                const { recordingId, ...rest } = page;
+                return {
+                  ...rest,
+                  symbolIds: page.symbolIds.filter((key) => !gone.has(key)),
+                  ...(recordingId && !lostClips.has(recordingId) ? { recordingId } : {}),
+                };
+              })
+            : next.pages,
         updatedAt: Math.max(Date.now(), stored.updatedAt + 1),
       };
       await this.db.stories.put(saved);
+      const kept = new Set([...recordingIdsOf(saved.pages), ...(options.keepRecordings ?? [])]);
+      await deleteUnreferencedRecordings(
+        this.db,
+        recordingIdsOf(stored.pages).filter((clip) => !kept.has(clip)),
+      );
       return saved;
     });
   }

@@ -58,7 +58,7 @@ export class RecordingRepository {
     );
   }
 
-  /** Deletes recordings no board or scale refers to; ones that are still used are kept. */
+  /** Deletes recordings no board, scale or story refers to; ones that are still used are kept. */
   async deleteUnreferenced(ids: Iterable<string | undefined>): Promise<void> {
     const wanted = [...ids].filter((id): id is string => !!id);
     if (!wanted.length) return;

@@ -3,20 +3,25 @@ import { recordingIdsOf } from '../recording';
 
 /** The tables a recording clean-up reads and writes; open transactions with at least these. */
 export function recordingCleanupTables(db: AppDb) {
-  return [db.talkBoards, db.scales, db.recordings] as const;
+  return [db.talkBoards, db.scales, db.stories, db.recordings] as const;
 }
 
-/** Ids of recordings that a talk cell or a scale level still uses. */
+/** Ids of recordings that a talk cell, a scale level or a story page still uses. */
 export async function referencedRecordingIds(db: AppDb): Promise<Set<string>> {
-  const [boards, scales] = await Promise.all([db.talkBoards.toArray(), db.scales.toArray()]);
+  const [boards, scales, stories] = await Promise.all([
+    db.talkBoards.toArray(),
+    db.scales.toArray(),
+    db.stories.toArray(),
+  ]);
   return new Set([
     ...boards.flatMap((board) => recordingIdsOf(board.cells)),
     ...scales.flatMap((scale) => recordingIdsOf(scale.levels)),
+    ...stories.flatMap((story) => recordingIdsOf(story.pages)),
   ]);
 }
 
 /**
- * Deletes the given recordings unless a board or scale still refers to them (an imported
+ * Deletes the given recordings unless a board, scale or story still refers to them (an imported
  * duplicate may share one). Call it inside a transaction on {@link recordingCleanupTables}, after
  * the owner has been written, so a failed save never loses a recording.
  */

@@ -7,6 +7,7 @@ import {
   ARASAAC_ATTRIBUTION,
   BACKUP_BASE_SCHEMA_VERSION,
   BACKUP_SCHEMA_VERSION,
+  BACKUP_WEEK_SCHEMA_VERSION,
   type BackupFile,
   type SymbolRecord,
 } from '../models';
@@ -77,7 +78,7 @@ describe('BackupService', () => {
     const week = await boards.create('week');
     const withWeek: BackupFile = JSON.parse(await (await backups.exportBackup()).text());
     expect(withWeek.schemaVersion).toBe(6);
-    expect(withWeek.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+    expect(withWeek.schemaVersion).toBe(BACKUP_WEEK_SCHEMA_VERSION);
     await backups.clearAll();
     await backups.importBackup(new Blob([JSON.stringify(withWeek)]), 'replace');
     expect(await boards.get(week.id)).toEqual(week);
@@ -86,7 +87,7 @@ describe('BackupService', () => {
     expect(JSON.parse(await (await backups.exportBackup()).text()).schemaVersion).toBe(5);
   });
 
-  it.each([5, 6])('imports schema %i files in merge and replace modes', async (schemaVersion) => {
+  it.each([5, 6, 7])('imports schema %i files in merge and replace modes', async (schemaVersion) => {
     const regular = await boards.create('schedule');
     const file = new Blob([JSON.stringify({ ...empty, boards: [regular], schemaVersion })]);
     expect(await backups.inspectBackup(file)).toMatchObject({ boards: 1 });

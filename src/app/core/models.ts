@@ -151,6 +151,8 @@ export interface StoryPage {
   /** 1–2 pictogram or photo ids from the symbol library (empty until picked). */
   symbolIds: string[];
   text: string;
+  /** The teacher's own recording of this page (id in the `recordings` table); never shared. */
+  recordingId?: string;
 }
 
 export interface StoryStyle {
@@ -165,6 +167,8 @@ export interface Story {
   pages: StoryPage[];
   style: StoryStyle;
   childProfileId?: string;
+  /** Read each page aloud when it is turned to. Off unless the teacher turns it on. */
+  autoRead?: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -173,8 +177,14 @@ export const ARASAAC_ATTRIBUTION =
   'Піктограми: Sergio Palao. Походження: ARASAAC (http://www.arasaac.org). ' +
   'Ліцензія: CC (BY-NC-SA). Власник: Уряд Арагону (Іспанія).';
 
-/** The newest schema this app reads. Version 6 added «Тиждень» (`week`) boards. */
-export const BACKUP_SCHEMA_VERSION = 6;
+/**
+ * The newest schema this app reads. Version 6 added «Тиждень» (`week`) boards; version 7 added
+ * teacher recordings on story pages (`pages[].recordingId`).
+ */
+export const BACKUP_SCHEMA_VERSION = 7;
+
+/** The first schema that has «Тиждень» boards. */
+export const BACKUP_WEEK_SCHEMA_VERSION = 6;
 
 /**
  * The version written when a backup holds no week boards. Apps from before version 6 reject
@@ -182,10 +192,19 @@ export const BACKUP_SCHEMA_VERSION = 6;
  */
 export const BACKUP_BASE_SCHEMA_VERSION = 5;
 
-/** The schema version a file with these boards needs. */
-export function backupSchemaVersionFor(boards: readonly { type: string }[]): number {
+/**
+ * The schema version a file with these boards and stories needs. Older apps would import story
+ * recordings as unreachable clips, so only files that really carry them get version 7.
+ */
+export function backupSchemaVersionFor(
+  boards: readonly { type: string }[],
+  stories: readonly { pages: readonly { recordingId?: string }[] }[] = [],
+): number {
+  if (stories.some((story) => story.pages.some((page) => page.recordingId))) {
+    return BACKUP_SCHEMA_VERSION;
+  }
   return boards.some((board) => board.type === 'week')
-    ? BACKUP_SCHEMA_VERSION
+    ? BACKUP_WEEK_SCHEMA_VERSION
     : BACKUP_BASE_SCHEMA_VERSION;
 }
 
@@ -210,7 +229,7 @@ export interface BackupFile {
   scales: Scale[];
   childProfiles: ChildProfile[];
   settings?: AppSettings;
-  /** Teacher voice recordings used by talk cells and scale levels (since schema 5). */
+  /** Teacher voice recordings used by talk cells, scale levels and story pages (since schema 5). */
   recordings?: BackupRecording[];
   /** False when the exporter left the voice recordings out (they did not fit, or by choice). */
   recordingsIncluded?: boolean;
