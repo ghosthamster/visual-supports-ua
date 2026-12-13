@@ -192,6 +192,25 @@ describe('GamePlay', () => {
     }
   });
 
+  it('uses the pen release position when the last move was over another bin', () => {
+    const { buttons, fixture } = start('sort');
+    const [card] = buttons('.movable');
+    const bins = buttons('.bin');
+    const index = /яблуко|банан/.test(card.textContent!) ? 0 : 1;
+    const first = card.textContent;
+    card.setPointerCapture = vi.fn();
+    card.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+    bins[index].getBoundingClientRect = () => new DOMRect(200, 300, 100, 100);
+    bins[1 - index].getBoundingClientRect = () => new DOMRect(0, 300, 100, 100);
+    const pen = { pointerType: 'pen', pointerId: 2, isPrimary: true };
+    card.dispatchEvent(new PointerEvent('pointerdown', { ...pen, clientX: 50, clientY: 5 }));
+    card.dispatchEvent(new PointerEvent('pointermove', { ...pen, clientX: 50, clientY: 290 }));
+    card.dispatchEvent(new PointerEvent('pointerup', { ...pen, clientX: 250, clientY: 290 }));
+    fixture.detectChanges();
+    expect(card.textContent).not.toBe(first);
+    expect(buttons('.drop-target')).toHaveLength(0);
+  });
+
   it('accepts assistive clicks after cancelling a drag and after restarting mid-drag', () => {
     const { buttons, fixture } = start('sort', true);
     const card = buttons('.movable')[0];
@@ -201,8 +220,13 @@ describe('GamePlay', () => {
       card.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 20 }));
       fixture.detectChanges();
       expect(card.style.transform).not.toBe('');
-      if (cancel !== 'restart') card.dispatchEvent(new PointerEvent(cancel));
-      else fixture.componentInstance['restart']();
+      if (cancel !== 'restart') {
+        // Losing a second finger's implicit capture must leave the first finger's drag intact.
+        card.dispatchEvent(new PointerEvent(cancel, { pointerId: 2, pointerType: 'touch' }));
+        fixture.detectChanges();
+        expect(card.style.transform).not.toBe('');
+        card.dispatchEvent(new PointerEvent(cancel, { pointerId: 1 }));
+      } else fixture.componentInstance['restart']();
       fixture.detectChanges();
       expect(card.style.transform).toBe('');
       speak.mockClear();

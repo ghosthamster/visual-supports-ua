@@ -19,7 +19,7 @@ import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { SymbolImage } from '../symbols/symbol-image';
 import { buildRound, type GameConfig, GAMES } from './game-config';
-import { dropTarget } from './drop-target';
+import { type CardDrag, dropTarget, startCardDrag } from './drop-target';
 import type { Pool } from './rounds';
 
 export const SHOW_PROMPT = 'Покажи, де';
@@ -44,7 +44,7 @@ export class GamePlay implements OnInit {
   private readonly nextButton = viewChild<ElementRef<HTMLButtonElement>>('nextButton');
   private readonly seed = signal(Math.floor(Math.random() * 2 ** 32));
   private closeCards?: ReturnType<typeof setTimeout>;
-  private drag?: { pointer: number; x: number; y: number };
+  private drag?: CardDrag;
   private dragged = false;
   private suppressClick = false;
 
@@ -213,8 +213,7 @@ export class GamePlay implements OnInit {
     if (!event.isPrimary || event.button !== 0) return;
     this.cancelDrag();
     this.suppressClick = false;
-    this.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.drag = startCardDrag(event);
   }
 
   protected moveDrag(event: PointerEvent) {
@@ -225,23 +224,22 @@ export class GamePlay implements OnInit {
     if (!this.dragged) this.selectCard();
     this.dragged = true;
     this.offset.set('translate(' + x + 'px,' + y + 'px)');
-    this.dropBin.set(dropTarget(this.document, this.topCard()?.nativeElement, event, 'data-bin'));
+    this.dropBin.set(dropTarget(this.document, this.drag, event, 'data-bin'));
   }
 
   protected endDrag(event: PointerEvent) {
     if (this.drag?.pointer !== event.pointerId) return;
     const dragged = this.dragged;
     // Measure where the card was let go while it is still at its dragged position.
-    const bin = dragged
-      ? dropTarget(this.document, this.topCard()?.nativeElement, event, 'data-bin')
-      : null;
+    const bin = dragged ? dropTarget(this.document, this.drag, event, 'data-bin') : null;
     this.cancelDrag();
     if (!dragged) return;
     this.suppressClick = true;
     if (bin !== null) this.place(bin);
   }
 
-  protected cancelDrag() {
+  protected cancelDrag(event?: PointerEvent) {
+    if (event && event.pointerId !== this.drag?.pointer) return;
     this.drag = undefined;
     this.dragged = false;
     this.offset.set('');

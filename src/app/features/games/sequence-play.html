@@ -66,8 +66,8 @@
             (pointerdown)="startDrag($event, index)"
             (pointermove)="moveDrag($event)"
             (pointerup)="endDrag($event)"
-            (pointercancel)="cancelDrag()"
-            (lostpointercapture)="cancelDrag()"
+            (pointercancel)="cancelDrag($event)"
+            (lostpointercapture)="cancelDrag($event)"
           >
             <app-symbol-image [symbol]="step.symbol" />
             @if (config().labels) {

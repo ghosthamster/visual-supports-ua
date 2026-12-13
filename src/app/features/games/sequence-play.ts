@@ -19,7 +19,7 @@ import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { nextSequenceSeed } from '../activities/generator';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { SymbolImage } from '../symbols/symbol-image';
-import { dropTarget } from './drop-target';
+import { type CardDrag, dropTarget, startCardDrag } from './drop-target';
 import type { GameConfig } from './game-config';
 import { sequenceRound, type SequenceSource, type SequenceStepCard } from './rounds';
 
@@ -49,7 +49,7 @@ export class SequencePlay {
   // The sequence is kept by id: the list may grow while pictures load, which would shift positions.
   private readonly currentId = linkedSignal(() => untracked(this.sequences)[0]?.id);
   private readonly seed = signal(Math.floor(Math.random() * 2 ** 32));
-  private drag?: { pointer: number; x: number; y: number; step: number };
+  private drag?: CardDrag & { step: number };
   /** The card whose click is expected to follow a drop; that one click is ignored. */
   private suppressedStep: number | null = null;
   private attempts = 0;
@@ -286,12 +286,7 @@ export class SequencePlay {
     if (!event.isPrimary || event.button !== 0) return;
     this.cancelDrag();
     this.suppressedStep = null;
-    this.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, step };
-    try {
-      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    } catch {
-      // The pointer may already be gone; the drag then ends with its pointerup or pointercancel.
-    }
+    this.drag = { ...startCardDrag(event), step };
   }
 
   protected moveDrag(event: PointerEvent) {
@@ -304,36 +299,23 @@ export class SequencePlay {
       this.dragging.set(this.drag.step);
     }
     this.offset.set('translate(' + x + 'px,' + y + 'px)');
-    this.dropSlot.set(
-      dropTarget(
-        this.document,
-        (event.currentTarget as Element | null) ?? undefined,
-        event,
-        'data-slot',
-      ),
-    );
+    const slot = dropTarget(this.document, this.drag, event, 'data-slot');
+    this.dropSlot.set(slot !== null && !this.isLocked(slot) ? slot : null);
   }
 
   protected endDrag(event: PointerEvent) {
     if (this.drag?.pointer !== event.pointerId) return;
     const dragged = this.dragging();
     // Measure where the card was let go while it is still at its dragged position.
-    const slot =
-      dragged === null
-        ? null
-        : dropTarget(
-            this.document,
-            (event.currentTarget as Element | null) ?? undefined,
-            event,
-            'data-slot',
-          );
+    const slot = dragged === null ? null : dropTarget(this.document, this.drag, event, 'data-slot');
     this.cancelDrag();
     if (dragged === null) return;
     this.suppressedStep = dragged;
     if (slot !== null) this.tapSlot(slot);
   }
 
-  protected cancelDrag() {
+  protected cancelDrag(event?: PointerEvent) {
+    if (event && event.pointerId !== this.drag?.pointer) return;
     this.drag = undefined;
     this.dragging.set(null);
     this.offset.set('');

@@ -174,12 +174,8 @@ test('a mouse drop counts once the card covers the bin, even with the pointer ou
   const drop = { x: to.x + to.width / 2, y: to.y - 12 };
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
-  for (let i = 1; i <= 12; i++) {
-    await page.mouse.move(
-      grab.x + ((drop.x - grab.x) * i) / 12,
-      grab.y + ((drop.y - grab.y) * i) / 12,
-    );
-  }
+  // One move must suffice, even if the browser coalesces intermediate events.
+  await page.mouse.move(drop.x, drop.y);
   await expect(target).toHaveClass(/drop-target/);
   const hit = await page.evaluate(
     ({ x, y }) => document.elementsFromPoint(x, y).some((el) => el.hasAttribute('data-bin')),
@@ -608,6 +604,31 @@ test('dragging places a card, and a drop in the wrong place sends it back', asyn
     await expect(slots.nth(i)).toHaveAttribute('aria-label', `${i + 1} ${steps[i].label}`);
   }
   await expect(doneText(board)).toBeVisible();
+});
+
+test('a sequence drag highlights only usable slots and drops with the pointer below them', async ({
+  page,
+}) => {
+  const id = 'wash-hands';
+  const board = await openSequence(page, [id]);
+  const slots = board.locator('.slot');
+  await stepCard(board, id, 0).click();
+  await slots.first().click();
+  await expect(slots.first()).toHaveAttribute('aria-disabled', 'true');
+
+  const card = (await stepCard(board, id, 1).boundingBox())!;
+  const locked = (await slots.first().boundingBox())!;
+  const target = (await slots.nth(1).boundingBox())!;
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height - 6);
+  await page.mouse.down();
+  await page.mouse.move(locked.x + locked.width / 2, locked.y + locked.height / 2);
+  await expect(board.locator('.dragging')).toHaveCount(1);
+  await expect(slots.first()).not.toHaveClass(/drop-target/);
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height + 6);
+  await expect(slots.nth(1)).toHaveClass(/drop-target/);
+  await page.mouse.up();
+  await expect(slots.nth(1)).toHaveAttribute('aria-label', '2 ' + sequenceOf(id).steps[1].label);
+  await expect(board.locator('.drop-target')).toHaveCount(0);
 });
 
 test('without errorless help any place is accepted and «Перевірити» shows mistakes gently', async ({
