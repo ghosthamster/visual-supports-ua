@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { VocabularyCategory, VocabularyEntry } from '../../data/vocabulary-uk';
-import { SEARCH_VOCABULARY } from '../../core/services/symbol-search.service';
+import { VOCABULARY_LOADER } from '../../core/services/vocabulary.service';
 import { CATEGORY_LABELS } from '../../data/category-labels';
 import { VocabularyPage } from './vocabulary-page';
 
@@ -26,9 +26,11 @@ const entries: VocabularyEntry[] = [
 describe('VocabularyPage', () => {
   async function render() {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: SEARCH_VOCABULARY, useValue: entries }],
+      providers: [provideRouter([]), { provide: VOCABULARY_LOADER, useValue: async () => entries }],
     });
     const fixture = TestBed.createComponent(VocabularyPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const filter = async (value: string) => {
@@ -39,6 +41,52 @@ describe('VocabularyPage', () => {
     };
     return { fixture, el, filter };
   }
+
+  it('shows a loading state until the lazy dictionary arrives, without an empty-result message', async () => {
+    let release!: (value: VocabularyEntry[]) => void;
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: VOCABULARY_LOADER,
+          useValue: () => new Promise((resolve) => (release = resolve)),
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(VocabularyPage);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.count')?.textContent).toContain('Завантажуємо словник');
+    expect(el.querySelector('.empty')).toBeNull();
+    expect(el.querySelectorAll('.tile')).toHaveLength(0);
+
+    release(entries);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.tile')).toHaveLength(entries.length);
+    expect(el.querySelector('.count')?.textContent).toContain('Показано слів');
+  });
+
+  it('offers a retry when the dictionary cannot be loaded', async () => {
+    const loader = vi
+      .fn<() => Promise<VocabularyEntry[]>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(entries);
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: VOCABULARY_LOADER, useValue: loader }],
+    });
+    const fixture = TestBed.createComponent(VocabularyPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.count')?.textContent).toContain('Не вдалося завантажити словник');
+    el.querySelector<HTMLButtonElement>('.count button')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(el.querySelectorAll('.tile')).toHaveLength(entries.length);
+  });
 
   it('renders every category with its Ukrainian name and every word', async () => {
     const { el } = await render();

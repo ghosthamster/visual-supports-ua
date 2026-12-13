@@ -1,5 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { VocabularyEntry } from '../../data/vocabulary-uk';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { VocabularyService } from '../../core/services/vocabulary.service';
+import type { VocabularyEntry } from '../../data/vocabulary-uk';
 import {
   arasaacImageUrl,
   CardSetItem,
@@ -48,6 +57,7 @@ interface SearchResultView {
           placeholder="Введіть слово, щоб додати картку…"
           aria-label="Пошук слова у словнику, щоб додати до набору"
           [value]="query()"
+          (focus)="loadDictionary()"
           (input)="onInput($event)"
         />
         @if (query().trim()) {
@@ -63,7 +73,18 @@ interface SearchResultView {
       </div>
 
       @if (query().trim()) {
-        @if (results().length > 0) {
+        @if (loadingDictionary()) {
+          <p class="search-empty" role="status">
+            @if (dictionary.loadFailed()) {
+              Не вдалося завантажити словник.
+              <button type="button" class="retry-btn" (click)="loadDictionary()">
+                Спробувати ще раз
+              </button>
+            } @else {
+              Завантажуємо словник…
+            }
+          </p>
+        } @else if (results().length > 0) {
           <ul class="search-results" aria-label="Результати пошуку у словнику">
             @for (res of results(); track res.entry.uk) {
               <li>
@@ -81,12 +102,7 @@ interface SearchResultView {
                   (click)="selectEntry(res.entry)"
                 >
                   <span class="result-thumb">
-                    <img
-                      crossorigin="anonymous"
-                      loading="lazy"
-                      [src]="res.imageUrl"
-                      [alt]="''"
-                    />
+                    <img crossorigin="anonymous" loading="lazy" [src]="res.imageUrl" [alt]="''" />
                   </span>
                   <span class="result-copy">
                     <span class="result-word">{{ res.entry.uk }}</span>
@@ -112,7 +128,9 @@ interface SearchResultView {
             }
           </ul>
         } @else {
-          <p class="search-empty" role="status">За запитом «{{ query().trim() }}» нічого не знайдено.</p>
+          <p class="search-empty" role="status">
+            За запитом «{{ query().trim() }}» нічого не знайдено.
+          </p>
         }
       }
 
@@ -254,6 +272,17 @@ interface SearchResultView {
       white-space: nowrap;
     }
 
+    .retry-btn {
+      margin-inline-start: var(--space-2);
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
     .search-empty,
     .status-banner {
       margin: 0;
@@ -278,15 +307,23 @@ export class CardSetWordSearch {
   readonly wordSelect = output<VocabularyEntry>();
 
   protected readonly query = signal('');
+  protected readonly dictionary = inject(VocabularyService);
+  /** The dictionary is a lazy chunk: it starts loading when the search box gets focus. */
+  protected readonly loadingDictionary = computed(() => this.dictionary.entries() === null);
+
+  protected loadDictionary(): void {
+    void this.dictionary.load().catch(() => undefined);
+  }
 
   protected readonly results = computed<SearchResultView[]>(() => {
     const raw = this.query();
+    const vocabulary = this.dictionary.entries();
     const normalized = normalizeUkSearch(raw);
-    if (!normalized) {
+    if (!normalized || !vocabulary) {
       return [];
     }
     const existingByLabel = new Map(this.existingCards().map((card) => [card.label, card]));
-    return searchVocabularyForCards(raw).map((entry) => {
+    return searchVocabularyForCards(raw, vocabulary).map((entry) => {
       const ukMatches = normalizeUkSearch(entry.uk).includes(normalized);
       const matchedAlias = ukMatches
         ? null
@@ -307,6 +344,7 @@ export class CardSetWordSearch {
   });
 
   protected onInput(event: Event): void {
+    this.loadDictionary();
     this.query.set((event.target as HTMLInputElement).value);
   }
 

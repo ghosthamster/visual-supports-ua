@@ -3,9 +3,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { ShowSoundService } from '../boards/show-sound.service';
+import { VocabularyService } from '../../core/services/vocabulary.service';
 import { KidSession } from '../kid-home/kid-session';
 import {
   clampSeconds,
+  buildThenOptions,
   loadTimerSettings,
   MAX_SECONDS,
   MIN_SECONDS,
@@ -75,12 +77,29 @@ export class TimerPage {
   protected readonly minutes = computed(() => Math.floor(this.settings().durationSec / 60));
   protected readonly seconds = computed(() => this.settings().durationSec % 60);
   protected readonly durationText = computed(() => spokenDuration(this.settings().durationSec));
-  protected readonly options = computed(() => searchThenOptions(this.query()));
   protected readonly searching = computed(() => this.query().trim().length > 0);
-
-  protected readonly canAddMinute = computed(
-    () => this.settings().durationSec + 60 <= MAX_SECONDS,
+  private readonly dictionary = inject(VocabularyService);
+  protected readonly dictionaryFailed = this.dictionary.loadFailed;
+  private readonly searchable = computed(() => {
+    const entries = this.dictionary.entries();
+    return entries ? buildThenOptions(entries) : null;
+  });
+  /** Searching needs the lazy dictionary (aliases); the popular list does not. */
+  protected readonly loadingOptions = computed(
+    () => this.searching() && this.searchable() === null,
   );
+  protected readonly options = computed(() => {
+    if (!this.searching()) return searchThenOptions('', []);
+    const searchable = this.searchable();
+    return searchable ? searchThenOptions(this.query(), searchable) : [];
+  });
+
+  protected onSearch(value: string): void {
+    void this.dictionary.load().catch(() => undefined);
+    this.query.set(value);
+  }
+
+  protected readonly canAddMinute = computed(() => this.settings().durationSec + 60 <= MAX_SECONDS);
   protected readonly canRemoveMinute = computed(
     () => this.settings().durationSec - 60 >= MIN_SECONDS,
   );

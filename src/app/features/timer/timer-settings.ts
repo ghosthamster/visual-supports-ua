@@ -1,4 +1,5 @@
-import { VOCABULARY_UK, type VocabularyEntry } from '../../data/vocabulary-uk';
+import { findPin } from '../../data/vocabulary-pins';
+import type { VocabularyEntry } from '../../data/vocabulary-uk';
 
 export const TIMER_STORAGE_KEY = 'vs-ua-timer';
 
@@ -69,15 +70,21 @@ export function parseTimerSettings(raw: unknown): TimerSettings {
       ? { arasaacId: then.arasaacId, label: then.label }
       : null;
   return {
-    durationSec: typeof value['durationSec'] === 'number' ? clampSeconds(value['durationSec']) : defaults.durationSec,
+    durationSec:
+      typeof value['durationSec'] === 'number'
+        ? clampSeconds(value['durationSec'])
+        : defaults.durationSec,
     color,
     then: validThen,
-    showDigits: typeof value['showDigits'] === 'boolean' ? value['showDigits'] : defaults.showDigits,
+    showDigits:
+      typeof value['showDigits'] === 'boolean' ? value['showDigits'] : defaults.showDigits,
     sound: typeof value['sound'] === 'boolean' ? value['sound'] : defaults.sound,
   };
 }
 
-export function loadTimerSettings(storage: Pick<Storage, 'getItem'> | null = safeStorage()): TimerSettings {
+export function loadTimerSettings(
+  storage: Pick<Storage, 'getItem'> | null = safeStorage(),
+): TimerSettings {
   try {
     const text = storage?.getItem(TIMER_STORAGE_KEY);
     return parseTimerSettings(text ? JSON.parse(text) : null);
@@ -150,22 +157,30 @@ function toOption(entry: VocabularyEntry): ThenOption | null {
   };
 }
 
-export const THEN_OPTIONS: readonly ThenOption[] = VOCABULARY_UK.map(toOption).filter(
-  (option): option is ThenOption => option !== null,
-);
+/** Searchable options from the full dictionary (a lazy chunk, see `VocabularyService`). */
+export function buildThenOptions(entries: readonly VocabularyEntry[]): readonly ThenOption[] {
+  return entries.map(toOption).filter((option): option is ThenOption => option !== null);
+}
 
-export const POPULAR_THEN_OPTIONS: readonly ThenOption[] = POPULAR_LABELS.map((label) =>
-  THEN_OPTIONS.find((option) => option.label === label),
-).filter((option): option is ThenOption => option !== undefined);
+/** Shown before anything is typed. Resolved from the slim pins, so the dictionary is not needed. */
+export const POPULAR_THEN_OPTIONS: readonly ThenOption[] = POPULAR_LABELS.flatMap((label) => {
+  const pin = findPin(label);
+  return pin?.arasaacId
+    ? [{ arasaacId: pin.arasaacId, label: pin.uk, searchText: [normalize(pin.uk)] }]
+    : [];
+});
 
 export const THEN_RESULT_LIMIT = 24;
 
-export function searchThenOptions(query: string): readonly ThenOption[] {
+export function searchThenOptions(
+  query: string,
+  options: readonly ThenOption[],
+): readonly ThenOption[] {
   const term = normalize(query);
   if (!term) return POPULAR_THEN_OPTIONS;
   const starts: ThenOption[] = [];
   const contains: ThenOption[] = [];
-  for (const option of THEN_OPTIONS) {
+  for (const option of options) {
     if (option.searchText.some((text) => text.startsWith(term))) starts.push(option);
     else if (option.searchText.some((text) => text.includes(term))) contains.push(option);
   }

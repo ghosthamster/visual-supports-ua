@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { SEARCH_VOCABULARY, SymbolSearchService } from './symbol-search.service';
+import { SymbolSearchService } from './symbol-search.service';
+import { VOCABULARY_LOADER } from './vocabulary.service';
 
 const vocabulary = [
   { uk: 'водоспад', en: ['waterfall'], arasaacId: 3 },
@@ -28,7 +29,7 @@ describe('SymbolSearchService', () => {
       'fetch',
       request.mockReset().mockImplementation(async () => Response.json([])),
     );
-    TestBed.overrideProvider(SEARCH_VOCABULARY, { useValue: vocabulary });
+    TestBed.overrideProvider(VOCABULARY_LOADER, { useValue: async () => vocabulary });
     service = TestBed.inject(SymbolSearchService);
   });
   afterEach(() => {

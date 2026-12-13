@@ -4,12 +4,9 @@ import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
 import type { Scale } from '../../core/scale';
 import { ScaleRepository } from '../../core/services/scale-repository';
+import { VocabularyService } from '../../core/services/vocabulary.service';
 import { SymbolImage } from '../symbols/symbol-image';
-import {
-  buildScaleFromTemplate,
-  SCALE_TEMPLATES,
-  type ScaleTemplate,
-} from './scale-templates';
+import { buildScaleFromTemplate, SCALE_TEMPLATES, type ScaleTemplate } from './scale-templates';
 
 @Component({
   selector: 'app-scales-list-page',
@@ -21,6 +18,7 @@ import {
 export class ScalesListPage {
   private readonly repo = inject(ScaleRepository);
   private readonly router = inject(Router);
+  private readonly dictionary = inject(VocabularyService);
 
   protected readonly templates = SCALE_TEMPLATES.map((template) => {
     const built = buildScaleFromTemplate(template);
@@ -67,7 +65,10 @@ export class ScalesListPage {
     this.busy.set(true);
     this.error.set('');
     try {
-      const preset = buildScaleFromTemplate(template);
+      // Saved pictures also carry the dictionary's aliases as search keywords (a lazy chunk, cached
+      // offline). Without it the scale is still created, with the label as its only keyword.
+      const dictionary = await this.dictionary.load().catch(() => undefined);
+      const preset = buildScaleFromTemplate(template, dictionary);
       const scale = await this.repo.create(preset);
       await this.router.navigate(['/scales', scale.id]);
     } catch {

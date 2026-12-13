@@ -1,6 +1,7 @@
-import { inject, Injectable, InjectionToken } from '@angular/core';
-import { VOCABULARY_UK, type VocabularyEntry } from '../../data/vocabulary-uk';
+import { inject, Injectable } from '@angular/core';
+import type { VocabularyEntry } from '../../data/vocabulary-uk';
 import { ArasaacClient, type ImageOptions, rethrowAbort } from './arasaac-client';
+import { VocabularyService } from './vocabulary.service';
 
 export interface SymbolSearchResult {
   arasaacId: number;
@@ -14,13 +15,6 @@ export interface SymbolSearchResponse {
   /** At least one external lookup failed. Local and successful hits are still usable. */
   partial: boolean;
 }
-
-export const SEARCH_VOCABULARY = new InjectionToken<readonly VocabularyEntry[]>(
-  'SEARCH_VOCABULARY',
-  {
-    factory: () => VOCABULARY_UK,
-  },
-);
 
 const resultLimit = 60;
 const mappedTermLimit = 3;
@@ -67,7 +61,7 @@ function rank(entry: VocabularyEntry, query: string): number {
 @Injectable({ providedIn: 'root' })
 export class SymbolSearchService {
   private readonly client = inject(ArasaacClient);
-  private readonly vocabulary = inject(SEARCH_VOCABULARY);
+  private readonly dictionary = inject(VocabularyService);
 
   async search(
     text: string,
@@ -78,15 +72,25 @@ export class SymbolSearchService {
     const typed = text.trim();
     if (!typed) return { results: [], partial: false };
 
+    // The dictionary is a lazy chunk (cached offline by the service worker). If it cannot load, the
+    // ARASAAC lookups below still work, so report a partial result instead of failing the search.
+    let partial = false;
+    let vocabulary: readonly VocabularyEntry[] = [];
+    try {
+      vocabulary = await this.dictionary.load();
+    } catch {
+      partial = true;
+    }
+    signal?.throwIfAborted();
+
     const query = dictionaryKey(typed);
-    const matches = this.vocabulary
+    const matches = vocabulary
       .map((entry) => ({ entry, rank: rank(entry, query) }))
       .filter((match) => Number.isFinite(match.rank))
       .sort((a, b) => a.rank - b.rank);
     const terms = new Map<string, { term: string }>();
     const results = new Map<number, SymbolSearchResult>();
     const client = this.client;
-    let partial = false;
 
     async function lookup(lang: 'uk' | 'en', term: string) {
       signal?.throwIfAborted();
@@ -99,7 +103,6 @@ export class SymbolSearchService {
       }
     }
 
-    const vocabulary = this.vocabulary;
     // A translated hit only gets a Ukrainian label when the dictionary pins that exact picture.
     // Otherwise "мити руки" would label a car wash; the teacher names it in the confirm step.
     const pinnedLabel = (id: number) => vocabulary.find((item) => item.arasaacId === id)?.uk ?? '';

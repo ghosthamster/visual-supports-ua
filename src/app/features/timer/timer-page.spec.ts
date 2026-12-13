@@ -98,9 +98,15 @@ describe('TimerPage', () => {
     const search = root.querySelector<HTMLInputElement>('input[type="search"]')!;
     search.value = 'пити';
     search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.querySelector('.empty')?.textContent).toContain('Завантажуємо словник');
     await flush();
+    // Searching needs the lazy dictionary (aliases), so the first search shows a loading line.
+    await vi.waitFor(async () => {
+      await flush();
+      expect(byText('.option', 'пити')).toBeTruthy();
+    });
     const option = byText('.option', 'пити');
-    expect(option).toBeTruthy();
     option.click();
     await flush();
     expect(root.querySelector('.picked strong')?.textContent).toBe('пити');

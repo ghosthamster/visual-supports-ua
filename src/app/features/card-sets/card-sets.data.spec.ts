@@ -355,41 +355,41 @@ describe('card-sets.data', () => {
   });
 
   it('searches VOCABULARY_UK by label and alias (case and apostrophe insensitive)', () => {
-    const byLabel = searchVocabularyForCards('ЯБЛУКО');
+    const byLabel = searchVocabularyForCards('ЯБЛУКО', VOCABULARY_UK);
     expect(byLabel[0]?.uk).toBe('яблуко');
 
-    const byAlias = searchVocabularyForCards('сирена');
+    const byAlias = searchVocabularyForCards('сирена', VOCABULARY_UK);
     expect(byAlias.some((entry) => entry.uk === 'повітряна тривога')).toBe(true);
 
-    const byApostrophe = searchVocabularyForCards('м’яч');
+    const byApostrophe = searchVocabularyForCards('м’яч', VOCABULARY_UK);
     expect(byApostrophe[0]?.uk).toBe("м'яч");
 
-    expect(searchVocabularyForCards('   ')).toEqual([]);
+    expect(searchVocabularyForCards('   ', VOCABULARY_UK)).toEqual([]);
   });
 
   it('ranks an exact alias ahead of label prefixes and keeps it within the result limit', () => {
-    const grati = searchVocabularyForCards('грати');
+    const grati = searchVocabularyForCards('грати', VOCABULARY_UK);
     expect(grati[0]?.uk).toBe('гратися');
     // Many «грати в …» labels start with the query; none of them may push «гратися» out.
     expect(grati.length).toBeGreaterThan(1);
     expect(searchVocabularyForCards('грати', VOCABULARY_UK, 1)[0]?.uk).toBe('гратися');
 
     // «гра» is an alias of «гратися»; «гра…» labels come after it.
-    expect(searchVocabularyForCards('гра')[0]?.uk).toBe('гратися');
+    expect(searchVocabularyForCards('гра', VOCABULARY_UK)[0]?.uk).toBe('гратися');
 
     // An exact label still wins over an exact alias of another entry.
-    const exactLabel = searchVocabularyForCards('пити');
+    const exactLabel = searchVocabularyForCards('пити', VOCABULARY_UK);
     expect(exactLabel[0]?.uk).toBe('пити');
 
     // «пере…»: every result starts with, or contains, the query; the order is deterministic.
-    const pere = searchVocabularyForCards('пере');
+    const pere = searchVocabularyForCards('пере', VOCABULARY_UK);
     expect(pere).toHaveLength(12);
     expect(
       pere.every(
         (entry) => entry.uk.includes('пере') || entry.aliases?.some((a) => a.includes('пере')),
       ),
     ).toBe(true);
-    expect(searchVocabularyForCards('пере')).toEqual(pere);
+    expect(searchVocabularyForCards('пере', VOCABULARY_UK)).toEqual(pere);
   });
 
   it('colours every verb with the verb colour, wherever its topic category is', () => {
@@ -537,15 +537,15 @@ describe('card-sets.data', () => {
     }
     // «допоможи мені» is a spelling of «допоможи», not a card with an emergency picture.
     expect(VOCABULARY_UK.some((entry) => entry.uk === 'допоможи мені')).toBe(false);
-    expect(searchVocabularyForCards('допоможи мені')[0]?.uk).toBe('допоможи');
+    expect(searchVocabularyForCards('допоможи мені', VOCABULARY_UK)[0]?.uk).toBe('допоможи');
   });
 
   it('has a month entry for лютий that is not the adjective, with the usual forms', () => {
     const month = VOCABULARY_UK.find((entry) => entry.uk === 'лютий місяць');
     expect(month?.category).toBe('time');
     expect(month?.aliases).toEqual(expect.arrayContaining(['лютого', 'другий місяць']));
-    expect(searchVocabularyForCards('лютого')[0]?.uk).toBe('лютий місяць');
-    expect(searchVocabularyForCards('лютий')[0]?.uk).toBe('лютий');
+    expect(searchVocabularyForCards('лютого', VOCABULARY_UK)[0]?.uk).toBe('лютий місяць');
+    expect(searchVocabularyForCards('лютий', VOCABULARY_UK)[0]?.uk).toBe('лютий');
   });
 
   it('keeps pictograms that were checked and rejected out of the sets', () => {
@@ -628,7 +628,7 @@ describe('card-sets.data', () => {
     expect(byId('phrases').labels).toEqual(
       expect.arrayContaining(['я хочу до мами', 'я хочу до тата']),
     );
-    expect(searchVocabularyForCards('я хочу маму')[0]?.uk).toBe('я хочу до мами');
+    expect(searchVocabularyForCards('я хочу маму', VOCABULARY_UK)[0]?.uk).toBe('я хочу до мами');
   });
 
   it('pairs school-children and parents with pictograms that show who they name', () => {

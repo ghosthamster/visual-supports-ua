@@ -5,7 +5,8 @@ import {
   type ScaleLevelCount,
   type ScaleOrientation,
 } from '../../core/scale';
-import { VOCABULARY_UK } from '../../data/vocabulary-uk';
+import { findPin } from '../../data/vocabulary-pins';
+import type { VocabularyEntry } from '../../data/vocabulary-uk';
 
 export interface ScaleTemplateLevel {
   readonly number: number;
@@ -637,10 +638,19 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
   },
 ];
 
-const VOCABULARY_BY_UK = new Map(VOCABULARY_UK.map((entry) => [entry.uk, entry]));
+/** The part of the full dictionary a template needs to add search aliases to its pictures. */
+export type ScaleAliasSource = readonly Pick<VocabularyEntry, 'uk' | 'aliases'>[];
 
-export function resolveScaleTemplateSymbol(vocabularyKey: string): SymbolRecord {
-  const entry = VOCABULARY_BY_UK.get(vocabularyKey);
+/**
+ * `aliases` (the full dictionary, a lazy chunk) only adds search keywords to a picture that is going to
+ * be saved; the pinned picture and label come from the slim index, so listing templates needs no
+ * dictionary.
+ */
+export function resolveScaleTemplateSymbol(
+  vocabularyKey: string,
+  aliases?: ReadonlyMap<string, readonly string[]>,
+): SymbolRecord {
+  const entry = findPin(vocabularyKey);
   if (!entry || typeof entry.arasaacId !== 'number') {
     throw new Error(`У словнику немає піктограми для ключа «${vocabularyKey}».`);
   }
@@ -650,13 +660,16 @@ export function resolveScaleTemplateSymbol(vocabularyKey: string): SymbolRecord 
     source: 'arasaac',
     sourceId: String(entry.arasaacId),
     labelUk: entry.uk,
-    keywords: [entry.uk, ...(entry.aliases ?? [])],
+    keywords: [entry.uk, ...(aliases?.get(entry.uk) ?? [])],
     imageUrl: `https://static.arasaac.org/pictograms/${entry.arasaacId}/${entry.arasaacId}_500.png`,
     attribution: ARASAAC_ATTRIBUTION,
   };
 }
 
-export function buildScaleFromTemplate(template: ScaleTemplate): {
+export function buildScaleFromTemplate(
+  template: ScaleTemplate,
+  dictionary?: ScaleAliasSource,
+): {
   title: string;
   levelCount: ScaleLevelCount;
   orientation: ScaleOrientation;
@@ -664,8 +677,13 @@ export function buildScaleFromTemplate(template: ScaleTemplate): {
   pictures: SymbolRecord[];
 } {
   const pictures: SymbolRecord[] = [];
+  const aliases = new Map<string, readonly string[]>(
+    (dictionary ?? []).flatMap((entry) =>
+      entry.aliases ? [[entry.uk, entry.aliases] as const] : [],
+    ),
+  );
   const levels: ScaleLevel[] = template.levels.map((level) => {
-    const picture = resolveScaleTemplateSymbol(level.vocabularyKey);
+    const picture = resolveScaleTemplateSymbol(level.vocabularyKey, aliases);
     pictures.push(picture);
     return {
       number: level.number,
