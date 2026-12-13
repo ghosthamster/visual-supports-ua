@@ -146,7 +146,10 @@ export class SymbolPicker implements OnDestroy {
     const session = this.session;
     dialog.showModal();
     if (initialTab === 'search') this.focusAfterRender(this.queryInput);
-    else void this.selectTab(initialTab, false);
+    else {
+      void this.selectTab(initialTab, false);
+      dialog.querySelector<HTMLElement>('#picker-tab-' + initialTab)?.focus();
+    }
     try {
       const { skin, hair } = await this.settings.load();
       if (session !== this.session) return;

@@ -1,27 +1,32 @@
-import { type CanDeactivateFn, type Routes } from '@angular/router';
+import type { CanDeactivateFn, Routes } from '@angular/router';
+import { PassportEditorPage } from './passport-editor-page';
+import { PassportPrintPage } from './passport-print-page';
+import { PassportViewPage } from './passport-view-page';
+import { PassportsListPage } from './passports-list-page';
 
-const savePassport: CanDeactivateFn<{ canLeave(): Promise<boolean> }> = (page) => page.canLeave();
+const savePassport: CanDeactivateFn<PassportEditorPage> = (page) => page.canLeave();
 
+// The parent lazy-loads these pages together to stay within the per-bundle header rule limit.
 /** Adult-only pages: a passport can hold medical notes, so none of them is open in a child session. */
 export const PASSPORTS_ROUTES: Routes = [
   {
     path: '',
-    loadComponent: () => import('./passports-list-page').then((m) => m.PassportsListPage),
+    component: PassportsListPage,
     data: { title: 'Паспорт дитини' },
   },
   {
     path: ':id/view',
-    loadComponent: () => import('./passport-view-page').then((m) => m.PassportViewPage),
+    component: PassportViewPage,
     data: { title: 'Перегляд паспорта' },
   },
   {
     path: ':id/print',
-    loadComponent: () => import('./passport-print-page').then((m) => m.PassportPrintPage),
+    component: PassportPrintPage,
     data: { title: 'Друк паспорта' },
   },
   {
     path: ':id',
-    loadComponent: () => import('./passport-editor-page').then((m) => m.PassportEditorPage),
+    component: PassportEditorPage,
     canDeactivate: [savePassport],
     data: { title: 'Редактор паспорта' },
   },

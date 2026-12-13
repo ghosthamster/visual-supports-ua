@@ -41,7 +41,7 @@ export class PassportViewPage {
     return PASSPORT_SECTIONS.flatMap((meta) => {
       const items = passport.sections[meta.id].flatMap((item, index) => {
         const text = passportItemText(item, labels);
-        return text || item.symbolId
+        return text
           ? [{ key: `${meta.id}-${index}`, item, text, label: this.labelOf(item) }]
           : [];
       });
@@ -56,6 +56,9 @@ export class PassportViewPage {
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id');
+      // Angular reuses this component when only the passport id changes.
+      this.speech.stop();
+      this.speaking.set(null);
       if (id) void this.data.load(id);
     });
   }

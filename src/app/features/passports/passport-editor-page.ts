@@ -58,7 +58,10 @@ function withoutSymbols(passport: Passport, gone: ReadonlySet<string>): Passport
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './passport-editor-page.html',
   styleUrl: './passport-editor-page.scss',
-  host: { '(window:beforeunload)': 'guardUnload($event)' },
+  host: {
+    '(window:beforeunload)': 'guardUnload($event)',
+    '[inert]': 'leaving()',
+  },
 })
 export class PassportEditorPage {
   private readonly repo = inject(PassportRepository);
@@ -70,6 +73,12 @@ export class PassportEditorPage {
   private readonly picker = viewChild(SymbolPicker);
   protected readonly data = inject(PassportData);
 
+  // Keep edits from landing after the guard has flushed but before a lazy route loads.
+  // A cancelled navigation releases the editor automatically.
+  private readonly leavingId = signal<number | undefined>(undefined);
+  protected readonly leaving = computed(() =>
+    this.leavingId() !== undefined && this.leavingId() === this.router.currentNavigation()?.id,
+  );
   private generation = 0;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private saving?: Promise<void>;
@@ -163,8 +172,10 @@ export class PassportEditorPage {
       false,
     );
     this.announcement.set(`Пункт переміщено на позицію ${target + 1}.`);
-    // The button that was pressed moves with the item; keep focus on it.
-    this.focus(`#move-${delta < 0 ? 'up' : 'down'}-${meta.id}-${target}`);
+    // At the boundary the original direction is disabled. Focus the reverse action instead.
+    const atEdge = target === 0 || target === passport.sections[meta.id].length - 1;
+    const direction = atEdge ? -delta : delta;
+    this.focus(`#move-${direction < 0 ? 'up' : 'down'}-${meta.id}-${target}`);
   }
 
   protected openItemPicker(section: PassportSectionId, index: number): void {
@@ -212,9 +223,14 @@ export class PassportEditorPage {
     if (id) void this.load(id);
   }
 
-  async canLeave(): Promise<boolean> {
+  private async savePending(): Promise<void> {
     if (this.debounceTimer !== null) this.flushNow();
     await this.saving;
+  }
+
+  async canLeave(): Promise<boolean> {
+    this.leavingId.set(this.router.currentNavigation()?.id);
+    await this.savePending();
     const status = this.status();
     return (
       status === 'saved' ||
@@ -224,7 +240,7 @@ export class PassportEditorPage {
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {
-    if (this.debounceTimer !== null || this.status() === 'saving' || this.status() === 'failed') {
+    if (this.debounceTimer !== null || this.status() !== 'saved') {
       event.preventDefault();
     }
   }
@@ -232,10 +248,13 @@ export class PassportEditorPage {
   protected async duplicate(): Promise<void> {
     const passport = this.data.passport();
     if (!passport) return;
-    if (!(await this.canLeave())) return;
+    await this.savePending();
+    if (this.status() !== 'saved' || this.destroyRef.destroyed) return;
     try {
       const copy = await this.repo.duplicate(passport.id);
-      await this.router.navigate(['/passports', copy.id]);
+      if (!this.destroyRef.destroyed && this.data.passport()?.id === passport.id) {
+        await this.router.navigate(['/passports', copy.id]);
+      }
     } catch {
       this.error.set('Не вдалося створити копію паспорта.');
     }
@@ -299,6 +318,8 @@ export class PassportEditorPage {
           this.status.set('failed');
           return;
         }
+        // This iteration consumes edits made during the previous write.
+        this.clearDebounce();
         const saved = await this.repo.save(snapshot);
         if (generation !== this.generation) return;
         const settled = this.data.passport() === snapshot;

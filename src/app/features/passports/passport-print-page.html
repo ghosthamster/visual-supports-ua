@@ -14,16 +14,16 @@
       @if (pages().length === 1) {
         Паспорт вміщується на одному аркуші A4.
       } @else {
-        Паспорт займає {{ pages().length }} аркуші A4.
+        Паспорт займає {{ pages().length }} {{ pages().length < 5 ? 'аркуші' : 'аркушів' }} A4.
       }
     </p>
     <button
       type="button"
       class="vs-btn"
-      [disabled]="attribution() === undefined"
+      [disabled]="attribution() === undefined || printing() || overflowing().length > 0"
       (click)="print()"
     >
-      Друкувати
+      {{ printing() ? 'Готуємо до друку…' : 'Друкувати' }}
     </button>
   </div>
 

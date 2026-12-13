@@ -63,6 +63,6 @@ describe('passport templates', () => {
       PASSPORT_SECTION_IDS.flatMap((id) => template.sections[id].map((item) => item.text)),
     );
     expect(texts.length).toBeGreaterThan(30);
-    for (const text of texts) expect(text).not.toMatch(/\b(?:був|була|став|стала)\b/i);
+    for (const text of texts) expect(text).not.toMatch(/(?<!\p{L})(?:був|була|став|стала)(?!\p{L})/iu);
   });
 });

@@ -116,6 +116,21 @@ describe('PassportViewPage', () => {
     expect(speak).toHaveBeenLastCalledWith('Навушники');
   });
 
+  it('stops speech on both a reused view and a normal route exit', async () => {
+    const options = { sections: { likes: [{ text: 'Гойдалка', symbolId: null }] } };
+    const first = await repo.create(options);
+    const second = await repo.create(options);
+    await open(first.id);
+    const stop = vi.spyOn(UkSpeechService.prototype, 'stop');
+    root.querySelector<HTMLButtonElement>('li.item button.speak')!.click();
+    await open(second.id);
+    expect(stop).toHaveBeenCalledOnce();
+    expect(root.querySelector('.is-speaking')).toBeNull();
+    root.querySelector<HTMLButtonElement>('li.item button.speak')!.click();
+    await harness.navigateByUrl('/passports');
+    expect(stop).toHaveBeenCalledTimes(2);
+  });
+
   it('reads the name and age, and offers no name button for a passport without a name', async () => {
     const named = await repo.create({ name: 'Марійка', age: '7 років' });
     await open(named.id);

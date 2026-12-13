@@ -162,16 +162,49 @@ describe('PassportPrintPage', () => {
     expect(seen.every((title) => titles.has(title))).toBe(true);
   });
 
-  it('prints with window.print() once fonts and pictures are ready', async () => {
-    const created = await repo.create({ name: 'Марійка' });
+  it('waits for both the photo and pictogram to decode before opening print', async () => {
+    const created = await repo.create({
+      photoId: 'photo:kid',
+      sections: { likes: [{ text: '', symbolId: 'arasaac:9' }] },
+    });
     await open(created.id);
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    const button = [...root.querySelectorAll<HTMLButtonElement>('.print-tools button')].find(
-      (el) => el.textContent?.trim() === 'Друкувати',
-    )!;
-    expect(button.disabled).toBe(false);
+    const button = root.querySelector<HTMLButtonElement>('.print-tools button')!;
+    let photoReady!: () => void;
+    let pictureReady!: () => void;
+    root.querySelector<HTMLImageElement>('.p-photo')!.decode = () =>
+      new Promise<void>((resolve) => (photoReady = resolve));
+    root.querySelector<HTMLImageElement>('.p-picture')!.decode = () =>
+      new Promise<void>((resolve) => (pictureReady = resolve));
     button.click();
-    await vi.waitFor(() => expect(print).toHaveBeenCalledOnce(), { timeout: 10_000 });
+    photoReady();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(print).not.toHaveBeenCalled();
+    pictureReady();
+    await vi.waitFor(() => expect(print).toHaveBeenCalledOnce());
+  });
+
+  it('does not silently print missing images or a different passport after navigation', async () => {
+    const created = await repo.create({ photoId: 'photo:kid' });
+    const other = await repo.create();
+    await open(created.id);
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const image = root.querySelector<HTMLImageElement>('.p-photo')!;
+    const button = root.querySelector<HTMLButtonElement>('.print-tools button')!;
+    image.decode = vi.fn().mockRejectedValue(new Error('offline'));
+    button.click();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(print).not.toHaveBeenCalled();
+
+    let ready!: () => void;
+    image.decode = () => new Promise<void>((resolve) => (ready = resolve));
+    harness.detectChanges();
+    button.click();
+    await open(other.id);
+    ready();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(print).not.toHaveBeenCalled();
   });
 
   it('warns, without losing text, when a sheet overflows', async () => {
@@ -182,6 +215,7 @@ describe('PassportPrintPage', () => {
     Object.defineProperty(sheet, 'scrollHeight', { configurable: true, value: 140 });
     (page as unknown as { checkOverflow(): void }).checkOverflow();
     harness.detectChanges();
+    expect(root.querySelector<HTMLButtonElement>('.print-tools button')!.disabled).toBe(true);
     expect(root.querySelector('.overflow-warning')?.textContent).toContain(
       'Текст на аркуші 1 не вміщується повністю.',
     );

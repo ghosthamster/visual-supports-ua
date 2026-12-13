@@ -19,6 +19,7 @@ import {
   passportItemText,
   passportLabel,
   passportSectionMeta,
+  passportSymbolIds,
   type PassportItem,
   type PassportSectionId,
 } from '../../core/passport';
@@ -52,6 +53,7 @@ export class PassportPrintPage {
   /** Sheets whose content does not fit, by number. */
   protected readonly overflowing = signal<number[]>([]);
 
+  protected readonly printing = signal(false);
   protected readonly label = computed(() => {
     const passport = this.data.passport();
     return passport ? passportLabel(passport) : '';
@@ -81,6 +83,7 @@ export class PassportPrintPage {
 
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id');
+      this.printing.set(false);
       if (id) void this.data.load(id);
     });
 
@@ -114,7 +117,9 @@ export class PassportPrintPage {
       const sheet = ref.nativeElement;
       const number = Number(sheet.dataset['page']);
       if (!Number.isFinite(number) || !sheet.clientHeight) return [];
-      return sheet.scrollHeight > sheet.clientHeight + 1 ? [number] : [];
+      return sheet.scrollHeight > sheet.clientHeight + 1 || sheet.scrollWidth > sheet.clientWidth + 1
+        ? [number]
+        : [];
     });
     const previous = this.overflowing();
     if (overflow.length !== previous.length || overflow.some((n, i) => n !== previous[i])) {
@@ -123,11 +128,24 @@ export class PassportPrintPage {
   }
 
   protected async print(): Promise<void> {
-    const images = this.element.nativeElement.querySelectorAll('img');
-    await Promise.allSettled([
-      this.document.fonts?.ready,
-      ...Array.from(images, (image) => image.decode?.()),
-    ]);
-    if (!this.destroyRef.destroyed) this.document.defaultView?.print();
+    const passport = this.data.passport();
+    if (!passport || this.printing()) return;
+    this.printing.set(true);
+    try {
+      const images = this.element.nativeElement.querySelectorAll('img');
+      const [results] = await Promise.all([
+        Promise.allSettled(Array.from(images, (image) => image.decode())),
+        this.document.fonts?.ready,
+      ]);
+      if (this.destroyRef.destroyed || this.data.passport() !== passport) return;
+      this.checkOverflow();
+      if (this.overflowing().length) return;
+      const missing = passportSymbolIds(passport).some((id) => !this.data.images().get(id));
+      if ((missing || results.some((result) => result.status === 'rejected')) &&
+        !confirm('Не всі зображення завантажилися. Надрукувати паспорт без них?')) return;
+      this.document.defaultView?.print();
+    } finally {
+      if (this.data.passport() === passport) this.printing.set(false);
+    }
   }
 }

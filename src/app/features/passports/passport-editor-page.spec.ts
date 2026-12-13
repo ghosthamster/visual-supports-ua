@@ -117,6 +117,45 @@ describe('PassportEditorPage', () => {
     expect(await repo.get(created.id)).toMatchObject({ name: 'Іван', age: '5 років' });
   });
 
+  it('drains in-flight edits before leaving without a later redundant write', async () => {
+    const created = await repo.create();
+    await open(created.id);
+    const name = root.querySelector<HTMLInputElement>('.identity-fields input')!;
+    const save = repo.save.bind(repo);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const writes = vi.spyOn(repo, 'save').mockImplementationOnce(async (snapshot) => {
+      await gate;
+      return save(snapshot);
+    });
+    type(name, 'А');
+    const leaving = page.canLeave();
+    expect(writes).toHaveBeenCalledOnce();
+    type(name, 'АБ');
+    release();
+    expect(await leaving).toBe(true);
+    await saved();
+    expect(writes).toHaveBeenCalledTimes(2);
+    expect((await repo.get(created.id))!.name).toBe('АБ');
+  });
+
+  it('prevents losing a conflicted draft and never recreates a deleted passport', async () => {
+    const created = await repo.create();
+    await open(created.id);
+    type(root.querySelector<HTMLInputElement>('.identity-fields input')!, 'Зміна');
+    await repo.delete(created.id);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await harness.navigateByUrl('/passports');
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(TestBed.inject(Router).url).toBe(`/passports/${created.id}`);
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    confirm.mockReturnValue(true);
+    await harness.navigateByUrl('/passports');
+    expect(await repo.get(created.id)).toBeUndefined();
+  });
+
   it('adds an item, types in it, and focuses the new field', async () => {
     const created = await repo.create({ name: 'Марійка' });
     await open(created.id);
@@ -170,6 +209,11 @@ describe('PassportEditorPage', () => {
     expect(texts()).toEqual(['Тиша', 'Вода', 'Навушники']);
     expect(document.activeElement?.id).toBe('move-up-calming-1');
 
+    calming.querySelector<HTMLElement>('#move-up-calming-1')!.click();
+    await settle();
+    expect(document.activeElement?.id).toBe('move-down-calming-0');
+    calming.querySelector<HTMLElement>('#move-down-calming-0')!.click();
+    await settle();
     calming.querySelectorAll<HTMLElement>('.item-tools button')[2].click();
     await settle();
     expect(texts()).toEqual(['Вода', 'Навушники']);

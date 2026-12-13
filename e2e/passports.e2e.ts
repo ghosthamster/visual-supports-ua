@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { PASSPORT_TEMPLATES } from '../src/app/features/passports/passport-templates';
-import { expect, horizontalOverflow, test } from './fixtures';
+import { COLOUR_PNG, expect, horizontalOverflow, test } from './fixtures';
 
 const THEME_STORAGE_KEY = 'vs-ua-theme';
 const FIRST_TEMPLATE = PASSPORT_TEMPLATES[0].title;
@@ -173,14 +173,38 @@ test('creates a passport, edits it, reads it aloud, prints it and passes the acc
 for (const template of PASSPORT_TEMPLATES) {
   test(`the example «${template.title}» prints on at most two A4 sheets`, async ({ page }) => {
     await createFromTemplate(page, template.title);
-    const base = new URL(page.url()).pathname;
-    await page.goto(`${base}/print`);
+    await page.getByRole('button', { name: 'Додати фото' }).click();
+    const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+    await expect(picker.getByRole('tab', { name: 'Мої фото' })).toBeFocused();
+    await picker.getByLabel('Файл із фото').setInputFiles({
+      name: 'sample.png',
+      mimeType: 'image/png',
+      buffer: COLOUR_PNG,
+    });
+    await picker.getByLabel('Підпис під символом').fill('Приклад');
+    await picker.getByRole('button', { name: 'Зберегти і додати' }).click();
+    await expect(picker).toBeHidden();
+    await page.getByLabel('Ім’я або псевдонім').fill('Приклад');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Паспорт: Приклад');
+    // Go straight to print, before the name debounce expires.
+    await page.getByRole('link', { name: 'Друк на A4' }).click();
+    await expect(page.locator('.p-name')).toHaveText('Приклад');
+    await expect(page.locator('.p-photo')).toHaveCount(1);
+    await expect(page.locator('.p-picture').first()).toBeVisible();
+    await page.locator('.passport-page img').evaluateAll(async (images) => {
+      await Promise.all(images.map((image) => (image as HTMLImageElement).decode()));
+      await document.fonts.ready;
+    });
     const sheets = page.locator('.print-sheet');
     await expect(sheets.first()).toBeVisible();
     await expect(page.locator('.overflow-warning')).toHaveCount(0);
     const count = await sheets.count();
     expect(count).toBeLessThanOrEqual(2);
     await page.emulateMedia({ media: 'print' });
+    expect(await page.locator('.passport-page').evaluateAll((pages) =>
+      pages.every((sheet) => sheet.scrollHeight <= sheet.clientHeight + 1 &&
+        sheet.scrollWidth <= sheet.clientWidth + 1),
+    )).toBe(true);
     const pdf = await page.pdf({ format: 'A4', printBackground: true });
     expect(countPdfPages(pdf), 'PDF pages').toBe(count);
   });

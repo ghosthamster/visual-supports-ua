@@ -51,9 +51,9 @@ export const PASSPORT_TEMPLATES: readonly PassportTemplate[] = [
       ],
       calming: [
         { text: 'Навушники.', vocabularyKey: 'навушники' },
-        { text: 'Тихий куточок, де можна побути самому.', vocabularyKey: 'куточок спокою' },
+        { text: 'Тихий куточок, де можна побути наодинці.', vocabularyKey: 'куточок спокою' },
         { text: 'Повільні вдихи разом із дорослим.', vocabularyKey: 'подихати' },
-        { text: 'Міцні обійми, коли я сам підходжу.', vocabularyKey: 'обійняти' },
+        { text: 'Міцні обійми, коли я про них прошу.', vocabularyKey: 'обійняти' },
       ],
       unwell: [
         { text: 'Закриваю вуха руками.', vocabularyKey: 'закривати вуха' },
@@ -73,7 +73,7 @@ export const PASSPORT_TEMPLATES: readonly PassportTemplate[] = [
   {
     id: 'speech-and-sensory',
     title: 'Говорю, але шум і зміни втомлюють',
-    summary: 'Для дитини з мовленням, якій важливі тиша, передбачуваність і час на адаптацію.',
+    summary: 'Для дитини, яка говорить і потребує тиші й часу, щоб звикнути до змін.',
     preview: ['говорити', 'книга', 'навушники', 'перерва'],
     sections: {
       communication: [
@@ -86,7 +86,7 @@ export const PASSPORT_TEMPLATES: readonly PassportTemplate[] = [
         { text: 'Книжки та енциклопедії.', vocabularyKey: 'книга' },
         { text: 'Малювати й будувати.', vocabularyKey: 'малювати' },
         { text: 'Знати наперед, що буде далі.' },
-        { text: 'Тиха гра самому.' },
+        { text: 'Гратися наодинці в тиші.' },
       ],
       dislikes: [
         { text: 'Гучний натовп і галас.', vocabularyKey: 'кричати' },

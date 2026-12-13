@@ -27,10 +27,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Self-regulation scales (`/scales`, «Шкали»):** vertical 3- or 5-level graded scales with
   **13 ready-made templates**, full-screen show mode with read-aloud or teacher voice recordings,
   and A4 poster + cut-out card printing.
-- **Child passport (`/passports`, «Паспорт дитини» / «Про мене»):** a one- or two-page profile for
+- **Child passport (`/passports`, «Паспорт дитини» / «Про мене»):** a printable profile for
   new adults (communication, likes, dislikes, what calms, signs of distress, important notes),
   each item with an optional pictogram, 2 example templates, a read-aloud view and A4 printing
-  with coloured heading bands. Stored in the `passports` table and included in backups (schema 8,
+  with coloured heading bands. Both examples fit on two sheets. Longer profiles can use more.
+  Stored in the `passports` table and included in backups (schema 8,
   written only when passports exist).
 - **Communication boards (`/talk`, «Дошки спілкування»):** symbol grids with **25 ready-made
   topics**, sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
