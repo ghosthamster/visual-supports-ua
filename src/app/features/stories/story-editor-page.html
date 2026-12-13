@@ -62,7 +62,7 @@
   @if (session.status() === 'conflict') {
     <div class="conflict" role="alert">
       Історію змінено в іншій вкладці.
-      <button type="button" class="vs-btn" (click)="session.reload()">
+      <button type="button" class="vs-btn" [disabled]="recordingBusy()" (click)="session.reload()">
         Завантажити нову версію
       </button>
     </div>

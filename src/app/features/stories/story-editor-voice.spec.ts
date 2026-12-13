@@ -158,20 +158,38 @@ describe('StoryEditorPage teacher recordings', () => {
     expect(repo.save.mock.calls.at(-1)![0].autoRead).toBe(false);
   });
 
-  it('leaving waits for a clip that is still being stored', async () => {
-    let finish!: () => void;
-    const stored = new Promise<void>((resolve) => (finish = resolve));
-    vi.spyOn(recorders()[1], 'pendingStore').mockImplementation(() => stored);
+  it('saves the clip before navigating away even if Stop lands during a story save', async () => {
+    const recorder = recorders()[1];
+    let finishSave!: () => void;
+    const saving = new Promise<void>((resolve) => (finishSave = resolve));
+    repo.save.mockImplementationOnce(async (changed) => {
+      await saving;
+      return (story = { ...changed, updatedAt: story.updatedAt + 1 });
+    });
+    root.querySelector<HTMLInputElement>('.checkbox-field input')!.click();
+    const leaving = TestBed.inject(Router).navigateByUrl('/stories');
+    await vi.waitFor(() => expect(repo.save).toHaveBeenCalledOnce());
+
+    let finishClip!: () => void;
+    const stored = new Promise<void>((resolve) => (finishClip = resolve));
+    const pending = vi.spyOn(recorder, 'pendingStore').mockReturnValue(stored);
+    finishSave();
+    await vi.waitFor(() => expect(pending).toHaveBeenCalled());
+    expect(TestBed.inject(Router).url).toBe('/stories/story-1/edit');
+    recorder.recorded.emit('clip-b');
+    finishClip();
+    expect(await leaving).toBe(true);
+    expect(story.pages[1].recordingId).toBe('clip-b');
+  });
+
+  it('does not replace the page being recorded with a different page from another tab', async () => {
+    recorders()[1].busy.set(true);
+    story = { ...story, updatedAt: 10, pages: [...story.pages].reverse() };
+    await page.session.checkForChanges();
     harness.detectChanges();
-    let left = false;
-    const leaving = TestBed.inject(Router)
-      .navigateByUrl('/stories')
-      .then(() => (left = true));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(left).toBe(false);
-    finish();
-    await leaving;
-    expect(left).toBe(true);
+    expect(page.session.status()).toBe('conflict');
+    expect(root.querySelector<HTMLButtonElement>('.conflict button')!.disabled).toBe(true);
+    expect(page.session.story()?.pages[1].text).toBe('Друга сторінка.');
   });
 
   it('asks before closing the tab while a clip is being stored', () => {

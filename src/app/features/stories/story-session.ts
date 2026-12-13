@@ -47,6 +47,8 @@ export class StorySession {
   readonly status = signal<'saved' | 'saving' | 'failed' | 'conflict'>('saved');
   /** Said once when a save had to drop a page recording that no longer exists on this device. */
   readonly notice = signal('');
+  /** A remote revision must not move another page under a live microphone. */
+  recordingBusy: () => boolean = () => false;
   readonly recordingDrafts = computed(() => {
     this.revision();
     return new Map<string, RecordingRecord>();
@@ -119,7 +121,7 @@ export class StorySession {
       } while (this.saving !== saving);
       if (!stored) this.deleted();
       else if (stored.updatedAt > this.lastSavedAt) {
-        if (this.pending.length || this.status() === 'conflict') {
+        if (this.pending.length || this.recordingBusy() || this.status() === 'conflict') {
           clearTimeout(this.timer);
           this.status.set('conflict');
         } else {
@@ -266,7 +268,7 @@ export class StorySession {
       const ids = this.collectSymbolIds(story);
       const fetched = await this.fetchPictureRecords(ids);
       if (generation !== this.generation) return;
-      if (keep && editSeq !== this.editSeq) {
+      if (keep && (editSeq !== this.editSeq || this.recordingBusy())) {
         // Local edits arrived while the remote revision was loading; enter conflict instead
         // of overwriting the local edit or advancing lastSavedAt over the remote revision.
         clearTimeout(this.timer);
@@ -284,7 +286,7 @@ export class StorySession {
       this.story.set(story);
     } catch {
       if (generation === this.generation) {
-        if (keep && editSeq !== this.editSeq) {
+        if (keep && (editSeq !== this.editSeq || this.recordingBusy())) {
           clearTimeout(this.timer);
           this.status.set('conflict');
         } else {

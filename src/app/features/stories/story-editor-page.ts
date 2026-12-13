@@ -104,6 +104,7 @@ export class StoryEditorPage {
   });
 
   constructor() {
+    this.session.recordingBusy = this.recordingBusy;
     // Release audio once it has fallen out of the bounded undo history and the save has settled.
     effect(() => {
       if (this.session.status() !== 'saved') return;
@@ -118,20 +119,25 @@ export class StoryEditorPage {
     });
   }
 
-  /** Waits for every clip that is still being stored, including ones that start meanwhile. */
-  private async drainStores(): Promise<void> {
+  /** A clip may finish while the previous story save is in flight. Recheck both before leaving. */
+  private async saveWithRecordings(leaving: boolean): Promise<boolean> {
     const waited = new Set<Promise<void>>();
+    const fresh = () => this.pendingStores().filter((store) => !waited.has(store));
     for (;;) {
-      const fresh = this.pendingStores().filter((store) => !waited.has(store));
-      if (!fresh.length) return;
-      for (const store of fresh) waited.add(store);
-      await Promise.allSettled(fresh);
+      const stores = fresh();
+      if (stores.length) {
+        for (const store of stores) waited.add(store);
+        await Promise.allSettled(stores);
+        continue;
+      }
+      const saved = await (leaving ? this.session.canLeave() : this.session.flush());
+      if (!saved || this.destroyRef.destroyed) return false;
+      if (!fresh().length && this.session.status() !== 'saving') return true;
     }
   }
 
-  async canLeave(): Promise<boolean> {
-    await this.drainStores();
-    return this.session.canLeave();
+  canLeave(): Promise<boolean> {
+    return this.saveWithRecordings(true);
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {
@@ -312,16 +318,16 @@ export class StoryEditorPage {
     this.copying.set(true);
     this.copyError.set(false);
     try {
-      await this.drainStores();
-      const story = this.session.story()!;
+      const story = this.session.story();
       const navGen = this.navigationGeneration;
-      if (!(await this.session.flush())) return;
-      const copy = await this.repository.duplicate(story.id);
-      if (
+      if (!story || !(await this.saveWithRecordings(false))) return;
+      const stillHere = () =>
         !this.destroyRef.destroyed &&
         this.navigationGeneration === navGen &&
-        this.session.story()?.id === story.id
-      ) {
+        this.session.story()?.id === story.id;
+      if (!stillHere()) return;
+      const copy = await this.repository.duplicate(story.id);
+      if (stillHere()) {
         await this.router.navigate(['/stories', copy.id, 'edit']);
       }
     } catch {
