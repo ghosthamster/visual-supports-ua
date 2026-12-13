@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { audioSize } from './audio-size.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -41,4 +42,16 @@ test('every manifest entry points at an existing file', () => {
     (file) => !existsSync(new URL(`public/audio/uk/${file}`, root)),
   );
   assert.deepEqual(absent, []);
+});
+
+test('voice size counts each distinct clip once, including longer stories', () => {
+  const clips = { a: 'word.mp3', b: 'word.mp3', c: 'story.mp3' };
+  assert.deepEqual(
+    audioSize(clips, (file) => (file === 'story.mp3' ? 26000 : 6400)),
+    {
+      count: 2,
+      bytes: 32400,
+    },
+  );
+  assert.throws(() => audioSize({ a: '../bad.mp3' }, () => 0), /Invalid voice file/);
 });
