@@ -30,7 +30,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Communication boards (`/talk`, «Дошки спілкування»):** symbol grids with **25 ready-made
   topics**, sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
 - **Social stories (`/stories`, «Соціальні історії»):** step-by-step illustrated stories with
-  **36 ready-made templates**, editor, reader with a «Прочитати сторінку» read-aloud button (optional
+  **56 ready-made templates**, editor, reader with a «Прочитати сторінку» read-aloud button (optional
   auto-read), and A4 printing.
 - **Picture games (`/games`, «Ігри»):** **5 calm tablet games** — «Знайди пару», «Що зайве?»,
   «Розклади по групах», «Покажи…», and «Що спочатку?» — using **16 curated game topics**, card
