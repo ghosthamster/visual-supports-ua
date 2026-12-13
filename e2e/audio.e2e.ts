@@ -40,8 +40,13 @@ async function mockOutputs(page: Page) {
       },
     });
     const play = HTMLMediaElement.prototype.play;
+    const watched = new WeakSet<HTMLMediaElement>();
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-      Reflect.get(window, 'recordPlayed')(this.src.replace(location.origin, ''));
+      // The silent unlock is paused immediately. Observe each reused element just once.
+      if (!watched.has(this)) {
+        watched.add(this);
+        this.addEventListener('playing', () => Reflect.get(window, 'recordPlayed')(this.src));
+      }
       return play.call(this);
     };
   });
@@ -60,13 +65,13 @@ test('dictionary words play their voice file; other words and broken files use t
   page,
 }) => {
   const { spoken, played } = await mockOutputs(page);
-  const requested: string[] = [];
+  const requested: { path: string; range?: string }[] = [];
   await page.route('**/audio/manifest.json', (route) =>
     route.fulfill({ json: { я: 'aaaa.mp3', хочу: 'bbbb.mp3' } }),
   );
   await page.route('**/audio/uk/*.mp3', (route) => {
     const file = new URL(route.request().url()).pathname;
-    requested.push(file);
+    requested.push({ path: file, range: route.request().headers()['range'] });
     if (file.endsWith('bbbb.mp3')) return route.fulfill({ status: 404 });
     return route.fulfill({ body: silentWav(), contentType: 'audio/wav' });
   });
@@ -74,7 +79,8 @@ test('dictionary words play their voice file; other words and broken files use t
 
   // The very first tap: no retries, and the file is played.
   await show.getByRole('button', { name: 'я', exact: true }).click();
-  await expect.poll(() => played).toContain('/audio/uk/aaaa.mp3');
+  await expect.poll(() => played[0]).toMatch(/^blob:/);
+  expect(played).toHaveLength(1);
   const spokenSoFar = spoken.length;
 
   await show.getByRole('button', { name: 'хочу', exact: true }).click();
@@ -86,7 +92,10 @@ test('dictionary words play their voice file; other words and broken files use t
   await show.getByRole('button', { name: 'ще', exact: true }).click();
   await expect.poll(() => spoken).toContain('ще');
   expect(played.length).toBe(before);
-  expect(requested.every((path) => /^\/audio\/uk\/[a-z]+\.mp3$/.test(path))).toBe(true);
+  expect(requested).toEqual([
+    { path: '/audio/uk/aaaa.mp3', range: undefined },
+    { path: '/audio/uk/bbbb.mp3', range: undefined },
+  ]);
 });
 
 test('muting stops the voice files', async ({ page }) => {
@@ -119,7 +128,7 @@ test('a first tap that beats the manifest is held and then plays the voice file'
   );
   const show = await openShow(page);
   await show.getByRole('button', { name: 'я', exact: true }).click();
-  await expect.poll(() => played).toContain('/audio/uk/aaaa.mp3');
+  await expect.poll(() => played[0]).toMatch(/^blob:/);
   expect(spoken).not.toContain('я');
 });
 
@@ -149,5 +158,5 @@ test('a failed manifest is retried when the next show mode opens', async ({ page
   healthy = true;
   await page.getByRole('button', { name: 'Показати дитині' }).click();
   await show.getByRole('button', { name: 'я', exact: true }).click();
-  await expect.poll(() => played).toContain('/audio/uk/aaaa.mp3');
+  await expect.poll(() => played[0]).toMatch(/^blob:/);
 });

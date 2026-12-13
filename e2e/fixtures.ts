@@ -91,7 +91,10 @@ export const test = base.extend<{ arasaac: void }>({
       const leaked: string[] = [];
       // Registered first, so the specific mocks below take precedence over it.
       await page.route(
-        (url) => url.hostname !== 'localhost',
+        // WebKit also routes local media blobs. Their hostname is empty.
+        (url) =>
+          url.hostname !== 'localhost' &&
+          !(url.protocol === 'blob:' && url.origin === new URL(page.url()).origin),
         (route) => {
           leaked.push(route.request().url());
           return route.abort();
