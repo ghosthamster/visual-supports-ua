@@ -1,3 +1,4 @@
+import type { KeyringSet } from './keyring';
 import type { Passport } from './passport';
 import type { Scale } from './scale';
 import type { TalkBoard } from './talk-board';
@@ -180,12 +181,16 @@ export const ARASAAC_ATTRIBUTION =
 
 /**
  * The newest schema this app reads. Version 6 added «Тиждень» (`week`) boards; version 7 added
- * teacher recordings on story pages (`pages[].recordingId`); version 8 added `passports`.
+ * teacher recordings on story pages (`pages[].recordingId`); version 8 added `passports`;
+ * version 9 added `keyringSets`.
  */
-export const BACKUP_SCHEMA_VERSION = 8;
+export const BACKUP_SCHEMA_VERSION = 9;
 
 /** The first schema that has «Паспорт дитини» (`passports`). */
 export const BACKUP_PASSPORT_SCHEMA_VERSION = 8;
+
+/** The first schema that has «Картки на брелок» (`keyringSets`). */
+export const BACKUP_KEYRING_SCHEMA_VERSION = 9;
 
 /** The first schema that has teacher recordings on story pages. */
 export const BACKUP_STORY_RECORDING_SCHEMA_VERSION = 7;
@@ -200,16 +205,18 @@ export const BACKUP_WEEK_SCHEMA_VERSION = 6;
 export const BACKUP_BASE_SCHEMA_VERSION = 5;
 
 /**
- * The schema version a file with these boards, stories and passports needs. Older apps would
- * import story recordings as unreachable clips and refuse a file with passports as «newer», so a
- * file only gets version 7 or 8 when it really carries them; every other file keeps its old number
- * and stays restorable on older apps.
+ * The schema version a file with these boards, stories, passports and keyring sets needs. Older
+ * apps would import story recordings as unreachable clips and refuse a file with passports or
+ * keyring sets as «newer», so a file only gets version 7, 8 or 9 when it really carries them;
+ * every other file keeps its old number and stays restorable on older apps.
  */
 export function backupSchemaVersionFor(
   boards: readonly { type: string }[],
   stories: readonly { pages: readonly { recordingId?: string }[] }[] = [],
   passports: readonly unknown[] = [],
+  keyringSets: readonly unknown[] = [],
 ): number {
+  if (keyringSets.length) return BACKUP_KEYRING_SCHEMA_VERSION;
   if (passports.length) return BACKUP_PASSPORT_SCHEMA_VERSION;
   if (stories.some((story) => story.pages.some((page) => page.recordingId))) {
     return BACKUP_STORY_RECORDING_SCHEMA_VERSION;
@@ -240,6 +247,8 @@ export interface BackupFile {
   scales: Scale[];
   /** «Паспорт дитини» (since schema 8); absent in files without any. */
   passports?: Passport[];
+  /** «Картки на брелок» (since schema 9); absent in files without any. */
+  keyringSets?: KeyringSet[];
   childProfiles: ChildProfile[];
   settings?: AppSettings;
   /** Teacher voice recordings used by talk cells, scale levels and story pages (since schema 5). */
