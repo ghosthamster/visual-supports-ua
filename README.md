@@ -34,6 +34,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   with coloured heading bands. Both examples fit on two sheets. Longer profiles can use more.
   Stored in the `passports` table and included in backups (schema 8,
   written only when passports exist).
+- **Keyring cards (`/keyrings`, «Картки на брелок»):** small picture cards (S/M/L) to carry on
+  a ring or lanyard, with 3 ready-made sets (requests, emotions and more), an editor, a full-screen
+  show view and A4 printing as single-sided, duplex or fold cards with a punch-hole corner.
+  Stored in the `keyringSets` table (Dexie v7) and included in backups (schema 9, written only
+  when keyring sets exist; schema 8 when only passports exist).
 - **Communication boards (`/talk`, «Дошки спілкування»):** symbol grids with **25 ready-made
   topics**, sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
 - **Social stories (`/stories`, «Соціальні історії»):** step-by-step illustrated stories with

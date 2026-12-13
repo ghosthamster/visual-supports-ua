@@ -1,0 +1,382 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import {
+  KEYRING_FONTS,
+  KEYRING_HOLE_CORNERS,
+  KEYRING_SIDES,
+  KEYRING_SIZES,
+  type KeyringCard,
+  type KeyringFont,
+  type KeyringHoleCorner,
+  type KeyringSet,
+  type KeyringSides,
+  type KeyringSize,
+  MAX_KEYRING_CARDS,
+  MAX_KEYRING_LABEL_LENGTH,
+  MAX_KEYRING_TITLE_LENGTH,
+  validKeyringSet,
+} from '../../core/keyring';
+import type { LabelPosition, LetterCase, SymbolRecord } from '../../core/models';
+import { KeyringRepository } from '../../core/services/keyring-repository';
+import { newId } from '../../core/services/record-utils';
+import { SymbolPicker } from '../symbols/symbol-picker';
+import { symbolImageUrls } from './keyring-images';
+import { KEYRING_SIZE_LABEL, keyringGrid, keyringPageCount } from './keyring-layout';
+
+const AUTOSAVE_DEBOUNCE_MS = 250;
+
+export const HOLE_CORNER_LABEL: Readonly<Record<KeyringHoleCorner, string>> = {
+  tl: 'Вгорі ліворуч',
+  tr: 'Вгорі праворуч',
+  bl: 'Внизу ліворуч',
+  br: 'Внизу праворуч',
+  none: 'Без отвору',
+};
+
+export const KEYRING_SIDES_LABEL: Readonly<Record<KeyringSides, string>> = {
+  single: 'Одностороння картка',
+  duplex: 'Двобічний друк: лице й зворот',
+  fold: 'Складання: картка вдвічі, підпис на звороті',
+};
+
+@Component({
+  selector: 'app-keyring-editor-page',
+  imports: [RouterLink, SymbolPicker],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './keyring-editor-page.html',
+  styleUrl: './keyring-editor-page.scss',
+  host: { '(window:beforeunload)': 'guardUnload($event)' },
+})
+export class KeyringEditorPage {
+  private readonly repo = inject(KeyringRepository);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly picker = viewChild(SymbolPicker);
+
+  private generation = 0;
+  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private saving?: Promise<void>;
+
+  protected readonly maxTitleLength = MAX_KEYRING_TITLE_LENGTH;
+  protected readonly maxLabelLength = MAX_KEYRING_LABEL_LENGTH;
+  protected readonly maxCards = MAX_KEYRING_CARDS;
+  protected readonly sizes = KEYRING_SIZES.map((value) => ({
+    value,
+    label: KEYRING_SIZE_LABEL[value],
+  }));
+  protected readonly holeCorners = KEYRING_HOLE_CORNERS.map((value) => ({
+    value,
+    label: HOLE_CORNER_LABEL[value],
+  }));
+  protected readonly sidesOptions = KEYRING_SIDES.map((value) => ({
+    value,
+    label: KEYRING_SIDES_LABEL[value],
+  }));
+  protected readonly fonts = KEYRING_FONTS;
+
+  protected readonly set = signal<KeyringSet | undefined>(undefined);
+  protected readonly loading = signal(true);
+  protected readonly records = signal<ReadonlyMap<string, SymbolRecord>>(new Map());
+  protected readonly images = symbolImageUrls(this.records);
+  protected readonly error = signal('');
+  protected readonly notice = signal('');
+  protected readonly status = signal<'saving' | 'saved' | 'failed'>('saved');
+  /** Index of the card whose picture is being replaced; null while adding a new card. */
+  private pickingIndex: number | null = null;
+  protected readonly announcement = signal('');
+
+  protected readonly validationMessage = computed(() => {
+    const current = this.set();
+    if (!current) return '';
+    if (!current.title.trim()) return 'Введіть назву набору, щоб зберегти зміни.';
+    const empty = current.cards.findIndex((card) => !card.label.trim());
+    return empty >= 0 ? `Введіть підпис для картки ${empty + 1}, щоб зберегти зміни.` : '';
+  });
+
+  protected readonly summary = computed(() => {
+    const current = this.set();
+    if (!current) return '';
+    const grid = keyringGrid(current.size, current.sides);
+    const pages = keyringPageCount(current.cards.length, current.size, current.sides);
+    const perPage = `${grid.perPage} на аркуші A4`;
+    return pages ? `${perPage}, усього друкованих сторінок: ${pages}.` : `${perPage}.`;
+  });
+
+  constructor() {
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const id = params.get('id');
+      if (id) void this.load(id);
+    });
+    this.destroyRef.onDestroy(() => this.clearDebounce());
+  }
+
+  protected onTitleInput(value: string): void {
+    this.update({ title: value }, true);
+  }
+
+  protected onTitleCommit(input: HTMLInputElement): void {
+    const trimmed = input.value.trim();
+    if (!trimmed) return;
+    input.value = trimmed;
+    if (trimmed !== this.set()?.title) this.update({ title: trimmed }, false);
+    else this.flushNow();
+  }
+
+  protected onSize(value: string): void {
+    if ((KEYRING_SIZES as readonly string[]).includes(value)) {
+      this.update({ size: value as KeyringSize }, false);
+    }
+  }
+
+  protected onLabelPosition(value: string): void {
+    if (['above', 'below', 'none'].includes(value)) {
+      this.update({ labelPosition: value as LabelPosition }, false);
+    }
+  }
+
+  protected onLetterCase(value: string): void {
+    if (['upper', 'lower', 'asTyped'].includes(value)) {
+      this.update({ letterCase: value as LetterCase }, false);
+    }
+  }
+
+  protected onFont(value: string): void {
+    if ((KEYRING_FONTS as readonly string[]).includes(value)) {
+      this.update({ fontFamily: value as KeyringFont }, false);
+    }
+  }
+
+  protected onHoleCorner(value: string): void {
+    if ((KEYRING_HOLE_CORNERS as readonly string[]).includes(value)) {
+      this.update({ holeCorner: value as KeyringHoleCorner }, false);
+    }
+  }
+
+  protected onSides(value: string): void {
+    if ((KEYRING_SIDES as readonly string[]).includes(value)) {
+      this.update({ sides: value as KeyringSides }, false);
+    }
+  }
+
+  protected onRounded(checked: boolean): void {
+    this.update({ rounded: checked }, false);
+  }
+
+  protected onCardLabel(index: number, value: string): void {
+    this.updateCard(index, { label: value }, true);
+  }
+
+  protected onCardBlur(index: number, input: HTMLInputElement): void {
+    // Trim only once editing of this field is over, never while the user is typing.
+    const trimmed = input.value.trim();
+    if (trimmed !== input.value) {
+      input.value = trimmed;
+      this.updateCard(index, { label: trimmed }, false);
+    } else if (this.debounceTimer !== null) {
+      this.flushNow();
+    }
+  }
+
+  protected addCard(): void {
+    this.pickingIndex = null;
+    void this.picker()?.open();
+  }
+
+  protected changePicture(index: number): void {
+    this.pickingIndex = index;
+    void this.picker()?.open();
+  }
+
+  protected onPicked(symbol: SymbolRecord): void {
+    const current = this.set();
+    const index = this.pickingIndex;
+    this.pickingIndex = null;
+    if (!current) return;
+    this.records.update((records) => new Map(records).set(symbol.id, symbol));
+    if (index === null) {
+      if (current.cards.length >= MAX_KEYRING_CARDS) return;
+      const card: KeyringCard = {
+        id: newId(),
+        symbolId: symbol.id,
+        label: symbol.labelUk.trim().slice(0, MAX_KEYRING_LABEL_LENGTH),
+      };
+      this.update({ cards: [...current.cards, card] }, false);
+      this.announcement.set(`Додано картку «${card.label}».`);
+    } else {
+      this.updateCard(index, { symbolId: symbol.id }, false);
+    }
+  }
+
+  protected clearPicture(index: number): void {
+    this.updateCard(index, { symbolId: null }, false);
+  }
+
+  protected move(index: number, delta: -1 | 1): void {
+    const current = this.set();
+    const target = index + delta;
+    if (!current || target < 0 || target >= current.cards.length) return;
+    const cards = [...current.cards];
+    [cards[index], cards[target]] = [cards[target], cards[index]];
+    this.update({ cards }, false);
+    this.announcement.set(`Картку «${cards[target].label}» переміщено на місце ${target + 1}.`);
+  }
+
+  protected remove(index: number): void {
+    const current = this.set();
+    const card = current?.cards[index];
+    if (!current || !card) return;
+    this.update({ cards: current.cards.filter((_, i) => i !== index) }, false);
+    this.announcement.set(`Картку «${card.label}» прибрано.`);
+  }
+
+  protected retrySave(): void {
+    this.flushNow();
+  }
+
+  async canLeave(): Promise<boolean> {
+    if (this.debounceTimer !== null) this.flushNow();
+    await this.saving;
+    return this.status() === 'saved' || confirm('Зміни не збережено. Вийти без збереження?');
+  }
+
+  protected guardUnload(event: BeforeUnloadEvent): void {
+    if (this.debounceTimer !== null || this.status() !== 'saved') event.preventDefault();
+  }
+
+  private async load(id: string): Promise<void> {
+    const gen = ++this.generation;
+    this.clearDebounce();
+    this.loading.set(true);
+    this.error.set('');
+    this.notice.set('');
+    this.set.set(undefined);
+    this.records.set(new Map());
+    try {
+      const found = await this.repo.get(id);
+      if (gen !== this.generation) return;
+      if (!found) {
+        this.error.set('Набір не знайдено. Можливо, його видалено.');
+        return;
+      }
+      const pictures = await this.repo.pictures(found);
+      if (gen !== this.generation) return;
+      this.records.set(pictures);
+      this.set.set(found);
+      this.status.set('saved');
+    } catch {
+      if (gen === this.generation) this.error.set('Не вдалося відкрити набір.');
+    } finally {
+      if (gen === this.generation) this.loading.set(false);
+    }
+  }
+
+  private updateCard(index: number, patch: Partial<KeyringCard>, debounced: boolean): void {
+    const current = this.set();
+    if (!current || index < 0 || index >= current.cards.length) return;
+    const cards = current.cards.map((card, i) => (i === index ? { ...card, ...patch } : card));
+    this.update({ cards }, debounced);
+  }
+
+  private update(change: Partial<KeyringSet>, debounced: boolean): void {
+    const current = this.set();
+    if (!current) return;
+    this.set.set({ ...current, ...change });
+    this.status.set('saving');
+    this.error.set('');
+    if (debounced) {
+      this.clearDebounce();
+      this.debounceTimer = setTimeout(() => {
+        this.debounceTimer = null;
+        this.scheduleFlush();
+      }, AUTOSAVE_DEBOUNCE_MS);
+    } else {
+      this.flushNow();
+    }
+  }
+
+  private flushNow(): void {
+    this.clearDebounce();
+    this.scheduleFlush();
+  }
+
+  private scheduleFlush(): void {
+    const current = this.set();
+    if (!current) return;
+    if (!validKeyringSet(current)) {
+      this.status.set('failed');
+      return;
+    }
+    this.saving ??= this.flush();
+  }
+
+  // Coalesce edits made while a write is in flight, carrying forward only the new revision.
+  private async flush(): Promise<void> {
+    const gen = this.generation;
+    this.status.set('saving');
+    this.error.set('');
+    try {
+      while (true) {
+        const snapshot = this.set();
+        if (!snapshot || gen !== this.generation) return;
+        if (!validKeyringSet(snapshot)) {
+          this.status.set('failed');
+          return;
+        }
+        const saved = await this.repo.save(snapshot);
+        if (gen !== this.generation) return;
+        const settled = this.set() === snapshot;
+        // Keep the user's draft untouched (it may be mid-edit); adopt only the new revision,
+        // plus pictures the repository found missing.
+        const dropped = new Set(
+          snapshot.cards.flatMap((card, i) =>
+            card.symbolId && !saved.cards[i]?.symbolId ? [card.symbolId] : [],
+          ),
+        );
+        this.set.update((latest) => {
+          if (!latest || latest.id !== saved.id) return latest;
+          const cards = dropped.size
+            ? latest.cards.map((card) =>
+                card.symbolId && dropped.has(card.symbolId) ? { ...card, symbolId: null } : card,
+              )
+            : latest.cards;
+          return { ...latest, cards, updatedAt: saved.updatedAt };
+        });
+        if (dropped.size) {
+          this.notice.set(
+            'Піктограму не знайдено (її могли видалити), тому картка лишилася лише з підписом. Оберіть іншу.',
+          );
+        }
+        if (settled) {
+          this.status.set('saved');
+          return;
+        }
+      }
+    } catch (error) {
+      if (gen !== this.generation) return;
+      this.status.set('failed');
+      this.error.set(
+        error instanceof Error && error.name === 'Error'
+          ? error.message
+          : 'Не вдалося зберегти набір.',
+      );
+    } finally {
+      if (gen === this.generation) this.saving = undefined;
+    }
+  }
+
+  private clearDebounce(): void {
+    if (this.debounceTimer !== null) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
+  }
+}

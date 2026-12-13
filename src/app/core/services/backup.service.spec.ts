@@ -87,17 +87,20 @@ describe('BackupService', () => {
     expect(JSON.parse(await (await backups.exportBackup()).text()).schemaVersion).toBe(5);
   });
 
-  it.each([5, 6, 7])('imports schema %i files in merge and replace modes', async (schemaVersion) => {
-    const regular = await boards.create('schedule');
-    const file = new Blob([JSON.stringify({ ...empty, boards: [regular], schemaVersion })]);
-    expect(await backups.inspectBackup(file)).toMatchObject({ boards: 1 });
-    await backups.clearAll();
-    await backups.importBackup(file, 'merge');
-    expect(await boards.get(regular.id)).toEqual(regular);
-    await backups.clearAll();
-    await backups.importBackup(file, 'replace');
-    expect(await boards.list()).toEqual([regular]);
-  });
+  it.each([5, 6, 7])(
+    'imports schema %i files in merge and replace modes',
+    async (schemaVersion) => {
+      const regular = await boards.create('schedule');
+      const file = new Blob([JSON.stringify({ ...empty, boards: [regular], schemaVersion })]);
+      expect(await backups.inspectBackup(file)).toMatchObject({ boards: 1 });
+      await backups.clearAll();
+      await backups.importBackup(file, 'merge');
+      expect(await boards.get(regular.id)).toEqual(regular);
+      await backups.clearAll();
+      await backups.importBackup(file, 'replace');
+      expect(await boards.list()).toEqual([regular]);
+    },
+  );
 
   it.each([1, 2, 3])(
     'migrates v%i backups without scales to v4 in both merge and replace modes',
@@ -124,10 +127,11 @@ describe('BackupService', () => {
         stories: story ? 1 : 0,
         talkBoards: talk ? 1 : 0,
         scales: 0,
+        keyringSets: 0,
         symbols: 0,
         profiles: 0,
         recordings: 0,
-      passports: 0,
+        passports: 0,
         recordingsOmitted: 0,
       });
       await backups.importBackup(old, 'merge');
@@ -222,7 +226,15 @@ describe('BackupService', () => {
     board.cells[9] = { label: 'дай', group: 'requests', symbolId: photo.id };
     const saved = await repo.save({ ...board, size: '2×2', sound: false, sentence: true });
     const file = await backups.exportBackup();
-    const counts = { boards: 1, stories: 1, talkBoards: 1, scales: 0, symbols: 1, profiles: 0 };
+    const counts = {
+      boards: 1,
+      stories: 1,
+      talkBoards: 1,
+      scales: 0,
+      keyringSets: 0,
+      symbols: 1,
+      profiles: 0,
+    };
     expect(await backups.inspectBackup(file)).toEqual({
       ...counts,
       recordings: 0,
@@ -389,6 +401,7 @@ describe('BackupService', () => {
       stories: 0,
       talkBoards: 0,
       scales: 0,
+      keyringSets: 0,
       profiles: 1,
       symbols: 1,
       recordings: 0,
@@ -448,6 +461,7 @@ describe('BackupService', () => {
       stories: 0,
       talkBoards: 0,
       scales: 0,
+      keyringSets: 0,
       symbols: 0,
       profiles: 2,
       recordings: 0,
@@ -565,6 +579,7 @@ describe('BackupService', () => {
       stories: 0,
       talkBoards: 0,
       scales: 0,
+      keyringSets: 0,
       symbols: 0,
       profiles: 0,
       recordings: 0,
