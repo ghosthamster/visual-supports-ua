@@ -3,9 +3,8 @@ import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
 import { BUILTIN_SEQUENCES, findBuiltinSequence } from './sequences';
 
 describe('built-in sequences', () => {
-  it('provides between 12 and 20 distinct sequences of 3–6 steps', () => {
-    expect(BUILTIN_SEQUENCES.length).toBeGreaterThanOrEqual(12);
-    expect(BUILTIN_SEQUENCES.length).toBeLessThanOrEqual(20);
+  it('provides at least 32 distinct sequences of 3–6 steps', () => {
+    expect(BUILTIN_SEQUENCES.length).toBeGreaterThanOrEqual(32);
     expect(new Set(BUILTIN_SEQUENCES.map((seq) => seq.id)).size).toBe(BUILTIN_SEQUENCES.length);
     expect(new Set(BUILTIN_SEQUENCES.map((seq) => seq.title)).size).toBe(BUILTIN_SEQUENCES.length);
     for (const seq of BUILTIN_SEQUENCES) {
@@ -43,7 +42,7 @@ describe('built-in sequences', () => {
     // «одягнути» is for dressing someone else; the child puts clothes on themselves.
     expect(labels.filter((label) => /одягн|одягат|одягти/.test(label))).toEqual(['одягнутися']);
     const shoeCaptions = labels.filter((text) => /^взут(и|ися)(\s|$)/.test(text));
-    expect(shoeCaptions).toEqual(['взути черевики', 'взути чоботи']);
+    expect(shoeCaptions).toEqual(['взути черевики', 'взути чоботи', 'взути кросівки']);
   });
 
   it('keeps pictures that match their captions', () => {
@@ -54,5 +53,9 @@ describe('built-in sequences', () => {
     expect(words('brush-teeth')).toContain('полоскати рот');
     expect(words('paint-picture')).toContain('малювати фарбами');
     expect(words('use-toilet')).toContain('надіти штани');
+    // The slip-on shoe has no laces, and the generic queue is at a train station.
+    expect(words('put-on-shoes')).toContain('перевзутися');
+    expect(words('go-to-doctor')).toContain('зал очікування');
+    expect(words('feed-cat')).not.toContain('миска для собаки');
   });
 });

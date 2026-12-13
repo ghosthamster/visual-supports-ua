@@ -301,6 +301,10 @@
   line-height: var(--leading-normal);
 
   a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 var(--space-1);
     color: var(--color-primary);
     font-weight: var(--weight-semibold);
     text-decoration: underline;

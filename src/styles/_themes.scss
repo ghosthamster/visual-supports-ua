@@ -259,7 +259,9 @@
   --shadow-card: none;
 }
 
-:root,
+// The day fallback is inlined last by Angular. Keep its specificity below the explicit
+// data-theme palettes in index.html so the first paint honours the saved preference.
+html,
 [data-theme='day'] {
   @include theme-day;
 }
