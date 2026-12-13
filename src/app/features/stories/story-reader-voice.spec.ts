@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { routes } from '../../app.routes';
@@ -10,6 +10,7 @@ import { RecordingRepository } from '../../core/services/recording-repository';
 import { StoryRepository } from '../../core/services/story-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
+import { KidSession } from '../kid-home/kid-session';
 import { StoryReaderPage } from './story-reader-page';
 
 describe('StoryReaderPage read-aloud', () => {
@@ -34,7 +35,7 @@ describe('StoryReaderPage read-aloud', () => {
     ...patch,
   });
 
-  async function open(patch: Partial<Story> = {}) {
+  async function open(patch: Partial<Story> = {}, fromKid = false) {
     story = makeStory(patch);
     TestBed.configureTestingModule({
       providers: [
@@ -56,7 +57,11 @@ describe('StoryReaderPage read-aloud', () => {
       ],
     });
     harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/stories/story-voice/read', StoryReaderPage);
+    if (fromKid) TestBed.inject(KidSession).start();
+    await harness.navigateByUrl(
+      '/stories/story-voice/read' + (fromKid ? '?from=kid' : ''),
+      StoryReaderPage,
+    );
     await harness.fixture.whenStable();
     harness.detectChanges();
     root = harness.routeNativeElement as HTMLElement;
@@ -184,6 +189,22 @@ describe('StoryReaderPage read-aloud', () => {
     harness.detectChanges();
     expect(speak).toHaveBeenCalledTimes(2);
     expect(readButton()?.getAttribute('aria-label')).toBe('Прочитати сторінку 1 вголос');
+  });
+
+  it('stops immediately on show-mode exit and returns to the locked child screen', async () => {
+    await open({ autoRead: true }, true);
+    const session = TestBed.inject(KidSession);
+    try {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      expect(speak).toHaveBeenCalledOnce();
+      stop.mockClear();
+      root.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
+      expect(stop).toHaveBeenCalledBefore(navigate);
+      expect(navigate).toHaveBeenCalledWith(['/kid'], { replaceUrl: true });
+      expect(session.active()).toBe(true);
+    } finally {
+      session.end();
+    }
   });
 
   it('stops the speech when the reader is left', async () => {

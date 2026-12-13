@@ -135,8 +135,8 @@ describe('VoiceRecorder', () => {
       class {
         play = () => Promise.resolve();
         pause = pause;
-        removeAttribute() {}
-        load() {}
+        removeAttribute = vi.fn();
+        load = vi.fn();
       },
     );
     vi.stubGlobal('URL', { createObjectURL: () => 'blob:one', revokeObjectURL: vi.fn() });
