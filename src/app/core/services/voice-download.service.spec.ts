@@ -21,8 +21,23 @@ interface Pending {
   reject: (error: unknown) => void;
 }
 
+function stubCaches(...versions: string[][]) {
+  vi.stubGlobal('caches', {
+    keys: async () => Object.keys(versions),
+    open: async (name: string) => ({
+      keys: async (url?: URL) =>
+        url
+          ? [{ url: url.href }]
+          : versions[Number(name)].map((file) => ({
+              url: new URL('audio/uk/' + file, document.baseURI).href,
+            })),
+    }),
+  });
+}
+
 /** Answers the manifest at once; every voice file waits until the test settles it. */
 function stubFetch(files: string[]) {
+  stubCaches(files);
   const requested: string[] = [];
   const pending: Pending[] = [];
   let inFlight = 0;
@@ -33,6 +48,9 @@ function stubFetch(files: string[]) {
       const url = String(input);
       if (url.endsWith('audio/manifest.json')) {
         return Promise.resolve(Response.json(manifestOf(files)));
+      }
+      if (url.endsWith('audio/size.json')) {
+        return Promise.resolve(Response.json({ count: files.length, bytes: 29000000 }));
       }
       const file = url.slice(url.lastIndexOf('/') + 1);
       requested.push(file);
@@ -66,8 +84,15 @@ function stubFetch(files: string[]) {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('VoiceDownloadService', () => {
-  beforeEach(() => localStorage.removeItem(VOICE_OFFLINE_STORAGE_KEY));
+  beforeEach(() => {
+    localStorage.removeItem(VOICE_OFFLINE_STORAGE_KEY);
+    Object.defineProperty(navigator, 'serviceWorker', {
+      value: Object.assign(new EventTarget(), { controller: {} }),
+      configurable: true,
+    });
+  });
   afterEach(() => {
+    Reflect.deleteProperty(navigator, 'serviceWorker');
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -144,6 +169,46 @@ describe('VoiceDownloadService', () => {
     expect(service.saved()).toBe(11);
     expect(service.failed()).toBe(0);
     expect(service.phase()).toBe('finished');
+  });
+
+  it('uses the build size and shares one queue across concurrent starts and panel visits', async () => {
+    const files = names(8);
+    const fetchStub = stubFetch(files);
+    const service = create();
+    const runs = [service.start(), service.start()];
+    await service.prepare();
+    await flush();
+    expect(service.megabytes()).toBe(29);
+    expect(fetchStub.requested).toHaveLength(4);
+    await drain(fetchStub, service);
+    await Promise.all(runs);
+    expect(fetchStub.requested).toEqual(files);
+  });
+
+  it('counts empty, partial and uncached network responses as failures', async () => {
+    const files = names(4);
+    const fetchStub = stubFetch(files);
+    stubCaches(files.slice(0, 3));
+    const service = create();
+    const run = service.start();
+    await flush();
+    await drain(fetchStub, service, (file) => {
+      if (file === 'f0.mp3') return new Response('');
+      if (file === 'f1.mp3') return new Response('part', { status: 206 });
+      return audio();
+    });
+    await run;
+    expect(service.failed()).toBe(3);
+    expect(service.saved()).toBe(1);
+    expect(service.complete()).toBe(false);
+    fetchStub.requested.length = 0;
+    stubCaches(files);
+    const retry = service.retryFailed();
+    await flush();
+    await drain(fetchStub, service);
+    await retry;
+    expect(fetchStub.requested.sort()).toEqual(['f0.mp3', 'f1.mp3', 'f3.mp3']);
+    expect(service.complete()).toBe(true);
   });
 
   it('stops on request: aborts the fetches, counts no failure and starts no more files', async () => {
@@ -303,6 +368,48 @@ describe('VoiceDownloadService', () => {
       expect(later.saved()).toBe(5);
     });
 
+    it('does not reuse a marker after a partial cache copy during a worker update', async () => {
+      const files = names(5);
+      await finishAll(files);
+      stubCaches(files, files.slice(0, 2));
+      const later = create();
+      await later.prepare();
+      expect(later.complete()).toBe(false);
+      expect(later.saved()).toBe(0);
+    });
+
+    it('rechecks every URL and clears stale success on a failed or stopped check', async () => {
+      const files = names(5);
+      const service = await finishAll(files);
+      const fetchStub = stubFetch(files);
+      const check = service.start();
+      await flush();
+      expect(service.saved()).toBe(0);
+      expect(service.complete()).toBe(false);
+      expect(localStorage.getItem(VOICE_OFFLINE_STORAGE_KEY)).toBeNull();
+      await drain(fetchStub, service, (file) =>
+        file === 'f2.mp3' ? new Response(null, { status: 500 }) : audio(),
+      );
+      await check;
+      expect(fetchStub.requested).toEqual(files);
+      expect(service.saved()).toBe(4);
+      expect(service.failed()).toBe(1);
+      expect(service.complete()).toBe(false);
+      expect(localStorage.getItem(VOICE_OFFLINE_STORAGE_KEY)).toBeNull();
+
+      await finishAll(files);
+      const later = create();
+      await later.prepare();
+      expect(later.saved()).toBe(5);
+      const stopped = later.start();
+      await flush();
+      expect(later.saved()).toBe(0);
+      later.stop();
+      await stopped;
+      expect(later.complete()).toBe(false);
+      expect(localStorage.getItem(VOICE_OFFLINE_STORAGE_KEY)).toBeNull();
+    });
+
     it('is forgotten when the manifest changes, even with the same number of files', async () => {
       const files = names(5);
       await finishAll(files);
@@ -349,7 +456,33 @@ describe('VoiceDownloadService', () => {
       expect(service.controlled()).toBe(true);
     });
 
+    it('fetches the manifest again under first control and stops if control is lost', async () => {
+      const container = Object.assign(new EventTarget(), { controller: null as object | null });
+      Object.defineProperty(navigator, 'serviceWorker', { value: container, configurable: true });
+      const fetchStub = stubFetch(names(6));
+      const service = create();
+      await service.start();
+      expect(fetchStub.requested).toEqual([]);
+      container.controller = {};
+      container.dispatchEvent(new Event('controllerchange'));
+      await service.prepare();
+      const manifestCalls = vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => String(url).endsWith('audio/manifest.json'));
+      expect(manifestCalls).toHaveLength(2);
+      const run = service.start();
+      await flush();
+      expect(fetchStub.requested).toHaveLength(4);
+      container.controller = null;
+      container.dispatchEvent(new Event('controllerchange'));
+      await run;
+      expect(service.phase()).toBe('stopped');
+      expect(fetchStub.pending.every((item) => item.signal?.aborted)).toBe(true);
+      expect(service.complete()).toBe(false);
+    });
+
     it('is not controlled when the browser has no service workers at all', () => {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
       expect(create().controlled()).toBe(false);
     });
 

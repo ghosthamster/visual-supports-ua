@@ -15,6 +15,7 @@ describe('Settings', () => {
   const voiceDownload = {
     phase: signal('idle'),
     total: signal(0),
+    megabytes: signal(23),
     saved: signal(0),
     failed: signal(0),
     complete: signal(false),

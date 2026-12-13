@@ -15,6 +15,9 @@ async function mockVoices(
   const requests: string[] = [];
   const attempts = new Map<string, number>();
   const stats = { inFlight: 0, peak: 0 };
+  await page.route('**/audio/size.json', (route) =>
+    route.fulfill({ json: { count: FILES.length, bytes: 120000 } }),
+  );
   await page.route('**/audio/manifest.json', (route) =>
     route.fulfill({ json: Object.fromEntries(FILES.map((f, i) => [`слово ${i}`, f])) }),
   );
@@ -39,9 +42,21 @@ async function mockVoices(
 
 /** In dev there is no service worker: pretend one controls the page, as it does when installed. */
 async function pretendControlled(page: Page) {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator.serviceWorker, 'controller', { get: () => ({}) });
-  });
+  await page.addInitScript(
+    (files) => {
+      Object.defineProperty(navigator.serviceWorker, 'controller', { get: () => ({}) });
+      const original = window.fetch;
+      window.fetch = async (...args) => {
+        const response = await original(...args);
+        if (response.ok && files.some((file) => response.url.endsWith('/' + file))) {
+          const cache = await caches.open('test-audio');
+          await cache.put(response.url, response.clone());
+        }
+        return response;
+      };
+    },
+    ['manifest.json', ...FILES],
+  );
 }
 
 async function axeBlocking(page: Page) {
@@ -101,6 +116,20 @@ test('downloads every file, four at a time, shows progress and remembers it', as
   await page.reload();
   await expect(panel.getByRole('status')).toHaveText('Усі голосові файли збережено.');
   expect(requests).toEqual([]);
+});
+
+test('leaving Settings and coming back keeps a single download running', async ({ page }) => {
+  await pretendControlled(page);
+  const { requests } = await mockVoices(page, { delay: 600 });
+  await page.goto('/settings');
+  const panel = section(page);
+  await panel.getByRole('button', { name: SIZE_LABEL }).click();
+  await expect(panel.getByRole('button', { name: 'Зупинити' })).toBeVisible();
+  await page.locator('a.brand').click();
+  await expect(panel).toHaveCount(0);
+  await page.goBack();
+  await expect(panel.getByRole('status')).toContainText('Усі голосові файли збережено');
+  expect([...requests].sort()).toEqual([...FILES].sort());
 });
 
 test('a failed file does not stop the rest; retry fetches only the failed one', async ({

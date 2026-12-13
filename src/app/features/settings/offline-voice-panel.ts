@@ -8,10 +8,7 @@ import {
   inject,
   viewChild,
 } from '@angular/core';
-import {
-  approximateVoiceMegabytes,
-  VoiceDownloadService,
-} from '../../core/services/voice-download.service';
+import { VoiceDownloadService } from '../../core/services/voice-download.service';
 
 const number = new Intl.NumberFormat('uk-UA');
 
@@ -37,9 +34,7 @@ export class OfflineVoicePanel {
   protected readonly controlled = this.download.controlled;
   protected readonly saveData = this.download.saveData;
   protected readonly manifestFailed = this.download.manifestFailed;
-  protected readonly megabytes = computed(() =>
-    this.total() ? approximateVoiceMegabytes(this.total()) : 0,
-  );
+  protected readonly megabytes = this.download.megabytes;
   protected readonly canStart = computed(() => this.controlled() && this.total() > 0);
   /** The bar and the count are shown while a run is going or has left something undone. */
   protected readonly showProgress = computed(
@@ -50,21 +45,19 @@ export class OfflineVoicePanel {
   );
   /** What the live region says. It changes only when something happens, never per file. */
   protected readonly statusText = computed(() => {
-    const total = number.format(this.total());
-    const saved = number.format(this.saved());
     switch (this.phase()) {
       case 'running':
-        return 'Завантажуємо голосові файли. Не закривайте цю сторінку.';
+        return 'Завантажуємо голосові файли. Не закривайте застосунок.';
       case 'stopped':
-        return `Завантаження зупинено. Збережено ${saved} з ${total}.`;
+        return `Завантаження зупинено. Збережено ${this.count()}.`;
       case 'finished':
         return this.failed() > 0
-          ? `Збережено ${saved} з ${total}. Не вдалося завантажити: ${number.format(this.failed())}.`
+          ? `Збережено ${this.count()}. Не вдалося завантажити: ${number.format(this.failed())}.`
           : 'Усі голосові файли збережено. Тепер словник звучить і без інтернету.';
       default:
         if (this.complete()) return 'Усі голосові файли збережено.';
         if (this.outdated()) {
-          return 'У словнику з’явилися нові голоси. Завантажте їх, щоб усе звучало без інтернету.';
+          return 'Голосові файли оновлено. Завантажте їх для роботи без інтернету.';
         }
         return '';
     }

@@ -12,6 +12,7 @@ describe('OfflineVoicePanel', () => {
   const service = {
     phase: signal<VoiceDownloadPhase>('idle'),
     total: signal(3596),
+    megabytes: signal(23),
     saved: signal(0),
     failed: signal(0),
     complete: signal(false),
@@ -38,6 +39,7 @@ describe('OfflineVoicePanel', () => {
     vi.clearAllMocks();
     service.phase.set('idle');
     service.total.set(3596);
+    service.megabytes.set(23);
     service.saved.set(0);
     service.failed.set(0);
     service.complete.set(false);
@@ -129,6 +131,16 @@ describe('OfflineVoicePanel', () => {
     expect(service.start).not.toHaveBeenCalled();
   });
 
+  it('disables retry if the worker no longer controls the page', async () => {
+    service.phase.set('finished');
+    service.failed.set(1);
+    service.controlled.set(false);
+    await render();
+    expect(buttonText()).toEqual(['Спробувати ще раз']);
+    expect(buttons()[0].disabled).toBe(true);
+    expect(buttons()[0].getAttribute('aria-describedby')).toBe('offline-voice-hint');
+  });
+
   it('says so when everything is saved, also on a later visit', async () => {
     service.complete.set(true);
     service.saved.set(3596);
@@ -140,12 +152,13 @@ describe('OfflineVoicePanel', () => {
   it('invites to download again when the dictionary has new voices', async () => {
     service.outdated.set(true);
     await render();
-    expect(status().textContent).toContain('з’явилися нові голоси');
+    expect(status().textContent).toContain('Голосові файли оновлено');
     expect(buttonText()[0]).toContain('Завантажити всі голосові файли');
   });
 
   it('explains a manifest that cannot be read and keeps the button off', async () => {
     service.total.set(0);
+    service.megabytes.set(0);
     service.manifestFailed.set(true);
     await render();
     expect(root.querySelector('.manifest-error')!.textContent).toContain('список голосових файлів');

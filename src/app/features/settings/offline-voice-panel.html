@@ -6,9 +6,8 @@
     Голос офлайн
   </h2>
   <p>
-    Слова зі словника озвучують готові голосові файли. Зазвичай файл зберігається на пристрої, коли
-    його вперше відтворено. Тут можна завантажити всі файли заздалегідь, щоб увесь словник звучав і
-    без інтернету. Нічого не завантажується, доки ви самі не натиснете кнопку.
+    Коли ви вперше слухаєте слово зі словника, застосунок зберігає його озвучення на пристрої. Щоб
+    слухати всі слова без інтернету, завантажте голосові файли заздалегідь.
   </p>
   @if (!controlled()) {
     <p id="offline-voice-hint">
@@ -18,8 +17,11 @@
   }
   @if (saveData()) {
     <p class="warning">
-      Увімкнено економію трафіку. Завантаження займе близько {{ megabytes() || 23 }} МБ — краще
-      зробити це через Wi‑Fi.
+      Увімкнено економію трафіку.
+      @if (megabytes()) {
+        Загальний розмір файлів — близько {{ megabytes() }} МБ.
+      }
+      Радимо завантажувати файли через Wi‑Fi.
     </p>
   }
   @if (manifestFailed()) {
@@ -34,13 +36,29 @@
         <button #action type="button" (click)="stop()">Зупинити</button>
       }
       @case ('stopped') {
-        <button #action type="button" class="primary" [disabled]="!canStart()" (click)="start()">
+        <button
+          #action
+          type="button"
+          class="primary"
+          [disabled]="!canStart()"
+          [attr.aria-describedby]="controlled() ? null : 'offline-voice-hint'"
+          (click)="start()"
+        >
           Продовжити завантаження
         </button>
       }
       @default {
         @if (failed() > 0 && phase() === 'finished') {
-          <button #action type="button" class="primary" (click)="retry()">Спробувати ще раз</button>
+          <button
+            #action
+            type="button"
+            class="primary"
+            [disabled]="!canStart()"
+            [attr.aria-describedby]="controlled() ? null : 'offline-voice-hint'"
+            (click)="retry()"
+          >
+            Спробувати ще раз
+          </button>
         } @else if (complete()) {
           <button
             #action

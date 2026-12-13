@@ -1,4 +1,4 @@
-import { DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import { AUDIO_FOLDER, AUDIO_MANIFEST_URL } from './dictionary-audio.service';
 
 export const VOICE_OFFLINE_STORAGE_KEY = 'vs-ua-voice-offline';
@@ -7,7 +7,7 @@ export const VOICE_OFFLINE_STORAGE_KEY = 'vs-ua-voice-offline';
 export const VOICE_DOWNLOAD_CONCURRENCY = 4;
 /** A file that has not arrived after this long counts as failed (the rest carry on). */
 export const VOICE_FILE_TIMEOUT_MS = 30_000;
-/** The average size of one voice file (the manifest has no sizes), used for the size label. */
+/** Fallback for dev builds without the generated size file. */
 export const AVERAGE_VOICE_FILE_BYTES = 6400;
 
 const FILE_NAME = /^[A-Za-z0-9]+\.mp3$/;
@@ -15,8 +15,8 @@ const FILE_NAME = /^[A-Za-z0-9]+\.mp3$/;
 export type VoiceDownloadPhase = 'idle' | 'running' | 'stopped' | 'finished';
 
 /** The approximate download size in whole megabytes for a number of files. */
-export function approximateVoiceMegabytes(files: number): number {
-  return Math.max(1, Math.round((files * AVERAGE_VOICE_FILE_BYTES) / 1_000_000));
+export function approximateVoiceMegabytes(files: number, bytes?: number): number {
+  return Math.max(1, Math.round((bytes ?? files * AVERAGE_VOICE_FILE_BYTES) / 1_000_000));
 }
 
 /** A small, stable 53-bit string hash (cyrb53); fast, synchronous, no secure context needed. */
@@ -56,6 +56,10 @@ export class VoiceDownloadService {
 
   /** Number of files in the manifest; 0 until it has been read. */
   readonly total = signal(0);
+  private readonly bytes = signal<number | undefined>(undefined);
+  readonly megabytes = computed(() =>
+    this.total() ? approximateVoiceMegabytes(this.total(), this.bytes()) : 0,
+  );
   /** Files stored so far. */
   readonly saved = signal(0);
   /** Files that failed in the last run (still to retry). */
@@ -76,11 +80,23 @@ export class VoiceDownloadService {
     const win = this.win;
     const container = win?.navigator?.serviceWorker;
     const connection = this.connection();
-    const onController = () => this.controlled.set(this.hasController());
+    const onController = () => {
+      this.controlled.set(this.hasController());
+      if (!this.controlled()) this.stop();
+      // On first install the initial manifest fetch may have bypassed the worker.
+      // Fetch it under worker control too, so playback can resolve words offline.
+      if (this.controlled() && this.preparing && this.phase() === 'idle') {
+        this.preparing = this.preparing.then(() => {
+          this.preparing = undefined;
+          return this.prepare();
+        });
+      }
+    };
     const onConnection = () => this.saveData.set(this.readSaveData());
     container?.addEventListener?.('controllerchange', onController);
     connection?.addEventListener?.('change', onConnection);
     inject(DestroyRef).onDestroy(() => {
+      this.stop();
       container?.removeEventListener?.('controllerchange', onController);
       connection?.removeEventListener?.('change', onConnection);
     });
@@ -96,12 +112,12 @@ export class VoiceDownloadService {
 
   /** Downloads every file that is not stored yet. */
   start(): Promise<void> {
-    return this.run(() => this.files.filter((file) => !this.savedFiles.has(file)));
+    return this.run(false);
   }
 
   /** Downloads only the files that failed in the last run. */
   retryFailed(): Promise<void> {
-    return this.run(() => this.failedFiles.slice());
+    return this.run(true);
   }
 
   /** Stops the run; files that are already stored stay stored. */
@@ -109,11 +125,27 @@ export class VoiceDownloadService {
     this.controller?.abort();
   }
 
-  private async run(pick: () => string[]): Promise<void> {
-    if (this.phase() === 'running') return;
+  private async run(retry: boolean): Promise<void> {
     await this.prepare();
-    if (!this.files.length) return;
-    const queue = pick();
+    // Check after the await: two callers can have been waiting for the same manifest.
+    if (this.phase() === 'running' || !this.controlled() || !this.files.length) return;
+    if (retry && !this.failedFiles.length) return;
+    if (this.complete()) {
+      // A fresh check must revisit every URL, even in the same tab.
+      this.savedFiles.clear();
+      this.saved.set(0);
+      this.complete.set(false);
+      try {
+        if (this.readMarker() === this.signature) {
+          this.win?.localStorage?.removeItem(VOICE_OFFLINE_STORAGE_KEY);
+        }
+      } catch {
+        // Storage may be unavailable.
+      }
+    }
+    const queue = retry
+      ? this.failedFiles
+      : this.files.filter((file) => !this.savedFiles.has(file));
     const controller = new AbortController();
     this.controller = controller;
     this.failedFiles = [];
@@ -125,7 +157,7 @@ export class VoiceDownloadService {
       while (!controller.signal.aborted && next < queue.length) {
         const file = queue[next++];
         const outcome = await this.download(file, controller.signal);
-        if (outcome === 'aborted') return;
+        if (controller.signal.aborted || outcome === 'aborted') return;
         if (outcome === 'ok') {
           this.savedFiles.add(file);
           this.saved.set(this.savedFiles.size);
@@ -138,6 +170,19 @@ export class VoiceDownloadService {
     const workers = Math.min(VOICE_DOWNLOAD_CONCURRENCY, queue.length);
     await Promise.all(Array.from({ length: workers }, worker));
 
+    // On a cache write error Angular can fall back to a successful network response.
+    // Only report success for files present in the worker's cache.
+    if (!controller.signal.aborted && this.savedFiles.size > 0) {
+      const missing = await this.missingFromCache(false);
+      if (!controller.signal.aborted) {
+        for (const file of missing) {
+          if (this.savedFiles.delete(file)) this.failedFiles.push(file);
+        }
+        this.failed.set(this.failedFiles.length);
+        this.saved.set(this.savedFiles.size);
+      }
+    }
+    this.controller = undefined;
     // Files that were in flight when the run was stopped are neither stored nor failed.
     if (controller.signal.aborted) {
       this.phase.set('stopped');
@@ -161,10 +206,19 @@ export class VoiceDownloadService {
       });
       // A dev server may answer a missing file with the app's HTML page and status 200.
       const type = response.headers?.get('content-type') ?? '';
-      if (!response.ok || type.includes('text/html')) return 'failed';
-      // Read it all: the service worker stores its own copy, this one only proves it arrived.
-      await response.arrayBuffer();
-      return 'ok';
+      if (response.status !== 200 || type.includes('text/html') || !response.body) {
+        await response.body?.cancel();
+        return 'failed';
+      }
+      // Drain without retaining the data. The worker caches its own response clone.
+      const reader = response.body.getReader();
+      let hasData = false;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value.byteLength) hasData = true;
+      }
+      return hasData ? 'ok' : 'failed';
     } catch {
       return runSignal.aborted ? 'aborted' : 'failed';
     } finally {
@@ -191,22 +245,64 @@ export class VoiceDownloadService {
       this.signature = JSON.stringify({ count: files.length, hash: hashText(files.join('\n')) });
       this.total.set(files.length);
       this.manifestFailed.set(false);
-      this.restoreMarker();
+      await this.restoreMarker();
+      void this.loadSize(files.length);
       return true;
     } catch {
+      this.files = [];
+      this.total.set(0);
       this.manifestFailed.set(true);
       return false;
     }
   }
 
-  private restoreMarker() {
+  private async loadSize(count: number) {
+    try {
+      const response = await fetch(new URL('audio/size.json', this.baseUri));
+      const size = await response.json();
+      if (size?.count === count && Number.isSafeInteger(size.bytes) && size.bytes > 0) {
+        this.bytes.set(size.bytes);
+      }
+    } catch {
+      // Optional metadata: the count-based estimate still works without it.
+    }
+  }
+
+  private async restoreMarker() {
     const stored = this.readMarker();
-    const matches = stored === this.signature;
+    const matches =
+      stored === this.signature && this.controlled() && !(await this.missingFromCache(true)).length;
     this.complete.set(matches);
-    this.outdated.set(!!stored && !matches);
+    this.outdated.set(!!stored && stored !== this.signature);
     // Everything was stored on an earlier visit; a new run still goes through all files, which the
     // service worker answers from its cache.
     if (matches && this.phase() === 'idle') this.saved.set(this.files.length);
+  }
+
+  // Each Angular app version has a separate lazy cache. A new version can copy the
+  // manifest before the old tab finishes its downloads. A localStorage marker alone
+  // cannot tell which version is serving this tab. Check keys only, never MP3 bodies.
+  // A running tab can finish writing its own cache during an update. When restoring
+  // across visits require all candidate caches to be complete, including the new one.
+  private async missingFromCache(restoring: boolean): Promise<string[]> {
+    try {
+      const storage = this.win?.caches;
+      if (!storage) return this.files;
+      const manifest = new URL(AUDIO_MANIFEST_URL, this.baseUri);
+      const folder = new URL(AUDIO_FOLDER, this.baseUri).href;
+      let missing = this.files;
+      for (const name of await storage.keys()) {
+        const cache = await storage.open(name);
+        if (!(await cache.keys(manifest)).length) continue;
+        const urls = new Set((await cache.keys()).map((request) => request.url));
+        const absent = this.files.filter((file) => !urls.has(folder + file));
+        if (restoring && absent.length) return absent;
+        if (absent.length < missing.length) missing = absent;
+      }
+      return missing;
+    } catch {
+      return this.files;
+    }
   }
 
   private markComplete() {
