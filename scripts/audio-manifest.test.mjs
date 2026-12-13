@@ -26,6 +26,16 @@ test('every built-in sequence caption has a voice file', () => {
   assert.deepEqual(missing, []);
 });
 
+test('every built-in story page has a voice file', () => {
+  const source = read('src/app/features/stories/story-templates.ts');
+  const texts = [...source.matchAll(/text: '((?:[^'\\]|\\.)*)'/g)].map((m) =>
+    m[1].replace(/\\'/g, "'"),
+  );
+  assert.ok(texts.length > 200, `found only ${texts.length} pages`);
+  const missing = texts.filter((text) => !manifest[normalize(text)]);
+  assert.deepEqual(missing, []);
+});
+
 test('every manifest entry points at an existing file', () => {
   const absent = Object.values(manifest).filter(
     (file) => !existsSync(new URL(`public/audio/uk/${file}`, root)),
