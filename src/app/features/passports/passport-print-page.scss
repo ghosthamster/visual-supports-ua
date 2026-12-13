@@ -1,0 +1,201 @@
+:host {
+  display: block;
+}
+
+.state-box {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+}
+
+.print-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 210mm;
+  margin: 0 auto var(--space-6);
+
+  a {
+    text-decoration: none;
+  }
+}
+
+.sheet-count {
+  margin: 0;
+  font-weight: var(--weight-bold);
+}
+
+.overflow-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 210mm;
+  margin: 0 auto var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-card) solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+
+  p {
+    margin: 0;
+    flex: 1 1 20rem;
+  }
+
+  a {
+    text-decoration: none;
+  }
+}
+
+.sheets-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+@media screen {
+  .sheets-preview {
+    --paper-width: 210mm;
+    width: var(--paper-width);
+    margin-inline: auto;
+    zoom: min(1, calc((100vw - var(--space-10)) / var(--paper-width)));
+  }
+}
+
+/* --- One A4 sheet. The page is always white paper with black text. --- */
+
+.passport-page {
+  display: flex;
+  flex-direction: column;
+  gap: 4mm;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: #000000;
+  background: #ffffff;
+  overflow-wrap: anywhere;
+  font-family: var(--font-board);
+  print-color-adjust: exact;
+}
+
+.p-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3mm;
+}
+
+.p-title {
+  margin: 0;
+  font-size: 22pt;
+  font-weight: var(--weight-extrabold);
+  line-height: 1.1;
+  text-align: center;
+}
+
+.p-running {
+  margin: 0;
+  padding-bottom: 1.5mm;
+  border-bottom: 0.3mm solid #000000;
+  font-size: 9pt;
+  font-weight: var(--weight-bold);
+}
+
+.p-band {
+  margin: 0 0 1.5mm;
+  padding: 2.4mm 4mm;
+  border-radius: 2mm;
+  font-size: 14pt;
+  font-weight: var(--weight-extrabold);
+  line-height: 1.2;
+  print-color-adjust: exact;
+}
+
+.p-who {
+  display: flex;
+  align-items: center;
+  gap: 5mm;
+  min-height: 30mm;
+}
+
+.p-photo {
+  flex: none;
+  width: 34mm;
+  height: 34mm;
+  object-fit: cover;
+  border: 0.5mm solid #000000;
+  border-radius: 2.5mm;
+}
+
+.p-name-box {
+  min-width: 0;
+  flex: 1;
+}
+
+.p-name {
+  margin: 0;
+  min-height: 11mm;
+  border-bottom: 0.4mm solid #000000;
+  font-size: 26pt;
+  font-weight: var(--weight-extrabold);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.p-age {
+  margin: 1.5mm 0 0;
+  font-size: 15pt;
+  font-weight: var(--weight-bold);
+}
+
+.p-section {
+  break-inside: avoid;
+}
+
+.p-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3mm;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &.is-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.p-item {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  min-width: 0;
+  padding: 2.2mm 3mm 2.2mm 2.5mm;
+  border: 0.5mm solid #000000;
+  border-left: 2.4mm solid var(--band, #000000);
+  border-radius: 2.5mm;
+  background: #ffffff;
+  print-color-adjust: exact;
+}
+
+.p-picture {
+  flex: none;
+  width: 19mm;
+  height: 19mm;
+  object-fit: contain;
+}
+
+.p-text {
+  min-width: 0;
+  font-size: 12.5pt;
+  font-weight: var(--weight-bold);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}

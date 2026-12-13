@@ -34,6 +34,7 @@ import {
   validRecordingSize,
   type RecordingRecord,
 } from '../recording';
+import { PASSPORT_SECTION_IDS, validPassport } from '../passport';
 import { validKeyringSet, type KeyringSet } from '../keyring';
 import { validScale, type Scale } from '../scale';
 import { parseDays } from '../week';
@@ -306,8 +307,10 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   [5, (file) => ({ ...file, schemaVersion: 6 })],
   // Version 7 only adds the optional `recordingId` of story pages.
   [6, (file) => ({ ...file, schemaVersion: 7 })],
-  // Version 8 only adds `keyringSets`; older files simply have none.
-  [7, (file) => ({ ...file, schemaVersion: 8, keyringSets: file.keyringSets ?? [] })],
+  // Version 8 only adds `passports`; older files simply have none.
+  [7, (file) => ({ ...file, schemaVersion: 8, passports: [] })],
+  // Version 9 only adds `keyringSets`; older files simply have none.
+  [8, (file) => ({ ...file, schemaVersion: 9, keyringSets: file.keyringSets ?? [] })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -353,6 +356,7 @@ function parseBackup(text: string) {
   try {
     backup = migrate(backup);
     const { settings, boards, stories, talkBoards = [], scales, childProfiles } = backup;
+    const { passports = [] } = backup;
     const keyringSets = backup.keyringSets ?? [];
     const rawRecordings = backup.recordings ?? [];
     if (
@@ -363,6 +367,7 @@ function parseBackup(text: string) {
       !validRecords(stories, validStory) ||
       !validRecords(talkBoards, validTalkBoard) ||
       !validRecords(scales, validScale) ||
+      !validRecords(passports, validPassport) ||
       !validRecords(keyringSets, validKeyringSet) ||
       !validBackupRecordings(rawRecordings) ||
       !validRecords(childProfiles, validProfile) ||
@@ -387,6 +392,24 @@ function parseBackup(text: string) {
             imageVersion: symbol.imageVersion ?? newId(),
           },
     );
+    // A missing picture must never bind to an unrelated local photo during merge.
+    const knownSymbols = new Set(symbols.map(({ id }) => id));
+    for (const passport of passports) {
+      if (passport.photoId && !knownSymbols.has(passport.photoId)) passport.photoId = null;
+      for (const section of PASSPORT_SECTION_IDS) {
+        passport.sections[section] = passport.sections[section].filter((item) => {
+          if (!item.symbolId || knownSymbols.has(item.symbolId)) return true;
+          item.symbolId = null;
+          return !!item.text.trim();
+        });
+      }
+    }
+    // Keyring cards keep their label when the picture is missing.
+    for (const set of keyringSets) {
+      for (const card of set.cards) {
+        if (card.symbolId && !knownSymbols.has(card.symbolId)) card.symbolId = null;
+      }
+    }
     const recordings: RecordingRecord[] = rawRecordings.map((item) => ({
       id: item.id,
       blob: decodeImage(item.audioBase64),
@@ -406,6 +429,7 @@ function parseBackup(text: string) {
       stories: clean.stories,
       talkBoards: clean.talkBoards,
       scales: clean.scales,
+      passports,
       keyringSets,
       childProfiles,
       settings,
@@ -420,7 +444,7 @@ function parseBackup(text: string) {
   }
 }
 
-async function sameAudio(a: Blob, b: Blob): Promise<boolean> {
+async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
   if (a.size !== b.size) return false;
   const [left, right] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]);
   const bytes = new Uint8Array(right);
@@ -494,23 +518,25 @@ export class BackupService {
       stories,
       talkBoards,
       scales,
+      passports,
       keyringSets,
       childProfiles,
       settings,
       recordings,
     ] = await db.transaction('r', db.tables, () =>
-        Promise.all([
-          db.symbols.toArray(),
-          db.boards.toArray(),
-          db.stories.toArray(),
-          db.talkBoards.toArray(),
-          db.scales.toArray(),
-          db.keyringSets.toArray(),
-          db.childProfiles.toArray(),
-          db.settings.get('app'),
-          db.recordings.orderBy('createdAt').reverse().toArray(),
-        ]),
-      );
+      Promise.all([
+        db.symbols.toArray(),
+        db.boards.toArray(),
+        db.stories.toArray(),
+        db.talkBoards.toArray(),
+        db.scales.toArray(),
+        db.passports.toArray(),
+        db.keyringSets.toArray(),
+        db.childProfiles.toArray(),
+        db.settings.get('app'),
+        db.recordings.orderBy('createdAt').reverse().toArray(),
+      ]),
+    );
     const used = usedRecordings(recordings, talkBoards, scales, stories);
     const info = this.infoOf(used);
     const omit = options.recordings === 'omit';
@@ -546,7 +572,7 @@ export class BackupService {
     );
     const backup: BackupFile = {
       app: 'visual-supports-ua',
-      schemaVersion: backupSchemaVersionFor(boards, clean.stories, keyringSets),
+      schemaVersion: backupSchemaVersionFor(boards, clean.stories, passports, keyringSets),
       exportedAt: new Date().toISOString(),
       symbols: await Promise.all(
         symbols.map(async ({ imageBlob, ...symbol }) => ({
@@ -559,6 +585,7 @@ export class BackupService {
       talkBoards: clean.talkBoards,
       scales: clean.scales,
       // Only present when there are any, so other files stay readable by older apps.
+      ...(passports.length ? { passports } : {}),
       ...(keyringSets.length ? { keyringSets } : {}),
       childProfiles,
       settings,
@@ -607,6 +634,7 @@ export class BackupService {
       stories,
       talkBoards,
       scales,
+      passports,
       keyringSets,
       symbols,
       childProfiles,
@@ -618,6 +646,7 @@ export class BackupService {
       stories: stories.length,
       talkBoards: talkBoards.length,
       scales: scales.length,
+      passports: passports.length,
       keyringSets: keyringSets.length,
       symbols: symbols.length,
       profiles: childProfiles.length,
@@ -628,18 +657,38 @@ export class BackupService {
 
   /** What a full replace would delete on this device. */
   async localCounts() {
-    const [boards, stories, talkBoards, scales, keyringSets, symbols, profiles, recordings] =
-      await Promise.all([
-        this.db.boards.count(),
-        this.db.stories.count(),
-        this.db.talkBoards.count(),
-        this.db.scales.count(),
-        this.db.keyringSets.count(),
-        this.db.symbols.count(),
-        this.db.childProfiles.count(),
-        this.db.recordings.count(),
-      ]);
-    return { boards, stories, talkBoards, scales, keyringSets, symbols, profiles, recordings };
+    const [
+      boards,
+      stories,
+      talkBoards,
+      scales,
+      passports,
+      keyringSets,
+      symbols,
+      profiles,
+      recordings,
+    ] = await Promise.all([
+      this.db.boards.count(),
+      this.db.stories.count(),
+      this.db.talkBoards.count(),
+      this.db.scales.count(),
+      this.db.passports.count(),
+      this.db.keyringSets.count(),
+      this.db.symbols.count(),
+      this.db.childProfiles.count(),
+      this.db.recordings.count(),
+    ]);
+    return {
+      boards,
+      stories,
+      talkBoards,
+      scales,
+      passports,
+      keyringSets,
+      symbols,
+      profiles,
+      recordings,
+    };
   }
 
   async clearAll(): Promise<void> {
@@ -647,6 +696,46 @@ export class BackupService {
     await this.db.transaction('rw', tables, () =>
       Promise.all(tables.map((table) => table.clear())),
     );
+  }
+
+  /** Keep both photos if the same id refers to different images on the two devices. */
+  private async mergeSymbols(symbols: SymbolRecord[]) {
+    const local = await this.db.symbols.bulkGet(symbols.map(({ id }) => id));
+    const reserved = new Set(symbols.map(({ id }) => id));
+    const remap = new Map<string, string>();
+    const merged: SymbolRecord[] = [];
+    for (const [index, incoming] of symbols.entries()) {
+      const original = incoming.id;
+      let existing = local[index];
+      let suffix = 1;
+      // Reuse a previous import of this photo on repeated merges. Never take another
+      // incoming symbol's id, even if its row has not yet been written.
+      while (existing && (incoming.source === 'photo' || existing.source === 'photo')) {
+        if (
+          existing.source === incoming.source &&
+          (!incoming.imageBlob ||
+            !existing.imageBlob ||
+            (await Dexie.waitFor(sameBytes(existing.imageBlob, incoming.imageBlob))))
+        )
+          break;
+        do {
+          // Board sharing accepts up to 64 letters, digits and hyphens after 'photo:'.
+          const base = original
+            .replace(/^photo:/, '')
+            .replace(/[^a-z0-9-]/gi, '-')
+            .slice(0, 48);
+          incoming.id = 'photo:' + base + '-' + ++suffix;
+        } while (reserved.has(incoming.id));
+        existing = await this.db.symbols.get(incoming.id);
+      }
+      if (incoming.id !== original) {
+        reserved.add(incoming.id);
+        remap.set(original, incoming.id);
+      }
+      merged.push(mergeSymbol(incoming, existing));
+    }
+    await this.db.symbols.bulkPut(merged);
+    return remap;
   }
 
   /** Resolve collisions once per clip, touching only the incoming owners that won the merge. */
@@ -673,7 +762,7 @@ export class BackupService {
         continue;
       }
       // Blob reads are asynchronous outside IndexedDB. Keep the write transaction alive.
-      if (await Dexie.waitFor(sameAudio(existing.blob, clip.blob))) continue;
+      if (await Dexie.waitFor(sameBytes(existing.blob, clip.blob))) continue;
       const id = newId();
       remap.set(clip.id, id);
       additions.push({ ...clip, id });
@@ -692,6 +781,7 @@ export class BackupService {
       stories,
       talkBoards,
       scales,
+      passports,
       keyringSets,
       childProfiles,
       settings,
@@ -716,6 +806,7 @@ export class BackupService {
         await db.stories.bulkPut(stories.map(withKnownProfile(known)));
         await db.talkBoards.bulkPut(talkBoards);
         await db.scales.bulkPut(scales);
+        await db.passports.bulkPut(passports);
         await db.keyringSets.bulkPut(keyringSets);
         await db.recordings.bulkPut(recordings);
         if (settings) await db.settings.put(settings);
@@ -735,17 +826,51 @@ export class BackupService {
         const newStories = stories.filter(
           (story, i) => !localStories[i] || story.updatedAt > localStories[i].updatedAt,
         );
+        const localPassports = await db.passports.bulkGet(passports.map(({ id }) => id));
+        const newPassports = passports.filter(
+          (passport, i) => !localPassports[i] || passport.updatedAt > localPassports[i].updatedAt,
+        );
         const localKeyring = await db.keyringSets.bulkGet(keyringSets.map(({ id }) => id));
         const newKeyring: KeyringSet[] = keyringSets.filter(
           (set, i) => !localKeyring[i] || set.updatedAt > localKeyring[i].updatedAt,
         );
+        const remap = await this.mergeSymbols(symbols);
+        if (remap.size) {
+          // These are parsed backup objects only. Local rows that win a tie keep their ids.
+          const mapId = (id: string) => remap.get(id) ?? id;
+          const mapPicture = (item: { symbolId: string | null } | null) => {
+            if (item?.symbolId) item.symbolId = mapId(item.symbolId);
+          };
+          for (const passport of newPassports) {
+            if (passport.photoId) passport.photoId = mapId(passport.photoId);
+            for (const section of PASSPORT_SECTION_IDS)
+              passport.sections[section].forEach(mapPicture);
+          }
+          for (const set of newKeyring) {
+            for (const card of set.cards) {
+              if (card.symbolId) card.symbolId = mapId(card.symbolId);
+            }
+          }
+          for (const board of boards) {
+            board.items.forEach(mapPicture);
+            if (board.reward) mapPicture(board.reward);
+            if (board.style.tokenShape) board.style.tokenShape = mapId(board.style.tokenShape);
+          }
+          for (const board of newTalk) board.cells.forEach(mapPicture);
+          for (const scale of newScales) scale.levels.forEach(mapPicture);
+          for (const story of newStories) {
+            for (const page of story.pages) page.symbolIds = page.symbolIds.map(mapId);
+          }
+          for (const profile of childProfiles) {
+            profile.favouriteRewardSymbolIds = profile.favouriteRewardSymbolIds.map(mapId);
+          }
+        }
+        await db.passports.bulkPut(newPassports);
         await db.keyringSets.bulkPut(newKeyring);
         await this.mergeRecordings(recordings, newTalk, newScales, newStories);
         await db.talkBoards.bulkPut(newTalk);
         await db.scales.bulkPut(newScales);
-        const localSymbols = await db.symbols.bulkGet(symbols.map(({ id }) => id));
         const localBoards = await db.boards.bulkGet(boards.map(({ id }) => id));
-        await db.symbols.bulkPut(symbols.map((symbol, i) => mergeSymbol(symbol, localSymbols[i])));
         // Profiles have no updatedAt, so local profiles win and only new ones are added.
         const localProfileIds = new Set((await db.childProfiles.toArray()).map((p) => p.id));
         const newProfiles = childProfiles.filter((p) => !localProfileIds.has(p.id));

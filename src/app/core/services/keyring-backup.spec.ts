@@ -57,14 +57,14 @@ describe('keyring sets in backups', () => {
   it('picks the backup schema version only from what the file really holds', () => {
     expect(BACKUP_SCHEMA_VERSION).toBe(BACKUP_KEYRING_SCHEMA_VERSION);
     expect(backupSchemaVersionFor([])).toBe(BACKUP_BASE_SCHEMA_VERSION);
-    expect(backupSchemaVersionFor([], [], [])).toBe(BACKUP_BASE_SCHEMA_VERSION);
+    expect(backupSchemaVersionFor([], [], [], [])).toBe(BACKUP_BASE_SCHEMA_VERSION);
     expect(backupSchemaVersionFor([{ type: 'week' }])).toBe(BACKUP_WEEK_SCHEMA_VERSION);
     expect(backupSchemaVersionFor([], [{ pages: [{ recordingId: 'r' }] }])).toBe(
       BACKUP_STORY_RECORDING_SCHEMA_VERSION,
     );
-    expect(backupSchemaVersionFor([], [], [{}])).toBe(BACKUP_KEYRING_SCHEMA_VERSION);
-    // Keyring sets win over everything older: nothing older reads them.
-    expect(backupSchemaVersionFor([{ type: 'week' }], [{ pages: [] }], [{}])).toBe(
+    expect(backupSchemaVersionFor([], [], [], [{}])).toBe(BACKUP_KEYRING_SCHEMA_VERSION);
+    // Keyring sets win over everything older (passports included): nothing older reads them.
+    expect(backupSchemaVersionFor([{ type: 'week' }], [{ pages: [] }], [{}], [{}])).toBe(
       BACKUP_KEYRING_SCHEMA_VERSION,
     );
   });
@@ -76,7 +76,7 @@ describe('keyring sets in backups', () => {
     expect('keyringSets' in file).toBe(false);
   });
 
-  it('writes version 8 with the sets, and goes back to the old version once none are left', async () => {
+  it('writes version 9 with the sets, and goes back to the old version once none are left', async () => {
     const set = await repo.create({
       title: 'Мої прохання',
       cards: [{ symbolId: null, label: 'Допоможіть' }],
@@ -110,7 +110,10 @@ describe('keyring sets in backups', () => {
   });
 
   it('merges by revision: a newer import wins, an older or equal one keeps the local set', async () => {
-    const set = await repo.create({ title: 'Правила', cards: [{ symbolId: null, label: 'Слухаю' }] });
+    const set = await repo.create({
+      title: 'Правила',
+      cards: [{ symbolId: null, label: 'Слухаю' }],
+    });
     const other = await repo.create({ title: 'Інший' });
     const newer: KeyringSet = { ...set, title: 'З іншого пристрою', updatedAt: set.updatedAt + 10 };
     const older: KeyringSet = { ...other, title: 'Старіший', updatedAt: other.updatedAt - 10 };
@@ -136,11 +139,18 @@ describe('keyring sets in backups', () => {
     expect(await repo.list()).toEqual([]);
   });
 
-  it.each([1, 2, 3, 4, 5, 6, 7])(
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])(
     'imports a v%i backup (no keyring sets) in both modes and leaves local sets alone on merge',
     async (schemaVersion) => {
       const local = await repo.create({ title: 'Локальний' });
-      const old = asFile({ ...empty, schemaVersion, keyringSets: undefined, stories: schemaVersion >= 2 ? [] : undefined, talkBoards: schemaVersion >= 3 ? [] : undefined, scales: schemaVersion >= 4 ? [] : undefined });
+      const old = asFile({
+        ...empty,
+        schemaVersion,
+        keyringSets: undefined,
+        stories: schemaVersion >= 2 ? [] : undefined,
+        talkBoards: schemaVersion >= 3 ? [] : undefined,
+        scales: schemaVersion >= 4 ? [] : undefined,
+      });
       expect(await backups.inspectBackup(old)).toMatchObject({ keyringSets: 0 });
       await backups.importBackup(old, 'merge');
       expect(await repo.get(local.id)).toEqual(local);

@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import type { AppDb } from '../../core/db';
 import type { SymbolRecord } from '../../core/models';
 import { BoardRepository } from '../../core/services/board-repository';
+import { PassportRepository } from '../../core/services/passport-repository';
 import { StoryRepository } from '../../core/services/story-repository';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { setupTestDb } from '../../core/services/test-db';
@@ -103,6 +104,20 @@ describe('SymbolsPage', () => {
       expect((await db.symbols.get('arasaac:2'))?.labelUk).toBe('питна вода');
       expect(el.querySelector('.rename')).toBeNull();
     });
+  });
+
+  it('keeps the new deletion target if a previous close arrives after showModal', async () => {
+    const dialog = el.querySelector<HTMLDialogElement>('.confirm-delete')!;
+    await click('[aria-label="Видалити: дім"]');
+    await waitForUi(() => expect(dialog.open).toBe(true));
+    dialog.open = false;
+    await click('[aria-label="Видалити: вода"]');
+    await waitForUi(() => expect(dialog.open).toBe(true));
+    dialog.dispatchEvent(new Event('close'));
+    fixture.detectChanges();
+    expect(dialog.querySelector('h2')?.textContent).toContain('Видалити «вода»?');
+    await click('dialog .btn:not(.solid)');
+    await waitForUi(() => expect(dialog.querySelector('h2')).toBeNull());
   });
 
   it('deletes only after confirmation', async () => {
@@ -348,6 +363,42 @@ describe('SymbolsPage', () => {
         expect((await boards.get(board.id))?.items[0].symbolId).toBeNull();
         expect((await talk.get(grid.id))?.cells.slice(0, 3)).toEqual([null, other, null]);
         expect((await stories.get(story.id))?.pages[0].symbolIds).toEqual([]);
+      });
+    });
+
+    it('shows the passports that use a symbol and clears the photo and items on delete', async () => {
+      const passports = TestBed.inject(PassportRepository);
+      const first = await passports.create({
+        name: 'Марійка',
+        photoId: 'photo:1',
+        sections: { likes: [{ text: 'Будинок', symbolId: 'photo:1' }] },
+      });
+      await click('[aria-label="Видалити: дім"]');
+      await waitForUi(() => {
+        expect(el.querySelector('dialog .warning')?.textContent).toContain('в 1 паспорті');
+        expect(el.querySelector('dialog .solid')?.textContent?.trim()).toBe(
+          'Видалити й прибрати з паспортів',
+        );
+      });
+      // A second passport appears while the dialog is open: the warning refreshes first.
+      const second = await passports.create({
+        name: 'Іван',
+        sections: { calming: [{ text: '', symbolId: 'photo:1' }] },
+      });
+      await click('dialog .btn.solid');
+      await waitForUi(() =>
+        expect(el.querySelector('dialog .warning')?.textContent).toContain('у 2 паспортах'),
+      );
+      expect(await db.symbols.get('photo:1')).toBeDefined();
+
+      await click('dialog .btn.solid');
+      await waitForUi(async () => {
+        expect(await db.symbols.get('photo:1')).toBeUndefined();
+        expect((await passports.get(first.id))?.photoId).toBeNull();
+        expect((await passports.get(first.id))?.sections.likes).toEqual([
+          { text: 'Будинок', symbolId: null },
+        ]);
+        expect((await passports.get(second.id))?.sections.calming).toEqual([]);
       });
     });
 

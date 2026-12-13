@@ -7,7 +7,7 @@ import { StoryTemplateService } from './story-template.service';
 import { STORY_TEMPLATES, storyTemplatePinnedId, storyTemplateWords } from './story-templates';
 
 describe('STORY_TEMPLATES', () => {
-  it('defines 36 starter Ukrainian social stories with unique ids and titles', () => {
+  it('defines 56 starter Ukrainian social stories with unique ids and titles', () => {
     expect(STORY_TEMPLATES.map((t) => t.title)).toEqual([
       'Я йду до перукаря',
       'Коли звучить тривога',
@@ -45,6 +45,26 @@ describe('STORY_TEMPLATES', () => {
       'Коли хтось плаче',
       'Коли вимикають світло',
       'Ремінь безпеки в машині',
+      'Я йду до логопеда',
+      'Заняття з психологом',
+      'Я чекаю в поліклініці',
+      'Я гуляю на дитячому майданчику',
+      'Я їду в ліфті',
+      'Візит до бібліотеки',
+      'Я підстригаю нігті',
+      'Я одягаюся і взуваюся',
+      'Шкільне свято',
+      'Екскурсія',
+      'Ми летимо літаком',
+      'Ми йдемо в кафе',
+      'Коли я хворію і залишаюся вдома',
+      'Новий брат чи сестра',
+      'Ми переїжджаємо',
+      'Коли мені нудно',
+      'Коли я злюся',
+      'Особистий простір',
+      'Коли батьки йдуть на роботу',
+      'Канікули',
     ]);
     expect(new Set(STORY_TEMPLATES.map((t) => t.id)).size).toBe(STORY_TEMPLATES.length);
     expect(new Set(STORY_TEMPLATES.map((t) => t.title)).size).toBe(STORY_TEMPLATES.length);

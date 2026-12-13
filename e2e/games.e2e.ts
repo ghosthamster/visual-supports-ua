@@ -734,6 +734,12 @@ for (const [width, height] of phones) {
       const board = await openSequence(page, [id]);
       const feedback = board.locator('.feedback');
       const inView = async () => {
+        // The wiggle and pop animations scale cards past the stage edge for a moment, and that
+        // briefly widens its scrollable overflow. Measure the settled layout: how long the
+        // animations take to finish depends on how busy the machine is.
+        await board.evaluate((el) =>
+          Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+        );
         for (const control of await board.locator('.slot, .movable:visible').all()) {
           await expect(control).toBeInViewport({ ratio: 1 });
         }

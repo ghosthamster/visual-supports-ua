@@ -57,9 +57,10 @@ describe('KeyringRepository', () => {
 
   it('refuses invalid sets', async () => {
     await expect(repo.create({ title: '   ' })).rejects.toThrow('Перевірте назву');
-    await expect(
-      repo.create({ cards: [{ symbolId: null, label: '  ' }] }),
-    ).rejects.toThrow('Перевірте назву');
+    await expect(repo.create({ cards: [{ symbolId: null, label: '  ' }] })).rejects.toThrow(
+      'Перевірте назву',
+    );
+    expect(await db.passports.count()).toBe(0);
     expect(await db.keyringSets.count()).toBe(0);
   });
 
@@ -72,7 +73,10 @@ describe('KeyringRepository', () => {
       ],
       pictures: [symbol('arasaac:1'), symbol('arasaac:2', { labelUk: 'їсти' })],
     });
-    expect(await db.symbols.get('arasaac:1')).toMatchObject({ labelUk: 'моя вода', favourite: true });
+    expect(await db.symbols.get('arasaac:1')).toMatchObject({
+      labelUk: 'моя вода',
+      favourite: true,
+    });
     expect(await db.symbols.get('arasaac:2')).toMatchObject({ labelUk: 'їсти' });
   });
 
@@ -110,7 +114,10 @@ describe('KeyringRepository', () => {
   });
 
   it('rejects an invalid save and keeps the stored set', async () => {
-    const created = await repo.create({ title: 'Прохання', cards: [{ symbolId: null, label: 'Так' }] });
+    const created = await repo.create({
+      title: 'Прохання',
+      cards: [{ symbolId: null, label: 'Так' }],
+    });
     await expect(repo.save({ ...created, title: ' ' })).rejects.toThrow('Перевірте назву');
     await expect(
       repo.save({ ...created, cards: [{ ...created.cards[0], label: '' }] }),
@@ -156,7 +163,7 @@ describe('KeyringRepository', () => {
 });
 
 describe('keyring sets schema migration', () => {
-  it('upgrades a v5 database: keeps every table and adds keyringSets', async () => {
+  it('upgrades a v5 database through v6 (passports) to v7: keeps every table and adds both new ones', async () => {
     const db = setupTestDb();
     const old = new Dexie(db.name);
     old.version(1).stores({
@@ -175,7 +182,7 @@ describe('keyring sets schema migration', () => {
     old.close();
 
     await db.open();
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     expect(await db.talkBoards.toArray()).toEqual([
       { id: 'talk', title: 'Стара дошка', updatedAt: 1 },
     ]);
@@ -188,7 +195,51 @@ describe('keyring sets schema migration', () => {
     const set = await TestBed.inject(KeyringRepository).create({ title: 'Після оновлення' });
     expect(await db.keyringSets.get(set.id)).toEqual(set);
     // The new index is usable.
-    expect((await db.keyringSets.orderBy('updatedAt').toArray()).map((s) => s.id)).toEqual([set.id]);
+    expect((await db.keyringSets.orderBy('updatedAt').toArray()).map((s) => s.id)).toEqual([
+      set.id,
+    ]);
+    await db.delete();
+  });
+
+  it('upgrades a v6 database (with passports) to v7 without touching the passports', async () => {
+    const db = setupTestDb();
+    const old = new Dexie(db.name);
+    old.version(1).stores({
+      symbols: 'id, source, labelUk, *keywords, favourite, lastUsedAt',
+      boards: 'id, type, updatedAt, childProfileId',
+      childProfiles: 'id',
+      settings: 'id',
+    });
+    old.version(2).stores({ stories: 'id, updatedAt, childProfileId' });
+    old.version(3).stores({ talkBoards: 'id, updatedAt' });
+    old.version(4).stores({ scales: 'id, updatedAt' });
+    old.version(5).stores({ recordings: 'id, createdAt' });
+    old.version(6).stores({ passports: 'id, updatedAt' });
+    await old.table('passports').add({ id: 'passport', name: 'Марійка', updatedAt: 1 });
+    await old.table('scales').add({ id: 'scale', title: 'Стара шкала', updatedAt: 1 });
+    old.close();
+
+    await db.open();
+    expect(db.verno).toBe(7);
+    expect(await db.passports.toArray()).toEqual([
+      { id: 'passport', name: 'Марійка', updatedAt: 1 },
+    ]);
+    expect(await db.scales.count()).toBe(1);
+    expect(await db.keyringSets.count()).toBe(0);
+
+    const set = await TestBed.inject(KeyringRepository).create({ title: 'Після оновлення' });
+    expect(await db.keyringSets.get(set.id)).toEqual(set);
+    expect(await db.passports.count()).toBe(1);
+    await db.delete();
+  });
+
+  it('opens a fresh database at v7 with both new tables', async () => {
+    const db = setupTestDb();
+    await db.open();
+    expect(db.verno).toBe(7);
+    expect(db.tables.map((table) => table.name)).toEqual(
+      expect.arrayContaining(['passports', 'keyringSets']),
+    );
     await db.delete();
   });
 });

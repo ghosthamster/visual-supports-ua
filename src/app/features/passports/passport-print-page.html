@@ -1,0 +1,121 @@
+@if (data.loading()) {
+  <p class="no-print" role="status">Готуємо паспорт до друку…</p>
+} @else if (data.error()) {
+  <div class="state-box no-print">
+    <p role="alert">{{ data.error() }}</p>
+    <a class="vs-btn" routerLink="/passports">До паспортів</a>
+  </div>
+} @else if (data.passport(); as current) {
+  <div class="print-tools no-print">
+    <a class="vs-btn vs-btn--secondary" [routerLink]="['/passports', current.id]">
+      ← До редагування
+    </a>
+    <p class="sheet-count" role="status">
+      @if (pages().length === 1) {
+        Паспорт вміщується на одному аркуші A4.
+      } @else {
+        Паспорт займає {{ pages().length }} {{ pages().length < 5 ? 'аркуші' : 'аркушів' }} A4.
+      }
+    </p>
+    <button
+      type="button"
+      class="vs-btn"
+      [disabled]="attribution() === undefined || printing() || overflowing().length > 0"
+      (click)="print()"
+    >
+      {{ printing() ? 'Готуємо до друку…' : 'Друкувати' }}
+    </button>
+  </div>
+
+  <h1 class="sr-only no-print">Друк паспорта «{{ label() }}»</h1>
+
+  @if (overflowing().length) {
+    <div class="overflow-warning no-print" role="alert">
+      <p>
+        @if (overflowing().length === 1) {
+          Текст на аркуші {{ overflowing()[0] }} не вміщується повністю.
+        } @else {
+          Текст на аркушах {{ overflowing().join(', ') }} не вміщується повністю.
+        }
+        Скоротіть пункти в редакторі.
+      </p>
+      <a class="vs-btn vs-btn--secondary" [routerLink]="['/passports', current.id]">До редактора</a>
+    </div>
+  }
+
+  @if (attribution() !== undefined) {
+    <div class="sheets-preview">
+      @for (page of pages(); track page.number) {
+        <app-print-sheet
+          format="a4"
+          [attribution]="attribution()!"
+          [showCutMarks]="false"
+          [showVelcroDots]="false"
+          [matchPrintLayout]="true"
+          [isLast]="$last"
+        >
+          <article
+            #sheetPage
+            class="passport-page"
+            [attr.data-page]="page.number"
+            [attr.aria-label]="'Аркуш ' + page.number + ' з ' + pages().length"
+          >
+            @if (page.number === 1) {
+              <header class="p-head">
+                <p class="p-title">Про мене</p>
+                <section class="p-identity" aria-labelledby="print-identity">
+                  <h2
+                    id="print-identity"
+                    class="p-band"
+                    [style.background]="identityColor"
+                    [style.color]="textColor(identityColor)"
+                  >
+                    {{ identityTitle }}
+                  </h2>
+                  <div class="p-who">
+                    @if (current.photoId && data.images().get(current.photoId); as url) {
+                      <img class="p-photo" crossorigin="anonymous" [src]="url" alt="Фото дитини" />
+                    }
+                    <div class="p-name-box">
+                      <p class="p-name">{{ current.name.trim() }}</p>
+                      @if (current.age.trim()) {
+                        <p class="p-age">{{ current.age.trim() }}</p>
+                      }
+                    </div>
+                  </div>
+                </section>
+              </header>
+            } @else {
+              <p class="p-running">
+                Про мене{{ current.name.trim() ? ': ' + current.name.trim() : '' }} · аркуш
+                {{ page.number }} з {{ pages().length }}
+              </p>
+            }
+
+            @for (block of page.blocks; track $index) {
+              <section class="p-section" [attr.aria-label]="block.meta.title">
+                <h2
+                  class="p-band"
+                  [style.background]="block.meta.color"
+                  [style.color]="textColor(block.meta.color)"
+                >
+                  {{ blockTitle(block.id, block.continued) }}
+                </h2>
+                <ul class="p-items" [class.is-wide]="block.meta.wide">
+                  @for (entry of block.entries; track $index) {
+                    <li class="p-item" [style.--band]="block.meta.color">
+                      @if (pictureOf(entry.item); as url) {
+                        <img class="p-picture" crossorigin="anonymous" [src]="url" alt="" />
+                      }
+                      <span class="p-text">{{ entry.text }}</span>
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+          </article>
+        </app-print-sheet>
+      }
+    </div>
+  }
+}

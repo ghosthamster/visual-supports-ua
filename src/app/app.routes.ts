@@ -72,6 +72,12 @@ export const routes: Routes = [
         data: { title: 'Шкали' },
       },
       {
+        path: 'passports',
+        loadChildren: () =>
+          import('./features/passports/passports.routes').then((m) => m.PASSPORTS_ROUTES),
+        data: { title: 'Паспорт дитини' },
+      },
+      {
         path: 'keyrings',
         loadChildren: () =>
           import('./features/keyrings/keyrings.routes').then((m) => m.KEYRINGS_ROUTES),

@@ -48,6 +48,7 @@ for (const theme of THEMES) {
       ['library', '/', 'Мої дошки'],
       ['talk boards', '/talk', 'Дошки спілкування'],
       ['scales', '/scales', 'Шкали'],
+      ['child passports', '/passports', 'Паспорт дитини'],
       ['games', '/games', 'Ігри'],
       ['activities', '/activities', 'Завдання'],
       ['ready boards', '/templates', 'Готові дошки'],

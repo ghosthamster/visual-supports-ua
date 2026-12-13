@@ -27,10 +27,21 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Self-regulation scales (`/scales`, «Шкали»):** vertical 3- or 5-level graded scales with
   **13 ready-made templates**, full-screen show mode with read-aloud or teacher voice recordings,
   and A4 poster + cut-out card printing.
+- **Child passport (`/passports`, «Паспорт дитини» / «Про мене»):** a printable profile for
+  new adults (communication, likes, dislikes, what calms, signs of distress, important notes),
+  each item with an optional pictogram, 2 example templates, a read-aloud view and A4 printing
+  with coloured heading bands. Both examples fit on two sheets. Longer profiles can use more.
+  Stored in the `passports` table and included in backups (schema 8,
+  written only when passports exist).
+- **Keyring cards (`/keyrings`, «Картки на брелок»):** small picture cards (S/M/L) to carry on
+  a ring or lanyard, with 3 ready-made sets (requests, emotions and more), an editor, a full-screen
+  show view and A4 printing as single-sided, duplex or fold cards with a punch-hole corner.
+  Stored in the `keyringSets` table (Dexie v7) and included in backups (schema 9, written only
+  when keyring sets exist; schema 8 when only passports exist).
 - **Communication boards (`/talk`, «Дошки спілкування»):** symbol grids with **25 ready-made
   topics**, sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
 - **Social stories (`/stories`, «Соціальні історії»):** step-by-step illustrated stories with
-  **36 ready-made templates**, editor, reader with a «Прочитати сторінку» read-aloud button (optional
+  **56 ready-made templates**, editor, reader with a «Прочитати сторінку» read-aloud button (optional
   auto-read), and A4 printing.
 - **Picture games (`/games`, «Ігри»):** **5 calm tablet games** — «Знайди пару», «Що зайве?»,
   «Розклади по групах», «Покажи…», and «Що спочатку?» — using **16 curated game topics**, card

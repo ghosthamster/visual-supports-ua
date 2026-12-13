@@ -75,6 +75,7 @@ describe('Settings', () => {
       profiles: 2,
       symbols: 45,
       recordings: 0,
+      passports: 2,
       recordingsOmitted: 0,
     });
     backup.localCounts.mockResolvedValue({
@@ -85,6 +86,7 @@ describe('Settings', () => {
       profiles: 1,
       symbols: 12,
       recordings: 0,
+      passports: 3,
     });
     backup.recordingExportInfo.mockResolvedValue({ count: 0, bytes: 0, fits: true });
     TestBed.configureTestingModule({
@@ -185,6 +187,20 @@ describe('Settings', () => {
       expect(text).toContain('Скасувати');
     });
 
+    it('keeps the new voice choice when the previous close arrives late', async () => {
+      await click('Зберегти резервну копію');
+      const choice = dialog();
+      choice.open = false;
+      backup.recordingExportInfo.mockResolvedValue({ ...info, count: 5 });
+      await click('Зберегти резервну копію');
+      choice.dispatchEvent(new Event('close'));
+      await fixture.whenStable();
+      expect(dialog().textContent).toContain('Записів голосу — 5');
+      await click('Експортувати без записів голосу', dialog());
+      expect(backup.exportBackup).toHaveBeenCalledWith({ recordings: 'omit' });
+      expect(root.textContent).toContain('без записів голосу (пропущено: 5)');
+    });
+
     it('cancelling exports nothing', async () => {
       await click('Зберегти резервну копію');
       await click('Скасувати', dialog());
@@ -247,14 +263,28 @@ describe('Settings', () => {
     expect(backup.inspectBackup).toHaveBeenCalledWith(file);
     expect(dialog().textContent).toMatch(/Дошок — 3, символів — 45, профілів —\s*2/);
     expect(dialog().textContent).toMatch(
-      /соціальних історій —\s*4, дошок спілкування —\s*5, шкал —\s*6/,
+      /соціальних історій —\s*4, дошок спілкування —\s*5, шкал —\s*6, паспортів дітей —\s*2/,
     );
-    expect(dialog().textContent).toContain('соціальних історій, дошок спілкування і');
+    expect(dialog().textContent).toContain('соціальних історій, дошок спілкування,');
     expect(backup.importBackup).not.toHaveBeenCalled();
     await click('Об’єднати');
     expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
     expect(settings.load).toHaveBeenCalledTimes(1);
     expect(dialog()).toBeNull();
+  });
+
+  it('ignores a late close event from a previous review once the dialog is open again', async () => {
+    await pickFile();
+    const review = dialog();
+    // Browsers queue `close`: the dialog is closed and reopened before the event arrives.
+    review.open = false;
+    await pickFile();
+    review.dispatchEvent(new Event('close'));
+    await fixture.whenStable();
+    expect(dialog()).toBe(review);
+    expect(review.textContent).toMatch(/Дошок — 3, символів — 45/);
+    await click('Об’єднати');
+    expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
   });
 
   it('allows cancellation and requires a separate confirmation for replacement', async () => {
@@ -265,7 +295,7 @@ describe('Settings', () => {
     await click('Замінити все');
     expect(dialog().textContent).toMatch(/дошок — 7, символів —\s*12, профілів — 1/);
     expect(dialog().textContent).toMatch(
-      /соціальних історій —\s*8, дошок спілкування —\s*9, шкал —\s*10/,
+      /соціальних історій —\s*8, дошок спілкування —\s*9, шкал —\s*10, паспортів дітей —\s*3/,
     );
     expect(button(dialog(), 'Підтвердити заміну').disabled).toBe(true);
     expect(backup.importBackup).not.toHaveBeenCalled();
