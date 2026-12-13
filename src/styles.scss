@@ -78,6 +78,11 @@ a {
   cursor: pointer;
 }
 
+/* A link styled as a button must not keep the underline of a text link. */
+a.vs-btn {
+  text-decoration: none;
+}
+
 .vs-btn--secondary {
   --vs-btn-bg: var(--color-surface);
   --vs-btn-fg: var(--color-text);

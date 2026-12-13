@@ -51,6 +51,13 @@ export class Settings {
     () => (this.draft() !== undefined || this.error() !== '') && this.profilesLoaded(),
   );
   private lastScrolledSeq = 0;
+  /** Shortcuts at the top: the page is long and the backup is at the very bottom. */
+  protected readonly sections = [
+    { id: 'defaults', title: 'Нові дошки' },
+    { id: 'profiles', title: 'Профілі дітей' },
+    { id: 'voice', title: 'Голос' },
+    { id: 'backup', title: 'Резервна копія' },
+  ] as const;
   protected readonly skins = SKIN_OPTIONS;
   protected readonly hair = HAIR_OPTIONS;
   protected readonly skinNames = {
@@ -91,6 +98,13 @@ export class Settings {
       target.scrollIntoView?.({ behavior: 'auto', block: 'start' });
       target.focus({ preventScroll: true });
     });
+  }
+
+  protected jump(id: string): void {
+    const target = this.document.getElementById(id);
+    if (!target || !this.host.nativeElement.contains(target)) return;
+    target.scrollIntoView?.({ behavior: 'auto', block: 'start' });
+    target.focus({ preventScroll: true });
   }
 
   protected async load() {
