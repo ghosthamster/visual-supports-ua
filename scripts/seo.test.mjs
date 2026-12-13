@@ -7,9 +7,9 @@ import { test } from 'node:test';
 const read = (file) => readFileSync(file, 'utf8');
 const html = read('src/index.html');
 const routes = read('src/app/app.routes.ts');
+const urls = [...read('public/sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 
 test('sitemap lists only real top-level routes, once each', () => {
-  const urls = [...read('public/sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   assert.ok(urls.length > 5);
   assert.equal(new Set(urls).size, urls.length);
   for (const url of urls) {
@@ -22,7 +22,13 @@ test('sitemap lists only real top-level routes, once each', () => {
 test('robots.txt allows the site, hides app-only screens and names the sitemap', () => {
   const robots = read('public/robots.txt');
   assert.match(robots, /^Allow: \/$/m);
-  assert.match(robots, /^Disallow: \/board\/$/m);
+  const blocked = [...robots.matchAll(/^Disallow: (\S+)$/gm)].map((match) => match[1]);
+  for (const path of ['/board/', '/kid', '/import', '/settings', '/demo', '/audio/']) {
+    assert.ok(blocked.includes(path), path);
+  }
+  for (const url of urls) {
+    assert.ok(!blocked.some((prefix) => new URL(url).pathname.startsWith(prefix)), url);
+  }
   assert.match(robots, /^Sitemap: https:\/\/visualhelp\.party\/sitemap\.xml$/m);
 });
 

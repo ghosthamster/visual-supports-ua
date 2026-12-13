@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { hash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { chunksFor, inject, ROUTE_ENTRIES, run, sha1, snippet } from './preload-chunks.mjs';
+import { JSDOM } from 'jsdom';
+import { chunksFor, inject, ROUTE_ENTRIES, run } from './preload-chunks.mjs';
 
 const outputs = {
   'main-AAA.js': { imports: [{ path: 'chunk-lib.js', kind: 'dynamic-import' }] },
@@ -40,11 +42,28 @@ test('every route entry exists in the source tree', async () => {
 });
 
 test('the snippet only preloads on the matching path', () => {
-  const html = '<html><body><app-root></app-root></body></html>';
-  const out = inject(html, { '/': ['chunk-a.js'] });
-  assert.ok(out.endsWith('</script></body></html>'));
-  assert.ok(out.includes('"chunk-a.js"'));
-  assert.ok(snippet({}).includes("location.pathname.replace(/\\/+$/,'')||'/'"));
+  const html = inject('<body></body>', {
+    '/': ['home.js'],
+    '/stories': ['stories.js', 'shared.js'],
+  });
+  for (const [path, expected] of [
+    ['/', ['/home.js']],
+    ['/stories/?page=2#top', ['/stories.js', '/shared.js']],
+    ['/stories/123/edit', []],
+    ['/about', []],
+  ]) {
+    const { window } = new JSDOM(html, {
+      url: `https://visualhelp.party${path}`,
+      runScripts: 'outside-only',
+    });
+    window.eval(window.document.querySelector('script[data-preload-chunks]').textContent);
+    const links = window.document.head.querySelectorAll('link[rel="modulepreload"]');
+    assert.deepEqual(
+      Array.from(links, (link) => link.getAttribute('href')),
+      expected,
+    );
+    window.close();
+  }
 });
 
 test('inject replaces an earlier snippet instead of adding a second one', () => {
@@ -54,20 +73,25 @@ test('inject replaces an earlier snippet instead of adding a second one', () => 
   assert.ok(twice.includes('chunk-b.js') && !twice.includes('chunk-a.js'));
 });
 
-test('run rewrites index.html and keeps the service worker hash in step', () => {
+test('run keeps the service worker hash in step and produces identical files on a second run', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'preload-'));
+  t.after(() => rmSync(dir, { recursive: true }));
   const stats = join(dir, 'stats.json');
   writeFileSync(stats, JSON.stringify({ outputs: allEntries() }));
-  writeFileSync(join(dir, 'index.html'), '<html><body></body></html>');
+  writeFileSync(join(dir, 'index.html'), '<html><body>Завантажуємо…</body></html>');
   writeFileSync(
     join(dir, 'ngsw.json'),
     JSON.stringify({ hashTable: { '/index.html': 'old', '/main.js': 'keep' } }),
   );
   assert.equal(run(dir, stats), true);
   const html = readFileSync(join(dir, 'index.html'), 'utf8');
-  const manifest = JSON.parse(readFileSync(join(dir, 'ngsw.json'), 'utf8'));
-  assert.equal(manifest.hashTable['/index.html'], sha1(html));
+  const json = readFileSync(join(dir, 'ngsw.json'), 'utf8');
+  const manifest = JSON.parse(json);
+  assert.equal(manifest.hashTable['/index.html'], hash('sha1', html));
   assert.equal(manifest.hashTable['/main.js'], 'keep');
+  assert.equal(run(dir, stats), true);
+  assert.equal(readFileSync(join(dir, 'index.html'), 'utf8'), html);
+  assert.equal(readFileSync(join(dir, 'ngsw.json'), 'utf8'), json);
 });
 
 test('run skips quietly without a stats file', () => {

@@ -35,12 +35,40 @@
   <meta name="apple-mobile-web-app-title" content="Підтримки">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <style>
-    .boot-bar { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px 16px;
-      background: var(--color-surface, #fff); border-bottom: 2px solid var(--color-border-strong, #8a8f98);
-      font: 800 1.125rem/1.2 system-ui, sans-serif; color: var(--color-text, #1c242b); }
+    /* Angular only inlines the default palette. Mirror the first-paint tokens from _themes.scss
+       until the full stylesheet loads, even if Angular finishes bootstrapping first. */
+    [data-theme="night"] {
+      color-scheme: dark; --color-bg: #151a23; --color-surface: #1e2532; --color-text: #edf1f7;
+      --color-text-muted: #adb7c6; --color-border-strong: #7c90af; --color-step-1: #ef8a80; --color-step-2: #6ed194;
+    }
+    [data-theme="contrast"] {
+      color-scheme: dark; --color-bg: #000; --color-surface: #000; --color-text: #fff;
+      --color-text-muted: #ffea00; --color-border-strong: #fff;
+      --color-step-1: #ff8585; --color-step-2: #52ff7a;
+    }
+    [data-theme="contrast"] .boot-bar { border-bottom-width: 3px; }
+    [data-theme="calm"] {
+      --color-bg: #ecefe9; --color-surface: #f5f7f3; --color-text: #29332e;
+      --color-text-muted: #515f58; --color-border-strong: #687766; --color-step-1: #964f4f; --color-step-2: #3d6b52;
+    }
+    .boot-bar { margin: 0; background: var(--color-surface, #fff);
+      border-bottom: var(--border-width, 1.5px) solid var(--color-border-strong, #756d60);
+      font: 800 clamp(1.125rem, 1.8vw, 1.375rem)/1.2 system-ui, sans-serif; color: var(--color-text, #1c242b); }
+    .boot-brand { display: flex; align-items: center; gap: .5rem; min-height: 4.5rem;
+      max-width: 84rem; margin: 0 auto; padding-inline: 1.25rem; }
+    @media (min-width: 640px) and (max-width: 1023.98px) {
+      .boot-brand { padding-inline: 1rem; }
+    }
+    @media (min-width: 640px) and (max-width: 779.98px) {
+      .boot-brand { padding-inline: .75rem; }
+    }
+    @media (max-width: 639.98px) {
+      .boot-brand { padding-inline: 1rem; font-size: clamp(.95rem, 4.4vw, 1.1875rem); }
+    }
     .boot-text { margin: 24px 16px; font: 700 1.25rem/1.4 system-ui, sans-serif;
       color: var(--color-text-muted, #4a5560); }
   </style>
+  <noscript><style>.boot { display: none; }</style></noscript>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -91,16 +119,18 @@
   <!-- Painted before the JavaScript arrives, so a phone on a slow connection sees the app at once
        instead of a blank page. Angular replaces everything inside <app-root> when it starts. -->
   <app-root>
-    <div class="boot">
-      <div class="boot-bar">
-        <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false">
-          <rect x="2" y="4" width="10" height="20" rx="3" fill="#b8332a"/>
-          <rect x="16" y="4" width="10" height="20" rx="3" fill="#246b42"/>
-        </svg>
-        <span>Візуальні підтримки</span>
-      </div>
-      <p class="boot-text">Завантажуємо…</p>
-    </div>
+    <main class="boot">
+      <h1 class="boot-bar">
+        <span class="boot-brand">
+          <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false">
+            <rect x="2" y="4" width="10" height="20" rx="3" fill="var(--color-step-1, #b8332a)"/>
+            <rect x="16" y="4" width="10" height="20" rx="3" fill="var(--color-step-2, #246b42)"/>
+          </svg>
+          Візуальні підтримки
+        </span>
+      </h1>
+      <p class="boot-text" role="status">Завантажуємо…</p>
+    </main>
   </app-root>
   <noscript>Для роботи застосунку потрібен JavaScript. Увімкніть його в налаштуваннях браузера.</noscript>
 </body>

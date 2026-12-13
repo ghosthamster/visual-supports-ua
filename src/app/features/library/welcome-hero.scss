@@ -299,6 +299,9 @@
     background: transparent;
   }
 
+  // Leave the entire first action above the fixed bottom navigation on a 360×740 screen.
+  .start-kicker,
+  .start-card--primary small,
   .dismiss-label {
     position: absolute;
     width: 1px;
@@ -309,7 +312,7 @@
   }
 
   .start-card {
-    padding: var(--space-3);
+    padding: var(--space-2) var(--space-3);
   }
 
   .welcome-privacy {
