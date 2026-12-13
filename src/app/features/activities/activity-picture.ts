@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { SymbolRecord } from '../../core/models';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { SymbolCard } from '../boards/symbol-card/symbol-card';
@@ -19,7 +27,13 @@ import { SymbolCard } from '../boards/symbol-card/symbol-card';
         stepColor="#000"
       />
     } @else if (url()) {
-      <img crossorigin="anonymous" [src]="url()" [alt]="label() ? '' : symbol().labelUk" />
+      <img
+        crossorigin="anonymous"
+        [src]="url()"
+        [alt]="label() ? '' : symbol().labelUk"
+        (load)="imageState.set('ready')"
+        (error)="imageState.set('failed')"
+      />
     }
     @if (label()) {
       <span [class.long]="label().length > 13">{{ label() }}</span>
@@ -56,13 +70,17 @@ export class ActivityPicture {
   readonly label = input('');
   readonly cardMm = input<number>();
   private readonly library = inject(SymbolLibraryService);
+  readonly imageState = signal<'loading' | 'ready' | 'failed'>('loading');
   protected readonly url = signal('');
 
   constructor() {
     // Eager image loading includes off-screen sheets when the print dialog opens.
     effect((cleanup) => {
       const record = this.symbol();
-      this.url.set(this.library.acquireObjectUrl(record));
+      const url = this.library.acquireObjectUrl(record);
+      if (!url) this.imageState.set('failed');
+      else if (url !== untracked(this.url)) this.imageState.set('loading');
+      this.url.set(url);
       if (record.imageBlob) cleanup(() => this.library.releaseObjectUrl(record.id));
     });
   }

@@ -31,7 +31,7 @@
         type="button"
         class="vs-btn vs-btn--accent"
         (click)="print()"
-        [disabled]="!result().pages.length"
+        [disabled]="!result().pages.length || !!printHint()"
       >
         <svg
           viewBox="0 0 24 24"
@@ -620,6 +620,9 @@
       @if (result().hint; as hint) {
         <p class="hint no-print" role="status">{{ hint }}</p>
       } @else {
+        @if (printHint(); as hint) {
+          <p class="hint no-print" role="status">{{ hint }}</p>
+        }
         <app-activity-sheets [pages]="result().pages" [options]="current" [settings]="settings()" />
       }
     </div>

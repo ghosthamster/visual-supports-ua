@@ -532,6 +532,10 @@ p {
   text-align: left;
   font-size: var(--word-size);
   line-height: 1.1;
+
+  &.long {
+    font-size: 12pt;
+  }
 }
 
 .connect-lines {

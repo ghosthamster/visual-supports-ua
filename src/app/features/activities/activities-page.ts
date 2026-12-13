@@ -57,6 +57,10 @@ import { minimum, usablePictures, worksheets } from './worksheets';
 export class ActivitiesPage {
   private readonly document = inject(DOCUMENT);
   private readonly library = inject(SymbolLibraryService);
+  private readonly sheets = viewChild(ActivitySheets);
+  protected readonly printHint = computed(() =>
+    this.config().kind === 'connect' ? this.sheets()?.connectPrintHint() : '',
+  );
   private readonly picker = viewChild.required(SymbolPicker);
   private readonly storage = this.getStorage();
   private pickTarget: 'pictures' | 'sequence' | number = 'pictures';
@@ -346,6 +350,6 @@ export class ActivitiesPage {
   }
 
   protected print() {
-    if (this.result().pages.length) this.document.defaultView?.print();
+    if (this.result().pages.length && !this.printHint()) this.document.defaultView?.print();
   }
 }

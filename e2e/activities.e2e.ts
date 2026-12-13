@@ -938,3 +938,34 @@ test('connect: an answer line ends at the dot of the right word', async ({ page 
   expect(matches).toHaveLength(5);
   expect(matches.every(({ picture, word }) => picture === word)).toBe(true);
 });
+
+test('connect: failed pictures block printing until removed', async ({ page }) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'З’єднай лінією', exact: true }).click();
+  const print = page.getByRole('button', { name: 'Друкувати' });
+  await expect(print).toBeEnabled();
+  const url = await page.locator('.connect-picture img').first().getAttribute('src');
+  await page.route(url!, (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('.hint')).toContainText('Не вдалося завантажити');
+  await expect(print).toBeDisabled();
+  await page.locator('.pictures .thumb').first().click();
+  await expect(print).toBeEnabled();
+});
+
+test('connect: prevent printing a custom label across adjacent rows', async ({ page }) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'З’єднай лінією', exact: true }).click();
+  await page.getByLabel('Кількість малюнків').selectOption({ label: '6' });
+  await page.getByRole('button', { name: 'Додати малюнок' }).click();
+  const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+  await picker.getByRole('searchbox').fill('пити');
+  await picker.locator('[data-tile^="search:"]').first().click();
+  await picker.getByLabel('Підпис під символом').fill('Дуже довгий підпис '.repeat(8));
+  await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+  await expect(page.locator('.hint')).toContainText('Підпис не вміщується');
+  const print = page.getByRole('button', { name: 'Друкувати' });
+  await expect(print).toBeDisabled();
+  await page.locator('.pictures .thumb').first().click();
+  await expect(print).toBeEnabled();
+});

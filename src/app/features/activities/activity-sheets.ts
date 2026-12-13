@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -8,6 +9,7 @@ import {
   inject,
   input,
   signal,
+  viewChildren,
 } from '@angular/core';
 import { AppSettings, ARASAAC_ATTRIBUTION } from '../../core/models';
 import { formatLabelCase, resolveBoardFontStack } from '../boards/board-ui.types';
@@ -47,10 +49,42 @@ export class ActivitySheets {
   protected readonly connectWidth = CONNECT_WIDTH_MM;
   protected readonly connectHeight = CONNECT_HEIGHT_MM;
   protected readonly connectDot = CONNECT_DOT_MM;
-  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroy = inject(DestroyRef);
 
+  private readonly pictures = viewChildren(ActivityPicture);
+  private readonly wordOverflow = signal(false);
+  readonly connectPrintHint = computed(() => {
+    if (this.wordOverflow()) {
+      return 'Підпис не вміщується в рядку. Скоротіть його в бібліотеці або виберіть інший малюнок.';
+    }
+    const states = this.pictures().map((picture) => picture.imageState());
+    if (states.includes('failed')) {
+      return 'Не вдалося завантажити всі малюнки. Оновіть сторінку або замініть відсутні малюнки.';
+    }
+    return states.includes('loading') ? 'Завантажуємо малюнки…' : '';
+  });
+
   constructor() {
+    afterRenderEffect((cleanup) => {
+      const sheet = this.pages()[0];
+      if (sheet?.kind !== 'connect') return;
+      // A custom label can wrap differently after the selected font loads.
+      const words = this.host.nativeElement.querySelectorAll<HTMLElement>('.connect-word');
+      const check = () => {
+        this.wordOverflow.set(
+          [...words].some(
+            (word) => word.offsetHeight * sheet.words.length > word.parentElement!.clientHeight,
+          ),
+        );
+      };
+      check();
+      if (typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(check);
+      words.forEach((word) => observer.observe(word));
+      cleanup(() => observer.disconnect());
+    });
+
     afterNextRender(() => {
       // Fit the physical A4 sheet without reflowing its contents on narrow screens.
       const observer = new ResizeObserver(([entry]) => {

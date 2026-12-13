@@ -353,7 +353,7 @@
             </svg>
             <div class="connect-column connect-words">
               @for (word of page.words; track $index) {
-                <strong class="connect-word">{{ word }}</strong>
+                <strong class="connect-word" [class.long]="word.length > 24">{{ word }}</strong>
               }
             </div>
           </div>
