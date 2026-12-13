@@ -18,6 +18,10 @@ export interface SymbolSearchResponse {
 
 const resultLimit = 60;
 const mappedTermLimit = 3;
+/** Below this many pins and keyword-confirmed hits, loose ARASAAC matches fill the list. */
+const minRelevantResults = 4;
+const wordPattern = /[\p{L}\p{N}']+/gu;
+const stopWords = new Set(['a', 'an', 'the', 'to', 'of', 'for', 'on', 'in', 'at', 'with', 'and']);
 const apostrophe = /['’ʼ`‘´]/gu;
 
 function dictionaryKey(text: string): string {
@@ -49,13 +53,48 @@ function rank(entry: VocabularyEntry, query: string): number {
   if (label === query) return 0;
   const aliases = entry.aliases?.map(dictionaryKey) ?? [];
   if (aliases.includes(query)) return 1;
-  if (
-    query.length >= 3 &&
-    (label.startsWith(query) || aliases.some((alias) => alias.startsWith(query)))
-  ) {
-    return 2;
+  if (query.length >= 3) {
+    if (label.startsWith(query)) return 2;
+    if (aliases.some((alias) => alias.startsWith(query))) return 3;
   }
   return Infinity;
+}
+
+/** Among prefix matches the closest word form comes first: fewer words, then shorter. */
+function formDistance(entry: VocabularyEntry): number {
+  const label = dictionaryKey(entry.uk);
+  return label.split(' ').length * 1000 + label.length;
+}
+
+function words(text: string): string[] {
+  return dictionaryKey(text).match(wordPattern) ?? [];
+}
+
+const cyrillic = /^\p{Script=Cyrillic}+$/u;
+
+/** The same word, allowing a prefix, an English plural or a Ukrainian ending ("книга"/"книги"). */
+function sameWord(keyword: string, term: string): boolean {
+  if (keyword === term) return true;
+  if (term.length >= 3 && keyword.startsWith(term)) return true;
+  if (keyword.length >= 3 && term.startsWith(keyword)) return true;
+  if (keyword.length < 4 || term.length < 4 || !cyrillic.test(keyword + term)) return false;
+  let common = 0;
+  while (common < keyword.length && keyword[common] === term[common]) common++;
+  return common >= Math.max(3, Math.min(keyword.length, term.length) - 2);
+}
+
+/**
+ * ARASAAC matches loosely (tags, categories): "book" also returns every fairy-tale character. A hit
+ * is relevant when one of its keywords contains every content word of the searched term.
+ */
+function isRelevant(keywords: readonly string[], term: string): boolean {
+  const all = words(term);
+  const wanted = all.filter((word) => !stopWords.has(word));
+  const needed = wanted.length ? wanted : all;
+  return keywords.some((keyword) => {
+    const present = words(keyword);
+    return needed.every((word) => present.some((other) => sameWord(other, word)));
+  });
 }
 
 @Injectable({ providedIn: 'root' })
@@ -87,7 +126,10 @@ export class SymbolSearchService {
     const matches = vocabulary
       .map((entry) => ({ entry, rank: rank(entry, query) }))
       .filter((match) => Number.isFinite(match.rank))
-      .sort((a, b) => a.rank - b.rank);
+      .sort(
+        (a, b) =>
+          a.rank - b.rank || (a.rank >= 2 ? formDistance(a.entry) - formDistance(b.entry) : 0),
+      );
     const terms = new Map<string, { term: string }>();
     const results = new Map<number, SymbolSearchResult>();
     const client = this.client;
@@ -126,31 +168,43 @@ export class SymbolSearchService {
       }
     }
 
+    // Hits whose keywords do not contain the term are kept aside and used only when nothing better
+    // was found, so a rare word still gets suggestions but «книга» never lists fairy-tale characters.
+    const loose: (() => void)[] = [];
+    function take(
+      group: { id: number; keywords: string[] }[],
+      term: string,
+      matchedBy: SymbolSearchResult['matchedBy'],
+      label: (id: number, keywords: string[]) => string,
+    ) {
+      for (const { id, keywords } of group) {
+        if (results.size === resultLimit) break;
+        if (isRelevant(keywords, term)) add(id, matchedBy, label(id, keywords));
+        else loose.push(() => add(id, matchedBy, label(id, keywords)));
+      }
+    }
+
     for (const term of nativeTerms(typed)) {
       if (results.size === resultLimit) break;
-      for (const { id, keywords } of await lookup('uk', term)) {
-        if (results.size === resultLimit) break;
-        add(id, 'uk', matchedKeyword(keywords, term));
-      }
+      take(await lookup('uk', term), term, 'uk', (_id, keywords) => matchedKeyword(keywords, term));
     }
 
     // Fetch at most three mapped terms in parallel, retaining dictionary order.
     if (results.size < resultLimit) {
       const mapped = [...terms.values()];
       const hits = await Promise.all(mapped.map(({ term }) => lookup('en', term)));
-      for (const group of hits) {
-        for (const { id } of group) add(id, 'mapped', pinnedLabel(id));
-      }
+      mapped.forEach(({ term }, index) =>
+        take(hits[index], term, 'mapped', (id) => pinnedLabel(id)),
+      );
     }
 
     if (results.size < resultLimit && !/\p{Script=Cyrillic}/u.test(typed) && !terms.has(query)) {
       // English terms are ordered best first. Prefer a primary translation
       // over an earlier entry that only lists the query as a synonym.
-      for (const { id } of await lookup('en', typed)) {
-        if (results.size === resultLimit) break;
-        add(id, 'en', pinnedLabel(id));
-      }
+      take(await lookup('en', typed), typed, 'en', (id) => pinnedLabel(id));
     }
+
+    if (results.size < minRelevantResults) for (const addLoose of loose) addLoose();
 
     signal?.throwIfAborted();
     return { results: [...results.values()], partial };
