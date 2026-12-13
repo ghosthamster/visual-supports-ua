@@ -5,6 +5,7 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from './app';
 import { routes } from './app.routes';
+import { SEARCH_VOCABULARY } from './core/services/symbol-search.service';
 import { ThemeService } from './core/theme.service';
 import { KidSession } from './features/kid-home/kid-session';
 
@@ -110,6 +111,10 @@ describe('App', () => {
   });
 
   it('closes «Більше» on outside click and on navigation, and marks «Більше» active for its routes', async () => {
+    // Exercise the real vocabulary route without rendering thousands of unrelated tiles.
+    TestBed.overrideProvider(SEARCH_VOCABULARY, {
+      useValue: [{ uk: 'книга', en: ['book'], category: 'school' }],
+    });
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
 
@@ -143,6 +148,11 @@ describe('App', () => {
     const setsLink = popover.querySelector<HTMLAnchorElement>('a[href="/sets"]');
     expect(setsLink?.getAttribute('aria-current')).toBe('page');
 
+    await router.navigateByUrl('/passports');
+    await fixture.whenStable();
+    expect(trigger.classList.contains('active')).toBe(true);
+    expect(popover.querySelector('a[href="/passports"]')?.getAttribute('aria-current')).toBe('page');
+
     // Sub-route under Symbols (/vocabulary) also keeps «Більше» active.
     await router.navigateByUrl('/vocabulary');
     await fixture.whenStable();
@@ -159,7 +169,6 @@ describe('App', () => {
     await router.navigateByUrl('/stories');
     await fixture.whenStable();
     expect(trigger.classList.contains('active')).toBe(false);
-    // Visits six routes, including /vocabulary which renders the whole dictionary in jsdom.
   }, 20_000);
 
   it('opens the theme popover, selects a theme, and returns focus to the trigger', async () => {
