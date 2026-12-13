@@ -107,8 +107,9 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
   re-running with a corrected JSON replaces the previous batch and running the same JSON twice
   changes nothing. Afterwards run `node scripts/build-vocabulary-pins.mjs`: it regenerates the slim
   index (`vocabulary-pins.generated.ts`, label + pictogram + category) that card sets, stories,
-  games and scales import, so the full dictionary (aliases and English terms, about 490 kB) is loaded
-  lazily only for search. `npm run test:scripts` fails while the generated files are stale.
+  games and scales import. The full dictionary (aliases and English terms, about 490 kB) loads
+  on demand for search and for saving keywords with scale and passport templates. The service worker
+  precaches it for offline use. `npm run test:scripts` fails while the generated files are stale.
 
 ## Deployment
 

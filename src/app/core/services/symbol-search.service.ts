@@ -12,7 +12,7 @@ export interface SymbolSearchResult {
 
 export interface SymbolSearchResponse {
   results: SymbolSearchResult[];
-  /** At least one external lookup failed. Local and successful hits are still usable. */
+  /** The dictionary or an external lookup failed. Successful hits are still usable. */
   partial: boolean;
 }
 

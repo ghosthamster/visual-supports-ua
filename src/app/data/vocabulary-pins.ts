@@ -4,9 +4,8 @@ import { VOCABULARY_PIN_LINES } from './vocabulary-pins.generated';
 /**
  * The part of a dictionary entry that fixed datasets need: the label, the pinned ARASAAC picture
  * and the category. A `VocabularyEntry` is assignable to it. The aliases and English search terms
- * live only in the full dictionary (`vocabulary-uk.ts`), which is loaded lazily for search
- * (see `core/services/vocabulary.service.ts`), so card sets, stories, games, scales and board
- * templates no longer download it.
+ * live only in the full dictionary (`vocabulary-uk.ts`). Card sets, stories, games and template
+ * previews can resolve pictures without loading it (see `core/services/vocabulary.service.ts`).
  */
 export type VocabularyPin = Pick<VocabularyEntry, 'uk' | 'arasaacId' | 'category'>;
 

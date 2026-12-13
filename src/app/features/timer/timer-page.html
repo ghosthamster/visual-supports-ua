@@ -116,7 +116,10 @@
     @if (loadingOptions()) {
       <p class="empty" role="status">
         @if (dictionaryFailed()) {
-          Не вдалося завантажити словник. Спробуйте ввести слово ще раз.
+          Не вдалося завантажити словник.
+          <button type="button" class="choice" (click)="onSearch(query())">
+            Спробувати ще раз
+          </button>
         } @else {
           Завантажуємо словник…
         }

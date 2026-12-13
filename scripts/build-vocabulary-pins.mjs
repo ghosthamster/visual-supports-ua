@@ -6,7 +6,7 @@
 // Why it exists: the full dictionary carries ~3,400 entries with aliases and English search terms
 // (about 630 kB of source). Fixed datasets (card sets, stories, games, scales, board templates)
 // only need the pinned picture and the category of a word, so they import this index instead and
-// the full dictionary is loaded lazily, only for search (see core/services/vocabulary.service.ts).
+// the full dictionary loads on demand for search and for saving scale and passport keywords.
 //
 // Usage: node scripts/build-vocabulary-pins.mjs [--check]
 // Re-run it whenever vocabulary-uk.ts or vocabulary-uk-round3.ts changes (scripts/add-vocabulary.mjs too).

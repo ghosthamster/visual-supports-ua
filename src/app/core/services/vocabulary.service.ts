@@ -2,9 +2,9 @@ import { Injectable, InjectionToken, inject, signal } from '@angular/core';
 import type { VocabularyEntry } from '../../data/vocabulary-uk';
 
 /**
- * Loads the full dictionary (aliases and English search terms, ~490 kB). Only search needs it, so it is
- * a separate lazy chunk: fixed datasets use the slim `data/vocabulary-pins` index instead. The service
- * worker precaches the chunk, so search keeps working offline.
+ * Loads the full dictionary (aliases and English search terms, ~490 kB) for search and for saving
+ * scale and passport keywords. Fixed datasets use the slim `data/vocabulary-pins` index.
+ * The service worker precaches the chunk, so search keeps working offline.
  */
 export const VOCABULARY_LOADER = new InjectionToken<() => Promise<readonly VocabularyEntry[]>>(
   'VOCABULARY_LOADER',
@@ -23,15 +23,16 @@ export class VocabularyService {
 
   /** The dictionary once loaded, otherwise `null`. Reading it in a template or computed is reactive. */
   readonly entries = this.loaded.asReadonly();
-  /** The last load attempt failed (for example the chunk is not cached and the device is offline). */
+  /** The last load failed and no retry is in flight. */
   readonly loadFailed = this.failed.asReadonly();
 
   /** Starts loading on first call; later calls share the result. A failed load can be retried. */
   load(): Promise<readonly VocabularyEntry[]> {
-    this.pending ??= this.loader().then(
+    if (this.pending) return this.pending;
+    this.failed.set(false);
+    this.pending = this.loader().then(
       (entries) => {
         this.loaded.set(entries);
-        this.failed.set(false);
         return entries;
       },
       (error: unknown) => {

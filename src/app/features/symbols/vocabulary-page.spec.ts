@@ -82,6 +82,9 @@ describe('VocabularyPage', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('.count')?.textContent).toContain('Не вдалося завантажити словник');
     el.querySelector<HTMLButtonElement>('.count button')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.count')?.textContent).toContain('Завантажуємо словник');
+    expect(el.querySelector('.count button')).toBeNull();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(loader).toHaveBeenCalledTimes(2);

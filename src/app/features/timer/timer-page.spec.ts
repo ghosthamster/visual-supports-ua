@@ -1,5 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { VOCABULARY_LOADER } from '../../core/services/vocabulary.service';
 import { ShowSoundService } from '../boards/show-sound.service';
 import { TimerPage } from './timer-page';
 import { TIMER_STORAGE_KEY } from './timer-settings';
@@ -86,6 +87,26 @@ describe('TimerPage', () => {
     await flush();
     expect(stored().color).toBe('blue');
     expect(radios[2].checked).toBe(true);
+  });
+
+  it('retries a failed picture search without retyping the alias', async () => {
+    const loader = vi
+      .fn(async () => [{ uk: 'пити', aliases: ['напитися'], arasaacId: 2 }])
+      .mockRejectedValueOnce(new Error('offline'));
+    TestBed.overrideProvider(VOCABULARY_LOADER, { useValue: loader });
+    create();
+    const search = root.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'напитися';
+    search.dispatchEvent(new Event('input'));
+    await flush();
+    expect(root.querySelector('.empty')?.textContent).toContain('Не вдалося завантажити словник');
+    root.querySelector<HTMLButtonElement>('.empty button')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('.empty')?.textContent).toContain('Завантажуємо словник');
+    await flush();
+    expect(byText('.option', 'пити')).toBeTruthy();
+    expect(search.value).toBe('напитися');
+    expect(loader).toHaveBeenCalledTimes(2);
   });
 
   it('picks, searches and removes the «потім» picture, loaded with crossorigin', async () => {

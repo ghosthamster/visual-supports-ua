@@ -139,7 +139,10 @@
           </div>
 
           @if (partial()) {
-            <p class="notice" role="status">Немає з’єднання — показано лише збережені слова</p>
+            <p class="notice" role="status">
+              Не вдалося завантажити всі результати пошуку.
+              <button type="button" class="btn" (click)="searchNow()">Спробувати ще раз</button>
+            </p>
           }
           @if (searchError()) {
             <p class="error" role="alert">{{ searchError() }}</p>
@@ -161,7 +164,7 @@
                 </li>
               }
             </ul>
-          } @else if (searched() && !searching() && !searchError()) {
+          } @else if (searched() && !searching() && !searchError() && !partial()) {
             <div class="empty">
               <p><strong>Нічого не знайдено</strong></p>
               <ul>

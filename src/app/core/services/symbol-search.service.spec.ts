@@ -24,12 +24,13 @@ function key(url: RequestInfo | URL) {
 describe('SymbolSearchService', () => {
   let service: SymbolSearchService;
   const request = vi.fn<typeof fetch>();
+  const loadDictionary = vi.fn(async () => vocabulary);
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
       request.mockReset().mockImplementation(async () => Response.json([])),
     );
-    TestBed.overrideProvider(VOCABULARY_LOADER, { useValue: async () => vocabulary });
+    TestBed.overrideProvider(VOCABULARY_LOADER, { useValue: loadDictionary.mockReset() });
     service = TestBed.inject(SymbolSearchService);
   });
   afterEach(() => {
@@ -142,6 +143,19 @@ describe('SymbolSearchService', () => {
     expect(results).toHaveLength(60);
     expect(results.at(-1)?.arasaacId).toBe(60);
     expect(request).toHaveBeenCalledOnce();
+  });
+
+  it('keeps ARASAAC hits when the dictionary fails and retries it on the next search', async () => {
+    loadDictionary.mockRejectedValueOnce(new Error('chunk unavailable'));
+    request.mockResolvedValueOnce(Response.json([hit(20, 'вода')]));
+    expect(await service.search('вода')).toMatchObject({
+      partial: true,
+      results: [{ arasaacId: 20, matchedBy: 'uk' }],
+    });
+    const retry = await service.search('вода');
+    expect(retry.partial).toBe(false);
+    expect(retry.results[0]).toMatchObject({ arasaacId: 1, matchedBy: 'pinned' });
+    expect(loadDictionary).toHaveBeenCalledTimes(2);
   });
 
   it('returns pins with a partial flag when offline', async () => {

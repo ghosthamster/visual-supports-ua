@@ -95,8 +95,8 @@ export class TimerPage {
   });
 
   protected onSearch(value: string): void {
-    void this.dictionary.load().catch(() => undefined);
     this.query.set(value);
+    if (this.searching()) void this.dictionary.load().catch(() => undefined);
   }
 
   protected readonly canAddMinute = computed(() => this.settings().durationSec + 60 <= MAX_SECONDS);
