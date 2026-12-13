@@ -12,6 +12,8 @@ const CANONICAL_SECTIONS = [
   'activities',
   'talk',
   'scales',
+  'passports',
+  'keyrings',
   'games',
   'sets',
   'symbols',

@@ -48,6 +48,15 @@ describe('AppTitleStrategy', () => {
     await router.navigateByUrl('/templates');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/templates');
 
+    // Pages that open under a section (the keyring editor, printing) belong to that section.
+    await router.navigateByUrl('/passports');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/passports');
+    await router.navigateByUrl('/keyrings');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/keyrings');
+    expect(ogUrl.content).toBe('https://visualhelp.party/keyrings');
+    await router.navigateByUrl('/keyrings/abc/print');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/keyrings');
+
     await router.navigateByUrl('/board/abc/edit');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/');
     expect(ogUrl.content).toBe('https://visualhelp.party/');
