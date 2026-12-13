@@ -31,6 +31,7 @@
             [class.look]="flagged"
             [class.celebrate]="finished()"
             [class.retry]="retry()?.slot === i"
+            [class.drop-target]="dropSlot() === i"
             [style.--i]="i"
             [attr.aria-disabled]="isLocked(i)"
             [attr.aria-label]="slotLabel(i)"
@@ -65,8 +66,8 @@
             (pointerdown)="startDrag($event, index)"
             (pointermove)="moveDrag($event)"
             (pointerup)="endDrag($event)"
-            (pointercancel)="cancelDrag()"
-            (lostpointercapture)="cancelDrag()"
+            (pointercancel)="cancelDrag($event)"
+            (lostpointercapture)="cancelDrag($event)"
           >
             <app-symbol-image [symbol]="step.symbol" />
             @if (config().labels) {
