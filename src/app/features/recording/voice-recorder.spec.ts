@@ -128,6 +128,30 @@ describe('VoiceRecorder', () => {
     expect(root.querySelector('[role=status]')?.getAttribute('aria-live')).toBe('polite');
   });
 
+  it('stops an old preview when the controls are reused for another page', async () => {
+    const pause = vi.fn();
+    vi.stubGlobal(
+      'Audio',
+      class {
+        play = () => Promise.resolve();
+        pause = pause;
+        removeAttribute = vi.fn();
+        load = vi.fn();
+      },
+    );
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:one', revokeObjectURL: vi.fn() });
+    fixture.componentRef.setInput('recordingId', 'one');
+    fixture.componentRef.setInput('drafts', new Map([['one', { blob: new Blob(['voice']) }]]));
+    await tick();
+    button('Прослухати')!.click();
+    await tick();
+    expect(button('Зупинити')).toBeDefined();
+    fixture.componentRef.setInput('recordingId', 'two');
+    await tick();
+    expect(pause).toHaveBeenCalledOnce();
+    expect(button('Прослухати')).toBeDefined();
+  });
+
   it('announces a cancelled recording', async () => {
     button('Записати голос')!.click();
     await tick();

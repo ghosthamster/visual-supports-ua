@@ -16,8 +16,12 @@ import { deleteUnreferencedRecordings, recordingCleanupTables } from './recordin
 export class RecordingRepository {
   private readonly db = inject(APP_DB);
 
-  /** Stores a new recording and returns its id. */
-  async add(blob: Blob, durationMs: number): Promise<string> {
+  /** Validate a clip and store it, or stage it for an atomic save with its owner. */
+  async add(
+    blob: Blob,
+    durationMs: number,
+    drafts?: Map<string, RecordingRecord>,
+  ): Promise<string> {
     const mimeType = baseMimeType(blob.type);
     if (!isAudioMimeType(mimeType)) throw new Error('Цей формат запису не підтримується.');
     if (!blob.size) throw new Error('Запис порожній. Спробуйте ще раз.');
@@ -41,7 +45,8 @@ export class RecordingRepository {
     ) {
       throw new Error('Некоректний запис. Спробуйте ще раз.');
     }
-    await this.db.recordings.add(record);
+    if (drafts) drafts.set(record.id, record);
+    else await this.db.recordings.add(record);
     return record.id;
   }
 
@@ -58,7 +63,7 @@ export class RecordingRepository {
     );
   }
 
-  /** Deletes recordings no board or scale refers to; ones that are still used are kept. */
+  /** Deletes recordings no board, scale or story refers to; ones that are still used are kept. */
   async deleteUnreferenced(ids: Iterable<string | undefined>): Promise<void> {
     const wanted = [...ids].filter((id): id is string => !!id);
     if (!wanted.length) return;

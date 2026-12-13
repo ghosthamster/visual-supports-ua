@@ -2,7 +2,9 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -14,7 +16,9 @@ import {
 import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { LetterCase, Story, StoryFontSize, SymbolRecord } from '../../core/models';
+import { recordingIdsOf } from '../../core/recording';
 import { StoryRepository } from '../../core/services/story-repository';
+import { VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { StoryLoadState } from './story-load-state';
 import {
@@ -24,6 +28,7 @@ import {
   MIN_STORY_PAGES,
   moveStoryPage,
   removeStoryPage,
+  setPageRecording,
   setPageSymbol,
   setPageText,
 } from './story-pages';
@@ -36,7 +41,7 @@ interface PickTarget {
 
 @Component({
   selector: 'app-story-editor-page',
-  imports: [RouterLink, StoryLoadState, SymbolPicker],
+  imports: [RouterLink, StoryLoadState, SymbolPicker, VoiceRecorder],
   providers: [StorySession],
   templateUrl: './story-editor-page.html',
   styleUrl: './story-editor-page.scss',
@@ -45,7 +50,7 @@ interface PickTarget {
     '(document:keydown)': 'onKey($event)',
     '(window:pagehide)': 'session.flush()',
     '(document:visibilitychange)': 'onVisibilityChange()',
-    '(window:beforeunload)': 'session.guardUnload($event)',
+    '(window:beforeunload)': 'guardUnload($event)',
   },
 })
 export class StoryEditorPage {
@@ -62,7 +67,15 @@ export class StoryEditorPage {
   private readonly injector = inject(Injector);
   private readonly picker = viewChild.required(SymbolPicker);
   private readonly pageCards = viewChildren<ElementRef<HTMLElement>>('pageCard');
-
+  private readonly recorders = viewChildren(VoiceRecorder);
+  /** Clips still being stored after «Зупинити»; saving and leaving wait for them. */
+  private pendingStores(): Promise<void>[] {
+    return this.recorders().flatMap((recorder) => recorder.pendingStore() ?? []);
+  }
+  /** A recording is running or being stored: pages must not move under it. */
+  protected readonly recordingBusy = computed(() =>
+    this.recorders().some((recorder) => recorder.busy()),
+  );
   protected readonly minPages = MIN_STORY_PAGES;
   protected readonly maxPages = MAX_STORY_PAGES;
   protected readonly maxPageTextLength = MAX_STORY_PAGE_TEXT_LENGTH;
@@ -90,6 +103,83 @@ export class StoryEditorPage {
     return [];
   });
 
+  constructor() {
+    this.session.recordingBusy = this.recordingBusy;
+    // Release audio once it has fallen out of the bounded undo history and the save has settled.
+    effect(() => {
+      if (this.session.status() !== 'saved') return;
+      const drafts = this.session.recordingDrafts();
+      const history = this.history();
+      const story = this.session.story();
+      if (!drafts.size || !story) return;
+      const retained = new Set([...history, story].flatMap((item) => recordingIdsOf(item.pages)));
+      for (const id of drafts.keys()) {
+        if (!retained.has(id)) drafts.delete(id);
+      }
+    });
+  }
+
+  /** A clip may finish while the previous story save is in flight. Recheck both before leaving. */
+  private async saveWithRecordings(leaving: boolean): Promise<boolean> {
+    const waited = new Set<Promise<void>>();
+    const fresh = () => this.pendingStores().filter((store) => !waited.has(store));
+    for (;;) {
+      const stores = fresh();
+      if (stores.length) {
+        for (const store of stores) waited.add(store);
+        await Promise.allSettled(stores);
+        continue;
+      }
+      const saved = await (leaving ? this.session.canLeave() : this.session.flush());
+      if (!saved || this.destroyRef.destroyed) return false;
+      if (!fresh().length && this.session.status() !== 'saving') return true;
+    }
+  }
+
+  canLeave(): Promise<boolean> {
+    return this.saveWithRecordings(true);
+  }
+
+  protected guardUnload(event: BeforeUnloadEvent): void {
+    if (this.pendingStores().length) event.preventDefault();
+    this.session.guardUnload(event);
+  }
+
+  protected onRecorded(pageIndex: number, id: string): void {
+    const story = this.session.story();
+    if (!story || pageIndex >= story.pages.length) return;
+    this.change(
+      { ...story, pages: setPageRecording(story.pages, pageIndex, id) },
+      undefined,
+      undefined,
+      0,
+    );
+    this.announcement.set(`До сторінки ${pageIndex + 1} додано запис голосу.`);
+  }
+
+  protected onRecordingRemoved(pageIndex: number): void {
+    const story = this.session.story();
+    if (!story || pageIndex >= story.pages.length) return;
+    this.change(
+      { ...story, pages: setPageRecording(story.pages, pageIndex, undefined) },
+      undefined,
+      undefined,
+      0,
+    );
+    this.announcement.set(`Зі сторінки ${pageIndex + 1} видалено запис голосу.`);
+  }
+
+  protected setAutoRead(autoRead: boolean): void {
+    const story = this.session.story();
+    if (!story || (story.autoRead === true) === autoRead) return;
+    this.change({ ...story, autoRead });
+    this.announcement.set(
+      autoRead
+        ? 'Сторінки читатимуться вголос автоматично.'
+        : 'Автоматичне читання вголос вимкнено.',
+    );
+  }
+
   protected onVisibilityChange(): void {
     if (document.visibilityState === 'hidden') void this.session.flush();
     else if (document.visibilityState === 'visible') void this.session.checkForChanges();
@@ -108,7 +198,7 @@ export class StoryEditorPage {
     ) {
       return;
     }
-    if (this.history().length) {
+    if (this.history().length && !this.recordingBusy()) {
       event.preventDefault();
       this.undo();
     }
@@ -116,7 +206,7 @@ export class StoryEditorPage {
 
   protected undo(): void {
     const previous = this.history().at(-1);
-    if (!previous) return;
+    if (!previous || this.recordingBusy()) return;
     this.lastTyping = undefined;
     this.history.update((entries) => entries.slice(0, -1));
     this.session.change(previous, 500);
@@ -228,15 +318,16 @@ export class StoryEditorPage {
     this.copying.set(true);
     this.copyError.set(false);
     try {
-      const story = this.session.story()!;
+      const story = this.session.story();
       const navGen = this.navigationGeneration;
-      if (!(await this.session.flush())) return;
-      const copy = await this.repository.duplicate(story.id);
-      if (
+      if (!story || !(await this.saveWithRecordings(false))) return;
+      const stillHere = () =>
         !this.destroyRef.destroyed &&
         this.navigationGeneration === navGen &&
-        this.session.story()?.id === story.id
-      ) {
+        this.session.story()?.id === story.id;
+      if (!stillHere()) return;
+      const copy = await this.repository.duplicate(story.id);
+      if (stillHere()) {
         await this.router.navigate(['/stories', copy.id, 'edit']);
       }
     } catch {
@@ -246,7 +337,7 @@ export class StoryEditorPage {
     }
   }
 
-  private change(next: Story, field?: string, picked?: SymbolRecord): void {
+  private change(next: Story, field?: string, picked?: SymbolRecord, debounce = 500): void {
     const current = this.session.story()!;
     const now = Date.now();
     if (
@@ -258,6 +349,6 @@ export class StoryEditorPage {
       this.history.update((entries) => [...entries.slice(-19), current]);
     }
     this.lastTyping = field ? { field, at: now } : undefined;
-    this.session.change(next, 500, picked);
+    this.session.change(next, debounce, picked);
   }
 }

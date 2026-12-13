@@ -321,6 +321,37 @@
   width: min(100%, 24rem);
 }
 
+.checkbox-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.checkbox-field input[type='checkbox'] {
+  width: var(--space-6);
+  height: var(--space-6);
+  accent-color: var(--color-primary);
+}
+
+.field-hint {
+  max-width: 28rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.voice-area {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-start: var(--space-2);
+
+  h3 {
+    margin: 0;
+  }
+}
+
 @media (max-width: 48rem) {
   .page-body {
     grid-template-columns: 1fr;

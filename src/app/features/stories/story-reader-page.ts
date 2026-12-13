@@ -3,15 +3,23 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { recordingIdsOf } from '../../core/recording';
+import { DictionaryAudioService } from '../../core/services/dictionary-audio.service';
+import { RecordingRepository } from '../../core/services/recording-repository';
+import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { ShowBoard } from '../boards';
+import { RecordingClips } from '../recording/recording-clips';
 import { StoryLoadState } from './story-load-state';
 import { formatStoryText } from './story-pages';
 import { StorySession } from './story-session';
@@ -21,17 +29,24 @@ const SWIPE_THRESHOLD_PX = 50;
 @Component({
   selector: 'app-story-reader-page',
   imports: [RouterLink, ShowBoard, StoryLoadState],
-  providers: [StorySession],
+  providers: [StorySession, UkSpeechService],
   templateUrl: './story-reader-page.html',
   styleUrl: './story-reader-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'onKeydown($event)',
+    '(window:pagehide)': 'stopReading()',
+    '(document:visibilitychange)': 'onVisibilityChange()',
   },
 })
 export class StoryReaderPage {
   readonly session = inject(StorySession);
   private readonly injector = inject(Injector);
+  private readonly speech = inject(UkSpeechService);
+  private readonly dictionary = inject(DictionaryAudioService);
+  private readonly recordings = inject(RecordingRepository);
+  /** The teacher's page recordings, preloaded when the story opens. */
+  private readonly clips = new RecordingClips();
   private readonly endTitle = viewChild<ElementRef<HTMLElement>>('endTitle');
 
   protected readonly currentPage = linkedSignal<number>(() => {
@@ -70,7 +85,75 @@ export class StoryReaderPage {
     return formatStoryText(page.text, story.style.letterCase);
   });
 
+  /** Identifies the page on screen (empty on the end screen), so only a real page turn reads. */
+  private readonly pageKey = computed(() => {
+    const story = this.session.story();
+    if (!story || this.finished() || !story.pages.length) return '';
+    return `${story.id}:${Math.min(this.currentPage(), story.pages.length - 1)}`;
+  });
+
+  protected readonly soundEnabled = signal(true);
   protected readonly liveStatus = signal('');
+  protected readonly canRead = computed(() => {
+    const page = this.activePage();
+    return !!page && (!!page.text.trim() || !!page.recordingId);
+  });
+  protected readonly silent = computed(() => {
+    const page = this.activePage();
+    if (!page) return false;
+    // A successful clip on the previous page says nothing about this page's device voice.
+    if (!this.speech.usingDevice()) {
+      if (page.recordingId && !this.clips.missing(page.recordingId)) return false;
+      if (this.dictionary.urlFor(page.text)) return false;
+    }
+    return !page.text.trim() || this.speech.unavailable() || !this.speech.ukVoices().length;
+  });
+
+  constructor() {
+    effect(() => {
+      const story = this.session.story();
+      this.clips.load(this.recordings, story ? recordingIdsOf(story.pages) : []);
+    });
+    // Whatever page is shown, the speech of the previous one stops; with the setting on, the new
+    // page is read as soon as it is turned to.
+    effect(() => {
+      const key = this.pageKey();
+      const autoRead = untracked(() => this.session.story()?.autoRead === true);
+      this.speech.stop();
+      if (key && autoRead) untracked(() => this.read());
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.speech.stop();
+      this.clips.dispose();
+    });
+  }
+
+  /** Reads the page that is shown: the teacher's recording first, then the voice files, then the device. */
+  read(): void {
+    const page = this.activePage();
+    if (!page || !this.soundEnabled() || document.hidden) return;
+    const text = page.text.trim();
+    if (!text && !page.recordingId) return;
+    this.speech.speak({ text, recording: this.clips.get(page.recordingId) });
+  }
+
+  protected changeSound(enabled: boolean): void {
+    this.soundEnabled.set(enabled);
+    this.speech.setEnabled(enabled);
+  }
+
+  protected onVisibilityChange(): void {
+    if (document.hidden) this.stopReading();
+  }
+
+  protected stopReading(): void {
+    this.speech.stop();
+  }
+
+  protected leave(): void {
+    this.speech.stop();
+    this.session.goBack();
+  }
 
   private swipeStart?: { id: number; x: number; y: number };
 
@@ -84,10 +167,7 @@ export class StoryReaderPage {
     } else {
       this.finished.set(true);
       this.liveStatus.set('Історію прочитано!');
-      afterNextRender(
-        () => this.endTitle()?.nativeElement.focus(),
-        { injector: this.injector },
-      );
+      afterNextRender(() => this.endTitle()?.nativeElement.focus(), { injector: this.injector });
     }
   }
 
@@ -150,6 +230,8 @@ export class StoryReaderPage {
 
   protected onPointerDown(event: PointerEvent): void {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // A swipe starting on a button can also synthesize a click, reading or advancing twice.
+    if (event.target instanceof Element && event.target.closest('button, a')) return;
     this.swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
   }
 
