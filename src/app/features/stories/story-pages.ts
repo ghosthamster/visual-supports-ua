@@ -87,6 +87,20 @@ export function setPageText(
   return pages.map((page, index) => (index === pageIndex ? { ...page, text } : page));
 }
 
+/** Sets or clears (`undefined`) the teacher's recording of one page. */
+export function setPageRecording(
+  pages: readonly StoryPage[],
+  pageIndex: number,
+  recordingId: string | undefined,
+): StoryPage[] {
+  if (pageIndex < 0 || pageIndex >= pages.length) return [...pages];
+  return pages.map((page, index) => {
+    if (index !== pageIndex) return page;
+    const bare: StoryPage = { symbolIds: page.symbolIds, text: page.text };
+    return recordingId ? { ...bare, recordingId } : bare;
+  });
+}
+
 export function formatStoryText(text: string, letterCase: LetterCase): string {
   switch (letterCase) {
     case 'upper':

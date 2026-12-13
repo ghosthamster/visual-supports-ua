@@ -30,7 +30,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Communication boards (`/talk`, «Дошки спілкування»):** symbol grids with **25 ready-made
   topics**, sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
 - **Social stories (`/stories`, «Соціальні історії»):** step-by-step illustrated stories with
-  **36 ready-made templates**, editor, reader, and A4 printing.
+  **36 ready-made templates**, editor, reader with a «Прочитати сторінку» read-aloud button (optional
+  auto-read), and A4 printing.
 - **Picture games (`/games`, «Ігри»):** **5 calm tablet games** — «Знайди пару», «Що зайве?»,
   «Розклади по групах», «Покажи…», and «Що спочатку?» — using **16 curated game topics**, card
   sets, dictionary categories, custom picks, or the built-in sequences.
@@ -59,7 +60,7 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
 - **Guard test:** `scripts/audio-manifest.test.mjs` (`npm run test:scripts`) verifies that every
   built-in sequence caption is in the manifest and every manifest entry points to an existing file
   in `public/audio/uk/`.
-- **Teacher recordings:** recorded in the talk-board cell and scale-level editors, stored locally
+- **Teacher recordings:** recorded in the talk-board cell, scale-level and social-story page editors, stored locally
   in IndexedDB, included in backups (within size limits), and never embedded in board share links.
 
 ## Vocabulary and card sets

@@ -3,15 +3,22 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { recordingIdsOf } from '../../core/recording';
+import { RecordingRepository } from '../../core/services/recording-repository';
+import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { ShowBoard } from '../boards';
+import { RecordingClips } from '../recording/recording-clips';
 import { StoryLoadState } from './story-load-state';
 import { formatStoryText } from './story-pages';
 import { StorySession } from './story-session';
@@ -21,7 +28,7 @@ const SWIPE_THRESHOLD_PX = 50;
 @Component({
   selector: 'app-story-reader-page',
   imports: [RouterLink, ShowBoard, StoryLoadState],
-  providers: [StorySession],
+  providers: [StorySession, UkSpeechService],
   templateUrl: './story-reader-page.html',
   styleUrl: './story-reader-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +39,10 @@ const SWIPE_THRESHOLD_PX = 50;
 export class StoryReaderPage {
   readonly session = inject(StorySession);
   private readonly injector = inject(Injector);
+  private readonly speech = inject(UkSpeechService);
+  private readonly recordings = inject(RecordingRepository);
+  /** The teacher's page recordings, preloaded when the story opens. */
+  private readonly clips = new RecordingClips();
   private readonly endTitle = viewChild<ElementRef<HTMLElement>>('endTitle');
 
   protected readonly currentPage = linkedSignal<number>(() => {
@@ -70,7 +81,55 @@ export class StoryReaderPage {
     return formatStoryText(page.text, story.style.letterCase);
   });
 
+  /** Identifies the page on screen (empty on the end screen), so only a real page turn reads. */
+  private readonly pageKey = computed(() => {
+    const story = this.session.story();
+    if (!story || this.finished() || !story.pages.length) return '';
+    return `${story.id}:${Math.min(this.currentPage(), story.pages.length - 1)}`;
+  });
+
   protected readonly liveStatus = signal('');
+  /** True when neither the device nor the dictionary voice can be used (talk and scale show it too). */
+  protected readonly unavailable = this.speech.unavailable;
+  protected readonly canRead = computed(() => {
+    const page = this.activePage();
+    return !!page && (!!page.text.trim() || !!page.recordingId);
+  });
+  protected readonly silent = computed(() => this.unavailable() && !this.activePage()?.recordingId);
+
+  constructor() {
+    effect(() => {
+      const story = this.session.story();
+      this.clips.load(this.recordings, story ? recordingIdsOf(story.pages) : []);
+    });
+    // Whatever page is shown, the speech of the previous one stops; with the setting on, the new
+    // page is read as soon as it is turned to.
+    effect(() => {
+      const key = this.pageKey();
+      const autoRead = this.session.story()?.autoRead === true;
+      this.speech.stop();
+      if (key && autoRead) untracked(() => this.read());
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.speech.stop();
+      this.clips.dispose();
+    });
+  }
+
+  /** Reads the page that is shown: the teacher's recording first, then the voice files, then the device. */
+  read(): void {
+    const page = this.activePage();
+    if (!page) return;
+    const text = page.text.trim();
+    if (!text && !page.recordingId) return;
+    this.speech.setEnabled(true);
+    this.speech.speak({ text, recording: this.clips.get(page.recordingId) });
+  }
+
+  protected leave(): void {
+    this.speech.stop();
+    this.session.goBack();
+  }
 
   private swipeStart?: { id: number; x: number; y: number };
 
@@ -84,10 +143,7 @@ export class StoryReaderPage {
     } else {
       this.finished.set(true);
       this.liveStatus.set('Історію прочитано!');
-      afterNextRender(
-        () => this.endTitle()?.nativeElement.focus(),
-        { injector: this.injector },
-      );
+      afterNextRender(() => this.endTitle()?.nativeElement.focus(), { injector: this.injector });
     }
   }
 

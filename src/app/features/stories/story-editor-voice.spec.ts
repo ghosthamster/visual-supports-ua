@@ -1,0 +1,221 @@
+import { By } from '@angular/platform-browser';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
+import { routes } from '../../app.routes';
+import type { Story } from '../../core/models';
+import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { RecordingRepository } from '../../core/services/recording-repository';
+import { StoryRepository } from '../../core/services/story-repository';
+import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { VoiceRecorder } from '../recording/voice-recorder';
+import { StoryEditorPage } from './story-editor-page';
+
+describe('StoryEditorPage teacher recordings', () => {
+  let harness: RouterTestingHarness;
+  let page: StoryEditorPage;
+  let root: HTMLElement;
+  let story: Story;
+
+  const repo = {
+    stories: of([]),
+    get: vi.fn<StoryRepository['get']>(),
+    save: vi.fn<StoryRepository['save']>(),
+    duplicate: vi.fn<StoryRepository['duplicate']>(),
+  };
+  const recordings = {
+    add: vi.fn(),
+    delete: vi.fn(async () => undefined),
+    deleteUnreferenced: vi.fn<RecordingRepository['deleteUnreferenced']>(async () => undefined),
+    blobs: vi.fn(async () => new Map()),
+  };
+
+  const recorders = () =>
+    harness.fixture.debugElement
+      .queryAll(By.directive(VoiceRecorder))
+      .map((element) => element.componentInstance as VoiceRecorder);
+  const settle = async () => {
+    // The editor saves 500 ms after a text edit, at once after a recording.
+    await page.session.flush();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+  };
+  const savedPages = () => repo.save.mock.calls.at(-1)![0].pages;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    story = {
+      id: 'story-1',
+      title: 'Я мию руки',
+      createdAt: 1,
+      updatedAt: 1,
+      pages: [
+        { symbolIds: [], text: 'Перша сторінка.', recordingId: 'clip-a' },
+        { symbolIds: [], text: 'Друга сторінка.' },
+      ],
+      style: { fontSize: 'L', letterCase: 'asTyped', fontFamily: 'Nunito' },
+    };
+    repo.get.mockImplementation(async () => story);
+    repo.save.mockImplementation(
+      async (changed) => (story = { ...changed, updatedAt: story.updatedAt + 1 }),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        { provide: StoryRepository, useValue: repo },
+        { provide: RecordingRepository, useValue: recordings },
+        {
+          provide: SymbolLibraryService,
+          useValue: {
+            get: async () => undefined,
+            all: async () => [],
+            recent: async () => [],
+            favourites: async () => [],
+            photos: async () => [],
+            acquireObjectUrl: () => '',
+            releaseObjectUrl: () => undefined,
+          },
+        },
+        { provide: ChildProfileRepository, useValue: { profiles: of([]) } },
+      ],
+    });
+    harness = await RouterTestingHarness.create();
+    page = await harness.navigateByUrl('/stories/story-1/edit', StoryEditorPage);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    root = harness.routeNativeElement as HTMLElement;
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('has one labelled recorder per page that knows the page recording', () => {
+    const items = recorders();
+    expect(items).toHaveLength(2);
+    expect(items.map((item) => item.recordingId())).toEqual(['clip-a', undefined]);
+    expect(items.map((item) => item.label())).toEqual(['сторінка 1', 'сторінка 2']);
+    expect(root.querySelector('.voice-area h3')?.textContent).toContain('Мій голос для сторінки 1');
+    expect(root.querySelector('[aria-label="Власний голос: сторінка 2"]')).not.toBeNull();
+  });
+
+  it('a new recording is saved on the page at once and announced', async () => {
+    recorders()[1].recorded.emit('clip-b');
+    await settle();
+    expect(savedPages().map((p) => p.recordingId)).toEqual(['clip-a', 'clip-b']);
+    expect(root.querySelector('.sr-only[role="status"]')?.textContent).toContain(
+      'Запис голосу для сторінки 2 збережено.',
+    );
+    expect(recorders()[1].recordingId()).toBe('clip-b');
+  });
+
+  it('removing a recording clears it from the page, and the save keeps it for undo', async () => {
+    recorders()[0].removed.emit();
+    await settle();
+    expect(savedPages()[0]).not.toHaveProperty('recordingId');
+    // The old clip must survive this save: the repository would otherwise delete it, and undo
+    // could not bring it back.
+    const options = repo.save.mock.calls.at(-1)![2];
+    expect([...(options?.keepRecordings ?? [])]).toContain('clip-a');
+    expect(root.querySelector('.sr-only[role="status"]')?.textContent).toContain(
+      'Запис голосу сторінки 1 видалено.',
+    );
+
+    root.querySelector<HTMLButtonElement>('.undo')!.click();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await settle();
+    expect(savedPages()[0].recordingId).toBe('clip-a');
+  });
+
+  it('moving a page carries its recording along', async () => {
+    root
+      .querySelector<HTMLButtonElement>('button[aria-label="Перемістити сторінку 1 нижче"]')!
+      .click();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await settle();
+    expect(savedPages().map((p) => p.recordingId)).toEqual([undefined, 'clip-a']);
+  });
+
+  it('page tools and undo wait while a clip is being recorded or stored', () => {
+    recorders()[1].busy.set(true);
+    harness.detectChanges();
+    const disabled = (label: string) =>
+      root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.disabled;
+    expect(disabled('Перемістити сторінку 1 нижче')).toBe(true);
+    expect(disabled('Видалити сторінку 2')).toBe(true);
+    recorders()[1].busy.set(false);
+    harness.detectChanges();
+    expect(disabled('Перемістити сторінку 1 нижче')).toBe(false);
+  });
+
+  it('auto-read is a labelled checkbox, off by default, stored on the story', async () => {
+    const box = root.querySelector<HTMLInputElement>('.checkbox-field input')!;
+    expect(box.checked).toBe(false);
+    expect(root.querySelector('.checkbox-field')?.textContent).toContain(
+      'Читати сторінки вголос автоматично',
+    );
+    expect(box.getAttribute('aria-describedby')).toBe('auto-read-hint');
+    box.click();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await settle();
+    expect(repo.save.mock.calls.at(-1)![0].autoRead).toBe(true);
+    expect(root.querySelector('.sr-only[role="status"]')?.textContent).toContain(
+      'читатимуться вголос автоматично',
+    );
+    root.querySelector<HTMLInputElement>('.checkbox-field input')!.click();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await settle();
+    expect(repo.save.mock.calls.at(-1)![0].autoRead).toBe(false);
+  });
+
+  it('leaving waits for a clip that is still being stored', async () => {
+    let finish!: () => void;
+    const stored = new Promise<void>((resolve) => (finish = resolve));
+    vi.spyOn(recorders()[1], 'pendingStore').mockImplementation(() => stored);
+    harness.detectChanges();
+    let left = false;
+    const leaving = TestBed.inject(Router)
+      .navigateByUrl('/stories')
+      .then(() => (left = true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(left).toBe(false);
+    finish();
+    await leaving;
+    expect(left).toBe(true);
+  });
+
+  it('asks before closing the tab while a clip is being stored', () => {
+    vi.spyOn(recorders()[1], 'pendingStore').mockImplementation(() => new Promise<void>(() => undefined));
+    harness.detectChanges();
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('closing the editor deletes clips made but never saved, never a used one', async () => {
+    recorders()[1].recorded.emit('clip-b');
+    await settle();
+    recorders()[1].recorded.emit('clip-c');
+    await settle();
+    await TestBed.inject(Router).navigateByUrl('/stories');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const ids = recordings.deleteUnreferenced.mock.calls.flatMap(([list]) => [...list]);
+    // The repository decides what is still used; the editor only offers the candidates.
+    expect(ids).toEqual(expect.arrayContaining(['clip-b', 'clip-c', 'clip-a']));
+  });
+
+  it('shows a notice when a save had to drop a clip that is gone from this device', async () => {
+    repo.save.mockImplementationOnce(async (changed) => {
+      story = {
+        ...changed,
+        pages: changed.pages.map((p) => ({ symbolIds: p.symbolIds, text: p.text })),
+        updatedAt: story.updatedAt + 1,
+      };
+      return story;
+    });
+    recorders()[1].recorded.emit('clip-ghost');
+    await settle();
+    expect(root.querySelector('.error-banner[role="status"]')?.textContent).toContain(
+      'Запис голосу не знайдено',
+    );
+    expect(recorders()[1].recordingId()).toBeUndefined();
+  });
+});
