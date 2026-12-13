@@ -1,0 +1,106 @@
+// Flattens the request waterfall of the first screens after `ng build`.
+//
+// Every route is a lazy chunk that statically imports a handful of shared chunks, and those import
+// more. The browser only learns about each level once the previous one has downloaded, so on a slow
+// phone the home page waited three round trips after main.js before it could paint. This script
+// reads the build's stats file, works out which chunks each first-screen route needs, and adds a
+// tiny inline script to index.html that adds <link rel="modulepreload"> for exactly that route's
+// chunks, so they all download in parallel with (and right after) main.js. Other paths are
+// untouched. It runs after `ng build` and before immutable-headers (see package.json).
+//
+// index.html is part of the service worker's hash table, so the new hash is written to ngsw.json
+// too; otherwise the worker would treat the file as corrupted and fall back to the network.
+//
+// Usage: node scripts/preload-chunks.mjs [outputDir [statsFile]]
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const DEFAULT_OUTPUT_DIR = 'dist/visual-supports-ua/browser';
+export const DEFAULT_STATS_FILE = 'dist/visual-supports-ua/browser-stats.json';
+
+/** Public path → source files of the lazy chunks that page needs (suffix match on the entry point). */
+export const ROUTE_ENTRIES = {
+  '/': ['src/app/features/library/library.ts'],
+  '/templates': ['src/app/features/library/templates-page.ts'],
+  '/activities': ['src/app/features/activities/activities-page.ts'],
+  '/stories': [
+    'src/app/features/stories/stories.routes.ts',
+    'src/app/features/stories/stories-list-page.ts',
+  ],
+  '/sets': ['src/app/features/card-sets/card-sets.routes.ts'],
+};
+
+const MARKER = 'data-preload-chunks';
+
+/**
+ * The chunks a route needs on top of main.js: its entry chunks and everything they statically
+ * import, found in an esbuild metafile's `outputs`. Dynamic imports are left alone (they load on
+ * demand). Returns file names in the order they are discovered.
+ */
+export function chunksFor(outputs, entries) {
+  const seen = new Set();
+  const visit = (name) => {
+    if (seen.has(name) || name.startsWith('main-') || !outputs[name]) return;
+    seen.add(name);
+    for (const dep of outputs[name].imports ?? []) {
+      if (dep.kind === 'import-statement') visit(dep.path);
+    }
+  };
+  for (const suffix of entries) {
+    const entry = Object.entries(outputs).find(([, out]) => out.entryPoint?.endsWith(suffix));
+    if (!entry) throw new Error(`no chunk for entry point ${suffix}`);
+    visit(entry[0]);
+  }
+  return [...seen];
+}
+
+/** The inline script for a `{ path: [chunk, ...] }` plan. Runs before main.js executes. */
+export function snippet(plan) {
+  return (
+    `<script ${MARKER}>(function(){var m=${JSON.stringify(plan)};` +
+    `var p=location.pathname.replace(/\\/+$/,'')||'/';var l=m[p];if(!l)return;` +
+    `for(var i=0;i<l.length;i++){var e=document.createElement('link');e.rel='modulepreload';` +
+    `e.href='/'+l[i];document.head.appendChild(e)}})()</script>`
+  );
+}
+
+/** index.html with the snippet just before </body>, replacing an earlier one (safe to run twice). */
+export function inject(html, plan) {
+  const cleaned = html.replace(new RegExp(`<script ${MARKER}>[\\s\\S]*?</script>`), '');
+  if (!cleaned.includes('</body>')) throw new Error('index.html has no </body>');
+  return cleaned.replace('</body>', `${snippet(plan)}</body>`);
+}
+
+export function sha1(text) {
+  return createHash('sha1').update(text).digest('hex');
+}
+
+export function run(dir = DEFAULT_OUTPUT_DIR, statsFile = DEFAULT_STATS_FILE) {
+  if (!existsSync(statsFile)) {
+    console.warn(`preload-chunks: ${statsFile} not found (build with --stats-json); skipped.`);
+    return false;
+  }
+  const { outputs } = JSON.parse(readFileSync(statsFile, 'utf8'));
+  const plan = Object.fromEntries(
+    Object.entries(ROUTE_ENTRIES).map(([path, entries]) => [path, chunksFor(outputs, entries)]),
+  );
+  const indexFile = join(dir, 'index.html');
+  const html = inject(readFileSync(indexFile, 'utf8'), plan);
+  writeFileSync(indexFile, html);
+
+  const ngsw = join(dir, 'ngsw.json');
+  if (existsSync(ngsw)) {
+    const manifest = JSON.parse(readFileSync(ngsw, 'utf8'));
+    if (manifest.hashTable?.['/index.html']) {
+      manifest.hashTable['/index.html'] = sha1(html);
+      writeFileSync(ngsw, JSON.stringify(manifest, null, 2));
+    }
+  }
+  const counts = Object.entries(plan).map(([path, list]) => `${path}: ${list.length}`);
+  console.log(`preload-chunks: modulepreload plan ${counts.join(', ')}.`);
+  return true;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) run(process.argv[2], process.argv[3]);

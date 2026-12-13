@@ -226,4 +226,58 @@ test.describe('first-visit welcome and /about', () => {
       }
     });
   }
+  test.describe('first screen on a phone', () => {
+    test.use({ viewport: { width: 360, height: 740 } });
+
+    test('says it is free, shows the start buttons early and drops the duplicate board-type strip', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      const hero = page.locator('app-welcome-hero');
+      await expect(hero).toBeVisible();
+      const perks = hero.getByRole('list', { name: 'Коротко про застосунок' });
+      await expect(perks).toContainText('Безкоштовно');
+      await expect(perks).toContainText('Без реєстрації');
+      await expect(perks).toContainText('Працює офлайн');
+      // The five board types are repeated by the «Створити» tiles right below the banner.
+      await expect(hero.getByRole('list', { name: 'Що можна створити' })).toBeHidden();
+      const start = await hero.getByRole('button', { name: /Створити дошку/ }).boundingBox();
+      expect(start?.y ?? Infinity).toBeLessThan(740);
+      const dismiss = await hero.getByRole('button', { name: 'Сховати привітання' }).boundingBox();
+      expect(dismiss?.width).toBeGreaterThanOrEqual(44);
+      expect(dismiss?.height).toBeGreaterThanOrEqual(44);
+    });
+
+    test('footer credit link and the backup link are comfortable tap targets', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.locator('app-welcome-hero')).toBeVisible();
+      for (const link of [
+        page.getByRole('link', { name: 'ARASAAC' }),
+        page.getByRole('link', { name: 'Резервна копія' }),
+      ]) {
+        const box = await link.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+      }
+    });
+  });
+
+  test('the loading shell is replaced by the app and each page names itself in the head', async ({
+    page,
+  }) => {
+    await page.goto('/templates');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('.boot')).toHaveCount(0);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      'https://visualhelp.party/templates',
+    );
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+      'content',
+      'https://visualhelp.party/templates',
+    );
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      'content',
+      'summary_large_image',
+    );
+  });
 });

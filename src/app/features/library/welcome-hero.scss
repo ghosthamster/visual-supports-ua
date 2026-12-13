@@ -45,6 +45,26 @@
   }
 }
 
+.welcome-perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 2px var(--space-3);
+    border: var(--border-width) solid var(--color-primary);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-raised);
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-extrabold);
+    line-height: 1.6;
+  }
+}
+
 .welcome-dismiss {
   display: inline-flex;
   align-items: center;
@@ -217,6 +237,9 @@
 }
 
 .privacy-link {
+  display: inline-block;
+  padding-block: 0.7rem;
+  margin-block: -0.7rem;
   color: var(--color-primary);
   font-weight: var(--weight-bold);
   text-decoration: underline;
@@ -241,21 +264,48 @@
 
 @media (max-width: 40rem) {
   .welcome {
+    position: relative;
     gap: var(--space-3);
     padding: var(--space-3);
   }
 
-  .welcome-top {
-    flex-direction: column;
-    align-items: stretch;
+  // On a phone the first screen has to show what the app is and how to start. The row of board
+  // types repeats the «Створити» tiles right below, and the dismiss pill took a line of its own,
+  // so the types are left to those tiles and the dismiss button shrinks to a corner icon.
+  .welcome-preview {
+    display: none;
+  }
+
+  .welcome-copy h2 {
+    padding-inline-end: 3rem;
+  }
+
+  .welcome-perks {
+    gap: var(--space-1) var(--space-2);
+
+    li {
+      padding-inline: var(--space-2);
+      font-size: 0.875rem;
+    }
   }
 
   .welcome-dismiss {
-    align-self: flex-end;
+    position: absolute;
+    top: var(--space-2);
+    inset-inline-end: var(--space-2);
+    width: 2.75rem;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
   }
 
-  .welcome-preview {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .dismiss-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .start-card {

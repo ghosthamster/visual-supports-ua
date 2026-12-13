@@ -13,8 +13,16 @@
   <meta property="og:title" content="Візуальні підтримки — дошки та картки українською">
   <meta property="og:description" content="Безкоштовно, без реєстрації. Створюйте та друкуйте візуальні розклади, дошки «Спочатку — потім», жетонні дошки й картки з піктограмами ARASAAC.">
   <meta property="og:url" content="https://visualhelp.party/">
-  <meta property="og:image" content="https://visualhelp.party/icons/icon-512.png">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://visualhelp.party/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Дошка «Спочатку → Потім» і жетонна дошка. Візуальні підтримки — безкоштовно, без реєстрації.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Візуальні підтримки — дошки та картки українською">
+  <meta name="twitter:description" content="Безкоштовно, без реєстрації. Візуальні розклади, дошки «Спочатку — потім», жетони й картки для дітей з аутизмом.">
+  <meta name="twitter:image" content="https://visualhelp.party/og-image.png">
+  <meta name="twitter:image:alt" content="Дошка «Спочатку → Потім» і жетонна дошка. Візуальні підтримки — безкоштовно, без реєстрації.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://static.arasaac.org" crossorigin>
@@ -26,6 +34,30 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Підтримки">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <style>
+    .boot-bar { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px 16px;
+      background: var(--color-surface, #fff); border-bottom: 2px solid var(--color-border-strong, #8a8f98);
+      font: 800 1.125rem/1.2 system-ui, sans-serif; color: var(--color-text, #1c242b); }
+    .boot-text { margin: 24px 16px; font: 700 1.25rem/1.4 system-ui, sans-serif;
+      color: var(--color-text-muted, #4a5560); }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Візуальні підтримки",
+    "url": "https://visualhelp.party/",
+    "description": "Безкоштовний конструктор візуальних підтримок українською для дітей з аутизмом: дошки «Спочатку — потім», розклади, жетонні дошки, картки та завдання для друку. Працює без реєстрації й без інтернету.",
+    "inLanguage": "uk",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "UAH" },
+    "audience": { "@type": "Audience", "audienceType": "Батьки, вчителі та фахівці, які працюють з дітьми з аутизмом" },
+    "image": "https://visualhelp.party/og-image.png"
+  }
+  </script>
   <script>
     (function () {
       var key = 'vs-ua-theme';
@@ -56,7 +88,20 @@
   </script>
 </head>
 <body>
-  <app-root></app-root>
+  <!-- Painted before the JavaScript arrives, so a phone on a slow connection sees the app at once
+       instead of a blank page. Angular replaces everything inside <app-root> when it starts. -->
+  <app-root>
+    <div class="boot">
+      <div class="boot-bar">
+        <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false">
+          <rect x="2" y="4" width="10" height="20" rx="3" fill="#b8332a"/>
+          <rect x="16" y="4" width="10" height="20" rx="3" fill="#246b42"/>
+        </svg>
+        <span>Візуальні підтримки</span>
+      </div>
+      <p class="boot-text">Завантажуємо…</p>
+    </div>
+  </app-root>
   <noscript>Для роботи застосунку потрібен JavaScript. Увімкніть його в налаштуваннях браузера.</noscript>
 </body>
 </html>

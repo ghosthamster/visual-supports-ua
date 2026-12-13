@@ -7,9 +7,12 @@ export const SITE_ORIGIN = 'https://visualhelp.party';
 
 /** Sections with their own public page; everything else (boards, imports) counts as the home page. */
 const CANONICAL_SECTIONS = [
+  'templates',
   'stories',
   'activities',
   'talk',
+  'scales',
+  'games',
   'sets',
   'symbols',
   'vocabulary',
@@ -29,13 +32,16 @@ export class AppTitleStrategy extends TitleStrategy {
     this.updateCanonical(snapshot.url);
   }
 
-  /** Keeps <link rel="canonical"> in step with the page, so every section is indexed as itself. */
+  /**
+   * Keeps <link rel="canonical"> and og:url in step with the page, so every section is indexed
+   * and shared as itself.
+   */
   private updateCanonical(url: string): void {
     const section = url.split(/[?#]/)[0].split('/').filter(Boolean)[0] ?? '';
     const path = CANONICAL_SECTIONS.includes(section) ? `/${section}` : '/';
-    this.document
-      .querySelector('link[rel="canonical"]')
-      ?.setAttribute('href', `${SITE_ORIGIN}${path}`);
+    const href = `${SITE_ORIGIN}${path}`;
+    this.document.querySelector('link[rel="canonical"]')?.setAttribute('href', href);
+    this.document.querySelector('meta[property="og:url"]')?.setAttribute('content', href);
   }
 
   private deepestDataTitle(route: ActivatedRouteSnapshot): string | undefined {
