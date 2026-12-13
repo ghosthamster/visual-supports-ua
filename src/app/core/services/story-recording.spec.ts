@@ -516,6 +516,17 @@ describe('story page recordings', () => {
       });
     });
 
+    it('excludes unreferenced audio from the restore preview and replacement', async () => {
+      const story = await storyWith(undefined);
+      const incoming = file({
+        stories: [{ ...story, pages: [{ ...story.pages[0], recordingId: 'used' }] }],
+        recordings: [backupClip('used'), backupClip('unused')],
+      });
+      expect(await backups.inspectBackup(incoming)).toMatchObject({ recordings: 1 });
+      await backups.importBackup(incoming, 'replace');
+      expect(await db.recordings.toCollection().primaryKeys()).toEqual(['used']);
+    });
+
     it('replacing everything on import leaves only the imported recordings', async () => {
       const clip = await recordings.add(audio(), 10);
       await storyWith(clip);

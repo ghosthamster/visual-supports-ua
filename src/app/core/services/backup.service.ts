@@ -91,7 +91,7 @@ export class RecordingsTooLargeError extends RecordingExportError {
 
 /** What exporting the teacher's recordings would involve. */
 export interface RecordingExportInfo {
-  /** Recordings still used by a talk cell or scale level. */
+  /** Recordings still used by a talk cell, scale level or story page. */
   count: number;
   bytes: number;
   /** True when all of them fit into a backup. */
@@ -316,6 +316,21 @@ function migrate(backup: BackupFile): BackupFile {
   return backup;
 }
 
+/** The recordings a backup would carry (those a card, level or page still uses), newest first. */
+function usedRecordings(
+  recordings: RecordingRecord[],
+  talkBoards: TalkBoard[],
+  scales: Scale[],
+  stories: Story[],
+) {
+  const used = new Set([
+    ...talkBoards.flatMap((board) => recordingIdsOf(board.cells)),
+    ...scales.flatMap((scale) => recordingIdsOf(scale.levels)),
+    ...stories.flatMap((story) => recordingIdsOf(story.pages)),
+  ]);
+  return recordings.filter((record) => used.has(record.id));
+}
+
 function parseBackup(text: string) {
   let backup: BackupFile;
   try {
@@ -388,7 +403,7 @@ function parseBackup(text: string) {
       scales: clean.scales,
       childProfiles,
       settings,
-      recordings,
+      recordings: usedRecordings(recordings, clean.talkBoards, clean.scales, clean.stories),
       recordingsOmitted:
         backup.recordingsIncluded === false && Number.isInteger(backup.recordingsOmitted)
           ? Math.max(0, backup.recordingsOmitted!)
@@ -428,21 +443,6 @@ function mergeSymbol(incoming: SymbolRecord, local?: SymbolRecord): SymbolRecord
 export class BackupService {
   private readonly db = inject(APP_DB);
 
-  /** The recordings a backup would carry (those a card, level or page still uses), newest first. */
-  private usedRecordings(
-    recordings: RecordingRecord[],
-    talkBoards: TalkBoard[],
-    scales: Scale[],
-    stories: Story[],
-  ) {
-    const used = new Set([
-      ...talkBoards.flatMap((board) => recordingIdsOf(board.cells)),
-      ...scales.flatMap((scale) => recordingIdsOf(scale.levels)),
-      ...stories.flatMap((story) => recordingIdsOf(story.pages)),
-    ]);
-    return recordings.filter((record) => used.has(record.id));
-  }
-
   /** How many recordings, and how many bytes of them, one backup file may carry. */
   readonly recordingLimits = {
     count: MAX_BACKUP_RECORDINGS,
@@ -472,7 +472,7 @@ export class BackupService {
         db.stories.toArray(),
       ]),
     );
-    return this.infoOf(this.usedRecordings(recordings, talkBoards, scales, stories));
+    return this.infoOf(usedRecordings(recordings, talkBoards, scales, stories));
   }
 
   /**
@@ -495,7 +495,7 @@ export class BackupService {
           db.recordings.orderBy('createdAt').reverse().toArray(),
         ]),
       );
-    const used = this.usedRecordings(recordings, talkBoards, scales, stories);
+    const used = usedRecordings(recordings, talkBoards, scales, stories);
     const info = this.infoOf(used);
     const omit = options.recordings === 'omit';
     if (!omit && !info.fits) throw new RecordingsTooLargeError(info, this.recordingLimits.bytes);
