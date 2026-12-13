@@ -1,0 +1,102 @@
+<section aria-labelledby="offline-voice">
+  <h2 id="offline-voice" tabindex="-1">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14" />
+    </svg>
+    Голос офлайн
+  </h2>
+  <p>
+    Коли ви вперше слухаєте слово зі словника, застосунок зберігає його озвучення на пристрої. Щоб
+    слухати всі слова без інтернету, завантажте голосові файли заздалегідь.
+  </p>
+  @if (!controlled()) {
+    <p id="offline-voice-hint">
+      Збереження для роботи без інтернету запрацює після того, як ви закриєте й знову відкриєте
+      застосунок. Поки що кнопка недоступна.
+    </p>
+  }
+  @if (saveData()) {
+    <p class="warning">
+      Увімкнено економію трафіку.
+      @if (megabytes()) {
+        Загальний розмір файлів — близько {{ megabytes() }} МБ.
+      }
+      Радимо завантажувати файли через Wi‑Fi.
+    </p>
+  }
+  @if (manifestFailed()) {
+    <p class="manifest-error">
+      Не вдалося отримати список голосових файлів. Перевірте з’єднання з інтернетом і відкрийте цю
+      сторінку ще раз.
+    </p>
+  }
+  <div class="row">
+    @switch (phase()) {
+      @case ('running') {
+        <button #action type="button" (click)="stop()">Зупинити</button>
+      }
+      @case ('stopped') {
+        <button
+          #action
+          type="button"
+          class="primary"
+          [disabled]="!canStart()"
+          [attr.aria-describedby]="controlled() ? null : 'offline-voice-hint'"
+          (click)="start()"
+        >
+          Продовжити завантаження
+        </button>
+      }
+      @default {
+        @if (failed() > 0 && phase() === 'finished') {
+          <button
+            #action
+            type="button"
+            class="primary"
+            [disabled]="!canStart()"
+            [attr.aria-describedby]="controlled() ? null : 'offline-voice-hint'"
+            (click)="retry()"
+          >
+            Спробувати ще раз
+          </button>
+        } @else if (complete()) {
+          <button
+            #action
+            type="button"
+            [disabled]="!canStart()"
+            [attr.aria-describedby]="controlled() ? null : 'offline-voice-hint'"
+            (click)="start()"
+          >
+            Перевірити ще раз
+          </button>
+        } @else {
+          <button
+            #action
+            type="button"
+            class="primary"
+            [disabled]="!canStart()"
+            [attr.aria-describedby]="controlled() ? null : 'offline-voice-hint'"
+            (click)="start()"
+          >
+            Завантажити всі голосові файли
+            @if (megabytes()) {
+              (≈{{ megabytes() }} МБ)
+            }
+          </button>
+        }
+      }
+    }
+  </div>
+  @if (showProgress()) {
+    <div class="progress">
+      <progress
+        aria-label="Збережено голосових файлів"
+        [attr.aria-valuetext]="count()"
+        [max]="total()"
+        [value]="saved()"
+      ></progress>
+      <span class="count">{{ count() }}</span>
+    </div>
+  }
+  <p #status role="status" tabindex="-1" class="status">{{ statusText() }}</p>
+</section>

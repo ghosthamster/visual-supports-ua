@@ -1,14 +1,30 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { ARASAAC_ATTRIBUTION, type AppSettings } from '../../core/models';
 import { BackupService, RecordingExportError } from '../../core/services/backup.service';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
+import { VoiceDownloadService } from '../../core/services/voice-download.service';
 import { button, enter, setupDialogs } from '../library/test-controls';
 import { Settings } from './settings';
 
 describe('Settings', () => {
+  /** The offline-voice section has its own spec; here it must not touch the network. */
+  const voiceDownload = {
+    phase: signal('idle'),
+    total: signal(0),
+    megabytes: signal(23),
+    saved: signal(0),
+    failed: signal(0),
+    complete: signal(false),
+    outdated: signal(false),
+    controlled: signal(false),
+    saveData: signal(false),
+    manifestFailed: signal(false),
+    prepare: () => Promise.resolve(),
+  };
   let fixture: ComponentFixture<Settings>;
   let root: HTMLElement;
   const settings = { load: vi.fn(), save: vi.fn() };
@@ -78,6 +94,7 @@ describe('Settings', () => {
         { provide: SettingsService, useValue: settings },
         { provide: ChildProfileRepository, useValue: profiles },
         { provide: BackupService, useValue: backup },
+        { provide: VoiceDownloadService, useValue: voiceDownload },
       ],
     });
     fixture = TestBed.createComponent(Settings);
@@ -304,6 +321,7 @@ describe('Settings', () => {
         { provide: SettingsService, useValue: settings },
         { provide: ChildProfileRepository, useValue: profiles },
         { provide: BackupService, useValue: backup },
+        { provide: VoiceDownloadService, useValue: voiceDownload },
       ],
     });
 

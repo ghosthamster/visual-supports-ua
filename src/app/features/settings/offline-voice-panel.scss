@@ -1,0 +1,23 @@
+.progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3, 12px);
+}
+progress {
+  width: 100%;
+  height: 1rem;
+  accent-color: var(--primary);
+}
+.count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.warning {
+  color: var(--danger);
+  font-weight: 600;
+}
+.status {
+  margin: 0;
+}

@@ -59,6 +59,16 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
   built-in scale template phrases, built-in sequence captions, and the «Покажи, де» game prompt.
 - **Manifest (`public/audio/manifest.json`):** maps normalised lower-case Ukrainian text to its
   MP3 filename and is loaded lazily at runtime.
+- **Offline caching:** `ngsw-config.json` has a lazy `audio` asset group, so a clip is stored the
+  first time it is played online. Settings → «Голос офлайн» can fetch all of them on request
+  (`VoiceDownloadService`: plain `fetch` through the service worker, 4 at a time, stoppable, failed
+  files can be retried). Stop aborts the page's fetches. The worker can finish requests it has
+  already started. A localStorage marker holds the count and hash of the distinct filenames.
+  Settings verifies the cached URLs before restoring that marker because an app update can copy
+  the old cache while a download is in progress. No clips are downloaded just by opening Settings.
+- **Download size:** `npm run build` sums the distinct MP3s into `public/audio/size.json` before
+  Angular hashes the assets. If that generated file is unavailable, Settings estimates 6.4 KB
+  per clip.
 - **Generation:** voice files are generated offline with a local script outside the repo using
   Google Cloud Text-to-Speech, voice `uk-UA-Chirp3-HD-Aoede`. No API keys or credentials live in
   the repo.
