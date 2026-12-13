@@ -1,25 +1,29 @@
 import type { Routes } from '@angular/router';
-import type { KeyringEditorPage } from './keyring-editor-page';
+import { KeyringEditorPage } from './keyring-editor-page';
+import { KeyringPrintPage } from './keyring-print-page';
+import { KeyringShowPage } from './keyring-show-page';
+import { KeyringsListPage } from './keyrings-list-page';
 
+// As with passports, load these pages together at the lazy route to keep _headers under 100 rules.
 export const KEYRINGS_ROUTES: Routes = [
   {
     path: '',
-    loadComponent: () => import('./keyrings-list-page').then((m) => m.KeyringsListPage),
+    component: KeyringsListPage,
     data: { title: 'Картки на брелок' },
   },
   {
     path: ':id/show',
-    loadComponent: () => import('./keyring-show-page').then((m) => m.KeyringShowPage),
+    component: KeyringShowPage,
     data: { title: 'Показ карток' },
   },
   {
     path: ':id/print',
-    loadComponent: () => import('./keyring-print-page').then((m) => m.KeyringPrintPage),
+    component: KeyringPrintPage,
     data: { title: 'Друк карток на брелок' },
   },
   {
     path: ':id',
-    loadComponent: () => import('./keyring-editor-page').then((m) => m.KeyringEditorPage),
+    component: KeyringEditorPage,
     canDeactivate: [(editor: KeyringEditorPage) => editor.canLeave()],
     data: { title: 'Редактор карток на брелок' },
   },
