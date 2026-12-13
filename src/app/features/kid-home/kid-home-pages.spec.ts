@@ -190,7 +190,7 @@ describe('Kid home pages and ?from=kid child modes', () => {
     expect(page).toBeTruthy();
   });
 
-  it('kid screen renders tiles, acquires/releases wake lock, hides deleted items, and opens/returns from child modes', async () => {
+  async function openKidScreen() {
     const { boardA, storyA, talk } = await seedData();
     saveKidHomeConfig({
       tiles: [
@@ -201,76 +201,54 @@ describe('Kid home pages and ?from=kid child modes', () => {
         createTimerTile(180),
       ],
     });
-    localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify({ durationSec: 600, sound: false }));
-
     const router = TestBed.inject(Router);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/kid', KidScreenPage);
-    const root = harness.routeNativeElement as HTMLElement;
+    const root = harness.routeNativeElement!;
+    const tiles = await waitFor(() => {
+      const buttons = root.querySelectorAll<HTMLButtonElement>('.kid-tile');
+      return buttons.length === 4 && buttons;
+    }, '4 resolved tiles (deleted board skipped)');
+    return { router, harness, root, tiles, boardA, storyA, talk };
+  }
 
-    await waitFor(
-      () => root.querySelectorAll('.kid-tile').length === 4,
-      '4 resolved tiles (deleted board skipped)',
-    );
-    harness.detectChanges();
-
+  it('renders the configured tiles in order, skips deleted items and has no editor links', async () => {
+    const { root } = await openKidScreen();
     expect(wakeLock.acquire).toHaveBeenCalled();
     const tileTexts = Array.from(root.querySelectorAll('.kid-tile__label')).map((el) =>
       el.textContent?.trim(),
     );
     expect(tileTexts).toEqual(['Ранковий план', 'Я мию руки', 'Урок', 'Таймер · 3 хв']);
-
-    // No editor links on /kid.
     expect(root.querySelectorAll('a')).toHaveLength(0);
+  });
 
-    // 1. Open board show mode and exit -> returns to /kid.
-    root.querySelectorAll<HTMLButtonElement>('.kid-tile')[0].click();
-    await waitFor(() => router.url.includes(`/board/${boardA.id}/show?from=kid`), 'board show url');
-    harness.detectChanges();
-    expect(wakeLock.release).toHaveBeenCalled();
-    await waitFor(
-      () => harness.routeNativeElement?.querySelector('dialog.show-dialog'),
-      'board show dialog',
-    );
-    harness.routeNativeElement!.querySelector('dialog.show-dialog')!.dispatchEvent(
-      new Event('cancel', { cancelable: true }),
-    );
-    await waitFor(() => router.url === '/kid', 'return from board show to /kid');
+  it.each(['board', 'story', 'talk'] as const)(
+    'releases the wake lock, opens the %s tile and returns to /kid',
+    async (mode) => {
+      const { router, harness, tiles, boardA, storyA, talk } = await openKidScreen();
+      const [tile, path] = {
+        board: [tiles[0], `/board/${boardA.id}/show`],
+        story: [tiles[1], `/stories/${storyA.id}/read`],
+        talk: [tiles[2], `/talk/${talk.id}/show`],
+      }[mode] as [HTMLButtonElement, string];
+      tile.click();
+      const dialog = await waitFor(
+        () => harness.routeNativeElement?.querySelector('dialog.show-dialog[open]'),
+        mode + ' dialog',
+      );
+      expect(router.url).toBe(path + '?from=kid');
+      expect(wakeLock.release).toHaveBeenCalled();
+      if (mode === 'talk') expect(harness.routeNativeElement!.querySelector('input')).toBeNull();
+      dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+      await waitFor(() => router.url === '/kid', 'return from ' + mode);
+    },
+  );
 
-    // 2. Open story reader and exit -> returns to /kid.
-    await waitFor(() => harness.routeNativeElement?.querySelectorAll('.kid-tile').length === 4, 'kid tiles');
-    harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('.kid-tile')[1].click();
-    await waitFor(
-      () => router.url.includes(`/stories/${storyA.id}/read?from=kid`),
-      'story reader url',
-    );
-    await waitFor(
-      () => harness.routeNativeElement?.querySelector('dialog.show-dialog'),
-      'story reader dialog',
-    );
-    harness.routeNativeElement!.querySelector('dialog.show-dialog')!.dispatchEvent(
-      new Event('cancel', { cancelable: true }),
-    );
-    await waitFor(() => router.url === '/kid', 'return from story reader to /kid');
-
-    // 3. Open talk kid mode and exit -> returns to /kid.
-    await waitFor(() => harness.routeNativeElement?.querySelectorAll('.kid-tile').length === 4, 'kid tiles');
-    harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('.kid-tile')[2].click();
-    await waitFor(() => router.url.includes(`/talk/${talk.id}/show?from=kid`), 'talk show url');
-    await waitFor(
-      () => harness.routeNativeElement?.querySelector('dialog.show-dialog'),
-      'talk show dialog',
-    );
-    expect(harness.routeNativeElement!.querySelector('input')).toBeNull();
-    harness.routeNativeElement!.querySelector('dialog.show-dialog')!.dispatchEvent(
-      new Event('cancel', { cancelable: true }),
-    );
-    await waitFor(() => router.url === '/kid', 'return from talk show to /kid');
-
-    // 4. Open timer tile -> auto-starts 3 min timer with no setup form, preserves saved timer duration, exits to /kid.
+  it('auto-starts the timer tile without changing the saved duration and returns to /kid', async () => {
+    localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify({ durationSec: 600, sound: false }));
+    const { router, harness, tiles } = await openKidScreen();
     const unlockSpy = vi.spyOn(ShowSoundService.prototype, 'unlock').mockImplementation(() => undefined);
-    await waitFor(() => harness.routeNativeElement?.querySelectorAll('.kid-tile').length === 4, 'kid tiles');
-    harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('.kid-tile')[3].click();
+    tiles[3].click();
     await waitFor(() => router.url.includes('/timer?from=kid&duration=180'), 'timer kid url');
     await waitFor(
       () => harness.routeNativeElement?.querySelector('app-timer-run [role="timer"]'),
@@ -287,12 +265,12 @@ describe('Kid home pages and ?from=kid child modes', () => {
       new Event('cancel', { cancelable: true }),
     );
     await waitFor(() => router.url === '/kid', 'return from timer to /kid');
+  });
 
-    // 5. Double-tap and Escape on /kid no longer exit; adult exit gate requires Enter/hold + math answer.
-    await waitFor(
-      () => harness.routeNativeElement?.querySelector<HTMLButtonElement>('.kid-exit-btn'),
-      'kid exit button',
-    );
+  it('requires the adult gate to exit and stays locked after a wrong answer or Escape', async () => {
+    const router = TestBed.inject(Router);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/kid', KidScreenPage);
     const exitBtn = harness.routeNativeElement!.querySelector<HTMLButtonElement>('.kid-exit-btn')!;
     exitBtn.click();
     exitBtn.click();
@@ -433,6 +411,7 @@ describe('Kid home pages and ?from=kid child modes', () => {
     await waitFor(
       () =>
         root.textContent?.includes('Ранковий план') &&
+        root.querySelector('button[aria-label="Додати дошку спілкування «Урок»"]') !== null &&
         root.querySelector('.load-error') !== null,
       'partial load finished with error',
     );
