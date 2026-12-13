@@ -190,9 +190,11 @@ describe('UkSpeechService', () => {
       expect(service.searching()).toBe(false);
     });
 
-    it('lists voices that arrive after startup and gives up after about 3 seconds', () => {
+    it.each([0, 1200])('finds voices arriving %i ms after startup without an event', (delay) => {
       voices = [];
       const service = TestBed.inject(UkSpeechService);
+      expect(service.searching()).toBe(true);
+      vi.advanceTimersByTime(delay);
       expect(service.searching()).toBe(true);
       voices = [voice('Compact')];
       vi.advanceTimersByTime(250);

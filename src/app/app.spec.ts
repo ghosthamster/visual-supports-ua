@@ -1,4 +1,3 @@
-import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { SwUpdate, type UnrecoverableStateEvent, type VersionEvent } from '@angular/service-worker';
@@ -6,11 +5,9 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from './app';
 import { routes } from './app.routes';
+import { SEARCH_VOCABULARY } from './core/services/symbol-search.service';
 import { ThemeService } from './core/theme.service';
 import { KidSession } from './features/kid-home/kid-session';
-
-@Component({ template: '' })
-class MenuDestination {}
 
 describe('App', () => {
   beforeEach(async () => {
@@ -113,14 +110,9 @@ describe('App', () => {
   });
 
   it('closes «Більше» on outside click and on navigation, and marks «Більше» active for its routes', async () => {
+    // Keep the production routes and guards without rendering the entire dictionary in jsdom.
+    TestBed.overrideProvider(SEARCH_VOCABULARY, { useValue: [] });
     const router = TestBed.inject(Router);
-    // Exercise real router events and links without building the entire dictionary in jsdom.
-    router.resetConfig(
-      ['', 'sets', 'vocabulary', 'about', 'stories'].map((path) => ({
-        path,
-        component: MenuDestination,
-      })),
-    );
     await router.navigateByUrl('/');
 
     const fixture = TestBed.createComponent(App);

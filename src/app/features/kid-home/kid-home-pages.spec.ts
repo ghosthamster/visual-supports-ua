@@ -240,7 +240,12 @@ describe('Kid home pages and ?from=kid child modes', () => {
       expect(wakeLock.release).toHaveBeenCalled();
       if (mode === 'talk') expect(harness.routeNativeElement!.querySelector('input')).toBeNull();
       dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
-      await waitFor(() => router.url === '/kid', 'return from ' + mode);
+      await waitFor(
+        () =>
+          router.url === '/kid' &&
+          harness.routeNativeElement?.querySelectorAll('.kid-tile').length === 4,
+        'tiles after return from ' + mode,
+      );
     },
   );
 
@@ -264,7 +269,10 @@ describe('Kid home pages and ?from=kid child modes', () => {
     harness.routeNativeElement!.querySelector('dialog.show-dialog')!.dispatchEvent(
       new Event('cancel', { cancelable: true }),
     );
-    await waitFor(() => router.url === '/kid', 'return from timer to /kid');
+    await waitFor(
+      () => router.url === '/kid' && harness.routeNativeElement?.querySelector('.kid-exit-btn'),
+      'kid exit button after return from timer',
+    );
   });
 
   it('requires the adult gate to exit and stays locked after a wrong answer or Escape', async () => {
