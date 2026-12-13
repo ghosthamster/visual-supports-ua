@@ -19,9 +19,23 @@ test.describe('core flows usability', () => {
 
     await search.fill('qqqqqqqq');
     await expect(page.getByRole('heading', { name: 'Наборів не знайдено' })).toBeVisible();
-    await page.getByRole('button', { name: 'Показати всі набори' }).click();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Показати всі набори' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('');
     await expect(tiles).toHaveCount(all);
+    await page.keyboard.press('Tab');
+    await expect(tiles.first()).toBeFocused();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+
+    // A tile clips overflowing content, so page width alone cannot catch cut-off titles.
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.evaluate(() => document.fonts.ready);
+    const clipped = await tiles.evaluateAll((links) =>
+      links.filter((link) => link.scrollWidth > link.clientWidth).map((link) => link.textContent),
+    );
+    expect(clipped).toEqual([]);
   });
 
   test('settings: a shortcut at the top lands on the backup section', async ({ page }) => {
@@ -47,18 +61,23 @@ test.describe('core flows usability', () => {
   test('board editor: an empty board says what to tap, and the hint goes after the first symbol', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await page.getByRole('button', { name: /Спочатку → Потім/ }).click();
     await page.waitForURL(/\/board\/[^/]+\/edit$/);
-    const hint = page.getByText('Торкніться порожньої картки, щоб обрати символ');
+    const hint = page.getByText('Натисніть на картку й оберіть символ.');
     await expect(hint).toBeVisible();
     await expect(page.getByRole('button', { name: /^Картка 1\W+Спочатку/ })).toBeVisible();
 
-    await page.getByRole('button', { name: /^Картка 1\b/ }).click();
-    await page
-      .getByRole('dialog', { name: 'Картка 1' })
-      .getByRole('button', { name: 'Обрати символ' })
-      .click();
+    // The sticky settings button must leave the first prompt visible before any scrolling.
+    await page.evaluate(() => document.fonts.ready);
+    const slot = page.getByRole('button', { name: /Спочатку.*Обрати символ/ });
+    const prompt = (await slot.getByText('Обрати символ').boundingBox())!;
+    const settings = (await page
+      .getByRole('button', { name: 'Налаштування дошки' })
+      .boundingBox())!;
+    expect(prompt.y + prompt.height).toBeLessThanOrEqual(settings.y);
+    await slot.click();
     const picker = page.getByRole('dialog', { name: 'Вибір символу' });
     await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('пити');
     await picker.locator('[data-tile^="search:"]').first().click();

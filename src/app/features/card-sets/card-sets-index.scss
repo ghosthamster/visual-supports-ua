@@ -55,6 +55,11 @@
   input {
     width: 100%;
     padding-left: 3rem;
+
+    &::placeholder {
+      color: var(--color-text-muted);
+      opacity: 1;
+    }
   }
 }
 
@@ -206,15 +211,11 @@
     gap: var(--space-4);
   }
 
-  .tile-body {
-    padding: var(--space-4);
-  }
-
   /* 59 full-width tiles made the list ~36 000 px tall on a phone. A compact row — small
      picture grid on the left, text on the right — shows about three sets per screen. */
   .set-tile {
     display: grid;
-    grid-template-columns: 7.5rem minmax(0, 1fr);
+    grid-template-columns: min(7.5rem, 37.5%) minmax(0, 1fr);
   }
 
   .preview-grid {
@@ -232,6 +233,8 @@
   .tile-body {
     gap: var(--space-1);
     padding: var(--space-3);
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
 
   .tile-head {

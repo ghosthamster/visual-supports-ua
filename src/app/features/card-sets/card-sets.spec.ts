@@ -48,6 +48,11 @@ describe('Card sets feature', () => {
     expect(tiles().length).toBeLessThan(CARD_SETS_PRESETS.length);
     expect(el.textContent).toContain('Знайдено наборів');
 
+    search.value = 'ДОПОМОЖИ';
+    search.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(el.querySelector('.tile-title')?.textContent).toBe('Прохання');
+
     search.value = 'qqqqqqqq';
     search.dispatchEvent(new Event('input'));
     await harness.fixture.whenStable();

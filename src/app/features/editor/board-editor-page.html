@@ -102,10 +102,7 @@
         </div>
       }
       @if (board.type !== 'token' && board.type !== 'week' && hasNoSymbols()) {
-        <p class="empty-hint">
-          Торкніться порожньої картки, щоб обрати символ. Коли символи будуть на місці — друкуйте
-          дошку або натисніть «Показати дітям».
-        </p>
+        <p class="empty-board-hint">Натисніть на картку й оберіть символ.</p>
       }
       <app-board-view
         [(day)]="day"

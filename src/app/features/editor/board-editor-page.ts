@@ -108,7 +108,7 @@ export class BoardEditorPage {
     if (!board) return [];
     return board.type === 'week' ? weekColumns(board)[this.day()].items : board.items;
   });
-  /** True until the first symbol is chosen: the editor then explains what to tap. */
+  /** Show the first-step hint only while every card is empty. */
   protected readonly hasNoSymbols = computed(() => !this.entries().some((entry) => entry.symbolId));
   protected readonly item = computed(() => {
     const board = this.session.board();
