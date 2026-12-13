@@ -1,10 +1,18 @@
 name: CI
+# Build minutes are limited on this private repo: PRs run the full checks once per latest push,
+# and a merge into main only builds and deploys, since its PR already passed the same checks.
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md']
   pull_request:
+    paths-ignore: ['**.md']
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,6 +26,7 @@ jobs:
       - run: npm run test:scripts
       - run: npm run build
   e2e:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +36,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc -p e2e/tsconfig.json
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
+        if: steps.browsers.outputs.cache-hit != 'true'
+      - run: npx playwright install-deps chromium
+        if: steps.browsers.outputs.cache-hit == 'true'
       - run: npm run e2e
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -38,9 +55,8 @@ jobs:
             test-results/
           retention-days: 7
   deploy:
-    # Every merge into main goes live once the unit and e2e jobs pass.
+    # Every merge into main goes live; its PR already passed the unit and e2e jobs.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [build, e2e]
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-production
