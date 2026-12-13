@@ -112,10 +112,10 @@ export class ActivitySheets {
     return (
       'Правильні лінії: ' +
       page.pictures
-        .map(
-          (picture, index) =>
-            this.format(picture.labelUk) + ' — ' + page.words[page.answers[index]],
-        )
+        .map((picture, index) => {
+          const target = page.answers[index];
+          return `малюнок ${index + 1} «${picture.labelUk}» — слово ${target + 1} «${page.words[target]}»`;
+        })
         .join('; ')
     );
   }

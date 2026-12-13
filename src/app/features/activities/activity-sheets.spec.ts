@@ -59,7 +59,11 @@ describe('ActivitySheets · connect', () => {
     );
     const svg = key.querySelector('.connect-lines')!;
     expect(svg.getAttribute('role')).toBe('img');
-    expect(svg.getAttribute('aria-label')).toContain(pictures[0].labelUk + ' — ' + words[1]);
+    answers.forEach((target, index) => {
+      expect(svg.getAttribute('aria-label')).toContain(
+        `малюнок ${index + 1} «${pictures[index].labelUk}» — слово ${target + 1} «${words[target]}»`,
+      );
+    });
     expect(el.querySelectorAll('.worksheet p')[1].textContent).toContain('Відповіді');
   });
 });

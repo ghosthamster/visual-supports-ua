@@ -551,9 +551,9 @@ p {
     stroke-width: 0.9;
   }
 
-  // Light grey on purpose: a key to check against, not something to trace over.
+  // Keep the key grey with at least 3:1 contrast on white paper.
   .answer {
-    stroke: #a6a6a6;
+    stroke: #909090;
     stroke-width: 1.2;
     stroke-linecap: round;
   }
