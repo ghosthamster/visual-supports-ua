@@ -39,8 +39,8 @@
               (pointerdown)="startDrag($event)"
               (pointermove)="moveDrag($event)"
               (pointerup)="endDrag($event)"
-              (pointercancel)="cancelDrag()"
-              (lostpointercapture)="cancelDrag()"
+              (pointercancel)="cancelDrag($event)"
+              (lostpointercapture)="cancelDrag($event)"
             >
               <app-symbol-image [symbol]="card" />
               @if (config().labels) {
@@ -58,6 +58,7 @@
               class="card bin"
               [attr.data-bin]="i"
               [class.retry]="retry() === i"
+              [class.drop-target]="dropBin() === i"
               [attr.aria-disabled]="!selected()"
               [attr.aria-label]="bin.name"
               (animationend)="retry.set(null)"

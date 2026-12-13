@@ -11,6 +11,7 @@ npm ci
 npm start      # http://localhost:4200
 npm run lint && npx ng test --watch=false && npm run test:scripts && npm run build
 npx playwright install chromium   # once
+npm run test:sw # Chromium updates from a plain Angular build to the production build offline
 npm run e2e    # Playwright smoke + axe a11y + 320px layout; ARASAAC is mocked, runs offline
 ```
 

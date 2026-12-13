@@ -103,6 +103,11 @@ app-board-editor-page {
   app-board-view .print-fit-hint {
     display: none;
   }
+  .empty-board-hint {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
   .fit {
     margin: 0 0 var(--space-3);
     padding: var(--space-3);

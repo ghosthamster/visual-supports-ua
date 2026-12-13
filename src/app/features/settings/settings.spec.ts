@@ -111,6 +111,17 @@ describe('Settings', () => {
     vi.unstubAllGlobals();
   });
 
+  it('has shortcuts that move to the backup and the other sections', async () => {
+    const backupHeading = root.querySelector<HTMLElement>('#backup')!;
+    const scroll = vi.fn();
+    backupHeading.scrollIntoView = scroll;
+    await click('Резервна копія', root.querySelector<HTMLElement>('.jump')!);
+    expect(scroll).toHaveBeenCalled();
+    for (const title of ['Нові дошки', 'Профілі дітей', 'Голос']) {
+      expect(button(root.querySelector<HTMLElement>('.jump')!, title)).toBeTruthy();
+    }
+  });
+
   it('saves typography and pictogram settings with the read-only credit and a valid margin', async () => {
     expect(root.textContent).toContain(ARASAAC_ATTRIBUTION);
     enter(root, '[name=font]', 'Andika');

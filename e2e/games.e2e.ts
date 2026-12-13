@@ -154,6 +154,39 @@ test('sorting supports dragging, tapping and three bins on a tablet', async ({ p
   await expect(board.getByText(/Готово!/)).toBeVisible();
 });
 
+test('a mouse drop counts once the card covers the bin, even with the pointer outside it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await setup(page, 'Розклади по групах');
+  await play(page).click();
+  const board = dialog(page);
+  const card = board.locator('.movable');
+  const bins = board.locator('.bin');
+  const label = (await card.getAttribute('aria-label'))!;
+  const target = bins.nth(await binFor(card));
+  const from = (await card.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  // Grab the card just below its top edge, like a child grabbing it anywhere.
+  const grab = { x: from.x + from.width / 2, y: from.y + 6 };
+  // Let go when the card's top sits a little above the bin: the card covers the bin, the pointer
+  // stays above it.
+  const drop = { x: to.x + to.width / 2, y: to.y - 12 };
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  // One move must suffice, even if the browser coalesces intermediate events.
+  await page.mouse.move(drop.x, drop.y);
+  await expect(target).toHaveClass(/drop-target/);
+  const hit = await page.evaluate(
+    ({ x, y }) => document.elementsFromPoint(x, y).some((el) => el.hasAttribute('data-bin')),
+    drop,
+  );
+  expect(hit).toBe(false);
+  await page.mouse.up();
+  await expect(card).not.toHaveAttribute('aria-label', label);
+  await expect(target).not.toHaveClass(/drop-target/);
+});
+
 test('receptive prompt can be repeated and answered from six pictures', async ({ page }) => {
   await setup(page, 'Покажи…');
   await page.getByLabel('Кількість малюнків').selectOption({ label: '6' });
@@ -571,6 +604,31 @@ test('dragging places a card, and a drop in the wrong place sends it back', asyn
     await expect(slots.nth(i)).toHaveAttribute('aria-label', `${i + 1} ${steps[i].label}`);
   }
   await expect(doneText(board)).toBeVisible();
+});
+
+test('a sequence drag highlights only usable slots and drops with the pointer below them', async ({
+  page,
+}) => {
+  const id = 'wash-hands';
+  const board = await openSequence(page, [id]);
+  const slots = board.locator('.slot');
+  await stepCard(board, id, 0).click();
+  await slots.first().click();
+  await expect(slots.first()).toHaveAttribute('aria-disabled', 'true');
+
+  const card = (await stepCard(board, id, 1).boundingBox())!;
+  const locked = (await slots.first().boundingBox())!;
+  const target = (await slots.nth(1).boundingBox())!;
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height - 6);
+  await page.mouse.down();
+  await page.mouse.move(locked.x + locked.width / 2, locked.y + locked.height / 2);
+  await expect(board.locator('.dragging')).toHaveCount(1);
+  await expect(slots.first()).not.toHaveClass(/drop-target/);
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height + 6);
+  await expect(slots.nth(1)).toHaveClass(/drop-target/);
+  await page.mouse.up();
+  await expect(slots.nth(1)).toHaveAttribute('aria-label', '2 ' + sequenceOf(id).steps[1].label);
+  await expect(board.locator('.drop-target')).toHaveCount(0);
 });
 
 test('without errorless help any place is accepted and «Перевірити» shows mistakes gently', async ({
