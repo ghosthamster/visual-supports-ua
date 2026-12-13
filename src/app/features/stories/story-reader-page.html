@@ -3,7 +3,8 @@
     [title]="story.title"
     [closeOnExit]="false"
     [showReset]="currentPage() > 0 || finished()"
-    [soundToggle]="false"
+    [speechEnabled]="soundEnabled()"
+    (speechEnabledChange)="changeSound($event)"
     (exit)="leave()"
     (resetBoard)="restart()"
   >
@@ -72,6 +73,7 @@
               <button
                 type="button"
                 class="read-btn"
+                [disabled]="!soundEnabled()"
                 [attr.aria-label]="'Прочитати сторінку ' + (currentPage() + 1) + ' вголос'"
                 (click)="read()"
               >
@@ -91,7 +93,7 @@
                 </svg>
                 <span>Прочитати сторінку</span>
               </button>
-              @if (silent()) {
+              @if (!soundEnabled() || silent()) {
                 <small class="muted-note" role="status">без звуку</small>
               }
             </div>

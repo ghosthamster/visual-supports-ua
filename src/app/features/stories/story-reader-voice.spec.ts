@@ -109,6 +109,7 @@ describe('StoryReaderPage read-aloud', () => {
 
   it('does not read pages by itself unless the story asks for it, and stops on every page turn', async () => {
     await open();
+    stop.mockClear();
     await next();
     expect(speak).not.toHaveBeenCalled();
     expect(stop).toHaveBeenCalled();
@@ -141,6 +142,47 @@ describe('StoryReaderPage read-aloud', () => {
     expect(root.querySelector('#story-done-title')).not.toBeNull();
     expect(order.at(-1)).toBe('stop');
     expect(order).not.toContain('speak');
+  });
+
+  it('can mute automatic speech in show mode without replaying on unmute or a same-page tap', async () => {
+    await open({ autoRead: true });
+    const mute = root.querySelector<HTMLButtonElement>('[aria-label="Вимкнути озвучення"]')!;
+    stop.mockClear();
+    mute.click();
+    harness.detectChanges();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(readButton()?.disabled).toBe(true);
+    await next();
+    expect(speak).toHaveBeenCalledOnce();
+    mute.click();
+    harness.detectChanges();
+    root.querySelector<HTMLButtonElement>('.dot-btn.is-active')!.click();
+    harness.detectChanges();
+    expect(speak).toHaveBeenCalledOnce();
+    readButton()!.click();
+    expect(speak).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops on pagehide even when browser history keeps the reader alive', async () => {
+    await open({ autoRead: true });
+    stop.mockClear();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('does not turn the page and double-speak on a drag across the read button', async () => {
+    await open({ autoRead: true });
+    const button = readButton()!;
+    for (const [type, clientX] of [
+      ['pointerdown', 200],
+      ['pointerup', 100],
+    ] as const) {
+      button.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX }));
+    }
+    button.click();
+    harness.detectChanges();
+    expect(speak).toHaveBeenCalledTimes(2);
+    expect(readButton()?.getAttribute('aria-label')).toBe('Прочитати сторінку 1 вголос');
   });
 
   it('stops the speech when the reader is left', async () => {

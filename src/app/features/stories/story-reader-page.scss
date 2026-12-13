@@ -21,7 +21,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-inline-end: clamp(6rem, 14vw, 8.5rem);
+  padding-inline-end: 13rem;
   flex-shrink: 0;
 }
 
@@ -192,7 +192,12 @@
   cursor: pointer;
   touch-action: manipulation;
 
-  &:hover {
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  &:enabled:hover {
     background: var(--color-surface-raised);
   }
 }

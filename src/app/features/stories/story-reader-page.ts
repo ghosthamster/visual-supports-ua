@@ -34,6 +34,8 @@ const SWIPE_THRESHOLD_PX = 50;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'onKeydown($event)',
+    '(window:pagehide)': 'stopReading()',
+    '(document:visibilitychange)': 'onVisibilityChange()',
   },
 })
 export class StoryReaderPage {
@@ -88,6 +90,7 @@ export class StoryReaderPage {
     return `${story.id}:${Math.min(this.currentPage(), story.pages.length - 1)}`;
   });
 
+  protected readonly soundEnabled = signal(true);
   protected readonly liveStatus = signal('');
   /** True when neither the device nor the dictionary voice can be used (talk and scale show it too). */
   protected readonly unavailable = this.speech.unavailable;
@@ -106,7 +109,7 @@ export class StoryReaderPage {
     // page is read as soon as it is turned to.
     effect(() => {
       const key = this.pageKey();
-      const autoRead = this.session.story()?.autoRead === true;
+      const autoRead = untracked(() => this.session.story()?.autoRead === true);
       this.speech.stop();
       if (key && autoRead) untracked(() => this.read());
     });
@@ -119,11 +122,23 @@ export class StoryReaderPage {
   /** Reads the page that is shown: the teacher's recording first, then the voice files, then the device. */
   read(): void {
     const page = this.activePage();
-    if (!page) return;
+    if (!page || !this.soundEnabled() || document.hidden) return;
     const text = page.text.trim();
     if (!text && !page.recordingId) return;
-    this.speech.setEnabled(true);
     this.speech.speak({ text, recording: this.clips.get(page.recordingId) });
+  }
+
+  protected changeSound(enabled: boolean): void {
+    this.soundEnabled.set(enabled);
+    this.speech.setEnabled(enabled);
+  }
+
+  protected onVisibilityChange(): void {
+    if (document.hidden) this.stopReading();
+  }
+
+  protected stopReading(): void {
+    this.speech.stop();
   }
 
   protected leave(): void {
@@ -206,6 +221,8 @@ export class StoryReaderPage {
 
   protected onPointerDown(event: PointerEvent): void {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // A swipe starting on a button can also synthesize a click, reading or advancing twice.
+    if (event.target instanceof Element && event.target.closest('button, a')) return;
     this.swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
   }
 
