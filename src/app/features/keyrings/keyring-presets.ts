@@ -78,7 +78,8 @@ export function keyringPresetPicture(word: string): SymbolRecord {
     source: 'arasaac',
     sourceId: String(entry.arasaacId),
     labelUk: entry.uk,
-    keywords: [entry.uk, ...(entry.aliases ?? [])],
+    // The slim pin index has no aliases; the full dictionary stays lazy.
+    keywords: [entry.uk],
     imageUrl: arasaacImageUrl(entry.arasaacId),
     attribution: ARASAAC_ATTRIBUTION,
   };
