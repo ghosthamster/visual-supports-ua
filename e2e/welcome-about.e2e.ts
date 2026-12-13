@@ -284,10 +284,11 @@ test.describe('first-visit welcome and /about', () => {
     await page.waitForFunction(() =>
       Boolean(getComputedStyle(document.documentElement).getPropertyValue('--text-base')),
     );
-    const height = await bar.evaluate((el) => el.offsetHeight);
+    const height = await bar.evaluate((el) => el.getBoundingClientRect().height);
     resume();
-    await expect(page.locator('.app-header')).toBeVisible();
-    expect(await page.locator('.app-header').evaluate((el) => el.offsetHeight)).toBe(height);
+    const header = page.locator('.app-header');
+    await expect(header).toBeVisible();
+    expect(await header.evaluate((el) => el.getBoundingClientRect().height)).toBe(height);
     await expect(page.locator('.boot')).toHaveCount(0);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',

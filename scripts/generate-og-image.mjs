@@ -33,7 +33,7 @@ body { width: 1200px; height: 630px; overflow: hidden; background: #f7f4ee; colo
 h1 { font-size: 62px; line-height: 1.08; font-weight: 800; letter-spacing: -0.5px; }
 .sub { margin-top: 22px; font-size: 28px; line-height: 1.3; font-weight: 700; color: #3b4852; }
 .chips { position: absolute; left: 72px; bottom: 100px; display: flex; gap: 12px; }
-.chip { padding: 8px 18px; border-radius: 999px; background: #1b6b63; color: #fff; font-weight: 800; font-size: 23px; white-space: nowrap; }
+.chip { padding: 8px 14px; border-radius: 999px; background: #1b6b63; color: #fff; font-weight: 800; font-size: 22px; white-space: nowrap; }
 .url { position: absolute; left: 72px; bottom: 40px; font-size: 26px; font-weight: 700; color: #3b4852; }
 .art { position: absolute; right: 56px; top: 118px; width: 460px; }
 </style><body>
