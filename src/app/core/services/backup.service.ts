@@ -34,7 +34,7 @@ import {
   validRecordingSize,
   type RecordingRecord,
 } from '../recording';
-import { validPassport, type Passport } from '../passport';
+import { PASSPORT_SECTION_IDS, validPassport } from '../passport';
 import { validScale, type Scale } from '../scale';
 import { parseDays } from '../week';
 import { validTalkBoard, type TalkBoard } from '../talk-board';
@@ -307,7 +307,7 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   // Version 7 only adds the optional `recordingId` of story pages.
   [6, (file) => ({ ...file, schemaVersion: 7 })],
   // Version 8 only adds `passports`; older files simply have none.
-  [7, (file) => ({ ...file, schemaVersion: 8, passports: file.passports ?? [] })],
+  [7, (file) => ({ ...file, schemaVersion: 8, passports: [] })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -353,7 +353,7 @@ function parseBackup(text: string) {
   try {
     backup = migrate(backup);
     const { settings, boards, stories, talkBoards = [], scales, childProfiles } = backup;
-    const passports = backup.passports ?? [];
+    const { passports = [] } = backup;
     const rawRecordings = backup.recordings ?? [];
     if (
       backup.schemaVersion !== BACKUP_SCHEMA_VERSION ||
@@ -387,6 +387,18 @@ function parseBackup(text: string) {
             imageVersion: symbol.imageVersion ?? newId(),
           },
     );
+    // A missing picture must never bind to an unrelated local photo during merge.
+    const knownSymbols = new Set(symbols.map(({ id }) => id));
+    for (const passport of passports) {
+      if (passport.photoId && !knownSymbols.has(passport.photoId)) passport.photoId = null;
+      for (const section of PASSPORT_SECTION_IDS) {
+        passport.sections[section] = passport.sections[section].filter((item) => {
+          if (!item.symbolId || knownSymbols.has(item.symbolId)) return true;
+          item.symbolId = null;
+          return !!item.text.trim();
+        });
+      }
+    }
     const recordings: RecordingRecord[] = rawRecordings.map((item) => ({
       id: item.id,
       blob: decodeImage(item.audioBase64),
@@ -420,7 +432,7 @@ function parseBackup(text: string) {
   }
 }
 
-async function sameAudio(a: Blob, b: Blob): Promise<boolean> {
+async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
   if (a.size !== b.size) return false;
   const [left, right] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]);
   const bytes = new Uint8Array(right);
@@ -649,6 +661,42 @@ export class BackupService {
     );
   }
 
+  /** Keep both photos if the same id refers to different images on the two devices. */
+  private async mergeSymbols(symbols: SymbolRecord[]) {
+    const local = await this.db.symbols.bulkGet(symbols.map(({ id }) => id));
+    const reserved = new Set(symbols.map(({ id }) => id));
+    const remap = new Map<string, string>();
+    const merged: SymbolRecord[] = [];
+    for (const [index, incoming] of symbols.entries()) {
+      const original = incoming.id;
+      let existing = local[index];
+      let suffix = 1;
+      // Reuse a previous import of this photo on repeated merges. Never take another
+      // incoming symbol's id, even if its row has not yet been written.
+      while (existing && (incoming.source === 'photo' || existing.source === 'photo')) {
+        if (
+          existing.source === incoming.source &&
+          (!incoming.imageBlob ||
+            !existing.imageBlob ||
+            (await Dexie.waitFor(sameBytes(existing.imageBlob, incoming.imageBlob))))
+        ) break;
+        do {
+          // Board sharing accepts up to 64 letters, digits and hyphens after 'photo:'.
+          const base = original.replace(/^photo:/, '').replace(/[^a-z0-9-]/gi, '-').slice(0, 48);
+          incoming.id = 'photo:' + base + '-' + ++suffix;
+        } while (reserved.has(incoming.id));
+        existing = await this.db.symbols.get(incoming.id);
+      }
+      if (incoming.id !== original) {
+        reserved.add(incoming.id);
+        remap.set(original, incoming.id);
+      }
+      merged.push(mergeSymbol(incoming, existing));
+    }
+    await this.db.symbols.bulkPut(merged);
+    return remap;
+  }
+
   /** Resolve collisions once per clip, touching only the incoming owners that won the merge. */
   private async mergeRecordings(
     records: RecordingRecord[],
@@ -673,7 +721,7 @@ export class BackupService {
         continue;
       }
       // Blob reads are asynchronous outside IndexedDB. Keep the write transaction alive.
-      if (await Dexie.waitFor(sameAudio(existing.blob, clip.blob))) continue;
+      if (await Dexie.waitFor(sameBytes(existing.blob, clip.blob))) continue;
       const id = newId();
       remap.set(clip.id, id);
       additions.push({ ...clip, id });
@@ -736,16 +784,39 @@ export class BackupService {
           (story, i) => !localStories[i] || story.updatedAt > localStories[i].updatedAt,
         );
         const localPassports = await db.passports.bulkGet(passports.map(({ id }) => id));
-        const newPassports: Passport[] = passports.filter(
+        const newPassports = passports.filter(
           (passport, i) => !localPassports[i] || passport.updatedAt > localPassports[i].updatedAt,
         );
+        const remap = await this.mergeSymbols(symbols);
+        if (remap.size) {
+          // These are parsed backup objects only. Local rows that win a tie keep their ids.
+          const mapId = (id: string) => remap.get(id) ?? id;
+          const mapPicture = (item: { symbolId: string | null } | null) => {
+            if (item?.symbolId) item.symbolId = mapId(item.symbolId);
+          };
+          for (const passport of newPassports) {
+            if (passport.photoId) passport.photoId = mapId(passport.photoId);
+            for (const section of PASSPORT_SECTION_IDS) passport.sections[section].forEach(mapPicture);
+          }
+          for (const board of boards) {
+            board.items.forEach(mapPicture);
+            if (board.reward) mapPicture(board.reward);
+            if (board.style.tokenShape) board.style.tokenShape = mapId(board.style.tokenShape);
+          }
+          for (const board of newTalk) board.cells.forEach(mapPicture);
+          for (const scale of newScales) scale.levels.forEach(mapPicture);
+          for (const story of newStories) {
+            for (const page of story.pages) page.symbolIds = page.symbolIds.map(mapId);
+          }
+          for (const profile of childProfiles) {
+            profile.favouriteRewardSymbolIds = profile.favouriteRewardSymbolIds.map(mapId);
+          }
+        }
         await db.passports.bulkPut(newPassports);
         await this.mergeRecordings(recordings, newTalk, newScales, newStories);
         await db.talkBoards.bulkPut(newTalk);
         await db.scales.bulkPut(newScales);
-        const localSymbols = await db.symbols.bulkGet(symbols.map(({ id }) => id));
         const localBoards = await db.boards.bulkGet(boards.map(({ id }) => id));
-        await db.symbols.bulkPut(symbols.map((symbol, i) => mergeSymbol(symbol, localSymbols[i])));
         // Profiles have no updatedAt, so local profiles win and only new ones are added.
         const localProfileIds = new Set((await db.childProfiles.toArray()).map((p) => p.id));
         const newProfiles = childProfiles.filter((p) => !localProfileIds.has(p.id));

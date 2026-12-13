@@ -384,7 +384,7 @@ describe('SymbolsPage', () => {
         expect((await passports.get(first.id))?.sections.likes).toEqual([
           { text: 'Будинок', symbolId: null },
         ]);
-        expect((await passports.get(second.id))?.sections.calming[0].symbolId).toBeNull();
+        expect((await passports.get(second.id))?.sections.calming).toEqual([]);
       });
     });
 

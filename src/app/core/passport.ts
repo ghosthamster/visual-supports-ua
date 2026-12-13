@@ -163,9 +163,9 @@ export function passportUsesSymbol(passport: Passport, symbolId: string): boolea
 export function clearPassportSymbol(passport: Passport, symbolId: string, now: number): Passport {
   const sections = emptyPassportSections();
   for (const id of PASSPORT_SECTION_IDS) {
-    sections[id] = passport.sections[id].map((item) =>
-      item.symbolId === symbolId ? { ...item, symbolId: null } : item,
-    );
+    sections[id] = passport.sections[id]
+      .map((item) => (item.symbolId === symbolId ? { ...item, symbolId: null } : item))
+      .filter((item) => item.text.trim() || item.symbolId);
   }
   return {
     ...passport,

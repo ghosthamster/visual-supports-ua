@@ -100,7 +100,7 @@ describe('SymbolLibraryService', () => {
       { text: 'Вода', symbolId: null },
       { text: 'Інше', symbolId: other.id },
     ]);
-    expect(cleared?.sections.calming).toEqual([{ text: '', symbolId: null }]);
+    expect(cleared?.sections.calming).toEqual([]);
     expect(cleared!.updatedAt).toBeGreaterThan(onItem.updatedAt);
     expect(await db.passports.get(unrelated.id)).toEqual(unrelated);
     expect(await library.get(other.id)).toBeDefined();

@@ -113,6 +113,57 @@ describe('passports in backups', () => {
     expect(await db.symbols.get(photo.id)).toMatchObject({ labelUk: 'Марійка' });
   });
 
+  it('remaps a conflicting photo once for the imported passport and all its pictures', async () => {
+    const image = (text: string) => new Blob([text], { type: 'image/jpeg' });
+    await db.symbols.add({ ...photo, imageBlob: image('one') });
+    const imported = await passports.create({
+      photoId: photo.id,
+      sections: { likes: [{ text: '', symbolId: photo.id }] },
+    });
+    const boards = TestBed.inject(BoardRepository);
+    const board = await boards.create('choice');
+    board.items = [{ symbolId: photo.id, done: false }];
+    await boards.save(board);
+    const file = await backups.exportBackup();
+    await backups.clearAll();
+    await db.symbols.add({ ...photo, imageBlob: image('two'), labelUk: 'Локальне' });
+    const local = await passports.create({ photoId: photo.id });
+
+    await backups.importBackup(file, 'merge');
+    const restored = (await passports.get(imported.id))!;
+    const id = restored.photoId!;
+    expect(id).not.toBe(photo.id);
+    expect(id).toMatch(/^photo:[a-z0-9-]{1,64}$/i);
+    expect(restored.sections.likes[0].symbolId).toBe(id);
+    expect((await boards.get(board.id))!.items[0].symbolId).toBe(id);
+    expect(await (await db.symbols.get(id))!.imageBlob!.text()).toBe('one');
+    expect((await db.symbols.get(id))!.labelUk).toBe(photo.labelUk);
+    expect(await passports.get(local.id)).toEqual(local);
+    expect(await (await db.symbols.get(photo.id))!.imageBlob!.text()).toBe('two');
+    await backups.importBackup(file, 'merge');
+    expect(await db.symbols.count()).toBe(2);
+    expect(await passports.get(imported.id)).toEqual(restored);
+
+    await backups.importBackup(file, 'replace');
+    expect(await passports.list()).toEqual([imported]);
+    expect(await (await db.symbols.get(photo.id))!.imageBlob!.text()).toBe('one');
+  });
+
+  it('does not attach an unrelated local picture when the backup lacks its symbol', async () => {
+    const created = await passports.create({
+      photoId: photo.id,
+      sections: { likes: [{ text: 'Гра', symbolId: photo.id }, { text: '', symbolId: photo.id }] },
+    });
+    const file = await backups.exportBackup();
+    await backups.clearAll();
+    await db.symbols.add(photo);
+    await backups.importBackup(file, 'merge');
+    expect(await passports.get(created.id)).toMatchObject({
+      photoId: null,
+      sections: { likes: [{ text: 'Гра', symbolId: null }] },
+    });
+  });
+
   it('merges by updatedAt and replaces everything on a full restore', async () => {
     const kept = await passports.create({ name: 'Марійка' });
     const file = await backups.exportBackup();

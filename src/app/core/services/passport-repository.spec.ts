@@ -156,7 +156,11 @@ describe('PassportRepository', () => {
   it('lists the most recently changed passport first, also as a live query', async () => {
     const first = await repo.create({ name: 'Перший' });
     const second = await repo.create({ name: 'Другий' });
+    // Equal updatedAt keys sort by random id. Exercise a genuinely newer revision.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(second.updatedAt + 1);
     const saved = await repo.save({ ...first, name: 'Перший (оновлено)' });
+    clock.mockRestore();
+    expect(saved.updatedAt).toBeGreaterThan(second.updatedAt);
     expect((await repo.list()).map((p) => p.id)).toEqual([saved.id, second.id]);
     expect((await firstValueFrom(from(repo.passports))).map((p) => p.id)).toEqual([
       saved.id,
@@ -183,13 +187,23 @@ describe('database version 6', () => {
     legacy.version(5).stores({ recordings: 'id, createdAt' });
     await legacy.table('scales').add({ id: 's1', title: 'Мій голос', updatedAt: 3 });
     await legacy.table('childProfiles').add({ id: 'c1', displayName: 'Марійка' });
+    await legacy.table('recordings').add({ id: 'r1', createdAt: 1, blob: await new Response('test').blob() });
+    const previous = legacy.tables.map(({ name, schema }) => ({
+      name,
+      indexes: schema.indexes.map((index) => index.src),
+    }));
     legacy.close();
 
     const upgraded = new AppDb(name);
     try {
       await upgraded.open();
       expect(upgraded.verno).toBe(6);
-      expect(upgraded.tables.map((table) => table.name)).toContain('passports');
+      for (const { name, indexes } of previous) {
+        expect(upgraded.table(name).schema.indexes.map((index) => index.src)).toEqual(indexes);
+      }
+      expect(upgraded.passports.schema.primKey.name).toBe('id');
+      expect(upgraded.passports.schema.indexes.map((index) => index.src)).toEqual(['updatedAt']);
+      expect(await (await upgraded.recordings.get('r1'))!.blob.text()).toBe('test');
       expect(await upgraded.scales.get('s1')).toMatchObject({ title: 'Мій голос' });
       expect(await upgraded.childProfiles.count()).toBe(1);
       expect(await upgraded.passports.count()).toBe(0);
