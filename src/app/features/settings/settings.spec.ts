@@ -76,6 +76,7 @@ describe('Settings', () => {
       symbols: 45,
       recordings: 0,
       passports: 2,
+      keyringSets: 4,
       recordingsOmitted: 0,
     });
     backup.localCounts.mockResolvedValue({
@@ -87,6 +88,7 @@ describe('Settings', () => {
       symbols: 12,
       recordings: 0,
       passports: 3,
+      keyringSets: 5,
     });
     backup.recordingExportInfo.mockResolvedValue({ count: 0, bytes: 0, fits: true });
     TestBed.configureTestingModule({
@@ -107,6 +109,17 @@ describe('Settings', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it('has shortcuts that move to the backup and the other sections', async () => {
+    const backupHeading = root.querySelector<HTMLElement>('#backup')!;
+    const scroll = vi.fn();
+    backupHeading.scrollIntoView = scroll;
+    await click('Резервна копія', root.querySelector<HTMLElement>('.jump')!);
+    expect(scroll).toHaveBeenCalled();
+    for (const title of ['Нові дошки', 'Профілі дітей', 'Голос']) {
+      expect(button(root.querySelector<HTMLElement>('.jump')!, title)).toBeTruthy();
+    }
   });
 
   it('saves typography and pictogram settings with the read-only credit and a valid margin', async () => {
@@ -263,7 +276,7 @@ describe('Settings', () => {
     expect(backup.inspectBackup).toHaveBeenCalledWith(file);
     expect(dialog().textContent).toMatch(/Дошок — 3, символів — 45, профілів —\s*2/);
     expect(dialog().textContent).toMatch(
-      /соціальних історій —\s*4, дошок спілкування —\s*5, шкал —\s*6, паспортів дітей —\s*2/,
+      /соціальних історій —\s*4, дошок спілкування —\s*5, шкал —\s*6, паспортів дітей —\s*2, наборів на брелок —\s*4/,
     );
     expect(dialog().textContent).toContain('соціальних історій, дошок спілкування,');
     expect(backup.importBackup).not.toHaveBeenCalled();
@@ -295,7 +308,7 @@ describe('Settings', () => {
     await click('Замінити все');
     expect(dialog().textContent).toMatch(/дошок — 7, символів —\s*12, профілів — 1/);
     expect(dialog().textContent).toMatch(
-      /соціальних історій —\s*8, дошок спілкування —\s*9, шкал —\s*10, паспортів дітей —\s*3/,
+      /соціальних історій —\s*8, дошок спілкування —\s*9, шкал —\s*10, паспортів дітей —\s*3, наборів на брелок\s*—\s*5/,
     );
     expect(button(dialog(), 'Підтвердити заміну').disabled).toBe(true);
     expect(backup.importBackup).not.toHaveBeenCalled();
@@ -320,6 +333,7 @@ describe('Settings', () => {
 
   it('only clears all data after typed confirmation and reloads defaults', async () => {
     await click('Видалити всі дані');
+    expect(dialog().textContent).toContain('набори карток на брелок');
     expect(dialog().textContent).toContain('соціальні історії, дошки спілкування');
     enter(dialog(), 'input', 'видали');
     await fixture.whenStable();

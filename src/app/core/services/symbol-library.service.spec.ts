@@ -5,6 +5,7 @@ import { ARASAAC_ATTRIBUTION } from '../models';
 import { SymbolLibraryService } from './symbol-library.service';
 import { BoardRepository } from './board-repository';
 import { PassportRepository } from './passport-repository';
+import { KeyringRepository } from './keyring-repository';
 import { ScaleRepository } from './scale-repository';
 import { StoryRepository } from './story-repository';
 import { TalkBoardRepository } from './talk-board-repository';
@@ -133,6 +134,10 @@ describe('SymbolLibraryService', () => {
       photoId: id,
       sections: { likes: [{ text: 'Вода', symbolId: id }] },
     });
+    const keyring = await TestBed.inject(KeyringRepository).create({
+      title: 'Прохання',
+      cards: [{ symbolId: id, label: 'Пити' }],
+    });
     vi.spyOn(db.symbols, 'delete').mockImplementationOnce(() => {
       throw new Error('write failed');
     });
@@ -143,6 +148,7 @@ describe('SymbolLibraryService', () => {
         confirmedTalkBoardIds: [talk.id],
         confirmedScaleIds: [scale.id],
         confirmedPassportIds: [passport.id],
+        confirmedKeyringSetIds: [keyring.id],
       }),
     ).rejects.toThrow('write failed');
     expect(await db.boards.get(board.id)).toEqual(board);
@@ -150,6 +156,76 @@ describe('SymbolLibraryService', () => {
     expect(await db.talkBoards.get(talk.id)).toEqual(talk);
     expect(await db.scales.get(scale.id)).toEqual(scale);
     expect(await db.passports.get(passport.id)).toEqual(passport);
+    expect(await db.keyringSets.get(keyring.id)).toEqual(keyring);
+    expect(await library.get(id)).toBeDefined();
+  });
+
+  it('reports keyring sets in findUsage, refuses to delete a used symbol, and keeps the card label', async () => {
+    const { id } = await library.save(pick);
+    const keyring = await TestBed.inject(KeyringRepository).create({
+      title: 'Прохання',
+      cards: [
+        { symbolId: id, label: 'Пити' },
+        { symbolId: null, label: 'Стоп' },
+      ],
+    });
+    expect(await library.findUsage(id)).toMatchObject({ keyringSetIds: [keyring.id] });
+    const error = await library.delete(id).catch((e: unknown) => e);
+    expect(error).toMatchObject({ keyringSets: 1, keyringSetIds: [keyring.id] });
+    expect(await library.get(id)).toBeDefined();
+
+    await library.deleteSafely(id, { confirmedKeyringSetIds: [keyring.id] });
+    const after = (await db.keyringSets.get(keyring.id))!;
+    expect(after.cards.map((card) => [card.symbolId, card.label])).toEqual([
+      [null, 'Пити'],
+      [null, 'Стоп'],
+    ]);
+    expect(after.updatedAt).toBeGreaterThan(keyring.updatedAt);
+    expect(await library.get(id)).toBeUndefined();
+  });
+
+  it('reports passports and keyring sets together and clears both when the symbol is deleted', async () => {
+    const { id } = await library.save(pick);
+    const passport = await TestBed.inject(PassportRepository).create({
+      name: 'Марійка',
+      photoId: id,
+    });
+    const keyring = await TestBed.inject(KeyringRepository).create({
+      title: 'Прохання',
+      cards: [{ symbolId: id, label: 'Пити' }],
+    });
+    const usage = await library.findUsage(id);
+    expect(usage).toMatchObject({ passportIds: [passport.id], keyringSetIds: [keyring.id] });
+    // Confirming only one of the two features is not enough.
+    await expect(
+      library.deleteSafely(id, { confirmedPassportIds: [passport.id] }),
+    ).rejects.toMatchObject({ passports: 1, keyringSets: 1 });
+    await expect(
+      library.deleteSafely(id, { confirmedKeyringSetIds: [keyring.id] }),
+    ).rejects.toMatchObject({ passports: 1, keyringSets: 1 });
+    expect(await library.get(id)).toBeDefined();
+
+    await library.deleteSafely(id, {
+      confirmedPassportIds: usage.passportIds,
+      confirmedKeyringSetIds: usage.keyringSetIds,
+    });
+    expect(await db.passports.get(passport.id)).toMatchObject({ photoId: null });
+    expect((await db.keyringSets.get(keyring.id))!.cards[0]).toMatchObject({
+      symbolId: null,
+      label: 'Пити',
+    });
+    expect(await library.get(id)).toBeUndefined();
+  });
+
+  it('refuses to delete when the confirmed keyring sets are out of date', async () => {
+    const { id } = await library.save(pick);
+    await TestBed.inject(KeyringRepository).create({
+      title: 'Прохання',
+      cards: [{ symbolId: id, label: 'Пити' }],
+    });
+    await expect(library.deleteSafely(id, { confirmedKeyringSetIds: [] })).rejects.toMatchObject({
+      keyringSets: 1,
+    });
     expect(await library.get(id)).toBeDefined();
   });
 

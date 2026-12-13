@@ -1,0 +1,107 @@
+<ng-template #panelTpl let-panel>
+  <div
+    class="panel"
+    [class.panel--band-top]="band(panel) === 'top'"
+    [class.panel--band-bottom]="band(panel) === 'bottom'"
+    [style.height.mm]="panel.heightMm"
+    [style.--hole-band]="holeBand + 'mm'"
+    [attr.data-role]="panel.role"
+  >
+    <div class="panel-content" [class.is-rotated]="panel.rotate">
+      @if (bigLabel(panel)) {
+        <span class="label label--big" [style.font-size.pt]="fontPt(panel)">{{
+          text(panel.card)
+        }}</span>
+      } @else {
+        @if (set().labelPosition === 'above') {
+          <span class="label" [style.font-size.pt]="fontPt(panel)">{{ text(panel.card) }}</span>
+        }
+        <span class="picture">
+          <img crossorigin="anonymous" [src]="image(panel.card)" alt="" />
+        </span>
+        @if (set().labelPosition === 'below') {
+          <span class="label" [style.font-size.pt]="fontPt(panel)">{{ text(panel.card) }}</span>
+        }
+      }
+    </div>
+    @if (centre(panel); as hole) {
+      <span
+        class="hole"
+        aria-hidden="true"
+        [style.left.mm]="hole.xMm - holeDiameter / 2"
+        [style.top.mm]="hole.yMm - holeDiameter / 2"
+        [style.width.mm]="holeDiameter"
+        [style.height.mm]="holeDiameter"
+      ></span>
+    }
+  </div>
+</ng-template>
+
+<div class="keyring-sheets" lang="uk" [style.font-family]="fontStack()">
+  @for (page of pages(); track page.index; let last = $last) {
+    <section
+      class="sheet"
+      role="group"
+      [class.is-last]="last"
+      [attr.aria-label]="pageLabel(page)"
+      [attr.data-side]="page.side"
+    >
+      <div class="cut-lines" aria-hidden="true">
+        @for (x of lines().vertical; track x) {
+          <span
+            class="cut cut--vertical"
+            [style.left.mm]="x"
+            [style.top.mm]="grid().topMm - crop"
+            [style.height.mm]="grid().heightMm + 2 * crop"
+          ></span>
+        }
+        @for (y of lines().horizontal; track y) {
+          <span
+            class="cut cut--horizontal"
+            [style.top.mm]="y"
+            [style.left.mm]="grid().leftMm - crop"
+            [style.width.mm]="grid().widthMm + 2 * crop"
+          ></span>
+        }
+        @if (page.side === 'fold') {
+          @for (y of lines().fold; track y) {
+            <span
+              class="fold"
+              [style.top.mm]="y"
+              [style.left.mm]="grid().leftMm"
+              [style.width.mm]="grid().widthMm"
+            ></span>
+          }
+        }
+      </div>
+
+      @for (place of page.placements; track place.card.id) {
+        <article
+          class="card"
+          [class.is-rounded]="set().rounded"
+          [style.left.mm]="place.xMm"
+          [style.top.mm]="place.yMm"
+          [style.width.mm]="place.widthMm"
+          [style.height.mm]="place.heightMm"
+          [style.--radius]="radius + 'mm'"
+          [attr.data-index]="place.index"
+        >
+          @for (panel of panels(page, place.card); track panel.role) {
+            <ng-container *ngTemplateOutlet="panelTpl; context: { $implicit: panel }" />
+          }
+        </article>
+      }
+
+      <footer class="sheet-foot">
+        <span class="sheet-foot-title">
+          «{{ set().title }}» · {{ sizeLabel() }} · аркуш {{ page.sheet + 1 }} із
+          {{ page.sheetCount }}
+          @if (sideLabel(page)) {
+            · {{ sideLabel(page) }}
+          }
+        </span>
+        <span class="sheet-foot-note">{{ attribution() }}</span>
+      </footer>
+    </section>
+  }
+</div>

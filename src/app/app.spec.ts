@@ -5,7 +5,7 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from './app';
 import { routes } from './app.routes';
-import { SEARCH_VOCABULARY } from './core/services/symbol-search.service';
+import { VOCABULARY_LOADER } from './core/services/vocabulary.service';
 import { ThemeService } from './core/theme.service';
 import { KidSession } from './features/kid-home/kid-session';
 
@@ -34,8 +34,15 @@ describe('App', () => {
 
     expect(el.querySelector('.brand')?.textContent).toContain('Візуальні підтримки');
 
-    const primaryLinks = Array.from(el.querySelectorAll<HTMLAnchorElement>('.main-nav > a.nav-link'));
-    expect(primaryLinks.map((a) => a.textContent?.trim())).toEqual(['Дошки', 'Історії', 'Завдання', 'Спілкування']);
+    const primaryLinks = Array.from(
+      el.querySelectorAll<HTMLAnchorElement>('.main-nav > a.nav-link'),
+    );
+    expect(primaryLinks.map((a) => a.textContent?.trim())).toEqual([
+      'Дошки',
+      'Історії',
+      'Завдання',
+      'Спілкування',
+    ]);
     expect(primaryLinks[0]?.getAttribute('aria-current')).toBe('page');
     expect(primaryLinks[1]?.getAttribute('aria-current')).toBeNull();
 
@@ -51,6 +58,7 @@ describe('App', () => {
       'Готові дошки',
       'Шкали',
       'Паспорт дитини',
+      'Картки на брелок',
       'Набори',
       'Символи',
       'Ігри',
@@ -61,7 +69,9 @@ describe('App', () => {
       'Про проєкт',
     ]);
     expect(el.querySelector('#more-nav-popover a[href="/about"] svg')).not.toBeNull();
-    expect(el.querySelector<HTMLAnchorElement>('#theme-popover a.theme-showcase-link')).not.toBeNull();
+    expect(
+      el.querySelector<HTMLAnchorElement>('#theme-popover a.theme-showcase-link'),
+    ).not.toBeNull();
 
     // Single 56px theme trigger button; no separate day/night quick toggle or segmented bar
     expect(el.querySelectorAll('.theme-trigger')).toHaveLength(1);
@@ -112,8 +122,8 @@ describe('App', () => {
 
   it('closes «Більше» on outside click and on navigation, and marks «Більше» active for its routes', async () => {
     // Exercise the real vocabulary route without rendering thousands of unrelated tiles.
-    TestBed.overrideProvider(SEARCH_VOCABULARY, {
-      useValue: [{ uk: 'книга', en: ['book'], category: 'school' }],
+    TestBed.overrideProvider(VOCABULARY_LOADER, {
+      useValue: async () => [{ uk: 'книга', en: ['book'], category: 'school' }],
     });
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
@@ -151,7 +161,9 @@ describe('App', () => {
     await router.navigateByUrl('/passports');
     await fixture.whenStable();
     expect(trigger.classList.contains('active')).toBe(true);
-    expect(popover.querySelector('a[href="/passports"]')?.getAttribute('aria-current')).toBe('page');
+    expect(popover.querySelector('a[href="/passports"]')?.getAttribute('aria-current')).toBe(
+      'page',
+    );
 
     // Sub-route under Symbols (/vocabulary) also keeps «Більше» active.
     await router.navigateByUrl('/vocabulary');
@@ -354,7 +366,10 @@ describe('App', () => {
       imports: [App],
       providers: [
         provideRouter(routes),
-        { provide: SwUpdate, useValue: { versionUpdates, unrecoverable, activateUpdate: async () => true } },
+        {
+          provide: SwUpdate,
+          useValue: { versionUpdates, unrecoverable, activateUpdate: async () => true },
+        },
       ],
     }).compileComponents();
 

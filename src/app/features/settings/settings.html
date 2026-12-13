@@ -1,4 +1,11 @@
 <h1>Налаштування</h1>
+<div class="jump" role="group" aria-label="Розділи налаштувань">
+  @for (item of sections; track item.id) {
+    <button type="button" class="vs-btn vs-btn--secondary" (click)="jump(item.id)">
+      {{ item.title }}
+    </button>
+  }
+</div>
 <section aria-labelledby="defaults">
   <h2 id="defaults" tabindex="-1">
     <svg viewBox="0 0 24 24" aria-hidden="true">

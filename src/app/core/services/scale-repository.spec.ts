@@ -190,7 +190,10 @@ describe('ScaleRepository', () => {
       const bad = { ...scale, levels: scale.levels.map((l, i) => (i === 0 ? { ...l, color } : l)) };
       expect(validScale(bad), color).toBe(false);
     }
-    const short = { ...scale, levels: scale.levels.map((l, i) => (i === 0 ? { ...l, color: '#abc' } : l)) };
+    const short = {
+      ...scale,
+      levels: scale.levels.map((l, i) => (i === 0 ? { ...l, color: '#abc' } : l)),
+    };
     expect(validScale(short)).toBe(true);
   });
 });

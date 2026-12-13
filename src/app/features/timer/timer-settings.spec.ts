@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { VOCABULARY_UK } from '../../data/vocabulary-uk';
 import {
+  buildThenOptions,
   clampSeconds,
   DEFAULT_TIMER_SETTINGS,
   loadTimerSettings,
@@ -82,8 +84,10 @@ describe('timer settings', () => {
 });
 
 describe('«Що потім?» options', () => {
+  const THEN_OPTIONS = buildThenOptions(VOCABULARY_UK);
+
   it('offers popular choices before anything is typed, all with pictograms', () => {
-    const options = searchThenOptions('  ');
+    const options = searchThenOptions('  ', []);
     expect(options).toBe(POPULAR_THEN_OPTIONS);
     expect(options.length).toBeGreaterThanOrEqual(12);
     expect(options.every((o) => o.arasaacId > 0)).toBe(true);
@@ -91,17 +95,17 @@ describe('«Що потім?» options', () => {
   });
 
   it('finds words by prefix first, then by contents, and by alias', () => {
-    const results = searchThenOptions('пит');
+    const results = searchThenOptions('пит', THEN_OPTIONS);
     expect(results.map((o) => o.label)).toContain('пити');
     expect(results.length).toBeLessThanOrEqual(THEN_RESULT_LIMIT);
-    const labels = searchThenOptions('ОБІД').map((o) => o.label);
+    const labels = searchThenOptions('ОБІД', THEN_OPTIONS).map((o) => o.label);
     expect(labels[0]).toBe('обід');
-    expect(searchThenOptions('zzzzzz')).toEqual([]);
+    expect(searchThenOptions('zzzzzz', THEN_OPTIONS)).toEqual([]);
   });
 
   it('keeps the search from logging errors', () => {
     const spy = vi.spyOn(console, 'error');
-    searchThenOptions('їсти');
+    searchThenOptions('їсти', THEN_OPTIONS);
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   });

@@ -7,6 +7,7 @@ const ROUTES = [
   '/templates',
   '/games',
   '/sets',
+  '/keyrings',
   '/sets/requests',
   '/stories',
   '/symbols',

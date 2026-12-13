@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { CARD_SETS_PRESETS, CARD_SETS_PRINT_SETTINGS_KEY } from './card-sets.data';
 import { CARD_SETS_ROUTES } from './card-sets.routes';
@@ -32,6 +32,36 @@ describe('Card sets feature', () => {
         expect(img.getAttribute('loading')).toBe('lazy');
       }
     }
+  });
+
+  it('filters the list by title or card word, says how many were found and offers a reset', async () => {
+    await harness.navigateByUrl('/sets');
+    const el = harness.routeNativeElement as HTMLElement;
+    const search = el.querySelector<HTMLInputElement>('input[type=search]')!;
+    const tiles = () => el.querySelectorAll('.set-tile');
+    expect(el.textContent).toContain(`Наборів: ${CARD_SETS_PRESETS.length}`);
+
+    search.value = CARD_SETS_PRESETS[0].titleUk.toUpperCase();
+    search.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(tiles().length).toBeGreaterThan(0);
+    expect(tiles().length).toBeLessThan(CARD_SETS_PRESETS.length);
+    expect(el.textContent).toContain('Знайдено наборів');
+
+    search.value = 'ДОПОМОЖИ';
+    search.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(el.querySelector('.tile-title')?.textContent).toBe('Прохання');
+
+    search.value = 'qqqqqqqq';
+    search.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(tiles()).toHaveLength(0);
+    expect(el.querySelector('.sets-empty')?.textContent).toContain('Наборів не знайдено');
+
+    el.querySelector<HTMLButtonElement>('.sets-empty button')!.click();
+    await harness.fixture.whenStable();
+    expect(tiles()).toHaveLength(CARD_SETS_PRESETS.length);
   });
 
   it('toggles cards on and off and updates selected count and print cards', async () => {
@@ -71,8 +101,14 @@ describe('Card sets feature', () => {
     input!.dispatchEvent(new Event('input'));
     harness.detectChanges();
 
+    // The dictionary is a lazy chunk: the first search shows a loading line, then the results.
+    expect(el.textContent).toContain('Завантажуємо словник');
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(el.querySelectorAll('.search-result-btn').length).toBeGreaterThan(0);
+    });
+    expect(el.textContent).not.toContain('Завантажуємо словник');
     const results = Array.from(el.querySelectorAll<HTMLButtonElement>('.search-result-btn'));
-    expect(results.length).toBeGreaterThan(0);
     const alarmResult = results.find((btn) => btn.textContent?.includes('повітряна тривога'));
     expect(alarmResult).toBeDefined();
 

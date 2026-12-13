@@ -108,6 +108,8 @@ export class BoardEditorPage {
     if (!board) return [];
     return board.type === 'week' ? weekColumns(board)[this.day()].items : board.items;
   });
+  /** Show the first-step hint only while every card is empty. */
+  protected readonly hasNoSymbols = computed(() => !this.entries().some((entry) => entry.symbolId));
   protected readonly item = computed(() => {
     const board = this.session.board();
     const index = this.target();
@@ -267,7 +269,7 @@ export class BoardEditorPage {
   protected label(item: BoardItem): string {
     return this.session.missing(item)
       ? 'символ видалено'
-      : resolveItemLabel(item, this.session.labels()) || item.heading || 'Порожня картка';
+      : resolveItemLabel(item, this.session.labels()) || item.heading || 'Додати символ';
   }
 
   protected openTools(index: Target, dialog: HTMLDialogElement): void {

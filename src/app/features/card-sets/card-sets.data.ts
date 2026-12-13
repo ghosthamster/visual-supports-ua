@@ -1,6 +1,7 @@
 import type { FitzgeraldGroup } from '../../core/talk-board';
 import { LabelPosition, LetterCase } from '../../core/models';
-import { VOCABULARY_UK, VocabularyCategory, VocabularyEntry } from '../../data/vocabulary-uk';
+import type { VocabularyCategory, VocabularyEntry } from '../../data/vocabulary-uk';
+import { findPin, VOCABULARY_PINS, type VocabularyPin } from '../../data/vocabulary-pins';
 
 export type CardSize = 'S' | 'M' | 'L';
 export type CardFont = 'Nunito' | 'Andika';
@@ -2052,22 +2053,19 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
   },
 ];
 
-const VOCABULARY_BY_UK = new Map<string, VocabularyEntry>(
-  VOCABULARY_UK.map((entry) => [entry.uk, entry]),
-);
-
+/** Resolves an exact Ukrainian label to its pinned picture, without loading the full dictionary. */
 export function resolveVocabularyEntry(
   ukLabel: string,
-  vocabulary: readonly VocabularyEntry[] = VOCABULARY_UK,
-): VocabularyEntry | undefined {
-  if (vocabulary === VOCABULARY_UK) {
-    return VOCABULARY_BY_UK.get(ukLabel);
+  vocabulary: readonly VocabularyPin[] = VOCABULARY_PINS,
+): VocabularyPin | undefined {
+  if (vocabulary === VOCABULARY_PINS) {
+    return findPin(ukLabel);
   }
   return vocabulary.find((entry) => entry.uk === ukLabel);
 }
 
 export function createCardItemFromEntry(
-  entry: VocabularyEntry,
+  entry: VocabularyPin,
   isCustom = false,
 ): CardSetItem | null {
   if (!entry.arasaacId) {
@@ -2087,7 +2085,7 @@ export function createCardItemFromEntry(
 
 export function resolvePresetCards(
   preset: CardSetPreset,
-  vocabulary: readonly VocabularyEntry[] = VOCABULARY_UK,
+  vocabulary: readonly VocabularyPin[] = VOCABULARY_PINS,
 ): CardSetItem[] {
   const cards: CardSetItem[] = [];
   for (const label of preset.labels) {
@@ -2112,7 +2110,8 @@ export function findCardSetPreset(id: string | null | undefined): CardSetPreset 
 
 export function searchVocabularyForCards(
   query: string,
-  vocabulary: readonly VocabularyEntry[] = VOCABULARY_UK,
+  /** The full dictionary (aliases are searched too); load it with `VocabularyService`. */
+  vocabulary: readonly VocabularyEntry[],
   limit = 12,
 ): VocabularyEntry[] {
   const normalized = normalizeUkSearch(query);

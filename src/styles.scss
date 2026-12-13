@@ -78,6 +78,11 @@ a {
   cursor: pointer;
 }
 
+/* A link styled as a button must not keep the underline of a text link. */
+a.vs-btn {
+  text-decoration: none;
+}
+
 .vs-btn--secondary {
   --vs-btn-bg: var(--color-surface);
   --vs-btn-fg: var(--color-text);
@@ -118,6 +123,7 @@ app-root:has(
     app-story-print-page,
     app-scale-print-page,
     app-passport-print-page,
+    app-keyring-print-page,
     app-talk-print.preview,
     app-card-set-detail,
     app-activities-page
@@ -132,6 +138,22 @@ app-root:has(
         var(--touch-target-min) + var(--space-8) + env(safe-area-inset-bottom, 0px)
       );
     }
+  }
+}
+
+/*
+ * «Картки на брелок» print on A4 without a page margin, so a card is exactly the chosen size. The
+ * named page is set on the root: any box before the first sheet would otherwise make the first
+ * page an ordinary one and add a blank page.
+ */
+@page keyring {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html:has(app-keyring-print-page) {
+    page: keyring;
   }
 }
 

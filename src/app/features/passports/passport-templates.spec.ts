@@ -12,6 +12,19 @@ import {
 } from './passport-templates';
 
 describe('passport templates', () => {
+  it('saves the dictionary aliases as search keywords when the dictionary is given', async () => {
+    const { VOCABULARY_UK } = await import('../../data/vocabulary-uk');
+    const template = PASSPORT_TEMPLATES[0];
+    const slim = passportTemplatePictures(template);
+    const full = passportTemplatePictures(template, VOCABULARY_UK);
+    expect(full.map((picture) => picture.id)).toEqual(slim.map((picture) => picture.id));
+    for (const picture of full) {
+      const entry = VOCABULARY_UK.find((e) => e.uk === picture.labelUk)!;
+      expect(picture.keywords).toEqual([entry.uk, ...(entry.aliases ?? [])]);
+    }
+    expect(slim.every((picture) => picture.keywords.length === 1)).toBe(true);
+  });
+
   it('offers two examples with distinct ids and titles', () => {
     expect(PASSPORT_TEMPLATES).toHaveLength(2);
     expect(new Set(PASSPORT_TEMPLATES.map((template) => template.id)).size).toBe(2);
@@ -63,6 +76,7 @@ describe('passport templates', () => {
       PASSPORT_SECTION_IDS.flatMap((id) => template.sections[id].map((item) => item.text)),
     );
     expect(texts.length).toBeGreaterThan(30);
-    for (const text of texts) expect(text).not.toMatch(/(?<!\p{L})(?:був|була|став|стала)(?!\p{L})/iu);
+    for (const text of texts)
+      expect(text).not.toMatch(/(?<!\p{L})(?:був|була|став|стала)(?!\p{L})/iu);
   });
 });

@@ -101,6 +101,9 @@
           }
         </div>
       }
+      @if (board.type !== 'token' && board.type !== 'week' && hasNoSymbols()) {
+        <p class="empty-board-hint">Натисніть на картку й оберіть символ.</p>
+      }
       <app-board-view
         [(day)]="day"
         [board]="session.preview()!"
