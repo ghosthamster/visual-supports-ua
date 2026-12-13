@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -31,6 +32,7 @@ export class KeyringPrintPage {
   private readonly document = inject(DOCUMENT);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly sheets = viewChild(KeyringPrint);
 
   private generation = 0;
 
@@ -65,12 +67,22 @@ export class KeyringPrintPage {
   }
 
   protected async print(): Promise<void> {
+    const current = this.set();
     const images = this.element.nativeElement.querySelectorAll('img');
-    await Promise.allSettled([
+    const [results] = await Promise.all([
+      Promise.allSettled(Array.from(images, (image) => image.decode?.())),
       this.document.fonts?.ready,
-      ...Array.from(images, (image) => image.decode?.()),
     ]);
-    if (!this.destroyRef.destroyed) this.document.defaultView?.print();
+    if (this.destroyRef.destroyed || current !== this.set()) return;
+    // A decode can reject before the image's error event. Show the fallback for review first.
+    const failed = results.flatMap((result, i) =>
+      result.status === 'rejected' ? [images[i].src] : [],
+    );
+    if (failed.length) {
+      this.sheets()?.imageFailed(...failed);
+      return;
+    }
+    this.document.defaultView?.print();
   }
 
   private async load(id: string): Promise<void> {

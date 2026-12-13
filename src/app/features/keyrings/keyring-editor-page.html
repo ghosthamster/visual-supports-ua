@@ -171,6 +171,7 @@
     <div class="cards-head">
       <h2 id="cards-heading">Картки ({{ current.cards.length }})</h2>
       <button
+        id="add-card"
         type="button"
         class="vs-btn"
         [disabled]="current.cards.length >= maxCards"
@@ -188,6 +189,7 @@
       @for (card of current.cards; track card.id; let i = $index; let first = $first; let last = $last) {
         <li class="card-row">
           <button
+            [id]="'card-picture-' + i"
             type="button"
             class="symbol-slot"
             [attr.aria-label]="
@@ -207,6 +209,7 @@
               <span>Підпис картки {{ i + 1 }}</span>
               <input
                 #labelInput
+                [id]="'card-label-' + i"
                 type="text"
                 class="vs-control"
                 [attr.maxlength]="maxLabelLength"
@@ -218,6 +221,7 @@
 
             <div class="card-actions" role="group" [attr.aria-label]="'Дії з карткою ' + (i + 1)">
               <button
+                [id]="'move-up-' + i"
                 type="button"
                 class="small-btn"
                 [disabled]="first"
@@ -227,6 +231,7 @@
                 ↑ Раніше
               </button>
               <button
+                [id]="'move-down-' + i"
                 type="button"
                 class="small-btn"
                 [disabled]="last"
