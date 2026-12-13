@@ -30,6 +30,56 @@
   color: var(--color-text-muted);
 }
 
+.sets-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.search {
+  position: relative;
+  flex: 1 1 16rem;
+  max-width: 24rem;
+
+  svg {
+    position: absolute;
+    top: 50%;
+    left: var(--space-4);
+    width: 22px;
+    transform: translateY(-50%);
+    color: var(--color-text-muted);
+    pointer-events: none;
+  }
+
+  input {
+    width: 100%;
+    padding-left: 3rem;
+  }
+}
+
+.sets-count {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-semibold);
+}
+
+.sets-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-4);
+  border: var(--border-width) dashed var(--color-border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-raised);
+  text-align: center;
+
+  h2,
+  p {
+    margin: 0;
+  }
+}
+
 .sets-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -158,5 +208,47 @@
 
   .tile-body {
     padding: var(--space-4);
+  }
+
+  /* 59 full-width tiles made the list ~36 000 px tall on a phone. A compact row — small
+     picture grid on the left, text on the right — shows about three sets per screen. */
+  .set-tile {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+  }
+
+  .preview-grid {
+    align-content: start;
+    gap: var(--space-1);
+    padding: var(--space-2);
+    border-bottom: 0;
+    border-right: var(--border-width) solid var(--color-border);
+  }
+
+  .preview-frame {
+    padding: var(--space-1);
+  }
+
+  .tile-body {
+    gap: var(--space-1);
+    padding: var(--space-3);
+  }
+
+  .tile-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .tile-title {
+    font-size: var(--text-lg);
+  }
+
+  .tile-description {
+    font-size: var(--text-sm);
+  }
+
+  .tile-cta {
+    margin-top: 0;
+    font-size: var(--text-sm);
   }
 }

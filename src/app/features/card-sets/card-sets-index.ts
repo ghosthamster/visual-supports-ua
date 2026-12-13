@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   CARD_SETS_PRESETS,
   CardSetItem,
   CardSetPreset,
   formatCardCountUk,
+  normalizeUkSearch,
   resolvePresetCards,
 } from './card-sets.data';
 
@@ -13,6 +14,8 @@ interface CardSetTileView {
   readonly previewCards: readonly CardSetItem[];
   readonly totalCount: number;
   readonly countLabel: string;
+  /** Title, description and card names in one lower-cased string, for the search box. */
+  readonly haystack: string;
 }
 
 @Component({
@@ -30,6 +33,17 @@ export class CardSetsIndex {
       previewCards: cards.slice(0, 4),
       totalCount: cards.length,
       countLabel: formatCardCountUk(cards.length),
+      haystack: normalizeUkSearch(
+        [preset.titleUk, preset.descriptionUk, ...cards.map((card) => card.label)].join(' '),
+      ),
     };
+  });
+
+  protected readonly query = signal('');
+  protected readonly visible = computed(() => {
+    const words = normalizeUkSearch(this.query()).split(/\s+/).filter(Boolean);
+    return words.length
+      ? this.sets.filter((item) => words.every((word) => item.haystack.includes(word)))
+      : this.sets;
   });
 }

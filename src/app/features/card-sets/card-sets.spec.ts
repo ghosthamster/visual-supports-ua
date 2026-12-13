@@ -34,6 +34,31 @@ describe('Card sets feature', () => {
     }
   });
 
+  it('filters the list by title or card word, says how many were found and offers a reset', async () => {
+    await harness.navigateByUrl('/sets');
+    const el = harness.routeNativeElement as HTMLElement;
+    const search = el.querySelector<HTMLInputElement>('input[type=search]')!;
+    const tiles = () => el.querySelectorAll('.set-tile');
+    expect(el.textContent).toContain(`Наборів: ${CARD_SETS_PRESETS.length}`);
+
+    search.value = CARD_SETS_PRESETS[0].titleUk.toUpperCase();
+    search.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(tiles().length).toBeGreaterThan(0);
+    expect(tiles().length).toBeLessThan(CARD_SETS_PRESETS.length);
+    expect(el.textContent).toContain('Знайдено наборів');
+
+    search.value = 'qqqqqqqq';
+    search.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(tiles()).toHaveLength(0);
+    expect(el.querySelector('.sets-empty')?.textContent).toContain('Наборів не знайдено');
+
+    el.querySelector<HTMLButtonElement>('.sets-empty button')!.click();
+    await harness.fixture.whenStable();
+    expect(tiles()).toHaveLength(CARD_SETS_PRESETS.length);
+  });
+
   it('toggles cards on and off and updates selected count and print cards', async () => {
     await harness.navigateByUrl('/sets/requests');
     const el = harness.routeNativeElement as HTMLElement;

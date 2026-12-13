@@ -7,8 +7,43 @@
     </p>
   </header>
 
+  <div class="sets-search">
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15 15 6 6" stroke-linecap="round" />
+      </svg>
+      <input
+        #search
+        class="vs-control"
+        type="search"
+        placeholder="Знайти набір або слово"
+        aria-label="Знайти набір або слово"
+        [value]="query()"
+        (input)="query.set(search.value)"
+      />
+    </label>
+    <p class="sets-count" role="status">
+      @if (query().trim()) {
+        Знайдено наборів: {{ visible().length }} з {{ sets.length }}
+      } @else {
+        Наборів: {{ sets.length }}
+      }
+    </p>
+  </div>
+
+  @if (!visible().length) {
+    <div class="sets-empty">
+      <h2>Наборів не знайдено</h2>
+      <p>Спробуйте інше слово, наприклад «їжа», «школа» або «емоції».</p>
+      <button type="button" class="vs-btn vs-btn--secondary" (click)="query.set('')">
+        Показати всі набори
+      </button>
+    </div>
+  }
+
   <div class="sets-grid">
-    @for (item of sets; track item.preset.id) {
+    @for (item of visible(); track item.preset.id) {
       <a
         class="set-tile"
         [routerLink]="['/sets', item.preset.id]"
