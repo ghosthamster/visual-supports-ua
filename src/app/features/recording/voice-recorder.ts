@@ -8,7 +8,9 @@ import {
   inject,
   Injector,
   input,
+  type OnChanges,
   type OnDestroy,
+  type SimpleChanges,
   output,
   signal,
 } from '@angular/core';
@@ -89,8 +91,8 @@ const WARN_SECONDS_LEFT = 3;
         <p role="alert">{{ text }}</p>
       }
       <p class="hint">
-        Запис триває до {{ max }} с і зберігається лише на цьому пристрої. У посилання на дошку він
-        не потрапляє.
+        Запис триває до {{ max }} с. Він зберігається на цьому пристрої та входить до резервної
+        копії, якщо ви зберігаєте її із записами. У посилання для обміну запис не потрапляє.
       </p>
       <div class="visually-hidden" role="status" aria-live="polite">
         @for (item of announcements(); track item.id) {
@@ -128,7 +130,7 @@ const WARN_SECONDS_LEFT = 3;
     }
   `,
 })
-export class VoiceRecorder implements OnDestroy {
+export class VoiceRecorder implements OnChanges, OnDestroy {
   readonly recordingId = input<string | undefined>();
   /** Editors with atomic saves keep new and undoable clips in memory. */
   readonly drafts = input<Map<string, RecordingRecord>>();
@@ -189,6 +191,19 @@ export class VoiceRecorder implements OnDestroy {
         this.announce(`Залишилося ${WARN_SECONDS_LEFT} секунди`);
       }
     });
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    // An editor can reuse the same controls for a different page after reorder, undo or reload.
+    if (changes['recordingId'] || changes['drafts']) {
+      this.playGeneration++;
+      this.stopPlayback();
+      this.message.set('');
+    }
+    if (changes['drafts'] && !changes['drafts'].firstChange && this.busy()) {
+      this.recordGeneration++;
+      this.recorder.cancel();
+    }
   }
 
   protected seconds(): number {
@@ -255,7 +270,7 @@ export class VoiceRecorder implements OnDestroy {
         else await this.repo.delete(id).catch(() => undefined);
         return;
       }
-      this.announce('Запис збережено');
+      if (!drafts) this.announce('Запис збережено');
       this.recorded.emit(id);
     } finally {
       if (!this.destroyed) {

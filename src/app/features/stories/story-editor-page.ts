@@ -154,7 +154,7 @@ export class StoryEditorPage {
       undefined,
       0,
     );
-    this.announcement.set(`Запис голосу для сторінки ${pageIndex + 1} збережено.`);
+    this.announcement.set(`До сторінки ${pageIndex + 1} додано запис голосу.`);
   }
 
   protected onRecordingRemoved(pageIndex: number): void {
@@ -166,7 +166,7 @@ export class StoryEditorPage {
       undefined,
       0,
     );
-    this.announcement.set(`Запис голосу сторінки ${pageIndex + 1} видалено.`);
+    this.announcement.set(`Зі сторінки ${pageIndex + 1} видалено запис голосу.`);
   }
 
   protected setAutoRead(autoRead: boolean): void {

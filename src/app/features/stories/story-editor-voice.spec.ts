@@ -101,7 +101,7 @@ describe('StoryEditorPage teacher recordings', () => {
     await settle();
     expect(savedPages().map((p) => p.recordingId)).toEqual(['clip-a', 'clip-b']);
     expect(root.querySelector('.sr-only[role="status"]')?.textContent).toContain(
-      'Запис голосу для сторінки 2 збережено.',
+      'До сторінки 2 додано запис голосу.',
     );
     expect(recorders()[1].recordingId()).toBe('clip-b');
   });
@@ -112,7 +112,7 @@ describe('StoryEditorPage teacher recordings', () => {
     expect(savedPages()[0]).not.toHaveProperty('recordingId');
     expect(repo.save.mock.calls.at(-1)![2]?.drafts).toBe(recorders()[0].drafts());
     expect(root.querySelector('.sr-only[role="status"]')?.textContent).toContain(
-      'Запис голосу сторінки 1 видалено.',
+      'Зі сторінки 1 видалено запис голосу.',
     );
 
     root.querySelector<HTMLButtonElement>('.undo')!.click();
