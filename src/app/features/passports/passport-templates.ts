@@ -5,7 +5,11 @@ import {
   type PassportSectionId,
 } from '../../core/passport';
 import type { CreatePassportOptions } from '../../core/services/passport-repository';
-import { resolveScaleTemplateSymbol } from '../scales/scale-templates';
+import {
+  resolveScaleTemplateSymbol,
+  scaleAliasMap,
+  type ScaleAliasSource,
+} from '../scales/scale-templates';
 
 export interface PassportTemplateItem {
   readonly text: string;
@@ -116,15 +120,22 @@ export const PASSPORT_TEMPLATES: readonly PassportTemplate[] = [
 ];
 
 /** Every library record a template needs, in the order its items use them. */
-export function passportTemplatePictures(template: PassportTemplate): SymbolRecord[] {
+export function passportTemplatePictures(
+  template: PassportTemplate,
+  dictionary?: ScaleAliasSource,
+): SymbolRecord[] {
+  const aliases = scaleAliasMap(dictionary);
   const keys = PASSPORT_SECTION_IDS.flatMap((id) =>
     template.sections[id].flatMap((item) => (item.vocabularyKey ? [item.vocabularyKey] : [])),
   );
-  return [...new Set(keys)].map(resolveScaleTemplateSymbol);
+  return [...new Set(keys)].map((key) => resolveScaleTemplateSymbol(key, aliases));
 }
 
 /** What `PassportRepository.create` needs to make a passport from a template. */
-export function buildPassportFromTemplate(template: PassportTemplate): CreatePassportOptions {
+export function buildPassportFromTemplate(
+  template: PassportTemplate,
+  dictionary?: ScaleAliasSource,
+): CreatePassportOptions {
   const sections = emptyPassportSections();
   for (const id of PASSPORT_SECTION_IDS) {
     sections[id] = template.sections[id].map((item) => ({
@@ -132,5 +143,5 @@ export function buildPassportFromTemplate(template: PassportTemplate): CreatePas
       symbolId: item.vocabularyKey ? resolveScaleTemplateSymbol(item.vocabularyKey).id : null,
     }));
   }
-  return { name: '', sections, pictures: passportTemplatePictures(template) };
+  return { name: '', sections, pictures: passportTemplatePictures(template, dictionary) };
 }

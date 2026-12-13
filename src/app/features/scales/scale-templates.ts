@@ -641,6 +641,17 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
 /** The part of the full dictionary a template needs to add search aliases to its pictures. */
 export type ScaleAliasSource = readonly Pick<VocabularyEntry, 'uk' | 'aliases'>[];
 
+/** `uk -> aliases` of the full dictionary, for `resolveScaleTemplateSymbol`. */
+export function scaleAliasMap(
+  dictionary?: ScaleAliasSource,
+): ReadonlyMap<string, readonly string[]> {
+  return new Map(
+    (dictionary ?? []).flatMap((entry) =>
+      entry.aliases ? [[entry.uk, entry.aliases] as const] : [],
+    ),
+  );
+}
+
 /**
  * `aliases` (the full dictionary, a lazy chunk) only adds search keywords to a picture that is going to
  * be saved; the pinned picture and label come from the slim index, so listing templates needs no
