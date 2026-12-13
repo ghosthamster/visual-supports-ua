@@ -34,6 +34,7 @@ import {
   validRecordingSize,
   type RecordingRecord,
 } from '../recording';
+import { validPassport, type Passport } from '../passport';
 import { validScale, type Scale } from '../scale';
 import { parseDays } from '../week';
 import { validTalkBoard, type TalkBoard } from '../talk-board';
@@ -305,6 +306,8 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   [5, (file) => ({ ...file, schemaVersion: 6 })],
   // Version 7 only adds the optional `recordingId` of story pages.
   [6, (file) => ({ ...file, schemaVersion: 7 })],
+  // Version 8 only adds `passports`; older files simply have none.
+  [7, (file) => ({ ...file, schemaVersion: 8, passports: file.passports ?? [] })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -350,6 +353,7 @@ function parseBackup(text: string) {
   try {
     backup = migrate(backup);
     const { settings, boards, stories, talkBoards = [], scales, childProfiles } = backup;
+    const passports = backup.passports ?? [];
     const rawRecordings = backup.recordings ?? [];
     if (
       backup.schemaVersion !== BACKUP_SCHEMA_VERSION ||
@@ -359,6 +363,7 @@ function parseBackup(text: string) {
       !validRecords(stories, validStory) ||
       !validRecords(talkBoards, validTalkBoard) ||
       !validRecords(scales, validScale) ||
+      !validRecords(passports, validPassport) ||
       !validBackupRecordings(rawRecordings) ||
       !validRecords(childProfiles, validProfile) ||
       !validRecords(backup.symbols, validSymbol) ||
@@ -401,6 +406,7 @@ function parseBackup(text: string) {
       stories: clean.stories,
       talkBoards: clean.talkBoards,
       scales: clean.scales,
+      passports,
       childProfiles,
       settings,
       recordings: usedRecordings(recordings, clean.talkBoards, clean.scales, clean.stories),
@@ -482,14 +488,24 @@ export class BackupService {
    */
   async exportBackup(options: { recordings?: 'include' | 'omit' } = {}): Promise<Blob> {
     const db = this.db;
-    const [symbols, boards, stories, talkBoards, scales, childProfiles, settings, recordings] =
-      await db.transaction('r', db.tables, () =>
+    const [
+      symbols,
+      boards,
+      stories,
+      talkBoards,
+      scales,
+      passports,
+      childProfiles,
+      settings,
+      recordings,
+    ] = await db.transaction('r', db.tables, () =>
         Promise.all([
           db.symbols.toArray(),
           db.boards.toArray(),
           db.stories.toArray(),
           db.talkBoards.toArray(),
           db.scales.toArray(),
+          db.passports.toArray(),
           db.childProfiles.toArray(),
           db.settings.get('app'),
           db.recordings.orderBy('createdAt').reverse().toArray(),
@@ -530,7 +546,7 @@ export class BackupService {
     );
     const backup: BackupFile = {
       app: 'visual-supports-ua',
-      schemaVersion: backupSchemaVersionFor(boards, clean.stories),
+      schemaVersion: backupSchemaVersionFor(boards, clean.stories, passports),
       exportedAt: new Date().toISOString(),
       symbols: await Promise.all(
         symbols.map(async ({ imageBlob, ...symbol }) => ({
@@ -542,6 +558,8 @@ export class BackupService {
       stories: clean.stories,
       talkBoards: clean.talkBoards,
       scales: clean.scales,
+      // Only present when there are any, so other files stay readable by older apps.
+      ...(passports.length ? { passports } : {}),
       childProfiles,
       settings,
       recordings: backupRecordings,
@@ -589,6 +607,7 @@ export class BackupService {
       stories,
       talkBoards,
       scales,
+      passports,
       symbols,
       childProfiles,
       recordings,
@@ -599,6 +618,7 @@ export class BackupService {
       stories: stories.length,
       talkBoards: talkBoards.length,
       scales: scales.length,
+      passports: passports.length,
       symbols: symbols.length,
       profiles: childProfiles.length,
       recordings: recordings.length,
@@ -608,16 +628,18 @@ export class BackupService {
 
   /** What a full replace would delete on this device. */
   async localCounts() {
-    const [boards, stories, talkBoards, scales, symbols, profiles, recordings] = await Promise.all([
+    const [boards, stories, talkBoards, scales, passports, symbols, profiles, recordings] =
+      await Promise.all([
       this.db.boards.count(),
       this.db.stories.count(),
       this.db.talkBoards.count(),
       this.db.scales.count(),
+      this.db.passports.count(),
       this.db.symbols.count(),
       this.db.childProfiles.count(),
       this.db.recordings.count(),
     ]);
-    return { boards, stories, talkBoards, scales, symbols, profiles, recordings };
+    return { boards, stories, talkBoards, scales, passports, symbols, profiles, recordings };
   }
 
   async clearAll(): Promise<void> {
@@ -664,8 +686,17 @@ export class BackupService {
 
   async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<void> {
     assertBackupSize(file);
-    const { symbols, boards, stories, talkBoards, scales, childProfiles, settings, recordings } =
-      parseBackup(await file.text());
+    const {
+      symbols,
+      boards,
+      stories,
+      talkBoards,
+      scales,
+      passports,
+      childProfiles,
+      settings,
+      recordings,
+    } = parseBackup(await file.text());
     const db = this.db;
     await db.transaction('rw', db.tables, async () => {
       // A board or story may reference a profile that was deleted on the exporting device.
@@ -685,6 +716,7 @@ export class BackupService {
         await db.stories.bulkPut(stories.map(withKnownProfile(known)));
         await db.talkBoards.bulkPut(talkBoards);
         await db.scales.bulkPut(scales);
+        await db.passports.bulkPut(passports);
         await db.recordings.bulkPut(recordings);
         if (settings) await db.settings.put(settings);
         await db.childProfiles.bulkPut(childProfiles);
@@ -703,6 +735,11 @@ export class BackupService {
         const newStories = stories.filter(
           (story, i) => !localStories[i] || story.updatedAt > localStories[i].updatedAt,
         );
+        const localPassports = await db.passports.bulkGet(passports.map(({ id }) => id));
+        const newPassports: Passport[] = passports.filter(
+          (passport, i) => !localPassports[i] || passport.updatedAt > localPassports[i].updatedAt,
+        );
+        await db.passports.bulkPut(newPassports);
         await this.mergeRecordings(recordings, newTalk, newScales, newStories);
         await db.talkBoards.bulkPut(newTalk);
         await db.scales.bulkPut(newScales);

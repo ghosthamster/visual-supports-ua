@@ -1,0 +1,249 @@
+<div class="top-bar">
+  <a class="back-link" routerLink="/passports">← Усі паспорти</a>
+
+  @if (data.passport()) {
+    <span class="save-status" role="status" aria-live="polite">
+      @switch (status()) {
+        @case ('saving') {
+          Зберігаємо…
+        }
+        @case ('saved') {
+          ✓ Збережено
+        }
+        @case ('failed') {
+          Не збережено
+        }
+        @case ('conflict') {
+          Не збережено
+        }
+      }
+    </span>
+  }
+</div>
+
+@if (data.error()) {
+  <div class="state-box">
+    <p class="error-banner" role="alert">{{ data.error() }}</p>
+    <a class="vs-btn" routerLink="/passports">До паспортів</a>
+  </div>
+}
+
+@if (status() === 'conflict') {
+  <div class="error-banner conflict" role="alert">
+    Паспорт змінено або видалено в іншій вкладці.
+    <button type="button" class="vs-btn" (click)="reload()">Завантажити нову версію</button>
+  </div>
+}
+@if (status() === 'failed') {
+  <div class="error-banner conflict" role="alert">
+    {{ error() || 'Не вдалося зберегти зміни.' }}
+    <button type="button" class="vs-btn" (click)="retry()">Зберегти ще раз</button>
+  </div>
+}
+@if (notice()) {
+  <p class="error-banner" role="status">{{ notice() }}</p>
+}
+
+<span class="sr-only" role="status" aria-live="polite">{{ announcement() }}</span>
+
+@if (data.loading()) {
+  <p role="status">Відкриваємо паспорт…</p>
+} @else if (data.passport(); as current) {
+  <div class="header-row">
+    <h1>{{ heading() }}</h1>
+    <div class="header-actions">
+      <a class="vs-btn" [routerLink]="['/passports', current.id, 'view']">Переглянути й озвучити</a>
+      <a class="vs-btn vs-btn--accent" [routerLink]="['/passports', current.id, 'print']">
+        Друк на A4
+      </a>
+      <button type="button" class="vs-btn vs-btn--secondary" (click)="duplicate()">
+        Дублювати
+      </button>
+    </div>
+  </div>
+
+  <p class="hint">
+    Пишіть коротко й від першої особи, ніби говорить дитина. Картинка до кожного пункту —
+    за бажанням. Зміни зберігаються самі.
+  </p>
+
+  <section class="section-card" aria-labelledby="identity-heading">
+    <h2
+      id="identity-heading"
+      class="band"
+      [style.background]="identityColor"
+      [style.color]="textColor(identityColor)"
+    >
+      {{ identityTitle }}
+    </h2>
+    <div class="identity">
+      <div class="photo-box">
+        @if (current.photoId && data.images().get(current.photoId); as url) {
+          <img class="photo" crossorigin="anonymous" [src]="url" alt="Фото дитини" />
+        } @else {
+          <span class="photo photo--empty" aria-hidden="true">Фото</span>
+        }
+        <div class="photo-actions">
+          <button
+            id="photo-button"
+            type="button"
+            class="vs-btn vs-btn--secondary"
+            (click)="openPhotoPicker()"
+          >
+            {{ current.photoId ? 'Змінити фото' : 'Додати фото' }}
+          </button>
+          @if (current.photoId) {
+            <button type="button" class="vs-btn vs-btn--secondary" (click)="clearPhoto()">
+              Прибрати фото
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="identity-fields">
+        <label class="field">
+          <span>Ім’я або псевдонім</span>
+          <input
+            #nameInput
+            type="text"
+            class="vs-control"
+            autocomplete="off"
+            [attr.maxlength]="maxNameLength"
+            [value]="current.name"
+            (input)="onName(nameInput.value)"
+          />
+        </label>
+        <label class="field">
+          <span>Скільки мені років (необов’язково)</span>
+          <input
+            #ageInput
+            type="text"
+            class="vs-control"
+            autocomplete="off"
+            placeholder="Наприклад: 7 років"
+            [attr.maxlength]="maxAgeLength"
+            [value]="current.age"
+            (input)="onAge(ageInput.value)"
+          />
+        </label>
+      </div>
+    </div>
+  </section>
+
+  @for (meta of sections; track meta.id) {
+    @let items = current.sections[meta.id];
+    <section class="section-card" [attr.aria-labelledby]="'heading-' + meta.id">
+      <h2
+        class="band"
+        [id]="'heading-' + meta.id"
+        [style.background]="meta.color"
+        [style.color]="textColor(meta.color)"
+      >
+        {{ meta.title }}
+      </h2>
+      <p class="section-hint">{{ meta.hint }}</p>
+
+      <ol class="items" [attr.aria-label]="meta.title">
+        @for (item of items; track $index; let i = $index) {
+          <li class="item">
+            <div class="item-picture">
+              <button
+                type="button"
+                class="picture-slot"
+                [id]="'picture-' + meta.id + '-' + i"
+                [attr.aria-label]="
+                  'Картинка пункту ' +
+                  (i + 1) +
+                  ' розділу «' +
+                  meta.title +
+                  '»: ' +
+                  (item.symbolId ? 'змінити' : 'обрати')
+                "
+                (click)="openItemPicker(meta.id, i)"
+              >
+                @if (item.symbolId && data.images().get(item.symbolId); as url) {
+                  <img crossorigin="anonymous" [src]="url" alt="" />
+                } @else {
+                  <span class="picture-placeholder">Картинка</span>
+                }
+              </button>
+              @if (item.symbolId) {
+                <button
+                  type="button"
+                  class="link-btn"
+                  [attr.aria-label]="'Прибрати картинку пункту ' + (i + 1) + ' розділу «' + meta.title + '»'"
+                  (click)="clearItemSymbol(meta.id, i)"
+                >
+                  Прибрати
+                </button>
+              }
+            </div>
+
+            <label class="item-text">
+              <span class="sr-only">Пункт {{ i + 1 }} розділу «{{ meta.title }}»</span>
+              <textarea
+                #textArea
+                class="vs-control"
+                rows="2"
+                [id]="'item-' + meta.id + '-' + i"
+                [attr.maxlength]="meta.maxTextLength"
+                [placeholder]="meta.placeholder"
+                [value]="item.text"
+                (input)="onItemText(meta.id, i, textArea.value)"
+              ></textarea>
+            </label>
+
+            <div class="item-tools">
+              <button
+                type="button"
+                class="vs-btn vs-btn--secondary icon-btn"
+                [id]="'move-up-' + meta.id + '-' + i"
+                [disabled]="i === 0"
+                [attr.aria-label]="'Перемістити пункт ' + (i + 1) + ' розділу «' + meta.title + '» вище'"
+                title="Вище"
+                (click)="moveItem(meta, i, -1)"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                class="vs-btn vs-btn--secondary icon-btn"
+                [id]="'move-down-' + meta.id + '-' + i"
+                [disabled]="i === items.length - 1"
+                [attr.aria-label]="'Перемістити пункт ' + (i + 1) + ' розділу «' + meta.title + '» нижче'"
+                title="Нижче"
+                (click)="moveItem(meta, i, 1)"
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                class="vs-btn vs-btn--secondary"
+                [attr.aria-label]="'Видалити пункт ' + (i + 1) + ' розділу «' + meta.title + '»'"
+                (click)="removeItem(meta, i)"
+              >
+                Видалити
+              </button>
+            </div>
+          </li>
+        }
+      </ol>
+
+      <button
+        type="button"
+        class="vs-btn vs-btn--secondary add-btn"
+        [id]="'add-' + meta.id"
+        [disabled]="items.length >= maxItems"
+        [attr.aria-label]="'Додати пункт до розділу «' + meta.title + '»'"
+        (click)="addItem(meta)"
+      >
+        + Додати пункт
+      </button>
+      @if (items.length >= maxItems) {
+        <span class="limit-note">Це найбільше пунктів у розділі.</span>
+      }
+    </section>
+  }
+
+  <app-symbol-picker (picked)="onPicked($event)" />
+}

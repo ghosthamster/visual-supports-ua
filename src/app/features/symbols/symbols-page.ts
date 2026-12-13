@@ -65,9 +65,10 @@ export class SymbolsPage {
     storyIds: [],
     talkBoardIds: [],
     scaleIds: [],
+    passportIds: [],
   });
   protected readonly usageText = computed(() => {
-    const { boardIds, storyIds, talkBoardIds, scaleIds } = this.usage();
+    const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds } = this.usage();
     const places: string[] = [];
     const sources: string[] = [];
     if (boardIds.length) {
@@ -85,6 +86,10 @@ export class SymbolsPage {
     if (scaleIds.length) {
       places.push(this.scalesPhrase(scaleIds.length));
       sources.push('шкал');
+    }
+    if (passportIds.length) {
+      places.push(this.passportsPhrase(passportIds.length));
+      sources.push('паспортів');
     }
     if (!places.length) return null;
     return { places: joinList(places), sources: joinList(sources) };
@@ -187,7 +192,7 @@ export class SymbolsPage {
     const record = this.toDelete();
     if (!record) return;
     if (this.usageText() && !clearReferences) return;
-    const { boardIds, storyIds, talkBoardIds, scaleIds } = this.usage();
+    const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds } = this.usage();
     this.error.set('');
     try {
       await this.library.deleteSafely(record.id, {
@@ -195,6 +200,7 @@ export class SymbolsPage {
         confirmedStoryIds: storyIds,
         confirmedTalkBoardIds: talkBoardIds,
         confirmedScaleIds: scaleIds,
+        confirmedPassportIds: passportIds,
       });
     } catch (error) {
       if (error instanceof SymbolInUseError) {
@@ -224,6 +230,12 @@ export class SymbolsPage {
   /** «в 1 шкалі», «у 2 шкалах», «у 21 шкалі». */
   protected scalesPhrase(count: number): string {
     const word = count % 10 === 1 && count % 100 !== 11 ? 'шкалі' : 'шкалах';
+    return `${count === 1 ? 'в' : 'у'} ${count} ${word}`;
+  }
+
+  /** «в 1 паспорті», «у 2 паспортах», «у 21 паспорті». */
+  protected passportsPhrase(count: number): string {
+    const word = count % 10 === 1 && count % 100 !== 11 ? 'паспорті' : 'паспортах';
     return `${count === 1 ? 'в' : 'у'} ${count} ${word}`;
   }
 

@@ -1,0 +1,125 @@
+<div class="page-head">
+  <h1>Паспорт дитини</h1>
+  <button type="button" class="vs-btn" [disabled]="busy()" (click)="createEmpty()">
+    + Новий паспорт
+  </button>
+</div>
+
+<p class="intro">
+  Одна-дві сторінки «Про мене», які допомагають новим дорослим: заміні вчителя, терапевту чи
+  вожатому. Заповніть їх разом із дитиною та родиною, а тоді покажіть на екрані або надрукуйте на
+  A4.
+</p>
+<p class="privacy">
+  Паспорт зберігається лише на цьому пристрої. Додавайте тільки те, що справді допоможе дорослим
+  краще зрозуміти дитину. Ім’я можна замінити псевдонімом.
+</p>
+
+@if (error()) {
+  <p class="error-banner" role="alert">{{ error() }}</p>
+}
+<p class="status-note" role="status">{{ status() }}</p>
+
+<section aria-labelledby="templates-heading">
+  <h2 id="templates-heading">Приклади для початку</h2>
+  <p class="section-note">
+    Це лише підказки: перепишіть кожне речення так, як воно є для вашої дитини.
+  </p>
+  <div class="templates-grid">
+    @for (entry of templates; track entry.template.id) {
+      <button
+        type="button"
+        class="template-card"
+        [disabled]="busy()"
+        (click)="createFromTemplate(entry.template)"
+      >
+        <span class="template-visual" aria-hidden="true">
+          @for (src of entry.pictures; track $index) {
+            <img crossorigin="anonymous" [src]="src" alt="" loading="lazy" />
+          }
+        </span>
+        <span class="template-body">
+          <strong class="template-title">{{ entry.template.title }}</strong>
+          <span class="template-summary">{{ entry.template.summary }}</span>
+        </span>
+      </button>
+    }
+  </div>
+</section>
+
+<section aria-labelledby="saved-heading">
+  <h2 id="saved-heading">Збережені паспорти</h2>
+  @for (card of cards(); track card.passport.id) {
+    <article class="saved-card" [attr.aria-label]="'Паспорт: ' + card.label">
+      <div class="saved-preview" aria-hidden="true">
+        @for (id of card.pictures; track id) {
+          <app-preview-symbol [id]="id" />
+        }
+      </div>
+      <div class="saved-info">
+        <a class="saved-title" [routerLink]="['/passports', card.passport.id]">{{ card.label }}</a>
+        <span class="saved-meta">
+          {{ itemCountLabel(card.count) }} · змінено {{ changedAgo(card.passport.updatedAt, now()) }}
+        </span>
+      </div>
+      <div class="saved-actions">
+        <a
+          class="vs-btn vs-btn--secondary"
+          [routerLink]="['/passports', card.passport.id, 'view']"
+          [attr.aria-label]="'Переглянути паспорт «' + card.label + '»'"
+        >
+          Переглянути
+        </a>
+        <a
+          class="vs-btn vs-btn--secondary"
+          [routerLink]="['/passports', card.passport.id, 'print']"
+          [attr.aria-label]="'Друк паспорта «' + card.label + '»'"
+        >
+          Друк
+        </a>
+        <button
+          type="button"
+          class="vs-btn vs-btn--secondary"
+          [disabled]="busy()"
+          [attr.aria-label]="'Дублювати паспорт «' + card.label + '»'"
+          (click)="duplicate(card.passport)"
+        >
+          Дублювати
+        </button>
+        <button
+          type="button"
+          class="vs-btn vs-btn--secondary"
+          [attr.aria-label]="'Видалити паспорт «' + card.label + '»'"
+          (click)="confirm.showModal()"
+        >
+          Видалити
+        </button>
+      </div>
+
+      <dialog #confirm class="confirm-dialog" [attr.aria-label]="'Видалити паспорт «' + card.label + '»'">
+        <h3>Видалити паспорт «{{ card.label }}»?</h3>
+        <p>Цю дію неможливо скасувати. Картинки з вашої бібліотеки залишаться.</p>
+        <div class="confirm-actions">
+          <button type="button" class="vs-btn vs-btn--secondary" (click)="confirm.close()">
+            Скасувати
+          </button>
+          <button
+            type="button"
+            class="vs-btn vs-btn--danger"
+            [disabled]="busy()"
+            (click)="confirm.close(); remove(card.passport)"
+          >
+            Видалити
+          </button>
+        </div>
+      </dialog>
+    </article>
+  } @empty {
+    @if (cards()) {
+      <p class="empty-note">
+        Тут з’являться створені на цьому пристрої паспорти. Почніть із прикладу вище або натисніть
+        «Новий паспорт».
+      </p>
+    }
+  }
+</section>

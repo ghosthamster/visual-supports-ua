@@ -29,6 +29,7 @@ export type NavIcon =
   | 'talk'
   | 'templates'
   | 'scales'
+  | 'passports'
   | 'sets'
   | 'symbols'
   | 'games'
@@ -57,6 +58,7 @@ export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
 export const MORE_NAV_ITEMS: readonly NavItem[] = [
   { path: '/templates', label: 'Готові дошки', icon: 'templates' },
   { path: '/scales', label: 'Шкали', icon: 'scales' },
+  { path: '/passports', label: 'Паспорт дитини', icon: 'passports' },
   { path: '/sets', label: 'Набори', icon: 'sets' },
   { path: '/symbols', label: 'Символи', icon: 'symbols', matchPrefixes: ['/vocabulary'] },
   { path: '/games', label: 'Ігри', icon: 'games' },

@@ -1,0 +1,146 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { from } from 'rxjs';
+import {
+  passportLabel,
+  passportSymbolIds,
+  PASSPORT_SECTION_IDS,
+  type Passport,
+} from '../../core/passport';
+import { PassportRepository } from '../../core/services/passport-repository';
+import { PreviewSymbol } from '../library/preview-symbol';
+import {
+  buildPassportFromTemplate,
+  PASSPORT_TEMPLATES,
+  type PassportTemplate,
+} from './passport-templates';
+import { resolveScaleTemplateSymbol } from '../scales/scale-templates';
+
+const relative = new Intl.RelativeTimeFormat('uk', { numeric: 'auto' });
+
+/** «щойно», «2 дні тому»: how long ago a passport was changed. */
+export function changedAgo(updatedAt: number, now: number): string {
+  const diff = updatedAt - now;
+  for (const [unit, ms] of [
+    ['year', 365 * 86_400_000],
+    ['month', 30 * 86_400_000],
+    ['day', 86_400_000],
+    ['hour', 3_600_000],
+    ['minute', 60_000],
+  ] as const) {
+    if (Math.abs(diff) >= ms) return relative.format(Math.trunc(diff / ms), unit);
+  }
+  return 'щойно';
+}
+
+/** «1 пункт», «2 пункти», «5 пунктів», «21 пункт». */
+export function itemCountLabel(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  const word =
+    mod10 === 1 && mod100 !== 11
+      ? 'пункт'
+      : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+        ? 'пункти'
+        : 'пунктів';
+  return `${count} ${word}`;
+}
+
+@Component({
+  selector: 'app-passports-list-page',
+  imports: [RouterLink, PreviewSymbol],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './passports-list-page.html',
+  styleUrl: './passports-list-page.scss',
+})
+export class PassportsListPage {
+  private readonly repo = inject(PassportRepository);
+  private readonly router = inject(Router);
+
+  protected readonly templates = PASSPORT_TEMPLATES.map((template) => ({
+    template,
+    pictures: template.preview.map((key) => resolveScaleTemplateSymbol(key).imageUrl ?? ''),
+  }));
+
+  protected readonly passports = signal<Passport[] | undefined>(undefined);
+  protected readonly cards = computed(() =>
+    this.passports()?.map((passport) => ({
+      passport,
+      label: passportLabel(passport),
+      count: PASSPORT_SECTION_IDS.reduce((sum, id) => sum + passport.sections[id].length, 0),
+      pictures: passportSymbolIds(passport).slice(0, 3),
+    })),
+  );
+  protected readonly now = signal(Date.now());
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected readonly status = signal('');
+  protected readonly changedAgo = changedAgo;
+  protected readonly itemCountLabel = itemCountLabel;
+
+  constructor() {
+    from(this.repo.passports)
+      .pipe(takeUntilDestroyed())
+      .subscribe({
+        next: (passports) => {
+          this.now.set(Date.now());
+          this.passports.set(passports);
+        },
+        error: () => this.error.set('Не вдалося завантажити паспорти.'),
+      });
+  }
+
+  protected createEmpty(): Promise<void> {
+    return this.open(() => this.repo.create());
+  }
+
+  protected createFromTemplate(template: PassportTemplate): Promise<void> {
+    return this.open(() => this.repo.create(buildPassportFromTemplate(template)));
+  }
+
+  protected async duplicate(passport: Passport): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.status.set('');
+    try {
+      await this.repo.duplicate(passport.id);
+      this.status.set(`Копію паспорта «${passportLabel(passport)}» створено.`);
+    } catch {
+      this.error.set('Не вдалося створити копію паспорта.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async remove(passport: Passport): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.status.set('');
+    try {
+      await this.repo.delete(passport.id);
+      this.status.set(`Паспорт «${passportLabel(passport)}» видалено.`);
+    } catch {
+      this.error.set('Не вдалося видалити паспорт.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async open(make: () => Promise<Passport>): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.status.set('');
+    try {
+      const passport = await make();
+      await this.router.navigate(['/passports', passport.id]);
+    } catch {
+      this.error.set('Не вдалося створити паспорт. Перевірте, чи є вільне місце на пристрої.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

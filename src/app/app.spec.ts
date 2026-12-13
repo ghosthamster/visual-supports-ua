@@ -49,6 +49,7 @@ describe('App', () => {
     expect(moreLinks.map((a) => a.textContent?.trim())).toEqual([
       'Готові дошки',
       'Шкали',
+      'Паспорт дитини',
       'Набори',
       'Символи',
       'Ігри',

@@ -4,6 +4,7 @@ import type { AppDb } from '../db';
 import { ARASAAC_ATTRIBUTION } from '../models';
 import { SymbolLibraryService } from './symbol-library.service';
 import { BoardRepository } from './board-repository';
+import { PassportRepository } from './passport-repository';
 import { ScaleRepository } from './scale-repository';
 import { StoryRepository } from './story-repository';
 import { TalkBoardRepository } from './talk-board-repository';
@@ -60,6 +61,51 @@ describe('SymbolLibraryService', () => {
     expect(await library.get(id)).toBeDefined();
   });
 
+  it('reports passports that use a symbol, as the photo or on an item, and clears them on delete', async () => {
+    const passports = TestBed.inject(PassportRepository);
+    const { id } = await library.save(pick);
+    const other = await library.save({ ...pick, arasaacId: 1, labelUk: 'інше' });
+    const onPhoto = await passports.create({ name: 'Фото', photoId: id });
+    const onItem = await passports.create({
+      name: 'Пункт',
+      sections: {
+        likes: [
+          { text: 'Вода', symbolId: id },
+          { text: 'Інше', symbolId: other.id },
+        ],
+        calming: [{ text: '', symbolId: id }],
+      },
+    });
+    const unrelated = await passports.create({
+      name: 'Без картинок',
+      sections: { likes: [{ text: 'Вода', symbolId: null }] },
+    });
+
+    const usage = await library.findUsage(id);
+    expect([...usage.passportIds].sort()).toEqual([onPhoto.id, onItem.id].sort());
+    expect(await library.findUsage(other.id)).toMatchObject({ passportIds: [onItem.id] });
+
+    // Without the confirmation of exactly these passports the symbol stays.
+    await expect(library.delete(id)).rejects.toMatchObject({ passports: 2 });
+    await expect(
+      library.deleteSafely(id, { confirmedPassportIds: [onPhoto.id] }),
+    ).rejects.toMatchObject({ passportIds: expect.arrayContaining([onPhoto.id, onItem.id]) });
+    expect(await library.get(id)).toBeDefined();
+
+    await library.deleteSafely(id, { confirmedPassportIds: usage.passportIds });
+    expect(await library.get(id)).toBeUndefined();
+    expect(await db.passports.get(onPhoto.id)).toMatchObject({ photoId: null });
+    const cleared = await db.passports.get(onItem.id);
+    expect(cleared?.sections.likes).toEqual([
+      { text: 'Вода', symbolId: null },
+      { text: 'Інше', symbolId: other.id },
+    ]);
+    expect(cleared?.sections.calming).toEqual([{ text: '', symbolId: null }]);
+    expect(cleared!.updatedAt).toBeGreaterThan(onItem.updatedAt);
+    expect(await db.passports.get(unrelated.id)).toEqual(unrelated);
+    expect(await library.get(other.id)).toBeDefined();
+  });
+
   it('rolls back reference clearing in every table if symbol deletion fails', async () => {
     const { id } = await library.save(pick);
     const board = await TestBed.inject(BoardRepository).create('choice', {}, (b) => ({
@@ -82,6 +128,11 @@ describe('SymbolLibraryService', () => {
         { number: 3, color: '#b8332a', label: 'Потрібна допомога', symbolId: null },
       ],
     });
+    const passport = await TestBed.inject(PassportRepository).create({
+      name: 'Марійка',
+      photoId: id,
+      sections: { likes: [{ text: 'Вода', symbolId: id }] },
+    });
     vi.spyOn(db.symbols, 'delete').mockImplementationOnce(() => {
       throw new Error('write failed');
     });
@@ -91,12 +142,14 @@ describe('SymbolLibraryService', () => {
         confirmedStoryIds: [story.id],
         confirmedTalkBoardIds: [talk.id],
         confirmedScaleIds: [scale.id],
+        confirmedPassportIds: [passport.id],
       }),
     ).rejects.toThrow('write failed');
     expect(await db.boards.get(board.id)).toEqual(board);
     expect(await db.stories.get(story.id)).toEqual(story);
     expect(await db.talkBoards.get(talk.id)).toEqual(talk);
     expect(await db.scales.get(scale.id)).toEqual(scale);
+    expect(await db.passports.get(passport.id)).toEqual(passport);
     expect(await library.get(id)).toBeDefined();
   });
 

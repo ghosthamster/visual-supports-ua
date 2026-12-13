@@ -1,0 +1,216 @@
+:host {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+h1 {
+  font-size: var(--text-2xl);
+  margin: 0;
+  flex: 1 1 12rem;
+}
+
+h2 {
+  font-size: var(--text-xl);
+  margin: var(--space-6) 0 var(--space-2);
+}
+
+h3 {
+  margin: 0;
+}
+
+.intro,
+.privacy,
+.section-note,
+.empty-note {
+  color: var(--color-text-muted);
+  margin: 0 0 var(--space-3);
+}
+
+.privacy {
+  font-size: var(--text-sm);
+}
+
+.status-note {
+  margin: 0 0 var(--space-3);
+  font-weight: var(--weight-bold);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.error-banner {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+}
+
+.templates-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+
+.template-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-4);
+  text-align: left;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-card) solid var(--color-card-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-standard);
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-primary);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.template-visual {
+  display: flex;
+  gap: var(--space-2);
+
+  img {
+    flex: 0 1 4.5rem;
+    min-width: 0;
+    aspect-ratio: 1;
+    object-fit: contain;
+    padding: var(--space-1);
+    background: var(--color-pictogram-bg);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+  }
+}
+
+.template-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.template-title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-tight);
+}
+
+.template-summary {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  line-height: var(--leading-normal);
+}
+
+.saved-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  margin-bottom: var(--space-3);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.saved-preview {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 4rem;
+
+  app-preview-symbol {
+    width: 3.5rem;
+  }
+}
+
+.saved-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.saved-title {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-extrabold);
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.saved-meta {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.saved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+
+  a {
+    text-decoration: none;
+  }
+}
+
+.confirm-dialog {
+  max-width: min(32rem, calc(100vw - var(--space-8)));
+  padding: var(--space-5);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-card) solid var(--color-card-border);
+  border-radius: var(--radius-lg);
+
+  p {
+    margin: var(--space-3) 0;
+  }
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+:host-context([data-theme='contrast']) {
+  .template-card,
+  .saved-card {
+    border-color: var(--color-card-border);
+  }
+}

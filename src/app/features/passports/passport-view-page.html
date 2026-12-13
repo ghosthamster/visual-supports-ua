@@ -1,0 +1,89 @@
+@if (data.loading()) {
+  <p role="status">Відкриваємо паспорт…</p>
+} @else if (data.error()) {
+  <div class="state-box">
+    <p class="error-banner" role="alert">{{ data.error() }}</p>
+    <a class="vs-btn" routerLink="/passports">До паспортів</a>
+  </div>
+} @else if (data.passport(); as current) {
+  <div class="top-bar">
+    <a class="vs-btn vs-btn--secondary" routerLink="/passports">← Усі паспорти</a>
+    <div class="top-actions">
+      <a class="vs-btn vs-btn--secondary" [routerLink]="['/passports', current.id]">Редагувати</a>
+      <a class="vs-btn vs-btn--accent" [routerLink]="['/passports', current.id, 'print']">
+        Друк на A4
+      </a>
+    </div>
+  </div>
+
+  <h1>Про мене</h1>
+  @if (unavailable()) {
+    <p class="notice" role="status">
+      Для цієї мови на пристрої немає голосу, тому читання вголос може не звучати.
+    </p>
+  }
+
+  <section class="card" aria-labelledby="view-identity">
+    <h2
+      id="view-identity"
+      class="band"
+      [style.background]="identityColor"
+      [style.color]="textColor(identityColor)"
+    >
+      {{ identityTitle }}
+    </h2>
+    <div class="identity">
+      @if (current.photoId && data.images().get(current.photoId); as url) {
+        <img class="photo" crossorigin="anonymous" [src]="url" alt="Фото дитини" />
+      }
+      <div class="identity-text">
+        <p class="name">{{ current.name.trim() || '…' }}</p>
+        @if (current.age.trim()) {
+          <p class="age">{{ current.age.trim() }}</p>
+        }
+      </div>
+      @if (current.name.trim()) {
+        <button type="button" class="speak" (click)="readName()">
+          <span aria-hidden="true">🔊</span>
+          <span class="sr-only">Озвучити ім’я</span>
+        </button>
+      }
+    </div>
+  </section>
+
+  @for (section of sections(); track section.meta.id) {
+    <section class="card" [attr.aria-labelledby]="'view-' + section.meta.id">
+      <h2
+        class="band"
+        [id]="'view-' + section.meta.id"
+        [style.background]="section.meta.color"
+        [style.color]="textColor(section.meta.color)"
+      >
+        {{ section.meta.title }}
+      </h2>
+      <ul class="items">
+        @for (entry of section.items; track entry.key) {
+          <li class="item" [class.is-speaking]="speaking() === entry.key">
+            @if (entry.item.symbolId && data.images().get(entry.item.symbolId); as url) {
+              <img class="picture" crossorigin="anonymous" [src]="url" alt="" />
+            }
+            <span class="text">{{ entry.text }}</span>
+            <button
+              type="button"
+              class="speak"
+              [attr.aria-label]="'Озвучити: ' + entry.label"
+              (click)="speak(entry.text, entry.key)"
+            >
+              <span aria-hidden="true">🔊</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    <p class="empty-note">
+      У цьому паспорті ще немає пунктів.
+      <a [routerLink]="['/passports', current.id]">Відкрийте редактор</a>, щоб їх додати.
+    </p>
+  }
+}
