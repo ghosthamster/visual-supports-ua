@@ -200,7 +200,7 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     steps: [
       { word: 'душова кабіна', label: 'зайти в душ' },
       { word: 'мочалка', label: 'намилитися мочалкою' },
-      { word: 'прийняти душ', label: 'змити піну' },
+      { word: 'полоскати', label: 'змити піну' },
       { word: 'витиратися', label: 'витертися рушником' },
     ],
   },
@@ -211,17 +211,16 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
       { word: 'шампунь', label: 'взяти шампунь' },
       { word: 'намилювати голову', label: 'намилити волосся' },
       { word: 'помити голову', label: 'змити шампунь' },
-      { word: 'рушник', label: 'витерти волосся' },
-      { word: 'сушити волосся', label: 'висушити феном' },
+      { word: 'рушник', label: 'витерти волосся рушником' },
+      { word: 'сушити волосся', label: 'досушити волосся феном' },
     ],
   },
   {
     id: 'put-on-shoes',
     title: 'Взуваюся',
     steps: [
-      { word: 'сідати', label: 'сісти' },
       { word: 'одягати шкарпетки', label: 'надіти шкарпетки' },
-      { word: 'взутися', label: 'взути туфлі' },
+      { word: 'перевзутися', label: 'взути кросівки' },
       { word: "зав'язати шнурки", label: 'зав’язати шнурки' },
     ],
   },
@@ -229,28 +228,27 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     id: 'set-table',
     title: 'Накриваю на стіл',
     steps: [
+      { word: 'витирати стіл', label: 'витерти стіл' },
       { word: 'скатертина', label: 'постелити скатертину' },
-      { word: 'тарілка', label: 'поставити тарілку' },
-      { word: 'виделка', label: 'покласти виделку' },
-      { word: 'сервірувати стіл', label: 'стіл накритий' },
+      { word: 'сервірувати стіл', label: 'розставити посуд' },
     ],
   },
   {
     id: 'tidy-toys',
     title: 'Прибираю іграшки',
     steps: [
-      { word: 'коробка', label: 'взяти коробку' },
+      { word: 'картонна коробка', label: 'відкрити коробку' },
       { word: 'прибирати', label: 'скласти іграшки в коробку' },
-      { word: 'полиця', label: 'поставити на полицю' },
+      { word: 'коробка', label: 'закрити коробку' },
     ],
   },
   {
     id: 'wash-dishes',
     title: 'Мию посуд',
     steps: [
-      { word: 'засіб для миття посуду', label: 'взяти засіб для посуду' },
+      { word: 'мити посуд', label: 'капнути засобу на тарілку' },
       { word: 'мити тарілки', label: 'помити тарілку' },
-      { word: 'сушарка для посуду', label: 'поставити на сушарку' },
+      { word: 'витирати посуд', label: 'витерти тарілку' },
     ],
   },
   {
@@ -258,7 +256,7 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     title: 'Поливаю квіти',
     steps: [
       { word: 'садова лійка', label: 'взяти лійку' },
-      { word: 'відкривати кран', label: 'набрати води' },
+      { word: 'відкривати кран', label: 'набрати води в лійку' },
       { word: 'поливати', label: 'полити квіти' },
     ],
   },
@@ -266,10 +264,9 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     id: 'feed-cat',
     title: 'Годую кота',
     steps: [
-      { word: 'кіт', label: 'кіт хоче їсти' },
-      { word: 'миска для собаки', label: 'насипати корм у миску' },
+      { word: 'відкривати кришку', label: 'відкрити банку з кормом' },
+      { word: 'піала', label: 'насипати корм у миску' },
       { word: 'годувати кота', label: 'дати корм коту' },
-      { word: 'мити руки', label: 'помити руки' },
     ],
   },
   {
@@ -278,16 +275,15 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     steps: [
       { word: 'банан', label: 'взяти банан' },
       { word: 'чистити банан', label: 'почистити банан' },
-      { word: 'їсти', label: 'з’їсти банан' },
+      { word: 'смітник', label: 'викинути шкірку' },
     ],
   },
   {
     id: 'eat-soup',
     title: 'Їм суп',
     steps: [
-      { word: 'сідати за стіл', label: 'сісти за стіл' },
       { word: 'ложка', label: 'взяти ложку' },
-      { word: 'їсти', label: 'їсти суп' },
+      { word: 'їсти', label: 'з’їсти суп' },
       { word: 'витирати рот', label: 'витерти рот' },
     ],
   },
@@ -296,9 +292,9 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     title: 'Іду до лікаря',
     steps: [
       { word: 'лікарня', label: 'прийти в лікарню' },
-      { word: 'чекати в черзі', label: 'чекати свою чергу' },
-      { word: 'лікар', label: 'зайти до лікаря' },
-      { word: 'стетоскоп', label: 'лікар слухає' },
+      { word: 'зал очікування', label: 'дочекатися своєї черги' },
+      { word: 'оглядовий кабінет', label: 'зайти до лікаря' },
+      { word: 'оглядати', label: 'пройти огляд' },
       { word: 'рецепт', label: 'отримати рецепт' },
     ],
   },
@@ -317,7 +313,7 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     steps: [
       { word: 'ножиці для нігтів', label: 'взяти ножиці' },
       { word: 'підстригти нігті', label: 'підстригти нігті' },
-      { word: 'пилка для нігтів', label: 'підпиляти нігті' },
+      { word: 'смітник', label: 'викинути зрізані нігті' },
     ],
   },
   {
@@ -325,9 +321,9 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     title: 'Перу одяг',
     steps: [
       { word: 'кошик для білизни', label: 'взяти брудний одяг' },
-      { word: 'прати', label: 'покласти одяг у машину' },
+      { word: 'прати', label: 'покласти одяг у пральну машину' },
       { word: 'пральна машина', label: 'увімкнути прання' },
-      { word: 'вішати білизну', label: 'розвісити білизну' },
+      { word: 'вішати білизну', label: 'розвісити одяг' },
     ],
   },
   {
