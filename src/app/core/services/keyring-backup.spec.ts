@@ -167,6 +167,9 @@ describe('keyring sets in backups', () => {
 
   it('rejects broken or duplicated sets before anything is replaced', async () => {
     const local = await repo.create({ title: 'Залишиться' });
+    await expect(
+      backups.importBackup(asFile({ ...empty, keyringSets: null }), 'replace'),
+    ).rejects.toThrow('пошкоджено');
     const good: KeyringSet = {
       ...local,
       id: 'ok',

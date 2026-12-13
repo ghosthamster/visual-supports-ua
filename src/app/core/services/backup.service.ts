@@ -310,7 +310,7 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   // Version 8 only adds `passports`; older files simply have none.
   [7, (file) => ({ ...file, schemaVersion: 8, passports: [] })],
   // Version 9 only adds `keyringSets`; older files simply have none.
-  [8, (file) => ({ ...file, schemaVersion: 9, keyringSets: file.keyringSets ?? [] })],
+  [8, (file) => ({ ...file, schemaVersion: 9 })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -356,8 +356,7 @@ function parseBackup(text: string) {
   try {
     backup = migrate(backup);
     const { settings, boards, stories, talkBoards = [], scales, childProfiles } = backup;
-    const { passports = [] } = backup;
-    const keyringSets = backup.keyringSets ?? [];
+    const { passports = [], keyringSets = [] } = backup;
     const rawRecordings = backup.recordings ?? [];
     if (
       backup.schemaVersion !== BACKUP_SCHEMA_VERSION ||
