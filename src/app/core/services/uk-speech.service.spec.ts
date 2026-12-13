@@ -162,6 +162,16 @@ describe('UkSpeechService', () => {
     expect(service.unavailable()).toBe(true);
   });
 
+  it('clears the device fallback status on stop even without speech synthesis', () => {
+    vi.stubGlobal('speechSynthesis', undefined);
+    const service = TestBed.inject(UkSpeechService);
+    service.speak('Текст без аудіофайлу.');
+    expect(service.usingDevice()).toBe(true);
+    expect(service.unavailable()).toBe(true);
+    service.stop();
+    expect(service.usingDevice()).toBe(false);
+  });
+
   describe('late voices', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());

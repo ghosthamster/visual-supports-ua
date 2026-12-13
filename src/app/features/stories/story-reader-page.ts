@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { recordingIdsOf } from '../../core/recording';
+import { DictionaryAudioService } from '../../core/services/dictionary-audio.service';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { ShowBoard } from '../boards';
@@ -42,6 +43,7 @@ export class StoryReaderPage {
   readonly session = inject(StorySession);
   private readonly injector = inject(Injector);
   private readonly speech = inject(UkSpeechService);
+  private readonly dictionary = inject(DictionaryAudioService);
   private readonly recordings = inject(RecordingRepository);
   /** The teacher's page recordings, preloaded when the story opens. */
   private readonly clips = new RecordingClips();
@@ -92,13 +94,20 @@ export class StoryReaderPage {
 
   protected readonly soundEnabled = signal(true);
   protected readonly liveStatus = signal('');
-  /** True when neither the device nor the dictionary voice can be used (talk and scale show it too). */
-  protected readonly unavailable = this.speech.unavailable;
   protected readonly canRead = computed(() => {
     const page = this.activePage();
     return !!page && (!!page.text.trim() || !!page.recordingId);
   });
-  protected readonly silent = computed(() => this.unavailable() && !this.activePage()?.recordingId);
+  protected readonly silent = computed(() => {
+    const page = this.activePage();
+    if (!page) return false;
+    // A successful clip on the previous page says nothing about this page's device voice.
+    if (!this.speech.usingDevice()) {
+      if (page.recordingId && !this.clips.missing(page.recordingId)) return false;
+      if (this.dictionary.urlFor(page.text)) return false;
+    }
+    return !page.text.trim() || this.speech.unavailable() || !this.speech.ukVoices().length;
+  });
 
   constructor() {
     effect(() => {

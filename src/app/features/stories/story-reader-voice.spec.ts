@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { routes } from '../../app.routes';
 import type { Story } from '../../core/models';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { DictionaryAudioService } from '../../core/services/dictionary-audio.service';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { StoryRepository } from '../../core/services/story-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
@@ -191,6 +192,20 @@ describe('StoryReaderPage read-aloud', () => {
     stop.mockClear();
     harness.fixture.destroy();
     expect(stop).toHaveBeenCalled();
+  });
+
+  it('shows silence only after dictionary fallback fails, without replaying on status changes', async () => {
+    await open({ autoRead: true });
+    const speech = harness.routeDebugElement!.injector.get(UkSpeechService);
+    const dictionary = TestBed.inject(DictionaryAudioService);
+    vi.spyOn(dictionary, 'urlFor').mockReturnValue('audio/uk/word.mp3');
+    speech.unavailable.set(true);
+    await next();
+    expect(root.querySelector('.muted-note')).toBeNull();
+    speech.usingDevice.set(true);
+    harness.detectChanges();
+    expect(root.querySelector('.muted-note')).not.toBeNull();
+    expect(speak).toHaveBeenCalledTimes(2);
   });
 
   it('shows «без звуку» when speech is unavailable, but not on a page with a recording', async () => {
