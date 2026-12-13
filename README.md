@@ -34,6 +34,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   with coloured heading bands. Both examples fit on two sheets. Longer profiles can use more.
   Stored in the `passports` table and included in backups (schema 8,
   written only when passports exist).
+- **Keyring cards (`/keyrings`, «Картки на брелок»):** small picture cards (S/M/L) to carry on
+  a ring or lanyard, with 3 ready-made sets (requests, emotions and more), an editor, a full-screen
+  show view and A4 printing as single-sided, duplex or fold cards with a punch-hole corner.
+  Stored in the `keyringSets` table (Dexie v7) and included in backups (schema 9, written only
+  when keyring sets exist; schema 8 when only passports exist).
 - **Communication boards (`/talk`, «Дошки спілкування»):** symbol grids with **25 ready-made
   topics**, sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
 - **Social stories (`/stories`, «Соціальні історії»):** step-by-step illustrated stories with
@@ -106,7 +111,11 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
   unique, categories are valid and text is lower-case Ukrainian, lists all conflicts and writes
   nothing if there are any (`--dry-run` only checks), and otherwise rewrites the whole file, so
   re-running with a corrected JSON replaces the previous batch and running the same JSON twice
-  changes nothing.
+  changes nothing. Afterwards run `node scripts/build-vocabulary-pins.mjs`: it regenerates the slim
+  index (`vocabulary-pins.generated.ts`, label + pictogram + category) that card sets, stories,
+  games and scales import. The full dictionary (aliases and English terms, about 490 kB) loads
+  on demand for search and for saving keywords with scale and passport templates. The service worker
+  precaches it for offline use. `npm run test:scripts` fails while the generated files are stale.
 
 ## Deployment
 

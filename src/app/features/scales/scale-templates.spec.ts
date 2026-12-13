@@ -59,8 +59,16 @@ describe('Scale templates and validation', () => {
         ).toBeTypeOf('number');
       }
 
-      const built = buildScaleFromTemplate(template);
+      const built = buildScaleFromTemplate(template, VOCABULARY_UK);
       expect(built.pictures).toHaveLength(template.levelCount);
+      for (const [index, picture] of built.pictures.entries()) {
+        const entry = VOCABULARY_UK.find((e) => e.uk === template.levels[index].vocabularyKey)!;
+        expect(picture.keywords).toEqual([entry.uk, ...(entry.aliases ?? [])]);
+        expect(picture.sourceId).toBe(String(entry.arasaacId));
+      }
+      // Without the dictionary the pinned picture is the same; only the aliases are missing.
+      const slim = buildScaleFromTemplate(template);
+      expect(slim.pictures.map((p) => p.sourceId)).toEqual(built.pictures.map((p) => p.sourceId));
       const scale: Scale = {
         id: `test-${template.id}`,
         title: built.title,

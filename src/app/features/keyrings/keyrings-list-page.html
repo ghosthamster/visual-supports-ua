@@ -1,0 +1,73 @@
+<div class="page-head">
+  <h1>Картки на брелок</h1>
+  <button type="button" class="vs-btn" [disabled]="busy()" (click)="createEmpty()">
+    + Порожній набір
+  </button>
+</div>
+
+<p class="intro">
+  Маленькі картки на кільці чи шнурку, які дитина або вчитель завжди мають при собі: «Мені потрібна
+  перерва», «Допоможіть», «Стоп». Оберіть готовий набір або складіть власний, а потім роздрукуйте
+  точно потрібного розміру з отвором для кільця.
+</p>
+
+@if (error()) {
+  <p class="error-banner" role="alert">{{ error() }}</p>
+}
+
+<section aria-labelledby="presets-heading">
+  <h2 id="presets-heading">Готові набори</h2>
+  <div class="presets-grid">
+    @for (entry of presets; track entry.preset.id) {
+      <button
+        type="button"
+        class="preset-card"
+        [disabled]="busy()"
+        (click)="createFromPreset(entry.preset)"
+      >
+        <span class="preset-visual" aria-hidden="true">
+          <app-symbol-image [symbol]="entry.picture" />
+        </span>
+        <span class="preset-body">
+          <strong class="preset-title">{{ entry.preset.title }}</strong>
+          <span class="preset-meta">{{ cardsPhrase(entry.preset.cards.length) }}</span>
+          <span class="preset-summary">{{ entry.preset.summary }}</span>
+        </span>
+      </button>
+    }
+  </div>
+</section>
+
+<section aria-labelledby="saved-heading">
+  <h2 id="saved-heading">Збережені набори</h2>
+  @for (set of sets(); track set.id) {
+    <div class="saved-card">
+      <div class="saved-info">
+        <a class="saved-title" [routerLink]="['/keyrings', set.id]">{{ set.title }}</a>
+        <span class="saved-meta">
+          {{ cardsPhrase(set.cards.length) }} · {{ sizeLabel[set.size] }}
+        </span>
+      </div>
+      <div class="saved-actions">
+        <a class="vs-btn vs-btn--secondary" [routerLink]="['/keyrings', set.id, 'show']">
+          Показати
+        </a>
+        <a class="vs-btn vs-btn--secondary" [routerLink]="['/keyrings', set.id, 'print']">
+          Друк
+        </a>
+        <button
+          type="button"
+          class="vs-btn vs-btn--secondary"
+          [attr.aria-label]="'Видалити «' + set.title + '»'"
+          (click)="remove(set)"
+        >
+          Видалити
+        </button>
+      </div>
+    </div>
+  } @empty {
+    @if (sets()) {
+      <p class="empty-note">Тут з’являться створені на цьому пристрої набори.</p>
+    }
+  }
+</section>

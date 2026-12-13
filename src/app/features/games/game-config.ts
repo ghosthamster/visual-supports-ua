@@ -1,6 +1,6 @@
 import type { SymbolRecord } from '../../core/models';
 import { CATEGORY_LABELS } from '../../data/category-labels';
-import { VOCABULARY_UK } from '../../data/vocabulary-uk';
+import { VOCABULARY_PINS } from '../../data/vocabulary-pins';
 import { shuffled } from '../activities/generator';
 import { BUILTIN_SEQUENCES } from '../activities/sequences';
 import {
@@ -47,7 +47,7 @@ export const CATEGORIES = Object.entries(CATEGORY_LABELS)
   .map(([category, name]) => ({
     id: 'category:' + category,
     name,
-    labels: VOCABULARY_UK.filter((entry) => entry.category === category && isPicture(entry.uk)).map(
+    labels: VOCABULARY_PINS.filter((entry) => entry.category === category && isPicture(entry.uk)).map(
       (entry) => entry.uk,
     ),
   }))

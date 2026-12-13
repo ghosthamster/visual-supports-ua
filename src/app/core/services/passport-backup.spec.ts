@@ -62,7 +62,6 @@ describe('passports in backups', () => {
   const json = async (file: Blob): Promise<BackupFile> => JSON.parse(await file.text());
 
   it('keeps the schema number of a backup without passports, so older apps can still restore it', async () => {
-    expect(BACKUP_SCHEMA_VERSION).toBe(BACKUP_PASSPORT_SCHEMA_VERSION);
     const plain = await json(await backups.exportBackup());
     expect(plain.schemaVersion).toBe(BACKUP_BASE_SCHEMA_VERSION);
     expect('passports' in plain).toBe(false);
@@ -152,7 +151,12 @@ describe('passports in backups', () => {
   it('does not attach an unrelated local picture when the backup lacks its symbol', async () => {
     const created = await passports.create({
       photoId: photo.id,
-      sections: { likes: [{ text: 'Гра', symbolId: photo.id }, { text: '', symbolId: photo.id }] },
+      sections: {
+        likes: [
+          { text: 'Гра', symbolId: photo.id },
+          { text: '', symbolId: photo.id },
+        ],
+      },
     });
     const file = await backups.exportBackup();
     await backups.clearAll();
@@ -253,9 +257,7 @@ describe('passports in backups', () => {
       { updatedAt: 'now' },
       { id: '' },
     ]) {
-      const bad = new Blob([
-        JSON.stringify({ ...empty, passports: [{ ...created, ...patch }] }),
-      ]);
+      const bad = new Blob([JSON.stringify({ ...empty, passports: [{ ...created, ...patch }] })]);
       await expect(backups.importBackup(bad, 'replace')).rejects.toThrow('пошкоджено');
       await expect(backups.inspectBackup(bad)).rejects.toThrow('пошкоджено');
     }

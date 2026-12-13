@@ -180,10 +180,22 @@ describe('SymbolPicker', () => {
     expect(el.querySelector('.notice')).toBeNull();
   });
 
-  it('shows the offline notice when the search is partial', async () => {
+  it('keeps partial results and retries the same query without assuming the device is offline', async () => {
     await searchFor({ results: [water], partial: true });
-    expect(text('.notice')).toBe('Немає з’єднання — показано лише збережені слова');
+    expect(text('.notice')).toContain('Не вдалося завантажити всі результати пошуку');
     expect(el.querySelectorAll('app-symbol-tile')).toHaveLength(1);
+    search.mockResolvedValueOnce({ results: [water, unnamed], partial: false });
+    el.querySelector<HTMLButtonElement>('.notice button')!.click();
+    await settle();
+    expect(search.mock.calls[1][0]).toBe('вода');
+    expect(el.querySelector('.notice')).toBeNull();
+    expect(el.querySelectorAll('app-symbol-tile')).toHaveLength(2);
+  });
+
+  it('does not claim no matches when the search was incomplete', async () => {
+    await searchFor({ results: [], partial: true });
+    expect(el.querySelector('.notice button')).not.toBeNull();
+    expect(el.querySelector('.empty')).toBeNull();
   });
 
   it('shows tips when nothing is found and «без підпису» for a blank label', async () => {

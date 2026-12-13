@@ -22,10 +22,21 @@
     />
     <label class="check">
       <input type="checkbox" [checked]="onlyMissing()" (change)="onOnlyMissing($event)" />
-      Лише без піктограми ({{ missing }})
+      Лише без піктограми ({{ missing() }})
     </label>
   </div>
-  <p class="count" role="status">Показано слів: {{ shown() }} з {{ total }}</p>
+  @if (loading()) {
+    <p class="count" role="status">
+      @if (loadFailed()) {
+        Не вдалося завантажити словник.
+        <button type="button" class="btn" (click)="retry()">Спробувати ще раз</button>
+      } @else {
+        Завантажуємо словник…
+      }
+    </p>
+  } @else {
+    <p class="count" role="status">Показано слів: {{ shown() }} з {{ total() }}</p>
+  }
 
   @for (group of groups(); track group.category) {
     <section
@@ -66,6 +77,8 @@
       </ul>
     </section>
   } @empty {
-    <p class="empty">Нічого не знайдено. Спробуйте інше слово.</p>
+    @if (!loading()) {
+      <p class="empty">Нічого не знайдено. Спробуйте інше слово.</p>
+    }
   }
 </section>

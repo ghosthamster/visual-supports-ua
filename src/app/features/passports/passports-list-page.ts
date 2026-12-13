@@ -9,6 +9,7 @@ import {
   type Passport,
 } from '../../core/passport';
 import { PassportRepository } from '../../core/services/passport-repository';
+import { VocabularyService } from '../../core/services/vocabulary.service';
 import { PreviewSymbol } from '../library/preview-symbol';
 import {
   buildPassportFromTemplate,
@@ -56,6 +57,7 @@ export function itemCountLabel(count: number): string {
 })
 export class PassportsListPage {
   private readonly repo = inject(PassportRepository);
+  private readonly dictionary = inject(VocabularyService);
   private readonly router = inject(Router);
 
   protected readonly templates = PASSPORT_TEMPLATES.map((template) => ({
@@ -96,7 +98,12 @@ export class PassportsListPage {
   }
 
   protected createFromTemplate(template: PassportTemplate): Promise<void> {
-    return this.open(() => this.repo.create(buildPassportFromTemplate(template)));
+    return this.open(async () => {
+      // Saved pictures also carry the dictionary's aliases as search keywords (a lazy chunk, cached
+      // offline); without it the passport is still created, with the label as its only keyword.
+      const dictionary = await this.dictionary.load().catch(() => undefined);
+      return this.repo.create(buildPassportFromTemplate(template, dictionary));
+    });
   }
 
   protected async duplicate(passport: Passport): Promise<void> {

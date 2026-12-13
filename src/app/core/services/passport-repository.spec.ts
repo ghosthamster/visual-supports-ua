@@ -124,13 +124,18 @@ describe('PassportRepository', () => {
     await db.symbols.bulkAdd([symbol('arasaac:1'), symbol('photo:1')]);
     const created = await repo.create({
       photoId: 'photo:1',
-      sections: { likes: [{ text: 'a', symbolId: 'arasaac:1' }, { text: 'b', symbolId: 'arasaac:9' }] },
+      sections: {
+        likes: [
+          { text: 'a', symbolId: 'arasaac:1' },
+          { text: 'b', symbolId: 'arasaac:9' },
+        ],
+      },
     });
     const pictures = await repo.pictures(created);
     expect([...pictures.keys()].sort()).toEqual(['arasaac:1', 'photo:1']);
-    expect((await repo.pictures({ ...created, photoId: null, sections: emptyPassportSections() })).size).toBe(
-      0,
-    );
+    expect(
+      (await repo.pictures({ ...created, photoId: null, sections: emptyPassportSections() })).size,
+    ).toBe(0);
   });
 
   it('duplicates a passport under a new id, once per «(копія)» suffix', async () => {
@@ -187,7 +192,9 @@ describe('database version 6', () => {
     legacy.version(5).stores({ recordings: 'id, createdAt' });
     await legacy.table('scales').add({ id: 's1', title: 'Мій голос', updatedAt: 3 });
     await legacy.table('childProfiles').add({ id: 'c1', displayName: 'Марійка' });
-    await legacy.table('recordings').add({ id: 'r1', createdAt: 1, blob: await new Response('test').blob() });
+    await legacy
+      .table('recordings')
+      .add({ id: 'r1', createdAt: 1, blob: await new Response('test').blob() });
     const previous = legacy.tables.map(({ name, schema }) => ({
       name,
       indexes: schema.indexes.map((index) => index.src),
@@ -197,7 +204,8 @@ describe('database version 6', () => {
     const upgraded = new AppDb(name);
     try {
       await upgraded.open();
-      expect(upgraded.verno).toBe(6);
+      // The passports table arrived in version 6; later versions only add tables.
+      expect(upgraded.verno).toBeGreaterThanOrEqual(6);
       for (const { name, indexes } of previous) {
         expect(upgraded.table(name).schema.indexes.map((index) => index.src)).toEqual(indexes);
       }

@@ -110,10 +110,21 @@
         placeholder="Наприклад: обід, прогулянка"
         autocomplete="off"
         [value]="query()"
-        (input)="query.set(search.value)"
+        (input)="onSearch(search.value)"
       />
     </label>
-    @if (options().length) {
+    @if (loadingOptions()) {
+      <p class="empty" role="status">
+        @if (dictionaryFailed()) {
+          Не вдалося завантажити словник.
+          <button type="button" class="choice" (click)="onSearch(query())">
+            Спробувати ще раз
+          </button>
+        } @else {
+          Завантажуємо словник…
+        }
+      </p>
+    } @else if (options().length) {
       <ul class="options" [attr.aria-label]="searching() ? 'Знайдені картинки' : 'Часті варіанти'">
         @for (option of options(); track option.arasaacId) {
           <li>

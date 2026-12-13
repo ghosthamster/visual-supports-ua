@@ -1,0 +1,266 @@
+<div class="top-bar">
+  <a class="back-link" routerLink="/keyrings">← Усі набори</a>
+
+  @if (set()) {
+    <span class="save-status" role="status" aria-live="polite">
+      @switch (status()) {
+        @case ('saving') {
+          Зберігаємо…
+        }
+        @case ('saved') {
+          ✓ Збережено
+        }
+        @case ('failed') {
+          @if (!validationMessage()) {
+            <button type="button" class="vs-btn vs-btn--secondary" (click)="retrySave()">
+              Зберегти ще раз
+            </button>
+          }
+        }
+      }
+    </span>
+  }
+</div>
+
+@if (error()) {
+  <p class="error-banner" role="alert">{{ error() }}</p>
+}
+
+@if (notice()) {
+  <p class="error-banner" role="status">{{ notice() }}</p>
+}
+
+@if (validationMessage()) {
+  <p class="error-banner" role="alert">{{ validationMessage() }}</p>
+}
+
+@if (loading()) {
+  <p role="status">Відкриваємо набір…</p>
+} @else if (set(); as current) {
+  <div class="header-row">
+    <h1>{{ current.title.trim() || 'Набір без назви' }}</h1>
+    <div class="header-actions">
+      <a class="vs-btn" [routerLink]="['/keyrings', current.id, 'show']">Показати дитині</a>
+      <a class="vs-btn vs-btn--accent" [routerLink]="['/keyrings', current.id, 'print']">
+        Друк на A4
+      </a>
+    </div>
+  </div>
+
+  <section class="settings-panel" aria-label="Налаштування набору">
+    <label class="field field--title">
+      <span>Назва набору</span>
+      <input
+        #titleInput
+        type="text"
+        class="vs-control"
+        [attr.maxlength]="maxTitleLength"
+        [value]="current.title"
+        (input)="onTitleInput(titleInput.value)"
+        (change)="onTitleCommit(titleInput)"
+        (keydown.enter)="titleInput.blur()"
+      />
+    </label>
+
+    <label class="field">
+      <span>Розмір картки</span>
+      <select
+        #sizeSelect
+        class="vs-control"
+        [value]="current.size"
+        (change)="onSize(sizeSelect.value)"
+      >
+        @for (option of sizes; track option.value) {
+          <option [value]="option.value" [selected]="option.value === current.size">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Підпис</span>
+      <select
+        #positionSelect
+        class="vs-control"
+        [value]="current.labelPosition"
+        (change)="onLabelPosition(positionSelect.value)"
+      >
+        <option value="above" [selected]="current.labelPosition === 'above'">Над малюнком</option>
+        <option value="below" [selected]="current.labelPosition === 'below'">Під малюнком</option>
+        <option value="none" [selected]="current.labelPosition === 'none'">Без підпису</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Регістр літер</span>
+      <select
+        #caseSelect
+        class="vs-control"
+        [value]="current.letterCase"
+        (change)="onLetterCase(caseSelect.value)"
+      >
+        <option value="asTyped" [selected]="current.letterCase === 'asTyped'">Як введено</option>
+        <option value="upper" [selected]="current.letterCase === 'upper'">Усі великі</option>
+        <option value="lower" [selected]="current.letterCase === 'lower'">Усі малі</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Шрифт</span>
+      <select
+        #fontSelect
+        class="vs-control"
+        [value]="current.fontFamily"
+        (change)="onFont(fontSelect.value)"
+      >
+        @for (font of fonts; track font) {
+          <option [value]="font" [selected]="font === current.fontFamily">{{ font }}</option>
+        }
+      </select>
+    </label>
+  </section>
+
+  <section class="settings-panel" aria-label="Друк і складання">
+    <label class="field">
+      <span>Отвір для кільця</span>
+      <select
+        #holeSelect
+        class="vs-control"
+        [value]="current.holeCorner"
+        (change)="onHoleCorner(holeSelect.value)"
+      >
+        @for (option of holeCorners; track option.value) {
+          <option [value]="option.value" [selected]="option.value === current.holeCorner">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+    </label>
+
+    <label class="field field--wide">
+      <span>Двобічний друк / складання</span>
+      <select
+        #sidesSelect
+        class="vs-control"
+        [value]="current.sides"
+        (change)="onSides(sidesSelect.value)"
+      >
+        @for (option of sidesOptions; track option.value) {
+          <option [value]="option.value" [selected]="option.value === current.sides">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+    </label>
+
+    <label class="checkbox-field">
+      <input
+        #roundedBox
+        type="checkbox"
+        [checked]="current.rounded"
+        (change)="onRounded(roundedBox.checked)"
+      />
+      <span>Заокруглені кути</span>
+    </label>
+  </section>
+
+  <p class="hint">{{ summary() }}</p>
+
+  <section aria-labelledby="cards-heading">
+    <div class="cards-head">
+      <h2 id="cards-heading">Картки ({{ current.cards.length }})</h2>
+      <button
+        type="button"
+        class="vs-btn"
+        [disabled]="current.cards.length >= maxCards"
+        (click)="addCard()"
+      >
+        + Додати картку
+      </button>
+    </div>
+
+    @if (!current.cards.length) {
+      <p class="hint">Додайте першу картку: оберіть малюнок і напишіть, що він означає.</p>
+    }
+
+    <ol class="cards-list" aria-label="Картки набору">
+      @for (card of current.cards; track card.id; let i = $index; let first = $first; let last = $last) {
+        <li class="card-row">
+          <button
+            type="button"
+            class="symbol-slot"
+            [attr.aria-label]="
+              (card.symbolId ? 'Змінити малюнок картки ' : 'Обрати малюнок картки ') + (i + 1)
+            "
+            (click)="changePicture(i)"
+          >
+            @if (card.symbolId && images().get(card.symbolId); as url) {
+              <img crossorigin="anonymous" [src]="url" alt="" />
+            } @else {
+              <span class="symbol-placeholder">Обрати малюнок</span>
+            }
+          </button>
+
+          <div class="card-fields">
+            <label class="field">
+              <span>Підпис картки {{ i + 1 }}</span>
+              <input
+                #labelInput
+                type="text"
+                class="vs-control"
+                [attr.maxlength]="maxLabelLength"
+                [value]="card.label"
+                (input)="onCardLabel(i, labelInput.value)"
+                (blur)="onCardBlur(i, labelInput)"
+              />
+            </label>
+
+            <div class="card-actions" role="group" [attr.aria-label]="'Дії з карткою ' + (i + 1)">
+              <button
+                type="button"
+                class="small-btn"
+                [disabled]="first"
+                [attr.aria-label]="'Перемістити картку ' + (i + 1) + ' раніше'"
+                (click)="move(i, -1)"
+              >
+                ↑ Раніше
+              </button>
+              <button
+                type="button"
+                class="small-btn"
+                [disabled]="last"
+                [attr.aria-label]="'Перемістити картку ' + (i + 1) + ' пізніше'"
+                (click)="move(i, 1)"
+              >
+                ↓ Пізніше
+              </button>
+              @if (card.symbolId) {
+                <button
+                  type="button"
+                  class="small-btn"
+                  [attr.aria-label]="'Без малюнка: картка ' + (i + 1)"
+                  (click)="clearPicture(i)"
+                >
+                  Без малюнка
+                </button>
+              }
+              <button
+                type="button"
+                class="small-btn small-btn--danger"
+                [attr.aria-label]="'Видалити картку ' + (i + 1) + ': ' + card.label"
+                (click)="remove(i)"
+              >
+                Видалити
+              </button>
+            </div>
+          </div>
+        </li>
+      }
+    </ol>
+  </section>
+
+  <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+
+  <app-symbol-picker (picked)="onPicked($event)" />
+}

@@ -1,4 +1,5 @@
 import { inject, Injectable, type OnDestroy } from '@angular/core';
+import { clearKeyringSymbol, keyringSetUsesSymbol } from '../keyring';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
 import { clearPassportSymbol, passportUsesSymbol } from '../passport';
 import { recordingIdsOf } from '../recording';
@@ -18,6 +19,7 @@ export interface SymbolUsage {
   readonly talkBoardIds: readonly string[];
   readonly scaleIds: readonly string[];
   readonly passportIds: readonly string[];
+  readonly keyringSetIds: readonly string[];
 }
 
 export class SymbolInUseError extends Error implements SymbolUsage {
@@ -26,26 +28,37 @@ export class SymbolInUseError extends Error implements SymbolUsage {
   readonly talkBoards: number;
   readonly scales: number;
   readonly passports: number;
+  readonly keyringSets: number;
   readonly boardIds: readonly string[];
   readonly storyIds: readonly string[];
   readonly talkBoardIds: readonly string[];
   readonly scaleIds: readonly string[];
   readonly passportIds: readonly string[];
+  readonly keyringSetIds: readonly string[];
 
-  constructor({ boardIds, storyIds, talkBoardIds, scaleIds, passportIds }: SymbolUsage) {
+  constructor({
+    boardIds,
+    storyIds,
+    talkBoardIds,
+    scaleIds,
+    passportIds,
+    keyringSetIds,
+  }: SymbolUsage) {
     super(
-      'Цей символ використовується на дошках, у соціальних історіях, на дошках спілкування, у шкалах або в паспортах дитини.',
+      'Цей символ використовується на дошках, у соціальних історіях, на дошках спілкування, у шкалах, у паспортах дитини або в наборах карток на брелок.',
     );
     this.boardIds = [...boardIds];
     this.storyIds = [...storyIds];
     this.talkBoardIds = [...talkBoardIds];
     this.scaleIds = [...scaleIds];
     this.passportIds = [...passportIds];
+    this.keyringSetIds = [...keyringSetIds];
     this.boards = boardIds.length;
     this.stories = storyIds.length;
     this.talkBoards = talkBoardIds.length;
     this.scales = scaleIds.length;
     this.passports = passportIds.length;
+    this.keyringSets = keyringSetIds.length;
   }
 }
 
@@ -56,6 +69,7 @@ export interface DeleteSymbolOptions {
   confirmedTalkBoardIds?: readonly string[];
   confirmedScaleIds?: readonly string[];
   confirmedPassportIds?: readonly string[];
+  confirmedKeyringSetIds?: readonly string[];
 }
 
 function sameIdSet(actual: readonly string[], expected: readonly string[]): boolean {
@@ -164,12 +178,13 @@ export class SymbolLibraryService implements OnDestroy {
 
   /** Called inside the caller's transaction so the preview and deletion use identical filters. */
   private async readUsage(id: string) {
-    const [boards, stories, talkBoards, scales, passports] = await Promise.all([
+    const [boards, stories, talkBoards, scales, passports, keyringSets] = await Promise.all([
       this.db.boards.filter((board) => boardUsesSymbol(board, id)).toArray(),
       this.db.stories.filter((story) => storyUsesSymbol(story, id)).toArray(),
       this.db.talkBoards.filter((board) => talkBoardUsesSymbol(board, id)).toArray(),
       this.db.scales.filter((scale) => scaleUsesSymbol(scale, id)).toArray(),
       this.db.passports.filter((passport) => passportUsesSymbol(passport, id)).toArray(),
+      this.db.keyringSets.filter((set) => keyringSetUsesSymbol(set, id)).toArray(),
     ]);
     const usage: SymbolUsage = {
       boardIds: boards.map((board) => board.id),
@@ -177,34 +192,38 @@ export class SymbolLibraryService implements OnDestroy {
       talkBoardIds: talkBoards.map((board) => board.id),
       scaleIds: scales.map((scale) => scale.id),
       passportIds: passports.map((passport) => passport.id),
+      keyringSetIds: keyringSets.map((set) => set.id),
     };
-    return { boards, stories, talkBoards, scales, passports, usage };
+    return { boards, stories, talkBoards, scales, passports, keyringSets, usage };
   }
 
   async findUsage(id: string): Promise<SymbolUsage> {
-    const { boards, stories, talkBoards, scales, passports } = this.db;
+    const { boards, stories, talkBoards, scales, passports, keyringSets } = this.db;
     return this.db.transaction(
       'r',
-      [boards, stories, talkBoards, scales, passports],
+      [boards, stories, talkBoards, scales, passports, keyringSets],
       async () => (await this.readUsage(id)).usage,
     );
   }
 
   /** Re-check the confirmed ids, clear references and delete the symbol under one write lock. */
   async deleteSafely(id: string, options: DeleteSymbolOptions = {}): Promise<void> {
-    const { boards, stories, talkBoards, scales, passports, symbols, recordings } = this.db;
+    const { boards, stories, talkBoards, scales, passports, keyringSets, symbols, recordings } =
+      this.db;
     await this.db.transaction(
       'rw',
-      [boards, stories, talkBoards, scales, passports, symbols, recordings],
+      [boards, stories, talkBoards, scales, passports, keyringSets, symbols, recordings],
       async () => {
         const affected = await this.readUsage(id);
-        const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds } = affected.usage;
+        const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds, keyringSetIds } =
+          affected.usage;
         if (
           !sameIdSet(boardIds, options.confirmedBoardIds ?? []) ||
           !sameIdSet(storyIds, options.confirmedStoryIds ?? []) ||
           !sameIdSet(talkBoardIds, options.confirmedTalkBoardIds ?? []) ||
           !sameIdSet(scaleIds, options.confirmedScaleIds ?? []) ||
-          !sameIdSet(passportIds, options.confirmedPassportIds ?? [])
+          !sameIdSet(passportIds, options.confirmedPassportIds ?? []) ||
+          !sameIdSet(keyringSetIds, options.confirmedKeyringSetIds ?? [])
         ) {
           throw new SymbolInUseError(affected.usage);
         }
@@ -230,6 +249,9 @@ export class SymbolLibraryService implements OnDestroy {
         }
         for (const passport of affected.passports) {
           await passports.put(clearPassportSymbol(passport, id, now));
+        }
+        for (const set of affected.keyringSets) {
+          await keyringSets.put(clearKeyringSymbol(set, id, now));
         }
         await symbols.delete(id);
       },
