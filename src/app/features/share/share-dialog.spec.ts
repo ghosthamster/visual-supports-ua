@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Board } from '../../core/models';
-import { BoardShareService } from '../../core/services/board-share.service';
+import { BoardShareService, type ShareLink } from '../../core/services/board-share.service';
 import { ShareError } from '../../core/share/board-share';
 import { setupTestDb } from '../../core/services/test-db';
 import { ShareDialog } from './share-dialog';
@@ -101,6 +101,48 @@ describe('ShareDialog', () => {
     expect(link.value).toContain('/import?b=');
     expect(link.labels?.[0].textContent).toContain('Посилання на дошку');
   });
+
+  it('ignores a late close event from a previous session after the dialog was reopened', async () => {
+    await open();
+    const dialog = root.querySelector('dialog')!;
+    // Browsers queue `close`, so it can arrive after the dialog was opened again.
+    dialog.open = false;
+    await open();
+    dialog.dispatchEvent(new Event('close'));
+    fixture.detectChanges();
+    expect(dialog.open).toBe(true);
+    expect(root.querySelector('h2')?.textContent).toBe('Поділитися дошкою');
+    expect(root.querySelector('input[readonly]')).not.toBeNull();
+  });
+
+  it.each(['success', 'failure'])(
+    'ignores a late link %s after a different board revision is shared',
+    async (result) => {
+      let finish!: () => void;
+      vi.spyOn(service, 'buildLink').mockReturnValueOnce(
+        new Promise<ShareLink>((resolve, reject) => {
+          finish = () =>
+            result === 'success'
+              ? resolve({ url: 'old', length: 3, tooLong: false, photoSlots: 0 })
+              : reject(new Error('old request failed'));
+        }),
+      );
+      const share = fixture.debugElement.children[0].componentInstance as ShareDialog;
+      share.open();
+      fixture.detectChanges();
+      root.querySelector('dialog')!.open = false;
+      fixture.componentInstance.board = { ...fixture.componentInstance.board, title: 'Нова назва' };
+      fixture.detectChanges();
+      await open();
+      const link = () => root.querySelector<HTMLInputElement>('input[readonly]')?.value;
+      const current = link();
+      finish();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(link()).toBe(current);
+      expect(root.querySelector('[role="alert"]')).toBeNull();
+    },
+  );
 
   it('warns about children’s photos, keeps them out by default and tells about the link', async () => {
     await open();

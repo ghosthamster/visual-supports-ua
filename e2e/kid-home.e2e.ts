@@ -34,6 +34,8 @@ test.describe('kid home screen', () => {
   test('full flow through every tile type and back, old exits blocked, adult gate works by mouse', async ({
     page,
   }) => {
+    // Many full page loads in a row: wall-clock time scales with how busy the machine is.
+    test.slow();
     const { boardTitle, storyTitle, talkTitle } = await seedThreeSupports(page);
 
     // Navigate to setup via «Більше» → «Дитячий екран».
@@ -168,20 +170,22 @@ test.describe('kid home screen', () => {
     await expect(page.locator('header.app-header')).toBeVisible();
   });
 
-  test('active session blocks browser Back, deep links, and invalid URLs, and exits via keyboard adult gate', async ({
-    page,
-  }) => {
-    const { boardId } = await seedThreeSupports(page);
-
-    // Build adult history entries before launching /kid.
-    await page.goto('/');
-    await page.goto('/stories');
+  /** Launches a child session with a single 2-minute timer tile, after some adult history entries. */
+  async function launchTimerSession(page: Page): Promise<void> {
+    // Enough entries that Back never runs out of pages and lands on the initial blank page.
+    for (const url of ['/', '/stories', '/settings', '/about', '/talk']) await page.goto(url);
     await page.goto('/kid/setup');
     await page.getByRole('button', { name: '2 хв', exact: true }).click();
     await page.getByRole('button', { name: /Додати таймер · 2 хв/ }).click();
     await page.getByRole('button', { name: 'Відкрити дитячий екран' }).click();
     await page.waitForURL(/\/kid$/);
     await expect(page.locator('.kid-tile')).toHaveCount(1);
+  }
+
+  // The next three tests were one long test: all those reloads did not fit in the 30 s budget
+  // on a busy machine.
+  test('active session blocks browser Back and survives a reload', async ({ page }) => {
+    await launchTimerSession(page);
 
     // Repeated browser Back stays in kid mode.
     for (let i = 0; i < 3; i++) {
@@ -195,6 +199,16 @@ test.describe('kid home screen', () => {
     await page.reload();
     await expect(page).toHaveURL(/\/kid$/);
     await expect(page.locator('header.app-header')).toHaveCount(0);
+  });
+
+  test('active session redirects deep links and invalid URLs to /kid', async ({ page }) => {
+    const { boardId } = await seedThreeSupports(page);
+    await page.goto('/kid/setup');
+    await page.getByRole('button', { name: '2 хв', exact: true }).click();
+    await page.getByRole('button', { name: /Додати таймер · 2 хв/ }).click();
+    await page.getByRole('button', { name: 'Відкрити дитячий екран' }).click();
+    await page.waitForURL(/\/kid$/);
+    await expect(page.locator('.kid-tile')).toHaveCount(1);
 
     // Deep links to editor, settings, setup, missing ?from=kid, and invalid/matrix URLs redirect to /kid.
     for (const url of [
@@ -210,6 +224,10 @@ test.describe('kid home screen', () => {
       await expect(page.locator('header.app-header')).toHaveCount(0);
       await expect(page.locator('.kid-tile')).toHaveCount(1);
     }
+  });
+
+  test('active session exits via the keyboard adult gate', async ({ page }) => {
+    await launchTimerSession(page);
 
     // Keyboard-only adult gate: focus exit button, press Enter, solve math, press Enter.
     const exitBtn = page.locator('.kid-exit-btn');
@@ -254,6 +272,8 @@ test.describe('kid home screen', () => {
   test('layout sweep at 320×568, 768×1024, 1024×768, 1920×1080 has no scrollbars for 1–6 tiles', async ({
     page,
   }) => {
+    // Many full page loads in a row: wall-clock time scales with how busy the machine is.
+    test.slow();
     await seedThreeSupports(page);
 
     // Add 3 supports + 3 timer presets = 6 tiles total, then test counts 1 to 6.

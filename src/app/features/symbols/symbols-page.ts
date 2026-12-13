@@ -176,8 +176,9 @@ export class SymbolsPage {
     );
   }
 
-  /** The `close` event is queued, so it can arrive after another symbol's dialog was requested. */
+  /** Request ids protect the next render, and open protects the dialog once it is shown. */
   protected onDeleteDialogClosed(): void {
+    if (this.deleteDialog().nativeElement.open) return;
     if (this.deleteRequest === this.shownDeleteRequest) this.toDelete.set(null);
   }
 

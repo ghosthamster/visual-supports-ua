@@ -88,6 +88,16 @@ export class BackupPanel {
     });
   }
 
+  // `close` is a queued task: once a dialog was reopened, a late event belongs to its previous
+  // session and must not wipe the new one's state.
+  protected reviewClosed(dialog: HTMLDialogElement) {
+    if (!dialog.open) this.pending.set(undefined);
+  }
+
+  protected voiceChoiceClosed(dialog: HTMLDialogElement) {
+    if (!dialog.open) this.tooLarge.set(undefined);
+  }
+
   protected downloadWithoutRecordings(choice: HTMLDialogElement) {
     const info = this.tooLarge();
     choice.close();

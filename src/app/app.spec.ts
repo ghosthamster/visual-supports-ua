@@ -169,7 +169,7 @@ describe('App', () => {
     await router.navigateByUrl('/stories');
     await fixture.whenStable();
     expect(trigger.classList.contains('active')).toBe(false);
-  }, 20_000);
+  });
 
   it('opens the theme popover, selects a theme, and returns focus to the trigger', async () => {
     const fixture = TestBed.createComponent(App);

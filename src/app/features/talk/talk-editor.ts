@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   computed,
   DestroyRef,
@@ -50,6 +51,7 @@ import { TalkShow } from './talk-show';
   host: { '(window:beforeunload)': 'guardUnload($event)' },
 })
 export class TalkEditor {
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly repo = inject(TalkBoardRepository);
   private readonly library = inject(SymbolLibraryService);
   private readonly recordings = inject(RecordingRepository);
@@ -80,12 +82,10 @@ export class TalkEditor {
   protected readonly cuts = signal(false);
   protected readonly index = signal(0);
   protected readonly draft = signal<TalkCell | null>(null);
-  // Recordings made in the open dialog (dropped if it is cancelled), and every one made while
-  // this editor is open (dropped when it closes, unless a saved board uses them). A recording a
-  // cell stops using is deleted by the board save itself, in the same transaction.
-  private madeInDialog = new Set<string>();
+  // Only the latest recording made in this draft can still be applied.
+  private draftRecording?: string;
+  // Recheck all clips when leaving, including ones whose board save failed or was coalesced.
   private readonly made = new Set<string>();
-  private applied = false;
 
   constructor() {
     void this.load(inject(ActivatedRoute).snapshot.paramMap.get('id')!);
@@ -125,8 +125,8 @@ export class TalkEditor {
   }
 
   protected edit(index: number, dialog: HTMLDialogElement) {
-    this.madeInDialog.clear();
-    this.applied = false;
+    // The previous session's close event may still be queued.
+    this.discardDraft();
     this.index.set(index);
     const cell = this.visible()[index];
     this.draft.set(cell && { ...cell });
@@ -152,14 +152,14 @@ export class TalkEditor {
   }
 
   protected recorded(id: string) {
-    this.dropRecording(this.draft()?.recordingId);
-    this.madeInDialog.add(id);
+    this.dropRecording();
+    this.draftRecording = id;
     this.made.add(id);
     this.draft.update((cell) => cell && { ...cell, recordingId: id });
   }
 
   protected recordingRemoved() {
-    this.dropRecording(this.draft()?.recordingId);
+    this.dropRecording();
     this.draft.update((cell) => {
       if (!cell) return cell;
       const rest = { ...cell };
@@ -172,22 +172,28 @@ export class TalkEditor {
    * A recording made in this dialog and replaced again goes away at once. A saved one stays until
    * the board that used it is saved without it: a failed save must never lose it.
    */
-  private dropRecording(id: string | undefined) {
-    if (id && this.madeInDialog.delete(id)) void this.recordings.deleteUnreferenced([id]);
+  private dropRecording() {
+    if (this.draftRecording) void this.recordings.deleteUnreferenced([this.draftRecording]);
+    this.draftRecording = undefined;
   }
 
-  /**
-   * Runs whenever the cell dialog closes (Save, Cancel, Escape): dropping the draft destroys the
-   * recorder, which stops a running recording, releases the microphone and stops playback.
-   */
-  protected dialogClosed() {
-    if (!this.applied) void this.recordings.deleteUnreferenced(this.madeInDialog);
-    this.madeInDialog.clear();
+  protected dialogClosed(dialog: HTMLDialogElement) {
+    // A queued close event may belong to a previous session.
+    if (!dialog.open) this.discardDraft();
+  }
+
+  private discardDraft() {
+    this.dropRecording();
     this.draft.set(null);
+    // Render the empty draft before another edit can reuse the recorder. Destroying it stops
+    // the microphone and playback and prevents an unfinished store from reaching the next cell.
+    if (this.recorder()) this.cdr.detectChanges();
   }
 
   protected apply(cell: TalkCell | null, dialog: HTMLDialogElement) {
-    this.applied = true;
+    // Only the clip passed to the board is protected while its save is pending. Clearing the
+    // cell leaves any newly recorded clip in the draft for disposal.
+    if (cell?.recordingId === this.draftRecording) this.draftRecording = undefined;
     const cells = [...this.board()!.cells];
     cells[this.index()] = cell && { ...cell, label: cell.label.trim() };
     this.update({ cells });

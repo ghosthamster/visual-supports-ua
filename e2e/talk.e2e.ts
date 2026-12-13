@@ -51,18 +51,22 @@ test.describe('tablet', () => {
     await page.getByRole('button', { name: 'Показати дитині' }).click();
     const show = page.getByRole('dialog', { name: /Режим показу/ });
     const first = show.getByRole('button', { name: 'я', exact: true });
+    const said = (...texts: string[]) => texts.map((text) => text + '/uk-UA/uk-UA');
+    // A tap that is still waiting for the voice files is replaced by the next tap, so let each
+    // word be spoken before the next one: how soon the files are ready depends on the machine.
     await first.press('Enter');
     await expect(first).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => spoken).toEqual(said('я'));
     await show.getByRole('button', { name: 'хочу', exact: true }).tap();
     await expect(first).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => spoken).toEqual(said('я', 'хочу'));
     const last = show.getByRole('button', { name: 'ще раз', exact: true });
     await expect(last).toHaveCSS('border-color', 'rgb(43, 138, 78)');
     await last.tap();
     await expect(show.locator('output')).toHaveText('я хочу ще раз');
+    await expect.poll(() => spoken).toEqual(said('я', 'хочу', 'ще раз'));
     await show.getByRole('button', { name: 'Сказати' }).click();
-    await expect
-      .poll(() => spoken)
-      .toEqual(['я', 'хочу', 'ще раз', 'я хочу ще раз'].map((text) => text + '/uk-UA/uk-UA'));
+    await expect.poll(() => spoken).toEqual(said('я', 'хочу', 'ще раз', 'я хочу ще раз'));
     await show.getByRole('button', { name: 'Стерти останнє' }).tap();
     await expect(show.locator('output')).toHaveText('я хочу');
     await expect(show.getByRole('button', { name: 'хочу', exact: true })).toHaveAttribute(
