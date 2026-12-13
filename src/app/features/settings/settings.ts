@@ -16,13 +16,14 @@ import { type AppSettings, HAIR_OPTIONS, SKIN_OPTIONS } from '../../core/models'
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { BackupPanel } from './backup-panel';
+import { OfflineVoicePanel } from './offline-voice-panel';
 import { ProfilePanel } from './profile-panel';
 import { VoicePanel } from './voice-panel';
 
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, BackupPanel, ProfilePanel, VoicePanel],
+  imports: [FormsModule, BackupPanel, OfflineVoicePanel, ProfilePanel, VoicePanel],
   templateUrl: './settings.html',
   styleUrls: ['../library/controls.scss', './panel.scss', './settings.scss'],
 })
