@@ -29,6 +29,10 @@ describe('AppTitleStrategy', () => {
     link.rel = 'canonical';
     link.href = 'https://visualhelp.party/';
     document.head.appendChild(link);
+    const ogUrl = document.createElement('meta');
+    ogUrl.setAttribute('property', 'og:url');
+    ogUrl.content = 'https://visualhelp.party/';
+    document.head.appendChild(ogUrl);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -39,9 +43,15 @@ describe('AppTitleStrategy', () => {
 
     await router.navigateByUrl('/about?x=1#top');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/about');
+    expect(ogUrl.content).toBe('https://visualhelp.party/about');
+
+    await router.navigateByUrl('/templates');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/templates');
 
     await router.navigateByUrl('/board/abc/edit');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/');
+    expect(ogUrl.content).toBe('https://visualhelp.party/');
     link.remove();
+    ogUrl.remove();
   });
 });

@@ -226,4 +226,90 @@ test.describe('first-visit welcome and /about', () => {
       }
     });
   }
+  test.describe('first screen on a phone', () => {
+    test.use({ viewport: { width: 360, height: 740 } });
+
+    test('says it is free, shows the start buttons early and drops the duplicate board-type strip', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      const hero = page.locator('app-welcome-hero');
+      await expect(hero).toBeVisible();
+      const perks = hero.getByRole('list', { name: 'Коротко про застосунок' });
+      await expect(perks).toContainText('Безкоштовно');
+      await expect(perks).toContainText('Без реєстрації');
+      await expect(perks).toContainText('Працює офлайн');
+      // The five board types are repeated by the «Створити» tiles right below the banner.
+      await expect(hero.getByRole('list', { name: 'Що можна створити' })).toBeHidden();
+      await page.evaluate(() => document.fonts.ready);
+      const start = hero.getByRole('button', { name: /Створити дошку/ });
+      const nav = page.getByRole('navigation', { name: 'Основна навігація' });
+      await expect(start).toBeInViewport({ ratio: 1 });
+      expect(await start.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
+        await nav.evaluate((el) => el.getBoundingClientRect().top),
+      );
+      const dismiss = await hero.getByRole('button', { name: 'Сховати привітання' }).boundingBox();
+      expect(dismiss?.width).toBeGreaterThanOrEqual(44);
+      expect(dismiss?.height).toBeGreaterThanOrEqual(44);
+    });
+
+    test('footer credit link and the backup link are comfortable tap targets', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.locator('app-welcome-hero')).toBeVisible();
+      for (const link of [
+        page.getByRole('link', { name: 'ARASAAC' }),
+        page.getByRole('link', { name: 'Резервна копія' }),
+      ]) {
+        const box = await link.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+      }
+    });
+  });
+
+  test('the loading shell is replaced by the app and each page names itself in the head', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('vs-ua-theme', 'contrast'));
+    let resume!: () => void;
+    const paused = new Promise<void>((resolve) => (resume = resolve));
+    await page.route('**/main*.js', async (route) => {
+      await paused;
+      await route.continue();
+    });
+    await page.goto('/templates', { waitUntil: 'commit' });
+    const bar = page.locator('.boot-bar');
+    await expect(bar).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(page.locator('.boot').getByRole('status')).toBeVisible();
+    // Unlike the production build, ng serve loads the root rem size from an external stylesheet.
+    await page.waitForFunction(() =>
+      Boolean(getComputedStyle(document.documentElement).getPropertyValue('--text-base')),
+    );
+    const height = await bar.evaluate((el) => el.getBoundingClientRect().height);
+    resume();
+    const header = page.locator('.app-header');
+    await expect(header).toBeVisible();
+    expect(await header.evaluate((el) => el.getBoundingClientRect().height)).toBe(height);
+    await expect(page.locator('.boot')).toHaveCount(0);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      'https://visualhelp.party/templates',
+    );
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+      'content',
+      'https://visualhelp.party/templates',
+    );
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      'content',
+      'summary_large_image',
+    );
+    await page.locator('.brand').click();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      'https://visualhelp.party/',
+    );
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+      'content',
+      'https://visualhelp.party/',
+    );
+  });
 });
