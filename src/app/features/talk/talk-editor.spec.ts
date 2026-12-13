@@ -1,10 +1,15 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
+import { RecordingRepository } from '../../core/services/recording-repository';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
+import { VoiceRecorderService } from '../../core/services/voice-recorder.service';
 import type { TalkBoard } from '../../core/talk-board';
+import { button } from '../library/test-controls';
+import { VoiceRecorder } from '../recording/voice-recorder';
 import { TalkEditor } from './talk-editor';
 
 const board: TalkBoard = {
@@ -27,16 +32,28 @@ const board: TalkBoard = {
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe('TalkEditor cell dialog', () => {
-  it('ignores the queued close event of a previous session once the dialog is reopened', async () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  async function setup() {
+    const discarded: string[] = [];
+    const recordings = {
+      add: vi.fn(),
+      delete: vi.fn().mockResolvedValue(undefined),
+      deleteUnreferenced: vi.fn(async (ids: Iterable<string>) => {
+        discarded.push(...ids);
+      }),
+    };
+    const save = vi.fn(async (saved: TalkBoard) => saved);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
+        { provide: RecordingRepository, useValue: recordings },
         {
           provide: TalkBoardRepository,
           useValue: {
             get: vi.fn(async () => board),
             pictures: vi.fn(async () => new Map()),
-            save: vi.fn(async (saved: TalkBoard) => saved),
+            save,
           },
         },
       ],
@@ -49,8 +66,7 @@ describe('TalkEditor cell dialog', () => {
     const dialog = root.querySelector('dialog')!;
     const cells = () => root.querySelectorAll<HTMLButtonElement>('.cell app-symbol-card button');
     const label = () => dialog.querySelector<HTMLInputElement>('input.vs-control');
-    const cancel = () =>
-      Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent?.includes('Скасувати'))!;
+    const cancel = () => button(dialog, 'Скасувати');
 
     const settle = async () => {
       harness.detectChanges();
@@ -60,6 +76,63 @@ describe('TalkEditor cell dialog', () => {
 
     cells()[0].click();
     await settle();
+    const recorder = () =>
+      harness.fixture.debugElement.query(By.directive(VoiceRecorder))
+        .componentInstance as VoiceRecorder;
+    return { dialog, cells, label, cancel, settle, recorder, recordings, discarded, save };
+  }
+
+  it('discards a recording that finishes saving after Escape and a quick reopen', async () => {
+    const { dialog, cells, settle, recordings } = await setup();
+    vi.spyOn(VoiceRecorderService.prototype, 'record').mockResolvedValue({
+      blob: new Blob(['voice']),
+      durationMs: 500,
+    });
+    let finish!: (id: string) => void;
+    recordings.add.mockReturnValue(new Promise<string>((resolve) => (finish = resolve)));
+    button(dialog, 'Записати голос').click();
+    await settle();
+    expect(recordings.add).toHaveBeenCalledOnce();
+
+    // Escape closes the native dialog before its queued close event arrives.
+    dialog.open = false;
+    cells()[1].click();
+    finish('late');
+    await settle();
+    dialog.dispatchEvent(new Event('close'));
+    await settle();
+    expect(recordings.delete).toHaveBeenCalledWith('late');
+    expect(dialog.textContent).not.toContain('Прослухати');
+    expect(button(dialog, 'Зберегти').disabled).toBe(false);
+  });
+
+  it('discards only unused clips on quick reopen, even during a save', async () => {
+    const { dialog, cells, cancel, settle, recorder, discarded, save } = await setup();
+    let finish!: (saved: TalkBoard) => void;
+    save.mockReturnValueOnce(new Promise<TalkBoard>((resolve) => (finish = resolve)));
+    recorder().recorded.emit('kept');
+    await settle();
+    button(dialog, 'Зберегти').click();
+    cells()[0].click();
+    await settle();
+    expect(save.mock.calls[0][0].cells[0]?.recordingId).toBe('kept');
+    recorder().recorded.emit('cancelled');
+    cancel().click();
+    cells()[1].click();
+    await settle();
+    recorder().recorded.emit('cleared');
+    button(dialog, 'Очистити клітинку').click();
+    cells()[0].click();
+    await nextTask();
+    await settle();
+    expect(discarded).toEqual(['cancelled', 'cleared']);
+    expect(dialog.textContent).toContain('Прослухати');
+    finish(save.mock.calls[0][0]);
+    await settle();
+  });
+
+  it('ignores the queued close event of a previous session once the dialog is reopened', async () => {
+    const { dialog, cells, label, cancel, settle } = await setup();
     expect(dialog.open).toBe(true);
     expect(label()?.value).toBe('читати');
 

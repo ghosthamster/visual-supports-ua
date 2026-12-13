@@ -29,6 +29,8 @@ export class ShareDialog {
   protected readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly linkField = viewChild<ElementRef<HTMLInputElement>>('linkField');
 
+  // Link building, downloads and clipboard writes can finish after another open.
+  private session = 0;
   protected readonly isOpen = signal(false);
   protected readonly withPhotos = signal(false);
   protected readonly link = signal<ShareLink | null>(null);
@@ -40,6 +42,8 @@ export class ShareDialog {
   protected readonly photos = computed(() => this.service.countPhotos(this.board()));
 
   open(): void {
+    this.session++;
+    this.busy.set(false);
     this.withPhotos.set(false);
     this.link.set(null);
     this.linkFailed.set(false);
@@ -47,25 +51,26 @@ export class ShareDialog {
     this.error.set('');
     this.isOpen.set(true);
     this.dialog().nativeElement.showModal();
-    void this.prepareLink();
+    void this.prepareLink(this.session);
   }
 
   protected close(): void {
     this.dialog().nativeElement.close();
   }
 
-  private async prepareLink(): Promise<void> {
+  private async prepareLink(session: number): Promise<void> {
     const board = this.board();
     try {
       const link = await this.service.buildLink(board);
-      if (this.isOpen()) this.link.set(link);
+      if (session === this.session) this.link.set(link);
     } catch {
-      this.linkFailed.set(true);
+      if (session === this.session) this.linkFailed.set(true);
     }
   }
 
   protected async download(): Promise<void> {
     if (this.busy()) return;
+    const session = this.session;
     this.busy.set(true);
     this.error.set('');
     this.status.set('');
@@ -77,24 +82,28 @@ export class ShareDialog {
       anchor.download = file.fileName;
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      if (session !== this.session) return;
       this.status.set(
         `Файл «${file.fileName}» збережено. Надішліть його колезі: у «Мої дошки» його можна перетягнути на сторінку.`,
       );
     } catch (error) {
+      if (session !== this.session) return;
       this.error.set(this.failure(error, 'Не вдалося створити файл. Спробуйте ще раз.'));
     } finally {
-      this.busy.set(false);
+      if (session === this.session) this.busy.set(false);
     }
   }
 
   protected async copy(): Promise<void> {
+    const session = this.session;
     const link = this.link();
     if (!link || link.tooLong) return;
     this.error.set('');
     try {
       await navigator.clipboard.writeText(link.url);
-      this.status.set('Посилання скопійовано.');
+      if (session === this.session) this.status.set('Посилання скопійовано.');
     } catch {
+      if (session !== this.session) return;
       // No clipboard access (an insecure page, or a denied permission): let them copy by hand.
       const field = this.linkField()?.nativeElement;
       field?.focus();
@@ -104,6 +113,7 @@ export class ShareDialog {
   }
 
   protected async shareNatively(): Promise<void> {
+    const session = this.session;
     const link = this.link();
     const board = this.board();
     this.error.set('');
@@ -117,6 +127,7 @@ export class ShareDialog {
         return;
       }
       const file = await this.service.buildFile(board, this.withPhotos());
+      if (session !== this.session) return;
       const shared = new File([file.blob], file.fileName, { type: 'application/json' });
       if (navigator.canShare?.({ files: [shared] })) {
         await navigator.share({ title: board.title, files: [shared] });
@@ -126,6 +137,7 @@ export class ShareDialog {
         );
       }
     } catch (error) {
+      if (session !== this.session) return;
       // Closing the system share sheet is not an error.
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
         this.error.set(
@@ -151,6 +163,7 @@ export class ShareDialog {
   protected closed(): void {
     // `close` is a queued task: after a quick reopen it belongs to the previous session.
     if (this.dialog().nativeElement.open) return;
+    this.session++;
     this.isOpen.set(false);
   }
 }

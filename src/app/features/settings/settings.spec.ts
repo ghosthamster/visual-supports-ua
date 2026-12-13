@@ -185,6 +185,20 @@ describe('Settings', () => {
       expect(text).toContain('Скасувати');
     });
 
+    it('keeps the new voice choice when the previous close arrives late', async () => {
+      await click('Зберегти резервну копію');
+      const choice = dialog();
+      choice.open = false;
+      backup.recordingExportInfo.mockResolvedValue({ ...info, count: 5 });
+      await click('Зберегти резервну копію');
+      choice.dispatchEvent(new Event('close'));
+      await fixture.whenStable();
+      expect(dialog().textContent).toContain('Записів голосу — 5');
+      await click('Експортувати без записів голосу', dialog());
+      expect(backup.exportBackup).toHaveBeenCalledWith({ recordings: 'omit' });
+      expect(root.textContent).toContain('без записів голосу (пропущено: 5)');
+    });
+
     it('cancelling exports nothing', async () => {
       await click('Зберегти резервну копію');
       await click('Скасувати', dialog());
