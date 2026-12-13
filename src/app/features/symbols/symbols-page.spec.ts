@@ -105,6 +105,20 @@ describe('SymbolsPage', () => {
     });
   });
 
+  it('keeps the new deletion target if a previous close arrives after showModal', async () => {
+    const dialog = el.querySelector<HTMLDialogElement>('.confirm-delete')!;
+    await click('[aria-label="Видалити: дім"]');
+    await waitForUi(() => expect(dialog.open).toBe(true));
+    dialog.open = false;
+    await click('[aria-label="Видалити: вода"]');
+    await waitForUi(() => expect(dialog.open).toBe(true));
+    dialog.dispatchEvent(new Event('close'));
+    fixture.detectChanges();
+    expect(dialog.querySelector('h2')?.textContent).toContain('Видалити «вода»?');
+    await click('dialog .btn:not(.solid)');
+    await waitForUi(() => expect(dialog.querySelector('h2')).toBeNull());
+  });
+
   it('deletes only after confirmation', async () => {
     await click('[aria-label="Видалити: дім"]');
     await waitForUi(() => {

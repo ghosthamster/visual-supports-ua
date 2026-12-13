@@ -185,6 +185,20 @@ describe('Settings', () => {
       expect(text).toContain('Скасувати');
     });
 
+    it('keeps the new voice choice when the previous close arrives late', async () => {
+      await click('Зберегти резервну копію');
+      const choice = dialog();
+      choice.open = false;
+      backup.recordingExportInfo.mockResolvedValue({ ...info, count: 5 });
+      await click('Зберегти резервну копію');
+      choice.dispatchEvent(new Event('close'));
+      await fixture.whenStable();
+      expect(dialog().textContent).toContain('Записів голосу — 5');
+      await click('Експортувати без записів голосу', dialog());
+      expect(backup.exportBackup).toHaveBeenCalledWith({ recordings: 'omit' });
+      expect(root.textContent).toContain('без записів голосу (пропущено: 5)');
+    });
+
     it('cancelling exports nothing', async () => {
       await click('Зберегти резервну копію');
       await click('Скасувати', dialog());
@@ -255,6 +269,20 @@ describe('Settings', () => {
     expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
     expect(settings.load).toHaveBeenCalledTimes(1);
     expect(dialog()).toBeNull();
+  });
+
+  it('ignores a late close event from a previous review once the dialog is open again', async () => {
+    await pickFile();
+    const review = dialog();
+    // Browsers queue `close`: the dialog is closed and reopened before the event arrives.
+    review.open = false;
+    await pickFile();
+    review.dispatchEvent(new Event('close'));
+    await fixture.whenStable();
+    expect(dialog()).toBe(review);
+    expect(review.textContent).toMatch(/Дошок — 3, символів — 45/);
+    await click('Об’єднати');
+    expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
   });
 
   it('allows cancellation and requires a separate confirmation for replacement', async () => {

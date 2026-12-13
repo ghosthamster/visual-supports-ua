@@ -133,7 +133,7 @@
         </div>
       </div>
     }
-    <dialog #dialog aria-labelledby="cell-title" (close)="dialogClosed()">
+    <dialog #dialog aria-labelledby="cell-title" (close)="dialogClosed(dialog)">
       <h2 id="cell-title">Клітинка {{ index() + 1 }}</h2>
       @if (draft(); as cell) {
         @if (records().get(cell.symbolId); as record) {

@@ -31,7 +31,11 @@ function persist(scale: Scale, updatedAt: number): Scale {
   };
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Autosave runs 250 ms after the last edit. Wait for what it does instead of sleeping a fixed
+ * time: on a busy machine a fixed sleep ends before the save has happened.
+ */
+const eventually = (check: () => void) => vi.waitFor(check, { timeout: 4000, interval: 20 });
 
 describe('ScaleEditorPage', () => {
   afterEach(() => {
@@ -72,16 +76,14 @@ describe('ScaleEditorPage', () => {
 
     label.value = 'Тихий ';
     label.dispatchEvent(new Event('input'));
-    await sleep(300);
+    await eventually(() => expect(saves.at(-1)?.levels[0].label).toBe('Тихий '));
     await settle(harness);
-    expect(saves.at(-1)?.levels[0].label).toBe('Тихий ');
     expect(label.value).toBe('Тихий ');
 
     label.value = 'Тихий голос';
     label.dispatchEvent(new Event('input'));
-    await sleep(300);
+    await eventually(() => expect(saves.at(-1)?.levels[0].label).toBe('Тихий голос'));
     await settle(harness);
-    expect(saves.at(-1)?.levels[0].label).toBe('Тихий голос');
     expect(label.value).toBe('Тихий голос');
 
     label.value = 'Тихий голос  ';
@@ -111,8 +113,7 @@ describe('ScaleEditorPage', () => {
 
     label.value = 'Тихий ';
     label.dispatchEvent(new Event('input'));
-    await sleep(300);
-    expect(resolvers).toHaveLength(1);
+    await eventually(() => expect(resolvers).toHaveLength(1));
     resolvers[0]();
     await settle(harness);
     // Autosave finished; the field still holds the untrimmed draft the user is typing.
@@ -120,7 +121,7 @@ describe('ScaleEditorPage', () => {
 
     label.value = 'Тихий голос';
     label.dispatchEvent(new Event('input'));
-    await sleep(300);
+    await eventually(() => expect(repoStub.save).toHaveBeenCalledTimes(2));
     const last = repoStub.save.mock.calls.at(-1)![0] as Scale;
     expect(last.levels[0].label).toBe('Тихий голос');
     expect(last.updatedAt).toBe(101);
@@ -179,7 +180,7 @@ describe('ScaleEditorPage', () => {
     const title = root.querySelector<HTMLInputElement>('input.vs-control')!;
     title.value = 'Інша назва';
     title.dispatchEvent(new Event('input'));
-    await sleep(300);
+    await eventually(() => expect(repoStub.save).toHaveBeenCalled());
     await settle(harness);
     expect(root.textContent).toContain('Піктограму не знайдено');
     expect(root.querySelectorAll('.clear-symbol-btn')).toHaveLength(0);

@@ -30,8 +30,12 @@ const NATURAL: FakeVoice = {
 interface SpeechMockOptions {
   /** Online voices fire an utterance error instead of speaking. */
   failRemote?: boolean;
-  /** Ukrainian voices only show up after this many milliseconds (English ones are there at once). */
-  lateMs?: number;
+  /**
+   * Ukrainian voices only show up once the test calls `releaseVoices(page)` (English ones are
+   * there at once). Waiting for a timer instead would make the "no voice yet" state depend on how
+   * fast the page loads.
+   */
+  late?: boolean;
 }
 
 async function mockSpeech(page: Page, voices: FakeVoice[], options: SpeechMockOptions = {}) {
@@ -39,12 +43,13 @@ async function mockSpeech(page: Page, voices: FakeVoice[], options: SpeechMockOp
   await page.exposeFunction('recordSpeech', (line: string) => spoken.push(line));
   await page.addInitScript(
     ([list, opts]) => {
-      const started = Date.now();
       const english = { name: 'Samantha', lang: 'en-US', voiceURI: 'sam' };
       Object.defineProperty(window, 'speechSynthesis', {
         value: Object.assign(new EventTarget(), {
           getVoices: () =>
-            Date.now() - started >= (opts.lateMs ?? 0) ? [english, ...list] : [english],
+            !opts.late || Reflect.get(window, 'ukrainianVoicesReady')
+              ? [english, ...list]
+              : [english],
           cancel: () => undefined,
           speak: (u: SpeechSynthesisUtterance) => {
             Reflect.get(window, 'recordSpeech')([u.text, u.voice?.voiceURI, u.rate].join('|'));
@@ -64,6 +69,11 @@ async function mockSpeech(page: Page, voices: FakeVoice[], options: SpeechMockOp
     [voices, options] as const,
   );
   return spoken;
+}
+
+/** Lets the Ukrainian voices of a `late` mock appear, without any `voiceschanged` event. */
+function releaseVoices(page: Page) {
+  return page.evaluate(() => Reflect.set(window, 'ukrainianVoicesReady', true));
 }
 
 async function axeBlocking(page: Page) {
@@ -150,11 +160,12 @@ test('settings: explains when no Ukrainian voice exists', async ({ page }) => {
 test('settings: shows the online-voice note and finds voices that load late', async ({
   page,
 }) => {
-  const spoken = await mockSpeech(page, [COMPACT], { lateMs: 1200 });
+  const spoken = await mockSpeech(page, [COMPACT], { late: true });
   await page.goto('/settings');
   const section = page.getByRole('region', { name: 'Голос для читання вголос' });
   await expect(section.getByText('можуть надсилати текст')).toBeVisible();
   await expect(section.getByRole('button', { name: 'Прослухати' })).toBeDisabled();
+  await releaseVoices(page);
   await expect(section.getByRole('button', { name: 'Прослухати' })).toBeEnabled();
   await section.getByRole('button', { name: 'Прослухати' }).click();
   await expect.poll(() => spoken).toEqual(['Привіт! Я читатиму картки вголос.|compact-lesya|0.9']);

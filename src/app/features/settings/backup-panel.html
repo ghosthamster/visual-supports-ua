@@ -41,7 +41,7 @@
   </div>
 </section>
 
-<dialog #review aria-labelledby="restore-title" (close)="pending.set(undefined)">
+<dialog #review aria-labelledby="restore-title" (close)="reviewClosed(review)">
   <h2 id="restore-title">Відновити дані</h2>
   @if (pending(); as backup) {
     <p>{{ backup.file.name }}</p>
@@ -124,7 +124,7 @@
   </div>
 </dialog>
 
-<dialog #voiceChoice aria-labelledby="voice-choice-title" (close)="tooLarge.set(undefined)">
+<dialog #voiceChoice aria-labelledby="voice-choice-title" (close)="voiceChoiceClosed(voiceChoice)">
   <h2 id="voice-choice-title">Не вдалося додати записи голосу до копії</h2>
   @if (tooLarge(); as info) {
     <p>
