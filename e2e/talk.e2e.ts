@@ -270,7 +270,9 @@ test('expires silent taps and cancels queued speech on mute', async ({ page }) =
   await page.getByRole('button', { name: 'Показати дитині' }).click();
   const show = page.getByRole('dialog');
   await show.getByRole('button', { name: 'я', exact: true }).click();
-  await page.clock.fastForward(3500);
+  // Let the first-tap wait (up to 1.5 s) finish before expiring the 3 s voice poll.
+  // A single fastForward can start the poll at the end of the jump on a slow load.
+  await page.clock.runFor(5000);
   await expect(show.getByText('без звуку')).toBeVisible();
   const changeVoices = (available: boolean) =>
     page.evaluate((ready) => {

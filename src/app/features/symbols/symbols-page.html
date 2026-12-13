@@ -110,7 +110,7 @@
     #deleteDialog
     class="confirm-delete"
     aria-labelledby="delete-title"
-    (close)="toDelete.set(null)"
+    (close)="onDeleteDialogClosed()"
   >
     @if (toDelete(); as record) {
       <h2 id="delete-title">Видалити «{{ record.labelUk }}»?</h2>
