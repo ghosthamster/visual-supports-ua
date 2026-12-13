@@ -105,7 +105,10 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
   unique, categories are valid and text is lower-case Ukrainian, lists all conflicts and writes
   nothing if there are any (`--dry-run` only checks), and otherwise rewrites the whole file, so
   re-running with a corrected JSON replaces the previous batch and running the same JSON twice
-  changes nothing.
+  changes nothing. Afterwards run `node scripts/build-vocabulary-pins.mjs`: it regenerates the slim
+  index (`vocabulary-pins.generated.ts`, label + pictogram + category) that card sets, stories,
+  games and scales import, so the full dictionary (aliases and English terms, about 490 kB) is loaded
+  lazily only for search. `npm run test:scripts` fails while the generated files are stale.
 
 ## Deployment
 
