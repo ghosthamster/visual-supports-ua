@@ -132,6 +132,7 @@ for (const theme of THEMES) {
       ['colouring pages', 'Розмальовка'],
       ['tracing worksheet', 'Пиши по пунктиру'],
       ['sequencing worksheet', 'Послідовність'],
+      ['connect worksheet', 'З’єднай лінією'],
     ]) {
       test(`activities: ${name}`, async ({ page }) => {
         await page.goto('/activities');
@@ -152,6 +153,15 @@ for (const theme of THEMES) {
       await page.getByLabel('Номери на картках').check();
       await page.getByLabel('Аркуш із відповідями').check();
       await page.getByRole('button', { name: 'Редагувати як власну' }).click();
+      await expect(page.locator('.print-sheet')).toHaveCount(2);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    });
+
+    test('activities: connect with the answer key', async ({ page }) => {
+      await page.goto('/activities');
+      await page.getByRole('button', { name: 'З’єднай лінією', exact: true }).click();
+      await page.getByLabel('Аркуш із відповідями').check();
       await expect(page.locator('.print-sheet')).toHaveCount(2);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expectNoSeriousViolations(page);

@@ -111,6 +111,15 @@
           @case ('sequence-key') {
             <p>Відповіді · Правильна послідовність.</p>
           }
+          @case ('connect') {
+            <p>
+              {{
+                page.key
+                  ? 'Відповіді · Правильні лінії.'
+                  : 'З’єднай лінією кожен малюнок зі словом.'
+              }}
+            </p>
+          }
         }
       </header>
       @switch (page.kind) {
@@ -298,6 +307,53 @@
                   <span class="card-number">{{ card.step }}</span>
                   <app-activity-picture [symbol]="card.symbol" [label]="label(card.label)" />
                 </div>
+              }
+            </div>
+          </div>
+        }
+        @case ('connect') {
+          <div class="connect" [attr.data-n]="page.pictures.length" [attr.data-key]="page.key">
+            <div class="connect-column">
+              @for (picture of page.pictures; track picture.id) {
+                <app-activity-picture class="connect-picture" [symbol]="picture" />
+              }
+            </div>
+            <svg
+              class="connect-lines"
+              [attr.viewBox]="'0 0 ' + connectWidth + ' ' + connectHeight"
+              [attr.role]="page.key ? 'img' : null"
+              [attr.aria-label]="page.key ? connectSummary(page) : null"
+              [attr.aria-hidden]="page.key ? null : 'true'"
+            >
+              @if (page.key) {
+                @for (target of page.answers; track $index) {
+                  <line
+                    class="answer"
+                    x1="0"
+                    [attr.x2]="connectWidth"
+                    [attr.y1]="connectY($index, page.pictures.length)"
+                    [attr.y2]="connectY(target, page.pictures.length)"
+                  />
+                }
+              }
+              @for (picture of page.pictures; track picture.id; let i = $index) {
+                <circle
+                  class="dot"
+                  cx="0"
+                  [attr.cy]="connectY(i, page.pictures.length)"
+                  [attr.r]="connectDot"
+                />
+                <circle
+                  class="dot"
+                  [attr.cx]="connectWidth"
+                  [attr.cy]="connectY(i, page.pictures.length)"
+                  [attr.r]="connectDot"
+                />
+              }
+            </svg>
+            <div class="connect-column connect-words">
+              @for (word of page.words; track $index) {
+                <strong class="connect-word">{{ word }}</strong>
               }
             </div>
           </div>

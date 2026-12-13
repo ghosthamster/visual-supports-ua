@@ -8,6 +8,7 @@ import {
   vocabularyPicture,
 } from './activity-config';
 import { CARD_SETS_PRESETS, resolvePresetCards } from '../card-sets/card-sets.data';
+import { nextSequenceSeed } from './generator';
 import { BUILTIN_SEQUENCES } from './sequences';
 import { worksheets } from './worksheets';
 
@@ -502,5 +503,135 @@ describe('sequencing worksheets', () => {
         'погратися кубиками',
       ]);
     }
+  });
+});
+
+describe('connect worksheets', () => {
+  const defaults = loadConfig(null);
+  const symbols = new Map(STARTER.map((key) => [key, vocabularyPicture(key)!]));
+  const config = (
+    connect: Partial<ActivityConfig['connect']> = {},
+    count = 5,
+    seed = 1,
+  ): ActivityConfig => ({
+    ...defaults,
+    kind: 'connect',
+    options: { ...defaults.options, connect: { ...defaults.options.connect, count, seed } },
+    connect: { ...defaults.connect, ...connect },
+  });
+
+  it('starts with sensible defaults and keeps settings saved before it existed', () => {
+    expect(defaults.connect).toEqual({ letterCase: 'app', answerKey: false });
+    expect(defaults.options.connect.count).toBe(5);
+    const storage = window.sessionStorage;
+    try {
+      const { connect, ...old } = defaults;
+      void connect;
+      const options = { ...defaults.options } as Record<string, unknown>;
+      delete options['connect'];
+      storage.setItem(STORAGE_KEY, JSON.stringify({ ...old, kind: 'sort', options }));
+      expect(loadConfig(storage)).toEqual({ ...defaults, kind: 'sort' });
+    } finally {
+      storage.removeItem(STORAGE_KEY);
+    }
+  });
+
+  it('restores valid connect settings and falls back for corrupt ones', () => {
+    const storage = window.sessionStorage;
+    try {
+      const saved: ActivityConfig = {
+        ...config({ letterCase: 'upper', answerKey: true }, 4, 7),
+      };
+      storage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      expect(loadConfig(storage)).toEqual(saved);
+      for (const bad of [
+        { ...saved, connect: null },
+        { ...saved, connect: { ...saved.connect, letterCase: 'title' } },
+        { ...saved, connect: { ...saved.connect, answerKey: 'yes' } },
+        { ...saved, connect: { letterCase: 'lower' } },
+        {
+          ...saved,
+          options: { ...saved.options, connect: { ...saved.options.connect, count: 2 } },
+        },
+        {
+          ...saved,
+          options: { ...saved.options, connect: { ...saved.options.connect, count: 7 } },
+        },
+      ]) {
+        storage.setItem(STORAGE_KEY, JSON.stringify(bad));
+        expect(loadConfig(storage)).toEqual(defaults);
+      }
+    } finally {
+      storage.removeItem(STORAGE_KEY);
+    }
+  });
+
+  it('builds one sheet with 3–6 rows whose words are in another order', () => {
+    for (let count = 3; count <= 6; count++) {
+      for (const seed of [1, 2, 3, 99]) {
+        const result = worksheets(config({}, count, seed), symbols);
+        expect(result.hint).toBeUndefined();
+        expect(result.pages).toHaveLength(1);
+        const [page] = result.pages;
+        expect(page.kind).toBe('connect');
+        if (page.kind !== 'connect') continue;
+        expect(page.key).toBe(false);
+        expect(page.pictures.map((p) => p.id)).toEqual(
+          STARTER.slice(0, count).map((key) => symbols.get(key)!.id),
+        );
+        const labels = page.pictures.map((p) => p.labelUk);
+        expect(page.words).toHaveLength(count);
+        expect([...page.words].sort()).toEqual([...labels].sort());
+        expect(page.words).not.toEqual(labels);
+        expect(page.answers.every((row, i) => page.words[row] === labels[i])).toBe(true);
+      }
+    }
+  });
+
+  it('replays the same sheet for the same seed and changes it for the next one', () => {
+    const first = worksheets(config({}, 5, 3), symbols);
+    expect(worksheets(config({}, 5, 3), symbols)).toEqual(first);
+    expect(worksheets(config({}, 5, nextSequenceSeed(5, 3)), symbols)).not.toEqual(first);
+  });
+
+  it('adds an answer-key page with the same rows when enabled', () => {
+    const { pages } = worksheets(config({ answerKey: true }), symbols);
+    expect(pages).toHaveLength(2);
+    const [sheet, key] = pages;
+    expect(sheet).toMatchObject({ kind: 'connect', key: false });
+    expect(key).toMatchObject({ kind: 'connect', key: true });
+    if (sheet.kind === 'connect' && key.kind === 'connect') {
+      expect(key.pictures).toEqual(sheet.pictures);
+      expect(key.words).toEqual(sheet.words);
+      expect(key.answers).toEqual(sheet.answers);
+    }
+  });
+
+  it('writes the words in the chosen letter case, or in the app case', () => {
+    const words = (choice: ActivityConfig['connect']['letterCase'], app?: LetterCase) => {
+      const [page] = worksheets(config({ letterCase: choice }), symbols, app).pages;
+      return page.kind === 'connect' ? page.words : [];
+    };
+    const labels = STARTER.slice(0, 5).map((key) => symbols.get(key)!.labelUk);
+    expect(words('upper').sort()).toEqual(labels.map((l) => l.toLocaleUpperCase('uk-UA')).sort());
+    expect(words('lower', 'upper').sort()).toEqual(
+      labels.map((l) => l.toLocaleLowerCase('uk-UA')).sort(),
+    );
+    expect(words('app', 'upper').sort()).toEqual(
+      labels.map((l) => l.toLocaleUpperCase('uk-UA')).sort(),
+    );
+  });
+
+  it('asks for at least three pictures and for different labels', () => {
+    const few = new Map(STARTER.slice(0, 2).map((key) => [key, symbols.get(key)!]));
+    const result = worksheets({ ...config(), pictures: STARTER.slice(0, 2) }, few);
+    expect(result.pages).toHaveLength(0);
+    expect(result.hint).toContain('3');
+
+    const same = new Map(symbols);
+    same.set(STARTER[1], { ...same.get(STARTER[1])!, labelUk: 'ЯБЛУКО' });
+    const ambiguous = worksheets(config({}, 3), same);
+    expect(ambiguous.pages).toHaveLength(0);
+    expect(ambiguous.hint).toContain('різними підписами');
   });
 });

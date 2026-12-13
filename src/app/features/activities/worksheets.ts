@@ -3,6 +3,7 @@ import { normalizeUkSearch } from '../card-sets/card-sets.data';
 import {
   ActivityConfig,
   ColouringLabel,
+  CONNECT_MIN,
   SEQUENCING_MIN_STEPS,
   SequencingSize,
   TracingStyle,
@@ -10,6 +11,7 @@ import {
 } from './activity-config';
 import { canColour, chunk } from './colouring';
 import {
+  connectLines,
   findSame,
   lotto,
   lottoHandsCanDiffer,
@@ -55,6 +57,17 @@ export type Sheet =
       kind: 'sequence-key';
       cards: SequenceCard[];
       size: SequencingSize;
+    }
+  | {
+      kind: 'connect';
+      /** Pictures of the left column, top to bottom. */
+      pictures: SymbolRecord[];
+      /** Words of the right column, top to bottom, in the case the sheet shows them. */
+      words: string[];
+      /** `answers[i]` is the row of the right column that belongs to the picture in row `i`. */
+      answers: number[];
+      /** The answer-key page: the correct lines are drawn. */
+      key: boolean;
     };
 
 export interface Worksheets {
@@ -86,6 +99,8 @@ export function minimum(config: ActivityConfig) {
       return 1;
     case 'sequence':
       return SEQUENCING_MIN_STEPS;
+    case 'connect':
+      return CONNECT_MIN;
   }
 }
 
@@ -113,7 +128,7 @@ export function worksheets(
     return { pages: [], hint: 'Мінімальна кількість малюнків — ' + required + '.' };
   }
   try {
-    return build(config, symbols, pool, chosen, seed);
+    return build(config, symbols, pool, chosen, seed, appCase);
   } catch {
     return { pages: [], hint: 'Не вдалося скласти завдання. Змініть кількість малюнків.' };
   }
@@ -125,12 +140,32 @@ function build(
   pool: SymbolRecord[],
   chosen: SymbolRecord[],
   seed: number,
+  appCase: LetterCase,
 ): Worksheets {
   switch (config.kind) {
     case 'trace':
     case 'sequence':
       // Handled by tracing() / sequencing() before picture-pool slicing.
       return { pages: [] };
+    case 'connect': {
+      const words = chosen.map((record) => cleanLabel(record.labelUk));
+      if (new Set(words.map(normalizeUkSearch)).size < chosen.length) {
+        return { pages: [], hint: 'Для цього завдання виберіть малюнки з різними підписами.' };
+      }
+      const { letterCase, answerKey } = config.connect;
+      const lines = connectLines(chosen, seed);
+      const page = {
+        kind: 'connect' as const,
+        pictures: lines.left,
+        words: lines.right.map((record) =>
+          tracingText(cleanLabel(record.labelUk), letterCase, appCase),
+        ),
+        answers: lines.answers,
+      };
+      const pages: Sheet[] = [{ ...page, key: false }];
+      if (answerKey) pages.push({ ...page, key: true });
+      return { pages };
+    }
     case 'colour': {
       const { perPage, label } = config.colouring;
       const skipped = config.pictures.length - pool.length;

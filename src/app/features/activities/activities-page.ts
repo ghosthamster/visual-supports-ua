@@ -24,6 +24,7 @@ import {
   Category,
   ColouringConfig,
   COLOURING_LABELS,
+  ConnectConfig,
   COLOURING_PER_PAGE,
   loadConfig,
   Options,
@@ -199,6 +200,10 @@ export class ActivitiesPage {
     this.update({ tracing });
   }
 
+  protected connect(changes: Partial<ConnectConfig>) {
+    this.update({ connect: { ...this.config().connect, ...changes } });
+  }
+
   protected sequence(changes: Partial<SequencingConfig>) {
     const prev = this.config().sequencing;
     const next = { ...prev, ...changes };
@@ -325,6 +330,11 @@ export class ActivitiesPage {
     const { seed, count } = this.options();
     if (kind === 'sequence') {
       this.configure({ seed: nextSequenceSeed(this.sequenceStepCount(), seed) });
+      return;
+    }
+    if (kind === 'connect') {
+      // The same order of the same pictures would look like nothing happened.
+      this.configure({ seed: nextSequenceSeed(this.count(), seed) });
       return;
     }
     this.configure({

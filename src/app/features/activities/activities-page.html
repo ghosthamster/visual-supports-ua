@@ -163,7 +163,7 @@
             Праворуч лише слова
           </label>
         }
-        @if (state.kind !== 'colour' && state.kind !== 'trace') {
+        @if (state.kind !== 'colour' && state.kind !== 'trace' && state.kind !== 'connect') {
           <label class="check">
             <input
               type="checkbox"
@@ -362,6 +362,33 @@
             />
             Аркуш із відповідями
           </label>
+        }
+        @if (state.kind === 'connect') {
+          <label
+            >Регістр літер
+            <select
+              class="vs-control"
+              [ngModel]="state.connect.letterCase"
+              (ngModelChange)="connect({ letterCase: $event })"
+            >
+              @for (item of tracingCases; track item.id) {
+                <option [ngValue]="item.id">{{ item.title }}</option>
+              }
+            </select>
+          </label>
+          <label class="check">
+            <input
+              type="checkbox"
+              [ngModel]="state.connect.answerKey"
+              (ngModelChange)="connect({ answerKey: $event })"
+            />
+            Аркуш із відповідями
+          </label>
+          <p>
+            Ліворуч — малюнки, праворуч — ті самі слова в іншому порядку. Дитина проводить лінію від
+            малюнка до слова від крапки до крапки. На аркуші з відповідями лінії намальовано
+            світло-сірим.
+          </p>
         }
         @if (state.kind === 'sort') {
           @for (

@@ -19,6 +19,10 @@ import { LineArtStatus } from './line-art-status';
 import { LETTER_SPACING } from './tracing';
 import { Sheet } from './worksheets';
 
+const CONNECT_WIDTH_MM = 72;
+const CONNECT_HEIGHT_MM = 204;
+const CONNECT_DOT_MM = 3;
+
 @Component({
   selector: 'app-activity-sheets',
   imports: [PrintSheet, ActivityPicture, ActivityLineArt],
@@ -39,6 +43,10 @@ export class ActivitySheets {
   protected readonly letterSpacing = LETTER_SPACING;
   protected readonly lineArt = inject(LineArtStatus);
   protected readonly scale = signal(1);
+  // Geometry of the line area of the connect sheet, in mm (the same as in the stylesheet).
+  protected readonly connectWidth = CONNECT_WIDTH_MM;
+  protected readonly connectHeight = CONNECT_HEIGHT_MM;
+  protected readonly connectDot = CONNECT_DOT_MM;
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly destroy = inject(DestroyRef);
 
@@ -59,6 +67,23 @@ export class ActivitySheets {
 
   protected label(text: string) {
     return this.options().labels ? this.format(text) : '';
+  }
+
+  /** Vertical centre of row `index` of `rows`, in mm from the top of the line area. */
+  protected connectY(index: number, rows: number) {
+    return ((index + 0.5) * CONNECT_HEIGHT_MM) / rows;
+  }
+
+  protected connectSummary(page: Extract<Sheet, { kind: 'connect' }>) {
+    return (
+      'Правильні лінії: ' +
+      page.pictures
+        .map(
+          (picture, index) =>
+            this.format(picture.labelUk) + ' — ' + page.words[page.answers[index]],
+        )
+        .join('; ')
+    );
   }
 
   protected range(count: number) {

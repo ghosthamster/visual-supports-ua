@@ -483,3 +483,74 @@ p {
   font-weight: 800;
   line-height: 1;
 }
+
+// Connecting: pictures on the left, shuffled words on the right, a dot at the end of every row.
+// The line area is drawn in millimetres (see activity-sheets.ts), so it scales with the sheet.
+.connect {
+  --n: 5;
+  --word-size: 18pt;
+
+  flex: none;
+  height: 204mm;
+  margin-block: auto;
+  display: flex;
+  justify-content: center;
+
+  &[data-n='3'] {
+    --n: 3;
+    --word-size: 20pt;
+  }
+
+  &[data-n='4'] {
+    --n: 4;
+    --word-size: 19pt;
+  }
+
+  &[data-n='5'] {
+    --n: 5;
+  }
+
+  &[data-n='6'] {
+    --n: 6;
+    --word-size: 16pt;
+  }
+}
+
+.connect-column {
+  width: 54mm;
+  display: grid;
+  grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+}
+
+.connect-picture {
+  padding: 2mm 3mm;
+}
+
+.connect-word {
+  align-self: center;
+  padding-left: 5mm;
+  text-align: left;
+  font-size: var(--word-size);
+  line-height: 1.1;
+}
+
+.connect-lines {
+  flex: none;
+  display: block;
+  width: 72mm;
+  height: 204mm;
+  overflow: visible;
+
+  .dot {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.9;
+  }
+
+  // Light grey on purpose: a key to check against, not something to trace over.
+  .answer {
+    stroke: #a6a6a6;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+  }
+}

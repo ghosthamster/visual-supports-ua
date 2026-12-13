@@ -11,6 +11,7 @@ export const TYPES = [
   { id: 'colour', title: 'Розмальовка', quantity: 'Кількість малюнків', min: 1, max: 24 },
   { id: 'trace', title: 'Пиши по пунктиру', quantity: 'Кількість малюнків', min: 1, max: 12 },
   { id: 'sequence', title: 'Послідовність', quantity: 'Кількість кроків', min: 2, max: 6 },
+  { id: 'connect', title: 'З’єднай лінією', quantity: 'Кількість малюнків', min: 3, max: 6 },
 ] as const;
 
 export type Kind = (typeof TYPES)[number]['id'];
@@ -96,6 +97,16 @@ export const SEQUENCING_MIN_STEPS = 2;
 export const SEQUENCING_MAX_STEPS = 6;
 export const SEQUENCING_LABEL_MAX = 48;
 
+export interface ConnectConfig {
+  /** Letter case of the words in the right column. `app` follows the app setting. */
+  letterCase: TracingCase;
+  /** Print a second page with the correct lines drawn in light grey. */
+  answerKey: boolean;
+}
+
+export const CONNECT_MIN = 3;
+export const CONNECT_MAX = 6;
+
 export interface ActivityConfig {
   kind: Kind;
   options: Record<Kind, Options>;
@@ -109,6 +120,7 @@ export interface ActivityConfig {
   colouring: ColouringConfig;
   tracing: TracingConfig;
   sequencing: SequencingConfig;
+  connect: ConnectConfig;
 }
 
 // Vocabulary keys resolve against the pinned dictionary. Other keys point into IndexedDB.
@@ -150,6 +162,7 @@ const initial: ActivityConfig = {
     colour: { title: 'Розмальовка', count: 4, labels: false, seed: 1 },
     trace: { title: 'Пиши по пунктиру', count: 5, labels: false, seed: 1 },
     sequence: { title: BUILTIN_SEQUENCES[0].title, count: 4, labels: true, seed: 1 },
+    connect: { title: 'З’єднай лінією', count: 5, labels: false, seed: 1 },
   },
   pictures: STARTER,
   words: false,
@@ -177,6 +190,7 @@ const initial: ActivityConfig = {
     answerKey: false,
     size: 'large',
   },
+  connect: { letterCase: 'app', answerKey: false },
 };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -230,6 +244,14 @@ function validSequencing(value: SequencingConfig) {
   );
 }
 
+function validConnect(value: ConnectConfig) {
+  return (
+    isObject(value) &&
+    TRACING_CASES.some(({ id }) => id === value.letterCase) &&
+    typeof value.answerKey === 'boolean'
+  );
+}
+
 export function loadConfig(storage: Storage | null): ActivityConfig {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
@@ -244,11 +266,13 @@ export function loadConfig(storage: Storage | null): ActivityConfig {
       colouring: stored['colouring'] === undefined ? initial.colouring : stored['colouring'],
       tracing: stored['tracing'] === undefined ? initial.tracing : stored['tracing'],
       sequencing: stored['sequencing'] === undefined ? initial.sequencing : stored['sequencing'],
+      connect: stored['connect'] === undefined ? initial.connect : stored['connect'],
     } as ActivityConfig;
     if (
       validColouring(value.colouring) &&
       validTracing(value.tracing) &&
       validSequencing(value.sequencing) &&
+      validConnect(value.connect) &&
       TYPES.some(({ id }) => id === value.kind) &&
       TYPES.every(({ id, min, max }) => {
         const opts = value.options[id];
