@@ -17,7 +17,13 @@
           <span class="label" [style.font-size.pt]="fontPt(panel)">{{ text(panel.card) }}</span>
         }
         <span class="picture">
-          <img crossorigin="anonymous" [src]="image(panel.card)" alt="" />
+          <img
+            #picture
+            crossorigin="anonymous"
+            [src]="image(panel.card)"
+            [alt]="set().labelPosition === 'none' ? panel.card.label : ''"
+            (error)="imageFailed(picture.src)"
+          />
         </span>
         @if (set().labelPosition === 'below') {
           <span class="label" [style.font-size.pt]="fontPt(panel)">{{ text(panel.card) }}</span>
@@ -37,6 +43,11 @@
   </div>
 </ng-template>
 
+@if (failedUrls().size) {
+  <p class="no-print" role="status">
+    Не всі малюнки завантажилися. Замість них на картках будуть підписи. Перевірте картки перед друком.
+  </p>
+}
 <div class="keyring-sheets" lang="uk" [style.font-family]="fontStack()">
   @for (page of pages(); track page.index; let last = $last) {
     <section

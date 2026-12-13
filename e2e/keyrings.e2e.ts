@@ -73,9 +73,11 @@ test('create a set from a preset, edit it, print it to PDF and restore it from a
   await expect(page.getByText('✓ Збережено')).toBeVisible();
   await page.getByRole('button', { name: 'Перемістити картку 2 пізніше' }).click();
   await expect(page.getByLabel('Підпис картки 3')).toHaveValue('Допоможіть мені');
+  await expect(page.getByRole('button', { name: 'Перемістити картку 3 пізніше' })).toBeFocused();
   await page.getByRole('button', { name: 'Видалити картку 1: Мені потрібна перерва' }).click();
   await expect(page.locator('.card-row')).toHaveCount(9);
   await expect(page.getByLabel('Підпис картки 1')).toHaveValue('Туалет');
+  await expect(page.getByLabel('Підпис картки 1')).toBeFocused();
   await expect(page.getByText('✓ Збережено')).toBeVisible();
 
   await page.reload();
@@ -118,8 +120,51 @@ test('create a set from a preset, edit it, print it to PDF and restore it from a
   await restore.getByRole('button', { name: 'Об’єднати' }).click();
   await expect(page.getByText('Дані відновлено.')).toBeVisible();
   await page.goto('/keyrings');
-  await page.getByRole('link', { name: 'Мої прохання' }).click();
+  await expect(page.getByRole('link', { name: 'Друк набору «Мої прохання»' })).toBeVisible();
+  await page.getByRole('link', { name: 'Мої прохання', exact: true }).click();
   await expect(page.locator('.card-row')).toHaveCount(9);
+});
+
+test('symbol deletion warns about the set and preserves the edited card label', async ({ page }) => {
+  await createFromPreset(page);
+  const editorUrl = page.url();
+  const label = page.getByLabel('Підпис картки 1', { exact: true });
+  await label.fill('Час відпочити');
+  await label.blur();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+  await page.goto('/symbols');
+  const remove = page.getByRole('button', { name: 'Видалити: мені потрібна перерва' });
+  await remove.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('alert')).toContainText('в 1 наборі карток на брелок');
+  await dialog.getByRole('button', { name: 'Скасувати' }).click();
+  await remove.click();
+  await dialog
+    .getByRole('button', { name: 'Видалити й прибрати з наборів карток на брелок' })
+    .click();
+  await expect(remove).toHaveCount(0);
+
+  await page.goto(editorUrl);
+  await expect(label).toHaveValue('Час відпочити');
+  await expect(page.locator('.card-row').first().locator('img')).toHaveCount(0);
+});
+
+test('picture-only cards have accessible names and fall back to text offline', async ({ page }) => {
+  await createFromPreset(page);
+  await page.getByRole('combobox', { name: 'Підпис', exact: true }).selectOption('none');
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  await page.getByRole('link', { name: 'Друк на A4' }).click();
+  const first = page.locator('.card').first();
+  await expect(first.getByRole('img', { name: 'Мені потрібна перерва' })).toBeVisible();
+  await expect(first.locator('.label')).toHaveCount(0);
+  await page.route('https://static.arasaac.org/**', (route) => route.abort());
+  await page.reload();
+  await expect(first.locator('.label--big')).toHaveText('Мені потрібна перерва');
+  await expect(page.getByText(/Не всі малюнки завантажилися/)).toBeVisible();
+  await expect(page.locator('.card img')).toHaveCount(0);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.label--big')).toHaveCount(10);
 });
 
 test.describe('print to PDF', () => {

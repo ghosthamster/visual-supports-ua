@@ -65,12 +65,16 @@ export class KeyringPrintPage {
   }
 
   protected async print(): Promise<void> {
+    const current = this.set();
     const images = this.element.nativeElement.querySelectorAll('img');
-    await Promise.allSettled([
+    const [results] = await Promise.all([
+      Promise.allSettled(Array.from(images, (image) => image.decode?.())),
       this.document.fonts?.ready,
-      ...Array.from(images, (image) => image.decode?.()),
     ]);
-    if (!this.destroyRef.destroyed) this.document.defaultView?.print();
+    if (this.destroyRef.destroyed || current !== this.set()) return;
+    // A picture failed while waiting. Let the teacher review the text fallback before printing.
+    if (results.some((result) => result.status === 'rejected')) return;
+    this.document.defaultView?.print();
   }
 
   private async load(id: string): Promise<void> {
