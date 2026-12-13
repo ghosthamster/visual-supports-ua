@@ -88,16 +88,16 @@ export function run(dir = DEFAULT_OUTPUT_DIR, statsFile = DEFAULT_STATS_FILE) {
   );
   const indexFile = join(dir, 'index.html');
   const html = inject(readFileSync(indexFile, 'utf8'), plan);
-  writeFileSync(indexFile, html);
-
   const ngsw = join(dir, 'ngsw.json');
   if (existsSync(ngsw)) {
     const manifest = JSON.parse(readFileSync(ngsw, 'utf8'));
-    if (manifest.hashTable?.['/index.html']) {
-      manifest.hashTable['/index.html'] = sha1(html);
-      writeFileSync(ngsw, JSON.stringify(manifest, null, 2));
+    if (manifest.index !== '/index.html' || !manifest.hashTable?.[manifest.index]) {
+      throw new Error('ngsw.json must reference /index.html and include its hash');
     }
+    manifest.hashTable[manifest.index] = sha1(html);
+    writeFileSync(ngsw, JSON.stringify(manifest, null, 2));
   }
+  writeFileSync(indexFile, html);
   const counts = Object.entries(plan).map(([path, list]) => `${path}: ${list.length}`);
   console.log(`preload-chunks: modulepreload plan ${counts.join(', ')}.`);
   return true;

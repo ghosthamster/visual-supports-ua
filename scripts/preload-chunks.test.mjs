@@ -17,9 +17,19 @@ const outputs = {
       { path: 'chunk-lazy.js', kind: 'dynamic-import' },
     ],
   },
-  'chunk-a.js': { imports: [{ path: 'chunk-b.js', kind: 'import-statement' }] },
+  'chunk-a.js': {
+    imports: [
+      { path: 'chunk-b.js', kind: 'import-statement' },
+      { path: 'chunk-vocabulary.js', kind: 'dynamic-import' },
+    ],
+  },
   'chunk-b.js': { imports: [{ path: 'chunk-a.js', kind: 'import-statement' }] },
   'chunk-lazy.js': { imports: [] },
+  'chunk-vocabulary.js': {
+    entryPoint: 'src/app/data/vocabulary-uk.ts',
+    imports: [{ path: 'chunk-words.js', kind: 'import-statement' }],
+  },
+  'chunk-words.js': { imports: [] },
 };
 
 test('chunksFor follows static imports only, skips main and survives cycles', () => {
@@ -81,7 +91,10 @@ test('run keeps the service worker hash in step and produces identical files on 
   writeFileSync(join(dir, 'index.html'), '<html><body>Завантажуємо…</body></html>');
   writeFileSync(
     join(dir, 'ngsw.json'),
-    JSON.stringify({ hashTable: { '/index.html': 'old', '/main.js': 'keep' } }),
+    JSON.stringify({
+      index: '/index.html',
+      hashTable: { '/index.html': 'old', '/main.js': 'keep' },
+    }),
   );
   assert.equal(run(dir, stats), true);
   const html = readFileSync(join(dir, 'index.html'), 'utf8');
@@ -92,6 +105,25 @@ test('run keeps the service worker hash in step and produces identical files on 
   assert.equal(run(dir, stats), true);
   assert.equal(readFileSync(join(dir, 'index.html'), 'utf8'), html);
   assert.equal(readFileSync(join(dir, 'ngsw.json'), 'utf8'), json);
+});
+
+test('run rejects an incompatible worker manifest before rewriting either file', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'preload-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const stats = join(dir, 'stats.json');
+  const index = join(dir, 'index.html');
+  const ngsw = join(dir, 'ngsw.json');
+  writeFileSync(stats, JSON.stringify({ outputs: allEntries() }));
+  writeFileSync(index, '<body></body>');
+  for (const manifest of [
+    { index: '/index.html', hashTable: {} },
+    { index: '/other.html', hashTable: { '/index.html': 'old' } },
+  ]) {
+    writeFileSync(ngsw, JSON.stringify(manifest));
+    assert.throws(() => run(dir, stats), /ngsw.json/);
+    assert.equal(readFileSync(index, 'utf8'), '<body></body>');
+    assert.deepEqual(JSON.parse(readFileSync(ngsw, 'utf8')), manifest);
+  }
 });
 
 test('run skips quietly without a stats file', () => {

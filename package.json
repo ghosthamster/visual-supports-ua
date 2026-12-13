@@ -6,6 +6,7 @@
     "start": "ng serve",
     "build": "node scripts/audio-size.mjs && ng build && node scripts/preload-chunks.mjs && node scripts/immutable-headers.mjs",
     "test:scripts": "node --test scripts/*.test.mjs",
+    "test:sw": "npm run build && ng build --output-path=dist/sw-before && node scripts/check-sw-update.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",
