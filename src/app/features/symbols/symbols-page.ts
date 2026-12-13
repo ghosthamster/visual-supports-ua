@@ -57,8 +57,9 @@ export class SymbolsPage {
   protected readonly editingId = signal<string | null>(null);
   protected readonly editLabel = signal('');
   protected readonly toDelete = signal<SymbolRecord | null>(null);
-  /** The record the dialog was opened for; a late `close` event must not clear a newer one. */
-  private shownForDelete: SymbolRecord | null = null;
+  /** Each delete request gets an id, so a late `close` event can't clear a newer request. */
+  private deleteRequest = 0;
+  private shownDeleteRequest = 0;
   private readonly usage = signal<SymbolUsage>({
     boardIds: [],
     storyIds: [],
@@ -157,12 +158,13 @@ export class SymbolsPage {
       this.error.set(messageOf(error));
       return;
     }
+    const request = ++this.deleteRequest;
     this.toDelete.set(record);
     // The dialog body is rendered from toDelete(), so open it only once it exists: the browser
     // then focuses the first button inside.
     afterNextRender(
       () => {
-        this.shownForDelete = record;
+        this.shownDeleteRequest = request;
         this.deleteDialog().nativeElement.showModal();
       },
       { injector: this.injector },
@@ -171,7 +173,7 @@ export class SymbolsPage {
 
   /** The `close` event is queued, so it can arrive after another symbol's dialog was requested. */
   protected onDeleteDialogClosed(): void {
-    if (this.toDelete() === this.shownForDelete) this.toDelete.set(null);
+    if (this.deleteRequest === this.shownDeleteRequest) this.toDelete.set(null);
   }
 
   protected closeDelete(): void {
