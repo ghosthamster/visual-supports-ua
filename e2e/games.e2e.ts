@@ -154,6 +154,43 @@ test('sorting supports dragging, tapping and three bins on a tablet', async ({ p
   await expect(board.getByText(/Готово!/)).toBeVisible();
 });
 
+test('a mouse drop counts once the card covers the bin, even with the pointer outside it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await setup(page, 'Розклади по групах');
+  await play(page).click();
+  const board = dialog(page);
+  const card = board.locator('.movable');
+  const bins = board.locator('.bin');
+  const label = (await card.getAttribute('aria-label'))!;
+  const target = bins.nth(await binFor(card));
+  const from = (await card.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  // Grab the card just below its top edge, like a child grabbing it anywhere.
+  const grab = { x: from.x + from.width / 2, y: from.y + 6 };
+  // Let go when the card's top sits a little above the bin: the card covers the bin, the pointer
+  // stays above it.
+  const drop = { x: to.x + to.width / 2, y: to.y - 12 };
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) {
+    await page.mouse.move(
+      grab.x + ((drop.x - grab.x) * i) / 12,
+      grab.y + ((drop.y - grab.y) * i) / 12,
+    );
+  }
+  await expect(target).toHaveClass(/drop-target/);
+  const hit = await page.evaluate(
+    ({ x, y }) => document.elementsFromPoint(x, y).some((el) => el.hasAttribute('data-bin')),
+    drop,
+  );
+  expect(hit).toBe(false);
+  await page.mouse.up();
+  await expect(card).not.toHaveAttribute('aria-label', label);
+  await expect(target).not.toHaveClass(/drop-target/);
+});
+
 test('receptive prompt can be repeated and answered from six pictures', async ({ page }) => {
   await setup(page, 'Покажи…');
   await page.getByLabel('Кількість малюнків').selectOption({ label: '6' });

@@ -58,6 +58,7 @@
               class="card bin"
               [attr.data-bin]="i"
               [class.retry]="retry() === i"
+              [class.drop-target]="dropBin() === i"
               [attr.aria-disabled]="!selected()"
               [attr.aria-label]="bin.name"
               (animationend)="retry.set(null)"

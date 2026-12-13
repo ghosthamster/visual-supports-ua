@@ -19,6 +19,7 @@ import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { SymbolImage } from '../symbols/symbol-image';
 import { buildRound, type GameConfig, GAMES } from './game-config';
+import { dropTarget } from './drop-target';
 import type { Pool } from './rounds';
 
 export const SHOW_PROMPT = 'Покажи, де';
@@ -67,6 +68,8 @@ export class GamePlay implements OnInit {
   protected readonly position = signal(0);
   protected readonly selected = signal(false);
   protected readonly offset = signal('');
+  /** The bin a drop would land in right now, highlighted while dragging. */
+  protected readonly dropBin = signal<number | null>(null);
   protected readonly retry = signal<number | null>(null);
   protected readonly feedback = signal<'retry' | 'success' | null>(null);
   protected readonly announcement = signal('');
@@ -222,23 +225,26 @@ export class GamePlay implements OnInit {
     if (!this.dragged) this.selectCard();
     this.dragged = true;
     this.offset.set('translate(' + x + 'px,' + y + 'px)');
+    this.dropBin.set(dropTarget(this.document, this.topCard()?.nativeElement, event, 'data-bin'));
   }
 
   protected endDrag(event: PointerEvent) {
     if (this.drag?.pointer !== event.pointerId) return;
     const dragged = this.dragged;
+    // Measure where the card was let go while it is still at its dragged position.
+    const bin = dragged
+      ? dropTarget(this.document, this.topCard()?.nativeElement, event, 'data-bin')
+      : null;
     this.cancelDrag();
     if (!dragged) return;
     this.suppressClick = true;
-    const target = this.document
-      .elementsFromPoint(event.clientX, event.clientY)
-      .find((el) => el.hasAttribute('data-bin'));
-    if (target) this.place(Number(target.getAttribute('data-bin')));
+    if (bin !== null) this.place(bin);
   }
 
   protected cancelDrag() {
     this.drag = undefined;
     this.dragged = false;
     this.offset.set('');
+    this.dropBin.set(null);
   }
 }

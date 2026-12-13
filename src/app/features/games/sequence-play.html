@@ -31,6 +31,7 @@
             [class.look]="flagged"
             [class.celebrate]="finished()"
             [class.retry]="retry()?.slot === i"
+            [class.drop-target]="dropSlot() === i"
             [style.--i]="i"
             [attr.aria-disabled]="isLocked(i)"
             [attr.aria-label]="slotLabel(i)"

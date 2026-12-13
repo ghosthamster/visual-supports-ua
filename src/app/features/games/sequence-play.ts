@@ -19,6 +19,7 @@ import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { nextSequenceSeed } from '../activities/generator';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { SymbolImage } from '../symbols/symbol-image';
+import { dropTarget } from './drop-target';
 import type { GameConfig } from './game-config';
 import { sequenceRound, type SequenceSource, type SequenceStepCard } from './rounds';
 
@@ -85,6 +86,8 @@ export class SequencePlay {
   protected readonly announcement = signal('');
   protected readonly offset = signal('');
   protected readonly dragging = signal<number | null>(null);
+  /** The slot a drop would land in right now, highlighted while dragging. */
+  protected readonly dropSlot = signal<number | null>(null);
   protected readonly full = computed(() => this.placed().every((step) => step !== null));
   protected readonly hint = computed(() => {
     if (this.selected() !== null) return 'Обери місце';
@@ -301,24 +304,40 @@ export class SequencePlay {
       this.dragging.set(this.drag.step);
     }
     this.offset.set('translate(' + x + 'px,' + y + 'px)');
+    this.dropSlot.set(
+      dropTarget(
+        this.document,
+        (event.currentTarget as Element | null) ?? undefined,
+        event,
+        'data-slot',
+      ),
+    );
   }
 
   protected endDrag(event: PointerEvent) {
     if (this.drag?.pointer !== event.pointerId) return;
     const dragged = this.dragging();
+    // Measure where the card was let go while it is still at its dragged position.
+    const slot =
+      dragged === null
+        ? null
+        : dropTarget(
+            this.document,
+            (event.currentTarget as Element | null) ?? undefined,
+            event,
+            'data-slot',
+          );
     this.cancelDrag();
     if (dragged === null) return;
     this.suppressedStep = dragged;
-    const target = this.document
-      .elementsFromPoint(event.clientX, event.clientY)
-      .find((el) => el.hasAttribute('data-slot'));
-    if (target) this.tapSlot(Number(target.getAttribute('data-slot')));
+    if (slot !== null) this.tapSlot(slot);
   }
 
   protected cancelDrag() {
     this.drag = undefined;
     this.dragging.set(null);
     this.offset.set('');
+    this.dropSlot.set(null);
   }
 
   protected clearRetry() {

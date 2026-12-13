@@ -154,6 +154,10 @@ button {
   &[aria-disabled='false'] {
     border-style: solid;
   }
+  &.drop-target {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 3px var(--color-primary);
+  }
   app-symbol-image {
     max-height: 14dvh;
     max-width: 10rem;
