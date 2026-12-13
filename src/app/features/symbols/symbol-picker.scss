@@ -48,6 +48,10 @@
     margin: 0;
     font-size: var(--text-xl, 1.5rem);
   }
+  .btn {
+    flex: none;
+    white-space: nowrap;
+  }
 }
 .btn {
   min-height: var(--touch-target-min, 56px);
@@ -95,6 +99,16 @@
   &.active {
     background: var(--color-primary, #2f6b5f);
     color: var(--color-on-primary, #fff);
+  }
+}
+/* On a phone the four tabs wrap into two rows, so «Мої фото» is not hidden behind a sideways scroll. */
+@media (max-width: 40rem) {
+  .tabs {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .tab {
+    flex: 1 1 40%;
   }
 }
 .panel {
