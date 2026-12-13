@@ -37,6 +37,16 @@ test('every built-in story page has a voice file', () => {
   assert.deepEqual(missing, []);
 });
 
+test('every keyring preset label has a voice file', () => {
+  const source = read('src/app/features/keyrings/keyring-presets.ts');
+  const labels = [...source.matchAll(/label: '((?:[^'\\]|\\.)*)'/g)].map((m) =>
+    m[1].replace(/\\'/g, "'"),
+  );
+  assert.ok(labels.length > 20, `found only ${labels.length} labels`);
+  const missing = labels.filter((label) => !manifest[normalize(label)]);
+  assert.deepEqual(missing, []);
+});
+
 test('every manifest entry points at an existing file', () => {
   const absent = Object.values(manifest).filter(
     (file) => !existsSync(new URL(`public/audio/uk/${file}`, root)),
