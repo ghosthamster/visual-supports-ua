@@ -26,6 +26,8 @@ export const FIRST_TAP_WAIT_MS = 1500;
 const POLL_INTERVAL_MS = 250;
 const POLL_LIMIT_MS = 3000;
 const SEGMENT_GAP_MS = 150;
+const AUDIO_BLOB_CACHE_SIZE = 30;
+const AUDIO_FETCH_TIMEOUT_MS = 8000;
 
 /**
  * Ukrainian Web Speech synthesis helper for child-facing show modes (talk boards, scales).
@@ -38,7 +40,9 @@ export class UkSpeechService implements OnDestroy {
   private readonly settings = inject(VoiceSettingsService);
   private readonly dictionary = inject(DictionaryAudioService);
   private audio?: HTMLAudioElement;
-  private objectUrl?: string;
+  private recordingUrl?: string;
+  /** Oldest first. Dictionary URLs survive stop() so repeated taps can reuse them. */
+  private readonly dictionaryUrls = new Map<string, string>();
   private voices: SpeechSynthesisVoice[] = [];
   private pending?: string;
   private pollTimer?: ReturnType<typeof setTimeout>;
@@ -152,25 +156,67 @@ export class UkSpeechService implements OnDestroy {
     }
 
     const tap = this.tapId;
-    const playAt = (index: number) => {
+    const playAt = async (index: number, clip: Promise<string | undefined>) => {
+      const url = await clip;
       if (tap !== this.tapId) return;
+      // Load one segment ahead while this one plays to keep the gap short.
+      const nextClip =
+        index + 1 < urls.length ? this.dictionaryClip(urls[index + 1], tap) : undefined;
       const advance = () => {
-        if (index + 1 < urls.length) {
-          this.gapTimer = setTimeout(() => playAt(index + 1), SEGMENT_GAP_MS);
+        if (nextClip) {
+          this.gapTimer = setTimeout(() => void playAt(index + 1, nextClip), SEGMENT_GAP_MS);
         }
       };
       const failed = () => {
         // Voices can arrive late without a voiceschanged event; re-check before skipping ahead.
         this.refreshVoices();
-        if (index + 1 < urls.length && !(this.voice && this.win?.SpeechSynthesisUtterance)) {
+        if (nextClip && !(this.voice && this.win?.SpeechSynthesisUtterance)) {
           advance();
         } else {
           this.speakWithDevice(text);
         }
       };
-      if (!this.playClip(urls[index], false, failed, advance)) failed();
+      if (!url || !this.playClip(url, false, failed, advance)) failed();
     };
-    playAt(0);
+    void playAt(0, this.dictionaryClip(urls[0], tap));
+  }
+
+  /**
+   * Safari requests byte ranges for media URLs, which the Angular service worker cannot serve
+   * from its cache. Fetch the whole MP3 and let the audio element seek within a local blob.
+   */
+  private async dictionaryClip(url: string, tap: number): Promise<string | undefined> {
+    const cached = this.dictionaryUrls.get(url);
+    if (cached) {
+      this.dictionaryUrls.delete(url);
+      this.dictionaryUrls.set(url, cached);
+      return cached;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), AUDIO_FETCH_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok || tap !== this.tapId) return undefined;
+      const blob = await response.blob();
+      if (!blob.size || tap !== this.tapId) return undefined;
+      // Some servers label MP3s as application/octet-stream.
+      const audio = blob.type.startsWith('audio/')
+        ? blob
+        : new Blob([blob], { type: 'audio/mpeg' });
+      const objectUrl = URL.createObjectURL(audio);
+      this.dictionaryUrls.set(url, objectUrl);
+      if (this.dictionaryUrls.size > AUDIO_BLOB_CACHE_SIZE) {
+        const [oldest, evicted] = this.dictionaryUrls.entries().next().value!;
+        this.dictionaryUrls.delete(oldest);
+        URL.revokeObjectURL(evicted);
+      }
+      return objectUrl;
+    } catch {
+      return undefined;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private speakWithDevice(text: string): void {
@@ -203,19 +249,19 @@ export class UkSpeechService implements OnDestroy {
   /** Plays a clip; if it cannot play, `next` runs (a clip that cannot even start returns false). */
   private playClip(
     url: string,
-    isObjectUrl: boolean,
+    isRecording: boolean,
     next: () => void,
     ended?: () => void,
   ): boolean {
     const AudioCtor = this.win?.Audio;
     if (!AudioCtor) {
-      if (isObjectUrl) URL.revokeObjectURL(url);
+      if (isRecording) URL.revokeObjectURL(url);
       return false;
     }
     try {
       const clip = new AudioCtor();
       this.audio = clip;
-      this.objectUrl = isObjectUrl ? url : undefined;
+      this.recordingUrl = isRecording ? url : undefined;
       const fallBack = () => {
         if (this.audio !== clip) return;
         this.stopClip();
@@ -259,8 +305,8 @@ export class UkSpeechService implements OnDestroy {
         // Nothing left to stop.
       }
     }
-    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
-    this.objectUrl = undefined;
+    if (this.recordingUrl) URL.revokeObjectURL(this.recordingUrl);
+    this.recordingUrl = undefined;
   }
 
   private startPolling(): void {
@@ -336,5 +382,7 @@ export class UkSpeechService implements OnDestroy {
     this.synth?.removeEventListener?.('voiceschanged', this.refreshVoices);
     this.stopPolling();
     this.stop();
+    for (const url of this.dictionaryUrls.values()) URL.revokeObjectURL(url);
+    this.dictionaryUrls.clear();
   }
 }

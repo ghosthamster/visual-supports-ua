@@ -234,12 +234,26 @@ describe('UkSpeechService', () => {
       }
     }
     const files: Record<string, string> = { мама: 'audio/uk/aaa.mp3' };
+    const sources = new WeakMap<Blob, string>();
+    function audioResponse(url: string) {
+      const blob = new Blob(['mp3'], { type: 'audio/mpeg' });
+      sources.set(blob, url);
+      return { ok: true, blob: async () => blob };
+    }
     const flush = () => new Promise((resolve) => setTimeout(resolve));
 
     beforeEach(() => {
       FakeAudio.all = [];
       FakeAudio.playResult = () => Promise.resolve();
       vi.stubGlobal('Audio', FakeAudio);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => audioResponse(url)),
+      );
+      vi.spyOn(URL, 'createObjectURL').mockImplementation(
+        (blob) => 'blob:' + (sources.get(blob as Blob) ?? 'rec'),
+      );
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         providers: [
@@ -256,7 +270,7 @@ describe('UkSpeechService', () => {
 
       async function setup(clips: Record<string, string>) {
         TestBed.resetTestingModule();
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => clips }));
+        vi.mocked(fetch).mockResolvedValueOnce(Response.json(clips));
         TestBed.configureTestingModule({ providers: [UkSpeechService] });
         await TestBed.inject(DictionaryAudioService).load();
         vi.useFakeTimers();
@@ -268,16 +282,17 @@ describe('UkSpeechService', () => {
         const service = await setup(manifest);
         service.speak({ text, segments, recording: Promise.resolve(undefined) });
         await vi.advanceTimersByTimeAsync(0);
-        expect(FakeAudio.all[0].src).toBe('audio/uk/one.mp3');
+        expect(FakeAudio.all[0].src).toBe('blob:audio/uk/one.mp3');
         FakeAudio.all[0].onended?.();
+        await vi.advanceTimersByTimeAsync(149);
         expect(FakeAudio.all).toHaveLength(1);
-        vi.advanceTimersByTime(300);
-        expect(FakeAudio.all[1].src).toBe('audio/uk/label.mp3');
+        await vi.advanceTimersByTimeAsync(1);
+        expect(FakeAudio.all[1].src).toBe('blob:audio/uk/label.mp3');
         FakeAudio.all[1].onended?.();
-        vi.advanceTimersByTime(300);
-        expect(FakeAudio.all[2].src).toBe('audio/uk/strategy.mp3');
+        await vi.advanceTimersByTimeAsync(150);
+        expect(FakeAudio.all[2].src).toBe('blob:audio/uk/strategy.mp3');
         FakeAudio.all[2].onended?.();
-        vi.advanceTimersByTime(300);
+        await vi.advanceTimersByTimeAsync(150);
         expect(FakeAudio.all).toHaveLength(3);
         expect(spoken).toHaveLength(0);
       });
@@ -285,6 +300,7 @@ describe('UkSpeechService', () => {
       it('uses the full device utterance if even one segment has no clip', async () => {
         const service = await setup({ мама: 'label.mp3', один: 'one.mp3' });
         service.speak({ text, segments });
+        await vi.advanceTimersByTimeAsync(0);
         expect(FakeAudio.all).toHaveLength(0);
         expect(spoken.map((u) => u.text)).toEqual([text]);
       });
@@ -293,55 +309,123 @@ describe('UkSpeechService', () => {
         voices = [];
         const service = await setup({ мама: 'label.mp3', 'зроби вдих': 'strategy.mp3' });
         service.speak({ text, segments });
-        expect(FakeAudio.all[0].src).toBe('audio/uk/label.mp3');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeAudio.all[0].src).toBe('blob:audio/uk/label.mp3');
         FakeAudio.all[0].onended?.();
-        vi.advanceTimersByTime(300);
-        expect(FakeAudio.all[1].src).toBe('audio/uk/strategy.mp3');
+        await vi.advanceTimersByTimeAsync(150);
+        expect(FakeAudio.all[1].src).toBe('blob:audio/uk/strategy.mp3');
         expect(spoken).toHaveLength(0);
       });
 
       it('cancels a gap on stop or a new tap and ignores stale end events', async () => {
         const service = await setup(manifest);
         service.speak({ text, segments });
+        await vi.advanceTimersByTimeAsync(0);
         FakeAudio.all[0].onended?.();
         service.stop();
-        vi.advanceTimersByTime(300);
+        await vi.advanceTimersByTimeAsync(150);
         expect(FakeAudio.all).toHaveLength(1);
         service.speak({ text, segments });
+        await vi.advanceTimersByTimeAsync(0);
         FakeAudio.all[1].onended?.();
         service.speak('мама');
-        vi.advanceTimersByTime(300);
+        await vi.advanceTimersByTimeAsync(150);
         expect(FakeAudio.all).toHaveLength(3);
-        expect(FakeAudio.all[2].src).toBe('audio/uk/label.mp3');
+        expect(FakeAudio.all[2].src).toBe('blob:audio/uk/label.mp3');
         service.speak({ text, segments });
+        await vi.advanceTimersByTimeAsync(0);
         const stale = FakeAudio.all[3].onended;
         service.speak('інше');
         expect(FakeAudio.all[3].paused).toBe(true);
         stale?.();
-        vi.advanceTimersByTime(300);
+        await vi.advanceTimersByTimeAsync(150);
         expect(FakeAudio.all).toHaveLength(4);
         expect(spoken.map((u) => u.text)).toEqual(['інше']);
       });
 
       it('uses a recording for the whole level and falls back to segments on playback failure', async () => {
-        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:rec');
-        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
         const service = await setup(manifest);
         service.speak({ text, segments, recording: new Blob(['voice']) });
         expect(FakeAudio.all[0].src).toBe('blob:rec');
         FakeAudio.all[0].onerror?.();
-        expect(FakeAudio.all[1].src).toBe('audio/uk/one.mp3');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeAudio.all[1].src).toBe('blob:audio/uk/one.mp3');
         FakeAudio.all[1].onerror?.();
         expect(spoken.map((u) => u.text)).toEqual([text]);
       });
     });
 
-    it('plays the dictionary file instead of the device voice', () => {
+    it('fetches the dictionary file and plays its blob URL instead of the device voice', async () => {
       const service = TestBed.inject(UkSpeechService);
       service.speak('мама');
+      await flush();
+      expect(vi.mocked(fetch).mock.calls[0][0]).toBe(files['мама']);
+      expect(URL.createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
       expect(FakeAudio.all).toHaveLength(1);
-      expect(FakeAudio.all[0].src).toBe('audio/uk/aaa.mp3');
+      expect(FakeAudio.all[0].src).toBe('blob:audio/uk/aaa.mp3');
       expect(spoken).toHaveLength(0);
+    });
+
+    it('reuses the 30 most recent URLs, revokes evictions and releases the rest on destroy', async () => {
+      const service = TestBed.inject(UkSpeechService);
+      vi.spyOn(TestBed.inject(DictionaryAudioService), 'urlFor').mockImplementation(
+        (key) => `audio/uk/${key}.mp3`,
+      );
+      for (let i = 0; i < 30; i++) {
+        service.speak(String(i));
+        await flush();
+      }
+      service.speak('0');
+      await flush();
+      expect(FakeAudio.all[30].src).toBe('blob:audio/uk/0.mp3');
+      expect(fetch).toHaveBeenCalledTimes(30);
+      expect(URL.createObjectURL).toHaveBeenCalledTimes(30);
+      expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+
+      service.speak('30');
+      await flush();
+      expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:audio/uk/1.mp3');
+      TestBed.resetTestingModule();
+      expect(URL.revokeObjectURL).toHaveBeenCalledTimes(31);
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:audio/uk/0.mp3');
+    });
+
+    it('ignores a late dictionary response after a newer tap and a late failure after stop', async () => {
+      const service = TestBed.inject(UkSpeechService);
+      let finish!: (response: Response) => void;
+      let fail!: (error: Error) => void;
+      vi.mocked(fetch)
+        .mockReturnValueOnce(new Promise<Response>((resolve) => (finish = resolve)))
+        .mockReturnValueOnce(new Promise<Response>((_, reject) => (fail = reject)));
+
+      service.speak('мама');
+      service.speak('тато');
+      finish(new Response('mp3'));
+      await flush();
+      service.speak('мама');
+      service.stop();
+      fail(new TypeError('offline'));
+      await flush();
+
+      expect(URL.createObjectURL).not.toHaveBeenCalled();
+      expect(FakeAudio.all).toHaveLength(0);
+      expect(spoken.map((u) => u.text)).toEqual(['тато']);
+    });
+
+    it('falls back on a network failure or HTTP error and retries on the next tap', async () => {
+      const service = TestBed.inject(UkSpeechService);
+      vi.mocked(fetch)
+        .mockRejectedValueOnce(new TypeError('offline'))
+        .mockResolvedValueOnce(new Response('missing', { status: 404 }));
+      service.speak('мама');
+      await flush();
+      service.speak('мама');
+      await flush();
+      expect(spoken.map((u) => u.text)).toEqual(['мама', 'мама']);
+      expect(FakeAudio.all).toHaveLength(0);
+      service.speak('мама');
+      await flush();
+      expect(FakeAudio.all[0].src).toBe('blob:audio/uk/aaa.mp3');
     });
 
     it('reads words that have no file with the device voice', () => {
@@ -350,8 +434,9 @@ describe('UkSpeechService', () => {
       expect(spoken.map((u) => u.text)).toEqual(['невідоме']);
     });
 
-    it('falls back to the device voice when the file fails to load', () => {
+    it('falls back to the device voice when the audio element fails', async () => {
       TestBed.inject(UkSpeechService).speak('мама');
+      await flush();
       FakeAudio.all[0].onerror?.();
       expect(spoken.map((u) => u.text)).toEqual(['мама']);
       expect(FakeAudio.all[0].paused).toBe(true);
@@ -370,31 +455,27 @@ describe('UkSpeechService', () => {
     });
 
     it('prefers a teacher recording, and releases its blob URL when it stops', () => {
-      const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:rec');
-      const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
       const service = TestBed.inject(UkSpeechService);
       service.speak({ text: 'мама', recording: new Blob(['x'], { type: 'audio/webm' }) });
-      expect(create).toHaveBeenCalledTimes(1);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
       expect(FakeAudio.all[0].src).toBe('blob:rec');
       expect(spoken).toHaveLength(0);
       FakeAudio.all[0].onended?.();
-      expect(revoke).toHaveBeenCalledWith('blob:rec');
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:rec');
     });
 
-    it('a recording that fails falls back to the dictionary file, then to the device voice', () => {
-      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:rec');
-      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    it('a recording that fails falls back to the dictionary file, then to the device voice', async () => {
       TestBed.inject(UkSpeechService).speak({ text: 'мама', recording: new Blob(['x']) });
       FakeAudio.all[0].onerror?.();
-      expect(FakeAudio.all[1].src).toBe('audio/uk/aaa.mp3');
+      await flush();
+      expect(FakeAudio.all[1].src).toBe('blob:audio/uk/aaa.mp3');
       expect(spoken).toHaveLength(0);
       FakeAudio.all[1].onerror?.();
       expect(spoken.map((u) => u.text)).toEqual(['мама']);
     });
 
     it('a recording that is refused falls back to the dictionary file too', async () => {
-      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:rec');
-      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
       let first = true;
       FakeAudio.playResult = () => {
         const refuse = first;
@@ -405,13 +486,11 @@ describe('UkSpeechService', () => {
       };
       TestBed.inject(UkSpeechService).speak({ text: 'мама', recording: new Blob(['x']) });
       await flush();
-      expect(FakeAudio.all[1].src).toBe('audio/uk/aaa.mp3');
+      expect(FakeAudio.all[1].src).toBe('blob:audio/uk/aaa.mp3');
       expect(spoken).toHaveLength(0);
     });
 
     it('a failed recording of a word without a dictionary file goes to the device voice', () => {
-      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:rec');
-      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
       TestBed.inject(UkSpeechService).speak({ text: 'невідоме', recording: new Blob(['x']) });
       FakeAudio.all[0].onerror?.();
       expect(spoken.map((u) => u.text)).toEqual(['невідоме']);
@@ -423,8 +502,6 @@ describe('UkSpeechService', () => {
 
       beforeEach(() => {
         vi.useFakeTimers();
-        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:rec');
-        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
         let finish!: () => void;
         const done = new Promise<void>((resolve) => (finish = resolve));
         const state = { ready: false, loadingNow: true, finish: () => undefined as void };
@@ -462,7 +539,7 @@ describe('UkSpeechService', () => {
         expect(spoken).toHaveLength(0);
         loading.finish();
         await vi.advanceTimersByTimeAsync(0);
-        expect(FakeAudio.all[0].src).toBe('audio/uk/aaa.mp3');
+        expect(FakeAudio.all[0].src).toBe('blob:audio/uk/aaa.mp3');
         expect(spoken).toHaveLength(0);
       });
 
@@ -510,23 +587,27 @@ describe('UkSpeechService', () => {
         loading.finish();
         await vi.advanceTimersByTimeAsync(0);
         expect(FakeAudio.all).toHaveLength(1);
-        expect(FakeAudio.all[0].src).toBe('audio/uk/aaa.mp3');
+        expect(FakeAudio.all[0].src).toBe('blob:audio/uk/aaa.mp3');
         expect(spoken).toHaveLength(0);
       });
     });
 
-    it('a new tap stops the previous clip; mute and destroy stop it too', () => {
+    it('a new tap stops the previous clip; mute and destroy stop it too', async () => {
       const service = TestBed.inject(UkSpeechService);
       service.speak('мама');
+      await flush();
       service.speak('мама');
+      await flush();
       expect(FakeAudio.all[0].paused).toBe(true);
       expect(FakeAudio.all[1].paused).toBe(false);
       service.setEnabled(false);
       expect(FakeAudio.all[1].paused).toBe(true);
       service.speak('мама');
+      await flush();
       expect(FakeAudio.all).toHaveLength(2);
       service.setEnabled(true);
       service.speak('мама');
+      await flush();
       TestBed.resetTestingModule();
       expect(FakeAudio.all[2].paused).toBe(true);
     });
