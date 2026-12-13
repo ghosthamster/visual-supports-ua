@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { Story, StoryPage, SymbolRecord } from '../models';
-import { recordingIdsOf } from '../recording';
+import { recordingIdsOf, type RecordingRecord } from '../recording';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
 import { deleteUnreferencedRecordings, recordingCleanupTables } from './recording-cleanup';
@@ -11,8 +11,8 @@ export class StoryDeletedError extends Error {}
 export class StoryConflictError extends Error {}
 
 export interface SaveStoryOptions {
-  /** Recordings that must survive this save even though no page uses them (the editor's undo). */
-  keepRecordings?: Iterable<string>;
+  /** New and undoable clips live in the editor until a saved page references them. */
+  drafts?: Map<string, RecordingRecord>;
 }
 
 const DEFAULT_STORY_TITLE = 'Нова соціальна історія';
@@ -209,9 +209,8 @@ export class StoryRepository {
 
   /**
    * Writes the patched story. Recordings the stored revision used and this one no longer does
-   * (a cleared recording, a deleted page) are deleted in the same transaction unless another
-   * owner or `keepRecordings` still holds them, so a failed save never loses a clip and a
-   * successful one leaves no orphans.
+   * are deleted in the same transaction unless another owner still uses them. Keep the undo
+   * copy in memory: closing a browser tab need not run the editor's destroy hook.
    */
   private update(
     id: string,
@@ -235,7 +234,13 @@ export class StoryRepository {
       const found = clips.length
         ? new Set(await this.db.recordings.where('id').anyOf(clips).primaryKeys())
         : new Set<string>();
-      const lostClips = new Set(clips.filter((clip) => !found.has(clip)));
+      const lostClips = new Set<string>();
+      for (const id of clips) {
+        if (found.has(id)) continue;
+        const staged = options.drafts?.get(id);
+        if (staged) await this.db.recordings.add(staged);
+        else lostClips.add(id);
+      }
       const saved: Story = {
         ...next,
         pages:
@@ -252,11 +257,14 @@ export class StoryRepository {
         updatedAt: Math.max(Date.now(), stored.updatedAt + 1),
       };
       await this.db.stories.put(saved);
-      const kept = new Set([...recordingIdsOf(saved.pages), ...(options.keepRecordings ?? [])]);
-      await deleteUnreferencedRecordings(
-        this.db,
-        recordingIdsOf(stored.pages).filter((clip) => !kept.has(clip)),
-      );
+      const removed = recordingIdsOf(stored.pages).filter((clip) => !clips.includes(clip));
+      if (options.drafts && removed.length) {
+        // Even a shared clip can lose its last other owner before the teacher presses Undo.
+        for (const record of await this.db.recordings.bulkGet(removed)) {
+          if (record) options.drafts.set(record.id, record);
+        }
+      }
+      await deleteUnreferencedRecordings(this.db, removed);
       return saved;
     });
   }

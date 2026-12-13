@@ -3,7 +3,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { Story, SymbolRecord } from '../../core/models';
-import { recordingIdsOf } from '../../core/recording';
+import { recordingIdsOf, type RecordingRecord } from '../../core/recording';
 import {
   StoryConflictError,
   StoryDeletedError,
@@ -47,8 +47,10 @@ export class StorySession {
   readonly status = signal<'saved' | 'saving' | 'failed' | 'conflict'>('saved');
   /** Said once when a save had to drop a page recording that no longer exists on this device. */
   readonly notice = signal('');
-  /** Recordings a save must keep although no page uses them (the editor's undo history). */
-  keepRecordings: () => Iterable<string> = () => [];
+  readonly recordingDrafts = computed(() => {
+    this.revision();
+    return new Map<string, RecordingRecord>();
+  });
 
   readonly images = computed(() =>
     Object.fromEntries(Array.from(this.pictures(), ([id, picture]) => [id, picture?.url ?? ''])),
@@ -140,7 +142,7 @@ export class StorySession {
     this.pending = [
       async () => {
         const saved = await this.repository.save(story, this.lastSavedAt, {
-          keepRecordings: this.keepRecordings(),
+          drafts: this.recordingDrafts(),
         });
         this.dropLostRecordings(story, saved);
         return saved;

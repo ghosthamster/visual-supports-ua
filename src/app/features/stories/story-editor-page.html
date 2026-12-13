@@ -321,6 +321,7 @@
               <h3 class="field-label">Мій голос для сторінки {{ i + 1 }}</h3>
               <app-voice-recorder
                 [recordingId]="page.recordingId"
+                [drafts]="session.recordingDrafts()"
                 [label]="'сторінка ' + (i + 1)"
                 (recorded)="onRecorded(i, $event)"
                 (removed)="onRecordingRemoved(i)"

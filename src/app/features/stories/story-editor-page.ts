@@ -10,7 +10,6 @@ import {
   Injector,
   linkedSignal,
   signal,
-  untracked,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -18,7 +17,6 @@ import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { LetterCase, Story, StoryFontSize, SymbolRecord } from '../../core/models';
 import { recordingIdsOf } from '../../core/recording';
-import { RecordingRepository } from '../../core/services/recording-repository';
 import { StoryRepository } from '../../core/services/story-repository';
 import { VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolPicker } from '../symbols/symbol-picker';
@@ -66,7 +64,6 @@ export class StoryEditorPage {
       if (event instanceof NavigationStart) this.navigationGeneration++;
     });
   private readonly repository = inject(StoryRepository);
-  private readonly recordings = inject(RecordingRepository);
   private readonly injector = inject(Injector);
   private readonly picker = viewChild.required(SymbolPicker);
   private readonly pageCards = viewChildren<ElementRef<HTMLElement>>('pageCard');
@@ -79,11 +76,6 @@ export class StoryEditorPage {
   protected readonly recordingBusy = computed(() =>
     this.recorders().some((recorder) => recorder.busy()),
   );
-  /** Every clip made while this story is open; unsaved ones are deleted when it closes. */
-  private readonly made = new Set<string>();
-  /** Clips any undo step could bring back; kept by saves and cleaned up when the story closes. */
-  private readonly undoable = new Set<string>();
-
   protected readonly minPages = MIN_STORY_PAGES;
   protected readonly maxPages = MAX_STORY_PAGES;
   protected readonly maxPageTextLength = MAX_STORY_PAGE_TEXT_LENGTH;
@@ -112,14 +104,18 @@ export class StoryEditorPage {
   });
 
   constructor() {
-    // An undo step may bring back a page whose clip a save would otherwise have deleted.
-    this.session.keepRecordings = () => this.undoable;
+    // Release audio once it has fallen out of the bounded undo history and the save has settled.
     effect(() => {
-      // A new story or a reload from the stored one: the previous session's clips are settled.
-      this.session.revision();
-      untracked(() => this.releaseRecordings());
+      if (this.session.status() !== 'saved') return;
+      const drafts = this.session.recordingDrafts();
+      const history = this.history();
+      const story = this.session.story();
+      if (!drafts.size || !story) return;
+      const retained = new Set([...history, story].flatMap((item) => recordingIdsOf(item.pages)));
+      for (const id of drafts.keys()) {
+        if (!retained.has(id)) drafts.delete(id);
+      }
     });
-    inject(DestroyRef).onDestroy(() => this.releaseRecordings());
   }
 
   /** Waits for every clip that is still being stored, including ones that start meanwhile. */
@@ -143,25 +139,7 @@ export class StoryEditorPage {
     this.session.guardUnload(event);
   }
 
-  /**
-   * Leaving the story (or opening another): clips made here that no saved story uses, and those
-   * only an undo step could restore, are deleted once the last save is through. Clips that any
-   * board, scale or story still refers to are never touched.
-   */
-  private releaseRecordings(): void {
-    const ids = [...this.made, ...this.undoable];
-    this.made.clear();
-    this.undoable.clear();
-    if (!ids.length) return;
-    void this.session
-      .flush()
-      .catch(() => false)
-      .then(() => this.recordings.deleteUnreferenced(ids))
-      .catch(() => undefined);
-  }
-
   protected onRecorded(pageIndex: number, id: string): void {
-    this.made.add(id);
     const story = this.session.story();
     if (!story || pageIndex >= story.pages.length) return;
     this.change(
@@ -355,7 +333,6 @@ export class StoryEditorPage {
 
   private change(next: Story, field?: string, picked?: SymbolRecord, debounce = 500): void {
     const current = this.session.story()!;
-    for (const id of recordingIdsOf(current.pages)) this.undoable.add(id);
     const now = Date.now();
     if (
       !field ||

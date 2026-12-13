@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { RecordingRecord } from '../recording';
 import type { AppDb } from '../db';
 import { backupSchemaVersionFor, type BackupFile, type Story, type StoryPage } from '../models';
 import { BackupService } from './backup.service';
@@ -127,17 +128,45 @@ describe('story page recordings', () => {
       expect(await db.recordings.count()).toBe(2);
     });
 
-    it('keepRecordings holds a clip the editor can still undo to', async () => {
-      const clip = await recordings.add(audio(), 10);
-      const story = await storyWith(clip);
-      const bare = withoutClip(story.pages[0]);
-      const cleared = await stories.save({ ...story, pages: [bare] }, story.updatedAt, {
-        keepRecordings: [clip],
-      });
-      expect(await recordings.get(clip)).toBeDefined();
-      // Undo brings the clip back, and the next save accepts it again.
-      const restored = await stories.save({ ...cleared, pages: story.pages });
-      expect(restored.pages[0].recordingId).toBe(clip);
+    it.each([true, false])(
+      'undo restores audio without leaving persistent orphans (shared: %s)',
+      async (shared) => {
+        const drafts = new Map<string, RecordingRecord>();
+        const clip = await recordings.add(audio(), 10);
+        const story = await storyWith(clip);
+        const copy = shared ? await stories.duplicate(story.id) : undefined;
+        const cleared = await stories.save(
+          { ...story, pages: [withoutClip(story.pages[0])] },
+          story.updatedAt,
+          { drafts },
+        );
+        if (copy) {
+          expect(await recordings.get(clip)).toBeDefined();
+          await stories.delete(copy.id);
+        }
+        expect(await recordings.get(clip)).toBeUndefined();
+        const restored = await stories.save({ ...cleared, pages: story.pages }, cleared.updatedAt, {
+          drafts,
+        });
+        expect(restored.pages[0].recordingId).toBe(clip);
+        expect((await recordings.get(clip))?.blob.size).toBe(1500);
+      },
+    );
+
+    it('commits a staged recording only with its story and supports retry after a failed write', async () => {
+      const drafts = new Map<string, RecordingRecord>();
+      const old = await recordings.add(audio(), 10);
+      const story = await storyWith(old);
+      const id = await recordings.add(audio(1700), 10, drafts);
+      const next = { ...story, pages: [{ ...story.pages[0], recordingId: id }] };
+      expect(await recordings.get(id)).toBeUndefined();
+      vi.spyOn(db.stories, 'put').mockRejectedValueOnce(new Error('disk full'));
+      await expect(stories.save(next, story.updatedAt, { drafts })).rejects.toThrow('disk full');
+      expect(await recordings.get(id)).toBeUndefined();
+      expect(await recordings.get(old)).toBeDefined();
+      await stories.save(next, story.updatedAt, { drafts });
+      expect((await recordings.get(id))?.blob.size).toBe(1700);
+      expect(await recordings.get(old)).toBeUndefined();
     });
 
     it('deleting a story deletes the recordings only it uses', async () => {

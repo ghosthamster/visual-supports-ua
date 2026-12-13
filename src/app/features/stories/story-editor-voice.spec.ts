@@ -27,7 +27,6 @@ describe('StoryEditorPage teacher recordings', () => {
   const recordings = {
     add: vi.fn(),
     delete: vi.fn(async () => undefined),
-    deleteUnreferenced: vi.fn<RecordingRepository['deleteUnreferenced']>(async () => undefined),
     blobs: vi.fn(async () => new Map()),
   };
 
@@ -111,16 +110,12 @@ describe('StoryEditorPage teacher recordings', () => {
     recorders()[0].removed.emit();
     await settle();
     expect(savedPages()[0]).not.toHaveProperty('recordingId');
-    // The old clip must survive this save: the repository would otherwise delete it, and undo
-    // could not bring it back.
-    const options = repo.save.mock.calls.at(-1)![2];
-    expect([...(options?.keepRecordings ?? [])]).toContain('clip-a');
+    expect(repo.save.mock.calls.at(-1)![2]?.drafts).toBe(recorders()[0].drafts());
     expect(root.querySelector('.sr-only[role="status"]')?.textContent).toContain(
       'Запис голосу сторінки 1 видалено.',
     );
 
     root.querySelector<HTMLButtonElement>('.undo')!.click();
-    await new Promise((resolve) => setTimeout(resolve, 600));
     await settle();
     expect(savedPages()[0].recordingId).toBe('clip-a');
   });
@@ -129,7 +124,6 @@ describe('StoryEditorPage teacher recordings', () => {
     root
       .querySelector<HTMLButtonElement>('button[aria-label="Перемістити сторінку 1 нижче"]')!
       .click();
-    await new Promise((resolve) => setTimeout(resolve, 600));
     await settle();
     expect(savedPages().map((p) => p.recordingId)).toEqual([undefined, 'clip-a']);
   });
@@ -154,14 +148,12 @@ describe('StoryEditorPage teacher recordings', () => {
     );
     expect(box.getAttribute('aria-describedby')).toBe('auto-read-hint');
     box.click();
-    await new Promise((resolve) => setTimeout(resolve, 600));
     await settle();
     expect(repo.save.mock.calls.at(-1)![0].autoRead).toBe(true);
     expect(root.querySelector('.sr-only[role="status"]')?.textContent).toContain(
       'читатимуться вголос автоматично',
     );
     root.querySelector<HTMLInputElement>('.checkbox-field input')!.click();
-    await new Promise((resolve) => setTimeout(resolve, 600));
     await settle();
     expect(repo.save.mock.calls.at(-1)![0].autoRead).toBe(false);
   });
@@ -183,23 +175,21 @@ describe('StoryEditorPage teacher recordings', () => {
   });
 
   it('asks before closing the tab while a clip is being stored', () => {
-    vi.spyOn(recorders()[1], 'pendingStore').mockImplementation(() => new Promise<void>(() => undefined));
+    vi.spyOn(recorders()[1], 'pendingStore').mockImplementation(
+      () => new Promise<void>(() => undefined),
+    );
     harness.detectChanges();
     const event = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it('closing the editor deletes clips made but never saved, never a used one', async () => {
-    recorders()[1].recorded.emit('clip-b');
-    await settle();
-    recorders()[1].recorded.emit('clip-c');
-    await settle();
-    await TestBed.inject(Router).navigateByUrl('/stories');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    const ids = recordings.deleteUnreferenced.mock.calls.flatMap(([list]) => [...list]);
-    // The repository decides what is still used; the editor only offers the candidates.
-    expect(ids).toEqual(expect.arrayContaining(['clip-b', 'clip-c', 'clip-a']));
+  it('discards draft audio on reload, even if the page recorder is reused', async () => {
+    const drafts = recorders()[0].drafts()!;
+    expect(drafts).toBe(page.session.recordingDrafts());
+    await page.session.reload();
+    harness.detectChanges();
+    expect(recorders()[0].drafts()).not.toBe(drafts);
   });
 
   it('shows a notice when a save had to drop a clip that is gone from this device', async () => {

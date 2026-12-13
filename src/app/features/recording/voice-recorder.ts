@@ -12,7 +12,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { MAX_RECORDING_MS } from '../../core/recording';
+import { MAX_RECORDING_MS, type RecordingRecord } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { VoiceRecorderService } from '../../core/services/voice-recorder.service';
 
@@ -130,6 +130,8 @@ const WARN_SECONDS_LEFT = 3;
 })
 export class VoiceRecorder implements OnDestroy {
   readonly recordingId = input<string | undefined>();
+  /** Editors with atomic saves keep new and undoable clips in memory. */
+  readonly drafts = input<Map<string, RecordingRecord>>();
   /** What is being recorded, for screen readers. */
   readonly label = input('');
   /** A new recording was stored under this id. */
@@ -233,9 +235,10 @@ export class VoiceRecorder implements OnDestroy {
     try {
       const clip = await this.recorder.record();
       if (!clip || generation !== this.recordGeneration) return;
+      const drafts = this.drafts();
       let id: string;
       try {
-        id = await this.repo.add(clip.blob, clip.durationMs);
+        id = await this.repo.add(clip.blob, clip.durationMs, drafts);
       } catch (error) {
         if (generation === this.recordGeneration) {
           this.message.set(
@@ -248,7 +251,8 @@ export class VoiceRecorder implements OnDestroy {
       }
       if (generation !== this.recordGeneration) {
         // Closed or superseded while the clip was being stored: nobody owns it, so remove it.
-        await this.repo.delete(id).catch(() => undefined);
+        if (drafts) drafts.delete(id);
+        else await this.repo.delete(id).catch(() => undefined);
         return;
       }
       this.announce('Запис збережено');
@@ -277,7 +281,7 @@ export class VoiceRecorder implements OnDestroy {
     this.message.set('');
     const generation = ++this.playGeneration;
     try {
-      const blob = (await this.repo.blobs([id])).get(id);
+      const blob = this.drafts()?.get(id)?.blob ?? (await this.repo.blobs([id])).get(id);
       if (generation !== this.playGeneration) return;
       if (!blob) throw new Error('missing');
       this.stopPlayback();
