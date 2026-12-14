@@ -47,6 +47,8 @@ describe('AppTitleStrategy', () => {
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/passports');
     await router.navigateByUrl('/paper');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/paper');
+    await router.navigateByUrl('/syllables');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/syllables');
     await router.navigateByUrl('/keyrings');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/keyrings');
     expect(ogUrl.content).toBe('https://visualhelp.party/keyrings');
