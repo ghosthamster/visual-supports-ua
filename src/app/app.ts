@@ -32,6 +32,7 @@ export type NavIcon =
   | 'passports'
   | 'number-shapes'
   | 'paper'
+  | 'syllables'
   | 'keyrings'
   | 'sets'
   | 'symbols'
@@ -63,6 +64,7 @@ export const MORE_NAV_ITEMS: readonly NavItem[] = [
   { path: '/scales', label: 'Шкали', icon: 'scales' },
   { path: '/passports', label: 'Паспорт дитини', icon: 'passports' },
   { path: '/paper', label: 'Папір для письма', icon: 'paper' },
+  { path: '/syllables', label: 'Склади', icon: 'syllables' },
   { path: '/keyrings', label: 'Картки на брелок', icon: 'keyrings' },
   { path: '/sets', label: 'Набори', icon: 'sets' },
   { path: '/symbols', label: 'Символи', icon: 'symbols', matchPrefixes: ['/vocabulary'] },

@@ -115,21 +115,22 @@ a.vs-btn {
 
 /* Hide the app footer in full-screen modes and print-preview pages, keeping phone bottom-bar clearance. */
 app-root:has(
-  app-board-show-page,
-  app-show-board,
-  app-timer-run,
-  app-board-print-page,
-  app-board-print-pages,
-  app-story-print-page,
-  app-scale-print-page,
-  app-passport-print-page,
-  app-paper-page,
-  app-keyring-print-page,
-  app-talk-print.preview,
-  app-card-set-detail,
-  app-number-shape-page,
-  app-activities-page
-) {
+    app-board-show-page,
+    app-show-board,
+    app-timer-run,
+    app-board-print-page,
+    app-board-print-pages,
+    app-story-print-page,
+    app-scale-print-page,
+    app-passport-print-page,
+    app-paper-page,
+    app-syllables-page,
+    app-keyring-print-page,
+    app-talk-print.preview,
+    app-card-set-detail,
+    app-number-shape-page,
+    app-activities-page
+  ) {
   .app-footer {
     display: none;
   }
@@ -158,12 +159,19 @@ app-root:has(
   margin: 0;
 }
 
+@page syllables {
+  margin: 12mm;
+}
+
 @media print {
   html:has(app-number-shape-page) {
     page: number-shapes;
   }
   html:has(app-keyring-print-page) {
     page: keyring;
+  }
+  html:has(app-syllables-page) {
+    page: syllables;
   }
 }
 
