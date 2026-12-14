@@ -23,7 +23,7 @@ import {
   type StoryPage,
   type SymbolRecord,
 } from '../models';
-import { normalizeNumiconSettings } from '../numicon';
+import { normalizeNumberShapeSettings } from '../number-shapes';
 import {
   baseMimeType,
   bytesMatchMimeType,
@@ -433,9 +433,9 @@ function parseBackup(text: string) {
       keyringSets,
       childProfiles,
       settings:
-        settings?.numicon === undefined
+        settings?.numberShapes === undefined
           ? settings
-          : { ...settings, numicon: normalizeNumiconSettings(settings.numicon) },
+          : { ...settings, numberShapes: normalizeNumberShapeSettings(settings.numberShapes) },
       recordings: usedRecordings(recordings, clean.talkBoards, clean.scales, clean.stories),
       recordingsOmitted:
         backup.recordingsIncluded === false && Number.isInteger(backup.recordingsOmitted)

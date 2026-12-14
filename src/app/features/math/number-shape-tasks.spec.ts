@@ -1,5 +1,10 @@
-import { defaultNumiconSettings, type NumiconSettings } from '../../core/numicon';
-import { generateTasks, TASK_KINDS, type NumiconTask, type TaskOptions } from './numicon-tasks';
+import { defaultNumberShapeSettings, type NumberShapeSettings } from '../../core/number-shapes';
+import {
+  generateTasks,
+  TASK_KINDS,
+  type NumberShapeTask,
+  type TaskOptions,
+} from './number-shape-tasks';
 
 const options: TaskOptions = {
   kind: 'mixed',
@@ -10,7 +15,7 @@ const options: TaskOptions = {
   seed: 42,
 };
 
-function checkStock(tasks: NumiconTask[], set: NumiconSettings) {
+function checkStock(tasks: NumberShapeTask[], set: NumberShapeSettings) {
   const { counts, signs } = structuredClone(set);
   for (const { a, b, answer } of tasks) {
     expect(--counts[a - 1]).toBeGreaterThanOrEqual(0);
@@ -19,19 +24,19 @@ function checkStock(tasks: NumiconTask[], set: NumiconSettings) {
   }
 }
 
-describe('Numicon tasks', () => {
+describe('Number shape tasks', () => {
   it('reproduces a mix from the seed without changing the stock', () => {
-    const set = defaultNumiconSettings();
+    const set = defaultNumberShapeSettings();
     const first = generateTasks(options, set);
     expect(first).toHaveLength(12);
     expect(new Set(first.map((task) => task.kind))).toEqual(new Set(TASK_KINDS));
     expect(generateTasks(options, set)).toEqual(first);
     expect(generateTasks({ ...options, seed: 43 }, set)).not.toEqual(first);
-    expect(set).toEqual(defaultNumiconSettings());
+    expect(set).toEqual(defaultNumberShapeSettings());
   });
 
   it.each(TASK_KINDS)('generates valid %s prompts and answers in both ranges', (kind) => {
-    const set = defaultNumiconSettings();
+    const set = defaultNumberShapeSettings();
     set.signs.lt = 0;
     set.counts[3] = 0;
     for (const max of [5, 10] as const) {
@@ -68,7 +73,7 @@ describe('Numicon tasks', () => {
   });
 
   it('allows sums to 20, but cannot use the same plate twice', () => {
-    const set = defaultNumiconSettings();
+    const set = defaultNumberShapeSettings();
     set.counts.fill(0);
     set.counts[9] = 1;
     const config = { ...options, kind: 'add', sum: 20 } as const;
@@ -80,7 +85,7 @@ describe('Numicon tasks', () => {
   });
 
   it.each([...TASK_KINDS, 'mixed'] as const)('shares the stock across all %s tasks', (kind) => {
-    const set = defaultNumiconSettings();
+    const set = defaultNumberShapeSettings();
     set.signs = { lt: 2, eq: 2, gt: 2 };
     for (let seed = 0; seed < 12; seed++) {
       const tasks = generateTasks({ ...options, seed, kind, simultaneous: true, count: 6 }, set);
@@ -90,7 +95,7 @@ describe('Numicon tasks', () => {
   });
 
   it('can repeat comparisons separately but needs enough sign pieces simultaneously', () => {
-    const set = defaultNumiconSettings();
+    const set = defaultNumberShapeSettings();
     const compare = { ...options, kind: 'compare' } as const;
     expect(generateTasks(compare, set)).toHaveLength(12);
     expect(generateTasks({ ...compare, simultaneous: true }, set)).toEqual([]);
@@ -99,7 +104,7 @@ describe('Numicon tasks', () => {
   });
 
   it('recovers from a greedy dead end with just enough plates for six sums', () => {
-    const set = defaultNumiconSettings();
+    const set = defaultNumberShapeSettings();
     set.counts.fill(0);
     set.counts[0] = set.counts[8] = 6;
     for (let seed = 0; seed < 20; seed++) {
@@ -113,7 +118,7 @@ describe('Numicon tasks', () => {
   });
 
   it('reserves the missing addend and never returns a partial sheet', () => {
-    const set = defaultNumiconSettings();
+    const set = defaultNumberShapeSettings();
     set.counts.fill(0);
     set.counts[0] = 11;
     set.counts[1] = 1;

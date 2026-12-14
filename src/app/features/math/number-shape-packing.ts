@@ -1,16 +1,16 @@
 import {
-  NUMICON_SIGNS,
-  NUMICON_VALUES,
-  numiconGeometry,
-  type NumiconOrientation,
-  type NumiconSettings,
-  type NumiconSign,
-  type NumiconValue,
-} from '../../core/numicon';
+  NUMBER_SHAPE_SIGNS,
+  NUMBER_SHAPE_VALUES,
+  numberShapeGeometry,
+  type NumberShapeOrientation,
+  type NumberShapeSettings,
+  type NumberShapeSign,
+  type NumberShapeValue,
+} from '../../core/number-shapes';
 
 interface Shape {
-  value?: NumiconValue;
-  sign?: NumiconSign;
+  value?: NumberShapeValue;
+  sign?: NumberShapeSign;
   width: number;
   height: number;
 }
@@ -18,7 +18,7 @@ interface Shape {
 export interface Cutout extends Shape {
   x: number;
   y: number;
-  orientation: NumiconOrientation;
+  orientation: NumberShapeOrientation;
 }
 
 interface Shelf {
@@ -34,15 +34,15 @@ const GAP = 5;
 const RIGHT = 210 - MARGIN;
 const BOTTOM = 297 - MARGIN;
 
-export function packCutouts({ counts, signs, unitMm }: NumiconSettings): Cutout[][] {
+export function packCutouts({ counts, signs, unitMm }: NumberShapeSettings): Cutout[][] {
   const shapes: Shape[] = [];
-  for (const value of NUMICON_VALUES) {
-    const { width, height } = numiconGeometry(value);
+  for (const value of NUMBER_SHAPE_VALUES) {
+    const { width, height } = numberShapeGeometry(value);
     for (let i = 0; i < counts[value - 1]; i++) {
       shapes.push({ value, width: width * unitMm, height: height * unitMm });
     }
   }
-  for (const sign of NUMICON_SIGNS) {
+  for (const sign of NUMBER_SHAPE_SIGNS) {
     for (let i = 0; i < signs[sign]; i++) {
       shapes.push({ sign, width: 2 * unitMm, height: 2 * unitMm });
     }
@@ -53,7 +53,7 @@ export function packCutouts({ counts, signs, unitMm }: NumiconSettings): Cutout[
   const pages: Cutout[][] = [];
   const shelves: Shelf[] = [];
   for (const shape of shapes) {
-    const variants: (Shape & { orientation: NumiconOrientation })[] = [
+    const variants: (Shape & { orientation: NumberShapeOrientation })[] = [
       { ...shape, orientation: 'vertical' as const },
       { ...shape, width: shape.height, height: shape.width, orientation: 'horizontal' as const },
     ]

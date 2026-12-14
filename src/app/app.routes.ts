@@ -78,9 +78,9 @@ export const routes: Routes = [
         data: { title: 'Паспорт дитини' },
       },
       {
-        path: 'numicon',
-        loadChildren: () => import('./features/math/numicon.routes').then((m) => m.NUMICON_ROUTES),
-        data: { title: 'Математика Numicon' },
+        path: 'number-shapes',
+        loadChildren: () => import('./features/math/number-shapes.routes').then((m) => m.NUMBER_SHAPE_ROUTES),
+        data: { title: 'Числові фігури' },
       },
       {
         path: 'keyrings',

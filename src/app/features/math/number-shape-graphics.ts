@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import {
-  NUMICON_SIGN_COLORS,
-  NUMICON_SIGN_NAMES,
-  numiconGeometry,
-  numiconGrooves,
+  NUMBER_SHAPE_SIGN_COLORS,
+  NUMBER_SHAPE_SIGN_NAMES,
+  numberShapeGeometry,
+  numberShapeGrooves,
   roundedPolygonPath,
-  type NumiconOrientation,
-  type NumiconSign,
-  type NumiconValue,
-} from '../../core/numicon';
+  type NumberShapeOrientation,
+  type NumberShapeSign,
+  type NumberShapeValue,
+} from '../../core/number-shapes';
 
 /** SVG user units per square of a piece. */
 const U = 100;
@@ -16,11 +16,11 @@ const U = 100;
 const HOLE_R = 0.31 * U;
 
 /**
- * One Numicon plate. `unit` is the side of one square in `units` (mm on paper, px or rem on
+ * One number-shape plate. `unit` is the side of one square in `units` (mm on paper, px or rem on
  * screen), so a printed piece can match the real plates.
  */
 @Component({
-  selector: 'app-numicon-piece',
+  selector: 'app-number-shape-piece',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <svg
@@ -95,13 +95,13 @@ const HOLE_R = 0.31 * U;
     }
   `,
 })
-export class NumiconPieceView {
-  readonly value = input.required<NumiconValue>();
+export class NumberShapePieceView {
+  readonly value = input.required<NumberShapeValue>();
   readonly color = input('#cccccc');
   /** Side of one square, in `units`. */
   readonly unit = input(8);
   readonly units = input<'mm' | 'px' | 'rem'>('mm');
-  readonly orientation = input<NumiconOrientation>('vertical');
+  readonly orientation = input<NumberShapeOrientation>('vertical');
   /**
    * `solid`: a coloured plate. `cut`: coloured with a black cut line and dashed holes (cut-outs).
    * `outline`: a dashed empty outline, where a child places a real plate.
@@ -113,7 +113,9 @@ export class NumiconPieceView {
   readonly decorative = input(false);
 
   protected readonly holeR = HOLE_R;
-  protected readonly geometry = computed(() => numiconGeometry(this.value(), this.orientation()));
+  protected readonly geometry = computed(() =>
+    numberShapeGeometry(this.value(), this.orientation()),
+  );
   protected readonly viewBox = computed(() => {
     const { width, height } = this.geometry();
     return `0 0 ${width * U} ${height * U}`;
@@ -132,7 +134,7 @@ export class NumiconPieceView {
   );
   protected readonly strokeWidth = computed(() => (this.variant() === 'solid' ? 3 : 4));
   protected readonly grooves = computed(() =>
-    numiconGrooves(this.geometry()).map((line) => line.map((v) => v * U)),
+    numberShapeGrooves(this.geometry()).map((line) => line.map((v) => v * U)),
   );
   protected readonly holes = computed(() =>
     this.geometry().cells.map(({ x, y }) => ({ cx: (x + 0.5) * U, cy: (y + 0.5) * U })),
@@ -149,7 +151,7 @@ export class NumiconPieceView {
  * number (`gt`, `lt`), and two green bars with teeth for `eq`.
  */
 @Component({
-  selector: 'app-numicon-sign',
+  selector: 'app-number-shape-sign',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <svg
@@ -227,8 +229,8 @@ export class NumiconPieceView {
     }
   `,
 })
-export class NumiconSignView {
-  readonly sign = input.required<NumiconSign>();
+export class NumberShapeSignView {
+  readonly sign = input.required<NumberShapeSign>();
   readonly size = input(14);
   readonly units = input<'mm' | 'px' | 'rem'>('mm');
   /** Square cut line around the sign (cut-out sheets). */
@@ -236,8 +238,8 @@ export class NumiconSignView {
   readonly outlineOnly = input(false);
   readonly decorative = input(false);
 
-  protected readonly c = NUMICON_SIGN_COLORS;
-  protected readonly name = computed(() => `Знак «${NUMICON_SIGN_NAMES[this.sign()]}»`);
+  protected readonly c = NUMBER_SHAPE_SIGN_COLORS;
+  protected readonly name = computed(() => `Знак «${NUMBER_SHAPE_SIGN_NAMES[this.sign()]}»`);
   /** Teeth along the inner edge of one crocodile jaw, pointing into the mouth. */
   protected readonly armTeeth = teeth(-72, 0, 2, 8, 9);
   protected readonly eqTeethTop = teeth(8, 92, 38, 45, 9);

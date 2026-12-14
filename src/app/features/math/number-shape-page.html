@@ -1,5 +1,5 @@
 @if (playing()) {
-  <app-numicon-play
+  <app-number-shape-play
     [tasks]="tasks()"
     [settings]="set()"
     [max]="options().max"
@@ -8,14 +8,14 @@
   />
 } @else {
   <header class="no-print">
-    <h1>Математика Numicon</h1>
-    <a routerLink="/settings" fragment="numicon">Набір Numicon</a>
+    <h1>Числові фігури</h1>
+    <a routerLink="/settings" fragment="number-shapes">Набір числових фігур</a>
   </header>
   @if (ready()) {
     @let config = options();
     @let printable = cut() ? cutouts().length : tasks().length;
     <div class="toolbar no-print">
-      <div class="modes" role="group" aria-label="Матеріали Numicon">
+      <div class="modes" role="group" aria-label="Матеріали числових фігур">
         <button
           class="vs-btn"
           [class.vs-btn--secondary]="cut()"
@@ -86,7 +86,7 @@
             @for (n of values; track n) {
               <label>
                 <span>{{ n }}</span>
-                <app-numicon-piece
+                <app-number-shape-piece
                   [value]="n"
                   [color]="set().colors[n - 1]"
                   [unit]="11"
@@ -109,7 +109,7 @@
             }
             @for (sign of signs; track sign) {
               <label>
-                <app-numicon-sign [sign]="sign" [size]="44" units="px" />
+                <app-number-shape-sign [sign]="sign" [size]="44" units="px" />
                 <input
                   #amount
                   class="vs-control"
@@ -191,7 +191,7 @@
             <p>
               {{
                 config.simultaneous
-                  ? 'Кожну фігуру та знак можна використати лише раз на всі завдання.'
+                  ? 'Кожну фігуру та кожен знак можна використати лише один раз на весь аркуш.'
                   : 'Після кожного завдання поверніть фігури та знаки в набір.'
               }}
             </p>
@@ -227,9 +227,13 @@
       </section>
       @if (printable) {
         @if (cut()) {
-          <app-numicon-sheets [settings]="set()" [cutouts]="cutouts()" [unfilled]="unfilled()" />
+          <app-number-shape-sheets
+            [settings]="set()"
+            [cutouts]="cutouts()"
+            [unfilled]="unfilled()"
+          />
         } @else {
-          <app-numicon-sheets
+          <app-number-shape-sheets
             [settings]="set()"
             [tasks]="tasks()"
             [labels]="labels()"

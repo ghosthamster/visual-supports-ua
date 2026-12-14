@@ -1,25 +1,25 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { defaultNumiconSettings, type NumiconSettings } from '../../core/numicon';
-import { NumiconSettingsService } from '../../core/services/numicon-settings.service';
+import { defaultNumberShapeSettings, type NumberShapeSettings } from '../../core/number-shapes';
+import { NumberShapeSettingsService } from '../../core/services/number-shape-settings.service';
 import { button, enter } from '../library/test-controls';
-import { NumiconPanel } from './numicon-panel';
+import { NumberShapePanel } from './number-shape-panel';
 
-describe('NumiconPanel', () => {
-  let fixture: ComponentFixture<NumiconPanel>;
+describe('NumberShapePanel', () => {
+  let fixture: ComponentFixture<NumberShapePanel>;
   let root: HTMLElement;
-  const settings = signal(defaultNumiconSettings());
-  const save = vi.fn(async (value: NumiconSettings) => settings.set(structuredClone(value)));
+  const settings = signal(defaultNumberShapeSettings());
+  const save = vi.fn(async (value: NumberShapeSettings) => settings.set(structuredClone(value)));
 
   beforeEach(async () => {
-    settings.set(defaultNumiconSettings());
+    settings.set(defaultNumberShapeSettings());
     save.mockClear();
     TestBed.configureTestingModule({
       providers: [
-        { provide: NumiconSettingsService, useValue: { settings, loaded: signal(true), save } },
+        { provide: NumberShapeSettingsService, useValue: { settings, loaded: signal(true), save } },
       ],
     });
-    fixture = TestBed.createComponent(NumiconPanel);
+    fixture = TestBed.createComponent(NumberShapePanel);
     root = fixture.nativeElement;
     await fixture.whenStable();
   });
@@ -28,8 +28,8 @@ describe('NumiconPanel', () => {
     enter(root, '[aria-label="Колір фігури 1"]', '#123456');
     enter(root, '[aria-label="Колір фігури 2"]', '#987654');
     await fixture.whenStable();
-    expect(root.querySelector('app-numicon-piece path')?.getAttribute('fill')).toBe('#123456');
-    expect(settings()).toEqual(defaultNumiconSettings());
+    expect(root.querySelector('app-number-shape-piece path')?.getAttribute('fill')).toBe('#123456');
+    expect(settings()).toEqual(defaultNumberShapeSettings());
     root.querySelector<HTMLButtonElement>('[aria-label="Скинути колір фігури 1"]')!.click();
     await fixture.whenStable();
     expect(root.querySelector<HTMLInputElement>('[aria-label="Колір фігури 1"]')!.value).toBe(

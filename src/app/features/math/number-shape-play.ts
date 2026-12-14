@@ -11,42 +11,42 @@ import {
   viewChild,
 } from '@angular/core';
 import {
-  NUMICON_SIGNS,
-  NUMICON_SIGN_NAMES,
-  NUMICON_VALUES,
-  type NumiconSettings,
-  type NumiconSign,
-} from '../../core/numicon';
+  NUMBER_SHAPE_SIGNS,
+  NUMBER_SHAPE_SIGN_NAMES,
+  NUMBER_SHAPE_VALUES,
+  type NumberShapeSettings,
+  type NumberShapeSign,
+} from '../../core/number-shapes';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
-import { NumiconPieceView, NumiconSignView } from './numicon-graphics';
-import { NumiconProblem } from './numicon-problem';
-import { TASK_TITLES, type NumiconTask } from './numicon-tasks';
+import { NumberShapePieceView, NumberShapeSignView } from './number-shape-graphics';
+import { NumberShapeProblem } from './number-shape-problem';
+import { TASK_TITLES, type NumberShapeTask } from './number-shape-tasks';
 
 @Component({
-  selector: 'app-numicon-play',
-  imports: [NumiconProblem, NumiconPieceView, NumiconSignView],
+  selector: 'app-number-shape-play',
+  imports: [NumberShapeProblem, NumberShapePieceView, NumberShapeSignView],
   providers: [UkSpeechService],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './numicon-play.html',
-  styleUrl: './numicon-play.scss',
+  templateUrl: './number-shape-play.html',
+  styleUrl: './number-shape-play.scss',
 })
-export class NumiconPlay {
-  readonly tasks = input.required<NumiconTask[]>();
-  readonly settings = input.required<NumiconSettings>();
+export class NumberShapePlay {
+  readonly tasks = input.required<NumberShapeTask[]>();
+  readonly settings = input.required<NumberShapeSettings>();
   readonly max = input.required<number>();
   readonly labels = input(false);
   readonly exit = output<void>();
   protected readonly voice = inject(UkSpeechService);
   protected readonly titles = TASK_TITLES;
-  protected readonly signs = NUMICON_SIGNS;
-  protected readonly names = NUMICON_SIGN_NAMES;
+  protected readonly signs = NUMBER_SHAPE_SIGNS;
+  protected readonly names = NUMBER_SHAPE_SIGN_NAMES;
   protected readonly numbers = Array.from({ length: 21 }, (_, n) => n);
   protected readonly pieces = computed(() =>
-    NUMICON_VALUES.filter((n) => n <= this.max() && this.settings().counts[n - 1]),
+    NUMBER_SHAPE_VALUES.filter((n) => n <= this.max() && this.settings().counts[n - 1]),
   );
   protected readonly step = signal(0);
   protected readonly current = computed(() => this.tasks()[this.step()]);
-  protected readonly choice = signal<number | NumiconSign | null>(null);
+  protected readonly choice = signal<number | NumberShapeSign | null>(null);
   protected readonly correct = computed(() => this.current()?.answer === this.choice());
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly nextButton = viewChild<ElementRef<HTMLButtonElement>>('nextButton');
@@ -64,7 +64,7 @@ export class NumiconPlay {
     this.step.update((i) => i + 1);
   }
 
-  protected read(t: NumiconTask) {
+  protected read(t: NumberShapeTask) {
     const prompts = {
       number: 'Яке число? Полічи отвори.',
       find: 'Знайди фігуру для числа ' + t.a,

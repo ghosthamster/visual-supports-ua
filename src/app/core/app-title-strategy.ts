@@ -14,7 +14,7 @@ const CANONICAL_SECTIONS = [
   'scales',
   'passports',
   'keyrings',
-  'numicon',
+  'number-shapes',
   'games',
   'sets',
   'symbols',

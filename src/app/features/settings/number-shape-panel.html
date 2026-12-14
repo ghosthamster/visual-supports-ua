@@ -1,5 +1,5 @@
-<section aria-labelledby="numicon">
-  <h2 id="numicon" tabindex="-1">
+<section aria-labelledby="number-shapes">
+  <h2 id="number-shapes" tabindex="-1">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <rect x="2" y="2" width="20" height="20" rx="4" />
       <circle cx="7.5" cy="7.5" r="2.5" />
@@ -7,7 +7,7 @@
       <circle cx="7.5" cy="16.5" r="2.5" />
       <circle cx="16.5" cy="16.5" r="2.5" />
     </svg>
-    Набір Numicon
+    Набір числових фігур
   </h2>
   <p>
     Виберіть кольори й укажіть кількість фігур та знаків у своєму наборі. Якщо чогось немає,
@@ -21,7 +21,7 @@
           @for (n of values; track n; let i = $index) {
             <div class="piece">
               <strong>{{ n }}</strong>
-              <app-numicon-piece
+              <app-number-shape-piece
                 [value]="n"
                 [color]="set.colors[i]"
                 [unit]="16"
@@ -70,7 +70,7 @@
         <div class="signs divided">
           @for (sign of signs; track sign) {
             <label>
-              <app-numicon-sign [sign]="sign" [size]="44" units="px" [decorative]="true" />
+              <app-number-shape-sign [sign]="sign" [size]="44" units="px" [decorative]="true" />
               Знаків «{{ names[sign] }}»
               <input
                 type="number"

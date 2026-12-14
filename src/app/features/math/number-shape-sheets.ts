@@ -9,21 +9,25 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { NUMICON_SIGN_TEXT, numiconGeometry, type NumiconSettings } from '../../core/numicon';
-import { NumiconPieceView, NumiconSignView } from './numicon-graphics';
-import type { Cutout } from './numicon-packing';
-import { NumiconProblem } from './numicon-problem';
-import { TASK_TITLES, type NumiconTask } from './numicon-tasks';
+import {
+  NUMBER_SHAPE_SIGN_TEXT,
+  numberShapeGeometry,
+  type NumberShapeSettings,
+} from '../../core/number-shapes';
+import { NumberShapePieceView, NumberShapeSignView } from './number-shape-graphics';
+import type { Cutout } from './number-shape-packing';
+import { NumberShapeProblem } from './number-shape-problem';
+import { TASK_TITLES, type NumberShapeTask } from './number-shape-tasks';
 
 interface WorksheetRow {
   start: number;
-  tasks: NumiconTask[];
+  tasks: NumberShapeTask[];
   height: number;
 }
 
 // A4 with 10 mm margins, 20 mm header and 4 mm row gaps. A real-size
 // outline gets the full height of the plate plus its own number and caption.
-export function worksheetPages(tasks: NumiconTask[], realMm: number): WorksheetRow[][] {
+export function worksheetPages(tasks: NumberShapeTask[], realMm: number): WorksheetRow[][] {
   const pages: WorksheetRow[][] = [];
   let remaining = 0;
   for (let start = 0; start < tasks.length; start += 2) {
@@ -31,7 +35,7 @@ export function worksheetPages(tasks: NumiconTask[], realMm: number): WorksheetR
     const height = Math.max(
       60,
       ...row.map((task) =>
-        task.kind === 'find' ? numiconGeometry(task.a).height * realMm + 29 : 0,
+        task.kind === 'find' ? numberShapeGeometry(task.a).height * realMm + 29 : 0,
       ),
     );
     if (remaining < height) {
@@ -45,23 +49,23 @@ export function worksheetPages(tasks: NumiconTask[], realMm: number): WorksheetR
 }
 
 @Component({
-  selector: 'app-numicon-sheets',
-  imports: [NumiconProblem, NumiconPieceView, NumiconSignView],
+  selector: 'app-number-shape-sheets',
+  imports: [NumberShapeProblem, NumberShapePieceView, NumberShapeSignView],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './numicon-sheets.html',
-  styleUrl: './numicon-sheets.scss',
+  templateUrl: './number-shape-sheets.html',
+  styleUrl: './number-shape-sheets.scss',
   host: { '[style.--scale]': 'scale()' },
 })
-export class NumiconSheets {
-  readonly settings = input.required<NumiconSettings>();
-  readonly tasks = input<NumiconTask[]>([]);
+export class NumberShapeSheets {
+  readonly settings = input.required<NumberShapeSettings>();
+  readonly tasks = input<NumberShapeTask[]>([]);
   readonly labels = input(false);
   readonly realMm = input(0);
   readonly answers = input(false);
   readonly cutouts = input<Cutout[][]>([]);
   readonly unfilled = input(false);
   protected readonly titles = TASK_TITLES;
-  protected readonly signText = NUMICON_SIGN_TEXT;
+  protected readonly signText = NUMBER_SHAPE_SIGN_TEXT;
   protected readonly pages = computed(() => worksheetPages(this.tasks(), this.realMm()));
   protected readonly scale = signal(1);
 

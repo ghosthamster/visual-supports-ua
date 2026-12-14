@@ -20,15 +20,17 @@ export class SettingsService {
   }
 
   /**
-   * Saves the general settings. The Numicon set is kept as stored: the Numicon panel saves it
-   * on its own (NumiconSettingsService), so an older copy of the form must not overwrite it.
+   * Saves the general settings. The number-shape set is kept as stored: the number-shape panel saves it
+   * on its own (NumberShapeSettingsService), so an older copy of the form must not overwrite it.
    */
   async save(settings: AppSettings): Promise<void> {
     await this.db.transaction('rw', this.db.settings, async () => {
       const stored = await this.db.settings.get('app');
       const rest: AppSettings = { ...settings };
-      delete rest.numicon;
-      await this.db.settings.put(stored?.numicon ? { ...rest, numicon: stored.numicon } : rest);
+      delete rest.numberShapes;
+      await this.db.settings.put(
+        stored?.numberShapes ? { ...rest, numberShapes: stored.numberShapes } : rest,
+      );
     });
   }
 }

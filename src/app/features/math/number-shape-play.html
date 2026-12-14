@@ -13,7 +13,7 @@
   @if (voice.unavailable()) {
     <p role="status">Український голос недоступний.</p>
   }
-  <app-numicon-problem
+  <app-number-shape-problem
     [online]="true"
     [task]="t"
     [colors]="settings().colors"
@@ -40,7 +40,7 @@
           [attr.aria-label]="names[sign]"
           (click)="choice.set(sign)"
         >
-          <app-numicon-sign [sign]="sign" [size]="68" units="px" [decorative]="true" />
+          <app-number-shape-sign [sign]="sign" [size]="68" units="px" [decorative]="true" />
         </button>
       }
     } @else if (t.kind === 'find') {
@@ -51,7 +51,7 @@
           [attr.aria-label]="'Фігура ' + n"
           (click)="choice.set(n)"
         >
-          <app-numicon-piece
+          <app-number-shape-piece
             [value]="n"
             [color]="settings().colors[n - 1]"
             [unit]="23"
@@ -77,6 +77,6 @@
     }
   </div>
 } @else {
-  <p>Усі завдання виконано.</p>
+  <p>Усі завдання виконані.</p>
   <button class="vs-btn" (click)="step.set(0)">Ще раз</button>
 }

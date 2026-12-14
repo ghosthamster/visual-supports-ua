@@ -1,22 +1,22 @@
 import {
-  defaultNumiconSettings,
-  numiconGeometry,
-  NUMICON_SIGNS,
-  NUMICON_VALUES,
-} from '../../core/numicon';
-import { packCutouts } from './numicon-packing';
-import { worksheetPages } from './numicon-sheets';
+  defaultNumberShapeSettings,
+  numberShapeGeometry,
+  NUMBER_SHAPE_SIGNS,
+  NUMBER_SHAPE_VALUES,
+} from '../../core/number-shapes';
+import { packCutouts } from './number-shape-packing';
+import { worksheetPages } from './number-shape-sheets';
 
-describe('Numicon print layouts', () => {
+describe('Number shape print layouts', () => {
   it.each([10, 20, 24.5, 40])('packs every piece at %i mm with safe margins and gaps', (unitMm) => {
-    const set = defaultNumiconSettings();
+    const set = defaultNumberShapeSettings();
     set.unitMm = unitMm;
     set.signs = { lt: 2, eq: 1, gt: 3 };
     const pages = packCutouts(set);
     for (const page of pages) {
       for (const [i, piece] of page.entries()) {
         const { x, y, width, height, value, orientation } = piece;
-        const size = value ? numiconGeometry(value, orientation) : { width: 2, height: 2 };
+        const size = value ? numberShapeGeometry(value, orientation) : { width: 2, height: 2 };
         expect([width, height]).toEqual([size.width * unitMm, size.height * unitMm]);
         expect(x).toBeGreaterThanOrEqual(8);
         expect(y).toBeGreaterThanOrEqual(8);
@@ -33,9 +33,9 @@ describe('Numicon print layouts', () => {
       }
     }
     const pieces = pages.flat();
-    for (const n of NUMICON_VALUES)
+    for (const n of NUMBER_SHAPE_VALUES)
       expect(pieces.filter((p) => p.value === n)).toHaveLength(set.counts[n - 1]);
-    for (const sign of NUMICON_SIGNS)
+    for (const sign of NUMBER_SHAPE_SIGNS)
       expect(pieces.filter((p) => p.sign === sign)).toHaveLength(set.signs[sign]);
     if (unitMm === 20) {
       expect(pages).toHaveLength(2);
@@ -44,7 +44,7 @@ describe('Numicon print layouts', () => {
   });
 
   it('prints no blank pages for an empty order', () => {
-    const set = defaultNumiconSettings();
+    const set = defaultNumberShapeSettings();
     set.counts.fill(0);
     expect(packCutouts({ ...set, signs: { lt: 0, eq: 0, gt: 0 } })).toEqual([]);
   });

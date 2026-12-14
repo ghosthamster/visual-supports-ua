@@ -11,8 +11,8 @@ import {
   type BackupFile,
   type SymbolRecord,
 } from '../models';
-import { defaultNumiconSettings } from '../numicon';
-import { NumiconSettingsService } from './numicon-settings.service';
+import { defaultNumberShapeSettings } from '../number-shapes';
+import { NumberShapeSettingsService } from './number-shape-settings.service';
 import { BackupService } from './backup.service';
 import { BoardRepository } from './board-repository';
 import { SettingsService } from './settings.service';
@@ -60,11 +60,11 @@ describe('BackupService', () => {
     await db.delete();
   });
 
-  it('preserves the Numicon set across general saves and backups, including pre-Numicon restores', async () => {
-    const sets = TestBed.inject(NumiconSettingsService);
+  it('preserves the number-shape set across general saves and backups, including restores from older backups', async () => {
+    const sets = TestBed.inject(NumberShapeSettingsService);
     const settings = TestBed.inject(SettingsService);
     const old = await settings.load();
-    const set = defaultNumiconSettings();
+    const set = defaultNumberShapeSettings();
     set.unitMm = 15.5;
     set.colors[3] = '#345678';
     set.counts[4] = 0;
@@ -76,7 +76,7 @@ describe('BackupService', () => {
     await backups.importBackup(backup, 'replace');
     expect(await sets.reload()).toEqual(set);
     await backups.importBackup(new Blob([JSON.stringify({ ...empty, settings: old })]), 'replace');
-    expect(await sets.reload()).toEqual(defaultNumiconSettings());
+    expect(await sets.reload()).toEqual(defaultNumberShapeSettings());
   });
 
   it('restores a week with progress and notes, rejecting broken day boundaries before replacing', async () => {

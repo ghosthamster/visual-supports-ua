@@ -1,8 +1,8 @@
 import { expect, test } from './fixtures';
 
 test('generate tasks and print at actual size with a separate answer key', async ({ page }) => {
-  await page.goto('/numicon');
-  await expect(page).toHaveTitle(/Математика Numicon/);
+  await page.goto('/number-shapes');
+  await expect(page).toHaveTitle(/Числові фігури/);
   await page.getByLabel('Тип завдання').selectOption('find');
   const problems = page.locator('.problem');
   await expect(problems).toHaveCount(8);
@@ -25,7 +25,7 @@ test('generate tasks and print at actual size with a separate answer key', async
 });
 
 test('play the same worksheet using the keyboard, retry and finish', async ({ page }) => {
-  await page.goto('/numicon');
+  await page.goto('/number-shapes');
   await page.getByLabel('Тип завдання').selectOption('number');
   await page.getByRole('combobox', { name: 'Кількість' }).selectOption({ label: '6' });
   await expect(page.locator('.problem svg')).toHaveCount(6);
@@ -51,10 +51,10 @@ test('play the same worksheet using the keyboard, retry and finish', async ({ pa
 });
 
 test('cut-out quantities are per print, with outlines for colouring', async ({ page }) => {
-  await page.goto('/numicon');
+  await page.goto('/number-shapes');
   await page.getByRole('button', { name: 'Фігури для вирізання' }).click();
-  await expect(page.locator('.cutout app-numicon-piece')).toHaveCount(37);
-  await expect(page.locator('.cutout app-numicon-sign')).toHaveCount(3);
+  await expect(page.locator('.cutout app-number-shape-piece')).toHaveCount(37);
+  await expect(page.locator('.cutout app-number-shape-sign')).toHaveCount(3);
   await page.getByRole('button', { name: 'Обнулити' }).click();
   await expect(page.getByRole('button', { name: 'Друкувати' })).toBeDisabled();
   await page.getByLabel('Для друку, фігура 10').fill('2');
@@ -71,8 +71,8 @@ test('cut-out quantities are per print, with outlines for colouring', async ({ p
 });
 
 test('settings persist across reload and colour the printed plates', async ({ page }) => {
-  await page.goto('/numicon');
-  await page.getByRole('link', { name: 'Набір Numicon' }).click();
+  await page.goto('/number-shapes');
+  await page.getByRole('link', { name: 'Набір числових фігур' }).click();
   const color = page.getByLabel('Колір фігури 1', { exact: true });
   await color.fill('#114466');
   await page.getByLabel('Кількість фігур 1', { exact: true }).fill('3');
@@ -80,7 +80,7 @@ test('settings persist across reload and colour the printed plates', async ({ pa
   await expect(page.getByText('Набір збережено.')).toBeVisible();
   await page.reload();
   await expect(color).toHaveValue('#114466');
-  await page.goto('/numicon');
+  await page.goto('/number-shapes');
   await page.getByRole('button', { name: 'Фігури для вирізання' }).click();
   const ones = page.locator('.cutout svg[aria-label="Фігура 1"]');
   await expect(ones).toHaveCount(3);
@@ -93,7 +93,7 @@ test.describe('touch controls', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/numicon');
+    await page.goto('/number-shapes');
     await page.getByLabel('Тип завдання').selectOption('compare');
     const simultaneous = page.getByLabel('Усі завдання аркуша одночасно');
     await simultaneous.check();
@@ -101,9 +101,9 @@ test.describe('touch controls', () => {
     await expect(page.getByRole('button', { name: 'Грати онлайн' })).toBeDisabled();
     await simultaneous.uncheck();
     await page.getByRole('button', { name: 'Грати онлайн' }).tap();
-    await expect(page.locator('app-numicon-problem svg')).toHaveCount(2);
+    await expect(page.locator('app-number-shape-problem svg')).toHaveCount(2);
     const [a, b] = await page
-      .locator('app-numicon-problem svg')
+      .locator('app-number-shape-problem svg')
       .evaluateAll((els) => els.map((el) => el.querySelectorAll('circle').length));
     await page
       .getByRole('button', { name: a === b ? 'дорівнює' : a < b ? 'менше' : 'більше', exact: true })

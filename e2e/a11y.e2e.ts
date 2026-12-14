@@ -248,12 +248,14 @@ for (const theme of THEMES) {
 }
 
 for (const theme of [...THEMES, 'contrast']) {
-  test(`axe, ${theme} theme: Numicon worksheet, play, cut-outs and settings`, async ({ page }) => {
+  test(`axe, ${theme} theme: number shapes worksheet, play, cut-outs and settings`, async ({
+    page,
+  }) => {
     await page.addInitScript(
       ([key, value]) => localStorage.setItem(key, value),
       [THEME_STORAGE_KEY, theme],
     );
-    await page.goto('/numicon');
+    await page.goto('/number-shapes');
     await expect(page.locator('.worksheet').first()).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectNoSeriousViolations(page);
@@ -265,7 +267,7 @@ for (const theme of [...THEMES, 'contrast']) {
     await page.getByRole('button', { name: 'Фігури для вирізання' }).click();
     await expect(page.locator('.cutouts').first()).toBeVisible();
     await expectNoSeriousViolations(page);
-    await page.getByRole('link', { name: 'Набір Numicon' }).click();
+    await page.getByRole('link', { name: 'Набір числових фігур' }).click();
     await expect(page.getByRole('button', { name: 'Зберегти набір' })).toBeVisible();
     await expectNoSeriousViolations(page);
   });

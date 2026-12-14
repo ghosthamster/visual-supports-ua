@@ -13,38 +13,45 @@ import {
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  MAX_NUMICON_COUNT,
-  MAX_NUMICON_SIGN_COUNT,
-  NUMICON_SIGNS,
-  NUMICON_SIGN_NAMES,
-  NUMICON_VALUES,
-  type NumiconSign,
-  type NumiconValue,
-} from '../../core/numicon';
-import { NumiconSettingsService } from '../../core/services/numicon-settings.service';
-import { NumiconPieceView, NumiconSignView } from './numicon-graphics';
-import { packCutouts } from './numicon-packing';
-import { NumiconPlay } from './numicon-play';
-import { NumiconSheets } from './numicon-sheets';
-import { generateTasks, TASK_KINDS, TASK_TITLES, type TaskOptions } from './numicon-tasks';
+  MAX_NUMBER_SHAPE_COUNT,
+  MAX_NUMBER_SHAPE_SIGN_COUNT,
+  NUMBER_SHAPE_SIGNS,
+  NUMBER_SHAPE_SIGN_NAMES,
+  NUMBER_SHAPE_VALUES,
+  type NumberShapeSign,
+  type NumberShapeValue,
+} from '../../core/number-shapes';
+import { NumberShapeSettingsService } from '../../core/services/number-shape-settings.service';
+import { NumberShapePieceView, NumberShapeSignView } from './number-shape-graphics';
+import { packCutouts } from './number-shape-packing';
+import { NumberShapePlay } from './number-shape-play';
+import { NumberShapeSheets } from './number-shape-sheets';
+import { generateTasks, TASK_KINDS, TASK_TITLES, type TaskOptions } from './number-shape-tasks';
 
 @Component({
-  selector: 'app-numicon-page',
+  selector: 'app-number-shape-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, NumiconSheets, NumiconPlay, NumiconPieceView, NumiconSignView],
-  templateUrl: './numicon-page.html',
-  styleUrl: './numicon-page.scss',
+  imports: [
+    FormsModule,
+    RouterLink,
+    NumberShapeSheets,
+    NumberShapePlay,
+    NumberShapePieceView,
+    NumberShapeSignView,
+  ],
+  templateUrl: './number-shape-page.html',
+  styleUrl: './number-shape-page.scss',
 })
-export class NumiconPage {
+export class NumberShapePage {
   private readonly document = inject(DOCUMENT);
-  private readonly service = inject(NumiconSettingsService);
+  private readonly service = inject(NumberShapeSettingsService);
   protected readonly ready = this.service.loaded;
   protected readonly set = this.service.settings;
-  protected readonly values = NUMICON_VALUES;
-  protected readonly signs = NUMICON_SIGNS;
-  protected readonly names = NUMICON_SIGN_NAMES;
-  protected readonly max = MAX_NUMICON_COUNT;
-  protected readonly maxSigns = MAX_NUMICON_SIGN_COUNT;
+  protected readonly values = NUMBER_SHAPE_VALUES;
+  protected readonly signs = NUMBER_SHAPE_SIGNS;
+  protected readonly names = NUMBER_SHAPE_SIGN_NAMES;
+  protected readonly max = MAX_NUMBER_SHAPE_COUNT;
+  protected readonly maxSigns = MAX_NUMBER_SHAPE_SIGN_COUNT;
   protected readonly kinds = TASK_KINDS;
   protected readonly titles = TASK_TITLES;
   protected readonly counts = Array.from({ length: 15 }, (_, i) => i + 6);
@@ -79,7 +86,7 @@ export class NumiconPage {
     this.options.update((options) => ({ ...options, ...change }));
   }
 
-  protected quantity(piece: NumiconValue | NumiconSign, input: HTMLInputElement) {
+  protected quantity(piece: NumberShapeValue | NumberShapeSign, input: HTMLInputElement) {
     const limit = typeof piece === 'number' ? this.max : this.maxSigns;
     const count = Math.max(0, Math.min(limit, Math.round(input.valueAsNumber || 0)));
     if (input.value) input.value = String(count);

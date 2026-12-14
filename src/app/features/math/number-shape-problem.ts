@@ -1,25 +1,25 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { NumiconPieceView } from './numicon-graphics';
-import type { NumiconTask } from './numicon-tasks';
+import { NumberShapePieceView } from './number-shape-graphics';
+import type { NumberShapeTask } from './number-shape-tasks';
 
 /** Shared equation for the worksheet and the child view. */
 @Component({
-  selector: 'app-numicon-problem',
-  imports: [NumiconPieceView],
+  selector: 'app-number-shape-problem',
+  imports: [NumberShapePieceView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.online]': 'online()' },
   template: `
     @let t = task();
     @if (t.kind === 'find') {
       <strong>{{ t.a }}</strong>
-      <app-numicon-piece
+      <app-number-shape-piece
         [value]="t.a"
         variant="outline"
         [unit]="realMm() || unit()"
         [units]="units()"
       />
     } @else {
-      <app-numicon-piece
+      <app-number-shape-piece
         [value]="t.a"
         [color]="colors()[t.a - 1]"
         [unit]="unit()"
@@ -33,10 +33,15 @@ import type { NumiconTask } from './numicon-tasks';
       }
       @if (t.target) {
         <span class="box">?</span> =
-        <app-numicon-piece [value]="t.target" variant="outline" [unit]="unit()" [units]="units()" />
+        <app-number-shape-piece
+          [value]="t.target"
+          variant="outline"
+          [unit]="unit()"
+          [units]="units()"
+        />
       } @else {
         @if (t.b) {
-          <app-numicon-piece
+          <app-number-shape-piece
             [value]="t.b"
             [color]="colors()[t.b - 1]"
             [unit]="unit()"
@@ -92,8 +97,8 @@ import type { NumiconTask } from './numicon-tasks';
     }
   `,
 })
-export class NumiconProblem {
-  readonly task = input.required<NumiconTask>();
+export class NumberShapeProblem {
+  readonly task = input.required<NumberShapeTask>();
   readonly colors = input.required<string[]>();
   readonly labels = input(false);
   readonly realMm = input(0);

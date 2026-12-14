@@ -1,10 +1,10 @@
 import {
-  NUMICON_VALUES,
-  isNumiconValue,
-  type NumiconSettings,
-  type NumiconSign,
-  type NumiconValue,
-} from '../../core/numicon';
+  NUMBER_SHAPE_VALUES,
+  isNumberShapeValue,
+  type NumberShapeSettings,
+  type NumberShapeSign,
+  type NumberShapeValue,
+} from '../../core/number-shapes';
 import { shuffled } from '../activities/generator';
 
 export const TASK_TITLES = {
@@ -29,17 +29,17 @@ export interface TaskOptions {
 
 // a and b are the physical pieces, including the missing addend in "compose".
 // The target is a printed outline. Written answers and printed operators cost no pieces.
-export interface NumiconTask {
+export interface NumberShapeTask {
   kind: TaskKind;
-  a: NumiconValue;
-  b?: NumiconValue;
-  target?: NumiconValue;
-  answer: number | NumiconSign;
+  a: NumberShapeValue;
+  b?: NumberShapeValue;
+  target?: NumberShapeValue;
+  answer: number | NumberShapeSign;
 }
 
-function candidates(options: TaskOptions, set: NumiconSettings): NumiconTask[] {
-  const values = NUMICON_VALUES.filter((n) => n <= options.max && set.counts[n - 1] > 0);
-  const tasks: NumiconTask[] = [];
+function candidates(options: TaskOptions, set: NumberShapeSettings): NumberShapeTask[] {
+  const values = NUMBER_SHAPE_VALUES.filter((n) => n <= options.max && set.counts[n - 1] > 0);
+  const tasks: NumberShapeTask[] = [];
   for (const a of values) {
     tasks.push({ kind: 'number', a, answer: a }, { kind: 'find', a, answer: a });
     for (const b of values) {
@@ -49,7 +49,7 @@ function candidates(options: TaskOptions, set: NumiconSettings): NumiconTask[] {
       if (a > b) tasks.push({ kind: 'subtract', a, b, answer: a - b });
       const sign = a === b ? 'eq' : a < b ? 'lt' : 'gt';
       if (set.signs[sign]) tasks.push({ kind: 'compare', a, b, answer: sign });
-      if (isNumiconValue(total) && values.includes(total)) {
+      if (isNumberShapeValue(total) && values.includes(total)) {
         tasks.push({ kind: 'compose', a, b, target: total, answer: b });
       }
     }
@@ -57,9 +57,9 @@ function candidates(options: TaskOptions, set: NumiconSettings): NumiconTask[] {
   return tasks.filter(({ kind }) => options.kind === 'mixed' || options.kind === kind);
 }
 
-type Stock = Pick<NumiconSettings, 'counts' | 'signs'>;
+type Stock = Pick<NumberShapeSettings, 'counts' | 'signs'>;
 
-function fits({ a, b, answer }: NumiconTask, stock: Stock) {
+function fits({ a, b, answer }: NumberShapeTask, stock: Stock) {
   return (
     stock.counts[a - 1] >= (a === b ? 2 : 1) &&
     (!b || stock.counts[b - 1] > 0) &&
@@ -67,7 +67,7 @@ function fits({ a, b, answer }: NumiconTask, stock: Stock) {
   );
 }
 
-function take({ a, b, answer }: NumiconTask, stock: Stock): Stock {
+function take({ a, b, answer }: NumberShapeTask, stock: Stock): Stock {
   const counts = stock.counts.slice();
   counts[a - 1]--;
   if (b) counts[b - 1]--;
@@ -80,18 +80,18 @@ function take({ a, b, answer }: NumiconTask, stock: Stock): Stock {
 // For a given value we can use a pair containing it, or leave all its copies
 // unused. Branch on the value with the fewest partners to keep the search small.
 function matchPairs(
-  pool: NumiconTask[],
+  pool: NumberShapeTask[],
   stock: Stock,
   needed: number,
   failed = new Set<string>(),
-): NumiconTask[] | null {
+): NumberShapeTask[] | null {
   if (!needed) return [];
   const { counts, signs } = stock;
   const key = [needed, ...counts, signs.eq, signs.lt + signs.gt].join(',');
   if (failed.has(key)) return null;
   failed.add(key);
   const available = pool.filter((task) => fits(task, stock));
-  const groups = NUMICON_VALUES.map((n) => ({
+  const groups = NUMBER_SHAPE_VALUES.map((n) => ({
     n,
     pairs: available.filter(({ a, b }) => n === a || n === b),
   })).filter(({ pairs }) => pairs.length);
@@ -121,14 +121,14 @@ function matchPairs(
 }
 
 /** All requested tasks or an empty array. Never silently shorten a worksheet. */
-export function generateTasks(options: TaskOptions, set: NumiconSettings): NumiconTask[] {
+export function generateTasks(options: TaskOptions, set: NumberShapeSettings): NumberShapeTask[] {
   const { count, seed, simultaneous, max } = options;
   if (!Number.isInteger(count) || count < 6 || count > 20) return [];
   const pool = shuffled(candidates(options, set), seed);
   if (!pool.length) return [];
   const kinds = shuffled([...new Set(pool.map((task) => task.kind))], seed);
   const deck = pool.slice();
-  const result: NumiconTask[] = [];
+  const result: NumberShapeTask[] = [];
   let stock: Stock = set;
   let left = set.counts.slice(0, max).reduce((a, b) => a + b, 0);
   const singles = pool.some((task) => !task.b);

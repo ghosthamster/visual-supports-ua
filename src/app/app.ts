@@ -30,7 +30,7 @@ export type NavIcon =
   | 'templates'
   | 'scales'
   | 'passports'
-  | 'numicon'
+  | 'number-shapes'
   | 'keyrings'
   | 'sets'
   | 'symbols'
@@ -64,7 +64,7 @@ export const MORE_NAV_ITEMS: readonly NavItem[] = [
   { path: '/keyrings', label: 'Картки на брелок', icon: 'keyrings' },
   { path: '/sets', label: 'Набори', icon: 'sets' },
   { path: '/symbols', label: 'Символи', icon: 'symbols', matchPrefixes: ['/vocabulary'] },
-  { path: '/numicon', label: 'Математика Numicon', icon: 'numicon' },
+  { path: '/number-shapes', label: 'Числові фігури', icon: 'number-shapes' },
   { path: '/games', label: 'Ігри', icon: 'games' },
   { path: '/timer', label: 'Таймер', icon: 'timer' },
   { path: '/kid/setup', label: 'Дитячий екран', icon: 'kid', matchPrefixes: ['/kid'] },
