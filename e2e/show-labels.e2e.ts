@@ -14,21 +14,23 @@ async function openShow(page: Page, group: string, title: string) {
   return dialog;
 }
 
-/**
- * Labels that do not fit: text wider than the box, or a word split over several lines (the browser
- * hyphenates «ту-ал-ет» when the box is too narrow, so there are more lines than words).
- */
+// Count lines per word: a split word can hide when two other words share a line.
 async function badLabels(page: Page) {
   return page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('dialog[open] .card-label')].flatMap((el) => {
-      const text = el.textContent?.trim() ?? '';
+      const node = el.firstChild!;
+      const text = node.textContent ?? '';
+      const card = el.closest('.symbol-card')!.getBoundingClientRect();
       const range = document.createRange();
-      range.selectNodeContents(el);
-      const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
-      const words = text.split(/\s+/).length;
-      return el.scrollWidth > el.clientWidth || lines > words
-        ? [{ text, scroll: el.scrollWidth, client: el.clientWidth, lines, words }]
-        : [];
+      for (const match of text.matchAll(/\S+/g)) {
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const rects = [...range.getClientRects()];
+        const split = new Set(rects.map((rect) => Math.round(rect.top))).size > 1;
+        const clipped = rects.some((rect) => rect.left < card.left || rect.right > card.right);
+        if (split || clipped) return [{ text, word: match[0], split, clipped }];
+      }
+      return [];
     }),
   );
 }
@@ -43,8 +45,12 @@ test.describe('show mode step labels on a phone in portrait', () => {
     test(`«${title}»: no label is wider than its box`, async ({ page }, info) => {
       const dialog = await openShow(page, group, title);
       await expect(dialog.locator('.card-label').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: info.outputPath(`show-${title}.png`) });
-      expect(await badLabels(page)).toEqual([]);
+      for (const width of [390, 375, 360, 320, 640]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(await badLabels(page), `${width}px`).toEqual([]);
+      }
     });
   }
 });

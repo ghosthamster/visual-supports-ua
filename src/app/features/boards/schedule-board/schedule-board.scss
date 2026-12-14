@@ -134,24 +134,21 @@
     grid-template-columns: clamp(2.5rem, 4.5vh, 4.5rem) minmax(0, 1fr) clamp(5rem, 10vh, 10.5rem);
   }
 
-  /* Narrow phones: give the label the room, so whole words fit beside the picture instead of being
-     split ("ту-ал-ет"): slimmer number and done columns, a smaller picture and tighter card padding. */
-  .mode-show & {
-    @media (max-width: 640px) {
+  /* Leave room for whole words beside the pictogram on narrow phones. */
+  @media (max-width: 640px) {
+    .mode-show & {
       grid-template-columns: 2.25rem minmax(0, 1fr);
       gap: 0.5rem;
       --show-row-media: 52px;
-      --show-row-gap: 0.5rem;
-      --show-row-padding: 0.4rem 0.5rem;
       --show-card-font: 1.05rem;
       &.is-current { --show-card-font: 1.2rem; --show-row-media: 60px; }
       &.is-done-step { --show-card-font: 0.95rem; --show-row-media: 44px; }
     }
-  }
 
-  .mode-show.has-done-col & {
-    @media (max-width: 640px) {
-      grid-template-columns: 2.25rem minmax(0, 1fr) 4rem;
+    .mode-show.has-done-col & {
+      /* Keep a 44px button inside the slot border even at 320px. */
+      grid-template-columns: 2.25rem minmax(0, 1fr) clamp(48px, 100vw - 17rem, 4rem);
+      .velcro-target { width: min(14mm, 100%); height: auto; aspect-ratio: 1; }
     }
   }
 
