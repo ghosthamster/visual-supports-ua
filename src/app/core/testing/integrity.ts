@@ -13,8 +13,14 @@ import { validTalkBoard } from '../talk-board';
  *   scale, passport or keyring set the app's own validators reject.
  * - ORPHAN RECORDINGS: a recording that nothing refers to. A bug once every editor is closed and
  *   saved; tolerated while an editor is mid-edit (pass `allowOrphanRecordings`).
- * - TOLERATED (by design, never reported): kid-home tiles in localStorage pointing at deleted
- *   items (the kid home skips them and the setup page counts them).
+ * - TOLERATED (by design, never reported):
+ *   - kid-home tiles in localStorage pointing at deleted items (the kid home skips them and the
+ *     setup page counts them);
+ *   - a talk cell whose picture is missing. A backup import keeps such a cell with its label,
+ *     group and recording instead of clearing it (it is a word the child hears; the picture is
+ *     decoration), and the model needs a non-empty `symbolId`, so the dangling id stays. Every
+ *     view shows the cell as a label-only tile. Only this case: every other owner must still
+ *     have its pictures, and a talk cell must still pass `validTalkBoard` and its recording.
  *
  * Do not weaken a check to make a test pass. If a check is wrong, change it here with a reason.
  */
@@ -85,7 +91,7 @@ export async function findIntegrityViolations(
     if (!validTalkBoard(t)) out.push(`${w}: fails validTalkBoard`);
     t.cells.forEach((cell, i) => {
       if (!cell) return;
-      sym(`${w} cell ${i}`, cell.symbolId);
+      // A missing picture is tolerated here (see the policy above); a missing recording is not.
       rec(`${w} cell ${i}`, cell.recordingId);
     });
   }

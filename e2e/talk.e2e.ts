@@ -1,3 +1,4 @@
+import { readFile, writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { TOPICS } from '../src/app/features/talk/topics';
 import { expect, horizontalOverflow, test } from './fixtures';
@@ -359,3 +360,68 @@ for (const size of ['3×4', '4×6']) {
     }
   });
 }
+
+test('a restored board whose pictures are missing keeps every word as a label-only tile', async ({
+  page,
+}, testInfo) => {
+  const problems: string[] = [];
+  const notFound: string[] = [];
+  page.on('pageerror', (error) => problems.push(String(error)));
+  page.on('response', (response) => {
+    if (response.status() === 404) notFound.push(new URL(response.url()).pathname);
+  });
+  page.on('console', (message) => {
+    // The browser words a 404 as a console error; the responses are checked separately.
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+      problems.push(message.text());
+    }
+  });
+  await start(page);
+  const editorUrl = new URL(page.url()).pathname;
+
+  await page.goto('/settings');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Зберегти резервну копію' }).click(),
+  ]);
+  const file = JSON.parse(await readFile((await download.path())!, 'utf8'));
+  const words = file.talkBoards[0].cells.filter(Boolean).length;
+  expect(words).toBeGreaterThan(10);
+  // The file arrives without any picture.
+  file.symbols = [];
+  const withoutPictures = testInfo.outputPath('without-pictures.json');
+  await writeFile(withoutPictures, JSON.stringify(file));
+
+  await page.getByRole('button', { name: 'Видалити всі дані' }).click();
+  const erase = page.getByRole('dialog', { name: 'Видалити всі дані?' });
+  await erase.getByLabel('Введіть ВИДАЛИТИ для підтвердження').fill('ВИДАЛИТИ');
+  await erase.getByRole('button', { name: 'Видалити всі дані' }).click();
+  await expect(page.getByText('Усі локальні дані видалено.')).toBeVisible();
+
+  await page
+    .locator('input[type="file"][aria-label="Файл резервної копії"]')
+    .setInputFiles(withoutPictures);
+  const restore = page.getByRole('dialog', { name: 'Відновити дані' });
+  await restore.getByRole('button', { name: 'Об’єднати' }).click();
+  await expect(page.getByText('Дані відновлено.')).toBeVisible();
+
+  // The editor lists every word, as text only.
+  await page.goto(editorUrl);
+  await expect(page.getByLabel('Назва дошки')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Клітинка 1, я' })).toBeVisible();
+  const editor = page.locator('.grid app-symbol-card');
+  await expect(editor.locator('button.is-label-only')).toHaveCount(words);
+  await expect(editor.locator('img, .pictogram-placeholder')).toHaveCount(0);
+
+  // The child's view too: tapping a word still puts it in the sentence strip.
+  await page.getByRole('button', { name: 'Показати дитині' }).click();
+  const show = page.getByRole('dialog', { name: /Режим показу/ });
+  await expect(show.locator('app-symbol-card button.is-label-only')).toHaveCount(words);
+  await expect(show.locator('img, .pictogram-placeholder')).toHaveCount(0);
+  await show.getByRole('button', { name: 'я', exact: true }).click();
+  await expect(show.locator('output')).toHaveText('я');
+  expect(await horizontalOverflow(page)).toBe(0);
+  expect(problems).toEqual([]);
+  // The only missing file is the voice list the test setup withholds: no picture was requested.
+  expect([...new Set(notFound)]).toEqual(['/audio/manifest.json']);
+});

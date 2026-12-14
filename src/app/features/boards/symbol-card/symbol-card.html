@@ -4,6 +4,7 @@
     class="symbol-card"
     [class.mode-print]="mode() === 'print'"
     [class.is-empty]="isEmpty()"
+    [class.is-label-only]="!showsPicture()"
     [class.is-done]="done() && !isEmpty()"
     [class.is-selected]="selected() && !isEmpty()"
     [class.is-highlighted]="highlighted() && !isEmpty()"
@@ -25,37 +26,39 @@
         <span class="card-label card-label--above" lang="uk">{{ formattedLabel() }}</span>
       }
 
-      <span class="card-media">
-        @if (isEmpty()) {
-          <span class="empty-slot" aria-hidden="true">
-            <span class="empty-plus">+</span>
-            @if (mode() === 'edit') {
-              <span class="empty-hint">{{ emptyHint() }}</span>
-            }
-          </span>
-        } @else {
-          <span class="pictogram-tile">
-            @if (imageUrl()) {
-              <img
-                crossorigin="anonymous"
-                class="card-image"
-                [src]="imageUrl()!"
-                [alt]="label().trim() || heading().trim() || 'Символ'"
-              />
-            } @else {
-              <span class="pictogram-placeholder" aria-hidden="true">?</span>
-            }
-          </span>
-          @if (done()) {
-            <span class="done-overlay" aria-hidden="true">
-              <svg viewBox="0 0 64 64" class="done-check" focusable="false">
-                <circle cx="32" cy="32" r="28" />
-                <path d="M18 33 L28 43 L47 22" />
-              </svg>
+      @if (showsPicture()) {
+        <span class="card-media">
+          @if (isEmpty()) {
+            <span class="empty-slot" aria-hidden="true">
+              <span class="empty-plus">+</span>
+              @if (mode() === 'edit') {
+                <span class="empty-hint">{{ emptyHint() }}</span>
+              }
             </span>
+          } @else {
+            <span class="pictogram-tile">
+              @if (imageUrl()) {
+                <img
+                  crossorigin="anonymous"
+                  class="card-image"
+                  [src]="imageUrl()!"
+                  [alt]="label().trim() || heading().trim() || 'Символ'"
+                />
+              } @else {
+                <span class="pictogram-placeholder" aria-hidden="true">?</span>
+              }
+            </span>
+            @if (done()) {
+              <span class="done-overlay" aria-hidden="true">
+                <svg viewBox="0 0 64 64" class="done-check" focusable="false">
+                  <circle cx="32" cy="32" r="28" />
+                  <path d="M18 33 L28 43 L47 22" />
+                </svg>
+              </span>
+            }
           }
-        }
-      </span>
+        </span>
+      }
 
       @if (!isEmpty() && labelPosition() === 'below' && formattedLabel()) {
         <span class="card-label card-label--below" lang="uk">{{ formattedLabel() }}</span>
@@ -67,6 +70,7 @@
     class="symbol-card symbol-card--static"
     [class.mode-print]="mode() === 'print'"
     [class.is-empty]="isEmpty()"
+    [class.is-label-only]="!showsPicture()"
     [class.is-done]="done() && !isEmpty()"
     [class.is-selected]="selected() && !isEmpty()"
     [class.is-highlighted]="highlighted() && !isEmpty()"
@@ -84,36 +88,38 @@
         <span class="card-label card-label--above" lang="uk">{{ formattedLabel() }}</span>
       }
 
-      <span class="card-media">
-        @if (isEmpty()) {
-          <span class="empty-slot empty-slot--static" aria-hidden="true">
-            @if (showVelcroDot()) {
-              <span class="velcro-dot"></span>
-            }
-          </span>
-        } @else {
-          <span class="pictogram-tile">
-            @if (imageUrl()) {
-              <img
-                crossorigin="anonymous"
-                class="card-image"
-                [src]="imageUrl()!"
-                [alt]="label().trim() || heading().trim() || 'Символ'"
-              />
-            } @else {
-              <span class="pictogram-placeholder" aria-hidden="true">?</span>
-            }
-          </span>
-          @if (done()) {
-            <span class="done-overlay" aria-hidden="true">
-              <svg viewBox="0 0 64 64" class="done-check" focusable="false">
-                <circle cx="32" cy="32" r="28" />
-                <path d="M18 33 L28 43 L47 22" />
-              </svg>
+      @if (showsPicture()) {
+        <span class="card-media">
+          @if (isEmpty()) {
+            <span class="empty-slot empty-slot--static" aria-hidden="true">
+              @if (showVelcroDot()) {
+                <span class="velcro-dot"></span>
+              }
             </span>
+          } @else {
+            <span class="pictogram-tile">
+              @if (imageUrl()) {
+                <img
+                  crossorigin="anonymous"
+                  class="card-image"
+                  [src]="imageUrl()!"
+                  [alt]="label().trim() || heading().trim() || 'Символ'"
+                />
+              } @else {
+                <span class="pictogram-placeholder" aria-hidden="true">?</span>
+              }
+            </span>
+            @if (done()) {
+              <span class="done-overlay" aria-hidden="true">
+                <svg viewBox="0 0 64 64" class="done-check" focusable="false">
+                  <circle cx="32" cy="32" r="28" />
+                  <path d="M18 33 L28 43 L47 22" />
+                </svg>
+              </span>
+            }
           }
-        }
-      </span>
+        </span>
+      }
 
       @if (!isEmpty() && labelPosition() === 'below' && formattedLabel()) {
         <span class="card-label card-label--below" lang="uk">{{ formattedLabel() }}</span>

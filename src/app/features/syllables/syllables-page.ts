@@ -8,10 +8,11 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { splitText, type TextPart } from './syllables';
 
-export const SYLLABLES_KEY = 'vs.syllables.v1';
+export const SYLLABLES_KEY = APP_LOCAL_STORAGE_KEYS.syllables;
 export const MAX_TEXT_LENGTH = 3000;
 /** How long the selected syllable or word stays highlighted after activation. */
 const HIGHLIGHT_MS = 600;

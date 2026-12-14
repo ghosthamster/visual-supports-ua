@@ -129,6 +129,10 @@
 .card-image { width: 100%; height: 100%; object-fit: contain; display: block; .is-done & { filter: grayscale(100%); opacity: 0.35; } }
 .pictogram-placeholder { font-size: calc(var(--card-size) * 0.25); font-weight: 700; color: var(--color-text-muted, #5c7088); }
 
+/* No picture: the label is the whole card, centred and larger. */
+.is-label-only .card-body { justify-content: center; }
+.is-label-only .card-label { text-align: center; font-size: calc(var(--card-font) * 1.4); }
+
 .card-label {
   display: block;
   width: 100%;

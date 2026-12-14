@@ -188,25 +188,6 @@ export class StoryRepository {
     });
   }
 
-  /** Number of stories that show this symbol on any page. */
-  async countStoriesUsingSymbol(symbolId: string): Promise<number> {
-    return this.db.stories.filter((story) => storyUsesSymbol(story, symbolId)).count();
-  }
-
-  /** Clears every reference to the symbol across all stories. Returns how many stories changed. */
-  async removeSymbolReferences(symbolId: string): Promise<number> {
-    return this.db.transaction('rw', this.db.stories, async () => {
-      const affected = await this.db.stories
-        .filter((story) => storyUsesSymbol(story, symbolId))
-        .toArray();
-      const now = Date.now();
-      for (const story of affected) {
-        await this.db.stories.put(clearStorySymbol(story, symbolId, now));
-      }
-      return affected.length;
-    });
-  }
-
   /**
    * Writes the patched story. Recordings the stored revision used and this one no longer does
    * are deleted in the same transaction unless another owner still uses them. Keep the undo

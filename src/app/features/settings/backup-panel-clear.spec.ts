@@ -12,14 +12,18 @@ import { KID_SESSION_STORAGE_KEY } from '../kid-home/kid-session';
 import { WELCOME_DISMISSED_KEY } from '../library/welcome-state';
 import { PAPER_KEY } from '../paper/paper-options';
 import { TIMER_STORAGE_KEY } from '../timer/timer-settings';
+import { createTimerTile } from '../kid-home/kid-home-config';
+import { KidHomeStore } from '../kid-home/kid-home-store';
+import { KidSession } from '../kid-home/kid-session';
+import { WelcomeState } from '../library/welcome-state';
+import { VoiceDownloadService } from '../../core/services/voice-download.service';
 import { BackupPanel } from './backup-panel';
 
 /**
  * «Видалити всі дані» says that all local data is deleted. The IndexedDB part is covered by the
  * backup specs; this spec looks at what is left in `localStorage` and `sessionStorage`.
  *
- * The test titled `[B-5]` is a known bug, kept as `it.fails`: it passes while the bug exists and
- * starts failing (so somebody must turn it into a plain `it`) the day it is fixed.
+ * The `[B-5]` test once documented a bug (keys were left behind). It stays as a guard.
  */
 describe('«Видалити всі дані» and browser storage', () => {
   const clearAll = vi.fn(() => Promise.resolve());
@@ -78,11 +82,27 @@ describe('«Видалити всі дані» and browser storage', () => {
     expect(localStorage.getItem(VOICE_STORAGE_KEY)).toBeNull();
   });
 
-  it.fails(
-    '[B-5] «delete all data» leaves games, activities, paper, timer, kid-home and other settings in the browser',
-    async () => {
-      await pressDeleteAll();
-      expect(survivors()).toEqual([]);
-    },
-  );
+  it('[B-5] «delete all data» removes games, activities, paper, timer, kid-home and other settings from the browser', async () => {
+    await pressDeleteAll();
+    expect(survivors()).toEqual([]);
+  });
+
+  it('also resets what the app keeps in memory, so open lists refresh without a reload', async () => {
+    const kidHome = TestBed.inject(KidHomeStore);
+    kidHome.setTiles([createTimerTile(60)]);
+    expect(kidHome.tiles().length).toBeGreaterThan(0);
+    const session = TestBed.inject(KidSession);
+    session.start();
+    const welcome = TestBed.inject(WelcomeState);
+    welcome.dismiss();
+    const download = TestBed.inject(VoiceDownloadService);
+    download.complete.set(true);
+
+    await pressDeleteAll();
+
+    expect(kidHome.tiles()).toEqual([]);
+    expect(session.active()).toBe(false);
+    expect(welcome.isDismissed()).toBe(false);
+    expect(download.complete()).toBe(false);
+  });
 });

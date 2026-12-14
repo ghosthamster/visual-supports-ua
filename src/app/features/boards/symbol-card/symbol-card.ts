@@ -60,6 +60,11 @@ export class SymbolCard implements OnDestroy {
   readonly printMm = input<number | null>(null);
   /** Explicit empty-slot override (e.g. `!item.symbolId`). Falls back to imageUrl/label check. */
   readonly empty = input<boolean | null>(null);
+  /**
+   * A card whose picture is gone (an imported word with no pictogram): show the label alone, with
+   * no picture tile and no «?» placeholder. Has no effect on an empty slot.
+   */
+  readonly labelOnly = input<boolean>(false);
 
   /** Emitted when an empty slot is tapped, or when a card is tapped in edit mode. */
   readonly pick = output<void>();
@@ -111,6 +116,8 @@ export class SymbolCard implements OnDestroy {
     }
     return !this.imageUrl() && !this.label().trim();
   });
+
+  protected readonly showsPicture = computed(() => this.isEmpty() || !this.labelOnly());
 
   protected readonly isInteractive = computed(
     () =>

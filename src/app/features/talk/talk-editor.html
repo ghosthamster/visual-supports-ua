@@ -106,6 +106,7 @@
                 letterCase="asTyped"
                 [ariaLabel]="'Клітинка ' + (i + 1) + ', ' + (cell?.label || 'обрати символ')"
                 [imageUrl]="cell ? (images().get(cell.symbolId) ?? null) : null"
+                [labelOnly]="!!cell && !images().get(cell.symbolId)"
                 [label]="cell?.label ?? ''"
                 [stepColor]="cell?.group ? color(cell!.group!).color : ''"
                 (pick)="edit(i, dialog)"

@@ -469,3 +469,49 @@ test('backup: a copy with voice recordings says that they are included', async (
     page.getByRole('status').filter({ hasText: 'разом із записами голосу (1)' }),
   ).toBeVisible();
 });
+
+/** Stores a clip that nothing uses, made long ago, as an editor closed without saving leaves it. */
+async function storeOldUnusedClip(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('recordings', 'readwrite');
+          tx.objectStore('recordings').put({
+            id: 'lost-clip',
+            blob: new Blob([new Uint8Array(1500)], { type: 'audio/webm' }),
+            mimeType: 'audio/webm',
+            durationMs: 1000,
+            createdAt: 1,
+          });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+}
+
+test('the start-up sweep removes an old unused clip only when no other tab is open', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await storeOldUnusedClip(page);
+
+  // A second tab starts while the first is open: its editor could hold that clip, so it stays.
+  const second = await context.newPage();
+  await second.goto('/');
+  await expect(second.getByRole('heading', { level: 1 })).toBeVisible();
+  await second.waitForTimeout(1000);
+  expect(await recordingCount(second)).toBe(1);
+
+  // With every tab closed, the next start sweeps it.
+  await second.close();
+  await page.close();
+  const third = await context.newPage();
+  await third.goto('/');
+  await expect.poll(() => recordingCount(third)).toBe(0);
+});

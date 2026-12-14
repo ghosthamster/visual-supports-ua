@@ -15,11 +15,20 @@ describe('teacher recordings', () => {
   let recordings: RecordingRepository;
   let talk: TalkBoardRepository;
   let scales: ScaleRepository;
+  /** The picture the talk cells below refer to; imports drop ids of pictures they do not have. */
+  const cellSymbol = {
+    id: 's',
+    source: 'arasaac' as const,
+    sourceId: 's',
+    labelUk: 'мама',
+    keywords: [],
+    attribution: '',
+  };
   const empty: BackupFile = {
     app: 'visual-supports-ua',
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: '2026-12-12T00:00:00.000Z',
-    symbols: [],
+    symbols: [cellSymbol],
     boards: [],
     stories: [],
     talkBoards: [],
@@ -43,6 +52,7 @@ describe('teacher recordings', () => {
     // fake-indexeddb uses Node's structuredClone, which only preserves native Blobs.
     vi.stubGlobal('Blob', (await new Response().blob()).constructor);
     db = setupTestDb();
+    await db.symbols.put(cellSymbol);
     backups = TestBed.inject(BackupService);
     recordings = TestBed.inject(RecordingRepository);
     talk = TestBed.inject(TalkBoardRepository);
