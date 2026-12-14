@@ -1,0 +1,163 @@
+:host,
+.sheet {
+  display: block;
+}
+
+.sheet {
+  background: #fff;
+  print-color-adjust: exact;
+}
+
+.sheet + .sheet {
+  break-before: page;
+}
+
+.toolbar,
+.choices,
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+h1 {
+  font-size: var(--text-2xl);
+}
+
+p {
+  color: var(--color-text-muted);
+}
+
+.types,
+.workspace,
+.controls,
+section,
+.fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.types {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-block: var(--space-5);
+}
+
+.types button,
+.choices button {
+  min-width: 0;
+  padding: var(--space-2);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+
+.choices {
+  align-items: stretch;
+}
+
+.workspace {
+  align-items: start;
+  grid-template-columns: minmax(23rem, 1fr) minmax(0, 1.7fr);
+  gap: var(--space-6);
+}
+
+section {
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
+}
+
+.controls,
+section,
+label,
+.vs-control,
+.preview {
+  min-width: 0;
+}
+
+label {
+  font-weight: var(--weight-bold);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.vs-control {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-1);
+  font-weight: var(--weight-regular);
+  padding-inline: var(--space-2);
+}
+
+.check {
+  min-height: var(--touch-target-min);
+  cursor: pointer;
+  input {
+    flex: none;
+    width: var(--space-6);
+    height: var(--space-6);
+    accent-color: var(--color-primary);
+  }
+}
+
+@media screen {
+  .preview {
+    position: sticky;
+    top: var(--space-4);
+  }
+
+  .sheet {
+    max-width: 100%;
+    height: auto;
+    margin: var(--space-3) auto 0;
+    box-shadow: var(--shadow-md);
+  }
+
+  .sheet + .sheet {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 800px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .types {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .types button:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media screen and (max-width: 400px) {
+  .presets {
+    flex-direction: column;
+  }
+}
+
+@media print {
+  .workspace {
+    display: block;
+  }
+}
