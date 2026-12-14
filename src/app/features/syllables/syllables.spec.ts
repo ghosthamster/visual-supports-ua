@@ -43,7 +43,21 @@ describe('Ukrainian syllables', () => {
   it('moves other clusters to the next syllable', () => {
     expect(split('школа')).toBe('шко-ла');
     expect(split('листя')).toBe('ли-стя');
-    expect(split('казка')).toBe('ка-зка');
+    expect(split('місто')).toBe('мі-сто');
+    expect(split('гострий')).toBe('го-стрий');
+    expect(split('люблю')).toBe('лю-блю');
+    expect(split('мудрий')).toBe('му-дрий');
+    expect(split('Кузьма')).toBe('Ку-зьма');
+    expect(split('кішка')).toBe('кі-шка');
+    expect(split('підручник')).toBe('пі-дру-чник');
+  });
+
+  it('keeps a voiced noisy consonant before a voiceless one behind', () => {
+    expect(split('казка')).toBe('каз-ка');
+    expect(split('книжка')).toBe('книж-ка');
+    expect(split('грудка')).toBe('груд-ка');
+    expect(split('везти')).toBe('вез-ти');
+    expect(split('піддашшя')).toBe('під-даш-шя');
   });
 
   it('keeps ь, the apostrophe, дж and дз with their consonant', () => {

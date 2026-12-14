@@ -1,12 +1,15 @@
 /**
  * Splits Ukrainian text into syllables for early readers («читання по складах»).
  *
- * Every vowel makes one syllable. Consonants between two vowels follow the school phonetic rules:
+ * Every vowel makes one syllable. Consonants between two vowels follow the phonetic rules of
+ * Ukrainian syllable division (Н. І. Тоцька, «Сучасна українська літературна мова. Фонетика…», 1981):
  * - one consonant goes to the next syllable: ма-ма, ко-ро-ва;
- * - a doubled consonant splits in half: Ган-на, жит-тя, знан-ня;
- * - a sonorant (в, й, л, м, н, р) before another consonant stays behind: сон-це, мор-ква,
- *   чай-ник, дів-чин-ка, вір-ний;
- * - any other cluster goes to the next syllable: ли-стя, ка-зка, ді-тьми.
+ * - a doubled (long) consonant splits in half: Ган-на, жит-тя, зіл-ля;
+ * - a sonorant (в, й, л, м, н, р) after the vowel stays behind, before any consonant, sonorants
+ *   included: сон-це, мор-ква, чай-ник, гар-ний, сум-ний;
+ * - a voiced noisy consonant before a voiceless one stays behind (it is louder): каз-ка, книж-ка;
+ * - any other cluster goes to the next syllable: мі-сто, го-стрий, лю-блю, му-дрий, ді-тьми.
+ * Prefixes do not matter here (пі-дру-чник): they only matter for line-end hyphenation («перенос»).
  * «ь» and the apostrophe stay with the consonant before them; «дж» and «дз» count as one sound.
  */
 
@@ -16,6 +19,8 @@ export type TextPart =
 
 const VOWELS = new Set('аеєиіїоуюяыэё');
 const SONORANTS = new Set('вйлмнр');
+const VOICED_NOISY = new Set(['б', 'д', 'г', 'ґ', 'ж', 'з', 'дж', 'дз']);
+const VOICELESS_NOISY = new Set('пткхфсшцч');
 const SOFTENERS = new Set("ь'’ʼ");
 // Treat the Unicode modifier letter U+02BC as an apostrophe alongside ' and ’.
 const LETTERS = String.raw`(?:(?!ʼ)\p{L}\p{M}*)+`;
@@ -55,7 +60,8 @@ function units(word: string): Unit[] {
 function keepBehind(cluster: readonly Unit[]): number {
   if (cluster.length < 2) return 0;
   const [first, second] = cluster;
-  return first.base === second.base || SONORANTS.has(first.base) ? 1 : 0;
+  if (first.base === second.base || SONORANTS.has(first.base)) return 1;
+  return VOICED_NOISY.has(first.base) && VOICELESS_NOISY.has(second.base) ? 1 : 0;
 }
 
 /** Splits one word into syllables, preserving marks and apostrophes as typed. */
