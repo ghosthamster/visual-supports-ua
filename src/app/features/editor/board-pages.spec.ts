@@ -10,6 +10,7 @@ import {
   BoardConflictError,
   BoardDeletedError,
   BoardRepository,
+  clearBoardSymbols,
 } from '../../core/services/board-repository';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
@@ -525,8 +526,16 @@ describe('Board routes', () => {
     harness.detectChanges();
   }
 
-  it('switches between formats, saves the original board and preserves missing symbol references', async () => {
+  it('switches between formats and saves the paper settings, cleaning the missing picture like the repository does', async () => {
     board.items[1] = { symbolId: 'missing', label: 'Вправа', done: false };
+    // The real repository clears a missing picture on every save (see board-repository.spec.ts).
+    repo.save.mockImplementation(
+      async (changed) =>
+        (board = {
+          ...clearBoardSymbols(changed, new Set(['missing']), 0),
+          updatedAt: board.updatedAt + 1,
+        }),
+    );
     await harness.navigateByUrl('/board/a/print');
     await settle();
     const root = harness.routeNativeElement!;
@@ -538,7 +547,7 @@ describe('Board routes', () => {
     expect(root.querySelectorAll('.workbook-strip')).toHaveLength(2);
     await settle();
     expect(board.style).toMatchObject({ printFormat: 'workbook', printCopies: 2 });
-    expect(board.items[1]).toMatchObject({ symbolId: 'missing', label: 'Вправа' });
+    expect(board.items[1]).toEqual({ symbolId: null, label: 'Вправа', done: false });
     selectPrintOption(0, 'whiteboard');
     expect(el('.sheet--landscape')).toBeTruthy();
     el<HTMLInputElement>('.print-options input').click();
@@ -673,6 +682,106 @@ describe('Board routes', () => {
       harness.detectChanges();
       expect(el<HTMLInputElement>('.board-title').value).toBe('Чужа назва');
       expect(el('.conflict')).toBeNull();
+    });
+
+    describe('when the repository drops a picture deleted in another tab', () => {
+      /** What the real repository returns: the dead picture cleared, label kept. */
+      const withoutPicture = (changed: Board): Board => ({
+        ...changed,
+        items: changed.items.map((item) =>
+          item.symbolId === water.id ? { ...item, symbolId: null, done: false } : item,
+        ),
+        updatedAt: board.updatedAt + 1,
+      });
+
+      it('adopts the saved content and tells the teacher', async () => {
+        const page = await edit();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        repo.save.mockImplementation(async (changed) => (board = withoutPicture(changed)));
+        type('.board-title', 'Нова назва');
+        await vi.advanceTimersByTimeAsync(500);
+        harness.detectChanges();
+        expect(page.session.board()!.items[0]).toEqual({
+          symbolId: null,
+          done: false,
+          label: 'Пити',
+        });
+        expect(page.session.board()!.title).toBe('Нова назва');
+        expect(el('.card-label')).toBeNull(); // the dead picture is no longer shown
+        expect(el('.status').textContent).toContain('Збережено');
+        expect(el('.sync-note').getAttribute('role')).toBe('status');
+        expect(el('.sync-note').textContent).toContain('видалено');
+      });
+
+      it('adopts a dropped reward, token shape and child too', async () => {
+        board = {
+          ...board,
+          type: 'token',
+          childProfileId: 'kid',
+          reward: { symbolId: water.id, done: false },
+          style: { ...board.style, tokenShape: water.id },
+        };
+        const page = await edit();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        repo.save.mockImplementation(async (changed) => {
+          const saved: Board = {
+            ...changed,
+            reward: { symbolId: null, done: false },
+            style: { ...changed.style, tokenShape: 'star' },
+            updatedAt: board.updatedAt + 1,
+          };
+          delete saved.childProfileId;
+          return (board = saved);
+        });
+        type('.board-title', 'Нова назва');
+        await vi.advanceTimersByTimeAsync(500);
+        const shown = page.session.board()!;
+        expect(shown.reward).toEqual({ symbolId: null, done: false });
+        expect(shown.style.tokenShape).toBe('star');
+        expect(shown.childProfileId).toBeUndefined();
+      });
+
+      it('leaves the board and the note alone when nothing was dropped', async () => {
+        const page = await edit();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        type('.board-title', 'Нова назва');
+        const typed = page.session.board();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(page.session.board()).toBe(typed);
+        expect(el('.sync-note').textContent).toBe('');
+      });
+
+      it('does not touch what is being typed, or the focus, while newer edits are queued', async () => {
+        const page = await edit();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        let finish!: () => void;
+        const gate = new Promise<void>((resolve) => (finish = resolve));
+        repo.save.mockImplementationOnce(async (changed) => {
+          await gate;
+          return (board = withoutPicture(changed));
+        });
+        type('.board-title', 'Р');
+        await vi.advanceTimersByTimeAsync(500); // the first save is in flight
+        const title = el<HTMLInputElement>('.board-title');
+        title.focus();
+        type('.board-title', 'Ра'); // typing continues meanwhile
+        const typing = page.session.board();
+        finish();
+        await vi.advanceTimersByTimeAsync(0);
+        harness.detectChanges();
+        // The first save is stale: its content is not adopted over the newer text.
+        expect(page.session.board()).toBe(typing);
+        expect(el<HTMLInputElement>('.board-title').value).toBe('Ра');
+        expect(document.activeElement).toBe(title);
+        // The newer save then arrives and its content is adopted, still without losing focus.
+        repo.save.mockImplementation(async (changed) => (board = withoutPicture(changed)));
+        await vi.advanceTimersByTimeAsync(500);
+        harness.detectChanges();
+        expect(page.session.board()!.items[0].symbolId).toBeNull();
+        expect(page.session.board()!.title).toBe('Ра');
+        expect(el<HTMLInputElement>('.board-title')).toBe(title);
+        expect(document.activeElement).toBe(title);
+      });
     });
 
     it('flushes pending edits when the page is hidden', async () => {

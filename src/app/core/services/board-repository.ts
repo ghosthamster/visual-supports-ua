@@ -1,7 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { Board, BoardItem, BoardType, ScheduleShowMode, SymbolRecord } from '../models';
-import { clearTalkBoardSymbol, talkBoardUsesSymbol } from '../talk-board';
 import { parseDays, resetProgress, resizeWeek } from '../week';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
@@ -57,22 +56,30 @@ function boardSymbolIds(board: Board): string[] {
   return [...new Set(ids.filter((id): id is string => !!id))];
 }
 
-function clearItem(item: BoardItem, symbolId: string): BoardItem {
-  return item.symbolId === symbolId ? { ...item, symbolId: null, done: false } : item;
-}
-
-export function clearBoardSymbol(board: Board, symbolId: string, now: number): Board {
+/** Clears every listed picture from the board in one pass, with one new timestamp. */
+export function clearBoardSymbols(
+  board: Board,
+  symbolIds: ReadonlySet<string>,
+  now: number,
+): Board {
+  const clear = (item: BoardItem): BoardItem =>
+    item.symbolId && symbolIds.has(item.symbolId) ? { ...item, symbolId: null, done: false } : item;
+  const shape = board.style.tokenShape;
   const cleared: Board = {
     ...board,
-    items: board.items.map((item) => clearItem(item, symbolId)),
+    items: board.items.map(clear),
     style: {
       ...board.style,
-      ...(board.style.tokenShape === symbolId ? { tokenShape: 'star' } : {}),
+      ...(shape && symbolIds.has(shape) ? { tokenShape: 'star' } : {}),
     },
     updatedAt: Math.max(now, board.updatedAt + 1),
   };
-  if (board.reward) cleared.reward = clearItem(board.reward, symbolId);
+  if (board.reward) cleared.reward = clear(board.reward);
   return cleared;
+}
+
+export function clearBoardSymbol(board: Board, symbolId: string, now: number): Board {
+  return clearBoardSymbols(board, new Set([symbolId]), now);
 }
 
 @Injectable({ providedIn: 'root' })
@@ -150,11 +157,11 @@ export class BoardRepository {
         const referenced = boardSymbolIds(board);
         if (referenced.length) {
           const fallbackById = new Map(ensureSymbols.map((record) => [record.id, record]));
-          const existing = await symbols.bulkGet(referenced);
+          const existing = new Set(await symbols.where(':id').anyOf(referenced).primaryKeys());
           const toRestore: SymbolRecord[] = [];
-          for (let i = 0; i < referenced.length; i++) {
-            if (existing[i]) continue;
-            const fallback = fallbackById.get(referenced[i]);
+          for (const id of referenced) {
+            if (existing.has(id)) continue;
+            const fallback = fallbackById.get(id);
             if (!fallback)
               throw new Error('Одну з піктограм дошки було видалено. Спробуйте ще раз.');
             toRestore.push(fallback);
@@ -255,30 +262,37 @@ export class BoardRepository {
     dropDeadReferences = false,
   ): Promise<Board> {
     const { boards, symbols, childProfiles } = this.db;
-    return this.db.transaction('rw', boards, symbols, childProfiles, async () => {
+    const write = async () => {
       const stored = await this.requireBoard(id);
       let next = patch(stored);
       if (dropDeadReferences) next = await this.withoutDeadReferences(next);
       const saved = { ...next, updatedAt: Math.max(Date.now(), stored.updatedAt + 1) };
       await boards.put(saved);
       return saved;
-    });
+    };
+    // Progress taps (done, reset, show mode) need no picture or child checks, so they must not
+    // wait for, or block, writes to those tables.
+    return dropDeadReferences
+      ? this.db.transaction('rw', boards, symbols, childProfiles, write)
+      : this.db.transaction('rw', boards, write);
   }
 
-  /** Call inside a transaction on boards' symbol and child tables. */
+  /** Call inside a transaction on boards' symbol and child tables. Reads primary keys only. */
   private async withoutDeadReferences(board: Board): Promise<Board> {
     const { symbols, childProfiles } = this.db;
     let next = board;
     const ids = boardSymbolIds(board);
     if (ids.length) {
-      const found = await symbols.bulkGet(ids);
-      for (let i = 0; i < ids.length; i++) {
-        if (!found[i]) next = clearBoardSymbol(next, ids[i], board.updatedAt);
-      }
+      const found = new Set(await symbols.where(':id').anyOf(ids).primaryKeys());
+      const gone = new Set(ids.filter((id) => !found.has(id)));
+      if (gone.size) next = clearBoardSymbols(next, gone, board.updatedAt);
     }
-    if (next.childProfileId && !(await childProfiles.get(next.childProfileId))) {
-      next = { ...next };
-      delete next.childProfileId;
+    if (next.childProfileId) {
+      const kept = await childProfiles.where(':id').equals(next.childProfileId).primaryKeys();
+      if (!kept.length) {
+        next = { ...next };
+        delete next.childProfileId;
+      }
     }
     return next;
   }

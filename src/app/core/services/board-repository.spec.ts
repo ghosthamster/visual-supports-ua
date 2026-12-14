@@ -8,6 +8,7 @@ import {
   BoardRepository,
   boardUsesSymbol,
   clearBoardSymbol,
+  clearBoardSymbols,
   resizeTokens,
 } from './board-repository';
 import { SettingsService } from './settings.service';
@@ -274,27 +275,12 @@ describe('BoardRepository', () => {
   });
 
   describe('symbol references', () => {
-    async function boardsUsing(id: string) {
-      await addSymbols(id, 'arasaac:other');
-      const schedule = await repo.create('schedule');
-      schedule.items[0] = { symbolId: id, done: true };
-      schedule.items[1] = { symbolId: id, done: true };
-      schedule.items[2] = { symbolId: 'arasaac:other', done: true };
-      await repo.save(schedule);
-      const token = await repo.create('token');
-      token.reward = { symbolId: id, done: false };
-      token.style.tokenShape = id;
-      await repo.save(token);
-      const unrelated = await repo.create('choice');
-      unrelated.items[0] = { symbolId: 'arasaac:other', done: false };
-      await repo.save(unrelated);
-      return { schedule, token, unrelated };
-    }
+    const board = async (type: 'schedule' | 'token' | 'choice') => repo.create(type);
 
-    it('counts each board once, whichever slot refers to the symbol', async () => {
-      await boardsUsing('arasaac:1');
-      await addSymbols('arasaac:1');
-      const reward = await repo.create('token');
+    it('sees a symbol in a step, the reward or the token shape', async () => {
+      const schedule = await board('schedule');
+      schedule.items[0] = { symbolId: 'arasaac:1', done: true };
+      const reward = await board('token');
       reward.reward = { symbolId: 'arasaac:1', done: false };
       const shape = await board('token');
       shape.style.tokenShape = 'arasaac:1';
@@ -324,6 +310,99 @@ describe('BoardRepository', () => {
       expect(tokenAfter.reward).toEqual({ symbolId: null, done: false });
       expect(tokenAfter.style.tokenShape).toBe('star');
       expect(boardUsesSymbol(tokenAfter, 'arasaac:1')).toBe(false);
+    });
+  });
+  describe('dead references on save', () => {
+    async function scheduleWith(ids: string[]) {
+      await addSymbols(...ids);
+      const board = await repo.create('schedule');
+      const items = board.items.map((item, i) => (ids[i] ? { ...item, symbolId: ids[i] } : item));
+      return repo.save({ ...board, items });
+    }
+
+    it('drops every deleted picture in one lookup, without loading picture records', async () => {
+      const board = await scheduleWith(['arasaac:1', 'arasaac:2', 'arasaac:3', 'arasaac:4']);
+      await db.symbols.bulkDelete(['arasaac:1', 'arasaac:2', 'arasaac:3']);
+      const where = vi.spyOn(db.symbols, 'where');
+      const bulkGet = vi.spyOn(db.symbols, 'bulkGet');
+      const get = vi.spyOn(db.symbols, 'get');
+      const saved = await repo.save({ ...board, title: 'Нова назва' });
+      expect(saved.items.map((item) => item.symbolId)).toEqual([
+        null,
+        null,
+        null,
+        'arasaac:4',
+        null,
+      ]);
+      expect(where).toHaveBeenCalledTimes(1);
+      expect(bulkGet).not.toHaveBeenCalled();
+      expect(get).not.toHaveBeenCalled();
+    });
+
+    it('clears several pictures in one pass with one new timestamp', async () => {
+      const board = await repo.create('token');
+      const token: Board = {
+        ...board,
+        reward: { symbolId: 'a', done: true },
+        items: [
+          { symbolId: 'a', done: true },
+          { symbolId: 'b', done: false },
+          { symbolId: 'c', done: false },
+        ],
+        style: { ...board.style, tokenShape: 'b' },
+      };
+      const cleared = clearBoardSymbols(token, new Set(['a', 'b']), 0);
+      expect(cleared.items.map((item) => item.symbolId)).toEqual([null, null, 'c']);
+      expect(cleared.reward).toEqual({ symbolId: null, done: false });
+      expect(cleared.style.tokenShape).toBe('star');
+      expect(cleared.updatedAt).toBe(token.updatedAt + 1);
+    });
+
+    it('takes no lock on pictures or children for progress-only writes', async () => {
+      const board = await scheduleWith(['arasaac:1']);
+      const transaction = vi.spyOn(db, 'transaction');
+      const done = await repo.setDone(board, 0, true);
+      await repo.setChoice(done, 0);
+      await repo.resetDone(done);
+      await repo.setShowMode(done, 'nowNext');
+      expect(transaction).toHaveBeenCalledTimes(4);
+      for (const call of transaction.mock.calls) {
+        const tables = (call.slice(1) as unknown[]).flat().filter((arg) => typeof arg === 'object');
+        expect(tables).toEqual([db.boards]);
+      }
+    });
+
+    it('cleans missing pictures when only the paper settings or the title change', async () => {
+      const board = await scheduleWith(['arasaac:1', 'arasaac:2']);
+      await db.symbols.delete('arasaac:2');
+      const printed = await repo.save({ ...board, style: { ...board.style, paperSize: 'a5' } });
+      expect(printed.items.map((item) => item.symbolId)).toEqual([
+        'arasaac:1',
+        null,
+        null,
+        null,
+        null,
+      ]);
+      await db.symbols.delete('arasaac:1');
+      const renamed = await repo.rename(board.id, 'Інша назва');
+      expect(renamed.title).toBe('Інша назва');
+      expect(renamed.items.every((item) => item.symbolId === null)).toBe(true);
+      expect((await repo.get(board.id))?.items[0]).toEqual({ symbolId: null, done: false });
+    });
+
+    it('still drops a child deleted since the editor opened', async () => {
+      const profile = {
+        id: 'p',
+        displayName: 'Лев',
+        favouriteRewardSymbolIds: [],
+        preferredSymbolSize: 'M' as const,
+        boardColor: '#ffffff',
+      };
+      await db.childProfiles.add(profile);
+      const board = await repo.create('choice', { childProfileId: 'p' });
+      await db.childProfiles.delete('p');
+      const saved = await repo.save(board);
+      expect(saved.childProfileId).toBeUndefined();
     });
   });
 });

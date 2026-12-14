@@ -18,6 +18,24 @@ export function pinnedId(word: string): number | undefined {
   return resolveVocabularyEntry(word)?.arasaacId;
 }
 
+/** The record the template itself would store: the saved image, without local library edits. */
+function templateRecord(step: TemplateStep, saved: SymbolRecord): SymbolRecord {
+  const labelUk = resolveVocabularyEntry(step.word)!.uk;
+  const record: SymbolRecord = {
+    id: saved.id,
+    source: saved.source,
+    sourceId: saved.sourceId,
+    labelUk,
+    keywords: [labelUk],
+    attribution: saved.attribution,
+    lastUsedAt: Date.now(),
+  };
+  if (saved.imageBlob) record.imageBlob = saved.imageBlob;
+  if (saved.imageVersion) record.imageVersion = saved.imageVersion;
+  if (saved.imageUrl) record.imageUrl = saved.imageUrl;
+  return record;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BoardTemplateService {
   private readonly boards = inject(BoardRepository);
@@ -61,7 +79,9 @@ export class BoardTemplateService {
         ...(options.childProfileId ? { childProfileId: options.childProfileId } : {}),
         // The pictures were saved a moment ago. If another tab deletes one before the board is
         // stored, the board's own transaction puts it back.
-        ensureSymbols: [...records.values()],
+        // Restore each from the template's own record: a teacher's rename, starring or extra
+        // keywords on the earlier record are metadata of a picture that was deleted since.
+        ensureSymbols: [...records].map(([step, record]) => templateRecord(step, record)),
       },
       fill,
     );

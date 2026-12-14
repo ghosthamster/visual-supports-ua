@@ -70,6 +70,8 @@ export class BoardSession {
         : openingDay(length),
   });
   readonly error = signal('');
+  /** Polite announcement after a save changed what the teacher sees (a picture was removed). */
+  readonly syncNote = signal('');
   readonly status = signal<'saved' | 'saving' | 'failed' | 'conflict'>('saved');
   readonly images = computed(() =>
     Object.fromEntries(Array.from(this.pictures(), ([id, picture]) => [id, picture?.url ?? ''])),
@@ -243,6 +245,7 @@ export class BoardSession {
   change(board: Board, debounce = 0, picked?: SymbolRecord): void {
     this.board.set(board);
     this.error.set('');
+    this.syncNote.set('');
     const generation = this.generation;
     void this.resolvePictures(board, picked).catch(() => {
       if (generation === this.generation) this.error.set('Не вдалося завантажити символи.');
@@ -319,6 +322,39 @@ export class BoardSession {
     }
   }
 
+  /**
+   * The repository drops a picture or child deleted in another tab since this editor loaded. When
+   * nothing newer is queued (so no typing is in progress), show what was stored instead of saying
+   * «saved» over content the repository removed. Only the fields it cleans are replaced.
+   */
+  private adopt(saved: Board): void {
+    const board = this.board();
+    if (!board || board.id !== saved.id) return;
+    const shape = (b: Board) => b.style.tokenShape;
+    const same =
+      JSON.stringify([board.items, board.reward, shape(board), board.childProfileId]) ===
+      JSON.stringify([saved.items, saved.reward, shape(saved), saved.childProfileId]);
+    if (same) return;
+    const next: Board = { ...board, items: saved.items, style: { ...board.style } };
+    if (saved.reward) next.reward = saved.reward;
+    else delete next.reward;
+    if (shape(saved) === undefined) delete next.style.tokenShape;
+    else next.style.tokenShape = shape(saved);
+    if (saved.childProfileId === undefined) delete next.childProfileId;
+    else next.childProfileId = saved.childProfileId;
+    const dropped =
+      board.items.some((item, i) => item.symbolId && !saved.items[i]?.symbolId) ||
+      (board.reward?.symbolId && !saved.reward?.symbolId) ||
+      (!!board.childProfileId && !saved.childProfileId) ||
+      (shape(board) !== shape(saved) && !['star', 'smiley'].includes(shape(board) ?? 'star'));
+    this.board.set(next);
+    if (dropped) this.syncNote.set('Деякі символи видалено в іншій вкладці — їх прибрано з дошки.');
+    const generation = this.generation;
+    void this.resolvePictures(next).catch(() => {
+      if (generation === this.generation) this.error.set('Не вдалося завантажити символи.');
+    });
+  }
+
   /** Serialize writes and keep failed Show taps in order for retry. */
   flush(): Promise<boolean> {
     clearTimeout(this.timer);
@@ -333,6 +369,7 @@ export class BoardSession {
           if (generation !== this.generation) return true;
           this.lastSavedAt = saved.updatedAt;
           if (this.pending[0] === write) this.pending.shift();
+          if (!this.pending.length) this.adopt(saved);
         }
         if (!this.pending.length) this.status.set('saved');
         return true;

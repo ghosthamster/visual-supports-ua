@@ -149,4 +149,25 @@ describe('BoardTemplateService', () => {
     expect(record?.imageBlob).toBeUndefined();
     expect(record?.imageUrl).toContain('static.arasaac.org');
   });
+  it("restores a picture another tab deleted from the template's own record, not the old edits", async () => {
+    const lesson = template('lesson-break');
+    const id = `arasaac:${pinnedId(lesson.steps[0].word)}`;
+    // The teacher renamed and starred this picture earlier.
+    await service.create(lesson);
+    await db.symbols.update(id, { labelUk: 'мій урок', favourite: true, keywords: ['мій урок'] });
+    const boards = TestBed.inject(BoardRepository);
+    const create = boards.create.bind(boards);
+    vi.spyOn(boards, 'create').mockImplementation(async (...args) => {
+      await db.symbols.clear(); // another tab deletes the library while the board is made
+      return create(...args);
+    });
+    const board = await service.create(lesson);
+    for (const item of board.items) expect(await db.symbols.get(item.symbolId!)).toBeDefined();
+    const restored = await db.symbols.get(id);
+    expect(restored?.labelUk).toBe(board.items[0].label);
+    expect(restored?.labelUk).not.toBe('мій урок');
+    expect(restored?.favourite).toBeUndefined();
+    expect(restored?.keywords).not.toContain('мій урок');
+    expect(restored?.imageBlob).toBeInstanceOf(Blob);
+  });
 });

@@ -1,7 +1,7 @@
 import { Injector, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BOARD_TEMPLATES } from '../../features/library/board-templates.gallery';
-import { BoardTemplateService } from '../../features/library/board-template.service';
+import { BoardTemplateService, pinnedId } from '../../features/library/board-template.service';
 import { STORY_TEMPLATES } from '../../features/stories/story-templates';
 import { StoryTemplateService } from '../../features/stories/story-template.service';
 import { AppDb } from '../db';
@@ -1616,25 +1616,41 @@ describe('random-ops: fixed bugs, minimal regressions', () => {
     expect((await talk.get(open.id))?.cells[0]).toMatchObject({ symbolId: id, label: 'вода' });
   });
 
-  it('R-5: a board made from a template keeps working pictures when they are deleted while it is made', async () => {
-    const boards = TestBed.inject(BoardRepository);
-    const library = TestBed.inject(SymbolLibraryService);
-    const create = boards.create.bind(boards);
-    // The template has saved its pictures; before the board is stored, another tab deletes them
-    // (nothing uses them yet) or restores a backup over everything.
-    vi.spyOn(boards, 'create').mockImplementation(async (...args) => {
-      for (const id of await db.symbols.toCollection().primaryKeys()) {
-        await library.deleteSafely(id);
-      }
-      return create(...args);
-    });
-    const board = await TestBed.inject(BoardTemplateService).create(BOARD_TEMPLATES[0]);
-    expect(await findIntegrityViolations(db)).toEqual([]);
-    // The pictures were put back with the board, so it still shows them.
-    const ids = board.items.flatMap((item) => (item.symbolId ? [item.symbolId] : []));
-    expect(ids.length).toBeGreaterThan(0);
-    expect((await db.symbols.bulkGet(ids)).every(Boolean)).toBe(true);
-  });
+  it.each(['first template', 'template with a reward'])(
+    'R-5: a board made from the %s keeps every picture when they are deleted while it is made',
+    async (which) => {
+      const boards = TestBed.inject(BoardRepository);
+      const library = TestBed.inject(SymbolLibraryService);
+      const template =
+        which === 'first template' ? BOARD_TEMPLATES[0] : BOARD_TEMPLATES.find((t) => t.reward)!;
+      const create = boards.create.bind(boards);
+      // The template has saved its pictures; before the board is stored, another tab deletes them
+      // (nothing uses them yet) or restores a backup over everything.
+      vi.spyOn(boards, 'create').mockImplementation(async (...args) => {
+        for (const id of await db.symbols.toCollection().primaryKeys()) {
+          await library.deleteSafely(id);
+        }
+        return create(...args);
+      });
+      const board = await TestBed.inject(BoardTemplateService).create(template);
+      expect(await findIntegrityViolations(db)).toEqual([]);
+      // Every picture the template uses (steps and reward) is back, and the board shows each one.
+      const expected = [
+        ...new Set(
+          [...template.steps, ...(template.reward ? [template.reward] : [])].map(
+            (step) => `arasaac:${pinnedId(step.word)}`,
+          ),
+        ),
+      ];
+      expect(expected.length).toBeGreaterThan(0);
+      expect((await db.symbols.bulkGet(expected)).every(Boolean)).toBe(true);
+      const shown = [...board.items, ...(board.reward ? [board.reward] : [])].map(
+        (item) => item.symbolId,
+      );
+      for (const id of expected) expect(shown).toContain(id);
+      expect(await db.symbols.count()).toBe(expected.length);
+    },
+  );
 
   it('R-6: a duplicate of a board never copies a child deleted at the same time', async () => {
     const boards = TestBed.inject(BoardRepository);
