@@ -9,12 +9,14 @@ import { provideRouter, TitleStrategy, withInMemoryScrolling } from '@angular/ro
 import { provideServiceWorker } from '@angular/service-worker';
 import { AppTitleStrategy } from './core/app-title-strategy';
 import { routes } from './app.routes';
+import { RecordingRepository } from './core/services/recording-repository';
 import { KidLock } from './features/kid-home/kid-lock';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideAppInitializer(() => inject(KidLock).start()),
+    provideAppInitializer(() => inject(RecordingRepository).sweepOrphansSoon()),
     provideRouter(
       routes,
       withInMemoryScrolling({

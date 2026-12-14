@@ -1,0 +1,46 @@
+/**
+ * Every key the app keeps in the browser's `localStorage` and `sessionStorage`, in one place.
+ *
+ * «Видалити всі дані» removes all of them ({@link clearAppStorage}), so a new key must be added
+ * here and nowhere else: `scripts/storage-keys.test.mjs` fails when a key is spelled out in
+ * another file. The modules that own a key re-export it under their own name.
+ *
+ * Not listed: Cache Storage (the offline copy of the app, its voice files and downloaded
+ * pictograms). That holds public files, not the teacher's data.
+ */
+export const APP_LOCAL_STORAGE_KEYS = {
+  theme: 'vs-ua-theme',
+  voice: 'vs-ua-voice',
+  /** Marks the dictionary voice files as downloaded for offline use. */
+  voiceOffline: 'vs-ua-voice-offline',
+  kidHome: 'vs-ua-kid-home',
+  timer: 'vs-ua-timer',
+  paper: 'vs.paper.v1',
+  games: 'vs.games.v1',
+  activities: 'vs.activities.v1',
+  cardSetsPrintSettings: 'vs.cardSets.printSettings',
+  welcomeDismissed: 'vs-ua-welcome-dismissed',
+} as const;
+
+export const APP_SESSION_STORAGE_KEYS = {
+  kidSession: 'vs-ua-kid-session',
+} as const;
+
+function removeAll(storage: () => Storage, keys: readonly string[]): void {
+  for (const key of keys) {
+    try {
+      storage().removeItem(key);
+    } catch {
+      // Storage may be blocked; there is nothing to clear then.
+    }
+  }
+}
+
+/**
+ * Removes every key above from this browser. Services that keep a copy in memory (theme, voice,
+ * kid home, kid session, welcome, voice download) must be reset by the caller afterwards.
+ */
+export function clearAppStorage(): void {
+  removeAll(() => localStorage, Object.values(APP_LOCAL_STORAGE_KEYS));
+  removeAll(() => sessionStorage, Object.values(APP_SESSION_STORAGE_KEYS));
+}

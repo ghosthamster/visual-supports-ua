@@ -263,14 +263,17 @@ describe('delete and duplicate integrity', () => {
       await assertIntegrity(db);
     });
 
-    it.fails(
-      "[B-3] deleting a symbol leaves it in a child profile's favouriteRewardSymbolIds",
-      async () => {
-        await seedRichData(db, { favourites: true });
-        await deleteSymbol(PHOTO_ID);
-        await assertIntegrity(db);
-      },
-    );
+    it("[B-3] deleting a symbol removes it from a child profile's favouriteRewardSymbolIds", async () => {
+      const world = await seedRichData(db, { favourites: true });
+      expect((await db.childProfiles.get(world.profile.id))?.favouriteRewardSymbolIds).toContain(
+        PHOTO_ID,
+      );
+      await deleteSymbol(PHOTO_ID);
+      const kept = (await db.childProfiles.get(world.profile.id))?.favouriteRewardSymbolIds;
+      expect(kept).not.toContain(PHOTO_ID);
+      expect(kept?.length).toBeGreaterThan(0);
+      await assertIntegrity(db);
+    });
   });
 
   describe('clips made by an editor that was closed without saving', () => {
@@ -281,11 +284,11 @@ describe('delete and duplicate integrity', () => {
       await assertIntegrity(db);
     });
 
-    it.fails('[B-4] a clip saved by an editor whose tab was closed is never swept', async () => {
+    it('[B-4] a clip saved by an editor whose tab was closed is swept after a day', async () => {
       const world = await seedRichData(db);
       // The recorder stores a clip as soon as it is made; the owner is saved later. When the
       // tab closes in between, the editor's destroy hook (the only clean-up) never runs.
-      await recordings.add(audioBlob(1600, 33), 1000);
+      const lost = await recordings.add(audioBlob(1600, 33), 1000);
       // Every other clean-up the app has: ordinary saves and deletes, an import, a full export.
       await talk.save(world.talkBoard);
       await stories.rename(world.story.id, 'Нова назва');
@@ -294,6 +297,13 @@ describe('delete and duplicate integrity', () => {
       const backups = TestBed.inject(BackupService);
       await backups.importBackup(new Blob([JSON.stringify(emptyBackup())]), 'merge');
       await backups.exportBackup();
+      // A fresh clip may belong to an editor that is open right now.
+      expect(await recordings.sweepOrphans()).toEqual([]);
+      expect(await recordings.get(lost)).toBeDefined();
+      // The start-up sweep removes it once it is old, and only it: used clips stay.
+      expect(await recordings.sweepOrphans(Date.now() + 25 * 60 * 60 * 1000)).toEqual([lost]);
+      expect(await recordings.get(world.clips.story)).toBeDefined();
+      expect(await db.recordings.count()).toBe(3);
       await assertIntegrity(db);
     });
   });

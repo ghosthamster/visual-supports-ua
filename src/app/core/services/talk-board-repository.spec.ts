@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import Dexie from 'dexie';
 import type { AppDb } from '../db';
-import { BoardRepository } from './board-repository';
+import { SymbolLibraryService } from './symbol-library.service';
 import { TalkBoardRepository } from './talk-board-repository';
 import { setupTestDb } from './test-db';
 
@@ -117,9 +117,9 @@ describe('TalkBoardRepository', () => {
       favourite: true,
     });
     await repo.save({ ...board, size: '2×2' });
-    const regular = TestBed.inject(BoardRepository);
-    expect(await regular.countBoardsUsingSymbol(record.id)).toBe(1);
-    expect(await regular.removeSymbolReferences(record.id)).toBe(1);
+    const library = TestBed.inject(SymbolLibraryService);
+    expect((await library.findUsage(record.id)).talkBoardIds).toEqual([board.id]);
+    await library.deleteSafely(record.id, { confirmedTalkBoardIds: [board.id] });
     expect((await repo.get(board.id))?.cells[4]).toBeNull();
   });
 });

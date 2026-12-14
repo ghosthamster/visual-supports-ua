@@ -37,12 +37,14 @@ import {
 } from '../recording';
 import { PASSPORT_SECTION_IDS, validPassport } from '../passport';
 import { validKeyringSet, type KeyringSet } from '../keyring';
-import { validScale, type Scale } from '../scale';
+import { clearScaleSymbol, validScale, type Scale } from '../scale';
 import { parseDays } from '../week';
-import { validTalkBoard, type TalkBoard } from '../talk-board';
+import { clearTalkBoardSymbol, validTalkBoard, type TalkBoard, type TalkCell } from '../talk-board';
 import { APP_DB } from './app-db';
+import { clearBoardSymbol } from './board-repository';
 import { newId } from './record-utils';
 import { deleteUnreferencedRecordings } from './recording-cleanup';
+import { clearStorySymbol } from './story-repository';
 
 const invalidBackup = 'Файл резервної копії пошкоджено або має неправильний формат.';
 
@@ -392,24 +394,6 @@ function parseBackup(text: string) {
             imageVersion: symbol.imageVersion ?? newId(),
           },
     );
-    // A missing picture must never bind to an unrelated local photo during merge.
-    const knownSymbols = new Set(symbols.map(({ id }) => id));
-    for (const passport of passports) {
-      if (passport.photoId && !knownSymbols.has(passport.photoId)) passport.photoId = null;
-      for (const section of PASSPORT_SECTION_IDS) {
-        passport.sections[section] = passport.sections[section].filter((item) => {
-          if (!item.symbolId || knownSymbols.has(item.symbolId)) return true;
-          item.symbolId = null;
-          return !!item.text.trim();
-        });
-      }
-    }
-    // Keyring cards keep their label when the picture is missing.
-    for (const set of keyringSets) {
-      for (const card of set.cards) {
-        if (card.symbolId && !knownSymbols.has(card.symbolId)) card.symbolId = null;
-      }
-    }
     const recordings: RecordingRecord[] = rawRecordings.map((item) => ({
       id: item.id,
       blob: decodeImage(item.audioBase64),
@@ -441,11 +425,130 @@ function parseBackup(text: string) {
         backup.recordingsIncluded === false && Number.isInteger(backup.recordingsOmitted)
           ? Math.max(0, backup.recordingsOmitted!)
           : 0,
+      /** The exporting device chose to leave the recordings out, so absent clips mean «unknown». */
+      withoutRecordings: backup.recordingsIncluded === false,
     };
   } catch {
     throw new Error(invalidBackup);
   }
 }
+
+/** Clears the pictures of `row` that are not in `known`, keeping its revision as it was. */
+function clearMissing<T extends { updatedAt: number }>(
+  row: T,
+  ids: Iterable<string | null | undefined>,
+  known: ReadonlySet<string>,
+  clear: (row: T, symbolId: string, now: number) => T,
+): T {
+  const missing = new Set([...ids].filter((id): id is string => !!id && !known.has(id)));
+  if (!missing.size) return row;
+  let next = row;
+  for (const id of missing) next = clear(next, id, 0);
+  return { ...next, updatedAt: row.updatedAt };
+}
+
+/**
+ * Drops every picture id a file refers to that neither the file nor (on merge) this device has, so
+ * an import never leaves a record that points at nothing. Texts and labels stay; a picture slot
+ * simply becomes empty. A photo is only trusted when the file carries it: an unrelated local photo
+ * must never bind to a missing one.
+ */
+function pruneMissingSymbols<
+  D extends Pick<
+    ReturnType<typeof parseBackup>,
+    'boards' | 'stories' | 'talkBoards' | 'scales' | 'passports' | 'keyringSets' | 'childProfiles'
+  >,
+>(data: D, known: ReadonlySet<string>) {
+  const boards = data.boards.map((board) =>
+    clearMissing(
+      board,
+      [
+        ...board.items.map((item) => item.symbolId),
+        board.reward?.symbolId,
+        board.style.tokenShape && !['star', 'smiley'].includes(board.style.tokenShape)
+          ? board.style.tokenShape
+          : undefined,
+      ],
+      known,
+      clearBoardSymbol,
+    ),
+  );
+  const stories = data.stories.map((story) =>
+    clearMissing(
+      story,
+      story.pages.flatMap((page) => page.symbolIds),
+      known,
+      clearStorySymbol,
+    ),
+  );
+  const talkBoards = data.talkBoards.map((board) =>
+    clearMissing(
+      board,
+      board.cells.map((cell) => cell?.symbolId),
+      known,
+      clearTalkBoardSymbol,
+    ),
+  );
+  const scales = data.scales.map((scale) =>
+    clearMissing(
+      scale,
+      scale.levels.map((level) => level.symbolId),
+      known,
+      clearScaleSymbol,
+    ),
+  );
+  for (const passport of data.passports) {
+    if (passport.photoId && !known.has(passport.photoId)) passport.photoId = null;
+    for (const section of PASSPORT_SECTION_IDS) {
+      passport.sections[section] = passport.sections[section].filter((item) => {
+        if (!item.symbolId || known.has(item.symbolId)) return true;
+        item.symbolId = null;
+        return !!item.text.trim();
+      });
+    }
+  }
+  // Keyring cards keep their label when the picture is missing.
+  for (const set of data.keyringSets) {
+    for (const card of set.cards) {
+      if (card.symbolId && !known.has(card.symbolId)) card.symbolId = null;
+    }
+  }
+  const childProfiles = data.childProfiles.map((profile) => ({
+    ...profile,
+    favouriteRewardSymbolIds: profile.favouriteRewardSymbolIds.filter((id) => known.has(id)),
+  }));
+  return {
+    boards,
+    stories,
+    talkBoards,
+    scales,
+    passports: data.passports,
+    keyringSets: data.keyringSets,
+    childProfiles,
+  };
+}
+
+/**
+ * A file exported without recordings carries no clip ids at all. When one of its rows wins a merge,
+ * it keeps the local clip at the same position as long as it still says the same words: the file
+ * only means «unknown», never «the teacher removed the recording». A changed text drops the clip
+ * (it would voice the wrong words).
+ */
+function keepLocalClips<T extends { recordingId?: string }>(
+  incoming: readonly (T | null)[],
+  local: readonly (T | null)[],
+  words: (item: T) => string,
+): (T | null)[] {
+  return incoming.map((item, index) => {
+    const old = local[index];
+    if (!item || item.recordingId || !old?.recordingId || words(item) !== words(old)) return item;
+    return { ...item, recordingId: old.recordingId };
+  });
+}
+
+const cellWords = (cell: TalkCell) => cell.label;
+const levelWords = (level: Scale['levels'][number]) => `${level.label}\n${level.strategy ?? ''}`;
+const pageWords = (page: StoryPage) => page.text;
 
 async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
   if (a.size !== b.size) return false;
@@ -778,20 +881,22 @@ export class BackupService {
 
   async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<void> {
     assertBackupSize(file);
-    const {
-      symbols,
-      boards,
-      stories,
-      talkBoards,
-      scales,
-      passports,
-      keyringSets,
-      childProfiles,
-      settings,
-      recordings,
-    } = parseBackup(await file.text());
+    const parsed = parseBackup(await file.text());
+    const { symbols, settings, withoutRecordings } = parsed;
     const db = this.db;
     await db.transaction('rw', db.tables, async () => {
+      // Pictures count as present when the file has them or, on merge, this device has them
+      // (a pictogram id means the same picture everywhere; photos are only trusted from the file).
+      const knownSymbols = new Set(symbols.map(({ id }) => id));
+      if (mode === 'merge') {
+        for (const id of await db.symbols.where('source').notEqual('photo').primaryKeys()) {
+          knownSymbols.add(id);
+        }
+      }
+      const { boards, stories, talkBoards, scales, passports, keyringSets, childProfiles } =
+        pruneMissingSymbols(parsed, knownSymbols);
+      // A cleared talk cell takes its clip with it, so keep only the clips something still uses.
+      const recordings = usedRecordings(parsed.recordings, talkBoards, scales, stories);
       // A board or story may reference a profile that was deleted on the exporting device.
       const withKnownProfile =
         <T extends { childProfileId?: string }>(known: Set<string>) =>
@@ -829,6 +934,31 @@ export class BackupService {
         const newStories = stories.filter(
           (story, i) => !localStories[i] || story.updatedAt > localStories[i].updatedAt,
         );
+        if (withoutRecordings) {
+          // See keepLocalClips: this file says nothing about the teacher's clips.
+          for (const board of newTalk) {
+            const local = localTalk[talkBoards.indexOf(board)];
+            if (local) board.cells = keepLocalClips(board.cells, local.cells, cellWords);
+          }
+          for (const scale of newScales) {
+            const local = localScales[scales.indexOf(scale)];
+            if (local)
+              scale.levels = keepLocalClips(
+                scale.levels,
+                local.levels,
+                levelWords,
+              ) as typeof scale.levels;
+          }
+          for (const story of newStories) {
+            const local = localStories[stories.indexOf(story)];
+            if (local)
+              story.pages = keepLocalClips(
+                story.pages,
+                local.pages,
+                pageWords,
+              ) as typeof story.pages;
+          }
+        }
         const localPassports = await db.passports.bulkGet(passports.map(({ id }) => id));
         const newPassports = passports.filter(
           (passport, i) => !localPassports[i] || passport.updatedAt > localPassports[i].updatedAt,

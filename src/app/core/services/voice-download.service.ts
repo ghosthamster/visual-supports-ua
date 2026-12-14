@@ -1,7 +1,8 @@
+import { APP_LOCAL_STORAGE_KEYS } from '../app-storage';
 import { computed, DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import { AUDIO_FOLDER, AUDIO_MANIFEST_URL } from './dictionary-audio.service';
 
-export const VOICE_OFFLINE_STORAGE_KEY = 'vs-ua-voice-offline';
+export const VOICE_OFFLINE_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.voiceOffline;
 
 /** How many files are fetched at the same time. */
 export const VOICE_DOWNLOAD_CONCURRENCY = 4;
@@ -123,6 +124,21 @@ export class VoiceDownloadService {
   /** Stops the run; files that are already stored stay stored. */
   stop(): void {
     this.controller?.abort();
+  }
+
+  /**
+   * Forgets that the voices were downloaded, after the marker in `localStorage` was cleared. The
+   * files stay in the browser's cache, so a new download is answered from there at once.
+   */
+  forgetDownload(): void {
+    this.stop();
+    this.savedFiles.clear();
+    this.failedFiles = [];
+    this.saved.set(0);
+    this.failed.set(0);
+    this.complete.set(false);
+    this.outdated.set(false);
+    this.phase.set('idle');
   }
 
   private async run(retry: boolean): Promise<void> {

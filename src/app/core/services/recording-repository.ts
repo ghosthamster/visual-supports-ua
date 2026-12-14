@@ -10,7 +10,14 @@ import {
 } from '../recording';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
-import { deleteUnreferencedRecordings, recordingCleanupTables } from './recording-cleanup';
+import {
+  deleteUnreferencedRecordings,
+  recordingCleanupTables,
+  sweepOrphanRecordings,
+} from './recording-cleanup';
+
+/** Wait this long after start so the sweep never competes with the first screen. */
+const SWEEP_DELAY_MS = 15_000;
 
 @Injectable({ providedIn: 'root' })
 export class RecordingRepository {
@@ -76,5 +83,17 @@ export class RecordingRepository {
   async delete(...ids: (string | undefined)[]): Promise<void> {
     const real = ids.filter((id): id is string => !!id);
     if (real.length) await this.db.recordings.bulkDelete(real);
+  }
+
+  /** Deletes day-old recordings that no board, scale or story refers to (see the cleanup module). */
+  sweepOrphans(now?: number): Promise<string[]> {
+    return sweepOrphanRecordings(this.db, now);
+  }
+
+  /** Runs {@link sweepOrphans} once, a little after start-up. Errors are ignored: it is housekeeping. */
+  sweepOrphansSoon(delayMs = SWEEP_DELAY_MS): void {
+    setTimeout(() => {
+      this.sweepOrphans().catch(() => undefined);
+    }, delayMs);
   }
 }
