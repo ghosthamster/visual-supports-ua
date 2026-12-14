@@ -38,6 +38,14 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   ruled, slanted (65°, «коса лінія») and three-line paper as mm-exact SVG for A4/A5 in either
   orientation, with margin line, name/date header and 1–20 copies. Settings are kept in
   `localStorage` (`vs.paper.v1`); nothing is stored in IndexedDB or backups.
+- **Number shapes (`/number-shapes`, «Числові фігури»):** maths with coloured number plates
+  (1–10, with holes) and comparison-sign pieces (crocodile «більше/менше», «дорівнює»). Six task
+  types: name the number, find the shape, addition, subtraction, comparison and number bonds. The
+  generator is seeded and never asks for more pieces than the teacher owns, either per task or
+  across the whole sheet. Tasks print as A4 worksheets with an answer key, or play online one at a
+  time. Real-size cut-out sheets (colour or outline) print the set. Colours, counts and square
+  size are set in «Набір числових фігур» (`/settings`), stored in `AppSettings.numberShapes` and
+  included in backups.
 - **Keyring cards (`/keyrings`, «Картки на брелок»):** small picture cards (S/M/L) to carry on
   a ring or lanyard, with 3 ready-made sets (requests, emotions and more), an editor, a full-screen
   show view and A4 printing as single-sided, duplex or fold cards with a punch-hole corner.
@@ -80,9 +88,9 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
 - **Download size:** `npm run build` sums the distinct MP3s into `public/audio/size.json` before
   Angular hashes the assets. If that generated file is unavailable, Settings estimates 6.4 KB
   per clip.
-- **Generation:** voice files are generated offline with a local script outside the repo using
-  Google Cloud Text-to-Speech, voice `uk-UA-Chirp3-HD-Aoede`. No API keys or credentials live in
-  the repo.
+- **Generation:** `scripts/generate-voice.mjs` creates missing clips with Google Cloud
+  Text-to-Speech, voice `uk-UA-Chirp3-HD-Aoede`, and updates the manifest. The API key is read
+  from a local file (`GOOGLE_TTS_KEY_FILE`). No API keys or credentials live in the repo.
 - **Guard test:** `scripts/audio-manifest.test.mjs` (`npm run test:scripts`) verifies that every
   built-in sequence caption is in the manifest and every manifest entry points to an existing file
   in `public/audio/uk/`.
