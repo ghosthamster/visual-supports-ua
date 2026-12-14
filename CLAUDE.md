@@ -1,0 +1,172 @@
+# Agent guide: Візуальні підтримки (Visual Supports UA)
+
+Start here if you are an AI agent picking up this repo. [README.md](README.md) describes the
+features. [PLAN.md](PLAN.md) holds the original product plan. This file covers how to work here:
+commands, layout, conventions, traps, and the rules the owner set.
+
+## What it is
+
+- A free, non-commercial Angular PWA for Ukrainian teachers, assistants and parents of autistic
+  children. They build visual supports both printable and on screen: boards, schedules, social
+  stories, worksheets, games, card sets, keyring cards, a child passport, writing paper and
+  number-shape maths.
+- **All UI text is Ukrainian.** Code, comments, commits and PRs are in English.
+- **No accounts, no server.** Data lives in IndexedDB (Dexie). Backup and restore use a JSON file.
+  It works offline through a service worker.
+- **Live at https://visualhelp.party.** It is served as Cloudflare Workers static assets. Every
+  merge to `main` deploys automatically once CI is green.
+- **The repo is public.** Never commit secrets, API keys, personal data, or the owner's or
+  children's details. There is no LICENSE yet; that is the owner's decision.
+
+## Commands (Node 22: `nvm use 22`)
+
+```bash
+npm ci
+npm start                       # http://localhost:4200
+npm run lint                    # ng lint (ESLint + Angular rules)
+npx ng test --watch=false       # Vitest unit tests (~1,600)
+npm run test:scripts            # node --test scripts/*.test.mjs (build scripts, audio, SEO)
+npm run build                   # see "Build pipeline" below
+npm run test:sw                 # two production builds: service-worker update A→B, offline
+npx playwright test --project=chromium e2e/<spec>.e2e.ts --trace=off   # targeted e2e
+npm run e2e                     # full Playwright suite (~490 tests, ~4–8 min)
+```
+
+- Run the targeted e2e specs for the area you changed. The full suite is slow and writes large
+  traces. With `--trace=off`, disk usage stays small; a full disk once broke every run.
+- `test:scripts` imports from `node_modules`. In a fresh worktree, run `npm ci` first or symlink
+  `node_modules`.
+
+## Layout
+
+| Path                          | What lives there                                                                                                       |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `src/app/app.routes.ts`       | Top-level routes. Every section is lazy (`loadComponent` / `loadChildren`).                                            |
+| `src/app/app.html`, `app.ts`  | Shell, main nav and the «Більше» menu                                                                                  |
+| `src/app/core/`               | Models (`models.ts`, `keyring.ts`, `passport.ts`, `number-shapes.ts`, …), Dexie DB (`db.ts`), title/canonical strategy |
+| `src/app/core/services/`      | Settings, backup, speech/audio, symbol search, vocabulary loading, …                                                   |
+| `src/app/features/<section>/` | One folder per section: pages, print views, specs                                                                      |
+| `src/app/data/`               | Ukrainian vocabulary (`vocabulary-uk.ts`, lazy) and the generated slim pin index                                       |
+| `public/audio/`               | Pre-generated MP3s (`uk/`) plus `manifest.json`                                                                        |
+| `scripts/`                    | Build steps and generators. Each has a `*.test.mjs`.                                                                   |
+| `e2e/`                        | Playwright specs, including `a11y.e2e.ts` (axe in day/night/contrast themes)                                           |
+| `.github/workflows/ci.yml`    | build job, e2e job, then deploy (main only, `wrangler deploy`)                                                         |
+
+## Conventions
+
+- Angular 22: standalone components, signals, `ChangeDetectionStrategy.OnPush`, zoneless.
+  Follow the nearest existing feature. Keyrings are a good example of a section with list, editor,
+  show and print views.
+- **Adding a section:**
+  1. a lazy route;
+  2. a nav entry (usually under «Більше»);
+  3. `CANONICAL_SECTIONS` in `src/app/core/app-title-strategy.ts`;
+  4. `public/sitemap.xml` (`scripts/seo.test.mjs` keeps 3 and 4 equal);
+  5. an e2e spec;
+  6. axe checks in `e2e/a11y.e2e.ts`;
+  7. a README entry.
+- **Accessibility:**
+  - visible labels;
+  - keyboard paths that work;
+  - `aria-live` for status messages;
+  - focus moved sensibly after add, move or delete;
+  - layouts that work at 320–390 px wide with no horizontal scroll.
+- **Print:**
+  - sizes in mm through `@page` CSS and SVG/mm units;
+  - pages must print exactly at 100% scale;
+  - tell the teacher to choose «Фактичний розмір» / 100%;
+  - keep content away from the paper edge.
+- **Stored data:**
+  - Dexie schema is at **v7**. Add a new table with a new `version()`.
+  - Backups carry a schema number chosen by content (`backupSchemaVersionFor`: 8 when passports
+    exist, 9 when keyrings exist).
+  - Old backups must always still import.
+  - Values stored inside `AppSettings` (for example `numberShapes`) are kept by
+    `SettingsService.save`, so the general settings form never overwrites them.
+- **Vocabulary is lazy.** Never statically import `src/app/data/vocabulary-uk.ts` from eager or
+  shared code.
+  - Built-in datasets use the slim pin index (`vocabulary-pins.ts`, from
+    `scripts/build-vocabulary-pins.mjs`), which has no aliases.
+  - Search goes through `VocabularyService`.
+  - A test fails if the pin index is stale.
+
+## Build pipeline (`npm run build`)
+
+1. `audio-size.mjs` sums the distinct MP3s for the offline-download UI.
+2. `stamp-build.mjs` runs `ng build` itself, injecting the Kyiv build date and commit shown on
+   `/about`. It writes no tracked files.
+3. `preload-chunks.mjs` adds per-route `modulepreload` hints. It follows **static imports only**
+   (so lazy chunks stay lazy) and re-hashes `index.html` in `ngsw.json`. If that hash is wrong,
+   service-worker updates break; `npm run test:sw` checks it.
+4. `immutable-headers.mjs` writes Cloudflare `_headers`. Cloudflare allows at most **100 rules**,
+   and the build is at about 94. Lazy sections should share one chunk per section, not one chunk
+   per page.
+
+Bundle budgets are set in `angular.json`: initial is about 360 kB, warning at 500 kB.
+
+## Voice files (read-aloud)
+
+The app plays sound from three sources, in this order: a teacher's own recording, then a
+pre-generated MP3, then the device's voice. Ship an MP3 for any fixed text the app speaks: story
+pages, sequence captions, preset labels, prompts.
+
+- Files are `public/audio/uk/<sha1(key)[:16]>.mp3`. The key is the `normalizeSpeechText` form of
+  the text: NFC, apostrophe variants → `'`, collapsed spaces, trimmed, lower case.
+  `manifest.json` maps key → file; it is one line with sorted keys.
+- **Generate:**
+
+  ```bash
+  GOOGLE_TTS_KEY_FILE=… node scripts/generate-voice.mjs "текст" …
+  node scripts/generate-voice.mjs --dry-run "текст"
+  ```
+
+  - Voice: Google Cloud TTS `uk-UA-Chirp3-HD-Aoede`.
+  - The API key belongs to the owner. Ask them for it (via a secret prompt, never in chat) and keep
+    it outside the repo. Never print it, commit it, or put it in CI or the app.
+  - The repo script has not yet made a live API call. Its request matches the one that generated
+    the existing clips, except the key now goes in a header.
+
+- `scripts/audio-manifest.test.mjs` fails when a built-in sequence caption, story page or keyring
+  preset label has no clip. Extend it when you add a new kind of fixed spoken text.
+- When you change a caption, generate the new clip and delete clips that nothing uses any more.
+
+## Testing traps
+
+- The unit-test DOM has no layout: `getBoundingClientRect` returns zeros and
+  `document.elementsFromPoint` is missing. Stub them, and guard runtime code with `?.`.
+- **Async content above an anchor breaks jump links.** A panel that renders late above `#backup`
+  pushed the heading out of view (`e2e/welcome-about.e2e.ts`). Place late-loading panels below
+  jump targets, or reserve their height.
+- **Semantic conflicts between PRs.** Two PRs can each be green and still break `main` together.
+  This happened when the keyrings PR read dictionary aliases just as the lazy-vocabulary PR
+  removed them. If anything has merged since a PR branch was last tested, merge `origin/main` into
+  the branch and let CI rerun before you merge.
+- Some layout and timing e2e tests flake under heavy parallel load. Rerun a single failing spec
+  alone before you call it flaky, and check that the same test isn't failing in CI too.
+
+## Working rules (from the owner)
+
+- **Use branches and PRs**, never commit directly to `main`.
+  - Squash merge with `gh pr merge N --squash --match-head-commit <sha>`.
+  - Delete the branch afterwards.
+- **Reviews:** code written by one AI provider is reviewed by a different one before it merges.
+  The reviewer may push fixes. Verify the result yourself: read the diff and run the checks.
+- **No trademarked product names** anywhere: UI, code, file or branch names, commits, PR titles or
+  bodies. For example, the number-plate maths feature is «Числові фігури» at `/number-shapes`,
+  never a brand name. Check with `git grep -i <brand>` before merging. A squash merge copies
+  branch commit messages, so set `--subject` and `--body` yourself when an old message had the
+  name.
+- **Commit trailers:** end each message with a `Co-Authored-By:` line for the agent that wrote it.
+- **Before demos:** the owner sometimes presents the live site. Freeze risky merges a few hours
+  before, and finish with a live smoke check: key pages load at desktop and phone width, with no
+  console errors.
+
+## Open questions for the owner
+
+- Licence, final hosting and final name.
+- Keyring cards: long labels print small (about 7 pt). Should they wrap onto two lines?
+- Number shapes: the default colours were sampled from the owner's photo and still need their
+  check. Whether the plate shapes or colours are protected designs is a legal question, not a
+  technical one.
+- No print layout has been checked on a physical printer yet. All checks so far used Chromium PDF
+  output.
