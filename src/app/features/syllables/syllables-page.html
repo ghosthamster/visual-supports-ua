@@ -1,0 +1,133 @@
+@let o = options();
+
+<header class="toolbar no-print">
+  <h1>Читання по складах</h1>
+  <button type="button" class="vs-btn vs-btn--accent" (click)="print()">
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z" />
+    </svg>
+    Друкувати
+  </button>
+</header>
+<p class="no-print">
+  Введіть або вставте текст — він поділиться на склади. Торкніться складу, щоб почути його, або
+  динаміка біля слова, щоб почути слово повністю.
+</p>
+
+<div class="controls no-print">
+  <label class="text-field"
+    >Текст
+    <textarea
+      class="vs-control"
+      lang="uk"
+      rows="4"
+      [maxLength]="maxLength"
+      [ngModel]="o.text"
+      (ngModelChange)="update({ text: $event })"
+    ></textarea>
+  </label>
+  <div class="options">
+    <fieldset>
+      <legend>Вигляд складів</legend>
+      <div class="choices">
+        @for (style of styles; track style.id) {
+          <button
+            type="button"
+            class="vs-btn"
+            [class.vs-btn--secondary]="o.style !== style.id"
+            [attr.aria-pressed]="o.style === style.id"
+            (click)="update({ style: style.id })"
+          >
+            {{ style.title }}
+          </button>
+        }
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Розмір тексту</legend>
+      <div class="choices">
+        @for (size of sizes; track size.id) {
+          <button
+            type="button"
+            class="vs-btn"
+            [class.vs-btn--secondary]="o.size !== size.id"
+            [attr.aria-pressed]="o.size === size.id"
+            (click)="update({ size: size.id })"
+          >
+            {{ size.title }}
+          </button>
+        }
+      </div>
+    </fieldset>
+    <label class="check">
+      <input type="checkbox" [ngModel]="o.upper" (ngModelChange)="update({ upper: $event })" />
+      Великі літери
+    </label>
+  </div>
+</div>
+
+<div
+  class="reading"
+  role="group"
+  aria-label="Розбиття на склади"
+  lang="uk"
+  [attr.data-size]="o.size"
+  [attr.data-style]="o.style"
+  [class.upper]="o.upper"
+>
+  @for (token of tokens(); track $index) {
+    @if (token.kind === 'word') {
+      @let at = $index;
+      <span class="word">
+        @if (token.before) {
+          <span>{{ token.before }}</span>
+        }
+        @for (syllable of token.syllables; track $index) {
+          <!-- prettier-ignore -->
+          <button type="button" class="syllable" [class.syllable--odd]="$odd" [class.active]="isActive(at, $index)" (click)="say(syllable, at, $index)">{{ syllable }}</button>
+          @if (o.style === 'hyphens' && !$last) {
+            <span class="hyphen" aria-hidden="true">-</span>
+          }
+        }
+        @if (token.after) {
+          <span>{{ token.after }}</span>
+        }
+      </span>
+      @if (token.syllables.length > 1) {
+        <button
+          type="button"
+          class="speak no-print"
+          [attr.aria-label]="'Прочитати слово «' + token.word + '»'"
+          (click)="say(token.word, at, null)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />
+          </svg>
+        </button>
+      }
+    } @else {
+      <span>{{ token.text }}</span>
+    }
+  } @empty {
+    <span class="empty no-print">Введіть текст, щоб побачити склади.</span>
+  }
+</div>
