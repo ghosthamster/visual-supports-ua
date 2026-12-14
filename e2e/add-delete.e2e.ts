@@ -365,6 +365,9 @@ async function deleteItem(
   }
   await section.askDelete(page, id);
   await finishDelete(page, section, how);
+  // The dialog closes before the delete has been written. Wait until the list drops the row
+  // (it follows the database), so a test that goes to another page next cannot abort the write.
+  if (how === 'confirm') await expect(section.row(page, id)).toHaveCount(0);
 }
 
 // ---------------------------------------------------------------------------------------------
