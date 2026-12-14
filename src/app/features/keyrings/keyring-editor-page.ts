@@ -1,9 +1,12 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   signal,
   viewChild,
 } from '@angular/core';
@@ -43,9 +46,9 @@ export const HOLE_CORNER_LABEL: Readonly<Record<KeyringHoleCorner, string>> = {
 };
 
 export const KEYRING_SIDES_LABEL: Readonly<Record<KeyringSides, string>> = {
-  single: 'Одностороння картка',
-  duplex: 'Двобічний друк: лице й зворот',
-  fold: 'Складання: картка вдвічі, підпис на звороті',
+  single: 'Однобічний друк',
+  duplex: 'Двобічний друк',
+  fold: 'Скласти навпіл, підпис на звороті',
 };
 
 @Component({
@@ -60,6 +63,8 @@ export class KeyringEditorPage {
   private readonly repo = inject(KeyringRepository);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly picker = viewChild(SymbolPicker);
 
   private generation = 0;
@@ -211,6 +216,7 @@ export class KeyringEditorPage {
       };
       this.update({ cards: [...current.cards, card] }, false);
       this.announcement.set(`Додано картку «${card.label}».`);
+      this.focus(`#card-label-${current.cards.length}`);
     } else {
       this.updateCard(index, { symbolId: symbol.id }, false);
     }
@@ -218,6 +224,7 @@ export class KeyringEditorPage {
 
   protected clearPicture(index: number): void {
     this.updateCard(index, { symbolId: null }, false);
+    this.focus(`#card-picture-${index}`);
   }
 
   protected move(index: number, delta: -1 | 1): void {
@@ -228,6 +235,9 @@ export class KeyringEditorPage {
     [cards[index], cards[target]] = [cards[target], cards[index]];
     this.update({ cards }, false);
     this.announcement.set(`Картку «${cards[target].label}» переміщено на місце ${target + 1}.`);
+    // At either end the button just used becomes disabled.
+    const direction = target === 0 || target === cards.length - 1 ? -delta : delta;
+    this.focus(`#move-${direction < 0 ? 'up' : 'down'}-${target}`);
   }
 
   protected remove(index: number): void {
@@ -236,6 +246,8 @@ export class KeyringEditorPage {
     if (!current || !card) return;
     this.update({ cards: current.cards.filter((_, i) => i !== index) }, false);
     this.announcement.set(`Картку «${card.label}» прибрано.`);
+    const next = Math.min(index, current.cards.length - 2);
+    this.focus(next < 0 ? '#add-card' : `#card-label-${next}`);
   }
 
   protected retrySave(): void {
@@ -255,6 +267,8 @@ export class KeyringEditorPage {
   private async load(id: string): Promise<void> {
     const gen = ++this.generation;
     this.clearDebounce();
+    this.saving = undefined;
+    this.status.set('saved');
     this.loading.set(true);
     this.error.set('');
     this.notice.set('');
@@ -271,12 +285,18 @@ export class KeyringEditorPage {
       if (gen !== this.generation) return;
       this.records.set(pictures);
       this.set.set(found);
-      this.status.set('saved');
     } catch {
       if (gen === this.generation) this.error.set('Не вдалося відкрити набір.');
     } finally {
       if (gen === this.generation) this.loading.set(false);
     }
+  }
+
+  private focus(selector: string): void {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
+      { injector: this.injector },
+    );
   }
 
   private updateCard(index: number, patch: Partial<KeyringCard>, debounced: boolean): void {

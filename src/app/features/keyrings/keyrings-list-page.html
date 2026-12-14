@@ -6,9 +6,9 @@
 </div>
 
 <p class="intro">
-  Маленькі картки на кільці чи шнурку, які дитина або вчитель завжди мають при собі: «Мені потрібна
-  перерва», «Допоможіть», «Стоп». Оберіть готовий набір або складіть власний, а потім роздрукуйте
-  точно потрібного розміру з отвором для кільця.
+  Дитина може показати картку «Мені потрібна перерва», «Допоможіть» чи «Стоп» без слів.
+  Виберіть готовий набір або складіть власний. Роздрукуйте картки потрібного розміру,
+  виріжте їх і за бажанням прикріпіть до кільця чи шнурка.
 </p>
 
 @if (error()) {
@@ -49,10 +49,18 @@
         </span>
       </div>
       <div class="saved-actions">
-        <a class="vs-btn vs-btn--secondary" [routerLink]="['/keyrings', set.id, 'show']">
+        <a
+          class="vs-btn vs-btn--secondary"
+          [attr.aria-label]="'Показати набір «' + set.title + '»'"
+          [routerLink]="['/keyrings', set.id, 'show']"
+        >
           Показати
         </a>
-        <a class="vs-btn vs-btn--secondary" [routerLink]="['/keyrings', set.id, 'print']">
+        <a
+          class="vs-btn vs-btn--secondary"
+          [attr.aria-label]="'Друк набору «' + set.title + '»'"
+          [routerLink]="['/keyrings', set.id, 'print']"
+        >
           Друк
         </a>
         <button

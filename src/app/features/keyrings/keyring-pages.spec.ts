@@ -418,6 +418,7 @@ describe('keyring pages', () => {
       const below = render({ labelPosition: 'below', letterCase: 'upper' }, 1);
       const parts = Array.from(below.querySelectorAll('.panel-content > *')).map((e) => e.className);
       expect(parts).toEqual(['picture', 'label']);
+      expect(below.querySelector('img')?.alt).toBe('');
       expect(below.querySelector('.label')?.textContent).toBe('КАРТКА 1');
       const above = render({ labelPosition: 'above', letterCase: 'lower' }, 1);
       expect(
@@ -426,7 +427,7 @@ describe('keyring pages', () => {
       expect(above.querySelector('.label')?.textContent).toBe('картка 1');
       const none = render({ labelPosition: 'none' }, 1);
       expect(none.querySelector('.label')).toBeNull();
-      expect(none.querySelector('img')).toBeTruthy();
+      expect(none.querySelector('img')?.alt).toBe('Картка 1');
       expect(render({ fontFamily: 'Andika' }, 1).querySelector<HTMLElement>('.keyring-sheets')!.style.fontFamily).toContain('Andika');
     });
 
@@ -516,6 +517,32 @@ describe('keyring pages', () => {
       root.querySelector<HTMLButtonElement>('.print-tools button')!.click();
       await settle(harness, 20);
       expect(print).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets the teacher review a failed decode and print the fallback on the next click', async () => {
+      const set = await repo.create({
+        title: 'Прохання',
+        cards: [
+          { symbolId: 'arasaac:1', label: 'Пити' },
+          { symbolId: 'arasaac:2', label: 'Стоп' },
+        ],
+        pictures: [picture('arasaac:1'), picture('arasaac:2', 'стоп')],
+        defaults: { labelPosition: 'none' },
+      });
+      const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+      const { harness, root } = await open(`/keyrings/${set.id}/print`, KeyringPrintPage);
+      const button = root.querySelector<HTMLButtonElement>('.print-tools button')!;
+      const [first, second] = root.querySelectorAll<HTMLImageElement>('.card img');
+      first.decode = vi.fn().mockRejectedValue(new Error('offline'));
+      second.decode = vi.fn().mockResolvedValue(undefined);
+      button.click();
+      await settle(harness);
+      expect(print).not.toHaveBeenCalled();
+      expect(root.textContent).toContain('Не всі малюнки завантажилися');
+      expect(root.querySelector('.label--big')?.textContent).toBe('Пити');
+      expect(root.querySelector('.card img')).toBe(second);
+      button.click();
+      await vi.waitFor(() => expect(print).toHaveBeenCalledOnce());
     });
 
     it('explains folding for folded cards', async () => {

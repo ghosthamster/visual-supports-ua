@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import type { KeyringCard, KeyringHoleCorner, KeyringSet } from '../../core/keyring';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { formatCardLabel, resolveCardFontStack } from '../card-sets/card-sets.data';
@@ -42,6 +42,7 @@ export class KeyringPrint {
   /** Object URLs of the card pictures by symbol id. */
   readonly images = input.required<ReadonlyMap<string, string>>();
   readonly attribution = input<string>(ARASAAC_ATTRIBUTION);
+  protected readonly failedUrls = signal(new Set<string>());
 
   protected readonly grid = computed(() => keyringGrid(this.set().size, this.set().sides));
   protected readonly lines = computed(() => keyringCutLines(this.grid()));
@@ -90,7 +91,12 @@ export class KeyringPrint {
   }
 
   protected image(card: KeyringCard): string | undefined {
-    return card.symbolId ? this.images().get(card.symbolId) : undefined;
+    const url = card.symbolId ? this.images().get(card.symbolId) : undefined;
+    return url && !this.failedUrls().has(url) ? url : undefined;
+  }
+
+  imageFailed(...urls: string[]): void {
+    this.failedUrls.update((failed) => new Set([...failed, ...urls]));
   }
 
   protected text(card: KeyringCard): string {
