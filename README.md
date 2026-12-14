@@ -38,6 +38,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   ruled, slanted (65°, «коса лінія») and three-line paper as mm-exact SVG for A4/A5 in either
   orientation, with margin line, name/date header and 1–20 copies. Settings are kept in
   `localStorage` (`vs.paper.v1`); nothing is stored in IndexedDB or backups.
+- **Reading by syllables (`/syllables`, «Читання по складах»):** type or paste Ukrainian text and
+  see it split into syllables (alternating colours, hyphens or arcs, three text sizes, optional
+  capitals) in the Andika font. Tapping a syllable says it aloud; a speaker button after each
+  multi-syllable word reads the whole word. Prints as text only. Text and display options are kept
+  in `localStorage` (`vs.syllables.v1`); nothing is stored in IndexedDB or backups.
 - **Keyring cards (`/keyrings`, «Картки на брелок»):** small picture cards (S/M/L) to carry on
   a ring or lanyard, with 3 ready-made sets (requests, emotions and more), an editor, a full-screen
   show view and A4 printing as single-sided, duplex or fold cards with a punch-hole corner.
