@@ -1502,10 +1502,9 @@ test.describe('erasing all data', () => {
     await expectIntegrity(page);
   });
 
-  test('[E-5] «Видалити всі дані» leaves the kid home setup and other saved settings behind', async ({
+  test('«Видалити всі дані» also clears the kid home setup and other saved settings', async ({
     page,
   }) => {
-    knownBug();
     test.slow();
     await seedEverything(page);
     const before = await localStorageKeys(page);
