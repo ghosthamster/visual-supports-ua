@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
+import { announceText } from '../../core/announce';
 import { rememberRemovalFocus } from '../../core/removal-focus';
 import type { Scale } from '../../core/scale';
 import { ScaleRepository } from '../../core/services/scale-repository';
@@ -87,7 +88,7 @@ export class ScalesListPage {
     const restoreFocus = rememberRemovalFocus(event.target, '.saved-card', '#saved-heading');
     try {
       await this.repo.delete(scale.id);
-      this.status.set(`Шкалу «${scale.title}» видалено.`);
+      announceText(this.status, `Шкалу «${scale.title}» видалено.`);
       restoreFocus();
     } catch {
       this.error.set('Не вдалося видалити шкалу.');

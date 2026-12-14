@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
+import { announceText } from '../../core/announce';
 import { rememberRemovalFocus } from '../../core/removal-focus';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { TalkBoard } from '../../core/talk-board';
@@ -97,7 +98,7 @@ export class TalkList {
     const restoreFocus = rememberRemovalFocus(event.target, '.saved', '#saved-heading');
     try {
       await this.repo.delete(board.id);
-      this.status.set(`Дошку «${board.title}» видалено.`);
+      announceText(this.status, `Дошку «${board.title}» видалено.`);
       restoreFocus();
     } catch {
       this.error.set('Не вдалося видалити дошку.');

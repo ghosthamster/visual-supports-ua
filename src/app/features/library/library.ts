@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
   inject,
   Injector,
@@ -142,8 +143,9 @@ export class Library {
   }
 
   constructor() {
-    // A message left over from an earlier visit must not be announced again.
-    this.removalStatus.clear();
+    // A message left over from an earlier visit must not be announced again, and a delete
+    // started on another page must not announce here.
+    this.removalStatus.claim(inject(DestroyRef));
   }
 
   protected dismissWelcome(): void {

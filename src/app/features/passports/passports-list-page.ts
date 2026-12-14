@@ -8,7 +8,8 @@ import {
   PASSPORT_SECTION_IDS,
   type Passport,
 } from '../../core/passport';
-import { rememberRemovalFocus } from '../../core/removal-focus';
+import { announceText } from '../../core/announce';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { PassportRepository } from '../../core/services/passport-repository';
 import { VocabularyService } from '../../core/services/vocabulary.service';
 import { PreviewSymbol } from '../library/preview-symbol';
@@ -114,7 +115,7 @@ export class PassportsListPage {
     this.status.set('');
     try {
       await this.repo.duplicate(passport.id);
-      this.status.set(`Копію паспорта «${passportLabel(passport)}» створено.`);
+      announceText(this.status, `Копію паспорта «${passportLabel(passport)}» створено.`);
     } catch {
       this.error.set('Не вдалося створити копію паспорта.');
     } finally {
@@ -140,13 +141,17 @@ export class PassportsListPage {
     try {
       await this.repo.delete(passport.id);
       deleted = true;
-      this.status.set(`Паспорт «${passportLabel(passport)}» видалено.`);
+      announceText(this.status, `Паспорт «${passportLabel(passport)}» видалено.`);
     } catch {
       this.error.set('Не вдалося видалити паспорт.');
     } finally {
       this.busy.set(false);
       dialog.close();
-      if (deleted) restoreFocus();
+      if (deleted) {
+        // A second click of a double click must not reach the page under the closing dialog.
+        swallowClicksBriefly();
+        restoreFocus();
+      }
     }
   }
 

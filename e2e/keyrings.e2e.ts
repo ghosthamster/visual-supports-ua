@@ -147,6 +147,9 @@ test('focus follows the card through the picker, reordering and removal', async 
   await expect(page.getByRole('button', { name: 'Перемістити картку 2 раніше' })).toBeFocused();
   await page.getByRole('button', { name: /^Видалити картку 2:/ }).press('Enter');
   await expect(page.getByLabel('Підпис картки 1')).toBeFocused();
+  // A second delete within 350 ms of the first counts as one double click. A person pressing
+  // Enter on the next card takes longer, so the test waits the window out.
+  await page.waitForTimeout(400);
   await page.getByRole('button', { name: /^Видалити картку 1:/ }).press('Enter');
   await expect(add).toBeFocused();
 });

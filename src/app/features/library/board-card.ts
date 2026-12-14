@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Board } from '../../core/models';
-import { rememberRemovalFocus } from '../../core/removal-focus';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { BoardRepository } from '../../core/services/board-repository';
 import { ShareDialog } from '../share/share-dialog';
@@ -92,6 +92,8 @@ export class BoardCard {
       action === 'delete'
         ? rememberRemovalFocus(this.host.nativeElement, 'app-board-card', '#saved')
         : undefined;
+    // The page that is showing the status line now; a late message must not reach another page.
+    const statusOwner = this.status.owner();
     let deleted = false;
     this.busy.set(true);
     try {
@@ -106,7 +108,7 @@ export class BoardCard {
         await this.repo[action](id);
         if (action === 'delete') {
           deleted = true;
-          this.status.announce(`Дошку «${boardTitle}» видалено.`);
+          this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner);
         }
       }
       this.more.set(false);
@@ -115,7 +117,11 @@ export class BoardCard {
     } finally {
       this.busy.set(false);
       dialog?.close();
-      if (deleted) restoreFocus?.();
+      if (deleted) {
+        // A second click of a double click must not reach the page under the closing dialog.
+        swallowClicksBriefly();
+        restoreFocus?.();
+      }
     }
   }
 }

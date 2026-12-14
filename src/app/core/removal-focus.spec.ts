@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { isRepeatClick, rememberRemovalFocus } from './removal-focus';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RowDeleteGuard, rememberRemovalFocus, swallowClicksBriefly } from './removal-focus';
 
 function page(html: string): HTMLElement {
   const root = document.createElement('div');
@@ -72,10 +72,123 @@ describe('rememberRemovalFocus', () => {
   });
 });
 
-describe('isRepeatClick', () => {
-  it('is true from the second click of a sequence only', () => {
-    expect(isRepeatClick(new MouseEvent('click', { detail: 0 }))).toBe(false);
-    expect(isRepeatClick(new MouseEvent('click', { detail: 1 }))).toBe(false);
-    expect(isRepeatClick(new MouseEvent('click', { detail: 2 }))).toBe(true);
+describe('rememberRemovalFocus with a late list refresh', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+
+  it('still moves focus when the row leaves the page after several seconds', async () => {
+    vi.useFakeTimers();
+    const root = page(LIST);
+    const button = root.querySelector<HTMLElement>('#del-a')!;
+    button.focus();
+    rememberRemovalFocus(button, '.row', '#saved')();
+    await vi.advanceTimersByTimeAsync(3500);
+    button.closest('.row')!.remove();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.activeElement?.textContent).toBe('B');
+  });
+
+  it('stops watching after about five seconds', async () => {
+    vi.useFakeTimers();
+    const root = page(LIST);
+    const button = root.querySelector<HTMLElement>('#del-a')!;
+    button.focus();
+    rememberRemovalFocus(button, '.row', '#saved')();
+    await vi.advanceTimersByTimeAsync(5500);
+    button.closest('.row')!.remove();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('leaves focus alone when it was not in the row when the delete started', async () => {
+    const root = page(`${LIST}<button id="elsewhere">x</button>`);
+    root.querySelector<HTMLElement>('#elsewhere')!.focus();
+    const trigger = root.querySelector<HTMLElement>('#del-a')!;
+    const restore = rememberRemovalFocus(trigger, '.row', '#saved');
+    // Focus drops to <body> for some other reason before the row goes.
+    (document.activeElement as HTMLElement).blur();
+    restore();
+    trigger.closest('.row')!.remove();
+    await flush();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('moves focus when it was inside a confirm dialog opened from the row', async () => {
+    const root = page(
+      `<h2 id="saved">Saved</h2>
+       <div class="row"><button id="del-a">Delete A</button>
+         <dialog id="dlg"><button id="yes">Yes</button></dialog></div>
+       <div class="row"><a href="#b">B</a></div>`,
+    );
+    const dialog = root.querySelector<HTMLDialogElement>('#dlg')!;
+    dialog.setAttribute('open', '');
+    root.querySelector<HTMLElement>('#yes')!.focus();
+    const restore = rememberRemovalFocus(root.querySelector('#yes'), '.row', '#saved');
+    dialog.removeAttribute('open');
+    (document.activeElement as HTMLElement | null)?.blur();
+    restore();
+    root.querySelector('.row')!.remove();
+    await flush();
+    expect(document.activeElement?.textContent).toBe('B');
+  });
+});
+
+describe('RowDeleteGuard', () => {
+  it('refuses a second delete within the window whatever the click count', () => {
+    let now = 1000;
+    const guard = new RowDeleteGuard(350, () => now);
+    expect(guard.allow()).toBe(true);
+    now += 34;
+    expect(guard.allow()).toBe(false);
+    now += 300;
+    expect(guard.allow()).toBe(false);
+  });
+
+  it('allows the next delete once the window has passed, as a second Enter would', () => {
+    let now = 1000;
+    const guard = new RowDeleteGuard(350, () => now);
+    expect(guard.allow()).toBe(true);
+    now += 400;
+    expect(guard.allow()).toBe(true);
+  });
+
+  it('keeps one window per guard (per editor)', () => {
+    const now = () => 1000;
+    expect(new RowDeleteGuard(350, now).allow()).toBe(true);
+    expect(new RowDeleteGuard(350, now).allow()).toBe(true);
+  });
+});
+
+describe('swallowClicksBriefly', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+
+  function clicks(): { button: HTMLElement; seen: number[] } {
+    const root = page('<button id="b">b</button>');
+    const button = root.querySelector<HTMLElement>('#b')!;
+    const seen: number[] = [];
+    button.addEventListener('click', (e) => seen.push((e as MouseEvent).detail));
+    return { button, seen };
+  }
+
+  it('stops pointer clicks for a moment, then lets them through', async () => {
+    vi.useFakeTimers();
+    const { button, seen } = clicks();
+    swallowClicksBriefly();
+    button.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
+    await vi.advanceTimersByTimeAsync(310);
+    button.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
+    expect(seen).toEqual([1]);
+  });
+
+  it('lets keyboard activations through', () => {
+    const { button, seen } = clicks();
+    swallowClicksBriefly();
+    button.dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true, cancelable: true }));
+    expect(seen).toEqual([0]);
   });
 });

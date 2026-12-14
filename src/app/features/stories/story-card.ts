@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Story } from '../../core/models';
-import { rememberRemovalFocus } from '../../core/removal-focus';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { StoryRepository } from '../../core/services/story-repository';
 import { PreviewSymbol } from '../library/preview-symbol';
@@ -92,6 +92,8 @@ export class StoryCard {
       action === 'delete'
         ? rememberRemovalFocus(this.host.nativeElement, 'app-story-card', '#saved-stories')
         : undefined;
+    // The page that is showing the status line now; a late message must not reach another page.
+    const statusOwner = this.status.owner();
     let deleted = false;
     this.busy.set(true);
     try {
@@ -106,7 +108,7 @@ export class StoryCard {
         await this.repo[action](id);
         if (action === 'delete') {
           deleted = true;
-          this.status.announce(`Історію «${storyTitle}» видалено.`);
+          this.status.announce(`Історію «${storyTitle}» видалено.`, statusOwner);
         }
       }
       this.more.set(false);
@@ -115,7 +117,11 @@ export class StoryCard {
     } finally {
       this.busy.set(false);
       dialog?.close();
-      if (deleted) restoreFocus?.();
+      if (deleted) {
+        // A second click of a double click must not reach the page under the closing dialog.
+        swallowClicksBriefly();
+        restoreFocus?.();
+      }
     }
   }
 }

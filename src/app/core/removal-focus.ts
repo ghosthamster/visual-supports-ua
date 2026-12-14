@@ -15,17 +15,73 @@ const FOCUSABLE =
   'a[href], button:not(:disabled), select:not(:disabled), textarea:not(:disabled), ' +
   'input:not(:disabled):not([type="hidden"]), [tabindex]:not([tabindex="-1"])';
 
-/** How long to wait for the row to leave the page before giving up (a failed delete keeps it). */
-const WAIT_MS = 2000;
+/**
+ * How long to wait for the row to leave the page before giving up (a failed delete keeps it). A
+ * list can refresh late (a slow disk, a busy tab), so this is generous.
+ */
+const WAIT_MS = 5000;
+
+/** Two row deletes in the same editor closer together than this are one double click. */
+const ROW_DELETE_WINDOW_MS = 350;
+
+/** After a confirm dialog closes on a completed delete, pointer clicks are ignored this long. */
+const POST_DELETE_CLICK_SHIELD_MS = 300;
 
 /**
- * True for the second and later click of a quick click sequence (a double click).
+ * A guard for the «remove this row» buttons of one editor. Removing a row shifts the next row
+ * under the pointer, so the second click of a double click would remove it too.
  *
- * A control that removes a row shifts the next row under the pointer, so the second click of a
- * double click would remove it too. Keyboard presses report 0 and ordinary clicks 1.
+ * The browser's click count (`event.detail`) follows the pointer across targets and is not a
+ * reliable signal, so the guard goes by time alone: a delete within 350 ms of the previous
+ * accepted one in the same editor is refused, whatever the target or `detail`. A keyboard press
+ * is treated the same way, but a second Enter after the window works as usual.
+ *
+ * Create one per editor (a field of the component) and call `allow()` at the top of the handler.
  */
-export function isRepeatClick(event: Event): boolean {
-  return typeof UIEvent !== 'undefined' && event instanceof UIEvent && event.detail > 1;
+export class RowDeleteGuard {
+  private last = Number.NEGATIVE_INFINITY;
+
+  constructor(
+    private readonly windowMs = ROW_DELETE_WINDOW_MS,
+    private readonly now: () => number = () => performance.now(),
+  ) {}
+
+  /** True when this activation may go ahead (and starts a new window). */
+  allow(): boolean {
+    const now = this.now();
+    if (now - this.last < this.windowMs) return false;
+    this.last = now;
+    return true;
+  }
+}
+
+/**
+ * Ignores pointer clicks on the page for a moment. Call it when a confirm dialog closes on a
+ * completed delete: a second click of a double click that was already in flight would otherwise
+ * land on whatever lies under the closing dialog (another row's «Видалити», a link).
+ *
+ * Keyboard activations (`detail` 0) are left alone. One helper serves every confirm dialog that
+ * closes on delete.
+ *
+ * @returns a function that ends the shield early
+ */
+export function swallowClicksBriefly(
+  doc: Document = document,
+  ms = POST_DELETE_CLICK_SHIELD_MS,
+): () => void {
+  const swallow = (event: Event): void => {
+    if (event instanceof UIEvent && event.detail === 0) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+  };
+  const types = ['click', 'dblclick', 'auxclick'] as const;
+  for (const type of types) doc.addEventListener(type, swallow, true);
+  const stop = (): void => {
+    clearTimeout(timer);
+    for (const type of types) doc.removeEventListener(type, swallow, true);
+  };
+  const timer = setTimeout(stop, ms);
+  return stop;
 }
 
 /**
@@ -48,11 +104,16 @@ export function rememberRemovalFocus(
     !!row &&
     el.localName === row.localName &&
     [...row.classList].every((c) => el.classList.contains(c));
+  // Move focus only when it was inside the row (or in the confirm dialog opened from it) when the
+  // delete started; a pointer user who clicked elsewhere keeps their place.
+  const active = doc.activeElement;
+  const hadFocus = !!row && !!active && (row.contains(active) || active.closest('dialog') !== null);
   const entries = row ? [...(row.parentElement?.children ?? [])].filter(sameKind) : [];
   const index = row ? entries.indexOf(row) : -1;
   const neighbour = entries[index + 1] ?? entries[index - 1] ?? null;
 
   const move = (): void => {
+    if (!hadFocus) return;
     // Respect a focus the user has already placed somewhere else.
     const active = doc.activeElement;
     if (active && active !== doc.body && active !== doc.documentElement && active.isConnected) {

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { ChildProfile } from '../../core/models';
-import { rememberRemovalFocus } from '../../core/removal-focus';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import {
   ChildProfileRepository,
   type ProfileDetails,
@@ -70,6 +70,7 @@ export class ProfilePanel {
       else if (details) await this.repo.create(details);
       else if (profile) await this.repo.delete(profile.id);
       dialog.close();
+      if (restoreFocus) swallowClicksBriefly();
       restoreFocus?.();
     } catch {
       this.error.set('Не вдалося зберегти зміни профілю. Спробуйте ще раз.');

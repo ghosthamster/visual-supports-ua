@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
 import type { KeyringSet } from '../../core/keyring';
+import { announceText } from '../../core/announce';
 import { rememberRemovalFocus } from '../../core/removal-focus';
 import { KeyringRepository } from '../../core/services/keyring-repository';
 import { SettingsService } from '../../core/services/settings.service';
@@ -72,7 +73,7 @@ export class KeyringsListPage {
     const restoreFocus = rememberRemovalFocus(event.target, '.saved-card', '#saved-heading');
     try {
       await this.repo.delete(set.id);
-      this.status.set(`Набір «${set.title}» видалено.`);
+      announceText(this.status, `Набір «${set.title}» видалено.`);
       restoreFocus();
     } catch {
       this.error.set('Не вдалося видалити набір.');

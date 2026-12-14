@@ -146,6 +146,18 @@ async function liveText(page: Page): Promise<string> {
   );
 }
 
+/** The status line a list page announces deletes in. */
+const statusRegion = (page: Page): Locator => page.locator('.status-note[role="status"]');
+
+/** True when the element is not removed from the accessibility tree (no `display: none`). */
+async function inAccessibilityTree(locator: Locator): Promise<boolean> {
+  return locator.evaluate(
+    (el) =>
+      getComputedStyle(el).display !== 'none' &&
+      el.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }),
+  );
+}
+
 // ---------------------------------------------------------------------------------------------
 // The six list sections, driven only through the UI
 // ---------------------------------------------------------------------------------------------
@@ -365,6 +377,10 @@ async function deleteItem(
   }
   await section.askDelete(page, id);
   await finishDelete(page, section, how);
+  // After a confirm dialog closes on a delete, the page ignores pointer clicks for 300 ms (so a
+  // second click of a double click cannot hit what lies under the dialog). A test is faster than a
+  // person, so it waits that out before it clicks on.
+  if (how === 'confirm' && section.confirm === 'dialog') await page.waitForTimeout(350);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -400,14 +416,60 @@ for (const section of SECTIONS) {
   const announce = async (page: Page) => {
     const id = await section.create(page);
     await page.goto(section.list);
+    // The live region must already be in the accessibility tree when the delete happens, or the
+    // first message lands in a region the screen reader never knew about.
+    await expect(statusRegion(page)).toHaveCount(1);
+    expect(await inAccessibilityTree(statusRegion(page)), 'the empty live region is exposed').toBe(
+      true,
+    );
     await deleteItem(page, section, id);
     await expect(section.row(page, id)).toHaveCount(0);
-    expect(await liveText(page), 'a live region announces the delete').toMatch(/видал/i);
+    // The message is set on the frame after the text is cleared (so a repeat is announced).
+    await expect
+      .poll(() => liveText(page), { message: 'a live region announces the delete' })
+      .toMatch(/видал/i);
+  };
+  // Two deletes of items with the same title give the same message twice. A live region only
+  // announces a change, so the text has to go away and come back in between.
+  const announceTwice = async (page: Page) => {
+    const first = await section.create(page);
+    const second = await section.create(page);
+    await page.goto(section.list);
+    await expect(statusRegion(page)).toHaveCount(1);
+    await statusRegion(page).evaluate((el) => {
+      const log: string[] = [];
+      (window as unknown as { __live: string[] }).__live = log;
+      new MutationObserver(() => log.push(el.textContent ?? '')).observe(el, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    await deleteItem(page, section, first);
+    await expect(statusRegion(page)).toHaveText(/видал/i);
+    await deleteItem(page, section, second);
+    await expect(section.row(page, second)).toHaveCount(0);
+    await expect
+      .poll(
+        async () => {
+          const log = await page.evaluate(() => (window as unknown as { __live: string[] }).__live);
+          return log.filter(Boolean).length;
+        },
+        { message: 'each delete changes the live region text' },
+      )
+      .toBe(2);
+    const log = await page.evaluate(() => (window as unknown as { __live: string[] }).__live);
+    const firstAt = log.findIndex(Boolean);
+    const secondAt = log.findIndex((text, i) => i > firstAt && !!text);
+    expect(log.slice(firstAt + 1, secondAt), 'cleared between the two messages').toContain('');
   };
   test(`[E-1] ${section.label}: focus is not lost to <body> after deleting an item`, async ({
     page,
   }) => {
     await focus(page);
+  });
+  test(`${section.label}: two deletes with the same title are each announced`, async ({ page }) => {
+    await announceTwice(page);
   });
   if (section.kind === 'passport') {
     test('passports: the delete is announced in a live region', async ({ page }) => {
@@ -488,6 +550,36 @@ for (const section of SECTIONS) {
         await expect(section.row(page, first)).toHaveCount(0);
         await expectIntegrity(page);
       });
+
+      // The second click of a double click can arrive just after the delete is done and the dialog
+      // has closed. The page ignores pointer clicks for a moment, so it must not reach the
+      // neighbour that has moved up under the pointer.
+      test(`a click right after the confirm dialog closes does not reach the page under it`, async ({
+        page,
+      }) => {
+        const first = await section.create(page);
+        const second = await section.create(page);
+        await page.goto(section.list);
+        await section.askDelete(page, first);
+        const dialog = page.locator('dialog[open]');
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', { name: 'Видалити', exact: true }).click();
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+        // A «Видалити паспорт…» button opens a dialog; on a board or story the «Інші дії» button
+        // opens a menu with «Видалити».
+        const neighbour = section.row(page, second);
+        const trigger = neighbour.getByRole('button', {
+          name: section.kind === 'passport' ? /^Видалити паспорт/ : /^Інші дії/,
+        });
+        await trigger.click({ force: true });
+        await page.waitForTimeout(150);
+        await expect(
+          page.locator('dialog[open]'),
+          'no dialog opened by the late click',
+        ).toHaveCount(0);
+        await expect(neighbour.getByRole('button', { name: 'Видалити', exact: true })).toBeHidden();
+        await expect(section.row(page, second)).toBeVisible();
+      });
     }
   });
 }
@@ -524,6 +616,8 @@ test.describe('rapid clicks inside editors', () => {
     await page.getByRole('button', { name: /^Я мию руки/ }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     const pages = page.locator('section.pages-list article.page-card');
+    // Count only once the editor has rendered its pages, or the count is of a blank page.
+    await expect(pages.first()).toBeVisible();
     const before = await pages.count();
     expect(before).toBeGreaterThan(3);
     await page.getByRole('button', { name: 'Видалити сторінку 2' }).dblclick();
@@ -532,14 +626,37 @@ test.describe('rapid clicks inside editors', () => {
     expect(await pages.count(), 'pages left after one double click').toBe(before - 1);
   });
 
+  // The browser's click count follows the pointer across targets and cannot be trusted: two quick
+  // clicks on different «Видалити сторінку» buttons are still one double click for the user.
+  test('story: two quick clicks on different «Видалити сторінку» buttons remove one page', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    const pages = page.locator('section.pages-list article.page-card');
+    await expect(pages.first()).toBeVisible();
+    const before = await pages.count();
+    expect(before).toBeGreaterThan(4);
+    await page.getByRole('button', { name: 'Видалити сторінку 2' }).click();
+    await page.getByRole('button', { name: 'Видалити сторінку 3' }).click({ force: true });
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await pages.count(), 'pages left after two quick clicks').toBe(before - 1);
+  });
+
   test('[E-7] keyring: a double click on «Видалити» of a card removes one card', async ({
     page,
   }) => {
     await page.goto('/keyrings');
     await page.getByRole('button', { name: /^Мої прохання/ }).click();
     await page.waitForURL(/\/keyrings\/[^/]+$/);
+    // Count only once the editor has rendered its cards, or the count is of a blank page.
+    await expect(page.getByLabel('Назва набору')).toBeVisible();
     const rows = page.locator('.card-row');
+    await expect(rows.first()).toBeVisible();
     const before = await rows.count();
+    expect(before).toBeGreaterThan(2);
     await page.getByRole('button', { name: /^Видалити картку 2:/ }).dblclick();
     await page.waitForTimeout(500);
     expect(await rows.count(), 'cards left after one double click').toBe(before - 1);
@@ -1185,6 +1302,17 @@ async function recordedClips(page: Page): Promise<number> {
   return count(page, 'recordings');
 }
 
+/**
+ * Waits until the board has really been saved with its clip. The «✓ Збережено» label cannot be
+ * trusted for this: it may still show from an earlier save until the page re-renders, and a
+ * delete or Cancel before the board is saved sees the clip as unreferenced. A clip that nothing
+ * refers to is reported by the integrity check, so a clean check means the board refers to it.
+ */
+async function expectClipSaved(page: Page): Promise<void> {
+  await expect.poll(() => integrity(page), { message: 'the board refers to the clip' }).toEqual([]);
+  await expect.poll(() => recordedClips(page)).toBe(1);
+}
+
 async function recordStoryPage(page: Page, pageNumber: number): Promise<void> {
   await page.getByRole('checkbox', { name: /Читати сторінки/ }).check();
   const group = page.getByRole('group', {
@@ -1247,7 +1375,7 @@ test.describe('voice clips', () => {
     await dialog.getByRole('button', { name: 'Записати голос: я' }).click();
     await dialog.getByRole('button', { name: 'Зупинити запис' }).click();
     await dialog.getByRole('button', { name: 'Зберегти' }).click();
-    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    await expectClipSaved(page);
     expect(await recordedClips(page)).toBe(1);
 
     await page.getByRole('button', { name: 'Клітинка 1, я' }).click();
@@ -1267,7 +1395,7 @@ test.describe('voice clips', () => {
     await dialog.getByRole('button', { name: 'Записати голос: я' }).click();
     await dialog.getByRole('button', { name: 'Зупинити запис' }).click();
     await dialog.getByRole('button', { name: 'Зберегти' }).click();
-    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    await expectClipSaved(page);
     const id = /\/talk\/([^/]+)$/.exec(page.url())![1];
     await page.goto('/talk');
     await deleteItem(page, SECTIONS[2], id);

@@ -35,8 +35,9 @@ export class StoriesListPage {
   private navigationGeneration = 0;
 
   constructor() {
-    // A message left over from an earlier visit must not be announced again.
-    this.removalStatus.clear();
+    // A message left over from an earlier visit must not be announced again, and a delete
+    // started on another page must not announce here.
+    this.removalStatus.claim(this.destroyRef);
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart) {
         this.navigationGeneration++;

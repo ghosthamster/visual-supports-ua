@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { SymbolRecord } from '../../core/models';
-import { rememberRemovalFocus } from '../../core/removal-focus';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import {
   SymbolInUseError,
   SymbolLibraryService,
@@ -234,6 +234,7 @@ export class SymbolsPage {
       }
       await this.reload();
       this.closeDelete();
+      swallowClicksBriefly();
       restoreFocus();
     } finally {
       this.deleting = false;

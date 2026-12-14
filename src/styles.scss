@@ -115,22 +115,22 @@ a.vs-btn {
 
 /* Hide the app footer in full-screen modes and print-preview pages, keeping phone bottom-bar clearance. */
 app-root:has(
-    app-board-show-page,
-    app-show-board,
-    app-timer-run,
-    app-board-print-page,
-    app-board-print-pages,
-    app-story-print-page,
-    app-scale-print-page,
-    app-passport-print-page,
-    app-paper-page,
-    app-syllables-page,
-    app-keyring-print-page,
-    app-talk-print.preview,
-    app-card-set-detail,
-    app-number-shape-page,
-    app-activities-page
-  ) {
+  app-board-show-page,
+  app-show-board,
+  app-timer-run,
+  app-board-print-page,
+  app-board-print-pages,
+  app-story-print-page,
+  app-scale-print-page,
+  app-passport-print-page,
+  app-paper-page,
+  app-syllables-page,
+  app-keyring-print-page,
+  app-talk-print.preview,
+  app-card-set-detail,
+  app-number-shape-page,
+  app-activities-page
+) {
   .app-footer {
     display: none;
   }
@@ -244,7 +244,20 @@ app-root:has(
   margin: 0 0 var(--space-3);
   font-weight: var(--weight-bold);
 
+  /*
+   * An empty live region must stay in the accessibility tree (display: none would hide it, and
+   * the first message would land in a region that was never exposed), so it is only made
+   * visually hidden while it has nothing to say.
+   */
   &:empty {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 }
