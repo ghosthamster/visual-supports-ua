@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../../core/db';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { BoardRepository } from '../../core/services/board-repository';
+import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { setupTestDb } from '../../core/services/test-db';
 import { BoardTemplateService, pinnedId } from './board-template.service';
 import { BOARD_TEMPLATES } from './board-templates.gallery';
@@ -169,5 +170,32 @@ describe('BoardTemplateService', () => {
     expect(restored?.favourite).toBeUndefined();
     expect(restored?.keywords).not.toContain('мій урок');
     expect(restored?.imageBlob).toBeInstanceOf(Blob);
+  });
+
+  it('uses the template label when a locally edited picture is deleted during its download', async () => {
+    const lesson = template('lesson-break');
+    const sourceId = String(pinnedId(lesson.steps[0].word));
+    const id = `arasaac:${sourceId}`;
+    await db.symbols.add({
+      id,
+      source: 'arasaac',
+      sourceId,
+      labelUk: 'мій урок',
+      keywords: ['мій урок'],
+      favourite: true,
+      attribution: '',
+      lastUsedAt: 0,
+    });
+    const library = TestBed.inject(SymbolLibraryService);
+    fetchImageBlob.mockImplementation(async (url: string) => {
+      if (url.includes(`/${sourceId}/`)) await library.deleteSafely(id);
+      return new Blob(['png'], { type: 'image/png' });
+    });
+
+    const board = await service.create(lesson);
+    const restored = await db.symbols.get(id);
+    expect(restored?.labelUk).toBe(board.items[0].label);
+    expect(restored?.keywords).toEqual([board.items[0].label]);
+    expect(restored?.favourite).toBeUndefined();
   });
 });
