@@ -72,6 +72,19 @@ describe('App', () => {
       'Про проєкт',
     ]);
     expect(el.querySelector('#more-nav-popover a[href="/about"] svg')).not.toBeNull();
+
+    // The links sit in three labelled groups; the headings are not links.
+    const groups = Array.from(el.querySelectorAll<HTMLElement>('#more-nav-popover [role="group"]'));
+    expect(
+      groups.map((g) => [
+        document.getElementById(g.getAttribute('aria-labelledby') ?? '')?.textContent?.trim(),
+        g.querySelectorAll('a').length,
+      ]),
+    ).toEqual([
+      ['Матеріали', 9],
+      ['Ігри й таймер', 2],
+      ['Додаток', 4],
+    ]);
     expect(
       el.querySelector<HTMLAnchorElement>('#theme-popover a.theme-showcase-link'),
     ).not.toBeNull();
