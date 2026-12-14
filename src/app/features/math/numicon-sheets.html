@@ -1,0 +1,62 @@
+@let set = settings();
+@for (page of pages(); track $index) {
+  <section class="sheet worksheet" [attr.aria-label]="'Завдання, аркуш ' + ($index + 1)">
+    <div class="heading"><b>Numicon</b> Ім’я <span></span> Дата <span></span></div>
+    @for (row of page; track row.start) {
+      <div class="row" [style.height.mm]="row.height">
+        @for (task of row.tasks; track $index) {
+          <div class="problem" [class.real]="task.kind === 'find' && realMm()">
+            <div>
+              <b>{{ row.start + $index + 1 }}.</b> {{ titles[task.kind] }}
+            </div>
+            <app-numicon-problem
+              [task]="task"
+              [colors]="set.colors"
+              [labels]="labels()"
+              [realMm]="realMm()"
+            />
+          </div>
+        }
+      </div>
+    }
+  </section>
+}
+@if (answers() && tasks().length) {
+  <section class="sheet answers" aria-label="Відповіді">
+    <h2>Відповіді</h2>
+    <ol>
+      @for (task of tasks(); track $index) {
+        <li>
+          {{ titles[task.kind] }}
+          <strong>{{
+            typeof task.answer === 'number' ? task.answer : signText[task.answer]
+          }}</strong>
+        </li>
+      }
+    </ol>
+  </section>
+}
+@for (page of cutouts(); track $index) {
+  <section class="sheet cutouts" [attr.aria-label]="'Фігури для вирізання, аркуш ' + ($index + 1)">
+    @for (piece of page; track $index) {
+      <div class="cutout" [style.left.mm]="piece.x" [style.top.mm]="piece.y">
+        @if (piece.value) {
+          <app-numicon-piece
+            [value]="piece.value"
+            variant="cut"
+            [unit]="set.unitMm"
+            [orientation]="piece.orientation"
+            [color]="unfilled() ? '#ffffff' : set.colors[piece.value - 1]"
+          />
+        } @else if (piece.sign) {
+          <app-numicon-sign
+            [sign]="piece.sign"
+            [size]="piece.width"
+            [cut]="true"
+            [outlineOnly]="unfilled()"
+          />
+        }
+      </div>
+    }
+  </section>
+}

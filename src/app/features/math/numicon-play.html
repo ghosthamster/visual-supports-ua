@@ -1,0 +1,82 @@
+@let t = current();
+<div class="toolbar">
+  <button class="vs-btn vs-btn--secondary" (click)="exit.emit()">До завдань</button>
+  @if (t) {
+    <span id="progress">{{ step() + 1 }} із {{ tasks().length }}</span>
+    <button class="vs-btn vs-btn--secondary" (click)="read(t)">Озвучити</button>
+  }
+</div>
+<h1 tabindex="-1" #heading [attr.aria-describedby]="t ? 'progress' : null">
+  {{ t ? titles[t.kind] : 'Готово!' }}
+</h1>
+@if (t) {
+  @if (voice.unavailable()) {
+    <p role="status">Український голос недоступний.</p>
+  }
+  <app-numicon-problem
+    [online]="true"
+    [task]="t"
+    [colors]="settings().colors"
+    [labels]="labels()"
+  />
+  <div class="feedback">
+    <p aria-live="polite" aria-atomic="true">
+      @if (choice() !== null) {
+        {{ correct() ? 'Правильно!' : 'Спробуй ще раз.' }}
+      }
+    </p>
+    @if (correct()) {
+      <button class="vs-btn" #nextButton (click)="next()">
+        {{ step() + 1 === tasks().length ? 'Завершити' : 'Далі' }}
+      </button>
+    }
+  </div>
+  <div class="choices" role="group" aria-label="Вибери відповідь">
+    @if (t.kind === 'compare') {
+      @for (sign of signs; track sign) {
+        <button
+          class="vs-btn vs-btn--secondary tile"
+          [disabled]="correct()"
+          [attr.aria-label]="names[sign]"
+          (click)="choice.set(sign)"
+        >
+          <app-numicon-sign [sign]="sign" [size]="68" units="px" [decorative]="true" />
+        </button>
+      }
+    } @else if (t.kind === 'find') {
+      @for (n of pieces(); track n) {
+        <button
+          class="vs-btn vs-btn--secondary tile"
+          [disabled]="correct()"
+          [attr.aria-label]="'Фігура ' + n"
+          (click)="choice.set(n)"
+        >
+          <app-numicon-piece
+            [value]="n"
+            [color]="settings().colors[n - 1]"
+            [unit]="23"
+            units="px"
+            [label]="labels()"
+            [decorative]="true"
+          />
+        </button>
+      }
+    } @else {
+      <div class="numbers">
+        @for (n of numbers; track n) {
+          <button
+            class="vs-btn vs-btn--secondary"
+            [disabled]="correct()"
+            [class.vs-btn--success]="correct() && choice() === n"
+            (click)="choice.set(n)"
+          >
+            {{ n }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+} @else {
+  <p>Усі завдання виконано.</p>
+  <button class="vs-btn" (click)="step.set(0)">Ще раз</button>
+}

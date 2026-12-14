@@ -78,6 +78,11 @@ export const routes: Routes = [
         data: { title: 'Паспорт дитини' },
       },
       {
+        path: 'numicon',
+        loadChildren: () => import('./features/math/numicon.routes').then((m) => m.NUMICON_ROUTES),
+        data: { title: 'Математика Numicon' },
+      },
+      {
         path: 'keyrings',
         loadChildren: () =>
           import('./features/keyrings/keyrings.routes').then((m) => m.KEYRINGS_ROUTES),

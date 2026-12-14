@@ -16,6 +16,7 @@ import { type AppSettings, HAIR_OPTIONS, SKIN_OPTIONS } from '../../core/models'
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { BackupPanel } from './backup-panel';
+import { NumiconPanel } from './numicon-panel';
 import { OfflineVoicePanel } from './offline-voice-panel';
 import { ProfilePanel } from './profile-panel';
 import { VoicePanel } from './voice-panel';
@@ -23,7 +24,7 @@ import { VoicePanel } from './voice-panel';
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, BackupPanel, OfflineVoicePanel, ProfilePanel, VoicePanel],
+  imports: [FormsModule, BackupPanel, NumiconPanel, OfflineVoicePanel, ProfilePanel, VoicePanel],
   templateUrl: './settings.html',
   styleUrls: ['../library/controls.scss', './panel.scss', './settings.scss'],
 })
@@ -56,6 +57,7 @@ export class Settings {
     { id: 'defaults', title: 'Нові дошки' },
     { id: 'profiles', title: 'Профілі дітей' },
     { id: 'voice', title: 'Голос' },
+    { id: 'numicon', title: 'Набір Numicon' },
     { id: 'backup', title: 'Резервна копія' },
   ] as const;
   protected readonly skins = SKIN_OPTIONS;

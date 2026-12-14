@@ -1,0 +1,110 @@
+<section aria-labelledby="numicon">
+  <h2 id="numicon" tabindex="-1">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="2" y="2" width="20" height="20" rx="4" />
+      <circle cx="7.5" cy="7.5" r="2.5" />
+      <circle cx="16.5" cy="7.5" r="2.5" />
+      <circle cx="7.5" cy="16.5" r="2.5" />
+      <circle cx="16.5" cy="16.5" r="2.5" />
+    </svg>
+    Набір Numicon
+  </h2>
+  <p>
+    Виберіть кольори й укажіть кількість фігур та знаків у своєму наборі. Якщо чогось немає,
+    поставте 0.
+  </p>
+  @if (ready()) {
+    @let set = draft();
+    <form ngNativeValidate (ngSubmit)="save()" (input)="state.set('idle')">
+      <fieldset [disabled]="state() === 'saving'">
+        <div class="pieces">
+          @for (n of values; track n; let i = $index) {
+            <div class="piece">
+              <strong>{{ n }}</strong>
+              <app-numicon-piece
+                [value]="n"
+                [color]="set.colors[i]"
+                [unit]="16"
+                units="px"
+                orientation="horizontal"
+                [decorative]="true"
+              />
+              <input
+                type="color"
+                [attr.aria-label]="'Колір фігури ' + n"
+                [name]="'color' + n"
+                [(ngModel)]="set.colors[i]"
+              />
+              <button
+                type="button"
+                [attr.aria-label]="'Скинути колір фігури ' + n"
+                (click)="reset(i)"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7" />
+                </svg>
+              </button>
+              <input
+                type="number"
+                min="0"
+                [max]="max"
+                required
+                [name]="'count' + n"
+                [attr.aria-label]="'Кількість фігур ' + n"
+                [(ngModel)]="set.counts[i]"
+              />
+            </div>
+          }
+        </div>
+        <div><button type="button" (click)="reset()">Скинути кольори</button></div>
+        <div class="signs divided">
+          @for (sign of signs; track sign) {
+            <label>
+              <app-numicon-sign [sign]="sign" [size]="44" units="px" [decorative]="true" />
+              Знаків «{{ names[sign] }}»
+              <input
+                type="number"
+                min="0"
+                [max]="maxSigns"
+                required
+                [name]="sign"
+                [(ngModel)]="set.signs[sign]"
+              />
+            </label>
+          }
+        </div>
+        <label class="unit"
+          >Сторона квадрата, мм
+          <input
+            type="number"
+            [min]="minUnit"
+            [max]="maxUnit"
+            step="0.5"
+            required
+            name="unit"
+            [(ngModel)]="set.unitMm"
+          />
+        </label>
+        <div class="row">
+          <button class="primary">Зберегти набір</button>
+          @if (state() === 'saved') {
+            <p role="status">Набір збережено.</p>
+          }
+          @if (state() === 'error') {
+            <p role="alert">Не вдалося зберегти набір. Спробуйте ще раз.</p>
+          }
+        </div>
+      </fieldset>
+    </form>
+  }
+</section>

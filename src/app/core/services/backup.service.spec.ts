@@ -11,6 +11,8 @@ import {
   type BackupFile,
   type SymbolRecord,
 } from '../models';
+import { defaultNumiconSettings } from '../numicon';
+import { NumiconSettingsService } from './numicon-settings.service';
 import { BackupService } from './backup.service';
 import { BoardRepository } from './board-repository';
 import { SettingsService } from './settings.service';
@@ -56,6 +58,25 @@ describe('BackupService', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     await db.delete();
+  });
+
+  it('preserves the Numicon set across general saves and backups, including pre-Numicon restores', async () => {
+    const sets = TestBed.inject(NumiconSettingsService);
+    const settings = TestBed.inject(SettingsService);
+    const old = await settings.load();
+    const set = defaultNumiconSettings();
+    set.unitMm = 15.5;
+    set.colors[3] = '#345678';
+    set.counts[4] = 0;
+    set.signs.eq = 3;
+    await sets.save(set);
+    await settings.save(old);
+    const backup = await backups.exportBackup();
+    await backups.clearAll();
+    await backups.importBackup(backup, 'replace');
+    expect(await sets.reload()).toEqual(set);
+    await backups.importBackup(new Blob([JSON.stringify({ ...empty, settings: old })]), 'replace');
+    expect(await sets.reload()).toEqual(defaultNumiconSettings());
   });
 
   it('restores a week with progress and notes, rejecting broken day boundaries before replacing', async () => {

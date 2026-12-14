@@ -4,7 +4,6 @@ import {
   NUMICON_SIGN_NAMES,
   numiconGeometry,
   numiconGrooves,
-  numiconInk,
   roundedPolygonPath,
   type NumiconOrientation,
   type NumiconSign,
@@ -70,9 +69,9 @@ const HOLE_R = 0.31 * U;
           [attr.y]="labelPos().y"
           text-anchor="middle"
           dominant-baseline="central"
-          font-size="46"
+          [attr.font-size]="value() === 10 ? 39 : 46"
           font-weight="800"
-          [attr.fill]="ink()"
+          fill="#142136"
         >
           {{ value() }}
         </text>
@@ -108,7 +107,7 @@ export class NumiconPieceView {
    * `outline`: a dashed empty outline, where a child places a real plate.
    */
   readonly variant = input<'solid' | 'cut' | 'outline'>('solid');
-  /** Print the number in a square without a hole (the one beside an odd hole, or none). */
+  /** Print the number inside a white hole so it stays legible on custom colours. */
   readonly label = input(false);
   /** Hidden from screen readers when the number is said next to it. */
   readonly decorative = input(false);
@@ -138,11 +137,10 @@ export class NumiconPieceView {
   protected readonly holes = computed(() =>
     this.geometry().cells.map(({ x, y }) => ({ cx: (x + 0.5) * U, cy: (y + 0.5) * U })),
   );
-  protected readonly ink = computed(() => numiconInk(this.color()));
-  /** The number sits on the plate's edge strip below the bottom-right hole. */
+
   protected readonly labelPos = computed(() => {
-    const { width, height } = this.geometry();
-    return { x: (width - 0.5) * U, y: height * U - 0.09 * U };
+    const { cx, cy } = this.holes()[this.value() - 1];
+    return { x: cx, y: cy };
   });
 }
 
@@ -156,6 +154,7 @@ export class NumiconPieceView {
   template: `
     <svg
       viewBox="0 0 100 100"
+      [class.unfilled]="outlineOnly()"
       [style.width]="size() + units()"
       [style.height]="size() + units()"
       [attr.role]="decorative() ? null : 'img'"
@@ -173,7 +172,6 @@ export class NumiconPieceView {
           fill="none"
           stroke="#000000"
           stroke-width="1.2"
-          stroke-dasharray="5 4"
         />
       }
       @if (sign() === 'eq') {
@@ -217,6 +215,11 @@ export class NumiconPieceView {
       line-height: 0;
       vertical-align: middle;
     }
+    .unfilled g > :is(rect, path, circle) {
+      fill: white;
+      stroke: black;
+      stroke-width: 0.8;
+    }
     svg {
       display: block;
       print-color-adjust: exact;
@@ -228,8 +231,9 @@ export class NumiconSignView {
   readonly sign = input.required<NumiconSign>();
   readonly size = input(14);
   readonly units = input<'mm' | 'px' | 'rem'>('mm');
-  /** Dashed square cut line around the sign (cut-out sheets). */
+  /** Square cut line around the sign (cut-out sheets). */
   readonly cut = input(false);
+  readonly outlineOnly = input(false);
   readonly decorative = input(false);
 
   protected readonly c = NUMICON_SIGN_COLORS;

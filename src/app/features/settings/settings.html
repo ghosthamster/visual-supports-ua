@@ -103,4 +103,5 @@
 <app-profile-panel />
 <app-voice-panel />
 <app-offline-voice-panel />
-<app-backup-panel (resetSettings)="load()" />
+<app-numicon-panel #numicon />
+<app-backup-panel (resetSettings)="load(); numicon.reload()" />

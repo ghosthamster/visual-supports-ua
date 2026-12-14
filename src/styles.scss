@@ -126,6 +126,7 @@ app-root:has(
     app-keyring-print-page,
     app-talk-print.preview,
     app-card-set-detail,
+    app-numicon-page,
     app-activities-page
   ) {
   .app-footer {
@@ -151,7 +152,15 @@ app-root:has(
   margin: 0;
 }
 
+@page numicon {
+  size: A4 portrait;
+  margin: 0;
+}
+
 @media print {
+  html:has(app-numicon-page) {
+    page: numicon;
+  }
   html:has(app-keyring-print-page) {
     page: keyring;
   }
