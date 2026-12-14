@@ -14,6 +14,23 @@ describe('TalkBoardRepository', () => {
   });
   afterEach(() => db.delete());
 
+  it('lists which pictures are gone from the library, without loading images', async () => {
+    await db.symbols.add({
+      id: 'arasaac:1',
+      source: 'arasaac',
+      sourceId: '1',
+      labelUk: 'так',
+      keywords: [],
+      attribution: '',
+    });
+    const bulkGet = vi.spyOn(db.symbols, 'bulkGet');
+    expect(await repo.missingPictures(['arasaac:1', 'photo:gone', 'photo:gone'])).toEqual(
+      new Set(['photo:gone']),
+    );
+    expect(await repo.missingPictures([])).toEqual(new Set());
+    expect(bulkGet).not.toHaveBeenCalled();
+  });
+
   it.each([1, 2])('upgrades a v%i database without losing existing records', async (version) => {
     const old = new Dexie(db.name);
     old.version(1).stores({

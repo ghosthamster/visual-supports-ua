@@ -96,4 +96,50 @@ describe('a talk cell whose picture is missing', () => {
     expect(card.textContent).toContain('малювати');
     expect(consoleError).not.toHaveBeenCalled();
   });
+
+  it('drops a picture deleted in another tab from the open editor once the board is saved', async () => {
+    const shown: TalkBoard = {
+      ...board,
+      cells: [{ symbolId: 'arasaac:1', label: 'малювати' }, null, null, null],
+    };
+    const record = {
+      id: 'arasaac:1',
+      source: 'arasaac' as const,
+      sourceId: '1',
+      labelUk: 'малювати',
+      keywords: [],
+      imageUrl: 'https://example.test/1.png',
+      attribution: '',
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: TalkBoardRepository,
+          useValue: {
+            get: vi.fn(async () => shown),
+            pictures: vi.fn(async () => new Map([[record.id, record]])),
+            save: vi.fn(async (saved: TalkBoard) => ({ ...saved, updatedAt: saved.updatedAt + 1 })),
+            // Another tab has deleted the picture since the editor loaded it.
+            missingPictures: vi.fn(async () => new Set([record.id])),
+          },
+        },
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    const editor = await harness.navigateByUrl('/talk/talk-1', TalkEditor);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const cells = () => harness.routeNativeElement!.querySelector<HTMLElement>('.grid')!;
+    expect(cells().querySelector('img')).not.toBeNull();
+
+    (editor as unknown as { update(change: Partial<TalkBoard>): void }).update({ title: 'Інший' });
+    await harness.fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    harness.detectChanges();
+
+    expect(cells().querySelector('img')).toBeNull();
+    expect(cells().querySelector('app-symbol-card button')!.classList).toContain('is-label-only');
+    expect(cells().textContent).toContain('малювати');
+  });
 });

@@ -53,6 +53,14 @@ export class TalkBoardRepository {
     return new Map(records.flatMap((record) => (record ? [[record.id, record] as const] : [])));
   }
 
+  /** Ids of `ids` that are no longer in the picture library (checked by key only, no images). */
+  async missingPictures(ids: Iterable<string>): Promise<Set<string>> {
+    const wanted = [...new Set(ids)];
+    if (!wanted.length) return new Set();
+    const present = new Set(await this.db.symbols.where(':id').anyOf(wanted).primaryKeys());
+    return new Set(wanted.filter((id) => !present.has(id)));
+  }
+
   /**
    * Persists `board`. Recordings the previous revision used and this one no longer does are
    * deleted in the same transaction (unless another board or scale still uses them), so a failed
