@@ -81,9 +81,9 @@
 }
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.75rem 1rem 0;
-  overflow-x: auto;
 }
 .tab {
   flex: 1 0 auto;
@@ -103,10 +103,6 @@
 }
 /* On a phone the four tabs wrap into two rows, so «Мої фото» is not hidden behind a sideways scroll. */
 @media (max-width: 40rem) {
-  .tabs {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
   .tab {
     flex: 1 1 40%;
   }

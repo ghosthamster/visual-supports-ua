@@ -52,6 +52,16 @@ p[role='status']:empty {
   flex-wrap: wrap;
   align-items: end;
   gap: var(--space-2, 0.5rem);
+
+  /* On a phone the set list needs the whole row, or its title is cut off. */
+  label {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  select {
+    width: 100%;
+  }
 }
 
 .types,
@@ -142,6 +152,11 @@ label {
 
 .pictures {
   grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+
+  /* Leave room for «конструктор» even without a Ukrainian hyphenation dictionary. */
+  @media (max-width: 40rem) {
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  }
 }
 
 .thumb {
