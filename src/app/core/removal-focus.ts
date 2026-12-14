@@ -46,8 +46,12 @@ export class RowDeleteGuard {
     private readonly now: () => number = () => performance.now(),
   ) {}
 
-  /** True when this activation may go ahead (and starts a new window). */
-  allow(): boolean {
+  /**
+   * True when this activation may go ahead (and starts a new window). Keyboard activations
+   * (`detail` 0) always go ahead and start no window: a deliberate second Enter must work.
+   */
+  allow(event?: Event): boolean {
+    if (event instanceof UIEvent && event.detail === 0) return true;
     const now = this.now();
     if (now - this.last < this.windowMs) return false;
     this.last = now;
@@ -60,7 +64,8 @@ export class RowDeleteGuard {
  * completed delete: a second click of a double click that was already in flight would otherwise
  * land on whatever lies under the closing dialog (another row's «Видалити», a link).
  *
- * Keyboard activations (`detail` 0) are left alone. One helper serves every confirm dialog that
+ * Only clicks that continue a click sequence (`detail` ≥ 2) are swallowed; a fresh tap and a
+ * keyboard activation are left alone. One helper serves every confirm dialog that
  * closes on delete.
  *
  * @returns a function that ends the shield early
@@ -70,7 +75,9 @@ export function swallowClicksBriefly(
   ms = POST_DELETE_CLICK_SHIELD_MS,
 ): () => void {
   const swallow = (event: Event): void => {
-    if (event instanceof UIEvent && event.detail === 0) return;
+    // Only the rest of a click sequence already in flight (a double click's second click):
+    // a new, separate tap (detail 1) or a keyboard activation (detail 0) goes through.
+    if (!(event instanceof UIEvent) || event.detail < 2) return;
     event.stopImmediatePropagation();
     event.preventDefault();
   };

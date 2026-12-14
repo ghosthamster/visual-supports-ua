@@ -158,7 +158,7 @@ export class PassportEditorPage {
 
   /** A second delete within 350 ms is ignored: the next item would slide under the pointer. */
   protected removeItem(meta: PassportSectionMeta, index: number, event?: Event): void {
-    if (event && !this.rowDeleteGuard.allow()) return;
+    if (event && !this.rowDeleteGuard.allow(event)) return;
     this.changeItems(meta.id, (items) => items.filter((_, i) => i !== index), false);
     this.announcement.set(`Пункт ${index + 1} розділу «${meta.title}» видалено.`);
     this.focus(`#add-${meta.id}`);

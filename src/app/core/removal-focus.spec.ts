@@ -154,6 +154,18 @@ describe('RowDeleteGuard', () => {
     expect(guard.allow()).toBe(true);
   });
 
+  it('never blocks a keyboard activation, and a keyboard delete starts no window', () => {
+    let now = 1000;
+    const guard = new RowDeleteGuard(350, () => now);
+    const key = () => new MouseEvent('click', { detail: 0 });
+    expect(guard.allow(key())).toBe(true);
+    now += 10;
+    expect(guard.allow(key())).toBe(true);
+    expect(guard.allow(new MouseEvent('click', { detail: 1 }))).toBe(true);
+    now += 10;
+    expect(guard.allow(new MouseEvent('click', { detail: 2 }))).toBe(false);
+  });
+
   it('keeps one window per guard (per editor)', () => {
     const now = () => 1000;
     expect(new RowDeleteGuard(350, now).allow()).toBe(true);
@@ -175,12 +187,19 @@ describe('swallowClicksBriefly', () => {
     return { button, seen };
   }
 
-  it('stops pointer clicks for a moment, then lets them through', async () => {
+  it('stops the rest of a double click for a moment, then lets it through', async () => {
     vi.useFakeTimers();
     const { button, seen } = clicks();
     swallowClicksBriefly();
-    button.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
+    button.dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true, cancelable: true }));
     await vi.advanceTimersByTimeAsync(310);
+    button.dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true, cancelable: true }));
+    expect(seen).toEqual([2]);
+  });
+
+  it('lets a fresh, separate tap through at once', () => {
+    const { button, seen } = clicks();
+    swallowClicksBriefly();
     button.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
     expect(seen).toEqual([1]);
   });

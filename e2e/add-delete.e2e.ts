@@ -377,10 +377,6 @@ async function deleteItem(
   }
   await section.askDelete(page, id);
   await finishDelete(page, section, how);
-  // After a confirm dialog closes on a delete, the page ignores pointer clicks for 300 ms (so a
-  // second click of a double click cannot hit what lies under the dialog). A test is faster than a
-  // person, so it waits that out before it clicks on.
-  if (how === 'confirm' && section.confirm === 'dialog') await page.waitForTimeout(350);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -554,6 +550,21 @@ for (const section of SECTIONS) {
       // The second click of a double click can arrive just after the delete is done and the dialog
       // has closed. The page ignores pointer clicks for a moment, so it must not reach the
       // neighbour that has moved up under the pointer.
+      test(`a fresh tap right after the confirm dialog closes still works`, async ({ page }) => {
+        const first = await section.create(page);
+        const second = await section.create(page);
+        await page.goto(section.list);
+        await section.askDelete(page, first);
+        const dialog = page.locator('dialog[open]');
+        await dialog.getByRole('button', { name: 'Видалити', exact: true }).click();
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+        await section.askDelete(page, second);
+        await expect(
+          page.locator('dialog[open]'),
+          'the next delete opens its dialog',
+        ).toBeVisible();
+      });
+
       test(`a click right after the confirm dialog closes does not reach the page under it`, async ({
         page,
       }) => {
@@ -571,7 +582,11 @@ for (const section of SECTIONS) {
         const trigger = neighbour.getByRole('button', {
           name: section.kind === 'passport' ? /^Видалити паспорт/ : /^Інші дії/,
         });
-        await trigger.click({ force: true });
+        // The late click is the second click of the same double click (`detail` 2), not a new tap.
+        const box = (await trigger.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down({ clickCount: 2 });
+        await page.mouse.up({ clickCount: 2 });
         await page.waitForTimeout(150);
         await expect(
           page.locator('dialog[open]'),

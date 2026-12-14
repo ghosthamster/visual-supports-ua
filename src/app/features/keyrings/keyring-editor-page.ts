@@ -245,7 +245,7 @@ export class KeyringEditorPage {
 
   /** A second delete within 350 ms is ignored: the next card would slide under the pointer. */
   protected remove(index: number, event?: Event): void {
-    if (event && !this.rowDeleteGuard.allow()) return;
+    if (event && !this.rowDeleteGuard.allow(event)) return;
     const current = this.set();
     const card = current?.cards[index];
     if (!current || !card) return;
