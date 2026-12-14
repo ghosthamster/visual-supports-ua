@@ -18,6 +18,24 @@ export function pinnedId(word: string): number | undefined {
   return resolveVocabularyEntry(word)?.arasaacId;
 }
 
+/** The record the template itself would store: the saved image, without local library edits. */
+function templateRecord(step: TemplateStep, saved: SymbolRecord): SymbolRecord {
+  const labelUk = resolveVocabularyEntry(step.word)!.uk;
+  const record: SymbolRecord = {
+    id: saved.id,
+    source: saved.source,
+    sourceId: saved.sourceId,
+    labelUk,
+    keywords: [labelUk],
+    attribution: saved.attribution,
+    lastUsedAt: Date.now(),
+  };
+  if (saved.imageBlob) record.imageBlob = saved.imageBlob;
+  if (saved.imageVersion) record.imageVersion = saved.imageVersion;
+  if (saved.imageUrl) record.imageUrl = saved.imageUrl;
+  return record;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BoardTemplateService {
   private readonly boards = inject(BoardRepository);
@@ -30,11 +48,13 @@ export class BoardTemplateService {
   async create(template: BoardTemplate, options: { childProfileId?: string } = {}): Promise<Board> {
     const { skin, hair } = await this.settings.load();
     const steps = [...template.steps, ...(template.reward ? [template.reward] : [])];
-    const ids = new Map<TemplateStep, string>();
-    await Promise.all(steps.map(async (s) => ids.set(s, await this.saveSymbol(s, { skin, hair }))));
+    const records = new Map<TemplateStep, SymbolRecord>();
+    await Promise.all(
+      steps.map(async (s) => records.set(s, await this.saveSymbol(s, { skin, hair }))),
+    );
 
     const filled = (s: TemplateStep): Partial<BoardItem> => ({
-      symbolId: ids.get(s)!,
+      symbolId: records.get(s)!.id,
       label: s.label ?? resolveVocabularyEntry(s.word)!.uk,
     });
     const fill = (board: Board): Board => {
@@ -55,7 +75,14 @@ export class BoardTemplateService {
     };
     return this.boards.create(
       template.type,
-      options.childProfileId ? { childProfileId: options.childProfileId } : undefined,
+      {
+        ...(options.childProfileId ? { childProfileId: options.childProfileId } : {}),
+        // The pictures were saved a moment ago. If another tab deletes one before the board is
+        // stored, the board's own transaction puts it back.
+        // Restore each from the template's own record: a teacher's rename, starring or extra
+        // keywords on the earlier record are metadata of a picture that was deleted since.
+        ensureSymbols: [...records].map(([step, record]) => templateRecord(step, record)),
+      },
       fill,
     );
   }
@@ -63,7 +90,7 @@ export class BoardTemplateService {
   private async saveSymbol(
     step: TemplateStep,
     options: Parameters<ArasaacClient['imageUrl']>[1],
-  ): Promise<string> {
+  ): Promise<SymbolRecord> {
     const arasaacId = pinnedId(step.word);
     if (!arasaacId) throw new Error(`Немає піктограми для «${step.word}».`);
     const labelUk = resolveVocabularyEntry(step.word)!.uk;
@@ -74,26 +101,27 @@ export class BoardTemplateService {
       matchedBy: 'pinned' as const,
     };
     try {
-      return (await this.library.save(pick)).id;
+      return await this.library.save(pick);
     } catch {
       // Offline: keep the remote address; the picture is fetched when the board is opened online.
       const id = pictogramId(pick);
       // Check and insert atomically so a concurrent save of the same symbol is never overwritten.
-      await this.db.transaction('rw', this.db.symbols, async () => {
-        if (await this.db.symbols.get(id)) return;
-        const record: SymbolRecord = {
-          id,
-          source: 'arasaac',
-          sourceId: String(arasaacId),
-          labelUk,
-          keywords: [labelUk],
-          imageUrl: pick.imageUrl,
-          attribution: ARASAAC_ATTRIBUTION,
-          lastUsedAt: Date.now(),
-        };
+      const record: SymbolRecord = {
+        id,
+        source: 'arasaac',
+        sourceId: String(arasaacId),
+        labelUk,
+        keywords: [labelUk],
+        imageUrl: pick.imageUrl,
+        attribution: ARASAAC_ATTRIBUTION,
+        lastUsedAt: Date.now(),
+      };
+      return this.db.transaction('rw', this.db.symbols, async () => {
+        const existing = await this.db.symbols.get(id);
+        if (existing) return existing;
         await this.db.symbols.add(record);
+        return record;
       });
-      return id;
     }
   }
 }
