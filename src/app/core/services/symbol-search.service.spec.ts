@@ -212,6 +212,7 @@ describe('SymbolSearchService', () => {
     });
     expect(request).toHaveBeenCalledTimes(1);
   });
+
   describe('relevance', () => {
     interface Entry {
       uk: string;
@@ -271,6 +272,75 @@ describe('SymbolSearchService', () => {
       expect(await ids('їсти', entries, api)).toEqual([1, 2, 10, 11, 12]);
     });
 
+    it('школа: keeps school keywords found only by the same entry’s alternative translation', async () => {
+      const entries: Entry[] = [
+        { uk: 'школа', en: ['school', 'school building'], arasaacId: 3082 },
+      ];
+      const api = {
+        'en/search/school': [hit(6454, 'school'), hit(34248, 'bilingual school')],
+        'en/search/school building': [
+          hit(2317, 'house'),
+          hit(34153, 'school supplies'),
+          hit(36285, 'school table', 'school desk'),
+          hit(9, 'building'),
+        ],
+      };
+      expect(await ids('школа', entries, api)).toEqual([3082, 6454, 34248, 34153, 36285]);
+    });
+
+    it('пити: rejects a shared three-letter stem with an unrelated long ending', async () => {
+      const entries: Entry[] = [{ uk: 'пити', en: ['drink'], arasaacId: 2276 }];
+      const api = {
+        'uk/search/пити': [hit(1, 'питання'), hit(2, 'пити воду')],
+        'en/search/drink': [hit(3, 'drink'), hit(4, 'drinking water')],
+      };
+      expect(await ids('пити', entries, api)).toEqual([2276, 2, 3, 4]);
+    });
+
+    it('мама: promotes a later keyword match and caps the remaining loose hits at 60 total', async () => {
+      const entries: Entry[] = [{ uk: 'мама', en: ['mother'], arasaacId: 31148 }];
+      const api = {
+        'uk/search/мама': Array.from({ length: 100 }, (_, i) => hit(i + 1, 'інше')),
+        'en/search/mother': [hit(2, 'mother')],
+      };
+      expect(await ids('мама', entries, api)).toEqual([
+        31148,
+        2,
+        1,
+        ...Array.from({ length: 57 }, (_, i) => i + 3),
+      ]);
+    });
+
+    it('я: recognizes I in contractions without matching arbitrary words starting with i', async () => {
+      const entries: Entry[] = [{ uk: 'я', en: ['I'], arasaacId: 6632 }];
+      const api = {
+        'en/search/I': [
+          hit(1, 'ice'),
+          hit(2617, 'I'),
+          hit(7171, 'I need help'),
+          hit(32820, 'I am ready'),
+          hit(38361, 'sorry', 'I’m sorry!'),
+        ],
+      };
+      expect(await ids('я', entries, api)).toEqual([6632, 2617, 7171, 32820, 38361]);
+    });
+
+    it.each(['battery', 'batteries'])(
+      'keeps both singular and plural hits for %s',
+      async (term) => {
+        const api = {
+          ['en/search/' + term]: [
+            hit(3141, 'batteries'),
+            hit(8320, 'electric battery'),
+            hit(23823, 'battery'),
+            hit(21553, 'batteries container'),
+            hit(1, 'butter'),
+          ],
+        };
+        expect(await ids(term, [], api)).toEqual([3141, 8320, 23823, 21553]);
+      },
+    );
+
     it('туалет: matches every word of a phrase, so "toilet paper" does not pull in any toilet', async () => {
       const entries: Entry[] = [
         { uk: 'туалет', en: ['toilet'], arasaacId: 1 },
@@ -283,7 +353,11 @@ describe('SymbolSearchService', () => {
           hit(6, 'bathroom', 'toilet'),
           hit(8, 'chocolate'),
         ],
-        'en/search/toilet paper': [hit(2, 'toilet paper'), hit(7, 'sit on the toilet')],
+        'en/search/toilet paper': [
+          hit(2, 'toilet paper'),
+          hit(7, 'sit on the toilet'),
+          hit(9, 'toilet', 'paper'),
+        ],
       };
       expect(await ids('туалет', entries, api)).toEqual([1, 2, 5, 6]);
     });
@@ -333,6 +407,15 @@ describe('SymbolSearchService', () => {
     it('keeps Ukrainian inflections of an ARASAAC keyword, and a loose hit when it is all there is', async () => {
       const api = { 'uk/search/книжки': [hit(8, 'гном'), hit(7, 'книжка')] };
       expect(await ids('книжки', [], api)).toEqual([7, 8]);
+    });
+
+    it('keeps Ukrainian endings across apostrophe variants', async () => {
+      const api = {
+        'uk/search/сім’ї': [hit(1, 'будинок'), hit(2, 'сімʼя')],
+        'uk/search/м': [hit(3, 'мʼяч'), hit(4, 'м')],
+      };
+      expect(await ids('сім’ї', [], api)).toEqual([2, 1]);
+      expect(await ids('м', [], api)).toEqual([4, 3]);
     });
   });
 });
