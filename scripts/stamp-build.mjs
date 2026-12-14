@@ -1,13 +1,7 @@
-// Run before ng build: writes the build date (and short commit SHA, when known) into
-// src/app/build-info.ts so the About page can show which version is installed. It must run
-// before `ng build` so the values are part of the hashed bundle the service worker caches.
+// Pass the stamp to Angular before it hashes the bundles. No generated source files
+// to commit accidentally, and ng serve / ng test always get the development fallback.
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-
-const HEADER = `// Rewritten by \`scripts/stamp-build.mjs\` at the start of \`npm run build\`; do not commit a stamped copy.
-// \`null\` means a development build (ng serve / ng test) that was not stamped.
-`;
 
 /** Calendar date (YYYY-MM-DD) in Kyiv, so a late-evening build is not stamped with the previous day. */
 export function kyivDate(now = new Date()) {
@@ -20,28 +14,38 @@ export function kyivDate(now = new Date()) {
 }
 
 export function shortSha(value) {
-  const sha = String(value ?? '').trim().toLowerCase();
+  const sha = String(value ?? '')
+    .trim()
+    .toLowerCase();
   return /^[0-9a-f]{7,40}$/.test(sha) ? sha.slice(0, 7) : null;
 }
 
-function detectCommit() {
-  const fromEnv = shortSha(process.env.CF_PAGES_COMMIT_SHA ?? process.env.GITHUB_SHA);
+export function detectCommit(env = process.env) {
+  const fromEnv = shortSha(env.CF_PAGES_COMMIT_SHA) ?? shortSha(env.GITHUB_SHA);
   if (fromEnv) return fromEnv;
   try {
-    return shortSha(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    return shortSha(
+      execFileSync('git', ['rev-parse', 'HEAD'], {
+        env,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }),
+    );
   } catch {
     return null;
   }
 }
 
-export function buildInfoSource(date, commit) {
-  return (
-    HEADER +
-    `export const BUILD_DATE: string | null = ${JSON.stringify(date)}; // ISO date, e.g. '2026-12-14'\n` +
-    `export const BUILD_COMMIT: string | null = ${JSON.stringify(commit)}; // short git SHA, when known\n`
-  );
-}
-
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  writeFileSync(new URL('../src/app/build-info.ts', import.meta.url), buildInfoSource(kyivDate(), detectCommit()));
+  const ng = fileURLToPath(import.meta.resolve('@angular/cli/bin/ng.js'));
+  execFileSync(
+    process.execPath,
+    [
+      ng,
+      'build',
+      `--define=__VS_BUILD_DATE__=${JSON.stringify(kyivDate())}`,
+      `--define=__VS_BUILD_COMMIT__=${JSON.stringify(detectCommit())}`,
+    ],
+    { stdio: 'inherit' },
+  );
 }

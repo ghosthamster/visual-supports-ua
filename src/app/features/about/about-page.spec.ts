@@ -1,8 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
-import { formatBuildDate } from './about-page';
-import { AboutPage } from './about-page';
+import { AboutPage, formatBuildDate } from './about-page';
 
 describe('AboutPage', () => {
   it('renders features, local data info, ARASAAC attribution, tips, feedback link, and version', async () => {
@@ -87,6 +86,7 @@ describe('AboutPage', () => {
     expect(feedback?.rel).toContain('noopener');
     expect(el.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(text).toContain('Версія застосунку:');
+    expect(text).toContain('робоча збірка');
     expect(text).not.toContain('0.0.0');
   });
 

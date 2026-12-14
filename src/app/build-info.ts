@@ -1,4 +1,6 @@
-// Rewritten by `scripts/stamp-build.mjs` at the start of `npm run build`; do not commit a stamped copy.
-// `null` means a development build (ng serve / ng test) that was not stamped.
-export const BUILD_DATE: string | null = null; // ISO date, e.g. '2026-12-14'
-export const BUILD_COMMIT: string | null = null; // short git SHA, when known
+// Replaced by Angular's --define only during npm run build.
+declare const __VS_BUILD_DATE__: string;
+declare const __VS_BUILD_COMMIT__: string | null;
+
+export const BUILD_DATE = typeof __VS_BUILD_DATE__ === 'undefined' ? null : __VS_BUILD_DATE__;
+export const BUILD_COMMIT = typeof __VS_BUILD_COMMIT__ === 'undefined' ? null : __VS_BUILD_COMMIT__;
