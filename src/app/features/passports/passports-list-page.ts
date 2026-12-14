@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -50,7 +51,7 @@ export function itemCountLabel(count: number): string {
 
 @Component({
   selector: 'app-passports-list-page',
-  imports: [RouterLink, PreviewSymbol],
+  imports: [NgTemplateOutlet, RouterLink, PreviewSymbol],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './passports-list-page.html',
   styleUrl: './passports-list-page.scss',

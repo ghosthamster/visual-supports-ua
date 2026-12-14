@@ -85,6 +85,12 @@ app-board-editor-page {
   .undo {
     padding: 0;
   }
+  .more-toggle {
+    display: none;
+  }
+  .bar-actions {
+    display: contents;
+  }
   .workspace {
     display: grid;
     gap: var(--space-6);
@@ -215,6 +221,11 @@ app-board-editor-page {
     .canvas {
       width: 100%;
     }
+    /* The sticky bar below floats over the board while scrolling: a card the keyboard moves to
+       is scrolled clear of it (bar height + its offset + a gap). */
+    .canvas :is(button, a, input, [tabindex]) {
+      scroll-margin-bottom: 11rem;
+    }
     .open-sheet {
       position: sticky;
       bottom: var(--space-3);
@@ -249,11 +260,33 @@ app-board-editor-page {
     .editor-bar .vs-btn:not(.undo) {
       flex: auto;
     }
-    .show {
-      width: 100%;
-    }
     .board-title {
       font-size: var(--text-lg);
+    }
+  }
+  /* Phone: «Показати дітям» is the one main action; the rest wait behind «Ще дії». */
+  @media (max-width: 37.5rem) {
+    .more-toggle {
+      display: inline-flex;
+    }
+    .bar-actions {
+      display: none;
+      flex: 1 0 100%;
+      gap: var(--space-2);
+    }
+    .bar-actions.is-open {
+      display: flex;
+    }
+    .bar-actions .vs-btn {
+      flex: 1 1 0;
+      min-width: 0;
+      padding-inline: var(--space-2);
+    }
+    .more-toggle {
+      flex: 1 1 0;
+    }
+    .show {
+      flex: 2 1 0;
     }
   }
 }

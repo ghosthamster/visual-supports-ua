@@ -476,7 +476,9 @@ for (const section of SECTIONS) {
       test(`${section.kind === 'passport' ? '[E-4] ' : ''}a double click on the confirm button deletes one item and leaves its neighbour`, async ({
         page,
       }) => {
-        if (section.kind === 'passport') knownBug();
+        // [E-4] used to be a known bug: the second click landed on a ready template that lay under
+        // the dialog button and created a passport. Saved passports now come first, so that spot
+        // holds nothing that reacts. Removing the marker keeps this as a regression test.
         const first = await section.create(page);
         const second = await section.create(page);
         await page.goto(section.list);

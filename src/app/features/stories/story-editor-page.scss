@@ -152,6 +152,24 @@
   }
 }
 
+.voice-help {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-tint);
+
+  summary {
+    padding-block: var(--space-3);
+    font-weight: var(--weight-bold);
+    cursor: pointer;
+  }
+
+  p {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+}
+
 .pages-list {
   display: grid;
   gap: var(--space-5);
@@ -241,9 +259,10 @@
   gap: var(--space-2);
 }
 
-.slot-btn {
+.slot-actions .slot-btn {
   flex: 1 1 0;
-  padding: 0 var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-1);
   font-size: var(--text-sm);
 }
 

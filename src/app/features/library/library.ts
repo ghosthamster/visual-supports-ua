@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -36,7 +37,7 @@ export const BOARDS_TIMEOUT_MS = 2500;
 
 @Component({
   selector: 'app-library',
-  imports: [BoardCard, RouterLink, TemplateIllustration, TemplateTile, WelcomeHero],
+  imports: [BoardCard, NgTemplateOutlet, RouterLink, TemplateIllustration, TemplateTile, WelcomeHero],
   templateUrl: './library.html',
   styleUrls: ['./controls.scss', './library.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

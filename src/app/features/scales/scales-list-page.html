@@ -17,6 +17,16 @@
   <p class="error-banner" role="alert">{{ error() }}</p>
 }
 
+<!-- Saved items come first once there are some; a new teacher starts with the ready ones. -->
+@if (scales()?.length) {
+  <ng-container *ngTemplateOutlet="savedSection" />
+  <ng-container *ngTemplateOutlet="readySection" />
+} @else {
+  <ng-container *ngTemplateOutlet="readySection" />
+  <ng-container *ngTemplateOutlet="savedSection" />
+}
+
+<ng-template #readySection>
 <section aria-labelledby="templates-heading">
   <h2 id="templates-heading">Готові шаблони</h2>
   <div class="templates-grid">
@@ -44,7 +54,9 @@
     }
   </div>
 </section>
+</ng-template>
 
+<ng-template #savedSection>
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Збережені шкали</h2>
   @for (scale of scales(); track scale.id) {
@@ -84,3 +96,5 @@
     }
   }
 </section>
+</ng-template>
+

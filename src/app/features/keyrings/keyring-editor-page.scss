@@ -211,6 +211,26 @@ h2 {
   }
 }
 
+.small-btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--color-quiet-hover);
+  }
+
+  &:active:not(:disabled) {
+    background: var(--color-quiet-active);
+  }
+}
+
+/* No colour alone marks a quiet button in the contrast theme: underline its label. */
+:host-context([data-theme='contrast']) .small-btn--quiet {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .small-btn--danger {
   border-color: var(--color-danger);
 }

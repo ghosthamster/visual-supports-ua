@@ -16,7 +16,7 @@ import {
 import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { LetterCase, Story, StoryFontSize, SymbolRecord } from '../../core/models';
-import { recordingIdsOf } from '../../core/recording';
+import { MAX_RECORDING_MS, recordingIdsOf } from '../../core/recording';
 import { StoryRepository } from '../../core/services/story-repository';
 import { VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolPicker } from '../symbols/symbol-picker';
@@ -78,6 +78,7 @@ export class StoryEditorPage {
   );
   protected readonly minPages = MIN_STORY_PAGES;
   protected readonly maxPages = MAX_STORY_PAGES;
+  protected readonly maxRecordingSeconds = MAX_RECORDING_MS / 1000;
   protected readonly maxPageTextLength = MAX_STORY_PAGE_TEXT_LENGTH;
 
   protected readonly fontSizes: readonly { value: StoryFontSize; label: string }[] = [

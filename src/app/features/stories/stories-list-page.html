@@ -30,10 +30,20 @@
   <p role="alert">{{ error() }}</p>
 }
 
+<!-- A teacher who already has stories sees them first; a new teacher starts with the templates. -->
+@if (stories()?.length) {
+  <ng-container *ngTemplateOutlet="savedSection" />
+  <ng-container *ngTemplateOutlet="readySection" />
+} @else {
+  <ng-container *ngTemplateOutlet="readySection" />
+  <ng-container *ngTemplateOutlet="savedSection" />
+}
+
+<ng-template #readySection>
 <section aria-labelledby="ready-stories">
   <h2 id="ready-stories">Готові шаблони</h2>
-  <div class="templates">
-    @for (item of readyTemplates; track item.template.id) {
+  <div class="templates" id="story-templates">
+    @for (item of shownTemplates(); track item.template.id) {
       <button
         type="button"
         class="template-tile vs-card vs-card--interactive"
@@ -53,8 +63,15 @@
       </button>
     }
   </div>
+  @if (collapsible()) {
+    <button type="button" class="gallery-link quiet" aria-controls="story-templates" (click)="allTemplates.set(!allTemplates())">
+      {{ allTemplates() ? 'Показати менше' : 'Усі готові (' + readyTemplates.length + ')' }}
+    </button>
+  }
 </section>
+</ng-template>
 
+<ng-template #savedSection>
 <section aria-labelledby="saved-stories">
   <div class="row between">
     <h2 id="saved-stories">Збережені історії</h2>
@@ -124,3 +141,4 @@
     <p role="status">Завантажуємо історії…</p>
   }
 </section>
+</ng-template>

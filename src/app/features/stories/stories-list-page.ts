@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router } from '@angular/router';
@@ -11,9 +12,12 @@ import { pageCountLabel } from './story-pages';
 import { StoryTemplateService } from './story-template.service';
 import { STORY_TEMPLATES, storyTemplatePinnedId, type StoryTemplate } from './story-templates';
 
+/** How many ready stories are shown before «Усі готові». */
+const FEATURED_STORY_TEMPLATES = 6;
+
 @Component({
   selector: 'app-stories-list-page',
-  imports: [StoryCard],
+  imports: [NgTemplateOutlet, StoryCard],
   templateUrl: './stories-list-page.html',
   styleUrls: ['../library/controls.scss', './stories-list-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +45,15 @@ export class StoriesListPage {
       this.arasaac.imageUrl(storyTemplatePinnedId(word)!, { resolution: 300 }),
     ),
   }));
+
+  /** Once the teacher has stories of their own, only the first few templates stay in view. */
+  protected readonly allTemplates = signal(false);
+  protected readonly collapsible = computed(() => (this.stories()?.length ?? 0) > 0);
+  protected readonly shownTemplates = computed(() =>
+    this.collapsible() && !this.allTemplates()
+      ? this.readyTemplates.slice(0, FEATURED_STORY_TEMPLATES)
+      : this.readyTemplates,
+  );
 
   protected readonly loadFailed = signal(false);
   protected readonly stories = toSignal<Story[]>(

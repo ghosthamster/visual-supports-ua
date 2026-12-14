@@ -64,124 +64,141 @@
     />
   }
 
-  <section aria-labelledby="create">
-    <div class="row">
-      <h2 id="create">Створити</h2>
-      @if (selected()) {
-        <p>Нова дошка для профілю «{{ names().get(selected()) }}»</p>
-      }
-    </div>
-    <div class="tiles">
-      @for (tile of templates; track tile.type) {
-        <button class="tile vs-card vs-card--interactive" [disabled]="creating()" (click)="create(tile.type)">
-          <app-template-illustration [type]="tile.type" />
-          <span class="copy">
-            <strong>{{ tile.title }}</strong>
-            <small>{{ tile.description }}</small>
-          </span>
-        </button>
-      }
-    </div>
-    @if (error()) {
-      <p role="alert">{{ error() }}</p>
+  <!-- A teacher who already has boards sees them first; a new teacher starts with the templates. -->
+  @if (boards()?.length) {
+    <ng-container *ngTemplateOutlet="savedSection" />
+    <ng-container *ngTemplateOutlet="createSection" />
+    <ng-container *ngTemplateOutlet="readySection" />
+  } @else {
+    <ng-container *ngTemplateOutlet="createSection" />
+    <ng-container *ngTemplateOutlet="readySection" />
+    <ng-container *ngTemplateOutlet="savedSection" />
+  }
+}
+
+<ng-template #createSection>
+<section aria-labelledby="create">
+  <div class="row">
+    <h2 id="create">Створити</h2>
+    @if (selected()) {
+      <p>Нова дошка для профілю «{{ names().get(selected()) }}»</p>
     }
-  </section>
+  </div>
+  <div class="tiles">
+    @for (tile of templates; track tile.type) {
+      <button class="tile vs-card vs-card--interactive" [disabled]="creating()" (click)="create(tile.type)">
+        <app-template-illustration [type]="tile.type" />
+        <span class="copy">
+          <strong>{{ tile.title }}</strong>
+          <small>{{ tile.description }}</small>
+        </span>
+      </button>
+    }
+  </div>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+</section>
+</ng-template>
 
-  <section aria-labelledby="ready">
-    <h2 id="ready">Готові шаблони</h2>
-    <div class="templates">
-      @for (item of readyTemplates; track item.template.id) {
-        <app-template-tile
-          [title]="item.template.title"
-          [badge]="item.badge"
-          [pictures]="item.pictures"
-          [disabled]="creating()"
-          (pick)="createFromTemplate(item.template)"
-        />
-      }
-    </div>
-    <a class="gallery-link quiet" routerLink="/templates">Усі готові дошки ({{ templateCount }})</a>
-  </section>
+<ng-template #readySection>
+<section aria-labelledby="ready">
+  <h2 id="ready">Готові шаблони</h2>
+  <div class="templates">
+    @for (item of readyTemplates; track item.template.id) {
+      <app-template-tile
+        [title]="item.template.title"
+        [badge]="item.badge"
+        [pictures]="item.pictures"
+        [disabled]="creating()"
+        (pick)="createFromTemplate(item.template)"
+      />
+    }
+  </div>
+  <a class="gallery-link quiet" routerLink="/templates">Усі готові дошки ({{ templateCount }})</a>
+</section>
+</ng-template>
 
-  <section aria-labelledby="saved">
-    <div class="row between">
-      <h2 id="saved">Збережені дошки</h2>
-      <label class="search">
+<ng-template #savedSection>
+<section aria-labelledby="saved">
+  <div class="row between">
+    <h2 id="saved">Збережені дошки</h2>
+    <label class="search">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15 15 6 6" stroke-linecap="round" />
+      </svg>
+      <input
+        #search
+        type="search"
+        placeholder="Пошук за назвою"
+        aria-label="Пошук за назвою"
+        [value]="query()"
+        (input)="query.set(search.value)"
+      />
+    </label>
+  </div>
+  @if (loadFailed()) {
+    <p role="alert">
+      Не вдалося відкрити збережені дошки. Можливо, браузер блокує сховище (приватний режим) або на
+      пристрої закінчилося місце.
+    </p>
+  } @else if (visible(); as list) {
+    @if (list.length) {
+      <div class="cards">
+        @for (board of list; track board.id) {
+          <app-board-card
+            [board]="board"
+            [now]="now()"
+            [profileName]="names().get(board.childProfileId ?? '')"
+          />
+        }
+      </div>
+    } @else if (boards()?.length) {
+      <div class="empty">
+        <h3>Дошок не знайдено</h3>
+        <button type="button" (click)="query.set(''); profileId.set('')">Скинути фільтри</button>
+      </div>
+    } @else {
+      <div class="empty">
         <svg
-          viewBox="0 0 24 24"
+          viewBox="0 0 92 68"
+          width="92"
           fill="none"
           stroke="currentColor"
-          stroke-width="2"
+          stroke-width="2.4"
+          stroke-linejoin="round"
           aria-hidden="true"
         >
-          <circle cx="10" cy="10" r="7" />
-          <path d="m15 15 6 6" stroke-linecap="round" />
+          <path d="M12 55V18q0-4 4-4h19l8 8h33q4 0 4 4v29" fill="var(--surface)" />
+          <rect
+            x="30"
+            y="9"
+            width="38"
+            height="39"
+            rx="4"
+            transform="rotate(10 49 28)"
+            fill="var(--surface)"
+          />
+          <path d="M38 19l19 3m-20 4 13 2" stroke-linecap="round" />
+          <path
+            d="M8 35q-1-4 4-4h68q5 0 4 4l-5 22q-1 4-5 4H18q-4 0-5-4z"
+            fill="var(--color-step-2-bg,#cceade)"
+          />
+          <path d="M39 40h14" stroke-linecap="round" />
         </svg>
-        <input
-          #search
-          type="search"
-          placeholder="Пошук за назвою"
-          aria-label="Пошук за назвою"
-          [value]="query()"
-          (input)="query.set(search.value)"
-        />
-      </label>
-    </div>
-    @if (loadFailed()) {
-      <p role="alert">
-        Не вдалося відкрити збережені дошки. Можливо, браузер блокує сховище (приватний режим) або на
-        пристрої закінчилося місце.
-      </p>
-    } @else if (visible(); as list) {
-      @if (list.length) {
-        <div class="cards">
-          @for (board of list; track board.id) {
-            <app-board-card
-              [board]="board"
-              [now]="now()"
-              [profileName]="names().get(board.childProfileId ?? '')"
-            />
-          }
-        </div>
-      } @else if (boards()?.length) {
-        <div class="empty">
-          <h3>Дошок не знайдено</h3>
-          <button type="button" (click)="query.set(''); profileId.set('')">Скинути фільтри</button>
-        </div>
-      } @else {
-        <div class="empty">
-          <svg
-            viewBox="0 0 92 68"
-            width="92"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.4"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 55V18q0-4 4-4h19l8 8h33q4 0 4 4v29" fill="var(--surface)" />
-            <rect
-              x="30"
-              y="9"
-              width="38"
-              height="39"
-              rx="4"
-              transform="rotate(10 49 28)"
-              fill="var(--surface)"
-            />
-            <path d="M38 19l19 3m-20 4 13 2" stroke-linecap="round" />
-            <path
-              d="M8 35q-1-4 4-4h68q5 0 4 4l-5 22q-1 4-5 4H18q-4 0-5-4z"
-              fill="var(--color-step-2-bg,#cceade)"
-            />
-            <path d="M39 40h14" stroke-linecap="round" />
-          </svg>
-          <h3>Тут будуть ваші дошки</h3>
-          <p>Виберіть шаблон вище, щоб створити першу дошку.</p>
-        </div>
-      }
-    } @else {
-      <p role="status">Завантажуємо дошки…</p>
+        <h3>Тут будуть ваші дошки</h3>
+        <p>Виберіть шаблон вище, щоб створити першу дошку.</p>
+      </div>
     }
-  </section>
-}
+  } @else {
+    <p role="status">Завантажуємо дошки…</p>
+  }
+</section>
+</ng-template>

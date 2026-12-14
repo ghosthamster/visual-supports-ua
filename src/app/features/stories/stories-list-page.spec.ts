@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
@@ -122,5 +123,50 @@ describe('StoriesListPage', () => {
     resolveDestination();
     await pendingNav;
     expect(router.url).toBe('/slow-dest');
+  });
+
+  describe('saved stories first', () => {
+    const story: Story = {
+      id: 'saved-one',
+      title: 'Моя історія',
+      pages: [{ symbolIds: [], text: 'Сторінка' }],
+      style: { fontSize: 'L', letterCase: 'asTyped' },
+      createdAt: 1,
+      updatedAt: 1,
+    };
+
+    function render(stories: Story[]) {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter(routes),
+          { provide: StoryRepository, useValue: { stories: of(stories), create: vi.fn() } },
+          { provide: ChildProfileRepository, useValue: { profiles: of([]) } },
+        ],
+      });
+      const fixture = TestBed.createComponent(StoriesListPage);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('keeps the templates first, all of them, while nothing is saved', () => {
+      const root = render([]);
+      const headings = [...root.querySelectorAll('section > h2, section > .row > h2')].map((h) => h.textContent?.trim());
+      expect(headings).toEqual(['Готові шаблони', 'Збережені історії']);
+      expect(root.querySelectorAll('.template-tile').length).toBeGreaterThan(6);
+      expect(root.querySelector('.gallery-link')).toBeNull();
+    });
+
+    it('puts saved stories before the templates and shows six of them until «Усі готові»', () => {
+      const root = render([story]);
+      const headings = [...root.querySelectorAll('section > h2, section > .row > h2')].map((h) => h.textContent?.trim());
+      expect(headings).toEqual(['Збережені історії', 'Готові шаблони']);
+      expect(root.querySelectorAll('.template-tile').length).toBe(6);
+
+      const more = root.querySelector<HTMLButtonElement>('.gallery-link')!;
+      expect(more.textContent).toMatch(/^\s*Усі готові \(\d+\)\s*$/);
+      more.click();
+      TestBed.inject(ApplicationRef).tick();
+      expect(root.querySelectorAll('.template-tile').length).toBeGreaterThan(6);
+    });
   });
 });

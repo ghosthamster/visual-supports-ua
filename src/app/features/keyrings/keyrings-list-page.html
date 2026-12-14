@@ -18,6 +18,16 @@
   <p class="error-banner" role="alert">{{ error() }}</p>
 }
 
+<!-- Saved items come first once there are some; a new teacher starts with the ready ones. -->
+@if (sets()?.length) {
+  <ng-container *ngTemplateOutlet="savedSection" />
+  <ng-container *ngTemplateOutlet="readySection" />
+} @else {
+  <ng-container *ngTemplateOutlet="readySection" />
+  <ng-container *ngTemplateOutlet="savedSection" />
+}
+
+<ng-template #readySection>
 <section aria-labelledby="presets-heading">
   <h2 id="presets-heading">Готові набори</h2>
   <div class="presets-grid">
@@ -40,7 +50,9 @@
     }
   </div>
 </section>
+</ng-template>
 
+<ng-template #savedSection>
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Збережені набори</h2>
   @for (set of sets(); track set.id) {
@@ -82,3 +94,5 @@
     }
   }
 </section>
+</ng-template>
+

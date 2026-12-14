@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -10,7 +11,7 @@ import { buildScaleFromTemplate, SCALE_TEMPLATES, type ScaleTemplate } from './s
 
 @Component({
   selector: 'app-scales-list-page',
-  imports: [RouterLink, SymbolImage],
+  imports: [NgTemplateOutlet, RouterLink, SymbolImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scales-list-page.html',
   styleUrl: './scales-list-page.scss',

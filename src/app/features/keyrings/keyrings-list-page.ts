@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -26,7 +27,7 @@ export function cardsPhrase(count: number): string {
 
 @Component({
   selector: 'app-keyrings-list-page',
-  imports: [RouterLink, SymbolImage],
+  imports: [NgTemplateOutlet, RouterLink, SymbolImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './keyrings-list-page.html',
   styleUrl: './keyrings-list-page.scss',

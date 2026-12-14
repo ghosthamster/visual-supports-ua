@@ -90,10 +90,12 @@ const WARN_SECONDS_LEFT = 3;
       } @else if (recorder.error(); as text) {
         <p role="alert">{{ text }}</p>
       }
-      <p class="hint">
-        Запис триває до {{ max }} с. Він зберігається на цьому пристрої та входить до резервної
-        копії, якщо ви зберігаєте її із записами. У посилання для обміну запис не потрапляє.
-      </p>
+      @if (showHint()) {
+        <p class="hint">
+          Запис триває до {{ max }} с. Він зберігається на цьому пристрої та входить до резервної
+          копії, якщо ви зберігаєте її із записами. У посилання для обміну запис не потрапляє.
+        </p>
+      }
       <div class="visually-hidden" role="status" aria-live="polite">
         @for (item of announcements(); track item.id) {
           <span>{{ item.text }}</span>
@@ -136,6 +138,8 @@ export class VoiceRecorder implements OnChanges, OnDestroy {
   readonly drafts = input<Map<string, RecordingRecord>>();
   /** What is being recorded, for screen readers. */
   readonly label = input('');
+  /** An editor with many recorders shows this note once itself and turns it off here. */
+  readonly showHint = input(true);
   /** A new recording was stored under this id. */
   readonly recorded = output<string>();
   /** The recording was removed by the user. */

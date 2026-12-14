@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -9,7 +10,7 @@ import { starter, Topic, TOPICS } from './topics';
 
 @Component({
   selector: 'app-talk-list',
-  imports: [RouterLink, SymbolImage],
+  imports: [NgTemplateOutlet, RouterLink, SymbolImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './talk.scss',
   template: `
@@ -30,38 +31,52 @@ import { starter, Topic, TOPICS } from './topics';
     @if (error()) {
       <p role="alert">{{ error() }}</p>
     }
-    <h2>Готові теми</h2>
-    <div class="topics">
-      @for (topic of topics; track topic.title) {
-        <button
-          type="button"
-          class="topic vs-card vs-card--interactive"
-          [disabled]="busy()"
-          (click)="create(topic)"
-        >
-          <app-symbol-image [symbol]="topic.picture" />
-          {{ topic.title }}
-        </button>
-      }
-    </div>
-    <h2>Збережені дошки</h2>
-    @for (board of boards(); track board.id) {
-      <div class="row saved vs-card">
-        <a [routerLink]="['/talk', board.id]">{{ board.title }} · {{ board.size }}</a>
-        <button
-          type="button"
-          class="vs-btn vs-btn--quiet vs-btn--danger"
-          [attr.aria-label]="'Видалити «' + board.title + '»'"
-          (click)="remove(board)"
-        >
-          Видалити
-        </button>
-      </div>
-    } @empty {
-      @if (boards()) {
-        <p>Тут з’являться створені на цьому пристрої дошки.</p>
-      }
+    <!-- Saved boards come first once there are some; a new teacher starts with the topics. -->
+    @if (boards()?.length) {
+      <ng-container *ngTemplateOutlet="savedSection" />
+      <ng-container *ngTemplateOutlet="readySection" />
+    } @else {
+      <ng-container *ngTemplateOutlet="readySection" />
+      <ng-container *ngTemplateOutlet="savedSection" />
     }
+
+    <ng-template #readySection>
+      <h2>Готові теми</h2>
+      <div class="topics">
+        @for (topic of topics; track topic.title) {
+          <button
+            type="button"
+            class="topic vs-card vs-card--interactive"
+            [disabled]="busy()"
+            (click)="create(topic)"
+          >
+            <app-symbol-image [symbol]="topic.picture" />
+            {{ topic.title }}
+          </button>
+        }
+      </div>
+    </ng-template>
+
+    <ng-template #savedSection>
+      <h2>Збережені дошки</h2>
+      @for (board of boards(); track board.id) {
+        <div class="row saved vs-card">
+          <a [routerLink]="['/talk', board.id]">{{ board.title }} · {{ board.size }}</a>
+          <button
+            type="button"
+            class="vs-btn vs-btn--quiet vs-btn--danger"
+            [attr.aria-label]="'Видалити «' + board.title + '»'"
+            (click)="remove(board)"
+          >
+            Видалити
+          </button>
+        </div>
+      } @empty {
+        @if (boards()) {
+          <p>Тут з’являться створені на цьому пристрої дошки.</p>
+        }
+      }
+    </ng-template>
   `,
 })
 export class TalkList {

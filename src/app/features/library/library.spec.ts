@@ -107,6 +107,16 @@ describe('Library', () => {
     }
   });
 
+  it('shows saved boards before the templates, and the templates first when none are saved', async () => {
+    const order = () =>
+      [...root.querySelectorAll('section > h2, section > .row > h2')].map((heading) => heading.textContent?.trim());
+    expect(order()).toEqual(['Збережені дошки', 'Створити', 'Готові шаблони']);
+
+    boards.next([]);
+    await fixture.whenStable();
+    expect(order()).toEqual(['Створити', 'Готові шаблони', 'Збережені дошки']);
+  });
+
   it('links to the gallery with the total number of ready boards', () => {
     const link = root.querySelector<HTMLAnchorElement>('section[aria-labelledby=ready] a');
     expect(link!.getAttribute('href')).toBe('/templates');

@@ -225,7 +225,7 @@
               <button
                 [id]="'move-up-' + i"
                 type="button"
-                class="small-btn"
+                class="small-btn small-btn--quiet"
                 [disabled]="first"
                 [attr.aria-label]="'Перемістити картку ' + (i + 1) + ' раніше'"
                 (click)="move(i, -1)"
@@ -235,7 +235,7 @@
               <button
                 [id]="'move-down-' + i"
                 type="button"
-                class="small-btn"
+                class="small-btn small-btn--quiet"
                 [disabled]="last"
                 [attr.aria-label]="'Перемістити картку ' + (i + 1) + ' пізніше'"
                 (click)="move(i, 1)"
@@ -245,7 +245,7 @@
               @if (card.symbolId) {
                 <button
                   type="button"
-                  class="small-btn"
+                  class="small-btn small-btn--quiet"
                   [attr.aria-label]="'Без малюнка: картка ' + (i + 1)"
                   (click)="clearPicture(i)"
                 >

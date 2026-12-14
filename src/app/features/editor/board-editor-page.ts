@@ -94,6 +94,8 @@ export class BoardEditorPage {
     return [];
   });
   protected readonly compact = signal(false);
+  /** On a phone the duplicate, share and print actions sit behind one «Ще дії» button. */
+  protected readonly moreActions = signal(false);
   protected readonly tokenOptions = signal<TokenSymbolOption[]>([]);
   protected readonly copying = signal(false);
   protected readonly copyError = signal(false);

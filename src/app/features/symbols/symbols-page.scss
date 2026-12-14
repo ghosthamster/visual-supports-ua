@@ -80,6 +80,28 @@
     color: var(--color-on-danger, #fff);
   }
 }
+/* The three actions on every tile are quiet icons; the glyph carries the meaning. */
+.btn.icon {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-primary, #2f6b5f);
+  &:hover {
+    background: var(--color-quiet-hover);
+  }
+  &:active {
+    background: var(--color-quiet-active);
+  }
+  &[aria-pressed='true'] {
+    background: var(--color-selected);
+  }
+  &.danger {
+    border-color: transparent;
+    color: var(--color-danger, #b3261e);
+  }
+}
+:host-context([data-theme='contrast']) .btn.icon {
+  border-color: var(--color-border-strong, #8793a1);
+}
 :is(.btn, input):focus-visible {
   outline: var(--focus-ring-width, 3px) solid var(--color-focus-ring, #1a56db);
   outline-offset: var(--focus-ring-offset, 2px);
