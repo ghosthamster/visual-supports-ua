@@ -1,0 +1,264 @@
+@let o = options();
+@let drawing = sheet();
+
+<header class="toolbar no-print">
+  <h1>Папір для письма</h1>
+  <button type="button" class="vs-btn vs-btn--accent" (click)="print()">
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z" />
+    </svg>
+    Друкувати
+  </button>
+</header>
+<p class="no-print">
+  У вікні друку виберіть формат {{ o.size }} і масштаб <strong>100 % («Фактичний розмір»)</strong>.
+  Вимкніть «Підігнати» й колонтитули.
+</p>
+<div class="types no-print" role="group" aria-label="Вид паперу">
+  @for (type of types; track type.id) {
+    <button
+      type="button"
+      class="vs-btn"
+      [class.vs-btn--secondary]="o.kind !== type.id"
+      [attr.aria-pressed]="o.kind === type.id"
+      (click)="update({ kind: type.id })"
+    >
+      {{ type.title }}
+    </button>
+  }
+</div>
+
+<ng-template #number let-key let-field="field" let-value="value">
+  <label
+    >{{ field.label }}
+    <input
+      #control
+      class="vs-control"
+      type="number"
+      [min]="field.min"
+      [max]="field.max"
+      [step]="field.step"
+      [value]="value"
+      (input)="editNumber(key, control)"
+      (change)="setNumber(key, control)"
+    />
+  </label>
+</ng-template>
+
+<div class="workspace">
+  <div class="controls no-print">
+    <section>
+      <h2>Розлінування</h2>
+      @if (o.kind === 'grid' || o.kind === 'dots') {
+        <div class="choices">
+          @for (cell of [5, 10]; track cell) {
+            <button
+              type="button"
+              class="vs-btn"
+              [class.vs-btn--secondary]="o.cell !== cell"
+              [attr.aria-pressed]="o.cell === cell"
+              (click)="update({ cell })"
+            >
+              {{ cell }} мм
+            </button>
+          }
+        </div>
+        <ng-container *ngTemplateOutlet="number; context: numberField('cell')" />
+        @if (o.kind === 'grid') {
+          <label class="check">
+            <input
+              type="checkbox"
+              [ngModel]="o.boldGrid"
+              (ngModelChange)="update({ boldGrid: $event })"
+            />
+            Виділяти лінії через рівні проміжки
+          </label>
+          @if (o.boldGrid) {
+            <ng-container *ngTemplateOutlet="number; context: numberField('every')" />
+          }
+        }
+      } @else if (o.kind === 'ruled') {
+        <ng-container *ngTemplateOutlet="number; context: numberField('spacing')" />
+      } @else {
+        <div class="choices presets">
+          @for (preset of presets; track preset.title) {
+            <button type="button" class="vs-btn vs-btn--secondary" (click)="update(preset.values)">
+              {{ preset.title }}
+            </button>
+          }
+        </div>
+        <div class="fields">
+          <ng-container *ngTemplateOutlet="number; context: numberField('row')" />
+          <ng-container *ngTemplateOutlet="number; context: numberField('gap')" />
+          @if (o.kind === 'slanted') {
+            <ng-container *ngTemplateOutlet="number; context: numberField('angle')" />
+            <ng-container *ngTemplateOutlet="number; context: numberField('slantSpacing')" />
+          }
+        </div>
+        @if (o.kind === 'slanted') {
+          <label class="check">
+            <input
+              type="checkbox"
+              [ngModel]="o.middle"
+              (ngModelChange)="update({ middle: $event })"
+            />
+            Пунктир посередині рядка
+          </label>
+        }
+        <label class="check">
+          <input
+            type="checkbox"
+            [ngModel]="o.helpers"
+            (ngModelChange)="update({ helpers: $event })"
+          />
+          Допоміжні лінії над і під рядком
+        </label>
+      }
+    </section>
+    <section>
+      <h2>Оформлення</h2>
+      <div class="fields">
+        <label
+          >Колір ліній
+          <select
+            class="vs-control"
+            [ngModel]="o.colour"
+            (ngModelChange)="update({ colour: $event })"
+          >
+            @for (colour of colours; track colour.value) {
+              <option [value]="colour.value">{{ colour.title }}</option>
+            }
+          </select>
+        </label>
+        <label
+          >Товщина ліній
+          <select
+            class="vs-control"
+            [ngModel]="o.thickness"
+            (ngModelChange)="update({ thickness: $event })"
+          >
+            <option [ngValue]="0.2">Тонкі · 0,2 мм</option>
+            <option [ngValue]="0.3">Звичайні · 0,3 мм</option>
+            <option [ngValue]="0.5">Товсті · 0,5 мм</option>
+          </select>
+        </label>
+      </div>
+      <label class="check">
+        <input
+          type="checkbox"
+          [ngModel]="o.redLine"
+          (ngModelChange)="update({ redLine: $event })"
+        />
+        Поля (червона лінія)
+      </label>
+      @if (o.redLine) {
+        <ng-container *ngTemplateOutlet="number; context: numberField('redOffset')" />
+      }
+      <label class="check">
+        <input type="checkbox" [ngModel]="o.header" (ngModelChange)="update({ header: $event })" />
+        Рядок для імені й дати
+      </label>
+    </section>
+    <section>
+      <h2>Сторінка</h2>
+      <div class="fields">
+        <label
+          >Формат
+          <select class="vs-control" [ngModel]="o.size" (ngModelChange)="update({ size: $event })">
+            <option>A4</option>
+            <option>A5</option>
+          </select>
+        </label>
+        <label
+          >Орієнтація
+          <select
+            class="vs-control"
+            [ngModel]="o.orientation"
+            (ngModelChange)="update({ orientation: $event })"
+          >
+            <option value="portrait">Книжкова</option>
+            <option value="landscape">Альбомна</option>
+          </select>
+        </label>
+        <ng-container *ngTemplateOutlet="number; context: numberField('margin')" />
+        <ng-container *ngTemplateOutlet="number; context: numberField('pages')" />
+      </div>
+    </section>
+  </div>
+  <div class="preview">
+    <h2 class="no-print">
+      Перегляд · {{ o.size }} · {{ drawing.width }} × {{ drawing.height }} мм
+    </h2>
+    @for (page of pages(); track $index) {
+      <svg
+        class="sheet"
+        role="img"
+        aria-label="Зразок розлінування"
+        [attr.width]="drawing.width + 'mm'"
+        [attr.height]="drawing.height + 'mm'"
+        [attr.viewBox]="'0 0 ' + drawing.width + ' ' + drawing.height"
+      >
+        @if ($first) {
+          <g id="paper-drawing">
+            @if (o.header) {
+              @let dateX = drawing.width - o.margin - 40;
+              <g
+                [attr.transform]="'translate(0 ' + (o.margin + 8) + ')'"
+                fill="#333"
+                font-size="4.5"
+              >
+                <text [attr.x]="o.margin + 2">Ім’я</text>
+                <text [attr.x]="dateX">Дата</text>
+                <line
+                  [attr.x1]="o.margin + 15"
+                  [attr.x2]="dateX - 5"
+                  stroke="#555"
+                  stroke-width="0.25"
+                />
+                <line
+                  [attr.x1]="dateX + 14"
+                  [attr.x2]="drawing.width - o.margin - 2"
+                  stroke="#555"
+                  stroke-width="0.25"
+                />
+              </g>
+            }
+            <g fill="none" [attr.stroke]="o.colour" [attr.stroke-width]="o.thickness">
+              <g stroke-opacity="0.65" [attr.stroke-width]="o.thickness * 0.75">
+                <path [attr.d]="drawing.guides" />
+                <path [attr.d]="drawing.dashed" stroke-dasharray="2 1.5" />
+              </g>
+              <path [attr.d]="drawing.main" />
+              <path [attr.d]="drawing.bold" [attr.stroke-width]="o.thickness * 2" />
+              <path
+                [attr.d]="drawing.dots"
+                stroke-linecap="round"
+                [attr.stroke-width]="o.thickness * 3"
+              />
+              @if (o.redLine) {
+                <line
+                  [attr.x1]="o.redOffset"
+                  [attr.x2]="o.redOffset"
+                  [attr.y1]="drawing.top"
+                  [attr.y2]="drawing.bottom"
+                  stroke="#d54d58"
+                />
+              }
+            </g>
+          </g>
+        } @else {
+          <use href="#paper-drawing" />
+        }
+      </svg>
+    }
+  </div>
+</div>
