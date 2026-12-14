@@ -1,12 +1,16 @@
-<h1>Налаштування</h1>
+<header class="page-head">
+  <div class="page-head__text">
+    <h1>Налаштування</h1>
+  </div>
+</header>
 <div class="jump" role="group" aria-label="Розділи налаштувань">
   @for (item of sections; track item.id) {
-    <button type="button" class="vs-btn vs-btn--secondary" (click)="jump(item.id)">
+    <button type="button" class="vs-btn vs-btn--quiet" (click)="jump(item.id)">
       {{ item.title }}
     </button>
   }
 </div>
-<section aria-labelledby="defaults">
+<section class="vs-card" aria-labelledby="defaults">
   <h2 id="defaults" tabindex="-1">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M3 7h4m4 0h10M3 17h10m4 0h4" />

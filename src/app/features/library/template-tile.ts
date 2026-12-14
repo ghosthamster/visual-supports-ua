@@ -6,7 +6,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['./controls.scss', './template-tile.scss'],
   template: `
-    <button class="template-tile" type="button" [disabled]="disabled()" (click)="pick.emit()">
+    <button class="template-tile vs-card vs-card--interactive" type="button" [disabled]="disabled()" (click)="pick.emit()">
       <span class="pictures">
         @for (src of pictures(); track $index) {
           <img

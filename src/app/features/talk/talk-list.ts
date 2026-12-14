@@ -13,21 +13,32 @@ import { starter, Topic, TOPICS } from './topics';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './talk.scss',
   template: `
-    <div class="row">
-      <h1>Дошки спілкування</h1>
-      <button class="vs-btn" [disabled]="busy()" (click)="create()">+ Порожня дошка</button>
-    </div>
-    <p>
-      Виберіть тему або створіть власну дошку. Дитина зможе показувати слова на папері чи торкатися
-      їх на екрані.
-    </p>
+    <header class="page-head">
+      <div class="page-head__text">
+        <h1>Дошки спілкування</h1>
+        <p class="page-head__sub">
+          Виберіть тему або створіть власну дошку. Дитина зможе показувати слова на папері чи
+          торкатися їх на екрані.
+        </p>
+      </div>
+      <div class="page-head__actions">
+        <button type="button" class="vs-btn" [disabled]="busy()" (click)="create()">
+          + Порожня дошка
+        </button>
+      </div>
+    </header>
     @if (error()) {
       <p role="alert">{{ error() }}</p>
     }
     <h2>Готові теми</h2>
     <div class="topics">
       @for (topic of topics; track topic.title) {
-        <button class="vs-btn vs-btn--secondary" [disabled]="busy()" (click)="create(topic)">
+        <button
+          type="button"
+          class="topic vs-card vs-card--interactive"
+          [disabled]="busy()"
+          (click)="create(topic)"
+        >
           <app-symbol-image [symbol]="topic.picture" />
           {{ topic.title }}
         </button>
@@ -35,10 +46,11 @@ import { starter, Topic, TOPICS } from './topics';
     </div>
     <h2>Збережені дошки</h2>
     @for (board of boards(); track board.id) {
-      <div class="row saved">
+      <div class="row saved vs-card">
         <a [routerLink]="['/talk', board.id]">{{ board.title }} · {{ board.size }}</a>
         <button
-          class="vs-btn vs-btn--secondary"
+          type="button"
+          class="vs-btn vs-btn--quiet vs-btn--danger"
           [attr.aria-label]="'Видалити «' + board.title + '»'"
           (click)="remove(board)"
         >

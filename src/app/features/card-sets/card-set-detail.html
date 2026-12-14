@@ -27,7 +27,7 @@
         <span class="summary-badge" aria-live="polite">{{ summaryText() }}</span>
         <button
           type="button"
-          class="vs-btn vs-btn--accent print-action-btn"
+          class="vs-btn vs-btn--secondary print-action-btn"
           [disabled]="enabledCount() === 0"
           [attr.aria-label]="'Друкувати набір «' + current.titleUk + '»'"
           (click)="triggerPrint()"

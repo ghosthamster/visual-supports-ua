@@ -101,7 +101,8 @@ describe('PassportEditorPage', () => {
     const links = [...root.querySelectorAll<HTMLAnchorElement>('.header-actions a')].map((a) =>
       a.getAttribute('href'),
     );
-    expect(links).toEqual([`/passports/${created.id}/view`, `/passports/${created.id}/print`]);
+    // The print link sits before the primary «Переглянути й озвучити» action, which closes the row.
+    expect(links).toEqual([`/passports/${created.id}/print`, `/passports/${created.id}/view`]);
   });
 
   it('autosaves the name and age, and the heading follows the name', async () => {

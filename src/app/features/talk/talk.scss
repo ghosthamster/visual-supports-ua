@@ -5,7 +5,12 @@
 h1 {
   font-size: var(--text-2xl);
   margin: 0;
-  flex: 1 1 16rem;
+}
+:host > .no-print > h1 {
+  margin-bottom: var(--gap-block);
+}
+.page-head {
+  margin-bottom: var(--gap-block);
 }
 h2 {
   font-size: var(--text-xl);
@@ -35,11 +40,13 @@ label {
 .panel,
 dialog {
   color: var(--color-text);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
   padding: var(--space-4);
-  box-shadow: var(--shadow-sm);
+}
+dialog {
+  background: var(--color-surface);
+  border: var(--card-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
 }
 .saved a {
   flex: 1 1 10rem;
@@ -50,9 +57,14 @@ dialog {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
 }
 .topics button {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
   justify-content: flex-start;
   gap: var(--space-4);
   padding: var(--space-3);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
   text-align: left;
   app-symbol-image {
     width: 4rem;

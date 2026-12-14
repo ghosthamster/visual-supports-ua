@@ -2,23 +2,16 @@
   max-width: var(--container-max, 76rem);
   margin: 0 auto;
   display: grid;
-  gap: var(--space-6, 24px);
+  gap: var(--gap-section);
 }
 section {
   display: grid;
   gap: var(--space-4, 16px);
   min-width: 0;
 }
-.head {
-  display: grid;
-  gap: var(--space-2, 8px);
-}
-.head p {
-  max-width: 52rem;
-}
 .filters {
   display: grid;
-  gap: var(--space-4, 16px);
+  gap: var(--gap-block);
 }
 .chips {
   display: flex;
@@ -31,16 +24,16 @@ section {
   font-size: var(--text-base, 1.125rem);
 }
 .chip.is-active {
-  background: var(--primary);
   border-color: var(--primary);
-  color: var(--color-on-primary, #fff);
-}
-.chip.is-active:hover {
-  background: var(--color-primary-hover, #20564b);
+  background: var(--color-selected);
+  color: var(--primary);
 }
 .count {
   font-weight: 400;
   opacity: 0.85;
+}
+.is-active .count {
+  opacity: 1;
 }
 .search {
   position: relative;
@@ -70,9 +63,8 @@ section {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .empty {
-  border: var(--border-width, 1px) dashed var(--color-border-strong, #aabbba);
   border-radius: var(--radius);
-  background: var(--soft);
+  background: var(--color-surface-tint);
   display: grid;
   justify-items: center;
   gap: var(--space-2, 8px);

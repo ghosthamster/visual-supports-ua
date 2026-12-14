@@ -83,10 +83,61 @@ a.vs-btn {
   text-decoration: none;
 }
 
+.vs-btn:not([class*='vs-btn--']):hover:not(:disabled, [aria-disabled='true']) {
+  --vs-btn-bg: var(--color-primary-hover);
+  --vs-btn-border: var(--color-primary-hover);
+}
+
+.vs-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Secondary: outlined. The default choice for any action that is not the one main action of a view. */
 .vs-btn--secondary {
   --vs-btn-bg: var(--color-surface);
   --vs-btn-fg: var(--color-text);
   --vs-btn-border: var(--color-border-strong);
+}
+
+.vs-btn--secondary:hover:not(:disabled, [aria-disabled='true']) {
+  --vs-btn-bg: var(--color-surface-raised);
+  --vs-btn-border: var(--color-primary);
+}
+
+/* A pressed toggle in a group of secondary buttons: tinted and outlined, not a second solid button. */
+.vs-btn--secondary[aria-pressed='true'] {
+  --vs-btn-bg: var(--color-selected);
+  --vs-btn-fg: var(--color-primary);
+  --vs-btn-border: var(--color-primary);
+}
+
+/* Quiet: a borderless text button, tinted on hover and press. For optional and repeated actions. */
+.vs-btn--quiet {
+  --vs-btn-bg: transparent;
+  --vs-btn-fg: var(--color-primary);
+  --vs-btn-border: transparent;
+  padding-inline: var(--space-4);
+}
+
+.vs-btn--quiet:hover:not(:disabled, [aria-disabled='true']) {
+  --vs-btn-bg: var(--color-quiet-hover);
+  --vs-btn-border: transparent;
+}
+
+.vs-btn--quiet:active:not(:disabled, [aria-disabled='true']) {
+  --vs-btn-bg: var(--color-quiet-active);
+}
+
+.vs-btn--quiet.vs-btn--danger {
+  --vs-btn-bg: transparent;
+  --vs-btn-fg: var(--color-danger);
+}
+
+/* No colour alone marks a quiet button in the contrast theme: underline its label. */
+:root[data-theme='contrast'] .vs-btn--quiet {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .vs-btn--accent {
@@ -102,6 +153,84 @@ a.vs-btn {
 .vs-btn--danger {
   --vs-btn-bg: var(--color-danger);
   --vs-btn-fg: var(--color-on-danger);
+}
+
+/*
+ * One card. A 1 px quiet border, a soft shadow at rest, a stronger one on hover. Clickable cards
+ * take the stronger --color-card-border so their edge stays >= 3:1 in every theme.
+ * An item inside a bordered panel is a .vs-tile: a light tint, no second border.
+ */
+.vs-card {
+  background: var(--color-surface);
+  border: var(--card-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+}
+
+.vs-card--interactive {
+  border-color: var(--color-card-border);
+  cursor: pointer;
+  transition:
+    box-shadow var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.vs-card--interactive:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-md);
+}
+
+.vs-tile {
+  background: var(--color-surface-tint);
+  border-radius: var(--radius-md);
+}
+
+:root[data-theme='contrast'] .vs-tile {
+  border: var(--card-border);
+}
+
+/*
+ * Page header: the h1, an optional subtitle, and at most one primary action on the right.
+ * Secondary actions are quiet and sit beside or under it.
+ */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap-inline) var(--gap-section);
+  margin: 0;
+}
+
+.page-head__text {
+  display: grid;
+  flex: 1 1 18rem;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 46rem;
+}
+
+.page-head__text > h1,
+.page-head__text > p {
+  margin: 0;
+}
+
+.page-head__text > h1 {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+}
+
+.page-head__sub {
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+}
+
+.page-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--gap-inline);
 }
 
 .vs-control {

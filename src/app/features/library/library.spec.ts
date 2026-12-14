@@ -144,7 +144,7 @@ describe('Library', () => {
   });
 
   it('links to the timer from the page header', () => {
-    const link = root.querySelector<HTMLAnchorElement>('.row a.timer-link')!;
+    const link = root.querySelector<HTMLAnchorElement>('.page-head a.timer-link')!;
     expect(link.textContent!.trim()).toBe('Таймер');
     expect(link.getAttribute('href')).toBe('/timer');
   });

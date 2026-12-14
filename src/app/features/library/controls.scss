@@ -58,44 +58,93 @@ label {
   font-weight: 700;
   min-width: 0;
 }
-button,
+/* Form fields keep a visible edge (>= 3:1) so they read as places to type. */
 input,
-select,
-a {
+select {
+  width: 100%;
   min-height: var(--touch-target-min, 56px);
   min-width: 0;
   max-width: 100%;
   font: inherit;
+  font-weight: 400;
   color: inherit;
   background: var(--surface);
   border: var(--border-width, 1px) solid var(--color-border-strong, #849392);
   padding: 8px var(--space-3, 12px);
   border-radius: var(--radius-md, 12px);
 }
-input,
-select {
-  width: 100%;
-  font-weight: 400;
-}
-button,
-a {
+
+/*
+ * One button hierarchy for the library, settings and every page that shares this sheet:
+ *   .primary / .danger  solid — the one main action of a view (or a destructive confirmation)
+ *   bare <button>       secondary: outlined
+ *   .quiet, bare <a>    quiet: no border, tinted on hover
+ * The base rules sit in :where() so they have no specificity of their own: a card, a .vs-btn or any
+ * class in a component stylesheet wins without a fight.
+ */
+:where(button, a) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2, 8px);
+  min-height: var(--touch-target-min, 56px);
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px var(--space-4, 16px);
+  border: var(--border-width, 1px) solid transparent;
+  border-radius: var(--radius-md, 12px);
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
   cursor: pointer;
   text-decoration: none;
-  font-weight: 700;
 }
-button:hover,
-a:hover {
+:where(button) {
+  border-color: var(--color-border-strong, #849392);
+  background: var(--surface);
+  color: var(--ink);
+}
+:where(button:hover) {
   border-color: var(--primary);
   background: var(--soft);
 }
-.primary,
-.danger {
-  background: var(--primary);
+:where(a:hover) {
+  background: var(--color-quiet-hover);
+}
+:where(a:active) {
+  background: var(--color-quiet-active);
+}
+/* Modifiers are real class selectors: they must out-rank the global `a` and `button` colour rules. */
+a.secondary {
+  border-color: var(--color-border-strong, #849392);
+  background: var(--surface);
+  color: var(--ink);
+}
+a.secondary:hover {
+  border-color: var(--primary);
+  background: var(--soft);
+}
+.quiet {
   border-color: transparent;
+  background: transparent;
+  color: var(--primary);
+}
+.quiet:hover {
+  border-color: transparent;
+  background: var(--color-quiet-hover);
+}
+.quiet:active {
+  background: var(--color-quiet-active);
+}
+.primary,
+.danger,
+.primary:hover,
+.danger:hover {
+  border-color: transparent;
+}
+.primary {
+  background: var(--primary);
   color: var(--color-on-primary, #fff);
 }
 .primary:hover {
@@ -106,7 +155,23 @@ a:hover {
   background: var(--danger);
   color: var(--color-on-danger, #fff);
 }
-.remove,
+/* A toggle that is switched on: tinted and outlined in the accent colour, not a second solid button. */
+.is-on {
+  border-color: var(--primary);
+  background: var(--color-selected);
+  color: var(--primary);
+}
+.remove {
+  color: var(--danger);
+}
+.remove:hover {
+  border-color: var(--danger);
+  background: var(--soft);
+}
+.quiet.remove:hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
 [role='alert'] {
   color: var(--danger);
 }

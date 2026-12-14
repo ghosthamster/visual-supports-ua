@@ -1,14 +1,17 @@
-<div class="page-head">
-  <h1>Шкали</h1>
+<header class="page-head">
+  <div class="page-head__text">
+    <h1>Шкали</h1>
+    <p class="page-head__sub">
+  Шкали саморегуляції допомагають дитині помітити свій стан, гучність голосу, рівень шуму чи болю й
+  обрати спокійний крок підтримки. Оберіть готовий шаблон або створіть власну шкалу.
+    </p>
+  </div>
+  <div class="page-head__actions">
   <button type="button" class="vs-btn" [disabled]="busy()" (click)="createEmpty()">
     + Порожня шкала
   </button>
-</div>
-
-<p class="intro">
-  Шкали саморегуляції допомагають дитині помітити свій стан, гучність голосу, рівень шуму чи болю й
-  обрати спокійний крок підтримки. Оберіть готовий шаблон або створіть власну шкалу.
-</p>
+  </div>
+</header>
 
 @if (error()) {
   <p class="error-banner" role="alert">{{ error() }}</p>
@@ -20,7 +23,7 @@
     @for (entry of templates; track entry.template.id) {
       <button
         type="button"
-        class="template-card"
+        class="template-card vs-card vs-card--interactive"
         [disabled]="busy()"
         (click)="createFromTemplate(entry.template)"
       >
@@ -45,7 +48,7 @@
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Збережені шкали</h2>
   @for (scale of scales(); track scale.id) {
-    <div class="saved-card">
+    <div class="saved-card vs-card">
       <div class="saved-info">
         <a class="saved-title" [routerLink]="['/scales', scale.id]">{{ scale.title }}</a>
         <span class="saved-meta">
@@ -62,12 +65,12 @@
         <a class="vs-btn vs-btn--secondary" [routerLink]="['/scales', scale.id, 'show']">
           Показати
         </a>
-        <a class="vs-btn vs-btn--secondary" [routerLink]="['/scales', scale.id, 'print']">
+        <a class="vs-btn vs-btn--quiet" [routerLink]="['/scales', scale.id, 'print']">
           Друк
         </a>
         <button
           type="button"
-          class="vs-btn vs-btn--secondary"
+          class="vs-btn vs-btn--quiet vs-btn--danger"
           [attr.aria-label]="'Видалити «' + scale.title + '»'"
           (click)="remove(scale)"
         >

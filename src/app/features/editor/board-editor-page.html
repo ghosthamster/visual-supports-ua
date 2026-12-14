@@ -21,7 +21,7 @@
       <button type="button" class="vs-btn" (click)="session.flush()">Повторити</button>
     }
     <button
-      class="vs-btn vs-btn--secondary undo"
+      class="vs-btn vs-btn--quiet undo"
       type="button"
       aria-label="Скасувати останню зміну"
       title="Скасувати (Ctrl+Z)"
@@ -44,16 +44,16 @@
     </button>
     <button
       type="button"
-      class="vs-btn vs-btn--secondary"
+      class="vs-btn vs-btn--quiet"
       [disabled]="copying()"
       (click)="duplicate()"
     >
       Дублювати
     </button>
-    <button type="button" class="vs-btn vs-btn--secondary" (click)="share.open()">
+    <button type="button" class="vs-btn vs-btn--quiet" (click)="share.open()">
       Поділитися
     </button>
-    <a class="vs-btn vs-btn--secondary" [routerLink]="['/board', board.id, 'print']">Друк</a>
+    <a class="vs-btn vs-btn--quiet" [routerLink]="['/board', board.id, 'print']">Друк</a>
     <a class="vs-btn show" [routerLink]="['/board', board.id, 'show']">
       <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
         <path d="M4 2 18 10 4 18Z" />
@@ -91,8 +91,7 @@
           @for (n of weekLengths; track n) {
             <button
               type="button"
-              class="vs-btn"
-              [class.vs-btn--secondary]="board.days?.length !== n"
+              class="vs-btn vs-btn--secondary"
               [attr.aria-pressed]="board.days?.length === n"
               (click)="setWeekLength(n)"
             >

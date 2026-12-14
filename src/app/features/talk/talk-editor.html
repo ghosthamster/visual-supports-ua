@@ -5,7 +5,7 @@
         ← До редагування
       </button>
     } @else {
-      <a routerLink="/talk">← Усі дошки спілкування</a>
+      <a class="back-link" routerLink="/talk">← Усі дошки спілкування</a>
     }
     @if (board()) {
       <span role="status">
@@ -31,7 +31,7 @@
   <div class="no-print">
     @if (preview()) {
       <h1>Друк на A4</h1>
-      <div class="row panel">
+      <div class="row panel vs-card">
         <label
           >Орієнтація
           <select class="vs-control" [(ngModel)]="landscape">
@@ -43,12 +43,16 @@
         <button class="vs-btn" (click)="print()">Друкувати</button>
       </div>
     } @else {
-      <div class="row">
-        <h1>{{ current.title }}</h1>
-        <button class="vs-btn" (click)="showing.set(true)">Показати дитині</button>
-        <button class="vs-btn vs-btn--accent" (click)="openPreview()">Друк на A4</button>
-      </div>
-      <div class="row panel">
+      <header class="page-head">
+        <div class="page-head__text">
+          <h1>{{ current.title }}</h1>
+        </div>
+        <div class="page-head__actions">
+          <button class="vs-btn vs-btn--secondary" (click)="openPreview()">Друк на A4</button>
+          <button class="vs-btn" (click)="showing.set(true)">Показати дитині</button>
+        </div>
+      </header>
+      <div class="row panel vs-card">
         <label class="title"
           >Назва дошки
           <input

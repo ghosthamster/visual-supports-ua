@@ -3,9 +3,7 @@
   overflow-wrap: anywhere;
 }
 
-.top-bar,
-.header-row,
-.header-actions {
+.top-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -17,12 +15,8 @@
   margin-bottom: var(--space-3);
 }
 
-.header-row {
-  margin-bottom: var(--space-4);
-}
-
-.header-actions a {
-  text-decoration: none;
+.page-head {
+  margin-bottom: var(--gap-block);
 }
 
 .back-link {
@@ -69,10 +63,6 @@ h2 {
   align-items: flex-end;
   gap: var(--space-3);
   padding: var(--space-4);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
 }
 
 .field {
@@ -180,9 +170,9 @@ h2 {
   gap: var(--space-4);
   padding: var(--space-4);
   background: var(--color-surface);
-  border: var(--border-width-card) solid var(--color-card-border);
+  border: var(--card-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
 }
 
 .card-fields {

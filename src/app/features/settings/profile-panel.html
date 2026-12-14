@@ -1,4 +1,4 @@
-<section aria-labelledby="profiles">
+<section class="vs-card" aria-labelledby="profiles">
   <div class="row between">
     <h2 id="profiles" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -7,7 +7,7 @@
       </svg>
       Профілі дітей
     </h2>
-    <button (click)="open(editor)">Додати профіль</button>
+    <button type="button" (click)="open(editor)">Додати профіль</button>
   </div>
   <p>
     Дані дітей зберігаються лише на цьому пристрої. Виберіть профіль у розділі «Мої дошки», щоб
@@ -22,13 +22,16 @@
       </div>
       <div class="row">
         <button
+          type="button"
+          class="quiet"
           (click)="open(editor, profile)"
           [attr.aria-label]="'Редагувати профіль «' + profile.displayName + '»'"
         >
           Редагувати
         </button>
         <button
-          class="remove"
+          type="button"
+          class="quiet remove"
           (click)="open(confirm, profile)"
           [attr.aria-label]="'Видалити профіль «' + profile.displayName + '»'"
         >

@@ -1,12 +1,12 @@
 <header class="page-head">
-  <div class="head-copy">
+  <div class="page-head__text">
     <h1>Дитячий екран</h1>
-    <p>
+    <p class="page-head__sub">
       Оберіть до {{ maxTiles }} плиток для планшета або інтерактивної дошки. На дитячому екрані
       немає меню й редакторів — дитина зможе відкривати лише підготовлені підтримки.
     </p>
   </div>
-  <div class="head-actions">
+  <div class="page-head__actions">
     <button
       type="button"
       class="primary launch-btn"
@@ -34,7 +34,7 @@
   </p>
 }
 
-<section class="panel" aria-labelledby="selected-heading">
+<section class="panel vs-card" aria-labelledby="selected-heading">
   <div class="section-head">
     <h2 id="selected-heading">Обрані плитки ({{ activeConfigs().length }} з {{ maxTiles }})</h2>
     @if (isFull()) {
@@ -52,7 +52,7 @@
   @if (selectedTiles().length) {
     <ol class="selected-list">
       @for (tile of selectedTiles(); track tile.id; let i = $index) {
-        <li class="selected-item">
+        <li class="selected-item vs-tile">
           <span class="order-badge" aria-hidden="true">{{ i + 1 }}</span>
           <span class="item-thumb" aria-hidden="true">
             <app-kid-tile-visual [kind]="tile.kind" [symbolId]="tile.symbolId" />
@@ -64,7 +64,7 @@
           <div class="item-actions">
             <button
               type="button"
-              class="icon-btn"
+              class="icon-btn quiet"
               [attr.data-move]="'up-' + tile.id"
               [disabled]="$first"
               [attr.aria-label]="'Перемістити «' + tile.label + '» вище'"
@@ -74,7 +74,7 @@
             </button>
             <button
               type="button"
-              class="icon-btn"
+              class="icon-btn quiet"
               [attr.data-move]="'down-' + tile.id"
               [disabled]="$last"
               [attr.aria-label]="'Перемістити «' + tile.label + '» нижче'"
@@ -84,7 +84,7 @@
             </button>
             <button
               type="button"
-              class="remove"
+              class="quiet remove"
               [attr.aria-label]="'Прибрати «' + tile.label + '»'"
               (click)="remove(tile.id, tile.label)"
             >
@@ -102,7 +102,7 @@
   }
 </section>
 
-<section class="panel" aria-labelledby="picker-heading">
+<section class="panel vs-card" aria-labelledby="picker-heading">
   <div class="picker-head">
     <h2 id="picker-heading">Що додати на екран</h2>
     @if (profiles().length) {
@@ -128,7 +128,7 @@
         <ul class="option-grid">
           @for (entry of filteredBoards(); track entry.board.id) {
             @let added = selectedIds().has(entry.tileId);
-            <li class="option-card" [class.is-added]="added">
+            <li class="option-card vs-tile" [class.is-added]="added">
               <span class="option-thumb" aria-hidden="true">
                 <app-kid-tile-visual kind="board" [symbolId]="entry.symbolId" />
               </span>
@@ -144,7 +144,7 @@
               <button
                 type="button"
                 class="pick-btn"
-                [class.primary]="added"
+                [class.is-on]="added"
                 [attr.aria-pressed]="added"
                 [disabled]="!added && isFull()"
                 [attr.aria-label]="
@@ -177,7 +177,7 @@
         <ul class="option-grid">
           @for (entry of filteredStories(); track entry.story.id) {
             @let added = selectedIds().has(entry.tileId);
-            <li class="option-card" [class.is-added]="added">
+            <li class="option-card vs-tile" [class.is-added]="added">
               <span class="option-thumb" aria-hidden="true">
                 <app-kid-tile-visual kind="story" [symbolId]="entry.symbolId" />
               </span>
@@ -193,7 +193,7 @@
               <button
                 type="button"
                 class="pick-btn"
-                [class.primary]="added"
+                [class.is-on]="added"
                 [attr.aria-pressed]="added"
                 [disabled]="!added && isFull()"
                 [attr.aria-label]="
@@ -226,7 +226,7 @@
         <ul class="option-grid">
           @for (entry of talkItems(); track entry.board.id) {
             @let added = selectedIds().has(entry.tileId);
-            <li class="option-card" [class.is-added]="added">
+            <li class="option-card vs-tile" [class.is-added]="added">
               <span class="option-thumb" aria-hidden="true">
                 <app-kid-tile-visual kind="talk" [symbolId]="entry.symbolId" />
               </span>
@@ -237,7 +237,7 @@
               <button
                 type="button"
                 class="pick-btn"
-                [class.primary]="added"
+                [class.is-on]="added"
                 [attr.aria-pressed]="added"
                 [disabled]="!added && isFull()"
                 [attr.aria-label]="
@@ -266,7 +266,7 @@
         <ul class="option-grid">
           @for (entry of scaleItems(); track entry.scale.id) {
             @let added = selectedIds().has(entry.tileId);
-            <li class="option-card" [class.is-added]="added">
+            <li class="option-card vs-tile" [class.is-added]="added">
               <span class="option-thumb" aria-hidden="true">
                 <app-kid-tile-visual kind="scale" [symbolId]="entry.symbolId" />
               </span>
@@ -277,7 +277,7 @@
               <button
                 type="button"
                 class="pick-btn"
-                [class.primary]="added"
+                [class.is-on]="added"
                 [attr.aria-pressed]="added"
                 [disabled]="!added && isFull()"
                 [attr.aria-label]="
@@ -303,7 +303,7 @@
     <div class="picker-group">
       <h3>Ігри</h3>
       @let gamesAdded = selectedIds().has('games');
-      <div class="option-card" [class.is-added]="gamesAdded">
+      <div class="option-card vs-tile" [class.is-added]="gamesAdded">
         <span class="option-thumb" aria-hidden="true">
           <app-kid-tile-visual kind="games" />
         </span>
@@ -314,7 +314,7 @@
         <button
           type="button"
           class="pick-btn"
-          [class.primary]="gamesAdded"
+          [class.is-on]="gamesAdded"
           [attr.aria-pressed]="gamesAdded"
           [disabled]="!gamesAdded && isFull()"
           (click)="toggleGames()"
@@ -326,7 +326,7 @@
 
     <div class="picker-group">
       <h3>Візуальний таймер</h3>
-      <div class="timer-picker">
+      <div class="timer-picker vs-tile">
         <span class="option-thumb" aria-hidden="true">
           <app-kid-tile-visual kind="timer" />
         </span>
@@ -336,7 +336,7 @@
               <button
                 type="button"
                 class="preset-btn"
-                [class.primary]="timerMinutes() === minutes"
+                [class.is-on]="timerMinutes() === minutes"
                 [attr.aria-pressed]="timerMinutes() === minutes"
                 (click)="timerMinutes.set(minutes)"
               >

@@ -2,20 +2,20 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   max-width: 70rem;
-  margin: 0 auto var(--space-8, 32px);
-  gap: var(--space-6, 24px);
+  margin: 0 auto var(--gap-section);
+  gap: var(--gap-block);
 }
 .fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
   align-items: start;
-  gap: var(--space-4, 16px);
+  gap: var(--gap-block);
 }
 .credit {
   display: grid;
   gap: var(--space-2, 8px);
   padding: var(--space-4, 16px);
-  background: var(--soft);
+  background: var(--color-surface-tint);
   border-radius: var(--radius-md, 12px);
 }
 .credit h3 {

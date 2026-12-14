@@ -1,4 +1,4 @@
-<section aria-labelledby="offline-voice">
+<section class="vs-card" aria-labelledby="offline-voice">
   <h2 id="offline-voice" tabindex="-1">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14" />
@@ -39,7 +39,6 @@
         <button
           #action
           type="button"
-          class="primary"
           [disabled]="!canStart()"
           [attr.aria-describedby]="controlled() ? null : 'offline-voice-hint'"
           (click)="start()"
@@ -52,8 +51,7 @@
           <button
             #action
             type="button"
-            class="primary"
-            [disabled]="!canStart()"
+              [disabled]="!canStart()"
             [attr.aria-describedby]="controlled() ? null : 'offline-voice-hint'"
             (click)="retry()"
           >
@@ -73,8 +71,7 @@
           <button
             #action
             type="button"
-            class="primary"
-            [disabled]="!canStart()"
+              [disabled]="!canStart()"
             [attr.aria-describedby]="controlled() ? null : 'offline-voice-hint'"
             (click)="start()"
           >
