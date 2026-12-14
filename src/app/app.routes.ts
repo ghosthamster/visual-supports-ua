@@ -88,6 +88,12 @@ export const routes: Routes = [
         data: { title: 'Папір для письма' },
       },
       {
+        path: 'syllables',
+        loadComponent: () =>
+          import('./features/syllables/syllables-page').then((m) => m.SyllablesPage),
+        data: { title: 'Читання по складах' },
+      },
+      {
         path: 'keyrings',
         loadChildren: () =>
           import('./features/keyrings/keyrings.routes').then((m) => m.KEYRINGS_ROUTES),
