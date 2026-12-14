@@ -83,6 +83,11 @@ export const routes: Routes = [
         data: { title: 'Числові фігури' },
       },
       {
+        path: 'paper',
+        loadComponent: () => import('./features/paper/paper-page').then((m) => m.PaperPage),
+        data: { title: 'Папір для письма' },
+      },
+      {
         path: 'keyrings',
         loadChildren: () =>
           import('./features/keyrings/keyrings.routes').then((m) => m.KEYRINGS_ROUTES),

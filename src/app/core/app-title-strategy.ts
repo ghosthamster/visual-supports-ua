@@ -13,6 +13,7 @@ const CANONICAL_SECTIONS = [
   'talk',
   'scales',
   'passports',
+  'paper',
   'keyrings',
   'number-shapes',
   'games',

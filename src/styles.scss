@@ -123,6 +123,7 @@ app-root:has(
     app-story-print-page,
     app-scale-print-page,
     app-passport-print-page,
+    app-paper-page,
     app-keyring-print-page,
     app-talk-print.preview,
     app-card-set-detail,
@@ -163,6 +164,22 @@ app-root:has(
   }
   html:has(app-keyring-print-page) {
     page: keyring;
+  }
+}
+
+/* Apply the writing paper format to the root for the same reason as keyring sheets. */
+@each $size in A4, A5 {
+  @each $orientation in portrait, landscape {
+    @page writing-#{$size}-#{$orientation} {
+      size: $size $orientation;
+      margin: 0;
+    }
+
+    @media print {
+      html:has(app-paper-page[data-format='#{$size}-#{$orientation}']) {
+        page: writing-#{$size}-#{$orientation};
+      }
+    }
   }
 }
 

@@ -8,10 +8,7 @@ import { APP_TITLE, AppTitleStrategy } from './app-title-strategy';
 describe('AppTitleStrategy', () => {
   it('sets the document title from route title and data.title across navigations', async () => {
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        { provide: TitleStrategy, useClass: AppTitleStrategy },
-      ],
+      providers: [provideRouter(routes), { provide: TitleStrategy, useClass: AppTitleStrategy }],
     });
 
     const router = TestBed.inject(Router);
@@ -34,10 +31,7 @@ describe('AppTitleStrategy', () => {
     ogUrl.content = 'https://visualhelp.party/';
     document.head.appendChild(ogUrl);
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        { provide: TitleStrategy, useClass: AppTitleStrategy },
-      ],
+      providers: [provideRouter(routes), { provide: TitleStrategy, useClass: AppTitleStrategy }],
     });
     const router = TestBed.inject(Router);
 
@@ -51,6 +45,8 @@ describe('AppTitleStrategy', () => {
     // Pages that open under a section (the keyring editor, printing) belong to that section.
     await router.navigateByUrl('/passports');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/passports');
+    await router.navigateByUrl('/paper');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/paper');
     await router.navigateByUrl('/keyrings');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/keyrings');
     expect(ogUrl.content).toBe('https://visualhelp.party/keyrings');

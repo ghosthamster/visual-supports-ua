@@ -53,6 +53,7 @@ for (const theme of THEMES) {
       ['activities', '/activities', 'Завдання'],
       ['ready boards', '/templates', 'Готові дошки'],
       ['keyring cards', '/keyrings', 'Картки на брелок'],
+      ['writing paper', '/paper', 'Папір для письма'],
       ['card sets', '/sets', 'Набори карток'],
       ['card set «Прохання»', '/sets/requests', 'Прохання'],
       ['social stories', '/stories', 'Соціальні історії'],
