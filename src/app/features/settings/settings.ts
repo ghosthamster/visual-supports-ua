@@ -59,13 +59,14 @@ export class Settings {
     () => (this.draft() !== undefined || this.error() !== '') && this.profilesLoaded(),
   );
   private lastScrolledSeq = 0;
-  /** Shortcuts at the top: the page is long and the backup is at the very bottom. */
+  /** Shortcuts at the top: the page is long. Backup comes before the number-shape panel, which loads
+   * later; a panel above #backup would push it down after the jump scroll. */
   protected readonly sections = [
     { id: 'defaults', title: 'Нові дошки' },
     { id: 'profiles', title: 'Профілі дітей' },
     { id: 'voice', title: 'Голос' },
-    { id: 'number-shapes', title: 'Набір числових фігур' },
     { id: 'backup', title: 'Резервна копія' },
+    { id: 'number-shapes', title: 'Набір числових фігур' },
   ] as const;
   protected readonly skins = SKIN_OPTIONS;
   protected readonly hair = HAIR_OPTIONS;
