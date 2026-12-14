@@ -21,6 +21,20 @@ describe('BoardRepository', () => {
     await db.delete();
   });
 
+  /** Saving a board drops pictures that are not in the library, so tests add them first. */
+  async function addSymbols(...ids: string[]) {
+    await db.symbols.bulkPut(
+      ids.map((id) => ({
+        id,
+        source: 'arasaac' as const,
+        sourceId: id,
+        labelUk: id,
+        keywords: [],
+        attribution: '',
+      })),
+    );
+  }
+
   it('persists template defaults with independent slots and current settings', async () => {
     const settings = TestBed.inject(SettingsService);
     await settings.save({ ...(await settings.load()), fontFamily: 'Andika', letterCase: 'lower' });
@@ -47,6 +61,7 @@ describe('BoardRepository', () => {
   });
 
   it('resets only the chosen day, rejecting stale taps after a change of day boundaries', async () => {
+    await addSymbols('s');
     const created = await repo.create('week');
     expect(created.days).toEqual(Array(5).fill({ count: 0 }));
     created.items = Array.from({ length: 2 }, () => ({ symbolId: 's', done: true }));
@@ -152,21 +167,24 @@ describe('BoardRepository', () => {
     ['label', 'Вода', 'Сік'],
     ['heading', 'Спочатку', 'Потім'],
     ['color', '#dc2626', '#16a34a'],
-  ])('rejects stale progress after cards differing only in %s move', async (field, first, second) => {
-    const board = await repo.create('choice');
-    const shown = await repo.save({
-      ...board,
-      items: [
-        { symbolId: 'drink', [field]: first, done: false },
-        { symbolId: 'drink', [field]: second, done: true },
-      ],
-    });
-    const reordered = await repo.save({ ...shown, items: [...shown.items].reverse() });
-    await expect(repo.setChoice(shown, 0)).rejects.toBeInstanceOf(BoardConflictError);
-    await expect(repo.setDone(shown, 0, true)).rejects.toBeInstanceOf(BoardConflictError);
-    await expect(repo.resetDone(shown)).rejects.toBeInstanceOf(BoardConflictError);
-    expect(await repo.get(board.id)).toEqual(reordered);
-  });
+  ])(
+    'rejects stale progress after cards differing only in %s move',
+    async (field, first, second) => {
+      const board = await repo.create('choice');
+      const shown = await repo.save({
+        ...board,
+        items: [
+          { symbolId: 'drink', [field]: first, done: false },
+          { symbolId: 'drink', [field]: second, done: true },
+        ],
+      });
+      const reordered = await repo.save({ ...shown, items: [...shown.items].reverse() });
+      await expect(repo.setChoice(shown, 0)).rejects.toBeInstanceOf(BoardConflictError);
+      await expect(repo.setDone(shown, 0, true)).rejects.toBeInstanceOf(BoardConflictError);
+      await expect(repo.resetDone(shown)).rejects.toBeInstanceOf(BoardConflictError);
+      expect(await repo.get(board.id)).toEqual(reordered);
+    },
+  );
 
   it('does not resurrect a deleted board from a save or a done patch', async () => {
     const board = await repo.create('choice');
@@ -255,6 +273,7 @@ describe('BoardRepository', () => {
 
   describe('symbol references', () => {
     async function boardsUsing(id: string) {
+      await addSymbols(id, 'arasaac:other');
       const schedule = await repo.create('schedule');
       schedule.items[0] = { symbolId: id, done: true };
       schedule.items[1] = { symbolId: id, done: true };
@@ -272,6 +291,7 @@ describe('BoardRepository', () => {
 
     it('counts each board once, whichever slot refers to the symbol', async () => {
       await boardsUsing('arasaac:1');
+      await addSymbols('arasaac:1');
       const reward = await repo.create('token');
       reward.reward = { symbolId: 'arasaac:1', done: false };
       await repo.save(reward);

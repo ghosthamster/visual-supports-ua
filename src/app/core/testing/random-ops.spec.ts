@@ -106,68 +106,8 @@ export interface KnownViolation {
   description: string;
 }
 
-/** Operations that can delete pictures or children from under a running action. */
-const DELETERS = [
-  'symbol.delete',
-  'profile.delete',
-  'backup.restore',
-  'backup.roundtrip',
-  'backup.roundtripWithoutClips',
-  'backup.sync',
-  'backup.clearAll',
-  'tabs.pickedSymbolDeleted',
-  'tabs.chosenProfileDeleted',
-];
-
-export const KNOWN_VIOLATIONS: readonly KnownViolation[] = [
-  {
-    id: 'R-1',
-    pattern: /^\[[AB]\] board \S+: missing child profile/,
-    ops: ['tabs.chosenProfileDeleted'],
-    description: 'BoardRepository.save stores a childProfileId deleted since the editor opened.',
-  },
-  {
-    id: 'R-2',
-    pattern: /^\[[AB]\] story \S+: missing child profile/,
-    ops: ['tabs.chosenProfileDeleted'],
-    description: 'StoryRepository.save stores a childProfileId deleted since the editor opened.',
-  },
-  {
-    id: 'R-3',
-    pattern: /^\[[AB]\] board \S+ (?:item \d+|reward|tokenShape): missing symbol/,
-    ops: ['tabs.pickedSymbolDeleted'],
-    description: 'BoardRepository.save stores a picture deleted since the editor opened.',
-  },
-  {
-    id: 'R-4',
-    pattern: /^\[[AB]\] talk board \S+ cell \d+: missing symbol/,
-    ops: ['tabs.pickedSymbolDeleted'],
-    description: 'TalkBoardRepository.save stores a picture deleted since the editor opened.',
-  },
-  {
-    id: 'R-5',
-    pattern: /^\[[AB]\] board \S+ (?:item \d+|reward|tokenShape): missing symbol/,
-    ops: ['board.template'],
-    with: DELETERS,
-    description:
-      'BoardTemplateService saves the pictures and creates the board in separate transactions.',
-  },
-  {
-    id: 'R-6',
-    pattern:
-      /^\[[AB]\] board \S+(?: item \d+| reward| tokenShape)?: missing (?:symbol|child profile)/,
-    ops: ['board.duplicate'],
-    with: DELETERS,
-    description: 'BoardRepository.duplicate reads the board and writes the copy in separate steps.',
-  },
-  {
-    id: 'R-7',
-    pattern: /^\[[AB]\] talk board \S+ cell \d+: missing recording/,
-    ops: ['talk.edit'],
-    with: DELETERS,
-    description: 'TalkBoardRepository.save stores a clip deleted since it was recorded.',
-  },
-];
+/** Currently empty: every bug the random test has found (R-1..R-7) is fixed. */
+export const KNOWN_VIOLATIONS: readonly KnownViolation[] = [];
 
 /** The id a finding says is missing; findings with the same one share a root cause. */
 function missingTarget(finding: string): string | undefined {
@@ -1590,15 +1530,14 @@ describe('randomized add/delete/backup integrity', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// Minimal, deterministic reproductions of the KNOWN_VIOLATIONS. Each asserts what happens TODAY.
-// When one fails because the broken reference is gone, the bug is fixed: delete the test and the
-// KNOWN_VIOLATIONS entry with the same id.
+// Minimal, deterministic regression tests for the bugs the random test found (R-1..R-7). Each
+// reproduces the race and asserts the correct result.
 //
 // Not here: a child's favouriteRewardSymbolIds keeping a deleted picture. No action reaches it
 // (nothing fills the field), so the random test cannot hit it; delete-integrity.spec.ts [B-3]
 // covers it.
 
-describe('random-ops: known bugs, minimal reproductions', () => {
+describe('random-ops: fixed bugs, minimal regressions', () => {
   let db: AppDb;
   const pick = (arasaacId: number): SymbolSearchResult => ({
     arasaacId,
@@ -1611,8 +1550,6 @@ describe('random-ops: known bugs, minimal reproductions', () => {
     boardColor: '#ffffff',
     preferredSymbolSize: 'M' as const,
   };
-  const fixed = (id: string, what: string) =>
-    `${id} seems fixed (${what}): delete this test and its KNOWN_VIOLATIONS entry`;
 
   beforeEach(() => {
     db = setupTestDb();
@@ -1633,55 +1570,51 @@ describe('random-ops: known bugs, minimal reproductions', () => {
     await db.delete();
   });
 
-  it('R-1: a board saved with a child deleted in another tab keeps the dead profile id', async () => {
+  it('R-1: a board saved with a child deleted in another tab drops the dead profile id', async () => {
     const boards = TestBed.inject(BoardRepository);
     const profile = await TestBed.inject(ChildProfileRepository).create(profileDetails);
     const open = await boards.create('choice'); // tab A opens the editor
     await TestBed.inject(ChildProfileRepository).delete(profile.id); // tab B deletes the child
-    await boards.save({ ...open, childProfileId: profile.id }, open.updatedAt); // tab A saves
-    expect(await findIntegrityViolations(db), fixed('R-1', 'board.childProfileId')).toEqual([
-      `board ${open.id}: missing child profile ${profile.id}`,
-    ]);
+    const saved = await boards.save({ ...open, childProfileId: profile.id }, open.updatedAt); // tab A saves
+    expect(saved.childProfileId).toBeUndefined();
+    expect(await findIntegrityViolations(db)).toEqual([]);
   });
 
-  it('R-2: a story saved with a child deleted in another tab keeps the dead profile id', async () => {
+  it('R-2: a story saved with a child deleted in another tab drops the dead profile id', async () => {
     const stories = TestBed.inject(StoryRepository);
     const profile = await TestBed.inject(ChildProfileRepository).create(profileDetails);
     const open = await stories.create();
     await TestBed.inject(ChildProfileRepository).delete(profile.id);
-    await stories.save({ ...open, childProfileId: profile.id }, open.updatedAt);
-    expect(await findIntegrityViolations(db), fixed('R-2', 'story.childProfileId')).toEqual([
-      `story ${open.id}: missing child profile ${profile.id}`,
-    ]);
+    const saved = await stories.save({ ...open, childProfileId: profile.id }, open.updatedAt);
+    expect(saved.childProfileId).toBeUndefined();
+    expect(await findIntegrityViolations(db)).toEqual([]);
   });
 
-  it('R-3: a board saved with a picture deleted in another tab keeps the dead picture id', async () => {
+  it('R-3: a board saved with a picture deleted in another tab drops the dead picture id', async () => {
     const boards = TestBed.inject(BoardRepository);
     const library = TestBed.inject(SymbolLibraryService);
     const open = await boards.create('choice');
     const { id } = await library.save(pick(2248)); // tab A picks it in the picture dialog
     await library.deleteSafely(id); // tab B deletes it: nothing uses it yet, so no confirmation
     const items = open.items.map((item, i) => (i === 0 ? { ...item, symbolId: id } : item));
-    await boards.save({ ...open, items }, open.updatedAt); // tab A saves
-    expect(await findIntegrityViolations(db), fixed('R-3', 'board item')).toEqual([
-      `board ${open.id} item 0: missing symbol ${id}`,
-    ]);
+    const saved = await boards.save({ ...open, items }, open.updatedAt); // tab A saves
+    expect(saved.items[0].symbolId).toBeNull();
+    expect(await findIntegrityViolations(db)).toEqual([]);
   });
 
-  it('R-4: a talk board saved with a picture deleted in another tab keeps the dead picture id', async () => {
+  it('R-4: a talk board saved with a picture deleted in another tab empties that cell', async () => {
     const talk = TestBed.inject(TalkBoardRepository);
     const library = TestBed.inject(SymbolLibraryService);
     const open = await talk.create('Дошка');
     const { id } = await library.save(pick(2248));
     await library.deleteSafely(id);
     const cells = open.cells.map((cell, i) => (i === 0 ? { symbolId: id, label: 'вода' } : cell));
-    await talk.save({ ...open, cells });
-    expect(await findIntegrityViolations(db), fixed('R-4', 'talk cell')).toEqual([
-      `talk board ${open.id} cell 0: missing symbol ${id}`,
-    ]);
+    const saved = await talk.save({ ...open, cells });
+    expect(saved.cells[0]).toBeNull();
+    expect(await findIntegrityViolations(db)).toEqual([]);
   });
 
-  it('R-5: a board made from a template keeps pictures deleted while it was being made', async () => {
+  it('R-5: a board made from a template keeps working pictures when they are deleted while it is made', async () => {
     const boards = TestBed.inject(BoardRepository);
     const library = TestBed.inject(SymbolLibraryService);
     const create = boards.create.bind(boards);
@@ -1694,32 +1627,39 @@ describe('random-ops: known bugs, minimal reproductions', () => {
       return create(...args);
     });
     const board = await TestBed.inject(BoardTemplateService).create(BOARD_TEMPLATES[0]);
-    const violations = await findIntegrityViolations(db);
-    expect(violations.length, fixed('R-5', 'template board')).toBeGreaterThan(0);
-    expect(
-      violations.every((v) => v.startsWith(`board ${board.id} `) && v.includes('missing symbol')),
-    ).toBe(true);
+    expect(await findIntegrityViolations(db)).toEqual([]);
+    // The pictures were put back with the board, so it still shows them.
+    const ids = board.items.flatMap((item) => (item.symbolId ? [item.symbolId] : []));
+    expect(ids.length).toBeGreaterThan(0);
+    expect((await db.symbols.bulkGet(ids)).every(Boolean)).toBe(true);
   });
 
-  it('R-6: a duplicate of a board keeps the child deleted while it was being copied', async () => {
+  it('R-6: a duplicate of a board never copies a child deleted at the same time', async () => {
     const boards = TestBed.inject(BoardRepository);
     const profiles = TestBed.inject(ChildProfileRepository);
     const profile = await profiles.create(profileDetails);
     const board = await boards.create('choice', { childProfileId: profile.id });
-    const get = boards.get.bind(boards);
-    // duplicate() reads the board, and writes the copy in a separate step.
-    vi.spyOn(boards, 'get').mockImplementation(async (id) => {
-      const stored = await get(id);
-      await profiles.delete(profile.id); // another tab deletes the child right after the read
-      return stored;
-    });
-    const copy = await boards.duplicate(board.id);
-    expect(await findIntegrityViolations(db), fixed('R-6', 'duplicate')).toEqual([
-      `board ${copy.id}: missing child profile ${profile.id}`,
-    ]);
+    // Another tab deletes the child while the copy is made: either order is consistent.
+    const [copy] = await Promise.all([boards.duplicate(board.id), profiles.delete(profile.id)]);
+    expect(await findIntegrityViolations(db)).toEqual([]);
+    expect((await boards.get(copy.id))?.childProfileId).toBeUndefined();
   });
 
-  it('R-7: a talk board saved with a clip wiped by a restore in another tab keeps the dead clip id', async () => {
+  it('R-6: a duplicate drops references that are already dead in the source board', async () => {
+    const boards = TestBed.inject(BoardRepository);
+    const board = await boards.create('choice');
+    // A stored board with a dead child and picture (e.g. from a copy made before the fix).
+    await db.boards.put({
+      ...board,
+      childProfileId: 'gone',
+      items: board.items.map((item, i) => (i === 0 ? { ...item, symbolId: 'arasaac:404' } : item)),
+    });
+    const copy = await boards.duplicate(board.id);
+    expect(copy.childProfileId).toBeUndefined();
+    expect(copy.items[0].symbolId).toBeNull();
+  });
+
+  it('R-7: a talk board saved with a clip wiped by a restore in another tab drops the dead clip id', async () => {
     const talk = TestBed.inject(TalkBoardRepository);
     const backups = TestBed.inject(BackupService);
     const open = await talk.create(
@@ -1742,9 +1682,9 @@ describe('random-ops: known bugs, minimal reproductions', () => {
     const cells = open.cells.map((cell, i) =>
       i === 0 && cell ? { ...cell, recordingId: clipId } : cell,
     );
-    await talk.save({ ...open, cells }); // tab A saves the cell with its clip
-    expect(await findIntegrityViolations(db), fixed('R-7', 'talk cell clip')).toEqual([
-      `talk board ${open.id} cell 0: missing recording ${clipId}`,
-    ]);
+    const saved = await talk.save({ ...open, cells }); // tab A saves the cell with its clip
+    expect(saved.cells[0]?.recordingId).toBeUndefined();
+    expect(saved.cells[0]?.label).toBe('вода');
+    expect(await findIntegrityViolations(db)).toEqual([]);
   });
 });

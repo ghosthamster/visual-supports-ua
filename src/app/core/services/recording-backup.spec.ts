@@ -54,6 +54,15 @@ describe('teacher recordings', () => {
   });
 
   async function boardWithRecording() {
+    // Saving a talk board drops pictures that are not in the library.
+    await db.symbols.put({
+      id: 's',
+      source: 'arasaac',
+      sourceId: '1',
+      labelUk: 'мама',
+      keywords: [],
+      attribution: '',
+    });
     const id = await recordings.add(audio(), 1234);
     const board = await talk.create('Дошка', [{ symbolId: 's', label: 'мама', recordingId: id }]);
     return { id, board };

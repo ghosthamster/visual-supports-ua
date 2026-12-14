@@ -65,6 +65,7 @@ export async function findIntegrityViolations(
     const token = b.style.tokenShape;
     if (token && !TOKEN_SENTINELS.has(token)) sym(`${w} tokenShape`, token);
     prof(w, b.childProfileId);
+    if (b.type === 'week' && !b.days) out.push(`${w}: week board has no days`);
     if (b.days) {
       const total = b.days.reduce((sum, d) => sum + d.count, 0);
       if (total !== b.items.length) {

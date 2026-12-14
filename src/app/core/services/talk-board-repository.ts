@@ -59,23 +59,44 @@ export class TalkBoardRepository {
    * save never loses a recording and a successful one leaves no orphans.
    */
   save(board: TalkBoard): Promise<TalkBoard> {
-    const { talkBoards } = this.db;
-    return this.db.transaction('rw', recordingCleanupTables(this.db), async () => {
+    const { talkBoards, symbols, recordings } = this.db;
+    return this.db.transaction('rw', [...recordingCleanupTables(this.db), symbols], async () => {
       const current = await this.get(board.id);
       if (!current || current.updatedAt !== board.updatedAt) {
         throw new Error('Дошку вже змінено або видалено. Відкрийте її знову.');
       }
       if (!validTalkBoard(board)) throw new Error('Перевірте назву дошки та підписи.');
-      const saved = {
+      // A picture deleted in another tab empties its cell (as deleting a picture does), and a
+      // clip that no longer exists is dropped, so a save never stores a dangling reference.
+      const pictureIds = [
+        ...new Set(board.cells.flatMap((cell) => (cell?.symbolId ? [cell.symbolId] : []))),
+      ];
+      const foundPictures = pictureIds.length ? await symbols.bulkGet(pictureIds) : [];
+      const gone = new Set(pictureIds.filter((_, i) => !foundPictures[i]));
+      const cells = board.cells.map((cell) => (cell && gone.has(cell.symbolId) ? null : cell));
+      const clipIds = recordingIdsOf(cells);
+      const foundClips = clipIds.length
+        ? new Set(await recordings.where('id').anyOf(clipIds).primaryKeys())
+        : new Set<string>();
+      const saved: TalkBoard = {
         ...board,
         title: board.title.trim(),
+        cells: cells.map((cell) => {
+          if (!cell?.recordingId || foundClips.has(cell.recordingId)) return cell;
+          const copy = { ...cell };
+          delete copy.recordingId;
+          return copy;
+        }),
         updatedAt: Math.max(Date.now(), current.updatedAt + 1),
       };
       await talkBoards.put(saved);
+      // Clips of replaced, removed or emptied cells go too, unless another owner still uses them.
       const kept = new Set(recordingIdsOf(saved.cells));
       await deleteUnreferencedRecordings(
         this.db,
-        recordingIdsOf(current.cells).filter((id) => !kept.has(id)),
+        [...recordingIdsOf(current.cells), ...recordingIdsOf(board.cells)].filter(
+          (id) => !kept.has(id),
+        ),
       );
       return saved;
     });
