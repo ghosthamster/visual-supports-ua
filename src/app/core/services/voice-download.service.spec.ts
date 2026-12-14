@@ -440,6 +440,153 @@ describe('VoiceDownloadService', () => {
     });
   });
 
+  describe('forgetDownload() while work is in flight', () => {
+    /** Holds every Cache Storage listing until the test opens the gate. */
+    function gateCaches() {
+      const real = (globalThis as unknown as { caches: CacheStorage }).caches;
+      let open!: () => void;
+      const gate = new Promise<void>((resolve) => (open = resolve));
+      vi.stubGlobal('caches', {
+        keys: async () => {
+          await gate;
+          return real.keys();
+        },
+        open: (name: string) => real.open(name),
+      });
+      return open;
+    }
+
+    /** Answers every voice file that is waiting, until none is left. */
+    async function answerAll(fetchStub: ReturnType<typeof stubFetch>) {
+      for (let round = 0; round < 6; round++) {
+        await flush();
+        for (const item of fetchStub.pending.splice(0)) item.resolve(audio());
+      }
+    }
+
+    it('a start still waiting for the manifest does not run after the reset', async () => {
+      const files = names(3);
+      stubCaches(files);
+      let manifest!: () => void;
+      const requested: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: URL) => {
+          const url = String(input);
+          if (url.endsWith('audio/manifest.json')) {
+            return new Promise<Response>((resolve) => {
+              manifest = () => resolve(Response.json(manifestOf(files)));
+            });
+          }
+          if (url.endsWith('audio/size.json')) return Promise.resolve(Response.json({}));
+          requested.push(url);
+          return Promise.resolve(audio());
+        }),
+      );
+      const service = create();
+      const run = service.start();
+      await flush();
+
+      service.forgetDownload();
+      manifest();
+      await run;
+      await flush();
+
+      expect(requested).toEqual([]);
+      expect(service.phase()).toBe('idle');
+      expect(service.saved()).toBe(0);
+      expect(service.complete()).toBe(false);
+      expect(localStorage.getItem(VOICE_OFFLINE_STORAGE_KEY)).toBeNull();
+    });
+
+    it('a download that is stopped by the reset leaves the service idle, with no marker', async () => {
+      const fetchStub = stubFetch(names(4));
+      const service = create();
+      const run = service.start();
+      await flush();
+      expect(fetchStub.pending.length).toBeGreaterThan(0);
+
+      service.forgetDownload();
+      await run;
+      await flush();
+
+      expect(fetchStub.pending.every((item) => item.signal?.aborted)).toBe(true);
+      expect(service.phase()).toBe('idle');
+      expect(service.saved()).toBe(0);
+      expect(service.complete()).toBe(false);
+      expect(localStorage.getItem(VOICE_OFFLINE_STORAGE_KEY)).toBeNull();
+    });
+
+    it('a run that had fetched every file and was checking the cache writes no marker', async () => {
+      const fetchStub = stubFetch(names(3));
+      const openCaches = gateCaches();
+      const service = create();
+      const run = service.start();
+      await answerAll(fetchStub);
+      expect(service.saved()).toBe(3);
+
+      service.forgetDownload();
+      openCaches();
+      await run;
+
+      expect(service.phase()).toBe('idle');
+      expect(service.saved()).toBe(0);
+      expect(service.complete()).toBe(false);
+      expect(localStorage.getItem(VOICE_OFFLINE_STORAGE_KEY)).toBeNull();
+    });
+
+    it('a new download started after the reset is not disturbed by the old one ending', async () => {
+      const files = names(3);
+      const fetchStub = stubFetch(files);
+      const openCaches = gateCaches();
+      const service = create();
+      const old = service.start();
+      await answerAll(fetchStub);
+
+      service.forgetDownload();
+      const fresh = service.start();
+      await flush();
+      expect(service.phase()).toBe('running');
+      openCaches();
+      await old;
+      await flush();
+      expect(service.phase()).toBe('running');
+
+      await answerAll(fetchStub);
+      await fresh;
+      expect(service.phase()).toBe('finished');
+      expect(service.saved()).toBe(3);
+      expect(service.complete()).toBe(true);
+      expect(localStorage.getItem(VOICE_OFFLINE_STORAGE_KEY)).not.toBeNull();
+    });
+
+    it('a stored marker that was being checked when the reset came is not applied', async () => {
+      const files = names(4);
+      const fetchStub = stubFetch(files);
+      const first = create();
+      const run = first.start();
+      await flush();
+      await drain(fetchStub, first);
+      await run;
+      expect(localStorage.getItem(VOICE_OFFLINE_STORAGE_KEY)).not.toBeNull();
+
+      stubFetch(files);
+      const openCaches = gateCaches();
+      const later = create();
+      const preparing = later.prepare();
+      await flush();
+      // «Видалити всі дані» clears the marker, then resets the service.
+      localStorage.removeItem(VOICE_OFFLINE_STORAGE_KEY);
+      later.forgetDownload();
+      openCaches();
+      await preparing;
+
+      expect(later.complete()).toBe(false);
+      expect(later.saved()).toBe(0);
+      expect(later.outdated()).toBe(false);
+    });
+  });
+
   describe('environment', () => {
     afterEach(() => {
       Reflect.deleteProperty(navigator, 'serviceWorker');

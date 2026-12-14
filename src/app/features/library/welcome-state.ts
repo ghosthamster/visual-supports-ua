@@ -1,6 +1,7 @@
+import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
 import { Injectable } from '@angular/core';
 
-export const WELCOME_DISMISSED_KEY = 'vs-ua-welcome-dismissed';
+export const WELCOME_DISMISSED_KEY = APP_LOCAL_STORAGE_KEYS.welcomeDismissed;
 
 export type WelcomeStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -27,6 +28,11 @@ export class WelcomeState {
     } catch {
       return this.dismissedInMemory;
     }
+  }
+
+  /** Shows the welcome again, after the stored flag was cleared. */
+  reset(): void {
+    this.dismissedInMemory = false;
   }
 
   dismiss(storage?: WelcomeStorage | null): void {

@@ -36,3 +36,35 @@ export async function deleteUnreferencedRecordings(
   if (orphans.length) await db.recordings.bulkDelete(orphans);
   return orphans;
 }
+
+/** A clip is only swept once it is this old: an editor open now (or a draft) may still own it. */
+export const ORPHAN_RECORDING_GRACE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Deletes recordings that nothing refers to and that are older than {@link ORPHAN_RECORDING_GRACE_MS}.
+ * An editor stores a clip the moment it is recorded and saves its owner later; when the tab is
+ * closed in between, its own clean-up never runs and the clip would stay for ever.
+ *
+ * `keep` lists clips an editor of this tab holds in memory without a saved owner (the scale editor
+ * keeps the levels it cut off). They are skipped however old they are. References are read inside
+ * the same transaction that deletes, so a save cannot slip in between.
+ */
+export async function sweepOrphanRecordings(
+  db: AppDb,
+  now = Date.now(),
+  graceMs = ORPHAN_RECORDING_GRACE_MS,
+  keep: Iterable<string> = [],
+): Promise<string[]> {
+  const kept = new Set(keep);
+  return db.transaction('rw', recordingCleanupTables(db), async () => {
+    const old = await db.recordings
+      .where('createdAt')
+      .below(now - graceMs)
+      .primaryKeys();
+    if (!old.length) return [];
+    const used = await referencedRecordingIds(db);
+    const orphans = old.filter((id) => !used.has(id) && !kept.has(id));
+    if (orphans.length) await db.recordings.bulkDelete(orphans);
+    return orphans;
+  });
+}

@@ -1,3 +1,4 @@
+import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
 import { ARASAAC_ATTRIBUTION, SymbolRecord } from '../../core/models';
 import { arasaacImageUrl, resolveVocabularyEntry } from '../card-sets/card-sets.data';
 import { BUILTIN_SEQUENCES } from './sequences';
@@ -150,7 +151,7 @@ export const STARTER = [
   'суп',
   'конструктор',
 ].map((label) => 'word:' + label);
-export const STORAGE_KEY = 'vs.activities.v1';
+export const STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.activities;
 
 const initial: ActivityConfig = {
   kind: 'pairs',

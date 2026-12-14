@@ -6,6 +6,8 @@ import {
   BoardConflictError,
   BoardDeletedError,
   BoardRepository,
+  boardUsesSymbol,
+  clearBoardSymbol,
   resizeTokens,
 } from './board-repository';
 import { SettingsService } from './settings.service';
@@ -294,31 +296,34 @@ describe('BoardRepository', () => {
       await addSymbols('arasaac:1');
       const reward = await repo.create('token');
       reward.reward = { symbolId: 'arasaac:1', done: false };
-      await repo.save(reward);
-      const shape = await repo.create('token');
+      const shape = await board('token');
       shape.style.tokenShape = 'arasaac:1';
-      await repo.save(shape);
-      expect(await repo.countBoardsUsingSymbol('arasaac:1')).toBe(4);
-      expect(await repo.countBoardsUsingSymbol('arasaac:other')).toBe(2);
-      expect(await repo.countBoardsUsingSymbol('arasaac:none')).toBe(0);
+      for (const used of [schedule, reward, shape]) {
+        expect(boardUsesSymbol(used, 'arasaac:1')).toBe(true);
+        expect(boardUsesSymbol(used, 'arasaac:none')).toBe(false);
+      }
+      expect(boardUsesSymbol(await board('choice'), 'arasaac:1')).toBe(false);
     });
 
-    it('clears steps, reward and token shape on every board that used the symbol', async () => {
-      const { schedule, token, unrelated } = await boardsUsing('arasaac:1');
-      expect(await repo.removeSymbolReferences('arasaac:1')).toBe(2);
+    it('clears steps, reward and token shape, and leaves other pictures alone', async () => {
+      const schedule = await board('schedule');
+      schedule.items[0] = { symbolId: 'arasaac:1', done: true };
+      schedule.items[1] = { symbolId: 'arasaac:1', done: true };
+      schedule.items[2] = { symbolId: 'arasaac:other', done: true };
+      const token = await board('token');
+      token.reward = { symbolId: 'arasaac:1', done: false };
+      token.style.tokenShape = 'arasaac:1';
 
-      const cleaned = await repo.get(schedule.id);
-      expect(cleaned?.items[0]).toEqual({ symbolId: null, done: false });
-      expect(cleaned?.items[1]).toEqual({ symbolId: null, done: false });
-      expect(cleaned?.items[2]).toEqual({ symbolId: 'arasaac:other', done: true });
-      expect(cleaned?.updatedAt).toBeGreaterThan(schedule.updatedAt);
+      const cleaned = clearBoardSymbol(schedule, 'arasaac:1', 0);
+      expect(cleaned.items[0]).toEqual({ symbolId: null, done: false });
+      expect(cleaned.items[1]).toEqual({ symbolId: null, done: false });
+      expect(cleaned.items[2]).toEqual({ symbolId: 'arasaac:other', done: true });
+      expect(cleaned.updatedAt).toBeGreaterThan(schedule.updatedAt);
 
-      const tokenAfter = await repo.get(token.id);
-      expect(tokenAfter?.reward).toEqual({ symbolId: null, done: false });
-      expect(tokenAfter?.style.tokenShape).toBe('star');
-      expect((await repo.get(unrelated.id))?.items[0].symbolId).toBe('arasaac:other');
-      expect(await repo.countBoardsUsingSymbol('arasaac:1')).toBe(0);
-      expect(await repo.removeSymbolReferences('arasaac:1')).toBe(0);
+      const tokenAfter = clearBoardSymbol(token, 'arasaac:1', 0);
+      expect(tokenAfter.reward).toEqual({ symbolId: null, done: false });
+      expect(tokenAfter.style.tokenShape).toBe('star');
+      expect(boardUsesSymbol(tokenAfter, 'arasaac:1')).toBe(false);
     });
   });
 });

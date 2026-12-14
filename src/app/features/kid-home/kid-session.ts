@@ -1,3 +1,4 @@
+import { APP_SESSION_STORAGE_KEYS } from '../../core/app-storage';
 import { inject, Injectable, signal } from '@angular/core';
 import {
   type ActivatedRouteSnapshot,
@@ -8,7 +9,7 @@ import {
   type UrlSegment,
 } from '@angular/router';
 
-export const KID_SESSION_STORAGE_KEY = 'vs-ua-kid-session';
+export const KID_SESSION_STORAGE_KEY = APP_SESSION_STORAGE_KEYS.kidSession;
 
 export interface KidRouteData {
   readonly kidAllowed?: boolean;

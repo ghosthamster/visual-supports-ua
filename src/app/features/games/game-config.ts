@@ -1,3 +1,4 @@
+import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
 import type { SymbolRecord } from '../../core/models';
 import { CATEGORY_LABELS } from '../../data/category-labels';
 import { VOCABULARY_PINS } from '../../data/vocabulary-pins';
@@ -47,9 +48,9 @@ export const CATEGORIES = Object.entries(CATEGORY_LABELS)
   .map(([category, name]) => ({
     id: 'category:' + category,
     name,
-    labels: VOCABULARY_PINS.filter((entry) => entry.category === category && isPicture(entry.uk)).map(
-      (entry) => entry.uk,
-    ),
+    labels: VOCABULARY_PINS.filter(
+      (entry) => entry.category === category && isPicture(entry.uk),
+    ).map((entry) => entry.uk),
   }))
   .filter(({ labels }) => labels.length >= 2);
 
@@ -95,7 +96,7 @@ export interface GameConfig {
   sequence: SequenceSettings;
 }
 
-export const STORAGE_KEY = 'vs.games.v1';
+export const STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.games;
 export const DEFAULT_CONFIG: GameConfig = {
   game: 'pairs',
   counts: { pairs: 4, odd: 3, sort: 2, show: 3, sequence: 0 },

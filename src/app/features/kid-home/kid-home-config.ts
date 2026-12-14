@@ -1,9 +1,10 @@
+import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
 import type { Board, BoardType, Story } from '../../core/models';
 import type { Scale } from '../../core/scale';
 import { grid, type TalkBoard } from '../../core/talk-board';
 import { clampSeconds } from '../timer/timer-settings';
 
-export const KID_HOME_STORAGE_KEY = 'vs-ua-kid-home';
+export const KID_HOME_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.kidHome;
 export const MAX_KID_TILES = 6;
 
 export type KidTileKind = 'board' | 'story' | 'talk' | 'scale' | 'timer' | 'games';
@@ -41,12 +42,7 @@ export interface KidTimerTile {
 export const GAMES_TILE = { id: 'games', kind: 'games' } as const;
 
 export type KidTileConfig =
-  | typeof GAMES_TILE
-  | KidBoardTile
-  | KidStoryTile
-  | KidTalkTile
-  | KidScaleTile
-  | KidTimerTile;
+  typeof GAMES_TILE | KidBoardTile | KidStoryTile | KidTalkTile | KidScaleTile | KidTimerTile;
 
 export interface KidHomeConfig {
   readonly tiles: readonly KidTileConfig[];

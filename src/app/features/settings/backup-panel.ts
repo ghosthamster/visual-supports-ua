@@ -7,7 +7,12 @@ import {
   type RecordingExportInfo,
 } from '../../core/services/backup.service';
 import { VoiceSettingsService } from '../../core/services/voice-settings.service';
-import { THEME_STORAGE_KEY, ThemeService } from '../../core/theme.service';
+import { clearAppStorage } from '../../core/app-storage';
+import { VoiceDownloadService } from '../../core/services/voice-download.service';
+import { ThemeService } from '../../core/theme.service';
+import { KidHomeStore } from '../kid-home/kid-home-store';
+import { KidSession } from '../kid-home/kid-session';
+import { WelcomeState } from '../library/welcome-state';
 
 interface PendingBackup {
   file: File;
@@ -35,6 +40,10 @@ export class BackupPanel {
   private readonly service = inject(BackupService);
   private readonly theme = inject(ThemeService);
   private readonly voice = inject(VoiceSettingsService);
+  private readonly voiceDownload = inject(VoiceDownloadService);
+  private readonly kidHome = inject(KidHomeStore);
+  private readonly kidSession = inject(KidSession);
+  private readonly welcome = inject(WelcomeState);
   protected readonly confirmed = confirmed;
   protected readonly megabytes = megabytes;
   protected readonly limitBytes = MAX_BACKUP_RECORDING_BYTES;
@@ -158,13 +167,16 @@ export class BackupPanel {
     dialog.close();
     return this.run(async () => {
       await this.service.clearAll();
-      try {
-        localStorage.removeItem(THEME_STORAGE_KEY);
-      } catch {
-        // Storage may be blocked; the theme is not personal data.
-      }
+      // Every key the app keeps in the browser (see app-storage.ts), then the in-memory copies.
+      // The downloaded voice files stay in the browser's cache: they are public, and removing
+      // them would take the offline dictionary away. Only the «downloaded» marker goes.
+      clearAppStorage();
       this.theme.setTheme('auto');
       this.voice.reset();
+      this.voiceDownload.forgetDownload();
+      this.kidHome.reloadFromStorage();
+      this.kidSession.end();
+      this.welcome.reset();
       this.resetSettings.emit();
       this.status.set('Усі локальні дані видалено.');
     });

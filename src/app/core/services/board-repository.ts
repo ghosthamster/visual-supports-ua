@@ -312,37 +312,6 @@ export class BoardRepository {
     await this.db.boards.delete(id);
   }
 
-  /** Counts regular and communication boards once each, including hidden cells. */
-  async countBoardsUsingSymbol(symbolId: string): Promise<number> {
-    const { boards, talkBoards } = this.db;
-    return this.db.transaction('r', boards, talkBoards, async () => {
-      const [regular, talk] = await Promise.all([
-        boards.filter((board) => boardUsesSymbol(board, symbolId)).count(),
-        talkBoards.filter((board) => talkBoardUsesSymbol(board, symbolId)).count(),
-      ]);
-      return regular + talk;
-    });
-  }
-
-  /** Clears every reference on both kinds of board and returns how many boards changed. */
-  async removeSymbolReferences(symbolId: string): Promise<number> {
-    const { boards, talkBoards } = this.db;
-    return this.db.transaction('rw', boards, talkBoards, async () => {
-      const affected = await boards.filter((board) => boardUsesSymbol(board, symbolId)).toArray();
-      const affectedTalk = await talkBoards
-        .filter((board) => talkBoardUsesSymbol(board, symbolId))
-        .toArray();
-      const now = Date.now();
-      for (const board of affected) {
-        await boards.put(clearBoardSymbol(board, symbolId, now));
-      }
-      for (const board of affectedTalk) {
-        await talkBoards.put(clearTalkBoardSymbol(board, symbolId, now));
-      }
-      return affected.length + affectedTalk.length;
-    });
-  }
-
   private async requireBoard(id: string): Promise<Board> {
     const board = await this.get(id);
     if (!board) throw new BoardDeletedError('Дошку не знайдено.');

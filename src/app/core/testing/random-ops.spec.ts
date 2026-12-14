@@ -1602,16 +1602,18 @@ describe('random-ops: fixed bugs, minimal regressions', () => {
     expect(await findIntegrityViolations(db)).toEqual([]);
   });
 
-  it('R-4: a talk board saved with a picture deleted in another tab empties that cell', async () => {
+  // R-4 is not a bug: a talk cell whose picture is gone keeps its label (and voice) and shows as a
+  // label-only tile, the same rule as for imported files (see integrity.ts policy).
+  it('R-4: a talk board saved with a picture deleted in another tab keeps the cell as a label-only tile', async () => {
     const talk = TestBed.inject(TalkBoardRepository);
     const library = TestBed.inject(SymbolLibraryService);
     const open = await talk.create('Дошка');
     const { id } = await library.save(pick(2248));
     await library.deleteSafely(id);
     const cells = open.cells.map((cell, i) => (i === 0 ? { symbolId: id, label: 'вода' } : cell));
-    const saved = await talk.save({ ...open, cells });
-    expect(saved.cells[0]).toBeNull();
+    await talk.save({ ...open, cells });
     expect(await findIntegrityViolations(db)).toEqual([]);
+    expect((await talk.get(open.id))?.cells[0]).toMatchObject({ symbolId: id, label: 'вода' });
   });
 
   it('R-5: a board made from a template keeps working pictures when they are deleted while it is made', async () => {

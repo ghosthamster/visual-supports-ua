@@ -1,4 +1,5 @@
-export const PAPER_KEY = 'vs.paper.v1';
+import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
+export const PAPER_KEY = APP_LOCAL_STORAGE_KEYS.paper;
 
 export const TYPES = [
   { id: 'grid', title: 'Клітинка' },

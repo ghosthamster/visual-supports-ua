@@ -24,6 +24,7 @@ describe('Settings', () => {
     saveData: signal(false),
     manifestFailed: signal(false),
     prepare: () => Promise.resolve(),
+    forgetDownload: vi.fn(),
   };
   let fixture: ComponentFixture<Settings>;
   let root: HTMLElement;
