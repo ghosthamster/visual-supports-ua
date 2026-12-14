@@ -735,10 +735,37 @@ describe('Board routes', () => {
         });
         type('.board-title', 'Нова назва');
         await vi.advanceTimersByTimeAsync(500);
+        harness.detectChanges();
         const shown = page.session.board()!;
         expect(shown.reward).toEqual({ symbolId: null, done: false });
         expect(shown.style.tokenShape).toBe('star');
         expect(shown.childProfileId).toBeUndefined();
+        expect(el('.sync-note').textContent).toContain('Деякі символи видалено');
+        expect(el('.sync-note').textContent).toContain('Профіль дитини видалено');
+      });
+
+      it('keeps undo available after cleanup and clears the announcement on reload', async () => {
+        const originalTitle = board.title;
+        const page = await edit();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        repo.save.mockImplementation(async (changed) => (board = withoutPicture(changed)));
+        type('.board-title', 'Нова назва');
+        await vi.advanceTimersByTimeAsync(500);
+        harness.detectChanges();
+        expect(el('.sync-note').textContent).toContain('символи видалено');
+
+        el('.undo').click();
+        harness.detectChanges();
+        expect(el('.sync-note').textContent).toBe('');
+        await vi.advanceTimersByTimeAsync(500);
+        harness.detectChanges();
+        expect(board.title).toBe(originalTitle);
+        expect(board.items[0].symbolId).toBeNull();
+        expect(el('.sync-note').textContent).toContain('символи видалено');
+
+        await page.session.reload();
+        harness.detectChanges();
+        expect(el('.sync-note').textContent).toBe('');
       });
 
       it('leaves the board and the note alone when nothing was dropped', async () => {

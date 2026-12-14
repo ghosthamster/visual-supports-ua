@@ -70,7 +70,7 @@ export class BoardSession {
         : openingDay(length),
   });
   readonly error = signal('');
-  /** Polite announcement after a save changed what the teacher sees (a picture was removed). */
+  /** Polite announcement after a save removes a missing picture or child profile. */
   readonly syncNote = signal('');
   readonly status = signal<'saved' | 'saving' | 'failed' | 'conflict'>('saved');
   readonly images = computed(() =>
@@ -163,6 +163,7 @@ export class BoardSession {
     this.pending = [];
     this.saving = Promise.resolve(true);
     this.status.set('saved');
+    this.syncNote.set('');
     this.board.set(undefined);
     this.releaseUnused(new Set());
     this.error.set('Цю дошку видалено');
@@ -173,6 +174,7 @@ export class BoardSession {
     clearTimeout(this.timer);
     this.pending = [];
     this.saving = Promise.resolve(true);
+    this.syncNote.set('');
     this.revision.update((value) => value + 1);
     // Reloading the board already on screen keeps it visible until the fresh copy is
     // ready, so Show stays in fullscreen; resolvePictures releases unused images.
@@ -342,13 +344,19 @@ export class BoardSession {
     else next.style.tokenShape = shape(saved);
     if (saved.childProfileId === undefined) delete next.childProfileId;
     else next.childProfileId = saved.childProfileId;
-    const dropped =
+    const droppedPicture =
       board.items.some((item, i) => item.symbolId && !saved.items[i]?.symbolId) ||
       (board.reward?.symbolId && !saved.reward?.symbolId) ||
-      (!!board.childProfileId && !saved.childProfileId) ||
       (shape(board) !== shape(saved) && !['star', 'smiley'].includes(shape(board) ?? 'star'));
+    const notes: string[] = [];
+    if (droppedPicture) {
+      notes.push('Деякі символи видалено в іншій вкладці — їх прибрано з дошки.');
+    }
+    if (board.childProfileId && !saved.childProfileId) {
+      notes.push('Профіль дитини видалено в іншій вкладці — його від’єднано від дошки.');
+    }
     this.board.set(next);
-    if (dropped) this.syncNote.set('Деякі символи видалено в іншій вкладці — їх прибрано з дошки.');
+    if (notes.length) this.syncNote.set(notes.join(' '));
     const generation = this.generation;
     void this.resolvePictures(next).catch(() => {
       if (generation === this.generation) this.error.set('Не вдалося завантажити символи.');
