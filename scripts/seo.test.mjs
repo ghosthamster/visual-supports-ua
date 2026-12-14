@@ -19,6 +19,18 @@ test('sitemap lists only real top-level routes, once each', () => {
   }
 });
 
+test('every sitemap URL is its own canonical page, and every canonical section is in the sitemap', () => {
+  const strategy = read('src/app/core/app-title-strategy.ts');
+  const list = strategy.match(/CANONICAL_SECTIONS = \[([\s\S]*?)\];/);
+  assert.ok(list, 'CANONICAL_SECTIONS not found');
+  const sections = [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+  const listed = urls
+    .map((url) => url.slice('https://visualhelp.party/'.length))
+    .filter(Boolean)
+    .sort();
+  assert.deepEqual(sections, listed);
+});
+
 test('robots.txt allows the site, hides app-only screens and names the sitemap', () => {
   const robots = read('public/robots.txt');
   assert.match(robots, /^Allow: \/$/m);
