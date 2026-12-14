@@ -192,6 +192,12 @@
         <ng-container *ngTemplateOutlet="number; context: numberField('margin')" />
         <ng-container *ngTemplateOutlet="number; context: numberField('pages')" />
       </div>
+      @if (o.margin < 5) {
+        <p class="hint" role="note">
+          Багато принтерів не друкують ближче ніж 4–5 мм від краю аркуша — лінії біля краю можуть
+          обрізатися.
+        </p>
+      }
     </section>
   </div>
   <div class="preview">
