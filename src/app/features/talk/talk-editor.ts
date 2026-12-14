@@ -248,6 +248,7 @@ export class TalkEditor {
         const saved = await this.repo.save(snapshot);
         if (this.board() === snapshot) {
           this.board.set(saved);
+          await this.forgetDeletedPictures();
           this.status.set('saved');
           return;
         }
@@ -263,6 +264,17 @@ export class TalkEditor {
     } finally {
       this.saving = undefined;
     }
+  }
+
+  /**
+   * A picture deleted in another tab stays in `records` until reload. The saved cell keeps its
+   * label (a label-only tile), so stop showing the cached picture for it.
+   */
+  private async forgetDeletedPictures() {
+    const records = this.records();
+    const missing = await this.repo.missingPictures(records.keys());
+    if (!missing.size || this.records() !== records) return;
+    this.records.set(new Map([...records].filter(([id]) => !missing.has(id))));
   }
 
   async canLeave() {
