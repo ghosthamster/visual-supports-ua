@@ -541,18 +541,25 @@ function keepLocalClips<T extends { recordingId?: string }>(
   key: (item: T) => string,
 ): (T | null)[] {
   const available = new Map<string, string[]>();
-  const seen = new Set<string>();
   for (const item of local) {
-    if (!item?.recordingId || seen.has(item.recordingId)) continue;
-    seen.add(item.recordingId);
-    const clips = available.get(key(item)) ?? [];
+    if (!item?.recordingId) continue;
+    const content = key(item);
+    const clips = available.get(content) ?? [];
     clips.push(item.recordingId);
-    available.set(key(item), clips);
+    available.set(content, clips);
   }
+  const used = new Set(recordingIdsOf(incoming));
   return incoming.map((item) => {
     if (!item || item.recordingId) return item;
-    const recordingId = available.get(key(item))?.shift();
-    return recordingId ? { ...item, recordingId } : item;
+    const clips = available.get(key(item));
+    // A shared clip is eligible under every local key, until a matching incoming item takes it.
+    while (clips?.length) {
+      const recordingId = clips.shift()!;
+      if (used.has(recordingId)) continue;
+      used.add(recordingId);
+      return { ...item, recordingId };
+    }
+    return item;
   });
 }
 
@@ -945,27 +952,6 @@ export class BackupService {
         const newStories = stories.filter(
           (story, i) => !localStories[i] || story.updatedAt > localStories[i].updatedAt,
         );
-        if (withoutRecordings) {
-          // See keepLocalClips: this file says nothing about the teacher's clips.
-          for (const board of newTalk) {
-            const local = localTalk[talkBoards.indexOf(board)];
-            if (local) board.cells = keepLocalClips(board.cells, local.cells, cellKey);
-          }
-          for (const scale of newScales) {
-            const local = localScales[scales.indexOf(scale)];
-            if (local)
-              scale.levels = keepLocalClips(
-                scale.levels,
-                local.levels,
-                levelKey,
-              ) as typeof scale.levels;
-          }
-          for (const story of newStories) {
-            const local = localStories[stories.indexOf(story)];
-            if (local)
-              story.pages = keepLocalClips(story.pages, local.pages, pageKey) as typeof story.pages;
-          }
-        }
         const localPassports = await db.passports.bulkGet(passports.map(({ id }) => id));
         const newPassports = passports.filter(
           (passport, i) => !localPassports[i] || passport.updatedAt > localPassports[i].updatedAt,
@@ -1008,6 +994,27 @@ export class BackupService {
         await db.passports.bulkPut(newPassports);
         await db.keyringSets.bulkPut(newKeyring);
         await this.mergeRecordings(recordings, newTalk, newScales, newStories);
+        if (withoutRecordings) {
+          // Compare stored ids after photo remapping, and attach local clips after import remapping.
+          for (const board of newTalk) {
+            const local = localTalk[talkBoards.indexOf(board)];
+            if (local) board.cells = keepLocalClips(board.cells, local.cells, cellKey);
+          }
+          for (const scale of newScales) {
+            const local = localScales[scales.indexOf(scale)];
+            if (local)
+              scale.levels = keepLocalClips(
+                scale.levels,
+                local.levels,
+                levelKey,
+              ) as typeof scale.levels;
+          }
+          for (const story of newStories) {
+            const local = localStories[stories.indexOf(story)];
+            if (local)
+              story.pages = keepLocalClips(story.pages, local.pages, pageKey) as typeof story.pages;
+          }
+        }
         await db.talkBoards.bulkPut(newTalk);
         await db.scales.bulkPut(newScales);
         const localBoards = await db.boards.bulkGet(boards.map(({ id }) => id));

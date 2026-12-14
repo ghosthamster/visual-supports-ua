@@ -6,7 +6,7 @@ import { ORPHAN_RECORDING_GRACE_MS } from './recording-cleanup';
 import { resizeCells, type TalkBoard, type TalkCell } from '../talk-board';
 import { defaultScaleLevels } from '../scale';
 import { assertIntegrity } from '../testing/integrity';
-import { audioBlob, PICTOGRAM_ID, pictogramRecord } from '../testing/seed';
+import { audioBlob, PHOTO_ID, photoRecord, PICTOGRAM_ID, pictogramRecord } from '../testing/seed';
 import { BackupService } from './backup.service';
 import { newId } from './record-utils';
 import { RecordingRepository } from './recording-repository';
@@ -164,6 +164,38 @@ describe('merge of a recordings-omitted file keeps clips by content', () => {
     await assertIntegrity(db);
   });
 
+  it('matches a talk cell against the resolved photo id after a collision', async () => {
+    const localClip = await clip(1);
+    const importedClip = await clip(2);
+    await db.symbols.put(photoRecord());
+    const board = await addTalk('2×2', [
+      { symbolId: PHOTO_ID, label: 'фото', recordingId: localClip },
+      null,
+      null,
+      null,
+    ]);
+    const file = await newerFile();
+    const idFromPreviousImport = PHOTO_ID + '-2';
+    await db.symbols.bulkPut([
+      photoRecord(8),
+      { ...photoRecord(), id: idFromPreviousImport },
+    ]);
+    board.cells[1] = {
+      symbolId: idFromPreviousImport,
+      label: 'фото',
+      recordingId: importedClip,
+    };
+    await db.talkBoards.put(board);
+
+    await backups.importBackup(asBlob(file), 'merge');
+
+    expect((await db.talkBoards.get(board.id))?.cells[0]).toMatchObject({
+      symbolId: idFromPreviousImport,
+      recordingId: importedClip,
+    });
+    expect(await recordings.get(localClip)).toBeDefined();
+  });
+
   it('story pages with identical text are swapped without losing or sharing a clip', async () => {
     const [a, b] = [await clip(1), await clip(2)];
     await addStory([
@@ -192,6 +224,21 @@ describe('merge of a recordings-omitted file keeps clips by content', () => {
 
     const used = (await db.stories.toArray())[0].pages.map((page) => page.recordingId);
     expect(used).toEqual([a, undefined, undefined]);
+    await assertIntegrity(db);
+  });
+
+  it('keeps a shared clip when only its second content key survives the merge', async () => {
+    const shared = await clip(1);
+    await addStory([
+      { text: 'Перша', recordingId: shared },
+      { text: 'Друга', recordingId: shared },
+    ]);
+    const file = await newerFile();
+    file.stories[0].pages.shift();
+
+    await backups.importBackup(asBlob(file), 'merge');
+
+    expect(await pageClips()).toEqual([['Друга', shared]]);
     await assertIntegrity(db);
   });
 
