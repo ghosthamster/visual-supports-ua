@@ -154,7 +154,7 @@ export class ScaleEditorPage {
         ? [...current.levels.slice(nextCount), ...this.spareLevels()]
         : this.spareLevels().slice(nextCount - current.levelCount);
     const levels = resizeScaleLevels(current.levels, nextCount, this.spareLevels());
-    this.spareLevels.set(spare);
+    this.setSpareLevels(spare);
     this.update({ levelCount: nextCount, levels }, false);
   }
 
@@ -234,12 +234,22 @@ export class ScaleEditorPage {
   }
 
   /**
+   * The levels cut off by a lower count live only in this editor, with their clips: no saved scale
+   * uses those any more. The start-up sweep of this tab is told to leave them alone.
+   */
+  private setSpareLevels(levels: readonly ScaleLevel[]): void {
+    this.spareLevels.set(levels);
+    this.recordings.protectClips(this, recordingIdsOf(levels));
+  }
+
+  /**
    * Leaving the scale (or opening another): recordings made here that no saved scale uses, and
    * those of levels that were cut off for good, are deleted. A recording that a save is still
    * writing is waited for first.
    */
   private releaseRecordings(): void {
     const spare = recordingIdsOf(this.spareLevels());
+    this.recordings.protectClips(this, []);
     const made = [...this.made];
     this.made.clear();
     void (this.saving ?? Promise.resolve()).then(() =>
@@ -255,7 +265,7 @@ export class ScaleEditorPage {
     this.error.set('');
     this.scale.set(undefined);
     this.records.set(new Map());
-    this.spareLevels.set([]);
+    this.setSpareLevels([]);
     this.notice.set('');
     try {
       const found = await this.repo.get(id);

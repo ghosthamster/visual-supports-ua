@@ -39,7 +39,7 @@ import { PASSPORT_SECTION_IDS, validPassport } from '../passport';
 import { validKeyringSet, type KeyringSet } from '../keyring';
 import { clearScaleSymbol, validScale, type Scale } from '../scale';
 import { parseDays } from '../week';
-import { clearTalkBoardSymbol, validTalkBoard, type TalkBoard, type TalkCell } from '../talk-board';
+import { validTalkBoard, type TalkBoard, type TalkCell } from '../talk-board';
 import { APP_DB } from './app-db';
 import { clearBoardSymbol } from './board-repository';
 import { newId } from './record-utils';
@@ -452,6 +452,12 @@ function clearMissing<T extends { updatedAt: number }>(
  * an import never leaves a record that points at nothing. Texts and labels stay; a picture slot
  * simply becomes empty. A photo is only trusted when the file carries it: an unrelated local photo
  * must never bind to a missing one.
+ *
+ * Talk boards are the one exception. A talk cell is a word the child taps and hears, and its
+ * picture is only decoration: the cell keeps its label, colour group and recording, and keeps the
+ * missing picture id too (the model requires one). Every view shows such a cell as a label-only
+ * tile, and the teacher can pick a picture again. Clearing the cell would silently delete a word
+ * and its recording.
  */
 function pruneMissingSymbols<
   D extends Pick<
@@ -479,14 +485,6 @@ function pruneMissingSymbols<
       story.pages.flatMap((page) => page.symbolIds),
       known,
       clearStorySymbol,
-    ),
-  );
-  const talkBoards = data.talkBoards.map((board) =>
-    clearMissing(
-      board,
-      board.cells.map((cell) => cell?.symbolId),
-      known,
-      clearTalkBoardSymbol,
     ),
   );
   const scales = data.scales.map((scale) =>
@@ -520,7 +518,7 @@ function pruneMissingSymbols<
   return {
     boards,
     stories,
-    talkBoards,
+    talkBoards: data.talkBoards,
     scales,
     passports: data.passports,
     keyringSets: data.keyringSets,
@@ -529,26 +527,39 @@ function pruneMissingSymbols<
 }
 
 /**
- * A file exported without recordings carries no clip ids at all. When one of its rows wins a merge,
- * it keeps the local clip at the same position as long as it still says the same words: the file
- * only means «unknown», never «the teacher removed the recording». A changed text drops the clip
- * (it would voice the wrong words).
+ * A file exported without recordings carries no clip ids at all, and says nothing about them: it
+ * never means «the teacher removed the recording». When one of its rows wins a merge, each item
+ * gets back a local clip by what it says, never by where it sits: a reordered page or a resized
+ * board keeps every clip. `key` is the spoken text of an item. A local clip goes to at most one
+ * incoming item, in order, so items with equal words never share a clip. An item whose words
+ * changed gets none (the old clip would voice the wrong words); that clip stays stored, unused,
+ * for the start-up sweep to remove (see the caller).
  */
 function keepLocalClips<T extends { recordingId?: string }>(
   incoming: readonly (T | null)[],
   local: readonly (T | null)[],
-  words: (item: T) => string,
+  key: (item: T) => string,
 ): (T | null)[] {
-  return incoming.map((item, index) => {
-    const old = local[index];
-    if (!item || item.recordingId || !old?.recordingId || words(item) !== words(old)) return item;
-    return { ...item, recordingId: old.recordingId };
+  const available = new Map<string, string[]>();
+  const seen = new Set<string>();
+  for (const item of local) {
+    if (!item?.recordingId || seen.has(item.recordingId)) continue;
+    seen.add(item.recordingId);
+    const clips = available.get(key(item)) ?? [];
+    clips.push(item.recordingId);
+    available.set(key(item), clips);
+  }
+  return incoming.map((item) => {
+    if (!item || item.recordingId) return item;
+    const recordingId = available.get(key(item))?.shift();
+    return recordingId ? { ...item, recordingId } : item;
   });
 }
 
-const cellWords = (cell: TalkCell) => cell.label;
-const levelWords = (level: Scale['levels'][number]) => `${level.label}\n${level.strategy ?? ''}`;
-const pageWords = (page: StoryPage) => page.text;
+const cellKey = (cell: TalkCell) => JSON.stringify([cell.label, cell.symbolId]);
+const levelKey = (level: Scale['levels'][number]) =>
+  JSON.stringify([level.label, level.strategy ?? '']);
+const pageKey = (page: StoryPage) => page.text;
 
 async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
   if (a.size !== b.size) return false;
@@ -895,7 +906,7 @@ export class BackupService {
       }
       const { boards, stories, talkBoards, scales, passports, keyringSets, childProfiles } =
         pruneMissingSymbols(parsed, knownSymbols);
-      // A cleared talk cell takes its clip with it, so keep only the clips something still uses.
+      // The file may carry clips nothing uses; restore only the ones a cell, level or page does.
       const recordings = usedRecordings(parsed.recordings, talkBoards, scales, stories);
       // A board or story may reference a profile that was deleted on the exporting device.
       const withKnownProfile =
@@ -938,7 +949,7 @@ export class BackupService {
           // See keepLocalClips: this file says nothing about the teacher's clips.
           for (const board of newTalk) {
             const local = localTalk[talkBoards.indexOf(board)];
-            if (local) board.cells = keepLocalClips(board.cells, local.cells, cellWords);
+            if (local) board.cells = keepLocalClips(board.cells, local.cells, cellKey);
           }
           for (const scale of newScales) {
             const local = localScales[scales.indexOf(scale)];
@@ -946,17 +957,13 @@ export class BackupService {
               scale.levels = keepLocalClips(
                 scale.levels,
                 local.levels,
-                levelWords,
+                levelKey,
               ) as typeof scale.levels;
           }
           for (const story of newStories) {
             const local = localStories[stories.indexOf(story)];
             if (local)
-              story.pages = keepLocalClips(
-                story.pages,
-                local.pages,
-                pageWords,
-              ) as typeof story.pages;
+              story.pages = keepLocalClips(story.pages, local.pages, pageKey) as typeof story.pages;
           }
         }
         const localPassports = await db.passports.bulkGet(passports.map(({ id }) => id));
@@ -1019,21 +1026,25 @@ export class BackupService {
         );
         await db.stories.bulkPut(newStories.map(withKnownProfile(known)));
         // The recordings of local boards, scales and stories that the import replaced may now be
-        // unused. This runs after every owner has been written.
-        await deleteUnreferencedRecordings(db, [
-          ...newTalk.flatMap((board) => {
-            const local = localTalk[talkBoards.indexOf(board)];
-            return local ? recordingIdsOf(local.cells) : [];
-          }),
-          ...newScales.flatMap((scale) => {
-            const local = localScales[scales.indexOf(scale)];
-            return local ? recordingIdsOf(local.levels) : [];
-          }),
-          ...newStories.flatMap((story) => {
-            const local = localStories[stories.indexOf(story)];
-            return local ? recordingIdsOf(local.pages) : [];
-          }),
-        ]);
+        // unused. This runs after every owner has been written. A file exported without
+        // recordings never deletes one here: it says nothing about them, so a clip whose words
+        // changed stays stored and the start-up sweep removes it later (a day after it was made).
+        if (!withoutRecordings) {
+          await deleteUnreferencedRecordings(db, [
+            ...newTalk.flatMap((board) => {
+              const local = localTalk[talkBoards.indexOf(board)];
+              return local ? recordingIdsOf(local.cells) : [];
+            }),
+            ...newScales.flatMap((scale) => {
+              const local = localScales[scales.indexOf(scale)];
+              return local ? recordingIdsOf(local.levels) : [];
+            }),
+            ...newStories.flatMap((story) => {
+              const local = localStories[stories.indexOf(story)];
+              return local ? recordingIdsOf(local.pages) : [];
+            }),
+          ]);
+        }
       }
     });
   }

@@ -237,6 +237,10 @@ describe('delete and duplicate integrity', () => {
         await deleteSymbol(symbolId);
         expect(await db.symbols.get(symbolId)).toBeUndefined();
         await assertIntegrity(db);
+        // The integrity check tolerates a talk cell with a missing picture (an import keeps one on
+        // purpose), so deleting the symbol must be shown to clear its cells here.
+        const cells = (await db.talkBoards.toArray()).flatMap((board) => board.cells);
+        expect(cells.filter((cell) => cell?.symbolId === symbolId)).toEqual([]);
         // The scale level keeps its label and its clip; only its picture goes.
         expect((await scales.get(world.scale.id))?.levels[0].recordingId).toBe(world.clips.scale);
         expect((await recordings.get(world.clips.talk)) === undefined).toBe(symbolId === PHOTO_ID);

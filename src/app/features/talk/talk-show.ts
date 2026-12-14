@@ -89,6 +89,7 @@ export class SentenceStrip {
                 [ariaLabel]="cell.label"
                 [stepColor]="cell.group ? color(cell.group).color : ''"
                 [imageUrl]="images().get(cell.symbolId) ?? null"
+                [labelOnly]="!images().get(cell.symbolId)"
                 [selected]="strip.selected() === i"
                 [class.active]="strip.selected() === i"
                 [class.long]="cell.label.length > 16"

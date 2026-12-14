@@ -53,15 +53,4 @@ describe('start-up sweep of orphan recordings', () => {
   it('does nothing on an empty database', async () => {
     expect(await recordings.sweepOrphans(later())).toEqual([]);
   });
-
-  it('runs once, after the delay, and swallows errors', async () => {
-    vi.useFakeTimers();
-    const sweep = vi.spyOn(recordings, 'sweepOrphans').mockRejectedValue(new Error('db closed'));
-    recordings.sweepOrphansSoon(1000);
-    expect(sweep).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(sweep).toHaveBeenCalledOnce();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(sweep).toHaveBeenCalledOnce();
-  });
 });

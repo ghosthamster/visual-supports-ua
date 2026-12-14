@@ -16,7 +16,10 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideAppInitializer(() => inject(KidLock).start()),
-    provideAppInitializer(() => inject(RecordingRepository).sweepOrphansSoon()),
+    // Not awaited, so it never delays start-up: it only starts the sweep.
+    provideAppInitializer(() => {
+      inject(RecordingRepository).sweepOrphansAtStartup();
+    }),
     provideRouter(
       routes,
       withInMemoryScrolling({
