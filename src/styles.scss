@@ -159,12 +159,19 @@ app-root:has(
   margin: 0;
 }
 
+@page syllables {
+  margin: 12mm;
+}
+
 @media print {
   html:has(app-number-shape-page) {
     page: number-shapes;
   }
   html:has(app-keyring-print-page) {
     page: keyring;
+  }
+  html:has(app-syllables-page) {
+    page: syllables;
   }
 }
 

@@ -13,7 +13,7 @@ import { splitText, type TextPart } from './syllables';
 
 export const SYLLABLES_KEY = 'vs.syllables.v1';
 export const MAX_TEXT_LENGTH = 3000;
-/** How long the syllable (or word) that was just spoken stays highlighted. */
+/** How long the selected syllable or word stays highlighted after activation. */
 const HIGHLIGHT_MS = 600;
 
 export type SyllableStyle = 'colours' | 'hyphens' | 'arcs';
@@ -96,12 +96,14 @@ export function tokenize(parts: readonly TextPart[]): Token[] {
     }
     let text = part.text;
     const previous = tokens.at(-1);
+    const nextIsWord = parts[index + 1]?.kind === 'word';
     if (previous?.kind === 'word') {
       const lead = /^\S*/.exec(text)?.[0] ?? '';
-      tokens[tokens.length - 1] = { ...previous, after: lead };
-      text = text.slice(lead.length);
+      const after = nextIsWord && lead === text ? lead.replace(/[\p{Ps}\p{Pi}„]+$/u, '') : lead;
+      tokens[tokens.length - 1] = { ...previous, after };
+      text = text.slice(after.length);
     }
-    if (parts[index + 1]?.kind === 'word') {
+    if (nextIsWord) {
       const trail = /\S*$/.exec(text)?.[0] ?? '';
       before = trail;
       text = text.slice(0, text.length - trail.length);
@@ -129,7 +131,10 @@ export class SyllablesPage {
   protected readonly maxLength = MAX_TEXT_LENGTH;
   protected readonly options = signal(this.load());
   protected readonly tokens = computed(() => tokenize(splitText(this.options().text)));
-  /** The word and (unless the whole word was spoken) the syllable that is being read out. */
+  protected readonly voiceUnavailable = computed(
+    () => this.voice.usingDevice() && this.voice.unavailable() && !this.voice.searching(),
+  );
+  /** The word and, for a syllable tap, the syllable selected for playback. */
   protected readonly active = signal<{ token: number; syllable: number | null } | null>(null);
 
   constructor() {

@@ -8,7 +8,7 @@ test('text is split into syllable buttons, styles switch and the text survives a
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  // An empty voice manifest: every syllable is read by the (mocked) device voice, with no 404.
+  // An empty voice manifest avoids the fixture's 404.
   await page.route('**/audio/manifest.json', (route) => route.fulfill({ json: {} }));
   await page.goto('/syllables');
   await expect(page.getByRole('heading', { level: 1, name: 'Читання по складах' })).toBeVisible();
@@ -87,14 +87,27 @@ test('text is split into syllable buttons, styles switch and the text survives a
   expect(errors).toEqual([]);
 });
 
-test('tapping a syllable or the speaker button highlights what is being read', async ({ page }) => {
+test('activating a syllable or the speaker button highlights what was selected', async ({
+  page,
+}) => {
   await page.goto('/syllables');
   const reading = page.getByRole('group', { name: 'Розбиття на склади' });
-  await reading.getByRole('button', { name: 'ма', exact: true }).first().click();
+  await reading.getByRole('button', { name: 'ма', exact: true }).first().press('Enter');
   await expect(reading.locator('.syllable.active')).toHaveCount(1);
   await reading.getByRole('button', { name: 'Прочитати слово «Сонце»' }).click();
   await expect(reading.locator('.syllable.active')).toHaveCount(2);
   await expect(reading.locator('.syllable.active')).toHaveCount(0);
+});
+
+test('reports unavailable Ukrainian speech after a tap', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'speechSynthesis', { value: undefined });
+  });
+  await page.goto('/syllables');
+  const status = page.getByRole('status').filter({ hasText: 'Український голос недоступний.' });
+  await expect(status).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ма', exact: true }).click();
+  await expect(status).toBeVisible();
 });
 
 test('long text fits a 320 px phone in every size, and print shows only the text', async ({
@@ -105,12 +118,29 @@ test('long text fits a 320 px phone in every size, and print shows only the text
   await page
     .getByLabel('Текст', { exact: true })
     .fill(
-      'Перешкоджати\nУкраїнська мова дуже гарна, коли вчитися читати по складах уважно і довго.',
+      'Електроенцефалографія.\n\n  Українська мова дуже гарна, коли вчитися читати по складах.',
     );
   for (const size of ['Середній', 'Великий', 'Дуже великий']) {
     await page.getByRole('button', { name: size, exact: true }).click();
     expect(await horizontalOverflow(page)).toBe(0);
+    expect(
+      await page.locator('.reading').evaluate((panel) => panel.scrollWidth - panel.clientWidth),
+    ).toBe(0);
   }
+  const firstWord = page.locator('.word').first();
+  const speaker = firstWord.getByRole('button', { name: /^Прочитати слово/ });
+  await speaker.scrollIntoViewIfNeeded();
+  await expect(speaker).toBeInViewport({ ratio: 1 });
+  expect(
+    await firstWord
+      .locator('button.syllable')
+      .evaluateAll((buttons) => new Set(buttons.map((b) => b.getBoundingClientRect().top)).size),
+  ).toBeGreaterThan(1);
+  const positions = await page.locator('.word').evaluateAll(([first, second]) => ({
+    gap: second.getBoundingClientRect().top - first.getBoundingClientRect().bottom,
+    lineHeight: parseFloat(getComputedStyle(first).lineHeight),
+  }));
+  expect(positions.gap).toBeGreaterThanOrEqual(positions.lineHeight);
   await page.emulateMedia({ media: 'print' });
   await expect(page.getByLabel('Текст', { exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Друкувати' })).toBeHidden();

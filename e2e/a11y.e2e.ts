@@ -249,6 +249,14 @@ for (const theme of THEMES) {
   });
 }
 
+test('axe, contrast theme: reading by syllables', async ({ page }) => {
+  await page.addInitScript((key) => localStorage.setItem(key, 'contrast'), THEME_STORAGE_KEY);
+  await page.goto('/syllables');
+  await expect(page.getByRole('heading', { level: 1, name: 'Читання по складах' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast');
+  await expectNoSeriousViolations(page);
+});
+
 for (const theme of [...THEMES, 'contrast']) {
   test(`axe, ${theme} theme: number shapes worksheet, play, cut-outs and settings`, async ({
     page,

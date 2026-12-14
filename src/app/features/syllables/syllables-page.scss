@@ -113,8 +113,7 @@ legend {
   font-family: 'Andika', var(--font-ui);
   line-height: 2;
   white-space: pre-wrap;
-  /* A word is never broken; a very long one scrolls instead of widening the page. */
-  overflow-x: auto;
+  overflow-wrap: anywhere;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
@@ -136,7 +135,16 @@ legend {
 }
 
 .word {
-  white-space: nowrap;
+  /* Keep a word together when it fits, with a wrap between syllables when it cannot. */
+  display: inline-block;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.piece {
+  display: inline-flex;
+  max-inline-size: 100%;
+  align-items: baseline;
 }
 
 .empty {
@@ -191,6 +199,8 @@ legend {
 
 .speak {
   display: inline-flex;
+  flex: none;
+  align-self: center;
   align-items: center;
   justify-content: center;
   width: 2.75rem;
@@ -201,7 +211,6 @@ legend {
   border-radius: 50%;
   background: var(--color-surface);
   color: var(--color-primary);
-  vertical-align: middle;
   cursor: pointer;
 }
 
@@ -218,7 +227,18 @@ legend {
     margin: 0;
     padding: 0;
     border: 0;
-    overflow: visible;
+  }
+
+  .reading[data-size='md'] {
+    font-size: 8mm;
+  }
+
+  .reading[data-size='lg'] {
+    font-size: 10mm;
+  }
+
+  .reading[data-size='xl'] {
+    font-size: 14mm;
   }
 
   .hyphen {

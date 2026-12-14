@@ -30,7 +30,20 @@ describe('SyllablesPage', () => {
   beforeEach(() => {
     localStorage.clear();
     TestBed.overrideComponent(SyllablesPage, {
-      set: { providers: [{ provide: UkSpeechService, useValue: { speak, stop } }] },
+      set: {
+        providers: [
+          {
+            provide: UkSpeechService,
+            useValue: {
+              speak,
+              stop,
+              usingDevice: () => false,
+              unavailable: () => false,
+              searching: () => false,
+            },
+          },
+        ],
+      },
     });
     speak.mockClear();
     stop.mockClear();
@@ -136,5 +149,12 @@ describe('tokenize', () => {
       .map((t) => (t.kind === 'word' ? t.before + t.word + t.after : t.text))
       .join('');
     expect(rebuilt).toBe('«Мама», — сказав він. 5 яблук (так)');
+  });
+
+  it('keeps adjacent opening punctuation with the next word', () => {
+    expect(tokenize(splitText('«Мама»,«тато»'))).toEqual([
+      { kind: 'word', word: 'Мама', syllables: ['Ма', 'ма'], before: '«', after: '»,' },
+      { kind: 'word', word: 'тато', syllables: ['та', 'то'], before: '«', after: '»' },
+    ]);
   });
 });

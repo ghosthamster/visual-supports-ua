@@ -4,8 +4,8 @@
  * Every vowel makes one syllable. Consonants between two vowels follow the school phonetic rules:
  * - one consonant goes to the next syllable: ма-ма, ко-ро-ва;
  * - a doubled consonant splits in half: Ган-на, жит-тя, знан-ня;
- * - «й», or a sonorant (в, л, м, н, р) before a noisy consonant, stays behind: сон-це, мор-ква,
- *   чай-ник, дів-чин-ка;
+ * - a sonorant (в, й, л, м, н, р) before another consonant stays behind: сон-це, мор-ква,
+ *   чай-ник, дів-чин-ка, вір-ний;
  * - any other cluster goes to the next syllable: ли-стя, ка-зка, ді-тьми.
  * «ь» and the apostrophe stay with the consonant before them; «дж» and «дз» count as one sound.
  */
@@ -15,9 +15,11 @@ export type TextPart =
   | { readonly kind: 'text'; readonly text: string };
 
 const VOWELS = new Set('аеєиіїоуюяыэё');
-const SONORANTS = new Set('влмнр');
+const SONORANTS = new Set('вйлмнр');
 const SOFTENERS = new Set("ь'’ʼ");
-const WORD = /\p{L}+(?:['’ʼ]\p{L}+)*/gu;
+// Treat the Unicode modifier letter U+02BC as an apostrophe alongside ' and ’.
+const LETTERS = String.raw`(?:(?!ʼ)\p{L}\p{M}*)+`;
+const WORD = new RegExp(`${LETTERS}(?:['’ʼ]${LETTERS})*`, 'gu');
 
 /** A run of letters the reader sees as one sound, e.g. «ль», «дж», «м'». */
 interface Unit {
@@ -29,10 +31,10 @@ interface Unit {
 
 function units(word: string): Unit[] {
   const result: Unit[] = [];
-  const letters = [...word];
+  const letters = word.match(/\P{M}\p{M}*|\p{M}+/gu) ?? [];
   for (let i = 0; i < letters.length; i++) {
     const letter = letters[i];
-    const lower = letter.toLowerCase();
+    const lower = letter.normalize('NFC').toLowerCase().replace(/\p{M}/gu, '');
     const previous = result.at(-1);
     if (SOFTENERS.has(lower) && previous && !previous.vowel) {
       result[result.length - 1] = { ...previous, text: previous.text + letter };
@@ -53,13 +55,10 @@ function units(word: string): Unit[] {
 function keepBehind(cluster: readonly Unit[]): number {
   if (cluster.length < 2) return 0;
   const [first, second] = cluster;
-  if (first.base === second.base) return 1;
-  if (first.base === 'й') return 1;
-  if (SONORANTS.has(first.base) && !SONORANTS.has(second.base) && second.base !== 'й') return 1;
-  return 0;
+  return first.base === second.base || SONORANTS.has(first.base) ? 1 : 0;
 }
 
-/** Splits one word (letters and apostrophes only) into syllables. */
+/** Splits one word into syllables, preserving marks and apostrophes as typed. */
 export function syllables(word: string): string[] {
   const parts = units(word);
   const vowels = parts.flatMap((unit, index) => (unit.vowel ? [index] : []));

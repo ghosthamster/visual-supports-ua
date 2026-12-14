@@ -34,11 +34,16 @@ describe('Ukrainian syllables', () => {
     expect(split('лавка')).toBe('лав-ка');
   });
 
+  it('splits two consecutive sonorants between syllables', () => {
+    expect(split('вовна')).toBe('вов-на');
+    expect(split('вірний')).toBe('вір-ний');
+    expect(split('батальйон')).toBe('ба-таль-йон');
+  });
+
   it('moves other clusters to the next syllable', () => {
     expect(split('школа')).toBe('шко-ла');
     expect(split('листя')).toBe('ли-стя');
     expect(split('казка')).toBe('ка-зка');
-    expect(split('вовна')).toBe('во-вна');
   });
 
   it('keeps ь, the apostrophe, дж and дз with their consonant', () => {
@@ -64,6 +69,19 @@ describe('Ukrainian syllables', () => {
       { kind: 'text', text: "'" },
       { kind: 'word', syllables: ['кіт'] },
       { kind: 'text', text: "'" },
+    ]);
+  });
+
+  it('preserves stress marks, decomposed letters and modifier-letter apostrophes', () => {
+    expect(splitText('ʼМа́маʼ Україна крайня памʼять')).toEqual([
+      { kind: 'text', text: 'ʼ' },
+      { kind: 'word', syllables: ['Ма́', 'ма'] },
+      { kind: 'text', text: 'ʼ ' },
+      { kind: 'word', syllables: ['У', 'кра', 'ї', 'на'] },
+      { kind: 'text', text: ' ' },
+      { kind: 'word', syllables: ['край', 'ня'] },
+      { kind: 'text', text: ' ' },
+      { kind: 'word', syllables: ['па', 'мʼять'] },
     ]);
   });
 });
