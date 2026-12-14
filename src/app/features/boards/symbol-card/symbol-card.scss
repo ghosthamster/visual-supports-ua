@@ -144,6 +144,24 @@
 
 :host(.mode-show.layout-horizontal) .card-label { flex: 1 1 auto; width: auto; text-align: left; font-weight: var(--weight-extrabold, 800); }
 
+/* If a whole word cannot fit beside the pictogram, give the label its own line.
+   Only break a word as a last resort when it exceeds the entire card width. */
+@media (max-width: 640px) {
+  :host(.mode-show.layout-horizontal) .card-body {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.5rem;
+  }
+  :host(.mode-show.layout-horizontal) .card-label {
+    flex-basis: min-content;
+    min-width: 0;
+    hyphens: manual;
+    overflow-wrap: break-word;
+    text-align: center;
+  }
+}
+
 .empty-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25em; width: 100%; height: 100%; color: var(--color-text-muted, #5c7088); }
 .empty-plus { font-size: calc(var(--card-size) * 0.28); font-weight: 700; line-height: 1; }
 .empty-hint { font-size: 0.78rem; font-weight: 600; }

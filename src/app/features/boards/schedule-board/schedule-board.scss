@@ -130,17 +130,26 @@
     &.is-done-step { opacity: 0.58; --show-row-media: clamp(44px, 6.2vh, 115px); --show-card-font: clamp(1.25rem, 4vh, 6.5rem); }
   }
 
-  /* Narrow phones: smaller step labels so whole words fit beside the picture instead of clipping. */
-  .mode-show & {
-    @media (max-width: 640px) {
-      --show-card-font: 1.05rem;
-      &.is-current { --show-card-font: 1.2rem; --show-row-media: 60px; }
-      &.is-done-step { --show-card-font: 0.95rem; }
-    }
-  }
-
   .mode-show.has-done-col & {
     grid-template-columns: clamp(2.5rem, 4.5vh, 4.5rem) minmax(0, 1fr) clamp(5rem, 10vh, 10.5rem);
+  }
+
+  /* Leave room for whole words beside the pictogram on narrow phones. */
+  @media (max-width: 640px) {
+    .mode-show & {
+      grid-template-columns: 2.25rem minmax(0, 1fr);
+      gap: 0.5rem;
+      --show-row-media: 52px;
+      --show-card-font: 1.05rem;
+      &.is-current { --show-card-font: 1.2rem; --show-row-media: 60px; }
+      &.is-done-step { --show-card-font: 0.95rem; --show-row-media: 44px; }
+    }
+
+    .mode-show.has-done-col & {
+      /* Keep a 44px button inside the slot border even at 320px. */
+      grid-template-columns: 2.25rem minmax(0, 1fr) clamp(48px, 100vw - 17rem, 4rem);
+      .velcro-target { width: min(14mm, 100%); height: auto; aspect-ratio: 1; }
+    }
   }
 
   .mode-print & { grid-template-columns: 7mm auto 1fr; gap: 3mm; }

@@ -240,8 +240,21 @@
     </svg>
     Зворотний зв’язок і версія
   </h2>
-  <p>Зворотний зв’язок: незабаром</p>
+  <p>
+    Знайшли помилку чи маєте ідею?
+    <a class="inline-link" [href]="issuesUrl" target="_blank" rel="noopener noreferrer"
+      >Повідомити про помилку чи ідею — GitHub (у новій вкладці)</a
+    >
+  </p>
   <p class="version">
-    Версія застосунку: <code>{{ version }}</code>
+    Версія застосунку:
+    @if (updated) {
+      оновлено {{ updated }}
+      @if (commit) {
+        (<code>{{ commit }}</code>)
+      }
+    } @else {
+      робоча збірка
+    }
   </p>
 </section>
