@@ -20,6 +20,7 @@ export const APP_LOCAL_STORAGE_KEYS = {
   activities: 'vs.activities.v1',
   cardSetsPrintSettings: 'vs.cardSets.printSettings',
   welcomeDismissed: 'vs-ua-welcome-dismissed',
+  syllables: 'vs.syllables.v1',
 } as const;
 
 export const APP_SESSION_STORAGE_KEYS = {
