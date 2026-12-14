@@ -78,6 +78,11 @@ export const routes: Routes = [
         data: { title: 'Паспорт дитини' },
       },
       {
+        path: 'number-shapes',
+        loadChildren: () => import('./features/math/number-shapes.routes').then((m) => m.NUMBER_SHAPE_ROUTES),
+        data: { title: 'Числові фігури' },
+      },
+      {
         path: 'paper',
         loadComponent: () => import('./features/paper/paper-page').then((m) => m.PaperPage),
         data: { title: 'Папір для письма' },

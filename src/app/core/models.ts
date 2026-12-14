@@ -1,4 +1,5 @@
 import type { KeyringSet } from './keyring';
+import type { NumberShapeSettings } from './number-shapes';
 import type { Passport } from './passport';
 import type { Scale } from './scale';
 import type { TalkBoard } from './talk-board';
@@ -140,6 +141,8 @@ export interface AppSettings {
   /** ARASAAC skin/hair options for people pictograms. */
   skin?: (typeof SKIN_OPTIONS)[number];
   hair?: (typeof HAIR_OPTIONS)[number];
+  /** The teacher's number-shape set (colours, counts, size); see NumberShapeSettingsService. */
+  numberShapes?: NumberShapeSettings;
 }
 
 export type StoryFontSize = 'M' | 'L' | 'XL';

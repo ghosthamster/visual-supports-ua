@@ -1,0 +1,247 @@
+@if (playing()) {
+  <app-number-shape-play
+    [tasks]="tasks()"
+    [settings]="set()"
+    [max]="options().max"
+    [labels]="labels()"
+    (exit)="playing.set(false)"
+  />
+} @else {
+  <header class="no-print">
+    <h1>Числові фігури</h1>
+    <a routerLink="/settings" fragment="number-shapes">Набір числових фігур</a>
+  </header>
+  @if (ready()) {
+    @let config = options();
+    @let printable = cut() ? cutouts().length : tasks().length;
+    <div class="toolbar no-print">
+      <div class="modes" role="group" aria-label="Матеріали числових фігур">
+        <button
+          class="vs-btn"
+          [class.vs-btn--secondary]="cut()"
+          [attr.aria-pressed]="!cut()"
+          (click)="cut.set(false)"
+        >
+          Завдання
+        </button>
+        <button
+          class="vs-btn"
+          [class.vs-btn--secondary]="!cut()"
+          [attr.aria-pressed]="cut()"
+          (click)="cut.set(true)"
+        >
+          Фігури для вирізання
+        </button>
+      </div>
+      <div class="actions">
+        @if (!cut()) {
+          <button class="vs-btn vs-btn--secondary" (click)="configure({ seed: config.seed + 1 })">
+            Нові завдання
+          </button>
+          <button class="vs-btn" #start [disabled]="!printable" (click)="playing.set(true)">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <path d="M5 3v18l15-9z" />
+            </svg>
+            Грати онлайн
+          </button>
+        }
+        <button class="vs-btn vs-btn--accent" [disabled]="!printable" (click)="print()">
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6z" />
+          </svg>
+          Друкувати
+        </button>
+      </div>
+    </div>
+    <div class="workspace">
+      <section class="controls no-print">
+        @if (cut()) {
+          <h2>Фігури для вирізання</h2>
+          <label
+            >Вигляд
+            <select class="vs-control" [(ngModel)]="unfilled">
+              <option [ngValue]="false">Кольоровий</option>
+              <option [ngValue]="true">Контур</option>
+            </select>
+          </label>
+          <p>
+            Зміни кількості діють лише для цього друку. Сторона квадрата — {{ set().unitMm }} мм.
+          </p>
+          <div class="actions">
+            <button class="vs-btn vs-btn--secondary" (click)="quantities.set(set())">
+              Мій набір
+            </button>
+            <button class="vs-btn vs-btn--secondary" (click)="clear()">Обнулити</button>
+          </div>
+          <div class="quantities">
+            @for (n of values; track n) {
+              <label>
+                <span>{{ n }}</span>
+                <app-number-shape-piece
+                  [value]="n"
+                  [color]="set().colors[n - 1]"
+                  [unit]="11"
+                  units="px"
+                  orientation="horizontal"
+                  [decorative]="true"
+                />
+                <input
+                  #amount
+                  class="vs-control"
+                  type="number"
+                  min="0"
+                  [max]="max"
+                  [value]="quantities().counts[n - 1]"
+                  [attr.aria-label]="'Для друку, фігура ' + n"
+                  (input)="quantity(n, amount)"
+                  (blur)="amount.value ||= '0'"
+                />
+              </label>
+            }
+            @for (sign of signs; track sign) {
+              <label>
+                <app-number-shape-sign [sign]="sign" [size]="44" units="px" />
+                <input
+                  #amount
+                  class="vs-control"
+                  type="number"
+                  min="0"
+                  [max]="maxSigns"
+                  [value]="quantities().signs[sign]"
+                  [attr.aria-label]="'Для друку, знак «' + names[sign] + '»'"
+                  (input)="quantity(sign, amount)"
+                  (blur)="amount.value ||= '0'"
+                />
+              </label>
+            }
+          </div>
+        } @else {
+          <h2>Завдання</h2>
+          <label
+            >Тип завдання
+            <select
+              class="vs-control"
+              [ngModel]="config.kind"
+              (ngModelChange)="configure({ kind: $event })"
+            >
+              <option value="mixed">Усі типи</option>
+              @for (kind of kinds; track kind) {
+                <option [value]="kind">{{ titles[kind] }}</option>
+              }
+            </select>
+          </label>
+          <div class="fields">
+            <label
+              >Числа
+              <select
+                class="vs-control"
+                [ngModel]="config.max"
+                (ngModelChange)="configure({ max: $event })"
+              >
+                <option [ngValue]="5">1–5</option>
+                <option [ngValue]="10">1–10</option>
+              </select>
+            </label>
+            @if (config.max === 10 && (config.kind === 'mixed' || config.kind === 'add')) {
+              <label
+                >Сума
+                <select
+                  class="vs-control"
+                  [ngModel]="config.sum"
+                  (ngModelChange)="configure({ sum: $event })"
+                >
+                  <option [ngValue]="10">До 10</option>
+                  <option [ngValue]="20">До 20</option>
+                </select>
+              </label>
+            }
+            <label
+              >Кількість
+              <select
+                class="vs-control"
+                [ngModel]="config.count"
+                (ngModelChange)="configure({ count: $event })"
+              >
+                @for (count of counts; track count) {
+                  <option [ngValue]="count">{{ count }}</option>
+                }
+              </select>
+            </label>
+          </div>
+          <div>
+            <label class="check"
+              ><input type="checkbox" [(ngModel)]="labels" />Показати числа на фігурах</label
+            >
+            <label class="check"
+              ><input
+                type="checkbox"
+                [ngModel]="config.simultaneous"
+                (ngModelChange)="configure({ simultaneous: $event })"
+              />Усі завдання аркуша одночасно</label
+            >
+            <p>
+              {{
+                config.simultaneous
+                  ? 'Кожну фігуру та кожен знак можна використати лише один раз на весь аркуш.'
+                  : 'Після кожного завдання поверніть фігури та знаки в набір.'
+              }}
+            </p>
+          </div>
+          <div class="print-options">
+            <h2>Друк на A4</h2>
+            @if (config.kind === 'mixed' || config.kind === 'find') {
+              <label class="check"
+                ><input type="checkbox" [(ngModel)]="actual" />Реальний розмір у «Знайди фігуру» ({{
+                  set().unitMm
+                }}
+                мм)</label
+              >
+            }
+            <label class="check"
+              ><input type="checkbox" [(ngModel)]="answers" />Аркуш із відповідями</label
+            >
+          </div>
+        }
+        @if (printable) {
+          <p>
+            Виберіть папір A4 і масштаб 100 %. Вимкніть колонтитули й опцію «Вмістити на сторінку».
+          </p>
+        } @else {
+          <p role="alert">
+            {{
+              cut()
+                ? 'Укажіть кількість хоча б однієї фігури або знака.'
+                : 'Бракує фігур або знаків. Змініть діапазон чисел, кількість завдань чи склад набору.'
+            }}
+          </p>
+        }
+      </section>
+      @if (printable) {
+        @if (cut()) {
+          <app-number-shape-sheets
+            [settings]="set()"
+            [cutouts]="cutouts()"
+            [unfilled]="unfilled()"
+          />
+        } @else {
+          <app-number-shape-sheets
+            [settings]="set()"
+            [tasks]="tasks()"
+            [labels]="labels()"
+            [answers]="answers()"
+            [realMm]="actual() ? set().unitMm : 0"
+          />
+        }
+      }
+    </div>
+  }
+}

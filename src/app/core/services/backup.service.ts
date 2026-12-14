@@ -23,6 +23,7 @@ import {
   type StoryPage,
   type SymbolRecord,
 } from '../models';
+import { normalizeNumberShapeSettings } from '../number-shapes';
 import {
   baseMimeType,
   bytesMatchMimeType,
@@ -431,7 +432,10 @@ function parseBackup(text: string) {
       passports,
       keyringSets,
       childProfiles,
-      settings,
+      settings:
+        settings?.numberShapes === undefined
+          ? settings
+          : { ...settings, numberShapes: normalizeNumberShapeSettings(settings.numberShapes) },
       recordings: usedRecordings(recordings, clean.talkBoards, clean.scales, clean.stories),
       recordingsOmitted:
         backup.recordingsIncluded === false && Number.isInteger(backup.recordingsOmitted)

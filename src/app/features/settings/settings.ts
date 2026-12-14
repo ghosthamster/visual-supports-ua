@@ -16,6 +16,7 @@ import { type AppSettings, HAIR_OPTIONS, SKIN_OPTIONS } from '../../core/models'
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { BackupPanel } from './backup-panel';
+import { NumberShapePanel } from './number-shape-panel';
 import { OfflineVoicePanel } from './offline-voice-panel';
 import { ProfilePanel } from './profile-panel';
 import { VoicePanel } from './voice-panel';
@@ -23,7 +24,14 @@ import { VoicePanel } from './voice-panel';
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, BackupPanel, OfflineVoicePanel, ProfilePanel, VoicePanel],
+  imports: [
+    FormsModule,
+    BackupPanel,
+    NumberShapePanel,
+    OfflineVoicePanel,
+    ProfilePanel,
+    VoicePanel,
+  ],
   templateUrl: './settings.html',
   styleUrls: ['../library/controls.scss', './panel.scss', './settings.scss'],
 })
@@ -51,12 +59,14 @@ export class Settings {
     () => (this.draft() !== undefined || this.error() !== '') && this.profilesLoaded(),
   );
   private lastScrolledSeq = 0;
-  /** Shortcuts at the top: the page is long and the backup is at the very bottom. */
+  /** Shortcuts at the top: the page is long. Backup comes before the number-shape panel, which loads
+   * later; a panel above #backup would push it down after the jump scroll. */
   protected readonly sections = [
     { id: 'defaults', title: 'Нові дошки' },
     { id: 'profiles', title: 'Профілі дітей' },
     { id: 'voice', title: 'Голос' },
     { id: 'backup', title: 'Резервна копія' },
+    { id: 'number-shapes', title: 'Набір числових фігур' },
   ] as const;
   protected readonly skins = SKIN_OPTIONS;
   protected readonly hair = HAIR_OPTIONS;

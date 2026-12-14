@@ -127,6 +127,7 @@ app-root:has(
     app-keyring-print-page,
     app-talk-print.preview,
     app-card-set-detail,
+    app-number-shape-page,
     app-activities-page
   ) {
   .app-footer {
@@ -152,7 +153,15 @@ app-root:has(
   margin: 0;
 }
 
+@page number-shapes {
+  size: A4 portrait;
+  margin: 0;
+}
+
 @media print {
+  html:has(app-number-shape-page) {
+    page: number-shapes;
+  }
   html:has(app-keyring-print-page) {
     page: keyring;
   }
