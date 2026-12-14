@@ -152,6 +152,11 @@ label {
 
 .pictures {
   grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+
+  /* Leave room for «конструктор» even without a Ukrainian hyphenation dictionary. */
+  @media (max-width: 40rem) {
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  }
 }
 
 .thumb {
@@ -166,9 +171,10 @@ label {
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
-  padding: var(--space-2);
-  overflow-wrap: anywhere;
+  padding: var(--space-2) var(--space-1);
+  overflow-wrap: break-word;
   hyphens: auto;
+  min-width: 0;
 }
 
 .cross {
