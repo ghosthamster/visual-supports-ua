@@ -208,11 +208,30 @@ export class SymbolLibraryService implements OnDestroy {
 
   /** Re-check the confirmed ids, clear references and delete the symbol under one write lock. */
   async deleteSafely(id: string, options: DeleteSymbolOptions = {}): Promise<void> {
-    const { boards, stories, talkBoards, scales, passports, keyringSets, symbols, recordings } =
-      this.db;
+    const {
+      boards,
+      stories,
+      talkBoards,
+      scales,
+      passports,
+      keyringSets,
+      symbols,
+      recordings,
+      childProfiles,
+    } = this.db;
     await this.db.transaction(
       'rw',
-      [boards, stories, talkBoards, scales, passports, keyringSets, symbols, recordings],
+      [
+        boards,
+        stories,
+        talkBoards,
+        scales,
+        passports,
+        keyringSets,
+        symbols,
+        recordings,
+        childProfiles,
+      ],
       async () => {
         const affected = await this.readUsage(id);
         const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds, keyringSetIds } =
@@ -253,6 +272,14 @@ export class SymbolLibraryService implements OnDestroy {
         for (const set of affected.keyringSets) {
           await keyringSets.put(clearKeyringSymbol(set, id, now));
         }
+        // Nothing in the UI shows a profile's favourite rewards, so no confirmation is asked.
+        await childProfiles
+          .filter((profile) => profile.favouriteRewardSymbolIds.includes(id))
+          .modify((profile) => {
+            profile.favouriteRewardSymbolIds = profile.favouriteRewardSymbolIds.filter(
+              (favourite) => favourite !== id,
+            );
+          });
         await symbols.delete(id);
       },
     );

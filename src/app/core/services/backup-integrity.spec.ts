@@ -377,22 +377,54 @@ describe('backup integrity gaps', () => {
       await assertIntegrity(db);
     });
 
-    it.fails(
-      '[B-1] a newer row from a recordings-omitted file deletes the local clips of that row',
-      async () => {
-        const { world, file } = await omitFile();
-        editedLater(file, ['stories', 'talkBoards', 'scales']);
+    it('[B-1] a newer row from a recordings-omitted file keeps the local clips of that row', async () => {
+      const { world, file } = await omitFile();
+      editedLater(file, ['stories', 'talkBoards', 'scales']);
 
-        await backups.importBackup(asBlob(file), 'merge');
+      await backups.importBackup(asBlob(file), 'merge');
 
-        // Integrity holds (the rows and the clips vanish together), which is why this is silent.
-        await assertIntegrity(db);
-        expect(await referencedClips()).toEqual({ ...world.clips, stored: 3 });
-      },
-    );
+      await assertIntegrity(db);
+      expect(await referencedClips()).toEqual({ ...world.clips, stored: 3 });
+    });
+
+    it('[B-1] a clip is not kept on a row whose words changed, and it is not deleted on the spot', async () => {
+      const { world, file } = await omitFile();
+      editedLater(file, ['stories', 'talkBoards', 'scales']);
+      file.stories[0].pages[0].text = 'Зовсім інший текст';
+      file.talkBoards[0].cells[0]!.label = 'інше слово';
+      file.scales[0].levels[0].label = 'Інша назва';
+
+      await backups.importBackup(asBlob(file), 'merge');
+
+      // The new words would be voiced by the old recording, so no row keeps its clip. The file
+      // says nothing about recordings, so none is deleted now: the start-up sweep removes them.
+      expect(await referencedClips()).toEqual({
+        story: undefined,
+        talk: undefined,
+        scale: undefined,
+        stored: 3,
+      });
+      await assertIntegrity(db, { allowOrphanRecordings: true });
+      const swept = await recordings.sweepOrphans(Date.now() + 25 * 60 * 60 * 1000);
+      expect(swept.sort()).toEqual(Object.values(world.clips).sort());
+      await assertIntegrity(db);
+    });
+
+    it('a file that does carry recordings still removes a clip its newer row dropped', async () => {
+      const { world } = await omitFile();
+      const full = await exportFile();
+      editedLater(full, ['stories']);
+      delete full.stories[0].pages[0].recordingId;
+
+      await backups.importBackup(asBlob(full), 'merge');
+
+      expect((await db.stories.toArray())[0].pages[0].recordingId).toBeUndefined();
+      expect(await recordings.get(world.clips.story)).toBeUndefined();
+      await assertIntegrity(db);
+    });
   });
 
-  describe('import prunes dangling symbol ids only for passports and keyring sets', () => {
+  describe('import prunes dangling symbol ids, except on talk cells', () => {
     async function fileWithoutSymbols() {
       await seedRichData(db, { favourites: true });
       const file = await exportFile();
@@ -427,24 +459,83 @@ describe('backup integrity gaps', () => {
       },
     );
 
-    it.fails(
-      '[B-2] replace import keeps symbol ids of boards, stories, talk boards, scales and profiles that the file lacks',
-      async () => {
-        const file = await fileWithoutSymbols();
-        await backups.importBackup(asBlob(file), 'replace');
-        await assertIntegrity(db);
-      },
-    );
+    /** Everything that names a picture, except talk cells (those keep a missing one on purpose). */
+    const refsExceptTalk = async () =>
+      (await symbolRefs()).filter((ref) => ref.owner !== 'talk cell');
 
-    it.fails(
-      '[B-2] merge import keeps symbol ids of boards, stories, talk boards, scales and profiles that neither the file nor this device has',
-      async () => {
-        const file = await fileWithoutSymbols();
-        await backups.clearAll();
-        await backups.importBackup(asBlob(file), 'merge');
-        await assertIntegrity(db);
-      },
-    );
+    it('[B-2] replace import drops symbol ids of boards, stories, scales and profiles that the file lacks', async () => {
+      const file = await fileWithoutSymbols();
+      await backups.importBackup(asBlob(file), 'replace');
+      await assertIntegrity(db);
+      expect(await refsExceptTalk()).toEqual([]);
+      // Texts, labels and the board's other settings survive; a token shape falls back to a star.
+      expect((await db.stories.toArray())[0].pages[0].text).toBeTruthy();
+      expect((await db.boards.toArray()).find((b) => b.type === 'token')?.style.tokenShape).toBe(
+        'star',
+      );
+    });
+
+    it('[B-2] a talk cell whose picture is missing keeps its label, group and recording (replace)', async () => {
+      const file = await fileWithoutSymbols();
+      const [first, second] = file.talkBoards[0].cells;
+      expect(first?.recordingId).toBeTruthy();
+      await backups.importBackup(asBlob(file), 'replace');
+      await assertIntegrity(db);
+      const cells = (await db.talkBoards.toArray())[0].cells;
+      // The picture id stays (the model needs one); nothing resolves it, so only the label shows.
+      expect(cells[0]).toEqual(first);
+      expect(cells[1]).toEqual(second);
+      expect(await db.symbols.count()).toBe(0);
+      // All three clips (the talk cell's, a story page's, a scale level's) are restored.
+      expect(await db.recordings.count()).toBe(3);
+      expect(await db.recordings.get(first!.recordingId!)).toBeDefined();
+    });
+
+    it('[B-2] merge import drops symbol ids that neither the file nor this device has', async () => {
+      const file = await fileWithoutSymbols();
+      await backups.clearAll();
+      await backups.importBackup(asBlob(file), 'merge');
+      await assertIntegrity(db);
+      expect(await refsExceptTalk()).toEqual([]);
+      // A talk cell keeps its label and its recording.
+      const cells = (await db.talkBoards.toArray())[0].cells;
+      expect(cells[0]).toMatchObject({ label: 'фото', symbolId: PHOTO_ID });
+      expect(cells[0]?.recordingId).toBeTruthy();
+      expect(await db.recordings.get(cells[0]!.recordingId!)).toBeDefined();
+    });
+
+    it('[B-2] the preview counts the clips that the import then restores', async () => {
+      const file = await fileWithoutSymbols();
+      const preview = await backups.inspectBackup(asBlob(file));
+      await backups.importBackup(asBlob(file), 'replace');
+      expect(preview.recordings).toBe(3);
+      expect(await db.recordings.count()).toBe(preview.recordings);
+    });
+
+    it('[B-2] merge import keeps a pictogram the file lacks but this device has', async () => {
+      const file = await fileWithoutSymbols();
+      await backups.clearAll();
+      await db.symbols.put(pictogramRecord());
+      await backups.importBackup(asBlob(file), 'merge');
+      await assertIntegrity(db);
+      const refs = await symbolRefs();
+      expect(ownersOf(refs, PICTOGRAM_ID)).toContain('board item');
+      // The photo came only from the file's id space: it is not bound to anything local. Only a
+      // talk cell still names it, and nothing resolves it.
+      expect(ownersOf(refs, PHOTO_ID)).toEqual(['talk cell']);
+      expect(await db.symbols.get(PHOTO_ID)).toBeUndefined();
+    });
+
+    it('[B-2] pruning does not change the revision of the rows it cleans', async () => {
+      await seedRichData(db, { favourites: true });
+      const file = await exportFile();
+      file.symbols = [];
+      const revisions = file.boards.map((board) => board.updatedAt);
+      await backups.importBackup(asBlob(file), 'replace');
+      expect((await db.boards.toArray()).map((board) => board.updatedAt).sort()).toEqual(
+        revisions.sort(),
+      );
+    });
   });
 
   describe('files that must be rejected without touching existing data', () => {

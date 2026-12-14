@@ -1,7 +1,8 @@
+import { APP_LOCAL_STORAGE_KEYS } from '../app-storage';
 import { computed, DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import { AUDIO_FOLDER, AUDIO_MANIFEST_URL } from './dictionary-audio.service';
 
-export const VOICE_OFFLINE_STORAGE_KEY = 'vs-ua-voice-offline';
+export const VOICE_OFFLINE_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.voiceOffline;
 
 /** How many files are fetched at the same time. */
 export const VOICE_DOWNLOAD_CONCURRENCY = 4;
@@ -53,6 +54,12 @@ export class VoiceDownloadService {
   private controller?: AbortController;
   private signature = '';
   private preparing?: Promise<void>;
+  /**
+   * Counts the resets ({@link forgetDownload}). Work that started before a reset (a download, or a
+   * check of the stored marker) compares it after every wait, and when it differs the work is over:
+   * it must not touch the state or write the marker, which now belong to the world after the reset.
+   */
+  private generation = 0;
 
   /** Number of files in the manifest; 0 until it has been read. */
   readonly total = signal(0);
@@ -125,8 +132,29 @@ export class VoiceDownloadService {
     this.controller?.abort();
   }
 
+  /**
+   * Forgets that the voices were downloaded, after the marker in `localStorage` was cleared. The
+   * files stay in the browser's cache, so a new download is answered from there at once.
+   */
+  forgetDownload(): void {
+    this.generation++;
+    this.stop();
+    this.controller = undefined;
+    this.savedFiles.clear();
+    this.failedFiles = [];
+    this.saved.set(0);
+    this.failed.set(0);
+    this.complete.set(false);
+    this.outdated.set(false);
+    this.phase.set('idle');
+  }
+
   private async run(retry: boolean): Promise<void> {
+    const generation = this.generation;
+    const reset = () => generation !== this.generation;
     await this.prepare();
+    // A reset while the manifest was read cancels this start.
+    if (reset()) return;
     // Check after the await: two callers can have been waiting for the same manifest.
     if (this.phase() === 'running' || !this.controlled() || !this.files.length) return;
     if (retry && !this.failedFiles.length) return;
@@ -174,7 +202,7 @@ export class VoiceDownloadService {
     // Only report success for files present in the worker's cache.
     if (!controller.signal.aborted && this.savedFiles.size > 0) {
       const missing = await this.missingFromCache(false);
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && !reset()) {
         for (const file of missing) {
           if (this.savedFiles.delete(file)) this.failedFiles.push(file);
         }
@@ -182,7 +210,9 @@ export class VoiceDownloadService {
         this.saved.set(this.savedFiles.size);
       }
     }
-    this.controller = undefined;
+    // A newer run may already own the controller and the state.
+    if (this.controller === controller) this.controller = undefined;
+    if (reset()) return;
     // Files that were in flight when the run was stopped are neither stored nor failed.
     if (controller.signal.aborted) {
       this.phase.set('stopped');
@@ -269,9 +299,12 @@ export class VoiceDownloadService {
   }
 
   private async restoreMarker() {
+    const generation = this.generation;
     const stored = this.readMarker();
     const matches =
       stored === this.signature && this.controlled() && !(await this.missingFromCache(true)).length;
+    // A reset while the cache was checked: the marker it read is gone, so apply nothing.
+    if (generation !== this.generation) return;
     this.complete.set(matches);
     this.outdated.set(!!stored && stored !== this.signature);
     // Everything was stored on an earlier visit; a new run still goes through all files, which the

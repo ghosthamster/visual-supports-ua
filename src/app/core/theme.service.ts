@@ -1,3 +1,4 @@
+import { APP_LOCAL_STORAGE_KEYS } from './app-storage';
 import { computed, DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 
 export type ResolvedTheme = 'day' | 'night' | 'calm' | 'contrast';
@@ -9,7 +10,7 @@ export interface ThemeOption {
   readonly shortDescriptionUk: string;
 }
 
-export const THEME_STORAGE_KEY = 'vs-ua-theme';
+export const THEME_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.theme;
 
 export const VALID_THEME_PREFERENCES: readonly ThemePreference[] = [
   'auto',

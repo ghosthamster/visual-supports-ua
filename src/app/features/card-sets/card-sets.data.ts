@@ -1,3 +1,4 @@
+import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
 import type { FitzgeraldGroup } from '../../core/talk-board';
 import { LabelPosition, LetterCase } from '../../core/models';
 import type { VocabularyCategory, VocabularyEntry } from '../../data/vocabulary-uk';
@@ -15,7 +16,7 @@ export interface CardSetsPrintSettings {
   readonly keyring: boolean;
 }
 
-export const CARD_SETS_PRINT_SETTINGS_KEY = 'vs.cardSets.printSettings';
+export const CARD_SETS_PRINT_SETTINGS_KEY = APP_LOCAL_STORAGE_KEYS.cardSetsPrintSettings;
 
 export const DEFAULT_CARD_SETS_PRINT_SETTINGS: CardSetsPrintSettings = {
   size: 'M',

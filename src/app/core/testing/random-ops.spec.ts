@@ -139,12 +139,6 @@ export const KNOWN_VIOLATIONS: readonly KnownViolation[] = [
     description: 'BoardRepository.save stores a picture deleted since the editor opened.',
   },
   {
-    id: 'R-4',
-    pattern: /^\[[AB]\] talk board \S+ cell \d+: missing symbol/,
-    ops: ['tabs.pickedSymbolDeleted'],
-    description: 'TalkBoardRepository.save stores a picture deleted since the editor opened.',
-  },
-  {
     id: 'R-5',
     pattern: /^\[[AB]\] board \S+ (?:item \d+|reward|tokenShape): missing symbol/,
     ops: ['board.template'],
@@ -1668,7 +1662,9 @@ describe('random-ops: known bugs, minimal reproductions', () => {
     ]);
   });
 
-  it('R-4: a talk board saved with a picture deleted in another tab keeps the dead picture id', async () => {
+  // R-4 is no longer a bug: a talk cell whose picture is gone keeps its label (and voice) and shows
+  // as a label-only tile, the same rule as for imported files (see integrity.ts policy).
+  it('R-4: a talk board saved with a picture deleted in another tab keeps the cell as a label-only tile', async () => {
     const talk = TestBed.inject(TalkBoardRepository);
     const library = TestBed.inject(SymbolLibraryService);
     const open = await talk.create('Дошка');
@@ -1676,9 +1672,8 @@ describe('random-ops: known bugs, minimal reproductions', () => {
     await library.deleteSafely(id);
     const cells = open.cells.map((cell, i) => (i === 0 ? { symbolId: id, label: 'вода' } : cell));
     await talk.save({ ...open, cells });
-    expect(await findIntegrityViolations(db), fixed('R-4', 'talk cell')).toEqual([
-      `talk board ${open.id} cell 0: missing symbol ${id}`,
-    ]);
+    expect(await findIntegrityViolations(db)).toEqual([]);
+    expect((await talk.get(open.id))?.cells[0]).toMatchObject({ symbolId: id, label: 'вода' });
   });
 
   it('R-5: a board made from a template keeps pictures deleted while it was being made', async () => {

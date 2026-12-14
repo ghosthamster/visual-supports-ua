@@ -36,6 +36,15 @@ describe('story page recordings', () => {
     createdAt: 1,
     audioBase64: 'data:audio/webm;base64,' + toBase64(bytes),
   });
+  /** The picture the talk cells below refer to; imports drop ids of pictures they do not have. */
+  const cellSymbol = {
+    id: 's',
+    source: 'arasaac' as const,
+    sourceId: 's',
+    labelUk: 'мама',
+    keywords: [],
+    attribution: '',
+  };
   const file = (patch: Partial<BackupFile>) =>
     new Blob(
       [
@@ -43,7 +52,7 @@ describe('story page recordings', () => {
           app: 'visual-supports-ua',
           schemaVersion: 7,
           exportedAt: '2026-12-13T00:00:00.000Z',
-          symbols: [],
+          symbols: [cellSymbol],
           boards: [],
           stories: [],
           talkBoards: [],
@@ -72,6 +81,7 @@ describe('story page recordings', () => {
     // fake-indexeddb uses Node's structuredClone, which only preserves native Blobs.
     vi.stubGlobal('Blob', (await new Response().blob()).constructor);
     db = setupTestDb();
+    await db.symbols.put(cellSymbol);
     backups = TestBed.inject(BackupService);
     recordings = TestBed.inject(RecordingRepository);
     stories = TestBed.inject(StoryRepository);

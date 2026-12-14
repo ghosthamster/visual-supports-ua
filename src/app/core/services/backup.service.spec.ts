@@ -80,6 +80,16 @@ describe('BackupService', () => {
   });
 
   it('restores a week with progress and notes, rejecting broken day boundaries before replacing', async () => {
+    // The picture the card refers to is part of the library (and so of the file).
+    await db.symbols.add({
+      id: 'arasaac:2248',
+      source: 'arasaac',
+      sourceId: '2248',
+      labelUk: 'вода',
+      keywords: ['вода'],
+      imageUrl: 'https://static.arasaac.org/pictograms/2248/2248_500.png',
+      attribution: ARASAAC_ATTRIBUTION,
+    });
     const created = await boards.create('week');
     created.days![3] = { count: 1, note: 'Басейн' };
     created.items = [{ symbolId: 'arasaac:2248', label: 'Вода', done: true }];

@@ -2,7 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../db';
 import type { Story } from '../models';
 import { SettingsService } from './settings.service';
-import { StoryConflictError, StoryDeletedError, StoryRepository } from './story-repository';
+import {
+  clearStorySymbol,
+  StoryConflictError,
+  StoryDeletedError,
+  StoryRepository,
+  storyUsesSymbol,
+} from './story-repository';
 import { setupTestDb } from './test-db';
 
 describe('StoryRepository', () => {
@@ -141,7 +147,7 @@ describe('StoryRepository', () => {
     }
   });
 
-  it('counts and removes symbol references across stories', async () => {
+  it('sees and clears symbol references on every page of a story', async () => {
     const first = await repo.create({}, (story) => ({
       ...story,
       pages: [
@@ -154,17 +160,15 @@ describe('StoryRepository', () => {
       pages: [{ symbolIds: ['arasaac:2'], text: 'Інша' }],
     }));
 
-    expect(await repo.countStoriesUsingSymbol('arasaac:1')).toBe(1);
-    expect(await repo.countStoriesUsingSymbol('arasaac:2')).toBe(2);
-    expect(await repo.removeSymbolReferences('arasaac:1')).toBe(1);
+    expect(storyUsesSymbol(first, 'arasaac:1')).toBe(true);
+    expect(storyUsesSymbol(second, 'arasaac:1')).toBe(false);
 
-    const cleaned = await repo.get(first.id);
-    expect(cleaned?.pages).toEqual([
+    const cleaned = clearStorySymbol(first, 'arasaac:1', 0);
+    expect(cleaned.pages).toEqual([
       { symbolIds: ['arasaac:2'], text: 'Один' },
       { symbolIds: [], text: 'Два' },
     ]);
-    expect(cleaned?.updatedAt).toBeGreaterThan(first.updatedAt);
-    expect(await repo.get(second.id)).toEqual(second);
-    expect(await repo.countStoriesUsingSymbol('arasaac:1')).toBe(0);
+    expect(cleaned.updatedAt).toBeGreaterThan(first.updatedAt);
+    expect(storyUsesSymbol(cleaned, 'arasaac:1')).toBe(false);
   });
 });

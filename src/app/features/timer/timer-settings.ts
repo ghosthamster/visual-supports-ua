@@ -1,7 +1,8 @@
+import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
 import { findPin } from '../../data/vocabulary-pins';
 import type { VocabularyEntry } from '../../data/vocabulary-uk';
 
-export const TIMER_STORAGE_KEY = 'vs-ua-timer';
+export const TIMER_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.timer;
 
 export const MIN_SECONDS = 5;
 export const MAX_SECONDS = 99 * 60 + 55;

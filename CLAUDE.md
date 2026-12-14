@@ -81,6 +81,15 @@ npm run e2e                     # full Playwright suite (~490 tests, ~4–8 min)
   - Backups carry a schema number chosen by content (`backupSchemaVersionFor`: 8 when passports
     exist, 9 when keyrings exist).
   - Old backups must always still import.
+  - Browser-storage keys (`localStorage`/`sessionStorage`) live only in `src/app/core/app-storage.ts`;
+    «Видалити всі дані» removes them all and `scripts/storage-keys.test.mjs` enforces it.
+  - An import prunes picture ids that neither the file nor (on merge) this device has, except
+    on talk cells: those keep their label and recording and show as a label-only tile.
+  - A file exported without recordings never deletes a local clip. A merge gives each incoming
+    item a local clip by its words (never by position); a clip left unused waits for the sweep.
+  - The start-up sweep of unused recordings runs only when this is the only open tab (Web Locks,
+    `RecordingRepository.sweepOrphansAtStartup`). An editor that keeps clips only in memory must
+    tell it with `protectClips`.
   - Values stored inside `AppSettings` (for example `numberShapes`) are kept by
     `SettingsService.save`, so the general settings form never overwrites them.
 - **Vocabulary is lazy.** Never statically import `src/app/data/vocabulary-uk.ts` from eager or

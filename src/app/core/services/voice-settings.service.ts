@@ -1,7 +1,8 @@
+import { APP_LOCAL_STORAGE_KEYS } from '../app-storage';
 import { DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import { clampVoiceRate, DEFAULT_VOICE_RATE } from '../uk-voice';
 
-export const VOICE_STORAGE_KEY = 'vs-ua-voice';
+export const VOICE_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.voice;
 
 interface StoredVoice {
   voiceURI: string | null;
