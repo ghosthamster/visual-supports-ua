@@ -44,6 +44,7 @@
 
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Збережені шкали</h2>
+  <p class="status-note" role="status">{{ status() }}</p>
   @for (scale of scales(); track scale.id) {
     <div class="saved-card">
       <div class="saved-info">
@@ -62,14 +63,12 @@
         <a class="vs-btn vs-btn--secondary" [routerLink]="['/scales', scale.id, 'show']">
           Показати
         </a>
-        <a class="vs-btn vs-btn--secondary" [routerLink]="['/scales', scale.id, 'print']">
-          Друк
-        </a>
+        <a class="vs-btn vs-btn--secondary" [routerLink]="['/scales', scale.id, 'print']"> Друк </a>
         <button
           type="button"
           class="vs-btn vs-btn--secondary"
           [attr.aria-label]="'Видалити «' + scale.title + '»'"
-          (click)="remove(scale)"
+          (click)="remove(scale, $event)"
         >
           Видалити
         </button>

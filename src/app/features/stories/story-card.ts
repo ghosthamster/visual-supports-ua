@@ -11,6 +11,8 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Story } from '../../core/models';
+import { rememberRemovalFocus } from '../../core/removal-focus';
+import { RemovalStatus } from '../../core/services/removal-status';
 import { StoryRepository } from '../../core/services/story-repository';
 import { PreviewSymbol } from '../library/preview-symbol';
 import { pageCountLabel } from './story-pages';
@@ -43,13 +45,20 @@ export class StoryCard {
   readonly story = input.required<Story>();
   readonly profileName = input<string>();
   readonly now = input.required<number>();
+  private readonly status = inject(RemovalStatus);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly pagesBadge = computed(() => pageCountLabel(this.story().pages.length));
   protected readonly changed = computed(() => relativeTime(this.story().updatedAt - this.now()));
   protected readonly symbols = computed(() => {
-    const ids = this.story().pages.flatMap((page) => page.symbolIds).filter(Boolean);
+    const ids = this.story()
+      .pages.flatMap((page) => page.symbolIds)
+      .filter(Boolean);
     const unique = [...new Set(ids)];
-    return Array.from({ length: Math.min(4, Math.max(1, unique.length)) }, (_, i) => unique[i] ?? null);
+    return Array.from(
+      { length: Math.min(4, Math.max(1, unique.length)) },
+      (_, i) => unique[i] ?? null,
+    );
   });
 
   protected readonly editing = signal(false);
@@ -67,10 +76,23 @@ export class StoryCard {
     });
   }
 
-  protected async act(action: 'duplicate' | 'rename' | 'delete', title = ''): Promise<void> {
+  /**
+   * `dialog` is the confirm dialog of a delete: it stays open (its button disabled) until the
+   * delete is done, so a double click cannot reach what lies under it.
+   */
+  protected async act(
+    action: 'duplicate' | 'rename' | 'delete',
+    title = '',
+    dialog?: HTMLDialogElement,
+  ): Promise<void> {
     if (this.busy()) return;
     this.error.set('');
-    const id = this.story().id;
+    const { id, title: storyTitle } = this.story();
+    const restoreFocus =
+      action === 'delete'
+        ? rememberRemovalFocus(this.host.nativeElement, 'app-story-card', '#saved-stories')
+        : undefined;
+    let deleted = false;
     this.busy.set(true);
     try {
       if (action === 'rename') {
@@ -82,12 +104,18 @@ export class StoryCard {
         this.editing.set(false);
       } else {
         await this.repo[action](id);
+        if (action === 'delete') {
+          deleted = true;
+          this.status.announce(`Історію «${storyTitle}» видалено.`);
+        }
       }
       this.more.set(false);
     } catch {
       this.error.set('Не вдалося зберегти зміни. Спробуйте ще раз.');
     } finally {
       this.busy.set(false);
+      dialog?.close();
+      if (deleted) restoreFocus?.();
     }
   }
 }

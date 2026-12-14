@@ -81,7 +81,7 @@
                 class="btn icon danger"
                 [attr.aria-label]="'Видалити: ' + record.labelUk"
                 title="Видалити"
-                (click)="askDelete(record)"
+                (click)="askDelete(record, $event)"
               >
                 🗑
               </button>
@@ -116,8 +116,8 @@
       <h2 id="delete-title">Видалити «{{ record.labelUk }}»?</h2>
       @if (usageText(); as usage) {
         <p class="warning" role="alert">
-          Цей символ використовується {{ usage.places }}. Якщо видалити його, картинка зникне
-          з усіх цих матеріалів.
+          Цей символ використовується {{ usage.places }}. Якщо видалити його, картинка зникне з усіх
+          цих матеріалів.
         </p>
       } @else {
         <p>Символ зникне з вашої бібліотеки.</p>

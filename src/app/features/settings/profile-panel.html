@@ -29,7 +29,7 @@
         </button>
         <button
           class="remove"
-          (click)="open(confirm, profile)"
+          (click)="open(confirm, profile, $event.currentTarget)"
           [attr.aria-label]="'Видалити профіль «' + profile.displayName + '»'"
         >
           Видалити

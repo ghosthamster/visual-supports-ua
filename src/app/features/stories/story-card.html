@@ -59,7 +59,7 @@
   <p>Цю дію неможливо скасувати.</p>
   <div class="row">
     <button type="button" (click)="confirm.close()">Скасувати</button>
-    <button type="button" class="danger" [disabled]="busy()" (click)="confirm.close(); act('delete')">
+    <button type="button" class="danger" [disabled]="busy()" (click)="act('delete', '', confirm)">
       Видалити
     </button>
   </div>

@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
 import type { KeyringSet } from '../../core/keyring';
+import { rememberRemovalFocus } from '../../core/removal-focus';
 import { KeyringRepository } from '../../core/services/keyring-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { normalizeFontName } from '../boards/board-ui.types';
@@ -43,6 +44,7 @@ export class KeyringsListPage {
   protected readonly sets = signal<KeyringSet[] | undefined>(undefined);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  protected readonly status = signal('');
   protected readonly sizeLabel = KEYRING_SIZE_LABEL;
   protected readonly cardsPhrase = cardsPhrase;
 
@@ -63,11 +65,15 @@ export class KeyringsListPage {
     return this.create(buildKeyringPreset(preset));
   }
 
-  protected async remove(set: KeyringSet): Promise<void> {
+  protected async remove(set: KeyringSet, event: Event): Promise<void> {
     if (!confirm(`Видалити набір «${set.title}»?`)) return;
     this.error.set('');
+    this.status.set('');
+    const restoreFocus = rememberRemovalFocus(event.target, '.saved-card', '#saved-heading');
     try {
       await this.repo.delete(set.id);
+      this.status.set(`Набір «${set.title}» видалено.`);
+      restoreFocus();
     } catch {
       this.error.set('Не вдалося видалити набір.');
     }
