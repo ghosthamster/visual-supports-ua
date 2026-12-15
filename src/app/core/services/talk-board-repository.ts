@@ -53,29 +53,54 @@ export class TalkBoardRepository {
     return new Map(records.flatMap((record) => (record ? [[record.id, record] as const] : [])));
   }
 
+  /** Ids of `ids` that are no longer in the picture library (checked by key only, no images). */
+  async missingPictures(ids: Iterable<string>): Promise<Set<string>> {
+    const wanted = [...new Set(ids)];
+    if (!wanted.length) return new Set();
+    const present = new Set(await this.db.symbols.where(':id').anyOf(wanted).primaryKeys());
+    return new Set(wanted.filter((id) => !present.has(id)));
+  }
+
   /**
    * Persists `board`. Recordings the previous revision used and this one no longer does are
    * deleted in the same transaction (unless another board or scale still uses them), so a failed
    * save never loses a recording and a successful one leaves no orphans.
    */
   save(board: TalkBoard): Promise<TalkBoard> {
-    const { talkBoards } = this.db;
-    return this.db.transaction('rw', recordingCleanupTables(this.db), async () => {
+    const { talkBoards, recordings } = this.db;
+    return this.db.transaction('rw', [...recordingCleanupTables(this.db)], async () => {
       const current = await this.get(board.id);
       if (!current || current.updatedAt !== board.updatedAt) {
         throw new Error('Дошку вже змінено або видалено. Відкрийте її знову.');
       }
       if (!validTalkBoard(board)) throw new Error('Перевірте назву дошки та підписи.');
-      const saved = {
+      // A cell whose picture is missing is kept as it is (label, clip and the dangling id): the
+      // label is the word the child hears, and every view shows it as a label-only tile. Only a
+      // clip that no longer exists is dropped, so a save never stores a dangling recording.
+      const { cells } = board;
+      const clipIds = recordingIdsOf(cells);
+      const foundClips = clipIds.length
+        ? new Set(await recordings.where('id').anyOf(clipIds).primaryKeys())
+        : new Set<string>();
+      const saved: TalkBoard = {
         ...board,
         title: board.title.trim(),
+        cells: cells.map((cell) => {
+          if (!cell?.recordingId || foundClips.has(cell.recordingId)) return cell;
+          const copy = { ...cell };
+          delete copy.recordingId;
+          return copy;
+        }),
         updatedAt: Math.max(Date.now(), current.updatedAt + 1),
       };
       await talkBoards.put(saved);
+      // Clips of replaced, removed or emptied cells go too, unless another owner still uses them.
       const kept = new Set(recordingIdsOf(saved.cells));
       await deleteUnreferencedRecordings(
         this.db,
-        recordingIdsOf(current.cells).filter((id) => !kept.has(id)),
+        [...recordingIdsOf(current.cells), ...recordingIdsOf(board.cells)].filter(
+          (id) => !kept.has(id),
+        ),
       );
       return saved;
     });

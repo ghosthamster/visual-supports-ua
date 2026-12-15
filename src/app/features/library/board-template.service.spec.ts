@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../../core/db';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { BoardRepository } from '../../core/services/board-repository';
+import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { setupTestDb } from '../../core/services/test-db';
 import { BoardTemplateService, pinnedId } from './board-template.service';
 import { BOARD_TEMPLATES } from './board-templates.gallery';
@@ -148,5 +149,53 @@ describe('BoardTemplateService', () => {
     const record = await db.symbols.get(board.items[0].symbolId!);
     expect(record?.imageBlob).toBeUndefined();
     expect(record?.imageUrl).toContain('static.arasaac.org');
+  });
+  it("restores a picture another tab deleted from the template's own record, not the old edits", async () => {
+    const lesson = template('lesson-break');
+    const id = `arasaac:${pinnedId(lesson.steps[0].word)}`;
+    // The teacher renamed and starred this picture earlier.
+    await service.create(lesson);
+    await db.symbols.update(id, { labelUk: 'мій урок', favourite: true, keywords: ['мій урок'] });
+    const boards = TestBed.inject(BoardRepository);
+    const create = boards.create.bind(boards);
+    vi.spyOn(boards, 'create').mockImplementation(async (...args) => {
+      await db.symbols.clear(); // another tab deletes the library while the board is made
+      return create(...args);
+    });
+    const board = await service.create(lesson);
+    for (const item of board.items) expect(await db.symbols.get(item.symbolId!)).toBeDefined();
+    const restored = await db.symbols.get(id);
+    expect(restored?.labelUk).toBe(board.items[0].label);
+    expect(restored?.labelUk).not.toBe('мій урок');
+    expect(restored?.favourite).toBeUndefined();
+    expect(restored?.keywords).not.toContain('мій урок');
+    expect(restored?.imageBlob).toBeInstanceOf(Blob);
+  });
+
+  it('uses the template label when a locally edited picture is deleted during its download', async () => {
+    const lesson = template('lesson-break');
+    const sourceId = String(pinnedId(lesson.steps[0].word));
+    const id = `arasaac:${sourceId}`;
+    await db.symbols.add({
+      id,
+      source: 'arasaac',
+      sourceId,
+      labelUk: 'мій урок',
+      keywords: ['мій урок'],
+      favourite: true,
+      attribution: '',
+      lastUsedAt: 0,
+    });
+    const library = TestBed.inject(SymbolLibraryService);
+    fetchImageBlob.mockImplementation(async (url: string) => {
+      if (url.includes(`/${sourceId}/`)) await library.deleteSafely(id);
+      return new Blob(['png'], { type: 'image/png' });
+    });
+
+    const board = await service.create(lesson);
+    const restored = await db.symbols.get(id);
+    expect(restored?.labelUk).toBe(board.items[0].label);
+    expect(restored?.keywords).toEqual([board.items[0].label]);
+    expect(restored?.favourite).toBeUndefined();
   });
 });

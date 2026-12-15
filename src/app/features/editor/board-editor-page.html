@@ -69,6 +69,7 @@
       </button>
     </div>
   }
+  <p class="sync-note" role="status">{{ session.syncNote() }}</p>
   @if (copyError()) {
     <p role="alert">Не вдалося створити копію дошки.</p>
   }

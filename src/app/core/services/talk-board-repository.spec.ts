@@ -14,6 +14,23 @@ describe('TalkBoardRepository', () => {
   });
   afterEach(() => db.delete());
 
+  it('lists which pictures are gone from the library, without loading images', async () => {
+    await db.symbols.add({
+      id: 'arasaac:1',
+      source: 'arasaac',
+      sourceId: '1',
+      labelUk: 'так',
+      keywords: [],
+      attribution: '',
+    });
+    const bulkGet = vi.spyOn(db.symbols, 'bulkGet');
+    expect(await repo.missingPictures(['arasaac:1', 'photo:gone', 'photo:gone'])).toEqual(
+      new Set(['photo:gone']),
+    );
+    expect(await repo.missingPictures([])).toEqual(new Set());
+    expect(bulkGet).not.toHaveBeenCalled();
+  });
+
   it.each([1, 2])('upgrades a v%i database without losing existing records', async (version) => {
     const old = new Dexie(db.name);
     old.version(1).stores({
@@ -121,5 +138,56 @@ describe('TalkBoardRepository', () => {
     expect((await library.findUsage(record.id)).talkBoardIds).toEqual([board.id]);
     await library.deleteSafely(record.id, { confirmedTalkBoardIds: [board.id] });
     expect((await repo.get(board.id))?.cells[4]).toBeNull();
+  });
+  describe('save with missing references', () => {
+    const clip = (id: string) => ({
+      id,
+      blob: new Blob([new Uint8Array(1500)], { type: 'audio/webm' }),
+      mimeType: 'audio/webm',
+      durationMs: 10,
+      createdAt: 1,
+    });
+
+    it('keeps a cell whose picture is missing: label, clip and the dangling id', async () => {
+      await db.recordings.add(clip('clip-1'));
+      const board = await repo.create('Дошка');
+      const cells = board.cells.map((cell, i) =>
+        i === 0 ? { symbolId: 'arasaac:gone', label: 'вода', recordingId: 'clip-1' } : cell,
+      );
+      await repo.save({ ...board, cells });
+      expect((await repo.get(board.id))?.cells[0]).toEqual({
+        symbolId: 'arasaac:gone',
+        label: 'вода',
+        recordingId: 'clip-1',
+      });
+      expect(await db.recordings.get('clip-1')).toBeDefined();
+    });
+
+    it('drops only the recordingId of a clip that no longer exists', async () => {
+      await db.recordings.add(clip('alive'));
+      const board = await repo.create('Дошка');
+      const cells = board.cells.map((cell, i) =>
+        i === 0
+          ? { symbolId: 'arasaac:gone', label: 'вода', recordingId: 'dead' }
+          : i === 1
+            ? { symbolId: 'arasaac:also-gone', label: 'мама', recordingId: 'alive' }
+            : cell,
+      );
+      await repo.save({ ...board, cells });
+      const saved = await repo.get(board.id);
+      expect(saved?.cells[0]).toEqual({ symbolId: 'arasaac:gone', label: 'вода' });
+      expect(saved?.cells[1]).toEqual({
+        symbolId: 'arasaac:also-gone',
+        label: 'мама',
+        recordingId: 'alive',
+      });
+    });
+
+    it('does not read or lock the pictures table', async () => {
+      const board = await repo.create('Дошка');
+      const spy = vi.spyOn(db.symbols, 'bulkGet');
+      await repo.save({ ...board, title: 'Нова назва' });
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 });
