@@ -6,7 +6,7 @@
 // ever match files that really exist, so a missing file gets the plain defaults.
 //
 // Usage: node scripts/immutable-headers.mjs [outputDir]   (runs after `ng build`, see package.json)
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,12 +23,12 @@ const FONT = /^[A-Za-z0-9._-]+-[A-Za-z0-9_-]{8}\.woff2$/;
 
 /** Public paths of the hashed files in an output directory, sorted for a stable result. */
 export function hashedPaths(dir) {
-  const paths = readdirSync(dir)
-    .filter((name) => BUNDLE.test(name))
-    .map((name) => `/${name}`);
+  const paths = readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && BUNDLE.test(entry.name))
+    .map((entry) => `/${entry.name}`);
   try {
-    for (const name of readdirSync(join(dir, 'media'))) {
-      if (FONT.test(name)) paths.push(`/media/${name}`);
+    for (const entry of readdirSync(join(dir, 'media'), { withFileTypes: true })) {
+      if (entry.isFile() && FONT.test(entry.name)) paths.push(`/media/${entry.name}`);
     }
   } catch {
     // No media folder: nothing to add.
@@ -36,9 +36,9 @@ export function hashedPaths(dir) {
   return paths.sort();
 }
 
-/** The number of header rules (non-indented, non-comment lines) in a `_headers` text. */
+/** Counts path lines, using Cloudflare's path detection after trimming whitespace. */
 export function countRules(text) {
-  return text.split('\n').filter((line) => /^\S/.test(line) && !line.startsWith('#')).length;
+  return text.split('\n').filter((line) => /^(?:\/|[^\s#]+:\/\/)/.test(line.trim())).length;
 }
 
 /** Returns the `_headers` text with the generated block removed, so the script can run twice. */
@@ -49,38 +49,53 @@ export function stripGenerated(text) {
 
 /**
  * Returns `{ text, added, warning }`: the new `_headers` text, how many rules were added and, when
- * the limits would be exceeded, why none were. Immutable caching is a bonus; the service worker
- * caches the same files, so skipping it is safe.
+ * not every file got a rule, why. Over the rule limit, the largest files (by `sizeOf`) keep their
+ * rules, since they cost the most to re-download. Immutable caching is a bonus; the service worker
+ * caches the same files, so leaving some out is safe.
  */
-export function withImmutableRules(headers, paths) {
+export function withImmutableRules(headers, paths, sizeOf = () => 0) {
   const base = stripGenerated(headers);
   const longest = Math.max(0, ...paths.map((path) => path.length));
   if (longest > MAX_LINE_LENGTH) {
     return { text: base, added: 0, warning: `a path is longer than ${MAX_LINE_LENGTH} characters` };
   }
-  const total = countRules(base) + paths.length;
-  if (total > MAX_RULES) {
+  if (!paths.length) return { text: base, added: 0, warning: 'no hashed files found' };
+  const room = MAX_RULES - countRules(base);
+  if (room <= 0) {
     return {
       text: base,
       added: 0,
-      warning: `${total} rules would exceed Cloudflare's limit of ${MAX_RULES}`,
+      warning: `no room left under Cloudflare's limit of ${MAX_RULES}`,
     };
   }
-  if (!paths.length) return { text: base, added: 0, warning: 'no hashed files found' };
-  const block = paths.map((path) => `${path}\n  ${IMMUTABLE}`).join('\n');
+  const kept =
+    paths.length <= room
+      ? paths
+      : [...paths]
+          .sort((a, b) => sizeOf(b) - sizeOf(a) || a.localeCompare(b))
+          .slice(0, room)
+          .sort();
+  const block = kept.map((path) => `${path}\n  ${IMMUTABLE}`).join('\n');
   return {
     text: `${base}\n${BEGIN}\n${block}\n`,
-    added: paths.length,
-    warning: undefined,
+    added: kept.length,
+    warning:
+      kept.length < paths.length
+        ? `only the ${kept.length} largest of ${paths.length} files fit Cloudflare's limit of ${MAX_RULES} rules`
+        : undefined,
   };
 }
 
 export function run(dir = DEFAULT_OUTPUT_DIR) {
   const file = join(dir, '_headers');
-  const { text, added, warning } = withImmutableRules(readFileSync(file, 'utf8'), hashedPaths(dir));
+  const { text, added, warning } = withImmutableRules(
+    readFileSync(file, 'utf8'),
+    hashedPaths(dir),
+    (path) => statSync(join(dir, path)).size,
+  );
   writeFileSync(file, text);
-  if (warning) console.warn(`immutable-headers: skipped immutable caching: ${warning}.`);
-  else console.log(`immutable-headers: added ${added} immutable rules to ${file}.`);
+  console.log(`immutable-headers: added ${added} immutable rules to ${file}.`);
+  if (warning) console.warn(`immutable-headers: ${warning}.`);
   return added;
 }
 
