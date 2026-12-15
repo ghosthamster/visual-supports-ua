@@ -65,13 +65,14 @@
   }
 
   <!-- A teacher who already has boards sees them first; a new teacher starts with the templates. -->
+  <!-- The create and ready sections are rendered once, in one place, so they keep their elements
+       (and focus) when the first board arrives; only the saved section moves in front of them. -->
   @if (boards()?.length) {
     <ng-container *ngTemplateOutlet="savedSection" />
-    <ng-container *ngTemplateOutlet="createSection" />
-    <ng-container *ngTemplateOutlet="readySection" />
-  } @else {
-    <ng-container *ngTemplateOutlet="createSection" />
-    <ng-container *ngTemplateOutlet="readySection" />
+  }
+  <ng-container *ngTemplateOutlet="createSection" />
+  <ng-container *ngTemplateOutlet="readySection" />
+  @if (!boards()?.length) {
     <ng-container *ngTemplateOutlet="savedSection" />
   }
 }

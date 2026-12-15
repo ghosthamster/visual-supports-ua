@@ -31,11 +31,13 @@
 }
 
 <!-- A teacher who already has stories sees them first; a new teacher starts with the templates. -->
+<!-- The ready section is rendered once, in one place, so it keeps its elements (and focus) when the
+     first saved item arrives; only the saved section moves in front of it. -->
 @if (stories()?.length) {
   <ng-container *ngTemplateOutlet="savedSection" />
-  <ng-container *ngTemplateOutlet="readySection" />
-} @else {
-  <ng-container *ngTemplateOutlet="readySection" />
+}
+<ng-container *ngTemplateOutlet="readySection" />
+@if (!stories()?.length) {
   <ng-container *ngTemplateOutlet="savedSection" />
 }
 
@@ -64,7 +66,13 @@
     }
   </div>
   @if (collapsible()) {
-    <button type="button" class="gallery-link quiet" aria-controls="story-templates" (click)="allTemplates.set(!allTemplates())">
+    <button
+      type="button"
+      class="gallery-link quiet"
+      aria-controls="story-templates"
+      [attr.aria-expanded]="allTemplates()"
+      (click)="allTemplates.set(!allTemplates())"
+    >
       {{ allTemplates() ? 'Показати менше' : 'Усі готові (' + readyTemplates.length + ')' }}
     </button>
   }

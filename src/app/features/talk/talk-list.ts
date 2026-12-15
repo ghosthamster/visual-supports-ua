@@ -32,11 +32,13 @@ import { starter, Topic, TOPICS } from './topics';
       <p role="alert">{{ error() }}</p>
     }
     <!-- Saved boards come first once there are some; a new teacher starts with the topics. -->
+    <!-- The topics are rendered once, in one place, so they keep their elements (and focus) when the
+         first saved board arrives; only the saved section moves in front of them. -->
     @if (boards()?.length) {
       <ng-container *ngTemplateOutlet="savedSection" />
-      <ng-container *ngTemplateOutlet="readySection" />
-    } @else {
-      <ng-container *ngTemplateOutlet="readySection" />
+    }
+    <ng-container *ngTemplateOutlet="readySection" />
+    @if (!boards()?.length) {
       <ng-container *ngTemplateOutlet="savedSection" />
     }
 

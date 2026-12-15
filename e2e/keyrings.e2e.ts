@@ -126,6 +126,22 @@ test('create a set from a preset, edit it, print it to PDF and restore it from a
   await expect(page.locator('.card-row')).toHaveCount(9);
 });
 
+test('card actions use the shared quiet button and are at least 56 px tall', async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await createFromPreset(page);
+    const actions = page.getByRole('group', { name: 'Дії з карткою 1' });
+    const buttons = actions.getByRole('button');
+    expect(await buttons.count()).toBeGreaterThanOrEqual(3);
+    for (const button of await buttons.all()) {
+      await expect(button).toHaveClass(/vs-btn--quiet/);
+      const box = (await button.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(56);
+    }
+    expect(await horizontalOverflow(page)).toBe(0);
+  }
+});
+
 test('focus follows the card through the picker, reordering and removal', async ({ page }) => {
   await page.goto('/keyrings');
   await page.getByRole('button', { name: 'Порожній набір' }).click();

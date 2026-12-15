@@ -189,52 +189,6 @@ h2 {
   gap: var(--space-2);
 }
 
-.small-btn {
-  min-height: 2.75rem;
-  padding: var(--space-1) var(--space-3);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-weight: var(--weight-bold);
-  font-size: 0.875rem;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  &:focus-visible {
-    outline: var(--focus-ring-width) solid var(--color-focus-ring);
-    outline-offset: var(--focus-ring-offset);
-  }
-}
-
-.small-btn--quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--color-primary);
-
-  &:hover:not(:disabled) {
-    background: var(--color-quiet-hover);
-  }
-
-  &:active:not(:disabled) {
-    background: var(--color-quiet-active);
-  }
-}
-
-/* No colour alone marks a quiet button in the contrast theme: underline its label. */
-:host-context([data-theme='contrast']) .small-btn--quiet {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.small-btn--danger {
-  border-color: var(--color-danger);
-}
-
 .settings-panel + .settings-panel {
   margin-top: var(--space-3);
 }

@@ -18,11 +18,13 @@
 }
 
 <!-- Saved items come first once there are some; a new teacher starts with the ready ones. -->
+<!-- The ready section is rendered once, in one place, so it keeps its elements (and focus) when the
+     first saved item arrives; only the saved section moves in front of it. -->
 @if (scales()?.length) {
   <ng-container *ngTemplateOutlet="savedSection" />
-  <ng-container *ngTemplateOutlet="readySection" />
-} @else {
-  <ng-container *ngTemplateOutlet="readySection" />
+}
+<ng-container *ngTemplateOutlet="readySection" />
+@if (!scales()?.length) {
   <ng-container *ngTemplateOutlet="savedSection" />
 }
 
@@ -97,4 +99,3 @@
   }
 </section>
 </ng-template>
-

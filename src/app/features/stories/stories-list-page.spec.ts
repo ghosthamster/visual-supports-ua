@@ -168,5 +168,19 @@ describe('StoriesListPage', () => {
       TestBed.inject(ApplicationRef).tick();
       expect(root.querySelectorAll('.template-tile').length).toBeGreaterThan(6);
     });
+
+    it('tells assistive technology what «Усі готові» opens and whether it is open', () => {
+      const root = render([story]);
+      const more = root.querySelector<HTMLButtonElement>('.gallery-link')!;
+      expect(more.getAttribute('aria-controls')).toBe('story-templates');
+      expect(root.querySelector('#story-templates')).not.toBeNull();
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      more.click();
+      TestBed.inject(ApplicationRef).tick();
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+      more.click();
+      TestBed.inject(ApplicationRef).tick();
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+    });
   });
 });
