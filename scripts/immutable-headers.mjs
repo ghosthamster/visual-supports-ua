@@ -23,12 +23,12 @@ const FONT = /^[A-Za-z0-9._-]+-[A-Za-z0-9_-]{8}\.woff2$/;
 
 /** Public paths of the hashed files in an output directory, sorted for a stable result. */
 export function hashedPaths(dir) {
-  const paths = readdirSync(dir)
-    .filter((name) => BUNDLE.test(name))
-    .map((name) => `/${name}`);
+  const paths = readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && BUNDLE.test(entry.name))
+    .map((entry) => `/${entry.name}`);
   try {
-    for (const name of readdirSync(join(dir, 'media'))) {
-      if (FONT.test(name)) paths.push(`/media/${name}`);
+    for (const entry of readdirSync(join(dir, 'media'), { withFileTypes: true })) {
+      if (entry.isFile() && FONT.test(entry.name)) paths.push(`/media/${entry.name}`);
     }
   } catch {
     // No media folder: nothing to add.
@@ -36,9 +36,9 @@ export function hashedPaths(dir) {
   return paths.sort();
 }
 
-/** The number of header rules (non-indented, non-comment lines) in a `_headers` text. */
+/** Counts path lines, using Cloudflare's path detection after trimming whitespace. */
 export function countRules(text) {
-  return text.split('\n').filter((line) => /^\S/.test(line) && !line.startsWith('#')).length;
+  return text.split('\n').filter((line) => /^(?:\/|[^\s#]+:\/\/)/.test(line.trim())).length;
 }
 
 /** Returns the `_headers` text with the generated block removed, so the script can run twice. */
@@ -60,7 +60,14 @@ export function withImmutableRules(headers, paths, sizeOf = () => 0) {
     return { text: base, added: 0, warning: `a path is longer than ${MAX_LINE_LENGTH} characters` };
   }
   if (!paths.length) return { text: base, added: 0, warning: 'no hashed files found' };
-  const room = Math.max(0, MAX_RULES - countRules(base));
+  const room = MAX_RULES - countRules(base);
+  if (room <= 0) {
+    return {
+      text: base,
+      added: 0,
+      warning: `no room left under Cloudflare's limit of ${MAX_RULES}`,
+    };
+  }
   const kept =
     paths.length <= room
       ? paths
@@ -68,13 +75,6 @@ export function withImmutableRules(headers, paths, sizeOf = () => 0) {
           .sort((a, b) => sizeOf(b) - sizeOf(a) || a.localeCompare(b))
           .slice(0, room)
           .sort();
-  if (!kept.length) {
-    return {
-      text: base,
-      added: 0,
-      warning: `no room left under Cloudflare's limit of ${MAX_RULES}`,
-    };
-  }
   const block = kept.map((path) => `${path}\n  ${IMMUTABLE}`).join('\n');
   return {
     text: `${base}\n${BEGIN}\n${block}\n`,
