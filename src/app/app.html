@@ -87,123 +87,130 @@
         (toggle)="onMorePopoverToggle($event)"
         (keydown)="onMoreMenuKeydown($event)"
       >
-        <ul class="more-menu-list" aria-label="Інші розділи">
-          @for (item of moreNavItems; track item.path) {
-            <li>
-              <a
-                class="more-menu-link"
-                [routerLink]="item.path"
-                [class.active]="isMoreItemActive(item)"
-                [attr.aria-current]="isMoreItemActive(item) ? 'page' : null"
-                (click)="closeMoreMenu(false)"
-              >
-                <span class="option-icon" aria-hidden="true">
-                  @switch (item.icon) {
-                    @case ('templates') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <rect x="3" y="3" width="18" height="18" rx="2.5" />
-                        <path d="M3 9h18M9 9v12" />
-                      </svg>
-                    }
-                    @case ('scales') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <rect x="4" y="15" width="4" height="6" rx="1" />
-                        <rect x="10" y="10" width="4" height="11" rx="1" />
-                        <rect x="16" y="4" width="4" height="17" rx="1" />
-                      </svg>
-                    }
-                    @case ('passports') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <rect x="4" y="3" width="16" height="18" rx="2.5" />
-                        <circle cx="12" cy="10" r="2.5" />
-                        <path d="M8 17c.8-2 2.3-3 4-3s3.2 1 4 3" />
-                      </svg>
-                    }
-                    @case ('sets') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <rect x="3" y="5" width="14" height="14" rx="2" />
-                        <path d="M17 8h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-2" />
-                      </svg>
-                    }
-                    @case ('number-shapes') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <path d="M4 7h7M7.5 3.5v7M14 7h7M4 15l6 6m0-6-6 6M14 16h7m-7 4h7" />
-                      </svg>
-                    }
-                    @case ('paper') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h8" />
-                      </svg>
-                    }
-                    @case ('syllables') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <path d="M4 8h6M14 8h6M4 13c0 4 2 6 3 6s3-2 3-6M14 13c0 4 2 6 3 6s3-2 3-6" />
-                      </svg>
-                    }
-                    @case ('keyrings') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <rect x="8" y="9" width="12" height="13" rx="2.5" />
-                        <circle cx="8.5" cy="6.5" r="3.5" />
-                        <circle cx="14" cy="15.5" r="1.2" />
-                      </svg>
-                    }
-                    @case ('symbols') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                        <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                        <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                        <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                      </svg>
-                    }
-                    @case ('games') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" focusable="false">
-                        <rect x="3" y="3" width="18" height="18" rx="4" />
-                        <path d="M8 8h.1M12 12h.1M16 16h.1" stroke-width="3" />
-                      </svg>
-                    }
-                    @case ('timer') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <circle cx="12" cy="13" r="8" />
-                        <path d="M12 9v4l2.5 2.5M9 2h6" />
-                      </svg>
-                    }
-                    @case ('kid') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
-                        <rect x="6" y="7.5" width="4.5" height="4" rx="1" />
-                        <rect x="13.5" y="7.5" width="4.5" height="4" rx="1" />
-                        <rect x="6" y="13.5" width="4.5" height="3.5" rx="1" />
-                        <rect x="13.5" y="13.5" width="4.5" height="3.5" rx="1" />
-                      </svg>
-                    }
-                    @case ('themes') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <circle cx="12" cy="12" r="9" />
-                        <circle cx="9" cy="10" r="1.2" fill="currentColor" />
-                        <circle cx="14.5" cy="9.5" r="1.2" fill="currentColor" />
-                        <circle cx="15.5" cy="14" r="1.2" fill="currentColor" />
-                        <circle cx="10" cy="15" r="1.2" fill="currentColor" />
-                      </svg>
-                    }
-                    @case ('settings') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <circle cx="12" cy="12" r="3" />
-                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z" />
-                      </svg>
-                    }
-                    @case ('about') {
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                        <circle cx="12" cy="12" r="9" />
-                        <path d="M12 16v-4M12 8h.01" />
-                      </svg>
-                    }
-                  }
-                </span>
-                <span class="option-label">{{ item.label }}</span>
-              </a>
-            </li>
+        <div class="more-groups">
+          @for (group of moreNavGroups; track group.id) {
+            <div class="more-group" role="group" [attr.aria-labelledby]="'more-group-' + group.id">
+              <p class="more-group-title" [id]="'more-group-' + group.id">{{ group.label }}</p>
+              <ul class="more-menu-list">
+              @for (item of group.items; track item.path) {
+                <li>
+                  <a
+                    class="more-menu-link"
+                    [routerLink]="item.path"
+                    [class.active]="isMoreItemActive(item)"
+                    [attr.aria-current]="isMoreItemActive(item) ? 'page' : null"
+                    (click)="closeMoreMenu(false)"
+                  >
+                    <span class="option-icon" aria-hidden="true">
+                      @switch (item.icon) {
+                        @case ('templates') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <rect x="3" y="3" width="18" height="18" rx="2.5" />
+                            <path d="M3 9h18M9 9v12" />
+                          </svg>
+                        }
+                        @case ('scales') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <rect x="4" y="15" width="4" height="6" rx="1" />
+                            <rect x="10" y="10" width="4" height="11" rx="1" />
+                            <rect x="16" y="4" width="4" height="17" rx="1" />
+                          </svg>
+                        }
+                        @case ('passports') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <rect x="4" y="3" width="16" height="18" rx="2.5" />
+                            <circle cx="12" cy="10" r="2.5" />
+                            <path d="M8 17c.8-2 2.3-3 4-3s3.2 1 4 3" />
+                          </svg>
+                        }
+                        @case ('sets') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <rect x="3" y="5" width="14" height="14" rx="2" />
+                            <path d="M17 8h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-2" />
+                          </svg>
+                        }
+                        @case ('number-shapes') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <path d="M4 7h7M7.5 3.5v7M14 7h7M4 15l6 6m0-6-6 6M14 16h7m-7 4h7" />
+                          </svg>
+                        }
+                        @case ('paper') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h8" />
+                          </svg>
+                        }
+                        @case ('syllables') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <path d="M4 8h6M14 8h6M4 13c0 4 2 6 3 6s3-2 3-6M14 13c0 4 2 6 3 6s3-2 3-6" />
+                          </svg>
+                        }
+                        @case ('keyrings') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <rect x="8" y="9" width="12" height="13" rx="2.5" />
+                            <circle cx="8.5" cy="6.5" r="3.5" />
+                            <circle cx="14" cy="15.5" r="1.2" />
+                          </svg>
+                        }
+                        @case ('symbols') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                          </svg>
+                        }
+                        @case ('games') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" focusable="false">
+                            <rect x="3" y="3" width="18" height="18" rx="4" />
+                            <path d="M8 8h.1M12 12h.1M16 16h.1" stroke-width="3" />
+                          </svg>
+                        }
+                        @case ('timer') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <circle cx="12" cy="13" r="8" />
+                            <path d="M12 9v4l2.5 2.5M9 2h6" />
+                          </svg>
+                        }
+                        @case ('kid') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
+                            <rect x="6" y="7.5" width="4.5" height="4" rx="1" />
+                            <rect x="13.5" y="7.5" width="4.5" height="4" rx="1" />
+                            <rect x="6" y="13.5" width="4.5" height="3.5" rx="1" />
+                            <rect x="13.5" y="13.5" width="4.5" height="3.5" rx="1" />
+                          </svg>
+                        }
+                        @case ('themes') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <circle cx="12" cy="12" r="9" />
+                            <circle cx="9" cy="10" r="1.2" fill="currentColor" />
+                            <circle cx="14.5" cy="9.5" r="1.2" fill="currentColor" />
+                            <circle cx="15.5" cy="14" r="1.2" fill="currentColor" />
+                            <circle cx="10" cy="15" r="1.2" fill="currentColor" />
+                          </svg>
+                        }
+                        @case ('settings') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <circle cx="12" cy="12" r="3" />
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z" />
+                          </svg>
+                        }
+                        @case ('about') {
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 16v-4M12 8h.01" />
+                          </svg>
+                        }
+                      }
+                    </span>
+                    <span class="option-label">{{ item.label }}</span>
+                  </a>
+                </li>
+              }
+              </ul>
+            </div>
           }
-        </ul>
+        </div>
       </div>
     </nav>
 

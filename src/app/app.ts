@@ -43,11 +43,15 @@ export type NavIcon =
   | 'settings'
   | 'about';
 
+export type MoreNavGroupId = 'materials' | 'play' | 'app';
+
 export interface NavItem {
   readonly path: string;
   readonly label: string;
   readonly icon: NavIcon;
   readonly exact?: boolean;
+  /** Section of the «Більше» menu the item is listed under. */
+  readonly group?: MoreNavGroupId;
   /** Additional route prefixes that mark this item (and «Більше») active. */
   readonly matchPrefixes?: readonly string[];
 }
@@ -60,22 +64,45 @@ export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
 ];
 
 export const MORE_NAV_ITEMS: readonly NavItem[] = [
-  { path: '/templates', label: 'Готові дошки', icon: 'templates' },
-  { path: '/scales', label: 'Шкали', icon: 'scales' },
-  { path: '/passports', label: 'Паспорт дитини', icon: 'passports' },
-  { path: '/paper', label: 'Папір для письма', icon: 'paper' },
-  { path: '/syllables', label: 'Склади', icon: 'syllables' },
-  { path: '/keyrings', label: 'Картки на брелок', icon: 'keyrings' },
-  { path: '/sets', label: 'Набори', icon: 'sets' },
-  { path: '/symbols', label: 'Символи', icon: 'symbols', matchPrefixes: ['/vocabulary'] },
-  { path: '/number-shapes', label: 'Числові фігури', icon: 'number-shapes' },
-  { path: '/games', label: 'Ігри', icon: 'games' },
-  { path: '/timer', label: 'Таймер', icon: 'timer' },
-  { path: '/kid/setup', label: 'Дитячий екран', icon: 'kid', matchPrefixes: ['/kid'] },
-  { path: '/themes', label: 'Теми', icon: 'themes' },
-  { path: '/settings', label: 'Налаштування', icon: 'settings' },
-  { path: '/about', label: 'Про проєкт', icon: 'about' },
+  { path: '/templates', label: 'Готові дошки', icon: 'templates', group: 'materials' },
+  { path: '/scales', label: 'Шкали', icon: 'scales', group: 'materials' },
+  { path: '/passports', label: 'Паспорт дитини', icon: 'passports', group: 'materials' },
+  { path: '/paper', label: 'Папір для письма', icon: 'paper', group: 'materials' },
+  { path: '/syllables', label: 'Склади', icon: 'syllables', group: 'materials' },
+  { path: '/keyrings', label: 'Картки на брелок', icon: 'keyrings', group: 'materials' },
+  { path: '/sets', label: 'Набори', icon: 'sets', group: 'materials' },
+  {
+    path: '/symbols',
+    label: 'Символи',
+    icon: 'symbols',
+    matchPrefixes: ['/vocabulary'],
+    group: 'materials',
+  },
+  { path: '/number-shapes', label: 'Числові фігури', icon: 'number-shapes', group: 'materials' },
+  { path: '/games', label: 'Ігри', icon: 'games', group: 'play' },
+  { path: '/timer', label: 'Таймер', icon: 'timer', group: 'play' },
+  {
+    path: '/kid/setup',
+    label: 'Дитячий екран',
+    icon: 'kid',
+    matchPrefixes: ['/kid'],
+    group: 'app',
+  },
+  { path: '/themes', label: 'Теми', icon: 'themes', group: 'app' },
+  { path: '/settings', label: 'Налаштування', icon: 'settings', group: 'app' },
+  { path: '/about', label: 'Про проєкт', icon: 'about', group: 'app' },
 ];
+
+const MORE_NAV_GROUP_LABELS: readonly { readonly id: MoreNavGroupId; readonly label: string }[] = [
+  { id: 'materials', label: 'Матеріали' },
+  { id: 'play', label: 'Ігри й таймер' },
+  { id: 'app', label: 'Додаток' },
+];
+
+export const MORE_NAV_GROUPS = MORE_NAV_GROUP_LABELS.map((group) => ({
+  ...group,
+  items: MORE_NAV_ITEMS.filter((item) => item.group === group.id),
+}));
 
 function urlMatchesPrefix(url: string, prefix: string): boolean {
   const path = url.split(/[?#]/)[0] || '/';
@@ -103,6 +130,7 @@ export class App {
 
   protected readonly primaryNavItems = PRIMARY_NAV_ITEMS;
   protected readonly moreNavItems = MORE_NAV_ITEMS;
+  protected readonly moreNavGroups = MORE_NAV_GROUPS;
 
   private readonly mainNav = viewChild<ElementRef<HTMLElement>>('mainNav');
   private readonly moreTrigger = viewChild<ElementRef<HTMLButtonElement>>('moreTrigger');
@@ -233,6 +261,9 @@ export class App {
   protected closeMoreMenu(returnFocus: boolean): void {
     const popover = this.morePopover()?.nativeElement;
     this.moreMenuOpen.set(false);
+    // «is-open» is added by hand on open. If the menu closes before change detection has run, the
+    // class binding never sees a change and would leave the closed menu displayed.
+    popover?.classList.remove('is-open');
 
     if (popover && typeof popover.hidePopover === 'function') {
       try {
@@ -341,6 +372,9 @@ export class App {
   protected closeThemeMenu(returnFocus: boolean): void {
     const popover = this.themePopover()?.nativeElement;
     this.themeMenuOpen.set(false);
+    // «is-open» is added by hand on open. If the menu closes before change detection has run, the
+    // class binding never sees a change and would leave the closed menu displayed.
+    popover?.classList.remove('is-open');
 
     if (popover && typeof popover.hidePopover === 'function') {
       try {
