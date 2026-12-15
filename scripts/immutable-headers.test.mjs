@@ -71,14 +71,33 @@ test('running twice does not duplicate the rules', () => {
   assert.equal(readFileSync(join(dir, '_headers'), 'utf8'), once);
 });
 
-test('skips immutable caching with a warning when the rule limit would be exceeded', () => {
+test('over the rule limit, keeps rules for the largest files and warns', () => {
   const room = MAX_RULES - countRules(BASE);
   const fits = Array.from({ length: room }, (_, i) => `/chunk-${i}.js`);
   assert.equal(withImmutableRules(BASE, fits).added, room);
-  const result = withImmutableRules(BASE, [...fits, '/chunk-extra.js']);
-  assert.equal(result.added, 0);
-  assert.match(result.warning, /exceed/);
-  assert.ok(!result.text.includes('immutable'));
+  assert.equal(withImmutableRules(BASE, fits).warning, undefined);
+  const sizes = new Map([...fits.map((path, i) => [path, 1000 + i]), ['/chunk-tiny.js', 1]]);
+  const result = withImmutableRules(BASE, [...fits, '/chunk-tiny.js'], (path) => sizes.get(path));
+  assert.equal(result.added, room);
+  assert.equal(countRules(result.text), MAX_RULES);
+  assert.match(result.warning, /largest/);
+  assert.ok(!result.text.includes('/chunk-tiny.js'), 'the smallest file is left out');
+  assert.ok(result.text.includes(`/chunk-0.js\n  ${IMMUTABLE}`));
+});
+
+test('run() ranks files by their size on disk', () => {
+  const room = MAX_RULES - countRules(BASE);
+  const names = Array.from(
+    { length: room + 1 },
+    (_, i) => `chunk-file${String(i).padStart(4, '0')}.js`,
+  );
+  const dir = outputDir(names);
+  writeFileSync(join(dir, names[0]), 'x'); // the one tiny file
+  for (const name of names.slice(1)) writeFileSync(join(dir, name), 'x'.repeat(100));
+  assert.equal(run(dir), room);
+  const text = readFileSync(join(dir, '_headers'), 'utf8');
+  assert.ok(!text.includes(`/${names[0]}`));
+  assert.equal(countRules(text), MAX_RULES);
 });
 
 test('the checked-in _headers keeps the audio rules and leaves room for the generated ones', () => {
