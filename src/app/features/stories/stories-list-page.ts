@@ -19,6 +19,7 @@ import { StoryCard } from './story-card';
 import { pageCountLabel } from './story-pages';
 import { StoryTemplateService } from './story-template.service';
 import { STORY_TEMPLATES, storyTemplatePinnedId, type StoryTemplate } from './story-templates';
+import { savedFirst } from '../../core/saved-first';
 
 /** How many ready stories are shown before «Усі готові». */
 const FEATURED_STORY_TEMPLATES = 6;
@@ -75,6 +76,8 @@ export class StoriesListPage {
       }),
     ),
   );
+  /** Saved items come first once there are some; see savedFirst. */
+  protected readonly savedFirst = savedFirst(this.stories);
   protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
     inject(ChildProfileRepository).profiles,
     { initialValue: [] },

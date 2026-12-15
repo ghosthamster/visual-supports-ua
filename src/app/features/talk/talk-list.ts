@@ -9,6 +9,7 @@ import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { TalkBoard } from '../../core/talk-board';
 import { SymbolImage } from '../symbols/symbol-image';
 import { starter, Topic, TOPICS } from './topics';
+import { savedFirst } from '../../core/saved-first';
 
 @Component({
   selector: 'app-talk-list',
@@ -38,11 +39,11 @@ import { starter, Topic, TOPICS } from './topics';
          first saved board arrives; only the saved section moves in front of them. -->
     <!-- Outside the moving sections, so the live region exists before any message. -->
     <p class="status-note" role="status">{{ status() }}</p>
-    @if (boards()?.length) {
+    @if (savedFirst()) {
       <ng-container *ngTemplateOutlet="savedSection" />
     }
     <ng-container *ngTemplateOutlet="readySection" />
-    @if (!boards()?.length) {
+    @if (!savedFirst()) {
       <ng-container *ngTemplateOutlet="savedSection" />
     }
 
@@ -93,6 +94,8 @@ export class TalkList {
     picture: starter(topic).pictures[topic.preview],
   }));
   protected readonly boards = signal<TalkBoard[] | undefined>(undefined);
+  /** Saved items come first once there are some; see savedFirst. */
+  protected readonly savedFirst = savedFirst(this.boards);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly status = signal('');

@@ -10,6 +10,7 @@ import { ScaleRepository } from '../../core/services/scale-repository';
 import { VocabularyService } from '../../core/services/vocabulary.service';
 import { SymbolImage } from '../symbols/symbol-image';
 import { buildScaleFromTemplate, SCALE_TEMPLATES, type ScaleTemplate } from './scale-templates';
+import { savedFirst } from '../../core/saved-first';
 
 @Component({
   selector: 'app-scales-list-page',
@@ -33,6 +34,8 @@ export class ScalesListPage {
   });
 
   protected readonly scales = signal<Scale[] | undefined>(undefined);
+  /** Saved items come first once there are some; see savedFirst. */
+  protected readonly savedFirst = savedFirst(this.scales);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly status = signal('');

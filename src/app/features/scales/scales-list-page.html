@@ -22,11 +22,11 @@
      first saved item arrives; only the saved section moves in front of it. -->
 <!-- Outside the moving sections, so the live region exists before any message. -->
 <p class="status-note" role="status">{{ status() }}</p>
-@if (scales()?.length) {
+@if (savedFirst()) {
   <ng-container *ngTemplateOutlet="savedSection" />
 }
 <ng-container *ngTemplateOutlet="readySection" />
-@if (!scales()?.length) {
+@if (!savedFirst()) {
   <ng-container *ngTemplateOutlet="savedSection" />
 }
 

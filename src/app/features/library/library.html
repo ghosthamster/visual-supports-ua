@@ -69,12 +69,12 @@
        (and focus) when the first board arrives; only the saved section moves in front of them. -->
   <!-- Outside the moving sections, so the live region exists before any message. -->
   <p class="status-note" role="status">{{ status() }}</p>
-  @if (boards()?.length) {
+  @if (savedFirst()) {
     <ng-container *ngTemplateOutlet="savedSection" />
   }
   <ng-container *ngTemplateOutlet="createSection" />
   <ng-container *ngTemplateOutlet="readySection" />
-  @if (!boards()?.length) {
+  @if (!savedFirst()) {
     <ng-container *ngTemplateOutlet="savedSection" />
   }
 }

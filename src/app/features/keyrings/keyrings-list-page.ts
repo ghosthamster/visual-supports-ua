@@ -17,6 +17,7 @@ import {
   type KeyringPreset,
   keyringPresetPicture,
 } from './keyring-presets';
+import { savedFirst } from '../../core/saved-first';
 
 /** «в 1 картці», «2 картки», «5 карток». */
 export function cardsPhrase(count: number): string {
@@ -44,6 +45,8 @@ export class KeyringsListPage {
     picture: keyringPresetPicture(preset.cards[preset.previewIndex].word),
   }));
   protected readonly sets = signal<KeyringSet[] | undefined>(undefined);
+  /** Saved items come first once there are some; see savedFirst. */
+  protected readonly savedFirst = savedFirst(this.sets);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly status = signal('');
