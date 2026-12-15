@@ -70,10 +70,14 @@ export class RowDeleteGuard {
  *
  * @returns a function that ends the shield early
  */
+let activeShield: (() => void) | null = null;
+
 export function swallowClicksBriefly(
   doc: Document = document,
   ms = POST_DELETE_CLICK_SHIELD_MS,
 ): () => void {
+  // One shield at a time: a new one replaces any still running, so listeners never stack.
+  activeShield?.();
   const swallow = (event: Event): void => {
     // Only the rest of a click sequence already in flight (a double click's second click):
     // a new, separate tap (detail 1) or a keyboard activation (detail 0) goes through.
@@ -86,8 +90,10 @@ export function swallowClicksBriefly(
   const stop = (): void => {
     clearTimeout(timer);
     for (const type of types) doc.removeEventListener(type, swallow, true);
+    if (activeShield === stop) activeShield = null;
   };
   const timer = setTimeout(stop, ms);
+  activeShield = stop;
   return stop;
 }
 

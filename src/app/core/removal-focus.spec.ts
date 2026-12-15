@@ -217,6 +217,16 @@ describe('swallowClicksBriefly', () => {
     expect(seen).toEqual([1]);
   });
 
+  it('replaces a shield that is still running instead of stacking another', async () => {
+    const { button, seen } = clicks();
+    swallowClicksBriefly(document, 60_000); // left over, on a long real timer
+    vi.useFakeTimers();
+    swallowClicksBriefly();
+    await vi.advanceTimersByTimeAsync(310);
+    button.dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true, cancelable: true }));
+    expect(seen).toEqual([2]);
+  });
+
   it('lets keyboard activations through', () => {
     const { button, seen } = clicks();
     swallowClicksBriefly();
