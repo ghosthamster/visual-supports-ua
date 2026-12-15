@@ -1,4 +1,4 @@
-<section aria-labelledby="voice">
+<section class="vs-card" aria-labelledby="voice">
   <h2 id="voice" tabindex="-1">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4 9v6h4l5 4V5L8 9H4Zm13 .5a4 4 0 0 1 0 5M19.5 7a7.5 7.5 0 0 1 0 10" />
@@ -42,7 +42,7 @@
     </label>
   </div>
   <div class="row">
-    <button class="primary" [disabled]="none()" (click)="preview()">Прослухати</button>
+    <button type="button" [disabled]="none()" (click)="preview()">Прослухати</button>
   </div>
   <p>
     Голоси з позначкою «(онлайн)» можуть надсилати текст, який озвучується, у службу виробника

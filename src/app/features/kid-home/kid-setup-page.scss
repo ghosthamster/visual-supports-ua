@@ -1,26 +1,6 @@
 :host {
   display: grid;
-  gap: var(--space-6, 24px);
-}
-
-.page-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4, 16px);
-}
-
-.head-copy {
-  display: grid;
-  gap: var(--space-2, 8px);
-  max-width: 44rem;
-}
-
-.head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3, 12px);
+  gap: var(--gap-section);
 }
 
 .launch-btn {
@@ -29,11 +9,8 @@
 
 .panel {
   display: grid;
-  gap: var(--space-4, 16px);
+  gap: var(--gap-block);
   padding: var(--space-5, 20px);
-  border: var(--border-width-card, 2px) solid var(--color-card-border);
-  border-radius: var(--radius);
-  background: var(--surface);
 }
 
 .section-head,
@@ -67,9 +44,6 @@
   align-items: center;
   gap: var(--space-3, 12px);
   padding: var(--space-3, 12px);
-  border: var(--border-width, 1.5px) solid var(--color-border-strong);
-  border-radius: var(--radius-md, 14px);
-  background: var(--color-card-bg);
 }
 
 .order-badge {
@@ -79,8 +53,8 @@
   width: 2rem;
   height: 2rem;
   border-radius: var(--radius-pill, 9999px);
-  background: var(--soft);
-  border: var(--border-width, 1.5px) solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--ink);
   font-weight: var(--weight-extrabold, 800);
   font-size: var(--text-sm, 1rem);
 }
@@ -91,7 +65,6 @@
   width: 3.5rem;
   height: 3.5rem;
   flex-shrink: 0;
-  border: var(--border-width, 1.5px) solid var(--color-border-strong);
   border-radius: var(--radius-sm, 8px);
   overflow: hidden;
   background: var(--color-pictogram-bg, #ffffff);
@@ -155,12 +128,9 @@
   align-items: center;
   gap: var(--space-3, 12px);
   padding: var(--space-3, 12px);
-  border: var(--border-width, 1.5px) solid var(--color-card-border);
-  border-radius: var(--radius-md, 14px);
-  background: var(--color-card-bg);
 
   &.is-added {
-    border-color: var(--primary);
+    background: var(--color-quiet-hover);
   }
 }
 
@@ -174,9 +144,6 @@
   align-items: start;
   gap: var(--space-3, 12px);
   padding: var(--space-4, 16px);
-  border: var(--border-width, 1.5px) solid var(--color-card-border);
-  border-radius: var(--radius-md, 14px);
-  background: var(--color-card-bg);
 }
 
 .timer-controls {
@@ -205,6 +172,8 @@
 
 .inline-link {
   min-height: var(--touch-target-min, 56px);
+  justify-content: flex-start;
+  padding-inline: 0;
 }
 
 @media (max-width: 639.98px) {

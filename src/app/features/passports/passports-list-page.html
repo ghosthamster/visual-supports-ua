@@ -1,15 +1,18 @@
-<div class="page-head">
-  <h1>Паспорт дитини</h1>
+<header class="page-head">
+  <div class="page-head__text">
+    <h1>Паспорт дитини</h1>
+    <p class="page-head__sub">
+  Коротка розповідь «Про мене» допоможе вчителю на заміні, терапевту чи вихователю в таборі
+  краще зрозуміти дитину. Заповніть паспорт разом із дитиною та родиною, а тоді покажіть його на
+  екрані або надрукуйте на аркушах A4.
+    </p>
+  </div>
+  <div class="page-head__actions">
   <button type="button" class="vs-btn" [disabled]="busy()" (click)="createEmpty()">
     + Новий паспорт
   </button>
-</div>
-
-<p class="intro">
-  Коротка розповідь «Про мене» допоможе вчителю на заміні, терапевту чи вихователю в таборі краще
-  зрозуміти дитину. Заповніть паспорт разом із дитиною та родиною, а тоді покажіть його на екрані
-  або надрукуйте на аркушах A4.
-</p>
+  </div>
+</header>
 <p class="privacy">
   Паспорт зберігається лише на цьому пристрої. Він також потрапляє до резервної копії. Додавайте
   лише потрібні відомості. Ім’я можна замінити псевдонімом.
@@ -29,7 +32,7 @@
     @for (entry of templates; track entry.template.id) {
       <button
         type="button"
-        class="template-card"
+        class="template-card vs-card vs-card--interactive"
         [disabled]="busy()"
         (click)="createFromTemplate(entry.template)"
       >
@@ -50,7 +53,7 @@
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Збережені паспорти</h2>
   @for (card of cards(); track card.passport.id) {
-    <article class="saved-card" [attr.aria-label]="'Паспорт: ' + card.label">
+    <article class="saved-card vs-card" [attr.aria-label]="'Паспорт: ' + card.label">
       <div class="saved-preview" aria-hidden="true">
         @for (id of card.pictures; track id) {
           <app-preview-symbol [id]="id" />
@@ -72,7 +75,7 @@
           Переглянути
         </a>
         <a
-          class="vs-btn vs-btn--secondary"
+          class="vs-btn vs-btn--quiet"
           [routerLink]="['/passports', card.passport.id, 'print']"
           [attr.aria-label]="'Друк паспорта «' + card.label + '»'"
         >
@@ -80,7 +83,7 @@
         </a>
         <button
           type="button"
-          class="vs-btn vs-btn--secondary"
+          class="vs-btn vs-btn--quiet"
           [disabled]="busy()"
           [attr.aria-label]="'Дублювати паспорт «' + card.label + '»'"
           (click)="duplicate(card.passport)"
@@ -89,7 +92,7 @@
         </button>
         <button
           type="button"
-          class="vs-btn vs-btn--secondary"
+          class="vs-btn vs-btn--quiet vs-btn--danger"
           [attr.aria-label]="'Видалити паспорт «' + card.label + '»'"
           (click)="confirm.showModal()"
         >

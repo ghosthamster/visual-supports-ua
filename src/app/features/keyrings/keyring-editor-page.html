@@ -37,17 +37,19 @@
 @if (loading()) {
   <p role="status">Відкриваємо набір…</p>
 } @else if (set(); as current) {
-  <div class="header-row">
-    <h1>{{ current.title.trim() || 'Набір без назви' }}</h1>
-    <div class="header-actions">
-      <a class="vs-btn" [routerLink]="['/keyrings', current.id, 'show']">Показати дитині</a>
-      <a class="vs-btn vs-btn--accent" [routerLink]="['/keyrings', current.id, 'print']">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>{{ current.title.trim() || 'Набір без назви' }}</h1>
+    </div>
+    <div class="page-head__actions header-actions">
+      <a class="vs-btn vs-btn--secondary" [routerLink]="['/keyrings', current.id, 'print']">
         Друк на A4
       </a>
+      <a class="vs-btn" [routerLink]="['/keyrings', current.id, 'show']">Показати дитині</a>
     </div>
-  </div>
+  </header>
 
-  <section class="settings-panel" aria-label="Налаштування набору">
+  <section class="settings-panel vs-card" aria-label="Налаштування набору">
     <label class="field field--title">
       <span>Назва набору</span>
       <input

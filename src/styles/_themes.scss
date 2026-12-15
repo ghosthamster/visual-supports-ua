@@ -68,7 +68,7 @@
   --shadow-sm: 0 1px 2px rgb(28 36 43 / 0.07);
   --shadow-md: 0 4px 12px rgb(28 36 43 / 0.08);
   --shadow-lg: 0 10px 28px rgb(28 36 43 / 0.12);
-  --shadow-card: 0 3px 10px rgb(28 36 43 / 0.08);
+  --shadow-card: 0 1px 2px rgb(28 36 43 / 0.06);
 }
 
 @mixin theme-night {
@@ -130,7 +130,7 @@
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.32);
   --shadow-md: 0 6px 16px rgb(0 0 0 / 0.36);
   --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.46);
-  --shadow-card: 0 4px 14px rgb(0 0 0 / 0.36);
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.28);
 }
 
 @mixin theme-calm {
@@ -192,7 +192,7 @@
   --shadow-sm: 0 1px 2px rgb(41 51 46 / 0.05);
   --shadow-md: 0 3px 10px rgb(41 51 46 / 0.06);
   --shadow-lg: 0 8px 20px rgb(41 51 46 / 0.08);
-  --shadow-card: 0 2px 8px rgb(41 51 46 / 0.06);
+  --shadow-card: 0 1px 2px rgb(41 51 46 / 0.05);
 }
 
 @mixin theme-contrast {
@@ -249,6 +249,7 @@
   --color-step-4-border: #ffea00;
   --color-on-step-4: #000000;
 
+  --card-border-width: 2px;
   --border-width: 3px;
   --border-width-card: 4px;
   --focus-ring-width: 4px;

@@ -2,14 +2,10 @@ section,
 form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4, 16px);
+  gap: var(--gap-block);
 }
 section {
   padding: clamp(16px, 2.5vw, 28px);
-  border: var(--line);
-  background: var(--surface);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm, 0 2px 6px #16372f0a);
 }
 h2 {
   display: flex;

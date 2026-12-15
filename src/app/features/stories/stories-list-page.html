@@ -1,9 +1,11 @@
-<div class="row between">
-  <div class="title-block">
+<header class="page-head">
+  <div class="page-head__text">
     <h1>Соціальні історії</h1>
-    <p>Короткі ілюстровані історії від першої особи для підготовки до подій та рутин.</p>
+    <p class="page-head__sub">
+      Короткі ілюстровані історії від першої особи для підготовки до подій та рутин.
+    </p>
   </div>
-  <div class="header-actions">
+  <div class="page-head__actions header-actions">
     @if (profiles().length) {
       <label class="profile">
         Профіль дитини
@@ -19,7 +21,7 @@
       + Нова історія
     </button>
   </div>
-</div>
+</header>
 
 @if (selected()) {
   <p class="profile-note">Нова історія для профілю «{{ names().get(selected()) }}»</p>
@@ -34,7 +36,7 @@
     @for (item of readyTemplates; track item.template.id) {
       <button
         type="button"
-        class="template-tile"
+        class="template-tile vs-card vs-card--interactive"
         [disabled]="creating()"
         (click)="createFromTemplate(item.template)"
       >

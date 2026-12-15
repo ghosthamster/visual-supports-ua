@@ -1,5 +1,5 @@
 @let s = story();
-<article [attr.aria-label]="s.title">
+<article class="vs-card" [attr.aria-label]="s.title">
   <div class="preview" aria-hidden="true">
     @for (id of symbols(); track $index) {
       <app-preview-symbol [id]="id" />
@@ -20,7 +20,7 @@
         />
         <div class="row">
           <button class="primary" [disabled]="busy()">Зберегти</button>
-          <button type="button" (click)="editing.set(false); error.set('')">Скасувати</button>
+          <button type="button" class="quiet" (click)="editing.set(false); error.set('')">Скасувати</button>
         </div>
       </form>
     } @else {
@@ -34,9 +34,10 @@
     }
     @if (!editing()) {
       <div class="actions">
-        <a class="primary" [routerLink]="['/stories', s.id, 'edit']">Редагувати</a>
+        <a class="secondary" [routerLink]="['/stories', s.id, 'edit']">Редагувати</a>
         <button
           type="button"
+          class="quiet"
           [attr.aria-expanded]="more()"
           [attr.aria-label]="'Інші дії для «' + s.title + '»'"
           (click)="more.set(!more())"
@@ -47,9 +48,11 @@
         <a [routerLink]="['/stories', s.id, 'print']">Друк</a>
       </div>
       @if (more()) {
-        <button type="button" [disabled]="busy()" (click)="act('duplicate')">Дублювати</button>
-        <button type="button" (click)="editing.set(true); error.set('')">Перейменувати</button>
-        <button type="button" class="remove" (click)="confirm.showModal()">Видалити</button>
+        <div class="more">
+          <button type="button" class="quiet" [disabled]="busy()" (click)="act('duplicate')">Дублювати</button>
+          <button type="button" class="quiet" (click)="editing.set(true); error.set('')">Перейменувати</button>
+          <button type="button" class="quiet remove" (click)="confirm.showModal()">Видалити</button>
+        </div>
       }
     }
   </div>

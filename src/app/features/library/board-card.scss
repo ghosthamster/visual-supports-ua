@@ -2,10 +2,6 @@ article {
   height: 100%;
   display: flex;
   flex-direction: column;
-  border: var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-card, 0 3px 9px #173d3510);
   overflow: hidden;
 }
 .preview {
@@ -13,8 +9,8 @@ article {
   align-items: center;
   justify-content: center;
   gap: 3%;
-  background: var(--soft);
-  padding: var(--space-5, 20px);
+  background: var(--color-surface-tint);
+  padding: var(--space-5);
 }
 form {
   display: grid;
@@ -25,28 +21,35 @@ form {
   display: flex;
   flex-direction: column;
   flex: 1;
-  gap: 10px;
-  padding: var(--space-4, 16px);
+  gap: var(--gap-inline);
+  padding: var(--gap-block);
 }
 .badge {
   color: var(--primary);
-  background: var(--soft);
+  background: var(--color-quiet-hover);
   border-radius: 2rem;
   padding: 4px 10px;
   font-weight: 700;
+}
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
 }
 .actions {
   margin-top: auto;
   padding-top: 6px;
   display: grid;
   grid-template-columns: 1fr 1fr var(--touch-target-min, 56px);
-  gap: 8px;
+  gap: var(--space-2);
 }
-.actions .primary {
+.actions .secondary {
   grid-column: span 2;
 }
-.actions button {
+.actions button,
+.actions a {
   min-width: var(--touch-target-min, 56px);
+  padding-inline: var(--space-2);
 }
 .actions a:last-child {
   grid-column: span 2;

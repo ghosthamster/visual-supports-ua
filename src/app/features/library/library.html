@@ -1,6 +1,9 @@
-<div class="row between">
-  <h1>Мої дошки</h1>
-  <a class="timer-link" routerLink="/timer">
+<header class="page-head">
+  <div class="page-head__text">
+    <h1>Мої дошки</h1>
+  </div>
+  <div class="page-head__actions">
+  <a class="quiet timer-link" routerLink="/timer">
     <svg
       viewBox="0 0 24 24"
       width="22"
@@ -18,7 +21,7 @@
     </svg>
     Таймер
   </a>
-  <button type="button" (click)="chooser.click()">Відкрити файл дошки</button>
+  <button type="button" class="quiet" (click)="chooser.click()">Відкрити файл дошки</button>
   <input
     #chooser
     type="file"
@@ -38,7 +41,8 @@
       </select>
     </label>
   }
-</div>
+  </div>
+</header>
 
 @if (importError()) {
   <p role="alert">{{ importError() }}</p>
@@ -69,7 +73,7 @@
     </div>
     <div class="tiles">
       @for (tile of templates; track tile.type) {
-        <button class="tile" [disabled]="creating()" (click)="create(tile.type)">
+        <button class="tile vs-card vs-card--interactive" [disabled]="creating()" (click)="create(tile.type)">
           <app-template-illustration [type]="tile.type" />
           <span class="copy">
             <strong>{{ tile.title }}</strong>
@@ -96,7 +100,7 @@
         />
       }
     </div>
-    <a class="gallery-link" routerLink="/templates">Усі готові дошки ({{ templateCount }})</a>
+    <a class="gallery-link quiet" routerLink="/templates">Усі готові дошки ({{ templateCount }})</a>
   </section>
 
   <section aria-labelledby="saved">
@@ -143,7 +147,7 @@
       } @else if (boards()?.length) {
         <div class="empty">
           <h3>Дошок не знайдено</h3>
-          <button (click)="query.set(''); profileId.set('')">Скинути фільтри</button>
+          <button type="button" (click)="query.set(''); profileId.set('')">Скинути фільтри</button>
         </div>
       } @else {
         <div class="empty">

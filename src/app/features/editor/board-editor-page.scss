@@ -85,8 +85,8 @@ app-board-editor-page {
       opacity: 0.5;
       cursor: default;
     }
-    &:enabled:hover,
-    &[href]:hover {
+    &:not(.vs-btn--quiet):enabled:hover,
+    &:not(.vs-btn--quiet)[href]:hover {
       box-shadow: var(--shadow-md);
     }
   }

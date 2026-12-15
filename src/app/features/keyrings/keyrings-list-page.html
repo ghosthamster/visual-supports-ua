@@ -1,15 +1,18 @@
-<div class="page-head">
-  <h1>Картки на брелок</h1>
+<header class="page-head">
+  <div class="page-head__text">
+    <h1>Картки на брелок</h1>
+    <p class="page-head__sub">
+  Дитина може показати картку «Мені потрібна перерва», «Допоможіть» чи «Стоп» без слів.
+  Виберіть готовий набір або складіть власний. Роздрукуйте картки потрібного розміру,
+  виріжте їх і за бажанням прикріпіть до кільця чи шнурка.
+    </p>
+  </div>
+  <div class="page-head__actions">
   <button type="button" class="vs-btn" [disabled]="busy()" (click)="createEmpty()">
     + Порожній набір
   </button>
-</div>
-
-<p class="intro">
-  Дитина може показати картку «Мені потрібна перерва», «Допоможіть» чи «Стоп» без слів. Виберіть
-  готовий набір або складіть власний. Роздрукуйте картки потрібного розміру, виріжте їх і за
-  бажанням прикріпіть до кільця чи шнурка.
-</p>
+  </div>
+</header>
 
 @if (error()) {
   <p class="error-banner" role="alert">{{ error() }}</p>
@@ -21,7 +24,7 @@
     @for (entry of presets; track entry.preset.id) {
       <button
         type="button"
-        class="preset-card"
+        class="preset-card vs-card vs-card--interactive"
         [disabled]="busy()"
         (click)="createFromPreset(entry.preset)"
       >
@@ -42,7 +45,7 @@
   <h2 id="saved-heading">Збережені набори</h2>
   <p class="status-note" role="status">{{ status() }}</p>
   @for (set of sets(); track set.id) {
-    <div class="saved-card">
+    <div class="saved-card vs-card">
       <div class="saved-info">
         <a class="saved-title" [routerLink]="['/keyrings', set.id]">{{ set.title }}</a>
         <span class="saved-meta">
@@ -58,7 +61,7 @@
           Показати
         </a>
         <a
-          class="vs-btn vs-btn--secondary"
+          class="vs-btn vs-btn--quiet"
           [attr.aria-label]="'Друк набору «' + set.title + '»'"
           [routerLink]="['/keyrings', set.id, 'print']"
         >
@@ -66,7 +69,7 @@
         </a>
         <button
           type="button"
-          class="vs-btn vs-btn--secondary"
+          class="vs-btn vs-btn--quiet vs-btn--danger"
           [attr.aria-label]="'Видалити «' + set.title + '»'"
           (click)="remove(set, $event)"
         >

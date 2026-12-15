@@ -1,4 +1,4 @@
-<section aria-labelledby="backup">
+<section class="vs-card" aria-labelledby="backup">
   <h2 id="backup" tabindex="-1">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4" />
@@ -12,7 +12,7 @@
     зберегти копію без них. Зберігайте файл у безпечному місці.
   </p>
   <div class="row">
-    <button class="primary" [disabled]="busy()" (click)="download(voiceChoice)">
+    <button type="button" [disabled]="busy()" (click)="download(voiceChoice)">
       Зберегти резервну копію
     </button>
     <button [disabled]="busy()" (click)="picker.click()">Відновити</button>
@@ -36,7 +36,7 @@
   }
   <div class="row between divided">
     <p>Перед видаленням даних збережіть резервну копію.</p>
-    <button class="remove" [disabled]="busy()" (click)="typed.set(''); erase.showModal()">
+    <button type="button" class="remove" [disabled]="busy()" (click)="typed.set(''); erase.showModal()">
       Видалити всі дані
     </button>
   </div>
