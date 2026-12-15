@@ -1,7 +1,7 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, Observable, of } from 'rxjs';
 import { routes } from '../../app.routes';
 import type { Story } from '../../core/models';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
@@ -36,9 +36,7 @@ describe('StoriesListPage', () => {
     const fixture = TestBed.createComponent(StoriesListPage);
     fixture.detectChanges();
 
-    const templateBtn = fixture.nativeElement.querySelector(
-      '.template-tile',
-    ) as HTMLButtonElement;
+    const templateBtn = fixture.nativeElement.querySelector('.template-tile') as HTMLButtonElement;
     expect(templateBtn).not.toBeNull();
     templateBtn.click();
     expect(templateService.create).toHaveBeenCalledOnce();
@@ -96,9 +94,7 @@ describe('StoriesListPage', () => {
     const fixture = TestBed.createComponent(StoriesListPage);
     fixture.detectChanges();
 
-    const templateBtn = fixture.nativeElement.querySelector(
-      '.template-tile',
-    ) as HTMLButtonElement;
+    const templateBtn = fixture.nativeElement.querySelector('.template-tile') as HTMLButtonElement;
     templateBtn.click();
     expect(templateService.create).toHaveBeenCalledOnce();
 
@@ -135,11 +131,14 @@ describe('StoriesListPage', () => {
       updatedAt: 1,
     };
 
-    function render(stories: Story[]) {
+    function render(stories: Story[] | Observable<Story[]>) {
       TestBed.configureTestingModule({
         providers: [
           provideRouter(routes),
-          { provide: StoryRepository, useValue: { stories: of(stories), create: vi.fn() } },
+          {
+            provide: StoryRepository,
+            useValue: { stories: Array.isArray(stories) ? of(stories) : stories, create: vi.fn() },
+          },
           { provide: ChildProfileRepository, useValue: { profiles: of([]) } },
         ],
       });
@@ -150,15 +149,25 @@ describe('StoriesListPage', () => {
 
     it('keeps the templates first, all of them, while nothing is saved', () => {
       const root = render([]);
-      const headings = [...root.querySelectorAll('section > h2, section > .row > h2')].map((h) => h.textContent?.trim());
+      const headings = [...root.querySelectorAll('section > h2, section > .row > h2')].map((h) =>
+        h.textContent?.trim(),
+      );
       expect(headings).toEqual(['Готові шаблони', 'Збережені історії']);
+      expect(root.querySelectorAll('.template-tile').length).toBeGreaterThan(6);
+      expect(root.querySelector('.gallery-link')).toBeNull();
+    });
+
+    it('shows every template, with no toggle, while saved stories have not loaded', () => {
+      const root = render(NEVER);
       expect(root.querySelectorAll('.template-tile').length).toBeGreaterThan(6);
       expect(root.querySelector('.gallery-link')).toBeNull();
     });
 
     it('puts saved stories before the templates and shows six of them until «Усі готові»', () => {
       const root = render([story]);
-      const headings = [...root.querySelectorAll('section > h2, section > .row > h2')].map((h) => h.textContent?.trim());
+      const headings = [...root.querySelectorAll('section > h2, section > .row > h2')].map((h) =>
+        h.textContent?.trim(),
+      );
       expect(headings).toEqual(['Збережені історії', 'Готові шаблони']);
       expect(root.querySelectorAll('.template-tile').length).toBe(6);
 

@@ -77,7 +77,11 @@ export class StoriesListPage {
       previous?.source === undefined ? stories?.length === 0 : previous.value,
   });
   protected readonly shownTemplates = computed(() =>
-    this.allTemplates() ? this.readyTemplates : this.readyTemplates.slice(0, FEATURED_STORY_TEMPLATES),
+    // Collapse only where the «Усі готові» toggle is shown (saved stories first). Read
+    // allTemplates first: the linked signal must see every load, including an empty one.
+    !this.allTemplates() && this.savedFirst()
+      ? this.readyTemplates.slice(0, FEATURED_STORY_TEMPLATES)
+      : this.readyTemplates,
   );
   protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
     inject(ChildProfileRepository).profiles,
