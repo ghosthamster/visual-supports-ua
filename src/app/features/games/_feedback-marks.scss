@@ -1,0 +1,66 @@
+// Marks that tell a child what they tapped and whether it was right. They are plain colour,
+// outline and a badge, drawn without any motion, and they stay until the next tap, so they are
+// just as visible with `prefers-reduced-motion`. The wiggle and the sparkles are extras.
+// A wrong choice is warm amber (the step-4 palette), never red: it says «not yet», not «bad».
+// Parent rules decide the card's `position`; the badge needs `position: relative` on it.
+@mixin marks {
+  .missed {
+    background: var(--color-step-4-bg);
+    color: var(--color-step-4-text);
+    border-color: var(--color-step-4-border);
+    // A dashed edge as well as the colour: «try again» is told apart without relying on colour alone.
+    border-style: dashed;
+    box-shadow: inset 0 0 0 3px var(--color-step-4-border);
+  }
+  .right {
+    background: var(--color-step-2-bg);
+    color: var(--color-step-2-text);
+    border-color: var(--color-step-2-border);
+    border-style: solid;
+    box-shadow: inset 0 0 0 3px var(--color-step-2-border);
+  }
+  .badge {
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-1);
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-base);
+    font-weight: var(--weight-extrabold);
+    line-height: 1;
+    pointer-events: none;
+  }
+  .badge--right {
+    background: var(--color-success);
+    color: var(--color-on-success);
+  }
+  .badge--try {
+    background: var(--color-step-4-border);
+    color: var(--color-on-step-4);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .badge {
+      animation: badge-in var(--duration-normal) var(--ease-out);
+    }
+    .fresh {
+      animation: card-pop var(--duration-slow) var(--ease-out);
+    }
+  }
+  @keyframes badge-in {
+    from {
+      scale: 0.6;
+      opacity: 0.4;
+    }
+  }
+  // A soft ring that closes in on the card. Unlike a scale «pop» it never widens the scrollable
+  // area around a card at the edge of the board.
+  @keyframes card-pop {
+    from {
+      box-shadow: 0 0 0 0.8rem color-mix(in srgb, var(--color-success) 40%, transparent);
+    }
+  }
+}

@@ -132,6 +132,25 @@ describe('ShowBoard', () => {
     expect(fixture.nativeElement.querySelector('button.corner-btn--sound')).toBeNull();
   });
 
+  it('lets a host own the feedback sounds: its state, its label, its change event', () => {
+    const fixture = TestBed.createComponent(ShowBoard);
+    const changes: boolean[] = [];
+    fixture.componentInstance.cuesEnabledChange.subscribe((value) => changes.push(value));
+    fixture.componentRef.setInput('cuesEnabled', true);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('button.corner-btn--sound') as HTMLElement;
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.getAttribute('aria-label')).toBe('Звукові сигнали');
+    button.click();
+    expect(changes).toEqual([false]);
+    // The board's own chime is untouched.
+    expect(fixture.componentInstance['sound'].enabled()).toBe(false);
+    fixture.componentRef.setInput('cuesEnabled', false);
+    fixture.detectChanges();
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.getAttribute('aria-label')).toBe('Звукові сигнали');
+  });
+
   it('reuses a parent ShowSoundService when provided instead of shadowing it', () => {
     @Component({
       selector: 'app-test-sound-child',
@@ -194,9 +213,9 @@ describe('ShowBoard', () => {
     resetBtn.click();
     fixture.detectChanges();
     expect(onReset).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('.reset-hint')?.classList.contains('is-visible')).toBe(
-      true,
-    );
+    expect(
+      fixture.nativeElement.querySelector('.reset-hint')?.classList.contains('is-visible'),
+    ).toBe(true);
 
     // 1s long-press resets once.
     resetBtn.dispatchEvent(new Event('pointerdown'));

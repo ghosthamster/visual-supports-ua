@@ -64,6 +64,12 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Picture games (`/games`, «Ігри»):** **5 calm tablet games** — «Знайди пару», «Що зайве?»,
   «Розклади по групах», «Покажи…», and «Що спочатку?» — using **16 curated game topics**, card
   sets, dictionary categories, custom picks, or the built-in sequences.
+  **Right and wrong are shown, not only said:** the tapped card, bin or place stays marked until the
+  next tap — a green ✓ when right, a soft amber ↻ with a dashed edge for «try again» (never red) —
+  with small star sparkles when motion is allowed (the marks never depend on motion), and short
+  synthesised cues (no audio files): a bright two-note rise, a gentle same-pitch «boop-boop» and a
+  calm arpeggio at the end of a round. The same marks and sounds are in the «Числові фігури» play
+  mode. The sound switch is on by default and saves one preference on the device for every game.
 - **Printable worksheets (`/activities`, «Завдання»):** **7 worksheet types** — «Знайди пару»,
   «Лото», «Сортування», «Знайди такий самий», «Розмальовка», «Пиши по пунктиру», and
   «Послідовність» (with **17 built-in 3–6 step sequences** and a custom sequence builder).

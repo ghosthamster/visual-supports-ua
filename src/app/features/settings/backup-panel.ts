@@ -6,6 +6,7 @@ import {
   megabytes,
   type RecordingExportInfo,
 } from '../../core/services/backup.service';
+import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
 import { VoiceSettingsService } from '../../core/services/voice-settings.service';
 import { clearAppStorage } from '../../core/app-storage';
 import { VoiceDownloadService } from '../../core/services/voice-download.service';
@@ -40,6 +41,7 @@ export class BackupPanel {
   private readonly service = inject(BackupService);
   private readonly theme = inject(ThemeService);
   private readonly voice = inject(VoiceSettingsService);
+  private readonly feedbackSound = inject(FeedbackSoundService);
   private readonly voiceDownload = inject(VoiceDownloadService);
   private readonly kidHome = inject(KidHomeStore);
   private readonly kidSession = inject(KidSession);
@@ -173,6 +175,7 @@ export class BackupPanel {
       clearAppStorage();
       this.theme.setTheme('auto');
       this.voice.reset();
+      this.feedbackSound.reset();
       this.voiceDownload.forgetDownload();
       this.kidHome.reloadFromStorage();
       this.kidSession.end();

@@ -15,18 +15,20 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { SymbolImage } from '../symbols/symbol-image';
 import { buildRound, type GameConfig, GAMES } from './game-config';
 import { type CardDrag, dropTarget, startCardDrag } from './drop-target';
+import { FeedbackBurst } from './feedback-burst';
 import type { Pool } from './rounds';
 
 export const SHOW_PROMPT = 'Покажи, де';
 
 @Component({
   selector: 'app-game-play',
-  imports: [ShowBoard, SymbolImage],
+  imports: [FeedbackBurst, ShowBoard, SymbolImage],
   providers: [UkSpeechService],
   templateUrl: './game-play.html',
   styleUrl: './game-play.scss',
@@ -38,6 +40,7 @@ export class GamePlay implements OnInit {
   readonly exit = output<void>();
   private readonly speech = inject(UkSpeechService);
   protected readonly unavailable = this.speech.unavailable;
+  protected readonly cues = inject(FeedbackSoundService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly topCard = viewChild<ElementRef<HTMLButtonElement>>('topCard');
@@ -70,7 +73,12 @@ export class GamePlay implements OnInit {
   protected readonly offset = signal('');
   /** The bin a drop would land in right now, highlighted while dragging. */
   protected readonly dropBin = signal<number | null>(null);
+  /** The card or bin that wiggles; the wiggle ends by itself. */
   protected readonly retry = signal<number | null>(null);
+  /** Cards or bins marked «try again». The mark stays until the child's next action. */
+  protected readonly missed = signal<number[]>([]);
+  /** Cards or bins that were just right: they get a ✓ and a small burst of stars. */
+  protected readonly fresh = signal<number[]>([]);
   protected readonly feedback = signal<'retry' | 'success' | null>(null);
   protected readonly announcement = signal('');
   private attempts = 0;
@@ -88,7 +96,10 @@ export class GamePlay implements OnInit {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.closeCards));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.closeCards);
+      this.cues.stop();
+    });
   }
 
   ngOnInit() {
@@ -104,6 +115,7 @@ export class GamePlay implements OnInit {
 
   protected restart() {
     clearTimeout(this.closeCards);
+    this.cues.stop();
     const previous = this.round();
     // A small custom pool can yield the same order on successive seeds.
     for (let i = 0; i < 32; i++) {
@@ -119,8 +131,7 @@ export class GamePlay implements OnInit {
     this.matched.set([]);
     this.selected.set(false);
     this.position.set(0);
-    this.feedback.set(null);
-    this.retry.set(null);
+    this.clearMarks();
     this.cancelDrag();
     this.suppressClick = false;
     this.announcement.set('');
@@ -134,9 +145,9 @@ export class GamePlay implements OnInit {
     const card = this.round().cards[index];
     if (this.config().speech) this.speech.speak(card.labelUk);
     if (this.game() !== 'pairs') {
-      if (index !== this.round().answer) return this.again(index, card.labelUk);
+      if (index !== this.round().answer) return this.again([index], index, card.labelUk);
       this.matched.set([index]);
-      this.success(card.labelUk);
+      this.success([index], card.labelUk);
       return;
     }
     const [first, second] = this.opened();
@@ -144,20 +155,18 @@ export class GamePlay implements OnInit {
       clearTimeout(this.closeCards);
       this.opened.set([index]);
       this.announcement.set('Відкрито: ' + card.labelUk);
-      this.feedback.set(null);
-      this.retry.set(null);
+      this.clearMarks();
     } else if (first !== index) {
       if (this.round().cards[first].id === card.id) {
         this.matched.update((previous) => [...previous, first, index]);
         this.opened.set([]);
-        this.success('Відкрито: ' + card.labelUk);
+        this.success([first, index], 'Відкрито: ' + card.labelUk);
       } else {
         this.opened.set([first, index]);
-        this.again(index, 'Відкрито: ' + card.labelUk);
+        this.again([first, index], index, 'Відкрито: ' + card.labelUk);
         this.closeCards = setTimeout(() => {
           this.opened.set([]);
-          this.retry.set(null);
-          this.feedback.set(null);
+          this.clearMarks();
           this.announcement.set('');
         }, 1400);
       }
@@ -173,8 +182,7 @@ export class GamePlay implements OnInit {
     }
     if (this.done()) return;
     this.selected.set(true);
-    this.retry.set(null);
-    this.feedback.set(null);
+    this.clearMarks();
     if (this.config().speech) this.speech.speak(this.round().cards[this.position()].labelUk);
   }
 
@@ -183,26 +191,54 @@ export class GamePlay implements OnInit {
     const bin = this.round().bins![index];
     const card = this.round().cards[this.position()];
     const choice = card.labelUk + ', ' + bin.name;
-    if (!bin.cards.includes(card)) return this.again(index, choice);
+    if (!bin.cards.includes(card)) return this.again([index], index, choice);
     this.position.update((value) => value + 1);
     this.selected.set(false);
-    this.success(choice);
+    this.success([index], choice);
     if (!this.done()) this.focusCard();
   }
 
-  private success(choice: string) {
+  private clearMarks() {
     this.retry.set(null);
+    this.missed.set([]);
+    this.fresh.set([]);
+    this.feedback.set(null);
+  }
+
+  /** `marked`: the cards or bins that were right. They keep their ✓ until the next action. */
+  private success(marked: number[], choice: string) {
+    this.retry.set(null);
+    this.missed.set([]);
+    this.fresh.set(marked);
     this.feedback.set('success');
     this.attempts = 0;
     this.announcement.set(choice + (this.done() ? ' — готово!' : ' — чудово!'));
-    if (this.done())
+    if (this.done()) {
+      this.cues.done();
       afterNextRender(() => this.nextButton()?.nativeElement.focus(), { injector: this.injector });
+    } else {
+      this.cues.right();
+    }
   }
 
-  private again(index: number, choice: string) {
+  /** `marked`: what stays marked «try again»; `index`: the one that wiggles. */
+  private again(marked: number[], index: number, choice: string) {
     this.retry.set(index);
+    this.missed.set(marked);
+    this.fresh.set([]);
     this.feedback.set('retry');
+    this.cues.again();
     this.announcement.set('Спроба ' + ++this.attempts + '. ' + choice + ' — спробуй ще раз');
+  }
+
+  /** Only the card's own wiggle ends it; the badge and the stars have animations of their own. */
+  protected endWiggle(event: Event) {
+    if (event.target === event.currentTarget) this.retry.set(null);
+  }
+
+  protected setCues(on: boolean) {
+    this.cues.setEnabled(on);
+    if (on) this.cues.sample();
   }
 
   private focusCard() {

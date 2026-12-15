@@ -69,10 +69,16 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   /** When provided, the host owns speech instead of the default chime. */
   readonly speechEnabled = input<boolean>();
   readonly speechEnabledChange = output<boolean>();
-  protected readonly soundEnabled = computed(() => this.speechEnabled() ?? this.sound.enabled());
+  /** When provided, the corner button switches the host's feedback sounds (games), not the chime. */
+  readonly cuesEnabled = input<boolean>();
+  readonly cuesEnabledChange = output<boolean>();
+  protected readonly soundEnabled = computed(
+    () => this.speechEnabled() ?? this.cuesEnabled() ?? this.sound.enabled(),
+  );
   protected readonly soundLabel = computed(() => {
     const action = this.soundEnabled() ? 'Вимкнути' : 'Увімкнути';
-    return action + (this.speechEnabled() === undefined ? ' м’який звук' : ' озвучення');
+    if (this.speechEnabled() !== undefined) return action + ' озвучення';
+    return this.cuesEnabled() === undefined ? action + ' м’який звук' : 'Звукові сигнали';
   });
 
   readonly exit = output<void>();
@@ -156,6 +162,10 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   protected toggleSound(): void {
     if (this.speechEnabled() !== undefined) {
       this.speechEnabledChange.emit(!this.speechEnabled());
+      return;
+    }
+    if (this.cuesEnabled() !== undefined) {
+      this.cuesEnabledChange.emit(!this.cuesEnabled());
       return;
     }
     this.sound.toggle();

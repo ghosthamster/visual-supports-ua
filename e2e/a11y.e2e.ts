@@ -1,5 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { BUILTIN_SEQUENCES } from '../src/app/features/activities/sequences';
+import {
+  DEFAULT_CONFIG,
+  STORAGE_KEY as GAMES_STORAGE_KEY,
+} from '../src/app/features/games/game-config';
+import { GAME_TOPICS } from '../src/app/features/games/game-topics';
 import { expect, test } from './fixtures';
 
 const THEME_STORAGE_KEY = 'vs-ua-theme';
@@ -280,5 +286,99 @@ for (const theme of [...THEMES, 'contrast']) {
     await page.getByRole('link', { name: 'Набір числових фігур' }).click();
     await expect(page.getByRole('button', { name: 'Зберегти набір' })).toBeVisible();
     await expectNoSeriousViolations(page);
+  });
+}
+
+for (const theme of [...THEMES, 'calm', 'contrast']) {
+  test.describe(`axe, ${theme} theme: right and wrong marks in the games`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(
+        ([key, value]) => localStorage.setItem(key, value),
+        [THEME_STORAGE_KEY, theme],
+      );
+    });
+
+    test('show game: a wrong card, then the right one', async ({ page }) => {
+      await page.goto('/games');
+      await page.getByRole('button', { name: 'Покажи…', exact: true }).click();
+      await page.getByRole('button', { name: 'Почати гру' }).click();
+      const board = page.getByRole('dialog');
+      const word = (await board.getByRole('heading').innerText()).replace('Покажи, де ', '');
+      const cards = board.locator('.card');
+      const labels = await cards.evaluateAll((els) =>
+        els.map((el) => el.getAttribute('aria-label')),
+      );
+      const answer = labels.indexOf(word);
+      await cards.nth(answer === 0 ? 1 : 0).click();
+      await expect(board.locator('.card.missed .badge--try')).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await cards.nth(answer).click();
+      await expect(board.locator('.card.found .badge--right')).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
+    test('sorting: a wrong bin, then the right one', async ({ page }) => {
+      await page.goto('/games');
+      await page.getByRole('button', { name: 'Розклади по групах', exact: true }).click();
+      await page.getByRole('button', { name: 'Почати гру' }).click();
+      const board = page.getByRole('dialog');
+      const card = board.locator('.movable');
+      const label = await card.getAttribute('aria-label');
+      const home = DEFAULT_CONFIG.groups.findIndex((group) =>
+        GAME_TOPICS.find((topic) => topic.id === group.source)!.labels.includes(label!),
+      );
+      expect(home).toBeGreaterThanOrEqual(0);
+      await card.click();
+      await board
+        .locator('.bin')
+        .nth(home === 0 ? 1 : 0)
+        .click();
+      await expect(board.locator('.bin.missed .badge--try')).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await board.locator('.bin').nth(home).click();
+      await expect(board.locator('.bin.right .badge--right')).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
+    test('Що спочатку?: a wrong place, then a right one', async ({ page }) => {
+      const wash = BUILTIN_SEQUENCES.find((sequence) => sequence.id === 'wash-hands')!;
+      const config = {
+        ...DEFAULT_CONFIG,
+        game: 'sequence',
+        sequence: { all: false, ids: [wash.id], errorless: true },
+      };
+      await page.addInitScript(
+        ([key, value]) => localStorage.setItem(key, value),
+        [GAMES_STORAGE_KEY, JSON.stringify(config)],
+      );
+      await page.goto('/games');
+      await page.getByRole('button', { name: 'Почати гру' }).click();
+      const board = page.getByRole('dialog');
+      await board.getByRole('button', { name: wash.steps[1].label, exact: true }).click();
+      await board.locator('.slot').first().click();
+      await expect(board.locator('.slot.missed .badge--try')).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await board.getByRole('button', { name: wash.steps[0].label, exact: true }).click();
+      await board.locator('.slot').first().click();
+      await expect(board.locator('.slot.right .badge--right')).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
+    test('number shapes: a wrong and a right answer', async ({ page }) => {
+      await page.goto('/number-shapes');
+      await page.getByLabel('Тип завдання').selectOption('number');
+      await page.getByRole('button', { name: 'Грати онлайн' }).click();
+      const group = page.getByRole('group', { name: 'Вибери відповідь' });
+      const answer = await page
+        .locator('app-number-shape-problem svg')
+        .first()
+        .evaluate((el) => el.querySelectorAll('circle').length);
+      await group.getByRole('button', { name: String((answer + 1) % 21), exact: true }).click();
+      await expect(group.locator('.missed .badge--try')).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await group.getByRole('button', { name: String(answer), exact: true }).click();
+      await expect(group.locator('.right .badge--right')).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
   });
 }

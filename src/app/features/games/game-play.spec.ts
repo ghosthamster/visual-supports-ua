@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { vocabularyPicture } from '../activities/activity-config';
 import { DEFAULT_CONFIG, type Game } from './game-config';
@@ -17,10 +18,27 @@ const pools = [
 describe('GamePlay', () => {
   const speak = vi.fn();
   const unavailable = signal(false);
+  const enabled = signal(true);
+  const cues = {
+    enabled,
+    right: vi.fn(),
+    again: vi.fn(),
+    done: vi.fn(),
+    sample: vi.fn(),
+    stop: vi.fn(),
+    setEnabled: vi.fn((value: boolean) => enabled.set(value)),
+  };
   beforeEach(() => {
     speak.mockReset();
     unavailable.set(false);
-    TestBed.configureTestingModule({ imports: [GamePlay] }).overrideComponent(GamePlay, {
+    enabled.set(true);
+    [cues.right, cues.again, cues.done, cues.sample, cues.setEnabled].forEach((cue) =>
+      cue.mockClear(),
+    );
+    TestBed.configureTestingModule({
+      imports: [GamePlay],
+      providers: [{ provide: FeedbackSoundService, useValue: cues }],
+    }).overrideComponent(GamePlay, {
       set: { providers: [{ provide: UkSpeechService, useValue: { speak, unavailable } }] },
     });
   });
@@ -120,9 +138,10 @@ describe('GamePlay', () => {
     const { click, cards, root } = start('odd');
     const wrong = cards.find((button) => /яблуко|банан/.test(button.textContent!))!;
     const live = root.querySelector('.feedback [aria-live="polite"]')!;
+    const name = wrong.getAttribute('aria-label');
     click(wrong);
     const first = live.textContent;
-    expect(first).toContain(wrong.getAttribute('aria-label') + ' — спробуй ще раз');
+    expect(first).toContain(name + ' — спробуй ще раз');
     click(wrong);
     expect(live.textContent).not.toBe(first);
     expect(live.textContent).toContain('спробуй ще раз');
@@ -235,5 +254,144 @@ describe('GamePlay', () => {
       expect(speak).toHaveBeenCalledOnce();
       expect(card.getAttribute('aria-pressed')).toBe('true');
     }
+  });
+  describe('feedback marks and sounds', () => {
+    const name = (button: HTMLButtonElement) => button.getAttribute('aria-label')!;
+
+    it('show: a wrong card stays marked after the wiggle ends, until the next tap', () => {
+      const { click, cards, fixture, root } = start('show');
+      const answer = fixture.componentInstance['round']().answer!;
+      const wrong = cards[1 - answer];
+      click(wrong);
+      expect(cues.again).toHaveBeenCalledTimes(1);
+      expect(wrong.classList).toContain('missed');
+      expect(wrong.classList).toContain('retry');
+      expect(wrong.querySelector('.badge--try')?.textContent).toBe('↻');
+      expect(name(wrong)).toMatch(/, спробуй ще раз$/);
+      // The badge has an animation of its own; its end does not cut the wiggle short.
+      wrong.querySelector('.badge')!.dispatchEvent(new Event('animationend', { bubbles: true }));
+      fixture.detectChanges();
+      expect(wrong.classList).toContain('retry');
+      wrong.dispatchEvent(new Event('animationend'));
+      fixture.detectChanges();
+      expect(wrong.classList).not.toContain('retry');
+      expect(wrong.classList).toContain('missed');
+      expect(wrong.querySelector('.badge--try')).toBeTruthy();
+      expect(root.textContent).toContain('Спробуй ще раз');
+      // A second wrong tap says so again, and the right card ends the try.
+      click(wrong);
+      expect(cues.again).toHaveBeenCalledTimes(2);
+      click(cards[answer]);
+      expect(wrong.classList).not.toContain('missed');
+      expect(cues.right).not.toHaveBeenCalled();
+      expect(cues.done).toHaveBeenCalledTimes(1);
+    });
+
+    it('show: the right card gets a ✓, a burst of stars and the finish cue; no sad cue', () => {
+      const { click, cards, fixture, root } = start('show');
+      const right = cards[fixture.componentInstance['round']().answer!];
+      click(right);
+      expect(right.classList).toContain('found');
+      expect(right.classList).toContain('fresh');
+      expect(right.querySelector('.badge--right')?.textContent).toBe('✓');
+      expect(right.querySelector('app-feedback-burst')).toBeTruthy();
+      expect(name(right)).toMatch(/, правильно$/);
+      expect(root.querySelector('.feedback app-feedback-burst')).toBeTruthy();
+      expect(cues.again).not.toHaveBeenCalled();
+      expect(cues.done).toHaveBeenCalledTimes(1);
+    });
+
+    it('pairs: both mismatched cards stay marked until they flip back, then the marks go', () => {
+      vi.useFakeTimers();
+      try {
+        const { click, cards, fixture, buttons, root } = start('pairs');
+        const deal = fixture.componentInstance['round']().cards;
+        const other = deal.findIndex((card) => card.id !== deal[0].id);
+        click(cards[0]);
+        click(cards[other]);
+        expect(cues.again).toHaveBeenCalledTimes(1);
+        expect(buttons('.missed')).toEqual([cards[0], cards[other]]);
+        expect(buttons('.badge--try')).toHaveLength(2);
+        cards[other].dispatchEvent(new Event('animationend'));
+        fixture.detectChanges();
+        expect(buttons('.missed')).toHaveLength(2);
+        vi.advanceTimersByTime(1500);
+        fixture.detectChanges();
+        expect(buttons('.missed')).toHaveLength(0);
+        expect(root.querySelector('.badge--try')).toBeNull();
+        // A matching pair: right cue, ✓ on both, stars only on the pair just found.
+        const twin = deal.findIndex((card, i) => i !== 0 && card.id === deal[0].id);
+        click(cards[0]);
+        click(cards[twin]);
+        expect(cues.right).toHaveBeenCalledTimes(1);
+        expect(buttons('.badge--right')).toHaveLength(2);
+        expect(buttons('.fresh')).toEqual([cards[0], cards[twin]]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('sort: a wrong bin is marked and stays so; the right bin keeps a ✓ until the next card', () => {
+      const { click, buttons, root } = start('sort');
+      const [card] = buttons('.movable');
+      const bins = buttons('.bin');
+      const index = /яблуко|банан/.test(card.textContent!) ? 0 : 1;
+      click(card);
+      click(bins[1 - index]);
+      expect(cues.again).toHaveBeenCalledTimes(1);
+      expect(bins[1 - index].classList).toContain('missed');
+      expect(bins[1 - index].querySelector('.badge--try')).toBeTruthy();
+      expect(name(bins[1 - index])).toMatch(/, спробуй ще раз$/);
+      bins[1 - index].dispatchEvent(new Event('animationend'));
+      expect(bins[1 - index].classList).toContain('missed');
+      click(bins[index]);
+      expect(bins[1 - index].classList).not.toContain('missed');
+      expect(bins[index].classList).toContain('right');
+      expect(bins[index].querySelector('.badge--right')).toBeTruthy();
+      expect(bins[index].querySelector('app-feedback-burst')).toBeTruthy();
+      expect(name(bins[index])).toMatch(/, правильно$/);
+      expect(cues.right).toHaveBeenCalledTimes(1);
+      // Choosing the next card ends the mark.
+      click(buttons('.movable')[0]);
+      expect(root.querySelector('.bin.right')).toBeNull();
+    });
+
+    it('sort: placing the last card plays the finish cue instead of the right cue', () => {
+      const { click, buttons, fixture } = start('sort');
+      const game = fixture.componentInstance;
+      const cardsInDeal = game['round']().cards;
+      for (const dealt of cardsInDeal) {
+        click(buttons('.movable')[0]);
+        const bin = game['round']().bins!.findIndex((item) => item.cards.includes(dealt));
+        click(buttons('.bin')[bin]);
+      }
+      expect(cues.right).toHaveBeenCalledTimes(cardsInDeal.length - 1);
+      expect(cues.done).toHaveBeenCalledTimes(1);
+    });
+
+    it('restarting clears every mark', () => {
+      const { click, cards, fixture, buttons } = start('show');
+      click(cards[1 - fixture.componentInstance['round']().answer!]);
+      fixture.componentInstance['restart']();
+      fixture.detectChanges();
+      expect(buttons('.missed')).toHaveLength(0);
+      expect(buttons('.badge')).toHaveLength(0);
+    });
+
+    it('the corner button switches the sounds, and a sample plays when it comes on', () => {
+      const { root, fixture } = start('show');
+      const toggle = root.querySelector<HTMLButtonElement>('.corner-btn--sound')!;
+      expect(toggle.getAttribute('aria-pressed')).toBe('true');
+      expect(toggle.getAttribute('aria-label')).toBe('Звукові сигнали');
+      toggle.click();
+      fixture.detectChanges();
+      expect(cues.setEnabled).toHaveBeenLastCalledWith(false);
+      expect(cues.sample).not.toHaveBeenCalled();
+      expect(toggle.getAttribute('aria-pressed')).toBe('false');
+      expect(toggle.getAttribute('aria-label')).toBe('Звукові сигнали');
+      toggle.click();
+      expect(cues.setEnabled).toHaveBeenLastCalledWith(true);
+      expect(cues.sample).toHaveBeenCalledTimes(1);
+    });
   });
 });

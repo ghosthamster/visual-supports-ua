@@ -1,0 +1,140 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultNumberShapeSettings } from '../../core/number-shapes';
+import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
+import { UkSpeechService } from '../../core/services/uk-speech.service';
+import { NumberShapePlay } from './number-shape-play';
+import type { NumberShapeTask } from './number-shape-tasks';
+
+describe('NumberShapePlay', () => {
+  const enabled = signal(true);
+  const cues = {
+    enabled,
+    right: vi.fn(),
+    again: vi.fn(),
+    done: vi.fn(),
+    sample: vi.fn(),
+    stop: vi.fn(),
+    toggle: vi.fn(() => enabled.update((value) => !value)),
+  };
+  const voice = { speak: vi.fn(), stop: vi.fn(), unavailable: signal(false) };
+
+  beforeEach(() => {
+    enabled.set(true);
+    [cues.right, cues.again, cues.done, cues.sample, cues.toggle].forEach((cue) => cue.mockClear());
+    TestBed.configureTestingModule({
+      imports: [NumberShapePlay],
+      providers: [{ provide: FeedbackSoundService, useValue: cues }],
+    }).overrideComponent(NumberShapePlay, {
+      set: { providers: [{ provide: UkSpeechService, useValue: voice }] },
+    });
+  });
+
+  function start(tasks: NumberShapeTask[]) {
+    const fixture = TestBed.createComponent(NumberShapePlay);
+    fixture.componentRef.setInput('tasks', tasks);
+    fixture.componentRef.setInput('settings', defaultNumberShapeSettings());
+    fixture.componentRef.setInput('max', 10);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const choices = () =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('.choices button')).filter(
+        (button) => !button.closest('.problem'),
+      );
+    const click = (button: HTMLElement) => {
+      button.click();
+      fixture.detectChanges();
+    };
+    const byText = (text: string) =>
+      choices().find((button) => button.querySelector('.number-value')?.textContent === text)!;
+    return { fixture, root, choices, click, byText };
+  }
+
+  const number: NumberShapeTask = { kind: 'number', a: 3, answer: 3 };
+  const find: NumberShapeTask = { kind: 'find', a: 4, answer: 4 };
+  const compare: NumberShapeTask = { kind: 'compare', a: 2, b: 5, answer: 'lt' };
+
+  it('marks a wrong number, keeps it until the next tap, and plays the soft try cue', () => {
+    const { click, byText, root } = start([number]);
+    click(byText('7'));
+    expect(cues.again).toHaveBeenCalledTimes(1);
+    expect(cues.right).not.toHaveBeenCalled();
+    expect(byText('7').classList).toContain('missed');
+    expect(byText('7').querySelector('.badge--try')?.textContent).toBe('↻');
+    expect(byText('7').getAttribute('aria-label')).toBe('7, спробуй ще раз');
+    expect(root.textContent).toContain('Спробуй ще раз.');
+    // A different wrong tap moves the mark.
+    click(byText('9'));
+    expect(byText('7').classList).not.toContain('missed');
+    expect(byText('7').getAttribute('aria-label')).toBeNull();
+    expect(byText('9').classList).toContain('missed');
+    expect(root.querySelectorAll('.missed')).toHaveLength(1);
+  });
+
+  it('marks the right number green with a ✓ and stars, and the buttons are locked', () => {
+    const { click, byText, root } = start([number, find]);
+    click(byText('7'));
+    click(byText('3'));
+    expect(cues.right).toHaveBeenCalledTimes(1);
+    expect(byText('3').classList).toContain('right');
+    expect(byText('3').querySelector('.badge--right')?.textContent).toBe('✓');
+    expect(byText('3').querySelector('app-feedback-burst')).toBeTruthy();
+    expect(byText('3').getAttribute('aria-label')).toBe('3, правильно');
+    expect(byText('7').classList).not.toContain('missed');
+    expect(root.textContent).toContain('Правильно!');
+    expect(byText('7').disabled).toBe(true);
+  });
+
+  it('marks piece tiles the same way', () => {
+    const { click, choices, root } = start([find]);
+    const wrong = choices().find((b) => b.getAttribute('aria-label') === 'Фігура 2')!;
+    click(wrong);
+    expect(wrong.classList).toContain('missed');
+    expect(wrong.getAttribute('aria-label')).toBe('Фігура 2, спробуй ще раз');
+    expect(wrong.querySelector('.badge--try')).toBeTruthy();
+    const right = choices().find((b) => b.getAttribute('aria-label') === 'Фігура 4')!;
+    click(right);
+    expect(right.classList).toContain('right');
+    expect(right.getAttribute('aria-label')).toBe('Фігура 4, правильно');
+    expect(root.querySelectorAll('.missed')).toHaveLength(0);
+  });
+
+  it('marks sign tiles the same way', () => {
+    const { click, choices } = start([compare]);
+    const wrong = choices().find((b) => b.getAttribute('aria-label') === 'дорівнює')!;
+    click(wrong);
+    expect(wrong.classList).toContain('missed');
+    expect(wrong.getAttribute('aria-label')).toBe('дорівнює, спробуй ще раз');
+    const right = choices().find((b) => b.getAttribute('aria-label')?.startsWith('менше'))!;
+    click(right);
+    expect(right.classList).toContain('right');
+    expect(right.getAttribute('aria-label')).toBe('менше, правильно');
+  });
+
+  it('finishing the last task plays the finish cue and shows stars by «Готово!»', () => {
+    const { click, byText, root, fixture } = start([number]);
+    click(byText('3'));
+    expect(cues.done).not.toHaveBeenCalled();
+    click(root.querySelector<HTMLButtonElement>('.feedback button')!);
+    expect(cues.done).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('h1')!.textContent).toContain('Готово!');
+    expect(root.querySelector('h1 app-feedback-burst')).toBeTruthy();
+    expect(fixture.componentInstance['step']()).toBe(1);
+  });
+
+  it('has a sound button with a pressed state; it plays a sample when switched on', () => {
+    const { click, root } = start([number]);
+    const toggle = Array.from(root.querySelectorAll('.toolbar button')).find((b) =>
+      b.textContent!.includes('Звук'),
+    ) as HTMLButtonElement;
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    click(toggle);
+    expect(cues.toggle).toHaveBeenCalledTimes(1);
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(cues.sample).not.toHaveBeenCalled();
+    click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(cues.sample).toHaveBeenCalledTimes(1);
+  });
+});

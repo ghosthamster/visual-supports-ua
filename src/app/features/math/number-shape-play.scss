@@ -1,3 +1,5 @@
+@use '../games/feedback-marks';
+
 :host {
   display: block;
   max-width: 46rem;
@@ -17,6 +19,7 @@
   justify-content: space-between;
 }
 h1 {
+  position: relative;
   margin: var(--space-3) 0;
   font-size: var(--text-2xl);
 }
@@ -35,6 +38,27 @@ h1 {
   padding: var(--space-2);
   min-width: 5rem;
 }
+.choices button {
+  position: relative;
+}
+// The chosen answer keeps its mark until the next tap, even when it is disabled after a right answer.
+.vs-btn.missed {
+  background: var(--color-step-4-bg);
+  color: var(--color-step-4-text);
+  border-color: var(--color-step-4-border);
+}
+.vs-btn.right {
+  background: var(--color-step-2-bg);
+  color: var(--color-step-2-text);
+  border-color: var(--color-step-2-border);
+  opacity: 1;
+}
+@include feedback-marks.marks;
+.numbers .badge {
+  top: 2px;
+  right: 2px;
+  font-size: var(--text-sm);
+}
 .numbers {
   display: grid;
   width: 100%;
@@ -45,11 +69,18 @@ h1 {
     padding: 0;
   }
 }
+@media (max-width: 40rem) {
+  .numbers button {
+    // Keep the corner badge above the two-digit answers on narrow screens.
+    padding-block-start: calc(2px + 1.6 * var(--text-sm));
+  }
+}
 @media (max-width: 30rem) {
   .numbers {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
   .toolbar {
+    justify-content: center;
     gap: var(--space-1);
     button {
       padding: 0 var(--space-2);
