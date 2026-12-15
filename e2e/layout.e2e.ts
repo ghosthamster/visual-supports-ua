@@ -223,3 +223,42 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
   await page.mouse.click(4, 4);
   await expect(popover).toBeHidden();
 });
+
+for (const width of [320, 390]) {
+  test(`«Більше» sheet at ${width}px keeps 56 px touch targets and scrolls inside the screen`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Більше' }).click();
+    const popover = page.locator('#more-nav-popover');
+    await expect(popover).toBeVisible();
+
+    const links = popover.getByRole('link');
+    const count = await links.count();
+    expect(count).toBeGreaterThanOrEqual(10);
+    for (let i = 0; i < count; i++) {
+      const box = (await links.nth(i).boundingBox())!;
+      expect(box.height, `link ${i}`).toBeGreaterThanOrEqual(56);
+    }
+
+    // The sheet stays between the top of the screen and the bottom bar, and scrolls when it must.
+    const nav = (await page.getByRole('navigation', { name: 'Основна навігація' }).boundingBox())!;
+    const sheet = (await popover.boundingBox())!;
+    expect(sheet.y).toBeGreaterThanOrEqual(0);
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(nav.y);
+    expect(sheet.x).toBeGreaterThanOrEqual(0);
+    expect(sheet.x + sheet.width).toBeLessThanOrEqual(width);
+    expect(await horizontalOverflow(page)).toBe(0);
+    const scrolls = await popover.evaluate((el) => el.scrollHeight > el.clientHeight);
+    if (scrolls)
+      expect(await popover.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+
+    // The last link is reachable and ends up fully inside the sheet.
+    const last = links.last();
+    await last.scrollIntoViewIfNeeded();
+    const lastBox = (await last.boundingBox())!;
+    const sheetNow = (await popover.boundingBox())!;
+    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(sheetNow.y + sheetNow.height);
+  });
+}
