@@ -54,10 +54,10 @@ test('create from template, edit a level, show and tap with speech/mute, and pri
 }) => {
   const spoken = await mockSpeech(page);
 
-  // Navigate via «Більше» → «Шкали».
+  // Navigate via «Більше» → «Шкали емоцій».
   await page.goto('/');
   await page.getByRole('button', { name: 'Більше' }).click();
-  await page.locator('#more-nav-popover').getByRole('link', { name: 'Шкали' }).click();
+  await page.locator('#more-nav-popover').getByRole('link', { name: 'Шкали емоцій' }).click();
   await page.waitForURL(/\/scales$/);
   await expect(page.locator('.template-card')).toHaveCount(SCALE_TEMPLATES.length);
 

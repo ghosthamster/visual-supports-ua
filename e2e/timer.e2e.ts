@@ -1,13 +1,14 @@
 import { expect, test } from './fixtures';
 
 test.describe('visual timer', () => {
-  test('opens from library header, runs a 1-minute timer with page.clock to «Готово!»', async ({
+  test('opens from «Більше → Дитині», runs a 1-minute timer with page.clock to «Готово!»', async ({
     page,
   }) => {
     await page.clock.install({ time: new Date('2026-03-02T09:00:00Z') });
 
     await page.goto('/');
-    await page.getByRole('link', { name: 'Таймер' }).click();
+    await page.getByRole('button', { name: 'Більше' }).click();
+    await page.locator('#more-nav-popover').getByRole('link', { name: 'Таймер' }).click();
     await page.waitForURL('**/timer');
     await expect(page.getByRole('heading', { level: 1, name: 'Таймер' })).toBeVisible();
 

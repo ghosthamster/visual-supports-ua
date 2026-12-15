@@ -103,8 +103,9 @@ small {
     font-size: var(--text-base, 1.125rem);
   }
 }
-.timer-link {
-  margin-inline-end: auto;
+.open-file {
+  justify-self: start;
+  margin: 0;
 }
 .gallery-link {
   justify-self: start;
@@ -154,7 +155,7 @@ small {
   padding-inline: var(--space-3);
 }
 
-/* On a phone the title and «Таймер» share a row, and the file action wraps beneath. */
+/* On a phone the title and the profile picker wrap onto separate rows. */
 @media (max-width: 37rem) {
   .page-head {
     align-items: center;

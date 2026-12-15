@@ -35,15 +35,6 @@
     </button>
   </div>
 
-  <ul class="welcome-preview" aria-label="Що можна створити">
-    @for (item of items; track item.type) {
-      <li class="preview-item">
-        <app-template-illustration [type]="item.type" [compact]="true" />
-        <span class="preview-label">{{ item.title }}</span>
-      </li>
-    }
-  </ul>
-
   <div class="welcome-start">
     <p class="start-kicker" id="welcome-start-label">Почати</p>
     <div class="start-cards" role="group" aria-labelledby="welcome-start-label">

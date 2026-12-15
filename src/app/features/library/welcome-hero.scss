@@ -90,35 +90,6 @@
   }
 }
 
-.welcome-preview {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-2);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.preview-item {
-  display: grid;
-  grid-template-rows: auto auto;
-  min-width: 0;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--color-surface);
-}
-
-.preview-label {
-  padding: var(--space-1) var(--space-2);
-  font-size: 0.875rem;
-  font-weight: var(--weight-bold);
-  line-height: 1.2;
-  color: var(--color-text);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
 .welcome-start {
   display: grid;
   gap: var(--space-2);
@@ -269,13 +240,8 @@
     padding: var(--space-3);
   }
 
-  // On a phone the first screen has to show what the app is and how to start. The row of board
-  // types repeats the «Створити» tiles right below, and the dismiss pill took a line of its own,
-  // so the types are left to those tiles and the dismiss button shrinks to a corner icon.
-  .welcome-preview {
-    display: none;
-  }
-
+  // On a phone the first screen has to show what the app is and how to start, so the dismiss
+  // pill, which took a line of its own, shrinks to a corner icon.
   .welcome-copy h2 {
     padding-inline-end: 3rem;
   }

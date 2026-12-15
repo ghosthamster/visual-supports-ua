@@ -156,10 +156,12 @@ describe('Library', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('links to the timer from the page header', () => {
-    const link = root.querySelector<HTMLAnchorElement>('.page-head a.timer-link')!;
-    expect(link.textContent!.trim()).toBe('Таймер');
-    expect(link.getAttribute('href')).toBe('/timer');
+  it('keeps the timer out of the page header and the board file action below it', () => {
+    expect(root.querySelector('.page-head a[href="/timer"]')).toBeNull();
+    const open = root.querySelector<HTMLButtonElement>('.open-file button')!;
+    expect(open.textContent!.trim()).toBe('Відкрити файл дошки');
+    expect(root.querySelector('.page-head button')).toBeNull();
+    expect(root.querySelector('.open-file input[type=file]')).not.toBeNull();
   });
 
   it('shows profile, date and action links, combining title search with the selected profile', async () => {
@@ -317,7 +319,7 @@ describe('Library', () => {
       const hero = root.querySelector('app-welcome-hero');
       expect(hero).not.toBeNull();
       expect(hero?.classList.contains('no-print')).toBe(true);
-      expect(hero?.querySelectorAll('app-template-illustration')).toHaveLength(5);
+      expect(hero?.querySelector('app-template-illustration')).toBeNull();
       expect(hero?.textContent).toContain('Створити дошку');
       expect(hero?.textContent).toContain('Взяти готовий шаблон');
       expect(hero?.querySelector('a[href="/sets"]')?.textContent).toContain('Надрукувати картки');
