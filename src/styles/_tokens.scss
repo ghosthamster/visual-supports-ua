@@ -76,8 +76,8 @@
   /* A light fill for an item that sits inside a bordered panel, instead of a second border. */
   --color-surface-tint: color-mix(in srgb, var(--color-surface-raised) 45%, var(--color-surface));
   /* The soft fill of a quiet button on hover and of a switched-on toggle. */
-  --color-quiet-hover: color-mix(in srgb, var(--color-primary) 10%, transparent);
-  --color-quiet-active: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  --color-quiet-hover: color-mix(in srgb, var(--color-primary) 6%, transparent);
+  --color-quiet-active: color-mix(in srgb, var(--color-primary) 10%, transparent);
   /* A switched-on toggle or chip: opaque, so its label keeps >= 4.5:1 on any page background. */
   --color-selected: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
 

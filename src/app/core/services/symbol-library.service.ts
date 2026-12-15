@@ -114,7 +114,7 @@ export class SymbolLibraryService implements OnDestroy {
     return this.db.transaction('rw', this.db.symbols, async () => {
       const existing = await this.get(id);
       const savedLabel =
-        labelUk === undefined && existing ? requiredLabel(existing.labelUk) : label;
+        labelUk === undefined ? requiredLabel(existing?.labelUk ?? pick.labelUk) : label;
       const record: SymbolRecord = {
         ...existing,
         id,
