@@ -5,7 +5,6 @@ Disallow: /board/
 Disallow: /kid
 Disallow: /import
 Disallow: /settings
-Disallow: /demo
 Disallow: /audio/
 
 Sitemap: https://visualhelp.party/sitemap.xml

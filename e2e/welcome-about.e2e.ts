@@ -13,7 +13,7 @@ test.describe('first-visit welcome and /about', () => {
       'href',
       '/sets',
     );
-    await expect(hero.locator('app-template-illustration')).toHaveCount(5);
+    await expect(hero.locator('app-template-illustration')).toHaveCount(0);
     await expect(hero).toContainText('Усе зберігається лише у вашому браузері — без реєстрації');
     await expect(hero.getByRole('link', { name: 'Резервна копія' })).toHaveAttribute(
       'href',
@@ -247,8 +247,8 @@ test.describe('first-visit welcome and /about', () => {
       await expect(perks).toContainText('Безкоштовно');
       await expect(perks).toContainText('Без реєстрації');
       await expect(perks).toContainText('Працює офлайн');
-      // The five board types are repeated by the «Створити» tiles right below the banner.
-      await expect(hero.getByRole('list', { name: 'Що можна створити' })).toBeHidden();
+      // The board types are not repeated in the banner: the «Створити» tiles follow right below.
+      await expect(hero.getByRole('list', { name: 'Що можна створити' })).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready);
       const start = hero.getByRole('button', { name: /Створити дошку/ });
       const nav = page.getByRole('navigation', { name: 'Основна навігація' });

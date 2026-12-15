@@ -35,7 +35,7 @@ test('robots.txt allows the site, hides app-only screens and names the sitemap',
   const robots = read('public/robots.txt');
   assert.match(robots, /^Allow: \/$/m);
   const blocked = [...robots.matchAll(/^Disallow: (\S+)$/gm)].map((match) => match[1]);
-  for (const path of ['/board/', '/kid', '/import', '/settings', '/demo', '/audio/']) {
+  for (const path of ['/board/', '/kid', '/import', '/settings', '/audio/']) {
     assert.ok(blocked.includes(path), path);
   }
   for (const url of urls) {

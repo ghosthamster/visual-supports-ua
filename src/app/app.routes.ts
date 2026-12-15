@@ -161,12 +161,6 @@ export const routes: Routes = [
         title: 'Про проєкт',
         data: { title: 'Про проєкт' },
       },
-      {
-        path: 'demo',
-        loadComponent: () =>
-          import('./features/boards/demo/boards-demo').then((m) => m.BoardsDemo),
-        data: { title: 'Демо дошок' },
-      },
       { path: '**', redirectTo: '' },
     ],
   },

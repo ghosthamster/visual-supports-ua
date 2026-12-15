@@ -178,14 +178,17 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
   const popover = page.locator('#more-nav-popover');
   await expect(popover).toBeVisible();
   for (const label of [
-    'Готові дошки',
-    'Шкали',
-    'Набори',
-    'Символи',
-    'Ігри',
-    'Таймер',
     'Дитячий екран',
-    'Теми',
+    'Ігри на екрані',
+    'Таймер',
+    'Шкали емоцій',
+    'Картки на брелок',
+    'Паспорт дитини',
+    'Числові фігури',
+    'Читання по складах',
+    'Папір для письма',
+    'Набори карток',
+    'Символи',
     'Налаштування',
     'Про проєкт',
   ]) {
@@ -200,7 +203,7 @@ test('«Більше» menu opens, stays in viewport on desktop and phone, manag
 
   // Clicking a link inside «Більше» navigates, closes the menu, and marks «Більше» active.
   await moreBtn.click();
-  await popover.getByRole('link', { name: 'Набори' }).click();
+  await popover.getByRole('link', { name: 'Набори карток' }).click();
   await page.waitForURL('**/sets');
   await expect(popover).toBeHidden();
   await expect(moreBtn).toHaveClass(/\bactive\b/);

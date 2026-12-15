@@ -27,12 +27,16 @@ test.describe('ready boards gallery', () => {
     const total = await page.locator('.template-tile').count();
     expect(total).toBeGreaterThan(36);
 
-    // «Більше» menu leads here too.
+    // The gallery is not in the «Більше» menu; it marks the «Дошки» tab instead.
+    await expect(
+      page.getByRole('navigation', { name: 'Основна навігація' }).getByRole('link', {
+        name: 'Дошки',
+      }),
+    ).toHaveAttribute('aria-current', 'page');
     await page.getByRole('button', { name: 'Більше' }).click();
-    await expect(page.getByRole('link', { name: 'Готові дошки' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(
+      page.locator('#more-nav-popover').getByRole('link', { name: 'Готові дошки' }),
+    ).toHaveCount(0);
     await page.keyboard.press('Escape');
 
     // Filter by group: only that section is left.

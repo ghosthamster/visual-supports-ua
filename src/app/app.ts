@@ -27,7 +27,6 @@ export type NavIcon =
   | 'stories'
   | 'activities'
   | 'talk'
-  | 'templates'
   | 'scales'
   | 'passports'
   | 'number-shapes'
@@ -39,11 +38,10 @@ export type NavIcon =
   | 'games'
   | 'timer'
   | 'kid'
-  | 'themes'
   | 'settings'
   | 'about';
 
-export type MoreNavGroupId = 'materials' | 'play' | 'app';
+export type MoreNavGroupId = 'child' | 'communication' | 'learning' | 'cards' | 'app';
 
 export interface NavItem {
   readonly path: string;
@@ -57,45 +55,52 @@ export interface NavItem {
 }
 
 export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
-  { path: '/', label: 'Дошки', icon: 'boards', exact: true },
+  {
+    path: '/',
+    label: 'Дошки',
+    icon: 'boards',
+    exact: true,
+    // The ready-made boards gallery is reached from the library, not from the menu.
+    matchPrefixes: ['/templates'],
+  },
   { path: '/stories', label: 'Історії', icon: 'stories' },
   { path: '/activities', label: 'Завдання', icon: 'activities' },
   { path: '/talk', label: 'Спілкування', icon: 'talk' },
 ];
 
 export const MORE_NAV_ITEMS: readonly NavItem[] = [
-  { path: '/templates', label: 'Готові дошки', icon: 'templates', group: 'materials' },
-  { path: '/scales', label: 'Шкали', icon: 'scales', group: 'materials' },
-  { path: '/passports', label: 'Паспорт дитини', icon: 'passports', group: 'materials' },
-  { path: '/paper', label: 'Папір для письма', icon: 'paper', group: 'materials' },
-  { path: '/syllables', label: 'Склади', icon: 'syllables', group: 'materials' },
-  { path: '/keyrings', label: 'Картки на брелок', icon: 'keyrings', group: 'materials' },
-  { path: '/sets', label: 'Набори', icon: 'sets', group: 'materials' },
-  {
-    path: '/symbols',
-    label: 'Символи',
-    icon: 'symbols',
-    matchPrefixes: ['/vocabulary'],
-    group: 'materials',
-  },
-  { path: '/number-shapes', label: 'Числові фігури', icon: 'number-shapes', group: 'materials' },
-  { path: '/games', label: 'Ігри', icon: 'games', group: 'play' },
-  { path: '/timer', label: 'Таймер', icon: 'timer', group: 'play' },
   {
     path: '/kid/setup',
     label: 'Дитячий екран',
     icon: 'kid',
     matchPrefixes: ['/kid'],
-    group: 'app',
+    group: 'child',
   },
-  { path: '/themes', label: 'Теми', icon: 'themes', group: 'app' },
+  { path: '/games', label: 'Ігри на екрані', icon: 'games', group: 'child' },
+  { path: '/timer', label: 'Таймер', icon: 'timer', group: 'child' },
+  { path: '/scales', label: 'Шкали емоцій', icon: 'scales', group: 'communication' },
+  { path: '/keyrings', label: 'Картки на брелок', icon: 'keyrings', group: 'communication' },
+  { path: '/passports', label: 'Паспорт дитини', icon: 'passports', group: 'communication' },
+  { path: '/number-shapes', label: 'Числові фігури', icon: 'number-shapes', group: 'learning' },
+  { path: '/syllables', label: 'Читання по складах', icon: 'syllables', group: 'learning' },
+  { path: '/paper', label: 'Папір для письма', icon: 'paper', group: 'learning' },
+  { path: '/sets', label: 'Набори карток', icon: 'sets', group: 'cards' },
+  {
+    path: '/symbols',
+    label: 'Символи',
+    icon: 'symbols',
+    matchPrefixes: ['/vocabulary'],
+    group: 'cards',
+  },
   { path: '/settings', label: 'Налаштування', icon: 'settings', group: 'app' },
   { path: '/about', label: 'Про проєкт', icon: 'about', group: 'app' },
 ];
 
 const MORE_NAV_GROUP_LABELS: readonly { readonly id: MoreNavGroupId; readonly label: string }[] = [
-  { id: 'materials', label: 'Матеріали' },
-  { id: 'play', label: 'Ігри й таймер' },
+  { id: 'child', label: 'Дитині' },
+  { id: 'communication', label: 'Спілкування й емоції' },
+  { id: 'learning', label: 'Навчання' },
+  { id: 'cards', label: 'Картки й символи' },
   { id: 'app', label: 'Додаток' },
 ];
 
@@ -104,8 +109,12 @@ export const MORE_NAV_GROUPS = MORE_NAV_GROUP_LABELS.map((group) => ({
   items: MORE_NAV_ITEMS.filter((item) => item.group === group.id),
 }));
 
+function urlPath(url: string): string {
+  return url.split(/[?#]/)[0] || '/';
+}
+
 function urlMatchesPrefix(url: string, prefix: string): boolean {
-  const path = url.split(/[?#]/)[0] || '/';
+  const path = urlPath(url);
   return path === prefix || path.startsWith(`${prefix}/`);
 }
 
@@ -202,6 +211,15 @@ export class App {
         this.routed.set(true);
       }
     });
+  }
+
+  protected isPrimaryItemActive(item: NavItem): boolean {
+    const url = this.currentUrl();
+    if (item.exact && urlPath(url) === item.path) return true;
+    const prefixes = item.exact ? [] : [item.path];
+    return [...prefixes, ...(item.matchPrefixes ?? [])].some((prefix) =>
+      urlMatchesPrefix(url, prefix),
+    );
   }
 
   protected isMoreItemActive(item: NavItem): boolean {

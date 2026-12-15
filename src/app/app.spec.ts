@@ -55,25 +55,26 @@ describe('App', () => {
 
     const moreLinks = Array.from(el.querySelectorAll<HTMLAnchorElement>('#more-nav-popover a'));
     expect(moreLinks.map((a) => a.textContent?.trim())).toEqual([
-      'Готові дошки',
-      'Шкали',
-      'Паспорт дитини',
-      'Папір для письма',
-      'Склади',
-      'Картки на брелок',
-      'Набори',
-      'Символи',
-      'Числові фігури',
-      'Ігри',
-      'Таймер',
       'Дитячий екран',
-      'Теми',
+      'Ігри на екрані',
+      'Таймер',
+      'Шкали емоцій',
+      'Картки на брелок',
+      'Паспорт дитини',
+      'Числові фігури',
+      'Читання по складах',
+      'Папір для письма',
+      'Набори карток',
+      'Символи',
       'Налаштування',
       'Про проєкт',
     ]);
+    // Boards gallery and themes stay reachable by URL, the library page and the theme menu only.
+    expect(el.querySelector('#more-nav-popover a[href="/templates"]')).toBeNull();
+    expect(el.querySelector('#more-nav-popover a[href="/themes"]')).toBeNull();
     expect(el.querySelector('#more-nav-popover a[href="/about"] svg')).not.toBeNull();
 
-    // The links sit in three labelled groups; the headings are not links.
+    // The links sit in five labelled groups; the headings are not links.
     const groups = Array.from(el.querySelectorAll<HTMLElement>('#more-nav-popover [role="group"]'));
     expect(
       groups.map((g) => [
@@ -81,9 +82,11 @@ describe('App', () => {
         g.querySelectorAll('a').length,
       ]),
     ).toEqual([
-      ['Матеріали', 9],
-      ['Ігри й таймер', 2],
-      ['Додаток', 4],
+      ['Дитині', 3],
+      ['Спілкування й емоції', 3],
+      ['Навчання', 3],
+      ['Картки й символи', 2],
+      ['Додаток', 2],
     ]);
     expect(
       el.querySelector<HTMLAnchorElement>('#theme-popover a.theme-showcase-link'),
@@ -150,6 +153,28 @@ describe('App', () => {
 
     expect(popover.classList.contains('is-open')).toBe(false);
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('marks «Дошки» active on the ready-made boards gallery and leaves «Більше» idle', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/');
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const trigger = el.querySelector<HTMLButtonElement>('.nav-more-trigger')!;
+    const primary = () =>
+      Array.from(el.querySelectorAll<HTMLAnchorElement>('.main-nav > a.nav-link')).map((a) =>
+        a.getAttribute('aria-current'),
+      );
+
+    await router.navigateByUrl('/templates');
+    await fixture.whenStable();
+    expect(primary()).toEqual(['page', null, null, null]);
+    expect(trigger.classList.contains('active')).toBe(false);
+
+    await router.navigateByUrl('/stories');
+    await fixture.whenStable();
+    expect(primary()).toEqual([null, 'page', null, null]);
   });
 
   it('closes «Більше» on outside click and on navigation, and marks «Більше» active for its routes', async () => {
