@@ -51,6 +51,19 @@ describe('rememberRemovalFocus', () => {
     expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
   });
 
+  it('does not focus a matching heading on a page opened while the delete was pending', () => {
+    const root = page(LIST);
+    const button = root.querySelector<HTMLElement>('#del-a')!;
+    button.focus();
+    const restore = rememberRemovalFocus(button, '.row', '#saved');
+
+    root.remove();
+    page('<h2 id="saved">Another list</h2>');
+    restore();
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('does nothing while the row is still there (a failed delete)', async () => {
     const root = page(LIST);
     const button = root.querySelector<HTMLElement>('#del-a')!;

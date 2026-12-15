@@ -63,7 +63,7 @@ export class SymbolsPage {
   private shownDeleteRequest = 0;
   /** The «Видалити» button of the tile being deleted: focus moves to a neighbour tile after it. */
   private deleteTrigger: EventTarget | null = null;
-  private deleting = false;
+  protected readonly deleting = signal(false);
   private readonly usage = signal<SymbolUsage>({
     boardIds: [],
     storyIds: [],
@@ -202,11 +202,11 @@ export class SymbolsPage {
   protected async confirmDelete(clearReferences = false): Promise<void> {
     const record = this.toDelete();
     // A double click on the confirm button must not delete twice.
-    if (!record || this.deleting) return;
+    if (!record || this.deleting()) return;
     if (this.usageText() && !clearReferences) return;
     const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds, keyringSetIds } = this.usage();
     this.error.set('');
-    this.deleting = true;
+    this.deleting.set(true);
     const restoreFocus = rememberRemovalFocus(
       this.deleteTrigger,
       'li.tile',
@@ -237,7 +237,7 @@ export class SymbolsPage {
       swallowClicksBriefly();
       restoreFocus();
     } finally {
-      this.deleting = false;
+      this.deleting.set(false);
     }
   }
 

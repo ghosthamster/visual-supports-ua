@@ -24,7 +24,7 @@ const WAIT_MS = 5000;
 /** Two row deletes in the same editor closer together than this are one double click. */
 const ROW_DELETE_WINDOW_MS = 350;
 
-/** After a confirm dialog closes on a completed delete, pointer clicks are ignored this long. */
+/** After a successful delete, suppress the rest of a multi-click sequence for this long. */
 const POST_DELETE_CLICK_SHIELD_MS = 300;
 
 /**
@@ -33,8 +33,8 @@ const POST_DELETE_CLICK_SHIELD_MS = 300;
  *
  * The browser's click count (`event.detail`) follows the pointer across targets and is not a
  * reliable signal, so the guard goes by time alone: a delete within 350 ms of the previous
- * accepted one in the same editor is refused, whatever the target or `detail`. A keyboard press
- * is treated the same way, but a second Enter after the window works as usual.
+ * accepted pointer click in the same editor is refused, even if the target changed. Keyboard
+ * activation bypasses the guard.
  *
  * Create one per editor (a field of the component) and call `allow()` at the top of the handler.
  */
@@ -103,24 +103,22 @@ export function rememberRemovalFocus(
   fallbackSelector: string,
 ): () => void {
   const row = trigger instanceof Element ? trigger.closest(rowSelector) : null;
-  const doc = row?.ownerDocument ?? (trigger instanceof Node ? trigger.ownerDocument : null);
-  if (!doc) return () => undefined;
+  if (!row) return () => undefined;
+  const doc = row.ownerDocument;
+  const active = doc.activeElement;
+  if (!active || (!row.contains(active) && !active.closest('dialog'))) return () => undefined;
+
+  // Keep the original fallback. Another page may reuse its selector if the user navigates away.
+  const fallback = doc.querySelector<HTMLElement>(fallbackSelector);
 
   // Entries of the same kind only: a heading or a header row above the list is not an entry.
   const sameKind = (el: Element): boolean =>
-    !!row &&
-    el.localName === row.localName &&
-    [...row.classList].every((c) => el.classList.contains(c));
-  // Move focus only when it was inside the row (or in the confirm dialog opened from it) when the
-  // delete started; a pointer user who clicked elsewhere keeps their place.
-  const active = doc.activeElement;
-  const hadFocus = !!row && !!active && (row.contains(active) || active.closest('dialog') !== null);
-  const entries = row ? [...(row.parentElement?.children ?? [])].filter(sameKind) : [];
-  const index = row ? entries.indexOf(row) : -1;
+    el.localName === row.localName && [...row.classList].every((c) => el.classList.contains(c));
+  const entries = [...(row.parentElement?.children ?? [])].filter(sameKind);
+  const index = entries.indexOf(row);
   const neighbour = entries[index + 1] ?? entries[index - 1] ?? null;
 
   const move = (): void => {
-    if (!hadFocus) return;
     // Respect a focus the user has already placed somewhere else.
     const active = doc.activeElement;
     if (active && active !== doc.body && active !== doc.documentElement && active.isConnected) {
@@ -131,7 +129,7 @@ export function rememberRemovalFocus(
         ? neighbour
         : neighbour.querySelector<HTMLElement>(FOCUSABLE)
       : null;
-    const target = control ?? doc.querySelector<HTMLElement>(fallbackSelector);
+    const target = control ?? (fallback?.isConnected ? fallback : null);
     if (!(target instanceof HTMLElement)) return;
     if (!target.matches(FOCUSABLE) && !target.hasAttribute('tabindex')) {
       target.setAttribute('tabindex', '-1');
@@ -140,7 +138,7 @@ export function rememberRemovalFocus(
   };
 
   return () => {
-    if (!row || !row.isConnected) {
+    if (!row.isConnected) {
       move();
       return;
     }

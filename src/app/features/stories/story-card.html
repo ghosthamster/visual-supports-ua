@@ -54,11 +54,15 @@
     }
   </div>
 </article>
-<dialog #confirm aria-label="Видалити історію">
+<dialog
+  #confirm
+  (cancel)="busy() ? $event.preventDefault() : undefined"
+  aria-label="Видалити історію"
+>
   <h2>Видалити історію «{{ s.title }}»?</h2>
   <p>Цю дію неможливо скасувати.</p>
   <div class="row">
-    <button type="button" (click)="confirm.close()">Скасувати</button>
+    <button type="button" [disabled]="busy()" (click)="confirm.close()">Скасувати</button>
     <button type="button" class="danger" [disabled]="busy()" (click)="act('delete', '', confirm)">
       Видалити
     </button>

@@ -528,6 +528,51 @@ for (const section of SECTIONS) {
     }
 
     if (section.confirm === 'dialog') {
+      test('the confirm dialog stays open while the deletion is pending', async ({ page }) => {
+        const id = await section.create(page);
+        await page.goto(section.list);
+        await section.askDelete(page, id);
+
+        // Hold a write transaction on the store so deletion cannot finish until released.
+        await page.evaluate(
+          (store) =>
+            new Promise<void>((resolve, reject) => {
+              const open = indexedDB.open('visual-supports-ua');
+              open.onerror = () => reject(open.error);
+              open.onsuccess = () => {
+                const db = open.result;
+                const tx = db.transaction(store, 'readwrite');
+                const records = tx.objectStore(store);
+                let released = false;
+                document.addEventListener('release-delete-test', () => (released = true), {
+                  once: true,
+                });
+                tx.oncomplete = () => db.close();
+                tx.onabort = () => reject(tx.error);
+                const hold = () => {
+                  resolve();
+                  if (!released) records.count().onsuccess = hold;
+                };
+                records.count().onsuccess = hold;
+              };
+            }),
+          section.store,
+        );
+        const dialog = page.locator('dialog[open]');
+        const confirm = dialog.getByRole('button', { name: 'Видалити', exact: true });
+        try {
+          await confirm.click();
+          await expect(confirm).toBeDisabled();
+          await expect(dialog.getByRole('button', { name: 'Скасувати' })).toBeDisabled();
+          await page.keyboard.press('Escape');
+          await expect(dialog).toBeVisible();
+        } finally {
+          await page.evaluate(() => document.dispatchEvent(new Event('release-delete-test')));
+        }
+        await expect(dialog).toHaveCount(0);
+        await expect(section.row(page, id)).toHaveCount(0);
+      });
+
       test(`${section.kind === 'passport' ? '[E-4] ' : ''}a double click on the confirm button deletes one item and leaves its neighbour`, async ({
         page,
       }) => {

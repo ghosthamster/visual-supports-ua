@@ -110,6 +110,7 @@
     #deleteDialog
     class="confirm-delete"
     aria-labelledby="delete-title"
+    (cancel)="deleting() ? $event.preventDefault() : undefined"
     (close)="onDeleteDialogClosed()"
   >
     @if (toDelete(); as record) {
@@ -123,13 +124,27 @@
         <p>Символ зникне з вашої бібліотеки.</p>
       }
       <div class="row">
-        <button type="button" class="btn" autofocus (click)="closeDelete()">Скасувати</button>
+        <button type="button" class="btn" autofocus [disabled]="deleting()" (click)="closeDelete()">
+          Скасувати
+        </button>
         @if (usageText(); as usage) {
-          <button type="button" class="btn danger solid" (click)="confirmDelete(true)">
+          <button
+            type="button"
+            class="btn danger solid"
+            [disabled]="deleting()"
+            (click)="confirmDelete(true)"
+          >
             Видалити й прибрати з {{ usage.sources }}
           </button>
         } @else {
-          <button type="button" class="btn danger solid" (click)="confirmDelete()">Видалити</button>
+          <button
+            type="button"
+            class="btn danger solid"
+            [disabled]="deleting()"
+            (click)="confirmDelete()"
+          >
+            Видалити
+          </button>
         }
       </div>
     }
