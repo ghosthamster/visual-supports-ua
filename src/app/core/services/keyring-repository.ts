@@ -111,7 +111,13 @@ export class KeyringRepository {
     });
   }
 
+  /**
+   * In its own transaction, like the other repositories: a bare table write updates live queries
+   * at once, before it is stored, so the list (and the confirm dialog inside a row) would vanish
+   * while the delete is still pending.
+   */
   delete(id: string): Promise<void> {
-    return this.db.keyringSets.delete(id);
+    const { keyringSets } = this.db;
+    return this.db.transaction('rw', keyringSets, () => keyringSets.delete(id));
   }
 }

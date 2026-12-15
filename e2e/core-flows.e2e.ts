@@ -1,6 +1,39 @@
 import { expect, horizontalOverflow, test } from './fixtures';
 
 test.describe('core flows usability', () => {
+  test('board card: the ••• menu is the last action, in the DOM and on screen', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page
+      .getByRole('button', { name: /Спочатку → Потім/ })
+      .first()
+      .click();
+    await page.waitForURL(/\/board\/[^/]+\/edit$/);
+    await page.goto('/');
+    const actions = page.locator('app-board-card .actions').first();
+    await expect(actions).toBeVisible();
+    const names = await actions
+      .locator('> *')
+      .evaluateAll((els) =>
+        els.map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim()),
+      );
+    expect(names.slice(0, 3)).toEqual(['Відкрити', 'Показати', 'Друк']);
+    expect(names[3]).toMatch(/^Інші дії/);
+    // Keyboard order follows the DOM, so it follows the visual order too.
+    const boxes = await actions.locator('> *').evaluateAll((els) =>
+      els.map((el) => {
+        const { x, y } = el.getBoundingClientRect();
+        return { x, y };
+      }),
+    );
+    const last = boxes[3];
+    expect(last.y).toBeGreaterThanOrEqual(boxes[2].y);
+    expect(last.x).toBeGreaterThan(boxes[2].x);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
   test('card sets: the list is searchable and compact on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/sets');

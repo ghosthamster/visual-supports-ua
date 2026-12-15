@@ -86,11 +86,38 @@
             type="button"
             class="vs-btn vs-btn--quiet vs-btn--danger"
             [attr.aria-label]="'Видалити «' + set.title + '»'"
-            (click)="remove(set, $event)"
+            (click)="confirm.showModal()"
           >
             Видалити
           </button>
         </div>
+        <dialog
+          #confirm
+          class="confirm-dialog"
+          [attr.aria-label]="'Видалити набір «' + set.title + '»'"
+          (cancel)="busy() ? $event.preventDefault() : undefined"
+        >
+          <h3>Видалити набір «{{ set.title }}»?</h3>
+          <p>Цю дію неможливо скасувати.</p>
+          <div class="confirm-actions">
+            <button
+              type="button"
+              class="vs-btn vs-btn--secondary"
+              [disabled]="busy()"
+              (click)="confirm.close()"
+            >
+              Скасувати
+            </button>
+            <button
+              type="button"
+              class="vs-btn vs-btn--danger"
+              [disabled]="busy()"
+              (click)="remove(set, $event, confirm)"
+            >
+              Видалити
+            </button>
+          </div>
+        </dialog>
       </div>
     } @empty {
       @if (sets()) {

@@ -1,6 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { ARASAAC_ATTRIBUTION, type AppSettings } from '../../core/models';
 import { BackupService, RecordingExportError } from '../../core/services/backup.service';
@@ -94,6 +94,7 @@ describe('Settings', () => {
     backup.recordingExportInfo.mockResolvedValue({ count: 0, bytes: 0, fits: true });
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         { provide: SettingsService, useValue: settings },
         { provide: ChildProfileRepository, useValue: profiles },
         { provide: BackupService, useValue: backup },
@@ -118,13 +119,18 @@ describe('Settings', () => {
     backupHeading.scrollIntoView = scroll;
     await click('Резервна копія', root.querySelector<HTMLElement>('.jump')!);
     expect(scroll).toHaveBeenCalled();
-    for (const title of ['Нові дошки', 'Профілі дітей', 'Голос']) {
+    // One shortcut for every panel below the form, including the offline voice panel.
+    for (const title of ['Нові дошки', 'Профілі дітей', 'Голос', 'Голос офлайн']) {
       expect(button(root.querySelector<HTMLElement>('.jump')!, title)).toBeTruthy();
     }
   });
 
   it('saves typography and pictogram settings with the read-only credit and a valid margin', async () => {
-    expect(root.textContent).toContain(ARASAAC_ATTRIBUTION);
+    // The credit text lives on the about page; settings only link to it.
+    expect(root.textContent).not.toContain(ARASAAC_ATTRIBUTION);
+    expect(
+      root.querySelector<HTMLAnchorElement>('a[href="/about#about-attribution"]'),
+    ).not.toBeNull();
     enter(root, '[name=font]', 'Andika');
     enter(root, '[name=letterCase]', 'upper');
     enter(root, '[name=labelPosition]', 'none');

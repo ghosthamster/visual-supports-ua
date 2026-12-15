@@ -84,14 +84,10 @@
           </select>
         </label>
       </div>
-      <div class="credit">
-        <h3>Авторство ARASAAC</h3>
-        <p>{{ current.attributionText }}</p>
-        <p>
-          Цей підпис обов’язковий на кожній друкованій сторінці. Ліцензія дозволяє некомерційне
-          використання із зазначенням автора та поширення змінених матеріалів на тих самих умовах.
-        </p>
-      </div>
+      <p class="credit-link">
+        Авторство піктограм ARASAAC і умови ліцензії — на сторінці
+        <a routerLink="/about" fragment="about-attribution">«Про проєкт»</a>.
+      </p>
       <div class="row">
         <button class="primary" [disabled]="form.invalid || busy()">Зберегти налаштування</button>
         @if (saved()) {

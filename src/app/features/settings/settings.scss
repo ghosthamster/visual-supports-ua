@@ -11,15 +11,9 @@
   align-items: start;
   gap: var(--gap-block);
 }
-.credit {
-  display: grid;
-  gap: var(--space-2, 8px);
-  padding: var(--space-4, 16px);
-  background: var(--color-surface-tint);
-  border-radius: var(--radius-md, 12px);
-}
-.credit h3 {
-  font-size: var(--text-base, 1.125rem);
+.credit-link {
+  margin: 0;
+  color: var(--color-text-muted);
 }
 
 .jump {

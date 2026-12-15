@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
 import { announceText } from '../../core/announce';
-import { rememberRemovalFocus } from '../../core/removal-focus';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import type { Scale } from '../../core/scale';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { VocabularyService } from '../../core/services/vocabulary.service';
@@ -85,17 +85,31 @@ export class ScalesListPage {
     }
   }
 
-  protected async remove(scale: Scale, event: Event): Promise<void> {
-    if (!confirm(`Видалити шкалу «${scale.title}»?`)) return;
+  /**
+   * `dialog` is the confirm dialog: it stays open (its button disabled) until the delete is done,
+   * so a double click on «Видалити» cannot reach the link lying under it.
+   */
+  protected async remove(scale: Scale, event: Event, dialog: HTMLDialogElement): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
     this.error.set('');
     this.status.set('');
     const restoreFocus = rememberRemovalFocus(event.target, '.saved-card', '#saved-heading');
+    let deleted = false;
     try {
       await this.repo.delete(scale.id);
+      deleted = true;
       announceText(this.status, `Шкалу «${scale.title}» видалено.`);
-      restoreFocus();
     } catch {
       this.error.set('Не вдалося видалити шкалу.');
+    } finally {
+      this.busy.set(false);
+      dialog.close();
+      if (deleted) {
+        // A second click of a double click must not reach the page under the closing dialog.
+        swallowClicksBriefly();
+        restoreFocus();
+      }
     }
   }
 }

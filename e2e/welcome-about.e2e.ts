@@ -321,3 +321,28 @@ test.describe('first-visit welcome and /about', () => {
     );
   });
 });
+
+test('settings: the jump list covers every panel and the credit text lives on the about page', async ({
+  page,
+}) => {
+  await page.goto('/settings');
+  await expect(page.locator('app-settings form [name="font"]')).toBeVisible();
+  const jump = page.getByRole('group', { name: 'Розділи налаштувань' });
+  await expect(jump.getByRole('button')).toHaveText([
+    'Нові дошки',
+    'Профілі дітей',
+    'Голос',
+    'Голос офлайн',
+    'Резервна копія',
+    'Набір числових фігур',
+  ]);
+  await jump.getByRole('button', { name: 'Голос офлайн' }).click();
+  await expect(page.locator('#offline-voice')).toBeFocused();
+
+  // The credit text is no longer inside the form; a link leads to it on the about page.
+  await expect(page.locator('app-settings form').first()).not.toContainText('Sergio Palao');
+  await page.getByRole('link', { name: '«Про проєкт»' }).click();
+  await expect(page).toHaveURL(/\/about#about-attribution$/);
+  await expect(page.getByRole('heading', { name: 'Авторство і ліцензія' })).toBeVisible();
+  await expect(page.locator('main')).toContainText('Sergio Palao');
+});

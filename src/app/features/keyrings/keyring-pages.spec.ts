@@ -127,13 +127,20 @@ describe('keyring pages', () => {
       expect(root.querySelector('.saved-meta')?.textContent).toContain('1 картка');
       expect(root.querySelector('.saved-meta')?.textContent).toContain('M · 6×8 см');
 
-      vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
-      root.querySelector<HTMLButtonElement>('.saved-actions button')!.click();
+      const dialog = root.querySelector<HTMLDialogElement>('dialog.confirm-dialog')!;
+      const buttonIn = (parent: ParentNode, name: string) =>
+        Array.from(parent.querySelectorAll('button')).find((b) => b.textContent?.trim() === name)!;
+      // Cancelling the styled dialog keeps the set.
+      buttonIn(root.querySelector('.saved-actions')!, 'Видалити').click();
+      expect(dialog.open).toBe(true);
+      expect(dialog.textContent).toContain('Видалити набір «Мій набір»?');
+      buttonIn(dialog, 'Скасувати').click();
       await settle(harness);
+      expect(dialog.open).toBe(false);
       expect(await repo.get(set.id)).toBeDefined();
 
-      vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
-      root.querySelector<HTMLButtonElement>('.saved-actions button')!.click();
+      buttonIn(root.querySelector('.saved-actions')!, 'Видалити').click();
+      buttonIn(dialog, 'Видалити').click();
       await settle(harness, 20);
       expect(await repo.get(set.id)).toBeUndefined();
     });

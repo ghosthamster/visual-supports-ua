@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, from, map, of } from 'rxjs';
 import { type AppSettings, HAIR_OPTIONS, SKIN_OPTIONS } from '../../core/models';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
@@ -30,6 +30,7 @@ import { VoicePanel } from './voice-panel';
     NumberShapePanel,
     OfflineVoicePanel,
     ProfilePanel,
+    RouterLink,
     VoicePanel,
   ],
   templateUrl: './settings.html',
@@ -65,6 +66,7 @@ export class Settings {
     { id: 'defaults', title: 'Нові дошки' },
     { id: 'profiles', title: 'Профілі дітей' },
     { id: 'voice', title: 'Голос' },
+    { id: 'offline-voice', title: 'Голос офлайн' },
     { id: 'backup', title: 'Резервна копія' },
     { id: 'number-shapes', title: 'Набір числових фігур' },
   ] as const;

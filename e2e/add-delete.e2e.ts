@@ -117,16 +117,6 @@ async function expectIntegrity(page: Page, options: { allowOrphanRecordings?: bo
   expect(await integrity(page, options), 'database integrity').toEqual([]);
 }
 
-/** Answers the next native confirm() and returns what it asked. */
-function answerNextConfirm(page: Page, accept: boolean): { messages: string[] } {
-  const seen = { messages: [] as string[] };
-  page.once('dialog', (dialog) => {
-    seen.messages.push(dialog.message());
-    void (accept ? dialog.accept() : dialog.dismiss());
-  });
-  return seen;
-}
-
 /** A name of what has keyboard focus, or `body` when focus was lost. */
 async function focusedName(page: Page): Promise<string> {
   return page.evaluate(() => {
@@ -174,10 +164,8 @@ interface Section {
   create: (page: Page) => Promise<string>;
   /** The list entry (card / row) of one item. */
   row: (page: Page, id: string) => Locator;
-  /** Asks to delete: opens the confirm dialog (or fires the native confirm). */
+  /** Asks to delete: opens the confirm dialog. */
   askDelete: (page: Page, id: string) => Promise<void>;
-  /** How the delete is confirmed: a dialog in the page or a native confirm(). */
-  confirm: 'dialog' | 'native';
   /** Page URLs that must stop working after the delete. */
   urls: (id: string) => string[];
   duplicate?: (page: Page, id: string) => Promise<void>;
@@ -212,7 +200,6 @@ const SECTIONS: Section[] = [
       await card.getByRole('button', { name: /^Інші дії/ }).click();
       await card.getByRole('button', { name: 'Видалити', exact: true }).click();
     },
-    confirm: 'dialog',
     urls: (id) => [`/board/${id}/edit`, `/board/${id}/show`, `/board/${id}/print`],
     duplicate: async (page, id) => {
       const card = page.locator('app-board-card', {
@@ -242,7 +229,6 @@ const SECTIONS: Section[] = [
       await card.getByRole('button', { name: /^Інші дії/ }).click();
       await card.getByRole('button', { name: 'Видалити', exact: true }).click();
     },
-    confirm: 'dialog',
     urls: (id) => [`/stories/${id}/edit`, `/stories/${id}/read`, `/stories/${id}/print`],
     duplicate: async (page, id) => {
       const card = page.locator('app-story-card', {
@@ -270,7 +256,6 @@ const SECTIONS: Section[] = [
         .getByRole('button', { name: /^Видалити/ })
         .click();
     },
-    confirm: 'native',
     urls: (id) => [`/talk/${id}`, `/talk/${id}/show`],
   },
   {
@@ -292,7 +277,6 @@ const SECTIONS: Section[] = [
         .getByRole('button', { name: /^Видалити/ })
         .click();
     },
-    confirm: 'native',
     urls: (id) => [`/scales/${id}`, `/scales/${id}/show`, `/scales/${id}/print`],
   },
   {
@@ -314,7 +298,6 @@ const SECTIONS: Section[] = [
         .getByRole('button', { name: /^Видалити паспорт/ })
         .click();
     },
-    confirm: 'dialog',
     urls: (id) => [`/passports/${id}`, `/passports/${id}/view`, `/passports/${id}/print`],
     duplicate: async (page, id) => {
       await page
@@ -342,7 +325,6 @@ const SECTIONS: Section[] = [
         .getByRole('button', { name: /^Видалити/ })
         .click();
     },
-    confirm: 'native',
     urls: (id) => [`/keyrings/${id}`, `/keyrings/${id}/show`, `/keyrings/${id}/print`],
   },
 ];
@@ -353,7 +335,6 @@ async function finishDelete(
   section: Section,
   how: 'confirm' | 'cancel' | 'escape',
 ): Promise<void> {
-  if (section.confirm === 'native') return; // answered by answerNextConfirm before askDelete
   const dialog = page.locator('dialog[open]');
   await expect(dialog).toBeVisible();
   if (how === 'escape') await page.keyboard.press('Escape');
@@ -371,10 +352,6 @@ async function deleteItem(
   id: string,
   how: 'confirm' | 'cancel' | 'escape' = 'confirm',
 ): Promise<void> {
-  if (section.confirm === 'native') {
-    if (how === 'escape') throw new Error('native confirm has no Escape path');
-    answerNextConfirm(page, how === 'confirm');
-  }
   await section.askDelete(page, id);
   await finishDelete(page, section, how);
   // Wait for the list to reflect the committed delete before continuing.
@@ -529,120 +506,114 @@ for (const section of SECTIONS) {
       });
     }
 
-    if (section.confirm === 'dialog') {
-      test('the confirm dialog stays open while the deletion is pending', async ({ page }) => {
-        const id = await section.create(page);
-        await page.goto(section.list);
-        await section.askDelete(page, id);
+    test('the confirm dialog stays open while the deletion is pending', async ({ page }) => {
+      const id = await section.create(page);
+      await page.goto(section.list);
+      await section.askDelete(page, id);
 
-        // Hold a write transaction on the store so deletion cannot finish until released.
-        await page.evaluate(
-          (store) =>
-            new Promise<void>((resolve, reject) => {
-              const open = indexedDB.open('visual-supports-ua');
-              open.onerror = () => reject(open.error);
-              open.onsuccess = () => {
-                const db = open.result;
-                const tx = db.transaction(store, 'readwrite');
-                const records = tx.objectStore(store);
-                let released = false;
-                document.addEventListener('release-delete-test', () => (released = true), {
-                  once: true,
-                });
-                tx.oncomplete = () => db.close();
-                tx.onabort = () => reject(tx.error);
-                const hold = () => {
-                  resolve();
-                  if (!released) records.count().onsuccess = hold;
-                };
-                records.count().onsuccess = hold;
+      // Hold a write transaction on the store so deletion cannot finish until released.
+      await page.evaluate(
+        (store) =>
+          new Promise<void>((resolve, reject) => {
+            const open = indexedDB.open('visual-supports-ua');
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const db = open.result;
+              const tx = db.transaction(store, 'readwrite');
+              const records = tx.objectStore(store);
+              let released = false;
+              document.addEventListener('release-delete-test', () => (released = true), {
+                once: true,
+              });
+              tx.oncomplete = () => db.close();
+              tx.onabort = () => reject(tx.error);
+              const hold = () => {
+                resolve();
+                if (!released) records.count().onsuccess = hold;
               };
-            }),
-          section.store,
-        );
-        const dialog = page.locator('dialog[open]');
-        const confirm = dialog.getByRole('button', { name: 'Видалити', exact: true });
-        try {
-          await confirm.click();
-          await expect(confirm).toBeDisabled();
-          await expect(dialog.getByRole('button', { name: 'Скасувати' })).toBeDisabled();
-          await page.keyboard.press('Escape');
-          await expect(dialog).toBeVisible();
-        } finally {
-          await page.evaluate(() => document.dispatchEvent(new Event('release-delete-test')));
-        }
-        await expect(dialog).toHaveCount(0);
-        await expect(section.row(page, id)).toHaveCount(0);
-      });
-
-      test(`${section.kind === 'passport' ? '[E-4] ' : ''}a double click on the confirm button deletes one item and leaves its neighbour`, async ({
-        page,
-      }) => {
-        const first = await section.create(page);
-        const second = await section.create(page);
-        await page.goto(section.list);
-        await section.askDelete(page, first);
-        const dialog = page.locator('dialog[open]');
+              records.count().onsuccess = hold;
+            };
+          }),
+        section.store,
+      );
+      const dialog = page.locator('dialog[open]');
+      const confirm = dialog.getByRole('button', { name: 'Видалити', exact: true });
+      try {
+        await confirm.click();
+        await expect(confirm).toBeDisabled();
+        await expect(dialog.getByRole('button', { name: 'Скасувати' })).toBeDisabled();
+        await page.keyboard.press('Escape');
         await expect(dialog).toBeVisible();
-        await dialog.getByRole('button', { name: 'Видалити', exact: true }).dblclick();
-        await expect.poll(() => count(page, section.store)).toBe(1);
-        await page.waitForTimeout(300);
-        // The second click lands on whatever lies under the closed dialog: it must stay on the list.
-        expect(new URL(page.url()).pathname, 'still on the list').toBe(section.list);
-        await expect(section.row(page, second)).toBeVisible();
-        await expect(section.row(page, first)).toHaveCount(0);
-        await expectIntegrity(page);
-      });
+      } finally {
+        await page.evaluate(() => document.dispatchEvent(new Event('release-delete-test')));
+      }
+      await expect(dialog).toHaveCount(0);
+      await expect(section.row(page, id)).toHaveCount(0);
+    });
 
-      // The second click of a double click can arrive just after the delete is done and the dialog
-      // has closed. The page ignores pointer clicks for a moment, so it must not reach the
-      // neighbour that has moved up under the pointer.
-      test(`a fresh tap right after the confirm dialog closes still works`, async ({ page }) => {
-        const first = await section.create(page);
-        const second = await section.create(page);
-        await page.goto(section.list);
-        await section.askDelete(page, first);
-        const dialog = page.locator('dialog[open]');
-        await dialog.getByRole('button', { name: 'Видалити', exact: true }).click();
-        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
-        await section.askDelete(page, second);
-        await expect(
-          page.locator('dialog[open]'),
-          'the next delete opens its dialog',
-        ).toBeVisible();
-      });
+    test(`${section.kind === 'passport' ? '[E-4] ' : ''}a double click on the confirm button deletes one item and leaves its neighbour`, async ({
+      page,
+    }) => {
+      const first = await section.create(page);
+      const second = await section.create(page);
+      await page.goto(section.list);
+      await section.askDelete(page, first);
+      const dialog = page.locator('dialog[open]');
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Видалити', exact: true }).dblclick();
+      await expect.poll(() => count(page, section.store)).toBe(1);
+      await page.waitForTimeout(300);
+      // The second click lands on whatever lies under the closed dialog: it must stay on the list.
+      expect(new URL(page.url()).pathname, 'still on the list').toBe(section.list);
+      await expect(section.row(page, second)).toBeVisible();
+      await expect(section.row(page, first)).toHaveCount(0);
+      await expectIntegrity(page);
+    });
 
-      test(`a click right after the confirm dialog closes does not reach the page under it`, async ({
-        page,
-      }) => {
-        const first = await section.create(page);
-        const second = await section.create(page);
-        await page.goto(section.list);
-        await section.askDelete(page, first);
-        const dialog = page.locator('dialog[open]');
-        await expect(dialog).toBeVisible();
-        await dialog.getByRole('button', { name: 'Видалити', exact: true }).click();
-        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
-        // A «Видалити паспорт…» button opens a dialog; on a board or story the «Інші дії» button
-        // opens a menu with «Видалити».
-        const neighbour = section.row(page, second);
-        const trigger = neighbour.getByRole('button', {
-          name: section.kind === 'passport' ? /^Видалити паспорт/ : /^Інші дії/,
-        });
-        // The late click is the second click of the same double click (`detail` 2), not a new tap.
-        const box = (await trigger.boundingBox())!;
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await page.mouse.down({ clickCount: 2 });
-        await page.mouse.up({ clickCount: 2 });
-        await page.waitForTimeout(150);
-        await expect(
-          page.locator('dialog[open]'),
-          'no dialog opened by the late click',
-        ).toHaveCount(0);
-        await expect(neighbour.getByRole('button', { name: 'Видалити', exact: true })).toBeHidden();
-        await expect(section.row(page, second)).toBeVisible();
+    // The second click of a double click can arrive just after the delete is done and the dialog
+    // has closed. The page ignores pointer clicks for a moment, so it must not reach the
+    // neighbour that has moved up under the pointer.
+    test(`a fresh tap right after the confirm dialog closes still works`, async ({ page }) => {
+      const first = await section.create(page);
+      const second = await section.create(page);
+      await page.goto(section.list);
+      await section.askDelete(page, first);
+      const dialog = page.locator('dialog[open]');
+      await dialog.getByRole('button', { name: 'Видалити', exact: true }).click();
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await section.askDelete(page, second);
+      await expect(page.locator('dialog[open]'), 'the next delete opens its dialog').toBeVisible();
+    });
+
+    test(`a click right after the confirm dialog closes does not reach the page under it`, async ({
+      page,
+    }) => {
+      const first = await section.create(page);
+      const second = await section.create(page);
+      await page.goto(section.list);
+      await section.askDelete(page, first);
+      const dialog = page.locator('dialog[open]');
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Видалити', exact: true }).click();
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      // On a board or story the «Інші дії» button opens a menu with «Видалити»; on the other
+      // lists the row's own «Видалити…» button opens a dialog.
+      const neighbour = section.row(page, second);
+      const trigger = neighbour.getByRole('button', {
+        name: section.kind === 'board' || section.kind === 'story' ? /^Інші дії/ : /^Видалити/,
       });
-    }
+      // The late click is the second click of the same double click (`detail` 2), not a new tap.
+      const box = (await trigger.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down({ clickCount: 2 });
+      await page.mouse.up({ clickCount: 2 });
+      await page.waitForTimeout(150);
+      await expect(page.locator('dialog[open]'), 'no dialog opened by the late click').toHaveCount(
+        0,
+      );
+      await expect(neighbour.getByRole('button', { name: 'Видалити', exact: true })).toBeHidden();
+      await expect(section.row(page, second)).toBeVisible();
+    });
   });
 }
 
@@ -759,15 +730,13 @@ for (const section of SECTIONS) {
       await expect(section.row(page, id)).toHaveCount(0);
     });
 
-    if (section.confirm === 'dialog') {
-      test('Escape keeps the item', async ({ page }) => {
-        const id = await section.create(page);
-        await page.goto(section.list);
-        await deleteItem(page, section, id, 'escape');
-        await expect(section.row(page, id)).toBeVisible();
-        expect(await count(page, section.store)).toBe(1);
-      });
-    }
+    test('Escape keeps the item', async ({ page }) => {
+      const id = await section.create(page);
+      await page.goto(section.list);
+      await deleteItem(page, section, id, 'escape');
+      await expect(section.row(page, id)).toBeVisible();
+      expect(await count(page, section.store)).toBe(1);
+    });
   });
 }
 
