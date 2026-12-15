@@ -5,6 +5,7 @@ import {
   computed,
   DestroyRef,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -58,15 +59,6 @@ export class StoriesListPage {
     ),
   }));
 
-  /** Once the teacher has stories of their own, only the first few templates stay in view. */
-  protected readonly allTemplates = signal(false);
-  protected readonly collapsible = computed(() => (this.stories()?.length ?? 0) > 0);
-  protected readonly shownTemplates = computed(() =>
-    this.collapsible() && !this.allTemplates()
-      ? this.readyTemplates.slice(0, FEATURED_STORY_TEMPLATES)
-      : this.readyTemplates,
-  );
-
   protected readonly loadFailed = signal(false);
   protected readonly stories = toSignal<Story[]>(
     from(this.repo.stories).pipe(
@@ -78,6 +70,15 @@ export class StoriesListPage {
   );
   /** Saved items come first once there are some; see savedFirst. */
   protected readonly savedFirst = savedFirst(this.stories);
+  /** Keep all templates open if the page started empty, even when another tab saves a story. */
+  protected readonly allTemplates = linkedSignal({
+    source: this.stories,
+    computation: (stories, previous) =>
+      previous?.source === undefined ? stories?.length === 0 : previous.value,
+  });
+  protected readonly shownTemplates = computed(() =>
+    this.allTemplates() ? this.readyTemplates : this.readyTemplates.slice(0, FEATURED_STORY_TEMPLATES),
+  );
   protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
     inject(ChildProfileRepository).profiles,
     { initialValue: [] },

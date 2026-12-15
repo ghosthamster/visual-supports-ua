@@ -70,7 +70,7 @@ const limits = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'onKey($event)',
-    '(document:keydown.escape)': 'closeMore(true)',
+    '(document:keydown.escape)': 'onMoreEscape($event)',
     '(document:click)': 'onDocumentClick($event)',
     '(window:pagehide)': 'session.flush()',
     '(document:visibilitychange)': 'onVisibilityChange()',
@@ -228,8 +228,17 @@ export class BoardEditorPage {
     this.session.change(previous, 500);
   }
 
-  /** Closes «Ще дії». With `restoreFocus`, focus goes back to its toggle (Escape key). */
-  protected closeMore(restoreFocus = false): void {
+  protected onMoreEscape(event: Event): void {
+    if (
+      event.defaultPrevented ||
+      (event.target instanceof Element && event.target.closest('dialog[open]'))
+    ) {
+      return;
+    }
+    this.closeMore(true);
+  }
+
+  private closeMore(restoreFocus: boolean): void {
     if (!this.moreActions()) return;
     this.moreActions.set(false);
     if (restoreFocus) this.moreToggle()?.nativeElement.focus();
@@ -241,7 +250,11 @@ export class BoardEditorPage {
     const target = event.target;
     if (target instanceof Element && target.closest('.more-toggle, #board-more-actions') !== null)
       return;
-    this.closeMore();
+    const document = this.moreToggle()?.nativeElement.ownerDocument;
+    const active = document?.activeElement;
+    this.closeMore(
+      !!active && (active === document?.body || !!active.closest('#board-more-actions')),
+    );
   }
 
   protected onKey(event: KeyboardEvent): void {

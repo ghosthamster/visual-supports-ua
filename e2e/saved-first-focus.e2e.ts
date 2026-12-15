@@ -18,7 +18,9 @@ for (const list of LISTS) {
   }) => {
     await page.goto(list.url);
     const heading = page.getByRole('heading', { name: list.saved, exact: true });
-    const tile = page.locator(list.tile).first();
+    const tiles = page.locator(list.tile);
+    // Stories can show only six featured tiles. Cover a tile outside that group.
+    const tile = list.url === '/stories' ? tiles.nth(6) : tiles.first();
     await expect(tile).toBeVisible();
     // Nothing saved yet: the templates come before the saved section.
     expect(

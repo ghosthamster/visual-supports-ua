@@ -437,6 +437,12 @@ describe('Library', () => {
       );
       expect(el.querySelector('app-welcome-hero')).toBeNull();
       expect(el.textContent).not.toContain('Тут будуть ваші дошки');
+      const readyHeading = el.querySelector('#ready')!;
+      const savedHeading = el.querySelector('#saved')!;
+      expect(readyHeading.compareDocumentPosition(savedHeading)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(el.querySelectorAll('.status-note[role="status"]')).toHaveLength(1);
     });
 
     describe('when storage never answers', () => {

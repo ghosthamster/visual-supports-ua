@@ -49,8 +49,33 @@ test.describe('board editor: «Ще дії» on a phone', () => {
     await toggle.click();
     await page.locator('#board-more-actions').click({ position: { x: 2, y: 2 } });
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await page.getByLabel('Назва дошки').click();
+    await page.getByRole('button', { name: 'Поділитися' }).focus();
+    await page.locator('.editor-bar .status').click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+
+    await toggle.click();
+    const title = page.getByLabel('Назва дошки');
+    await title.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(title).toBeFocused();
+  });
+
+  test('Escape dismisses the share dialog before closing «Ще дії»', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openEditor(page);
+    const toggle = page.getByRole('button', { name: 'Ще дії' });
+    await toggle.click();
+    const share = page.getByRole('button', { name: 'Поділитися' });
+    await share.click();
+    const dialog = page.getByRole('dialog', { name: 'Поділитися дошкою' });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(share).toBeFocused();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(toggle).toBeFocused();
   });
 
   test('the first card is never under the settings bar with the menu open', async ({ page }) => {

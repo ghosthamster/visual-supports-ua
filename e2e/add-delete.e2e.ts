@@ -377,8 +377,7 @@ async function deleteItem(
   }
   await section.askDelete(page, id);
   await finishDelete(page, section, how);
-  // The dialog closes before the delete has been written. Wait until the list drops the row
-  // (it follows the database), so a test that goes to another page next cannot abort the write.
+  // Wait for the list to reflect the committed delete before continuing.
   if (how === 'confirm') await expect(section.row(page, id)).toHaveCount(0);
 }
 
@@ -410,7 +409,7 @@ for (const section of SECTIONS) {
     await page.goto(section.list);
     await deleteItem(page, section, id);
     await expect(section.row(page, id)).toHaveCount(0);
-    expect(await focusedName(page), 'focus after delete').not.toBe('body');
+    await expect(page.getByRole('heading', { name: /^Збережені / })).toBeFocused();
   };
   const announce = async (page: Page) => {
     const id = await section.create(page);
@@ -462,7 +461,7 @@ for (const section of SECTIONS) {
     const secondAt = log.findIndex((text, i) => i > firstAt && !!text);
     expect(log.slice(firstAt + 1, secondAt), 'cleared between the two messages').toContain('');
   };
-  test(`[E-1] ${section.label}: focus is not lost to <body> after deleting an item`, async ({
+  test(`[E-1] ${section.label}: focus returns to the saved heading after deleting the last item`, async ({
     page,
   }) => {
     await focus(page);
