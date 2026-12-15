@@ -247,10 +247,12 @@ export class TalkEditor {
         const snapshot = this.board()!;
         const saved = await this.repo.save(snapshot);
         if (this.board() === snapshot) {
-          this.board.set(saved);
           await this.forgetDeletedPictures();
-          this.status.set('saved');
-          return;
+          if (this.board() === snapshot) {
+            this.board.set(saved);
+            this.status.set('saved');
+            return;
+          }
         }
         this.board.update((board) => ({ ...board!, updatedAt: saved.updatedAt }));
       }
@@ -272,9 +274,15 @@ export class TalkEditor {
    */
   private async forgetDeletedPictures() {
     const records = this.records();
-    const missing = await this.repo.missingPictures(records.keys());
-    if (!missing.size || this.records() !== records) return;
-    this.records.set(new Map([...records].filter(([id]) => !missing.has(id))));
+    // Refreshing the picture cache is best effort. The board write has already committed.
+    const missing = await this.repo.missingPictures(records.keys()).catch(() => new Set<string>());
+    const current = this.records();
+    // A new pick can replace a record while the read is pending. Keep that replacement.
+    const stale = [...missing].filter((id) => current.get(id) === records.get(id));
+    if (!stale.length) return;
+    const refreshed = new Map(current);
+    for (const id of stale) refreshed.delete(id);
+    this.records.set(refreshed);
   }
 
   async canLeave() {
