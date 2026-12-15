@@ -247,9 +247,12 @@ export class TalkEditor {
         const snapshot = this.board()!;
         const saved = await this.repo.save(snapshot);
         if (this.board() === snapshot) {
-          this.board.set(saved);
-          this.status.set('saved');
-          return;
+          await this.forgetDeletedPictures();
+          if (this.board() === snapshot) {
+            this.board.set(saved);
+            this.status.set('saved');
+            return;
+          }
         }
         this.board.update((board) => ({ ...board!, updatedAt: saved.updatedAt }));
       }
@@ -263,6 +266,23 @@ export class TalkEditor {
     } finally {
       this.saving = undefined;
     }
+  }
+
+  /**
+   * A picture deleted in another tab stays in `records` until reload. The saved cell keeps its
+   * label (a label-only tile), so stop showing the cached picture for it.
+   */
+  private async forgetDeletedPictures() {
+    const records = this.records();
+    // Refreshing the picture cache is best effort. The board write has already committed.
+    const missing = await this.repo.missingPictures(records.keys()).catch(() => new Set<string>());
+    const current = this.records();
+    // A new pick can replace a record while the read is pending. Keep that replacement.
+    const stale = [...missing].filter((id) => current.get(id) === records.get(id));
+    if (!stale.length) return;
+    const refreshed = new Map(current);
+    for (const id of stale) refreshed.delete(id);
+    this.records.set(refreshed);
   }
 
   async canLeave() {

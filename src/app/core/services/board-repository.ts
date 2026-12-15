@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
-import type { Board, BoardItem, BoardType, ScheduleShowMode } from '../models';
+import type { Board, BoardItem, BoardType, ScheduleShowMode, SymbolRecord } from '../models';
 import { parseDays, resetProgress, resizeWeek } from '../week';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
@@ -45,22 +45,41 @@ export function boardUsesSymbol(board: Board, symbolId: string): boolean {
   );
 }
 
-function clearItem(item: BoardItem, symbolId: string): BoardItem {
-  return item.symbolId === symbolId ? { ...item, symbolId: null, done: false } : item;
+/** Every picture id a board refers to (the built-in token shapes are not pictures). */
+function boardSymbolIds(board: Board): string[] {
+  const shape = board.style.tokenShape;
+  const ids = [
+    ...board.items.map((item) => item.symbolId),
+    board.reward?.symbolId,
+    shape && shape !== 'star' && shape !== 'smiley' ? shape : undefined,
+  ];
+  return [...new Set(ids.filter((id): id is string => !!id))];
 }
 
-export function clearBoardSymbol(board: Board, symbolId: string, now: number): Board {
+/** Clears every listed picture from the board in one pass, with one new timestamp. */
+export function clearBoardSymbols(
+  board: Board,
+  symbolIds: ReadonlySet<string>,
+  now: number,
+): Board {
+  const clear = (item: BoardItem): BoardItem =>
+    item.symbolId && symbolIds.has(item.symbolId) ? { ...item, symbolId: null, done: false } : item;
+  const shape = board.style.tokenShape;
   const cleared: Board = {
     ...board,
-    items: board.items.map((item) => clearItem(item, symbolId)),
+    items: board.items.map(clear),
     style: {
       ...board.style,
-      ...(board.style.tokenShape === symbolId ? { tokenShape: 'star' } : {}),
+      ...(shape && symbolIds.has(shape) ? { tokenShape: 'star' } : {}),
     },
     updatedAt: Math.max(now, board.updatedAt + 1),
   };
-  if (board.reward) cleared.reward = clearItem(board.reward, symbolId);
+  if (board.reward) cleared.reward = clear(board.reward);
   return cleared;
+}
+
+export function clearBoardSymbol(board: Board, symbolId: string, now: number): Board {
+  return clearBoardSymbols(board, new Set([symbolId]), now);
 }
 
 @Injectable({ providedIn: 'root' })
@@ -71,7 +90,10 @@ export class BoardRepository {
 
   async create(
     type: BoardType,
-    { childProfileId }: { childProfileId?: string } = {},
+    {
+      childProfileId,
+      ensureSymbols,
+    }: { childProfileId?: string; ensureSymbols?: readonly SymbolRecord[] } = {},
     /** Fills the new board before it is stored, so a half-made board is never saved. */
     customize?: (board: Board) => Board,
   ): Promise<Board> {
@@ -118,8 +140,8 @@ export class BoardRepository {
         board.header = 'Я хочу...';
         break;
     }
-    const { boards, childProfiles } = this.db;
-    await this.db.transaction('rw', boards, childProfiles, async () => {
+    const { boards, childProfiles, symbols } = this.db;
+    await this.db.transaction('rw', boards, childProfiles, symbols, async () => {
       if (childProfileId) {
         const profile = await childProfiles.get(childProfileId);
         if (!profile) throw new Error('Профіль не знайдено.');
@@ -129,6 +151,24 @@ export class BoardRepository {
       }
       if (customize) board = customize(board);
       checkWeek(board);
+      if (ensureSymbols !== undefined) {
+        // Pictures the caller saved a moment ago may be deleted by another tab before this
+        // transaction. Put them back from the records the caller holds.
+        const referenced = boardSymbolIds(board);
+        if (referenced.length) {
+          const fallbackById = new Map(ensureSymbols.map((record) => [record.id, record]));
+          const existing = new Set(await symbols.where(':id').anyOf(referenced).primaryKeys());
+          const toRestore: SymbolRecord[] = [];
+          for (const id of referenced) {
+            if (existing.has(id)) continue;
+            const fallback = fallbackById.get(id);
+            if (!fallback)
+              throw new Error('Одну з піктограм дошки було видалено. Спробуйте ще раз.');
+            toRestore.push(fallback);
+          }
+          if (toRestore.length) await symbols.bulkPut(toRestore);
+        }
+      }
       await boards.add(board);
     });
     return board;
@@ -146,11 +186,15 @@ export class BoardRepository {
     checkWeek(board);
     const title = board.title.trim();
     if (!title) throw new Error('Введіть назву дошки.');
-    return this.update(board.id, (stored) => {
-      // Check inside the write transaction, even if the tab never lost visibility.
-      if (stored.updatedAt !== expectedUpdatedAt) throw new BoardConflictError();
-      return { ...board, title };
-    });
+    return this.update(
+      board.id,
+      (stored) => {
+        // Check inside the write transaction, even if the tab never lost visibility.
+        if (stored.updatedAt !== expectedUpdatedAt) throw new BoardConflictError();
+        return { ...board, title };
+      },
+      true,
+    );
   }
 
   setDone(board: Board, index: number, done: boolean): Promise<Board> {
@@ -208,31 +252,71 @@ export class BoardRepository {
     });
   }
 
-  private update(id: string, patch: (stored: Board) => Board): Promise<Board> {
-    return this.db.transaction('rw', this.db.boards, async () => {
+  /**
+   * Writes the patched board. With `dropDeadReferences`, a picture or child deleted in another
+   * tab since the editor loaded is dropped inside the same transaction instead of being stored.
+   */
+  private update(
+    id: string,
+    patch: (stored: Board) => Board,
+    dropDeadReferences = false,
+  ): Promise<Board> {
+    const { boards, symbols, childProfiles } = this.db;
+    const write = async () => {
       const stored = await this.requireBoard(id);
-      const saved = { ...patch(stored), updatedAt: Math.max(Date.now(), stored.updatedAt + 1) };
-      await this.db.boards.put(saved);
+      let next = patch(stored);
+      if (dropDeadReferences) next = await this.withoutDeadReferences(next);
+      const saved = { ...next, updatedAt: Math.max(Date.now(), stored.updatedAt + 1) };
+      await boards.put(saved);
       return saved;
-    });
+    };
+    // Progress taps (done, reset, show mode) need no picture or child checks, so they must not
+    // wait for, or block, writes to those tables.
+    return dropDeadReferences
+      ? this.db.transaction('rw', boards, symbols, childProfiles, write)
+      : this.db.transaction('rw', boards, write);
+  }
+
+  /** Call inside a transaction on boards' symbol and child tables. Reads primary keys only. */
+  private async withoutDeadReferences(board: Board): Promise<Board> {
+    const { symbols, childProfiles } = this.db;
+    let next = board;
+    const ids = boardSymbolIds(board);
+    if (ids.length) {
+      const found = new Set(await symbols.where(':id').anyOf(ids).primaryKeys());
+      const gone = new Set(ids.filter((id) => !found.has(id)));
+      if (gone.size) next = clearBoardSymbols(next, gone, board.updatedAt);
+    }
+    if (next.childProfileId) {
+      const kept = await childProfiles.where(':id').equals(next.childProfileId).primaryKeys();
+      if (!kept.length) {
+        next = { ...next };
+        delete next.childProfileId;
+      }
+    }
+    return next;
   }
 
   async duplicate(id: string): Promise<Board> {
-    const board = await this.requireBoard(id);
-    const now = Date.now();
-    const copy = {
-      ...board,
-      id: newId(),
-      title: board.title.trimEnd().replace(/(?:\s+\(копія\))+$/, '') + ' (копія)',
-      createdAt: now,
-      updatedAt: now,
-    };
-    await this.db.boards.add(copy);
-    return copy;
+    const { boards, symbols, childProfiles } = this.db;
+    return this.db.transaction('rw', boards, symbols, childProfiles, async () => {
+      const board = await this.requireBoard(id);
+      const now = Date.now();
+      const copy: Board = {
+        ...(await this.withoutDeadReferences(board)),
+        id: newId(),
+        title: board.title.trimEnd().replace(/(?:\s+\(копія\))+$/, '') + ' (копія)',
+        createdAt: now,
+        updatedAt: now,
+      };
+      await boards.add(copy);
+      return copy;
+    });
   }
 
   async rename(id: string, title: string): Promise<Board> {
-    return this.db.transaction('rw', this.db.boards, async () => {
+    const { boards, symbols, childProfiles } = this.db;
+    return this.db.transaction('rw', boards, symbols, childProfiles, async () => {
       const board = await this.requireBoard(id);
       return this.save({ ...board, title });
     });
