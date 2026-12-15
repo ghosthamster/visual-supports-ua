@@ -79,6 +79,7 @@
       />
     </label>
   </div>
+  <p class="status-note" role="status">{{ status() }}</p>
   @if (loadFailed()) {
     <p role="alert">
       Не вдалося відкрити збережені історії. Можливо, браузер блокує сховище (приватний режим) або
@@ -113,7 +114,10 @@
           aria-hidden="true"
         >
           <path d="M10 14h26a8 8 0 0 1 8 8v32a6 6 0 0 0-6-6H10z" fill="var(--surface)" />
-          <path d="M78 14H52a8 8 0 0 0-8 8v32a6 6 0 0 1 6-6h28z" fill="var(--color-step-2-bg, #cceade)" />
+          <path
+            d="M78 14H52a8 8 0 0 0-8 8v32a6 6 0 0 1 6-6h28z"
+            fill="var(--color-step-2-bg, #cceade)"
+          />
           <path d="M18 26h16M18 34h12M54 26h16M54 34h12" stroke-linecap="round" />
         </svg>
         <h3>Тут будуть ваші історії</h3>

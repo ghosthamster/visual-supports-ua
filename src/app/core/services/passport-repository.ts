@@ -162,6 +162,8 @@ export class PassportRepository {
   }
 
   async delete(id: string): Promise<void> {
-    await this.db.passports.delete(id);
+    const { passports } = this.db;
+    // Wait for commit before the live list drops the row that owns the confirm dialog.
+    await this.db.transaction('rw', passports, () => passports.delete(id));
   }
 }

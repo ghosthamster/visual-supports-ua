@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
+import { announceText } from '../../core/announce';
+import { rememberRemovalFocus } from '../../core/removal-focus';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { TalkBoard } from '../../core/talk-board';
 import { SymbolImage } from '../symbols/symbol-image';
@@ -44,7 +46,8 @@ import { starter, Topic, TOPICS } from './topics';
         </button>
       }
     </div>
-    <h2>Збережені дошки</h2>
+    <h2 id="saved-heading">Збережені дошки</h2>
+    <p class="status-note" role="status">{{ status() }}</p>
     @for (board of boards(); track board.id) {
       <div class="row saved vs-card">
         <a [routerLink]="['/talk', board.id]">{{ board.title }} · {{ board.size }}</a>
@@ -52,7 +55,7 @@ import { starter, Topic, TOPICS } from './topics';
           type="button"
           class="vs-btn vs-btn--quiet vs-btn--danger"
           [attr.aria-label]="'Видалити «' + board.title + '»'"
-          (click)="remove(board)"
+          (click)="remove(board, $event)"
         >
           Видалити
         </button>
@@ -74,6 +77,7 @@ export class TalkList {
   protected readonly boards = signal<TalkBoard[] | undefined>(undefined);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  protected readonly status = signal('');
 
   constructor() {
     from(this.repo.boards)
@@ -85,7 +89,9 @@ export class TalkList {
   }
 
   protected async create(topic?: Topic) {
+    if (this.busy()) return;
     this.busy.set(true);
+    this.error.set('');
     try {
       const preset = topic && starter(topic);
       const board = await this.repo.create(topic?.title, preset?.cells, preset?.pictures);
@@ -97,10 +103,15 @@ export class TalkList {
     }
   }
 
-  protected async remove(board: TalkBoard) {
+  protected async remove(board: TalkBoard, event: Event) {
     if (!confirm('Видалити дошку «' + board.title + '»?')) return;
+    this.error.set('');
+    this.status.set('');
+    const restoreFocus = rememberRemovalFocus(event.target, '.saved', '#saved-heading');
     try {
       await this.repo.delete(board.id);
+      announceText(this.status, `Дошку «${board.title}» видалено.`);
+      restoreFocus();
     } catch {
       this.error.set('Не вдалося видалити дошку.');
     }

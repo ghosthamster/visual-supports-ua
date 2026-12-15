@@ -47,6 +47,7 @@
 
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Збережені шкали</h2>
+  <p class="status-note" role="status">{{ status() }}</p>
   @for (scale of scales(); track scale.id) {
     <div class="saved-card vs-card">
       <div class="saved-info">
@@ -72,7 +73,7 @@
           type="button"
           class="vs-btn vs-btn--quiet vs-btn--danger"
           [attr.aria-label]="'Видалити «' + scale.title + '»'"
-          (click)="remove(scale)"
+          (click)="remove(scale, $event)"
         >
           Видалити
         </button>

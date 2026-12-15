@@ -11,6 +11,8 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Board } from '../../core/models';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
+import { RemovalStatus } from '../../core/services/removal-status';
 import { BoardRepository } from '../../core/services/board-repository';
 import { ShareDialog } from '../share/share-dialog';
 import { PreviewSymbol } from './preview-symbol';
@@ -44,6 +46,8 @@ export class BoardCard {
   readonly board = input.required<Board>();
   readonly profileName = input<string>();
   readonly now = input.required<number>();
+  private readonly status = inject(RemovalStatus);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly type = computed(
     () => templates.find((t) => t.type === this.board().type)?.title,
   );
@@ -72,10 +76,25 @@ export class BoardCard {
     });
   }
 
-  protected async act(action: 'duplicate' | 'rename' | 'delete', title = '') {
+  /**
+   * `dialog` is the confirm dialog of a delete: it stays open (its button disabled) until the
+   * delete is done, so a double click cannot reach what lies under it.
+   */
+  protected async act(
+    action: 'duplicate' | 'rename' | 'delete',
+    title = '',
+    dialog?: HTMLDialogElement,
+  ) {
     if (this.busy()) return;
     this.error.set('');
-    const id = this.board().id;
+    const { id, title: boardTitle } = this.board();
+    const restoreFocus =
+      action === 'delete'
+        ? rememberRemovalFocus(this.host.nativeElement, 'app-board-card', '#saved')
+        : undefined;
+    // The page that is showing the status line now; a late message must not reach another page.
+    const statusOwner = this.status.owner();
+    let deleted = false;
     this.busy.set(true);
     try {
       if (action === 'rename') {
@@ -87,12 +106,22 @@ export class BoardCard {
         this.editing.set(false);
       } else {
         await this.repo[action](id);
+        if (action === 'delete') {
+          deleted = true;
+          this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner);
+        }
       }
       this.more.set(false);
     } catch {
       this.error.set('Не вдалося зберегти зміни. Спробуйте ще раз.');
     } finally {
       this.busy.set(false);
+      dialog?.close();
+      if (deleted) {
+        // A second click of a double click must not reach the page under the closing dialog.
+        swallowClicksBriefly();
+        restoreFocus?.();
+      }
     }
   }
 }

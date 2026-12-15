@@ -43,6 +43,7 @@
 
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Збережені набори</h2>
+  <p class="status-note" role="status">{{ status() }}</p>
   @for (set of sets(); track set.id) {
     <div class="saved-card vs-card">
       <div class="saved-info">
@@ -70,7 +71,7 @@
           type="button"
           class="vs-btn vs-btn--quiet vs-btn--danger"
           [attr.aria-label]="'Видалити «' + set.title + '»'"
-          (click)="remove(set)"
+          (click)="remove(set, $event)"
         >
           Видалити
         </button>

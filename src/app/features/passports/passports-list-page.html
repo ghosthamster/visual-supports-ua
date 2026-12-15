@@ -14,8 +14,8 @@
   </div>
 </header>
 <p class="privacy">
-  Паспорт зберігається лише на цьому пристрої. Він також потрапляє до резервної копії.
-  Додавайте лише потрібні відомості. Ім’я можна замінити псевдонімом.
+  Паспорт зберігається лише на цьому пристрої. Він також потрапляє до резервної копії. Додавайте
+  лише потрібні відомості. Ім’я можна замінити псевдонімом.
 </p>
 
 @if (error()) {
@@ -62,7 +62,8 @@
       <div class="saved-info">
         <a class="saved-title" [routerLink]="['/passports', card.passport.id]">{{ card.label }}</a>
         <span class="saved-meta">
-          {{ itemCountLabel(card.count) }} · змінено {{ changedAgo(card.passport.updatedAt, now()) }}
+          {{ itemCountLabel(card.count) }} · змінено
+          {{ changedAgo(card.passport.updatedAt, now()) }}
         </span>
       </div>
       <div class="saved-actions">
@@ -99,18 +100,28 @@
         </button>
       </div>
 
-      <dialog #confirm class="confirm-dialog" [attr.aria-label]="'Видалити паспорт «' + card.label + '»'">
+      <dialog
+        #confirm
+        (cancel)="busy() ? $event.preventDefault() : undefined"
+        class="confirm-dialog"
+        [attr.aria-label]="'Видалити паспорт «' + card.label + '»'"
+      >
         <h3>Видалити паспорт «{{ card.label }}»?</h3>
         <p>Цю дію неможливо скасувати. Картинки з вашої бібліотеки залишаться.</p>
         <div class="confirm-actions">
-          <button type="button" class="vs-btn vs-btn--secondary" (click)="confirm.close()">
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary"
+            [disabled]="busy()"
+            (click)="confirm.close()"
+          >
             Скасувати
           </button>
           <button
             type="button"
             class="vs-btn vs-btn--danger"
             [disabled]="busy()"
-            (click)="confirm.close(); remove(card.passport)"
+            (click)="remove(card.passport, $event, confirm)"
           >
             Видалити
           </button>

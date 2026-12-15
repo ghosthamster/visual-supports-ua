@@ -1,10 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router } from '@angular/router';
 import { catchError, from, interval, map, of } from 'rxjs';
 import type { ChildProfile, Story } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { RemovalStatus } from '../../core/services/removal-status';
 import { StoryRepository } from '../../core/services/story-repository';
 import { StoryCard } from './story-card';
 import { pageCountLabel } from './story-pages';
@@ -27,6 +35,9 @@ export class StoriesListPage {
   private navigationGeneration = 0;
 
   constructor() {
+    // A message left over from an earlier visit must not be announced again, and a delete
+    // started on another page must not announce here.
+    this.removalStatus.claim(this.destroyRef);
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart) {
         this.navigationGeneration++;
@@ -65,6 +76,9 @@ export class StoriesListPage {
   protected readonly query = signal('');
   protected readonly creating = signal(false);
   protected readonly error = signal('');
+  /** Announced to screen readers after a story is deleted (set by the story card). */
+  private readonly removalStatus = inject(RemovalStatus);
+  protected readonly status = this.removalStatus.message;
   protected readonly now = toSignal(interval(60000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
   });
