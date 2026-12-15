@@ -261,6 +261,9 @@ export class App {
   protected closeMoreMenu(returnFocus: boolean): void {
     const popover = this.morePopover()?.nativeElement;
     this.moreMenuOpen.set(false);
+    // «is-open» is added by hand on open. If the menu closes before change detection has run, the
+    // class binding never sees a change and would leave the closed menu displayed.
+    popover?.classList.remove('is-open');
 
     if (popover && typeof popover.hidePopover === 'function') {
       try {
@@ -369,6 +372,9 @@ export class App {
   protected closeThemeMenu(returnFocus: boolean): void {
     const popover = this.themePopover()?.nativeElement;
     this.themeMenuOpen.set(false);
+    // «is-open» is added by hand on open. If the menu closes before change detection has run, the
+    // class binding never sees a change and would leave the closed menu displayed.
+    popover?.classList.remove('is-open');
 
     if (popover && typeof popover.hidePopover === 'function') {
       try {
