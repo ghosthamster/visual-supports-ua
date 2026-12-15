@@ -180,7 +180,7 @@
               class="vs-btn vs-btn--secondary remove-btn"
               [disabled]="story.pages.length <= minPages || recordingBusy()"
               [attr.aria-label]="'Видалити сторінку ' + (i + 1)"
-              (click)="removePage(i)"
+              (click)="removePage(i, $event)"
             >
               Видалити
             </button>

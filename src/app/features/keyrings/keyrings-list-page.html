@@ -6,9 +6,9 @@
 </div>
 
 <p class="intro">
-  Дитина може показати картку «Мені потрібна перерва», «Допоможіть» чи «Стоп» без слів.
-  Виберіть готовий набір або складіть власний. Роздрукуйте картки потрібного розміру,
-  виріжте їх і за бажанням прикріпіть до кільця чи шнурка.
+  Дитина може показати картку «Мені потрібна перерва», «Допоможіть» чи «Стоп» без слів. Виберіть
+  готовий набір або складіть власний. Роздрукуйте картки потрібного розміру, виріжте їх і за
+  бажанням прикріпіть до кільця чи шнурка.
 </p>
 
 @if (error()) {
@@ -40,6 +40,7 @@
 
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Збережені набори</h2>
+  <p class="status-note" role="status">{{ status() }}</p>
   @for (set of sets(); track set.id) {
     <div class="saved-card">
       <div class="saved-info">
@@ -67,7 +68,7 @@
           type="button"
           class="vs-btn vs-btn--secondary"
           [attr.aria-label]="'Видалити «' + set.title + '»'"
-          (click)="remove(set)"
+          (click)="remove(set, $event)"
         >
           Видалити
         </button>

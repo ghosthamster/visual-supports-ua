@@ -1,3 +1,4 @@
+import { RowDeleteGuard } from '../../core/removal-focus';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -240,7 +241,11 @@ export class KeyringEditorPage {
     this.focus(`#move-${direction < 0 ? 'up' : 'down'}-${target}`);
   }
 
-  protected remove(index: number): void {
+  private readonly rowDeleteGuard = new RowDeleteGuard();
+
+  /** A second delete within 350 ms is ignored: the next card would slide under the pointer. */
+  protected remove(index: number, event?: Event): void {
+    if (event && !this.rowDeleteGuard.allow(event)) return;
     const current = this.set();
     const card = current?.cards[index];
     if (!current || !card) return;
@@ -293,10 +298,9 @@ export class KeyringEditorPage {
   }
 
   private focus(selector: string): void {
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
-      { injector: this.injector },
-    );
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
   }
 
   private updateCard(index: number, patch: Partial<KeyringCard>, debounced: boolean): void {
