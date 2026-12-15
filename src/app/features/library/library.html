@@ -3,44 +3,44 @@
     <h1>Мої дошки</h1>
   </div>
   <div class="page-head__actions">
-  <a class="quiet timer-link" routerLink="/timer">
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <circle cx="12" cy="13" r="8" />
-      <path d="M12 13V8M9 2h6" />
-    </svg>
-    Таймер
-  </a>
-  <button type="button" class="quiet" (click)="chooser.click()">Відкрити файл дошки</button>
-  <input
-    #chooser
-    type="file"
-    hidden
-    accept=".json,application/json"
-    aria-label="Файл із дошкою"
-    (change)="openFile(chooser.files?.[0]); chooser.value = ''"
-  />
-  @if (profiles().length) {
-    <label class="profile"
-      >Профіль дитини
-      <select #profile [value]="selected()" (change)="profileId.set(profile.value)">
-        <option value="">Усі профілі</option>
-        @for (p of profiles(); track p.id) {
-          <option [value]="p.id">{{ p.displayName }}</option>
-        }
-      </select>
-    </label>
-  }
+    <a class="quiet timer-link" routerLink="/timer">
+      <svg
+        viewBox="0 0 24 24"
+        width="22"
+        height="22"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 13V8M9 2h6" />
+      </svg>
+      Таймер
+    </a>
+    <button type="button" class="quiet" (click)="chooser.click()">Відкрити файл дошки</button>
+    <input
+      #chooser
+      type="file"
+      hidden
+      accept=".json,application/json"
+      aria-label="Файл із дошкою"
+      (change)="openFile(chooser.files?.[0]); chooser.value = ''"
+    />
+    @if (profiles().length) {
+      <label class="profile"
+        >Профіль дитини
+        <select #profile [value]="selected()" (change)="profileId.set(profile.value)">
+          <option value="">Усі профілі</option>
+          @for (p of profiles(); track p.id) {
+            <option [value]="p.id">{{ p.displayName }}</option>
+          }
+        </select>
+      </label>
+    }
   </div>
 </header>
 
@@ -64,6 +64,22 @@
     />
   }
 
+  <!-- A teacher who already has boards sees them first; a new teacher starts with the templates. -->
+  <!-- The create and ready sections are rendered once, in one place, so they keep their elements
+       (and focus) when the first board arrives; only the saved section moves in front of them. -->
+  <!-- Outside the moving sections, so the live region exists before any message. -->
+  <p class="status-note" role="status">{{ status() }}</p>
+  @if (savedFirst()) {
+    <ng-container *ngTemplateOutlet="savedSection" />
+  }
+  <ng-container *ngTemplateOutlet="createSection" />
+  <ng-container *ngTemplateOutlet="readySection" />
+  @if (!savedFirst()) {
+    <ng-container *ngTemplateOutlet="savedSection" />
+  }
+}
+
+<ng-template #createSection>
   <section aria-labelledby="create">
     <div class="row">
       <h2 id="create">Створити</h2>
@@ -73,7 +89,11 @@
     </div>
     <div class="tiles">
       @for (tile of templates; track tile.type) {
-        <button class="tile vs-card vs-card--interactive" [disabled]="creating()" (click)="create(tile.type)">
+        <button
+          class="tile vs-card vs-card--interactive"
+          [disabled]="creating()"
+          (click)="create(tile.type)"
+        >
           <app-template-illustration [type]="tile.type" />
           <span class="copy">
             <strong>{{ tile.title }}</strong>
@@ -86,7 +106,9 @@
       <p role="alert">{{ error() }}</p>
     }
   </section>
+</ng-template>
 
+<ng-template #readySection>
   <section aria-labelledby="ready">
     <h2 id="ready">Готові шаблони</h2>
     <div class="templates">
@@ -102,7 +124,9 @@
     </div>
     <a class="gallery-link quiet" routerLink="/templates">Усі готові дошки ({{ templateCount }})</a>
   </section>
+</ng-template>
 
+<ng-template #savedSection>
   <section aria-labelledby="saved">
     <div class="row between">
       <h2 id="saved">Збережені дошки</h2>
@@ -127,7 +151,6 @@
         />
       </label>
     </div>
-    <p class="status-note" role="status">{{ status() }}</p>
     @if (loadFailed()) {
       <p role="alert">
         Не вдалося відкрити збережені дошки. Можливо, браузер блокує сховище (приватний режим) або
@@ -178,11 +201,11 @@
             <path d="M39 40h14" stroke-linecap="round" />
           </svg>
           <h3>Тут будуть ваші дошки</h3>
-          <p>Виберіть шаблон вище, щоб створити першу дошку.</p>
+          <p>Виберіть шаблон, щоб створити першу дошку.</p>
         </div>
       }
     } @else {
       <p role="status">Завантажуємо дошки…</p>
     }
   </section>
-}
+</ng-template>

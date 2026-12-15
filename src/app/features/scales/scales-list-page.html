@@ -2,14 +2,14 @@
   <div class="page-head__text">
     <h1>Шкали</h1>
     <p class="page-head__sub">
-  Шкали саморегуляції допомагають дитині помітити свій стан, гучність голосу, рівень шуму чи болю й
-  обрати спокійний крок підтримки. Оберіть готовий шаблон або створіть власну шкалу.
+      Шкали саморегуляції допомагають дитині помітити свій стан, гучність голосу, рівень шуму чи
+      болю й обрати спокійний крок підтримки. Оберіть готовий шаблон або створіть власну шкалу.
     </p>
   </div>
   <div class="page-head__actions">
-  <button type="button" class="vs-btn" [disabled]="busy()" (click)="createEmpty()">
-    + Порожня шкала
-  </button>
+    <button type="button" class="vs-btn" [disabled]="busy()" (click)="createEmpty()">
+      + Порожня шкала
+    </button>
   </div>
 </header>
 
@@ -17,71 +17,85 @@
   <p class="error-banner" role="alert">{{ error() }}</p>
 }
 
-<section aria-labelledby="templates-heading">
-  <h2 id="templates-heading">Готові шаблони</h2>
-  <div class="templates-grid">
-    @for (entry of templates; track entry.template.id) {
-      <button
-        type="button"
-        class="template-card vs-card vs-card--interactive"
-        [disabled]="busy()"
-        (click)="createFromTemplate(entry.template)"
-      >
-        <span class="template-visual" aria-hidden="true">
-          <app-symbol-image [symbol]="entry.picture" />
-          <span class="template-ramp">
-            @for (color of entry.colors; track $index) {
-              <span class="ramp-swatch" [style.background]="color"></span>
-            }
-          </span>
-        </span>
-        <span class="template-body">
-          <strong class="template-title">{{ entry.template.title }}</strong>
-          <span class="template-meta">{{ levelCountLabel(entry.template.levelCount) }}</span>
-          <span class="template-summary">{{ entry.template.summary }}</span>
-        </span>
-      </button>
-    }
-  </div>
-</section>
+<!-- Saved items come first once there are some; a new teacher starts with the ready ones. -->
+<!-- The ready section is rendered once, in one place, so it keeps its elements (and focus) when the
+     first saved item arrives; only the saved section moves in front of it. -->
+<!-- Outside the moving sections, so the live region exists before any message. -->
+<p class="status-note" role="status">{{ status() }}</p>
+@if (savedFirst()) {
+  <ng-container *ngTemplateOutlet="savedSection" />
+}
+<ng-container *ngTemplateOutlet="readySection" />
+@if (!savedFirst()) {
+  <ng-container *ngTemplateOutlet="savedSection" />
+}
 
-<section aria-labelledby="saved-heading">
-  <h2 id="saved-heading">Збережені шкали</h2>
-  <p class="status-note" role="status">{{ status() }}</p>
-  @for (scale of scales(); track scale.id) {
-    <div class="saved-card vs-card">
-      <div class="saved-info">
-        <a class="saved-title" [routerLink]="['/scales', scale.id]">{{ scale.title }}</a>
-        <span class="saved-meta">
-          {{ levelCountLabel(scale.levelCount) }} ·
-          {{ scale.orientation === 'horizontal' ? 'Горизонтальна' : 'Вертикальна' }}
-        </span>
-        <span class="saved-ramp" aria-hidden="true">
-          @for (level of scale.levels; track level.number) {
-            <span class="ramp-swatch" [style.background]="level.color"></span>
-          }
-        </span>
-      </div>
-      <div class="saved-actions">
-        <a class="vs-btn vs-btn--secondary" [routerLink]="['/scales', scale.id, 'show']">
-          Показати
-        </a>
-        <a class="vs-btn vs-btn--quiet" [routerLink]="['/scales', scale.id, 'print']">
-          Друк
-        </a>
+<ng-template #readySection>
+  <section aria-labelledby="templates-heading">
+    <h2 id="templates-heading">Готові шаблони</h2>
+    <div class="templates-grid">
+      @for (entry of templates; track entry.template.id) {
         <button
           type="button"
-          class="vs-btn vs-btn--quiet vs-btn--danger"
-          [attr.aria-label]="'Видалити «' + scale.title + '»'"
-          (click)="remove(scale, $event)"
+          class="template-card vs-card vs-card--interactive"
+          [disabled]="busy()"
+          (click)="createFromTemplate(entry.template)"
         >
-          Видалити
+          <span class="template-visual" aria-hidden="true">
+            <app-symbol-image [symbol]="entry.picture" />
+            <span class="template-ramp">
+              @for (color of entry.colors; track $index) {
+                <span class="ramp-swatch" [style.background]="color"></span>
+              }
+            </span>
+          </span>
+          <span class="template-body">
+            <strong class="template-title">{{ entry.template.title }}</strong>
+            <span class="template-meta">{{ levelCountLabel(entry.template.levelCount) }}</span>
+            <span class="template-summary">{{ entry.template.summary }}</span>
+          </span>
         </button>
-      </div>
+      }
     </div>
-  } @empty {
-    @if (scales()) {
-      <p class="empty-note">Тут з’являться створені на цьому пристрої шкали.</p>
+  </section>
+</ng-template>
+
+<ng-template #savedSection>
+  <section aria-labelledby="saved-heading">
+    <h2 id="saved-heading">Збережені шкали</h2>
+    @for (scale of scales(); track scale.id) {
+      <div class="saved-card vs-card">
+        <div class="saved-info">
+          <a class="saved-title" [routerLink]="['/scales', scale.id]">{{ scale.title }}</a>
+          <span class="saved-meta">
+            {{ levelCountLabel(scale.levelCount) }} ·
+            {{ scale.orientation === 'horizontal' ? 'Горизонтальна' : 'Вертикальна' }}
+          </span>
+          <span class="saved-ramp" aria-hidden="true">
+            @for (level of scale.levels; track level.number) {
+              <span class="ramp-swatch" [style.background]="level.color"></span>
+            }
+          </span>
+        </div>
+        <div class="saved-actions">
+          <a class="vs-btn vs-btn--secondary" [routerLink]="['/scales', scale.id, 'show']">
+            Показати
+          </a>
+          <a class="vs-btn vs-btn--quiet" [routerLink]="['/scales', scale.id, 'print']"> Друк </a>
+          <button
+            type="button"
+            class="vs-btn vs-btn--quiet vs-btn--danger"
+            [attr.aria-label]="'Видалити «' + scale.title + '»'"
+            (click)="remove(scale, $event)"
+          >
+            Видалити
+          </button>
+        </div>
+      </div>
+    } @empty {
+      @if (scales()) {
+        <p class="empty-note">Тут з’являться створені на цьому пристрої шкали.</p>
+      }
     }
-  }
-</section>
+  </section>
+</ng-template>

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -9,10 +10,11 @@ import { ScaleRepository } from '../../core/services/scale-repository';
 import { VocabularyService } from '../../core/services/vocabulary.service';
 import { SymbolImage } from '../symbols/symbol-image';
 import { buildScaleFromTemplate, SCALE_TEMPLATES, type ScaleTemplate } from './scale-templates';
+import { savedFirst } from '../../core/saved-first';
 
 @Component({
   selector: 'app-scales-list-page',
-  imports: [RouterLink, SymbolImage],
+  imports: [NgTemplateOutlet, RouterLink, SymbolImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scales-list-page.html',
   styleUrl: './scales-list-page.scss',
@@ -32,6 +34,8 @@ export class ScalesListPage {
   });
 
   protected readonly scales = signal<Scale[] | undefined>(undefined);
+  /** Saved items come first once there are some; see savedFirst. */
+  protected readonly savedFirst = savedFirst(this.scales);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly status = signal('');

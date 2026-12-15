@@ -149,6 +149,15 @@
 
   <span class="sr-only" role="status" aria-live="polite">{{ announcement() }}</span>
 
+  <details class="voice-help">
+    <summary>Як записати голос?</summary>
+    <p>
+      Запис триває до {{ maxRecordingSeconds }} с. Він зберігається на цьому пристрої та входить до
+      резервної копії, якщо ви зберігаєте її із записами. У посилання для обміну запис не
+      потрапляє.
+    </p>
+  </details>
+
   <section class="pages-list" aria-label="Сторінки історії">
     @for (page of story.pages; track $index; let i = $index) {
       <article #pageCard class="page-card" [attr.aria-label]="'Сторінка ' + (i + 1)">
@@ -207,7 +216,7 @@
                 <div class="slot-actions">
                   <button
                     type="button"
-                    class="vs-btn vs-btn--secondary slot-btn"
+                    class="vs-btn vs-btn--quiet slot-btn"
                     [attr.aria-label]="'Змінити першу картинку на сторінці ' + (i + 1)"
                     (click)="openPicker(i, 0)"
                   >
@@ -215,7 +224,7 @@
                   </button>
                   <button
                     type="button"
-                    class="vs-btn vs-btn--secondary slot-btn"
+                    class="vs-btn vs-btn--quiet slot-btn"
                     [attr.aria-label]="'Прибрати першу картинку на сторінці ' + (i + 1)"
                     (click)="clearSymbol(i, 0)"
                   >
@@ -251,7 +260,7 @@
                   <div class="slot-actions">
                     <button
                       type="button"
-                      class="vs-btn vs-btn--secondary slot-btn"
+                      class="vs-btn vs-btn--quiet slot-btn"
                       [attr.aria-label]="'Змінити другу картинку на сторінці ' + (i + 1)"
                       (click)="openPicker(i, 1)"
                     >
@@ -259,7 +268,7 @@
                     </button>
                     <button
                       type="button"
-                      class="vs-btn vs-btn--secondary slot-btn"
+                      class="vs-btn vs-btn--quiet slot-btn"
                       [attr.aria-label]="'Прибрати другу картинку на сторінці ' + (i + 1)"
                       (click)="clearSymbol(i, 1)"
                     >
@@ -324,6 +333,7 @@
                 [recordingId]="page.recordingId"
                 [drafts]="session.recordingDrafts()"
                 [label]="'сторінка ' + (i + 1)"
+                [showHint]="false"
                 (recorded)="onRecorded(i, $event)"
                 (removed)="onRecordingRemoved(i)"
               />

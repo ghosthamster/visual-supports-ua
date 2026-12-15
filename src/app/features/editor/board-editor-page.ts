@@ -70,6 +70,8 @@ const limits = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'onKey($event)',
+    '(document:keydown.escape)': 'onMoreEscape($event)',
+    '(document:click)': 'onDocumentClick($event)',
     '(window:pagehide)': 'session.flush()',
     '(document:visibilitychange)': 'onVisibilityChange()',
     '(window:beforeunload)': 'session.guardUnload($event)',
@@ -86,6 +88,7 @@ export class BoardEditorPage {
   private readonly injector = inject(Injector);
   private readonly cards = viewChildren<ElementRef<HTMLButtonElement>>('card');
   private readonly addCard = viewChild<ElementRef<HTMLButtonElement>>('addCard');
+  private readonly moreToggle = viewChild<ElementRef<HTMLButtonElement>>('moreToggle');
   private lastTyping?: { field: string; at: number };
   protected readonly moveStatus = signal('');
   protected readonly cardStatus = signal('');
@@ -94,6 +97,8 @@ export class BoardEditorPage {
     return [];
   });
   protected readonly compact = signal(false);
+  /** On a phone the duplicate, share and print actions sit behind one «Ще дії» button. */
+  protected readonly moreActions = signal(false);
   protected readonly tokenOptions = signal<TokenSymbolOption[]>([]);
   protected readonly copying = signal(false);
   protected readonly copyError = signal(false);
@@ -221,6 +226,35 @@ export class BoardEditorPage {
     this.lastTyping = undefined;
     this.history.update((entries) => entries.slice(0, -1));
     this.session.change(previous, 500);
+  }
+
+  protected onMoreEscape(event: Event): void {
+    if (
+      event.defaultPrevented ||
+      (event.target instanceof Element && event.target.closest('dialog[open]'))
+    ) {
+      return;
+    }
+    this.closeMore(true);
+  }
+
+  private closeMore(restoreFocus: boolean): void {
+    if (!this.moreActions()) return;
+    this.moreActions.set(false);
+    if (restoreFocus) this.moreToggle()?.nativeElement.focus();
+  }
+
+  /** A click anywhere outside the toggle and the open menu closes it. */
+  protected onDocumentClick(event: MouseEvent): void {
+    if (!this.moreActions()) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('.more-toggle, #board-more-actions') !== null)
+      return;
+    const document = this.moreToggle()?.nativeElement.ownerDocument;
+    const active = document?.activeElement;
+    this.closeMore(
+      !!active && (active === document?.body || !!active.closest('#board-more-actions')),
+    );
   }
 
   protected onKey(event: KeyboardEvent): void {

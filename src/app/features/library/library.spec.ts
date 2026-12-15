@@ -107,6 +107,19 @@ describe('Library', () => {
     }
   });
 
+  it('shows saved boards before the templates, and keeps that order after the last one is deleted', async () => {
+    const order = () =>
+      [...root.querySelectorAll('section > h2, section > .row > h2')].map((heading) =>
+        heading.textContent?.trim(),
+      );
+    expect(order()).toEqual(['Збережені дошки', 'Створити', 'Готові шаблони']);
+
+    // Deleting the last board must not move the saved section (focus goes to its heading).
+    boards.next([]);
+    await fixture.whenStable();
+    expect(order()).toEqual(['Збережені дошки', 'Створити', 'Готові шаблони']);
+  });
+
   it('links to the gallery with the total number of ready boards', () => {
     const link = root.querySelector<HTMLAnchorElement>('section[aria-labelledby=ready] a');
     expect(link!.getAttribute('href')).toBe('/templates');
@@ -424,6 +437,12 @@ describe('Library', () => {
       );
       expect(el.querySelector('app-welcome-hero')).toBeNull();
       expect(el.textContent).not.toContain('Тут будуть ваші дошки');
+      const readyHeading = el.querySelector('#ready')!;
+      const savedHeading = el.querySelector('#saved')!;
+      expect(readyHeading.compareDocumentPosition(savedHeading)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(el.querySelectorAll('.status-note[role="status"]')).toHaveLength(1);
     });
 
     describe('when storage never answers', () => {

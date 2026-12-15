@@ -2,15 +2,15 @@
   <div class="page-head__text">
     <h1>Картки на брелок</h1>
     <p class="page-head__sub">
-  Дитина може показати картку «Мені потрібна перерва», «Допоможіть» чи «Стоп» без слів.
-  Виберіть готовий набір або складіть власний. Роздрукуйте картки потрібного розміру,
-  виріжте їх і за бажанням прикріпіть до кільця чи шнурка.
+      Дитина може показати картку «Мені потрібна перерва», «Допоможіть» чи «Стоп» без слів. Виберіть
+      готовий набір або складіть власний. Роздрукуйте картки потрібного розміру, виріжте їх і за
+      бажанням прикріпіть до кільця чи шнурка.
     </p>
   </div>
   <div class="page-head__actions">
-  <button type="button" class="vs-btn" [disabled]="busy()" (click)="createEmpty()">
-    + Порожній набір
-  </button>
+    <button type="button" class="vs-btn" [disabled]="busy()" (click)="createEmpty()">
+      + Порожній набір
+    </button>
   </div>
 </header>
 
@@ -18,68 +18,84 @@
   <p class="error-banner" role="alert">{{ error() }}</p>
 }
 
-<section aria-labelledby="presets-heading">
-  <h2 id="presets-heading">Готові набори</h2>
-  <div class="presets-grid">
-    @for (entry of presets; track entry.preset.id) {
-      <button
-        type="button"
-        class="preset-card vs-card vs-card--interactive"
-        [disabled]="busy()"
-        (click)="createFromPreset(entry.preset)"
-      >
-        <span class="preset-visual" aria-hidden="true">
-          <app-symbol-image [symbol]="entry.picture" />
-        </span>
-        <span class="preset-body">
-          <strong class="preset-title">{{ entry.preset.title }}</strong>
-          <span class="preset-meta">{{ cardsPhrase(entry.preset.cards.length) }}</span>
-          <span class="preset-summary">{{ entry.preset.summary }}</span>
-        </span>
-      </button>
-    }
-  </div>
-</section>
+<!-- Saved items come first once there are some; a new teacher starts with the ready ones. -->
+<!-- The ready section is rendered once, in one place, so it keeps its elements (and focus) when the
+     first saved item arrives; only the saved section moves in front of it. -->
+<!-- Outside the moving sections, so the live region exists before any message. -->
+<p class="status-note" role="status">{{ status() }}</p>
+@if (savedFirst()) {
+  <ng-container *ngTemplateOutlet="savedSection" />
+}
+<ng-container *ngTemplateOutlet="readySection" />
+@if (!savedFirst()) {
+  <ng-container *ngTemplateOutlet="savedSection" />
+}
 
-<section aria-labelledby="saved-heading">
-  <h2 id="saved-heading">Збережені набори</h2>
-  <p class="status-note" role="status">{{ status() }}</p>
-  @for (set of sets(); track set.id) {
-    <div class="saved-card vs-card">
-      <div class="saved-info">
-        <a class="saved-title" [routerLink]="['/keyrings', set.id]">{{ set.title }}</a>
-        <span class="saved-meta">
-          {{ cardsPhrase(set.cards.length) }} · {{ sizeLabel[set.size] }}
-        </span>
-      </div>
-      <div class="saved-actions">
-        <a
-          class="vs-btn vs-btn--secondary"
-          [attr.aria-label]="'Показати набір «' + set.title + '»'"
-          [routerLink]="['/keyrings', set.id, 'show']"
-        >
-          Показати
-        </a>
-        <a
-          class="vs-btn vs-btn--quiet"
-          [attr.aria-label]="'Друк набору «' + set.title + '»'"
-          [routerLink]="['/keyrings', set.id, 'print']"
-        >
-          Друк
-        </a>
+<ng-template #readySection>
+  <section aria-labelledby="presets-heading">
+    <h2 id="presets-heading">Готові набори</h2>
+    <div class="presets-grid">
+      @for (entry of presets; track entry.preset.id) {
         <button
           type="button"
-          class="vs-btn vs-btn--quiet vs-btn--danger"
-          [attr.aria-label]="'Видалити «' + set.title + '»'"
-          (click)="remove(set, $event)"
+          class="preset-card vs-card vs-card--interactive"
+          [disabled]="busy()"
+          (click)="createFromPreset(entry.preset)"
         >
-          Видалити
+          <span class="preset-visual" aria-hidden="true">
+            <app-symbol-image [symbol]="entry.picture" />
+          </span>
+          <span class="preset-body">
+            <strong class="preset-title">{{ entry.preset.title }}</strong>
+            <span class="preset-meta">{{ cardsPhrase(entry.preset.cards.length) }}</span>
+            <span class="preset-summary">{{ entry.preset.summary }}</span>
+          </span>
         </button>
-      </div>
+      }
     </div>
-  } @empty {
-    @if (sets()) {
-      <p class="empty-note">Тут з’являться створені на цьому пристрої набори.</p>
+  </section>
+</ng-template>
+
+<ng-template #savedSection>
+  <section aria-labelledby="saved-heading">
+    <h2 id="saved-heading">Збережені набори</h2>
+    @for (set of sets(); track set.id) {
+      <div class="saved-card vs-card">
+        <div class="saved-info">
+          <a class="saved-title" [routerLink]="['/keyrings', set.id]">{{ set.title }}</a>
+          <span class="saved-meta">
+            {{ cardsPhrase(set.cards.length) }} · {{ sizeLabel[set.size] }}
+          </span>
+        </div>
+        <div class="saved-actions">
+          <a
+            class="vs-btn vs-btn--secondary"
+            [attr.aria-label]="'Показати набір «' + set.title + '»'"
+            [routerLink]="['/keyrings', set.id, 'show']"
+          >
+            Показати
+          </a>
+          <a
+            class="vs-btn vs-btn--quiet"
+            [attr.aria-label]="'Друк набору «' + set.title + '»'"
+            [routerLink]="['/keyrings', set.id, 'print']"
+          >
+            Друк
+          </a>
+          <button
+            type="button"
+            class="vs-btn vs-btn--quiet vs-btn--danger"
+            [attr.aria-label]="'Видалити «' + set.title + '»'"
+            (click)="remove(set, $event)"
+          >
+            Видалити
+          </button>
+        </div>
+      </div>
+    } @empty {
+      @if (sets()) {
+        <p class="empty-note">Тут з’являться створені на цьому пристрої набори.</p>
+      }
     }
-  }
-</section>
+  </section>
+</ng-template>

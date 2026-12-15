@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -19,6 +20,7 @@ import {
   type PassportTemplate,
 } from './passport-templates';
 import { resolveScaleTemplateSymbol } from '../scales/scale-templates';
+import { savedFirst } from '../../core/saved-first';
 
 const relative = new Intl.RelativeTimeFormat('uk', { numeric: 'auto' });
 
@@ -52,7 +54,7 @@ export function itemCountLabel(count: number): string {
 
 @Component({
   selector: 'app-passports-list-page',
-  imports: [RouterLink, PreviewSymbol],
+  imports: [NgTemplateOutlet, RouterLink, PreviewSymbol],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './passports-list-page.html',
   styleUrl: './passports-list-page.scss',
@@ -76,6 +78,8 @@ export class PassportsListPage {
       pictures: passportSymbolIds(passport).slice(0, 3),
     })),
   );
+  /** Saved items come first once there are some; see savedFirst. */
+  protected readonly savedFirst = savedFirst(this.cards);
   protected readonly now = signal(Date.now());
   protected readonly busy = signal(false);
   protected readonly error = signal('');

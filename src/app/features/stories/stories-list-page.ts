@@ -1,9 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -18,10 +20,14 @@ import { StoryCard } from './story-card';
 import { pageCountLabel } from './story-pages';
 import { StoryTemplateService } from './story-template.service';
 import { STORY_TEMPLATES, storyTemplatePinnedId, type StoryTemplate } from './story-templates';
+import { savedFirst } from '../../core/saved-first';
+
+/** How many ready stories are shown before «Усі готові». */
+const FEATURED_STORY_TEMPLATES = 6;
 
 @Component({
   selector: 'app-stories-list-page',
-  imports: [StoryCard],
+  imports: [NgTemplateOutlet, StoryCard],
   templateUrl: './stories-list-page.html',
   styleUrls: ['../library/controls.scss', './stories-list-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +67,21 @@ export class StoriesListPage {
         return of([] as Story[]);
       }),
     ),
+  );
+  /** Saved items come first once there are some; see savedFirst. */
+  protected readonly savedFirst = savedFirst(this.stories);
+  /** Keep all templates open if the page started empty, even when another tab saves a story. */
+  protected readonly allTemplates = linkedSignal({
+    source: this.stories,
+    computation: (stories, previous) =>
+      previous?.source === undefined ? stories?.length === 0 : previous.value,
+  });
+  protected readonly shownTemplates = computed(() =>
+    // Collapse only where the «Усі готові» toggle is shown (saved stories first). Read
+    // allTemplates first: the linked signal must see every load, including an empty one.
+    !this.allTemplates() && this.savedFirst()
+      ? this.readyTemplates.slice(0, FEATURED_STORY_TEMPLATES)
+      : this.readyTemplates,
   );
   protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
     inject(ChildProfileRepository).profiles,

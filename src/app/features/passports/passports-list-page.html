@@ -23,6 +23,18 @@
 }
 <p class="status-note" role="status">{{ status() }}</p>
 
+<!-- Saved items come first once there are some; a new teacher starts with the ready ones. -->
+<!-- The ready section is rendered once, in one place, so it keeps its elements (and focus) when the
+     first saved item arrives; only the saved section moves in front of it. -->
+@if (savedFirst()) {
+  <ng-container *ngTemplateOutlet="savedSection" />
+}
+<ng-container *ngTemplateOutlet="readySection" />
+@if (!savedFirst()) {
+  <ng-container *ngTemplateOutlet="savedSection" />
+}
+
+<ng-template #readySection>
 <section aria-labelledby="templates-heading">
   <h2 id="templates-heading">Приклади для початку</h2>
   <p class="section-note">
@@ -49,7 +61,9 @@
     }
   </div>
 </section>
+</ng-template>
 
+<ng-template #savedSection>
 <section aria-labelledby="saved-heading">
   <h2 id="saved-heading">Збережені паспорти</h2>
   @for (card of cards(); track card.passport.id) {
@@ -131,9 +145,10 @@
   } @empty {
     @if (cards()) {
       <p class="empty-note">
-        Тут з’являться створені на цьому пристрої паспорти. Почніть із прикладу вище або натисніть
+        Тут з’являться створені на цьому пристрої паспорти. Почніть із прикладу або натисніть
         «Новий паспорт».
       </p>
     }
   }
 </section>
+</ng-template>

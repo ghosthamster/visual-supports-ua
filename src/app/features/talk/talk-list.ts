@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -8,10 +9,11 @@ import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { TalkBoard } from '../../core/talk-board';
 import { SymbolImage } from '../symbols/symbol-image';
 import { starter, Topic, TOPICS } from './topics';
+import { savedFirst } from '../../core/saved-first';
 
 @Component({
   selector: 'app-talk-list',
-  imports: [RouterLink, SymbolImage],
+  imports: [NgTemplateOutlet, RouterLink, SymbolImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './talk.scss',
   template: `
@@ -32,39 +34,56 @@ import { starter, Topic, TOPICS } from './topics';
     @if (error()) {
       <p role="alert">{{ error() }}</p>
     }
-    <h2>Готові теми</h2>
-    <div class="topics">
-      @for (topic of topics; track topic.title) {
-        <button
-          type="button"
-          class="topic vs-card vs-card--interactive"
-          [disabled]="busy()"
-          (click)="create(topic)"
-        >
-          <app-symbol-image [symbol]="topic.picture" />
-          {{ topic.title }}
-        </button>
-      }
-    </div>
-    <h2 id="saved-heading">Збережені дошки</h2>
+    <!-- Saved boards come first once there are some; a new teacher starts with the topics. -->
+    <!-- The topics are rendered once, in one place, so they keep their elements (and focus) when the
+         first saved board arrives; only the saved section moves in front of them. -->
+    <!-- Outside the moving sections, so the live region exists before any message. -->
     <p class="status-note" role="status">{{ status() }}</p>
-    @for (board of boards(); track board.id) {
-      <div class="row saved vs-card">
-        <a [routerLink]="['/talk', board.id]">{{ board.title }} · {{ board.size }}</a>
-        <button
-          type="button"
-          class="vs-btn vs-btn--quiet vs-btn--danger"
-          [attr.aria-label]="'Видалити «' + board.title + '»'"
-          (click)="remove(board, $event)"
-        >
-          Видалити
-        </button>
-      </div>
-    } @empty {
-      @if (boards()) {
-        <p>Тут з’являться створені на цьому пристрої дошки.</p>
-      }
+    @if (savedFirst()) {
+      <ng-container *ngTemplateOutlet="savedSection" />
     }
+    <ng-container *ngTemplateOutlet="readySection" />
+    @if (!savedFirst()) {
+      <ng-container *ngTemplateOutlet="savedSection" />
+    }
+
+    <ng-template #readySection>
+      <h2>Готові теми</h2>
+      <div class="topics">
+        @for (topic of topics; track topic.title) {
+          <button
+            type="button"
+            class="topic vs-card vs-card--interactive"
+            [disabled]="busy()"
+            (click)="create(topic)"
+          >
+            <app-symbol-image [symbol]="topic.picture" />
+            {{ topic.title }}
+          </button>
+        }
+      </div>
+    </ng-template>
+
+    <ng-template #savedSection>
+      <h2 id="saved-heading">Збережені дошки</h2>
+      @for (board of boards(); track board.id) {
+        <div class="row saved vs-card">
+          <a [routerLink]="['/talk', board.id]">{{ board.title }} · {{ board.size }}</a>
+          <button
+            type="button"
+            class="vs-btn vs-btn--quiet vs-btn--danger"
+            [attr.aria-label]="'Видалити «' + board.title + '»'"
+            (click)="remove(board, $event)"
+          >
+            Видалити
+          </button>
+        </div>
+      } @empty {
+        @if (boards()) {
+          <p>Тут з’являться створені на цьому пристрої дошки.</p>
+        }
+      }
+    </ng-template>
   `,
 })
 export class TalkList {
@@ -75,6 +94,8 @@ export class TalkList {
     picture: starter(topic).pictures[topic.preview],
   }));
   protected readonly boards = signal<TalkBoard[] | undefined>(undefined);
+  /** Saved items come first once there are some; see savedFirst. */
+  protected readonly savedFirst = savedFirst(this.boards);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly status = signal('');

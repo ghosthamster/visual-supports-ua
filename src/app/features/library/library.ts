@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -32,13 +33,21 @@ import { TemplateIllustration } from './template-illustration';
 import { TemplateTile } from './template-tile';
 import { WelcomeHero } from './welcome-hero';
 import { shouldShowWelcome, WelcomeState } from './welcome-state';
+import { savedFirst } from '../../core/saved-first';
 
 /** How long the first read of the saved boards may take before it counts as a storage failure. */
 export const BOARDS_TIMEOUT_MS = 2500;
 
 @Component({
   selector: 'app-library',
-  imports: [BoardCard, RouterLink, TemplateIllustration, TemplateTile, WelcomeHero],
+  imports: [
+    BoardCard,
+    NgTemplateOutlet,
+    RouterLink,
+    TemplateIllustration,
+    TemplateTile,
+    WelcomeHero,
+  ],
   templateUrl: './library.html',
   styleUrls: ['./controls.scss', './library.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,6 +79,8 @@ export class Library {
   protected readonly loadFailed = signal(false);
   protected readonly welcomeDismissed = signal(this.welcomeState.isDismissed());
   protected readonly boards = toSignal<Board[]>(this.loadBoards());
+  /** Saved items come first once there are some; see savedFirst. */
+  protected readonly savedFirst = savedFirst(this.boards);
   protected readonly showWelcome = computed(
     () => !this.loadFailed() && shouldShowWelcome(this.boards(), this.welcomeDismissed()),
   );
