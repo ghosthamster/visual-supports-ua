@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { ChildProfile } from '../../core/models';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import {
   ChildProfileRepository,
   type ProfileDetails,
@@ -41,7 +42,11 @@ export class ProfilePanel {
   protected readonly error = signal('');
   protected readonly busy = signal(false);
 
-  protected open(dialog: HTMLDialogElement, profile?: ChildProfile) {
+  /** The «Видалити» button that opened the confirm dialog: focus moves to a neighbour row. */
+  private deleteTrigger: EventTarget | null = null;
+
+  protected open(dialog: HTMLDialogElement, profile?: ChildProfile, trigger?: EventTarget | null) {
+    this.deleteTrigger = trigger ?? null;
     this.error.set('');
     this.current.set(profile);
     this.draft.set(
@@ -57,11 +62,16 @@ export class ProfilePanel {
     const profile = this.current();
     this.busy.set(true);
     this.error.set('');
+    const restoreFocus = details
+      ? undefined
+      : rememberRemovalFocus(this.deleteTrigger, '.divided', '#profiles');
     try {
       if (details && profile) await this.repo.update(profile.id, details);
       else if (details) await this.repo.create(details);
       else if (profile) await this.repo.delete(profile.id);
       dialog.close();
+      if (restoreFocus) swallowClicksBriefly();
+      restoreFocus?.();
     } catch {
       this.error.set('Не вдалося зберегти зміни профілю. Спробуйте ще раз.');
     } finally {

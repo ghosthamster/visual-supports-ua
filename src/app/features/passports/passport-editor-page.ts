@@ -1,3 +1,4 @@
+import { RowDeleteGuard } from '../../core/removal-focus';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -76,8 +77,9 @@ export class PassportEditorPage {
   // Keep edits from landing after the guard has flushed but before a lazy route loads.
   // A cancelled navigation releases the editor automatically.
   private readonly leavingId = signal<number | undefined>(undefined);
-  protected readonly leaving = computed(() =>
-    this.leavingId() !== undefined && this.leavingId() === this.router.currentNavigation()?.id,
+  protected readonly leaving = computed(
+    () =>
+      this.leavingId() !== undefined && this.leavingId() === this.router.currentNavigation()?.id,
   );
   private generation = 0;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -152,7 +154,11 @@ export class PassportEditorPage {
     );
   }
 
-  protected removeItem(meta: PassportSectionMeta, index: number): void {
+  private readonly rowDeleteGuard = new RowDeleteGuard();
+
+  /** A second delete within 350 ms is ignored: the next item would slide under the pointer. */
+  protected removeItem(meta: PassportSectionMeta, index: number, event?: Event): void {
+    if (event && !this.rowDeleteGuard.allow(event)) return;
     this.changeItems(meta.id, (items) => items.filter((_, i) => i !== index), false);
     this.announcement.set(`Пункт ${index + 1} розділу «${meta.title}» видалено.`);
     this.focus(`#add-${meta.id}`);
@@ -372,9 +378,8 @@ export class PassportEditorPage {
   }
 
   private focus(selector: string): void {
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
-      { injector: this.injector },
-    );
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
   }
 }

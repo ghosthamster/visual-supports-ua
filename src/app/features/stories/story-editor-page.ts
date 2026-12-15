@@ -1,3 +1,4 @@
+import { RowDeleteGuard } from '../../core/removal-focus';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -299,7 +300,11 @@ export class StoryEditorPage {
     );
   }
 
-  protected removePage(index: number): void {
+  private readonly rowDeleteGuard = new RowDeleteGuard();
+
+  /** A second delete within 350 ms is ignored: the next page would slide under the pointer. */
+  protected removePage(index: number, event?: Event): void {
+    if (event && !this.rowDeleteGuard.allow(event)) return;
     const story = this.session.story();
     if (!story || story.pages.length <= MIN_STORY_PAGES) return;
     const pages = removeStoryPage(story.pages, index);

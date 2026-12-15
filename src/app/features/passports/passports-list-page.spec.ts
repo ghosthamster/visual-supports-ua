@@ -118,9 +118,9 @@ describe('PassportsListPage', () => {
     expect(
       card.querySelector('[aria-label="Переглянути паспорт «Марійка»"]')?.getAttribute('href'),
     ).toBe(`/passports/${first.id}/view`);
-    expect(
-      card.querySelector('[aria-label="Друк паспорта «Марійка»"]')?.getAttribute('href'),
-    ).toBe(`/passports/${first.id}/print`);
+    expect(card.querySelector('[aria-label="Друк паспорта «Марійка»"]')?.getAttribute('href')).toBe(
+      `/passports/${first.id}/print`,
+    );
     expect(cards().some((el) => el.textContent?.includes('Без імені'))).toBe(true);
   });
 
@@ -144,8 +144,15 @@ describe('PassportsListPage', () => {
     );
     const names = (await repo.list()).map((passport) => passport.name).sort();
     expect(names).toEqual(['Марійка', 'Марійка (копія)']);
-    expect(root.querySelector('[role="status"].status-note')?.textContent).toContain(
-      'Копію паспорта «Марійка» створено.',
+    // The message is set on the frame after it is cleared, so a repeat is announced again.
+    await vi.waitFor(
+      () => {
+        harness.detectChanges();
+        expect(root.querySelector('[role="status"].status-note')?.textContent).toContain(
+          'Копію паспорта «Марійка» створено.',
+        );
+      },
+      { timeout: 10_000 },
     );
     expect(await repo.get(created.id)).toEqual(created);
   });
@@ -180,7 +187,16 @@ describe('PassportsListPage', () => {
       },
       { timeout: 10_000 },
     );
-    expect(root.querySelector('[role="status"].status-note')?.textContent).toContain('видалено');
+    // The message is set on the frame after it is cleared, so a repeat is announced again.
+    await vi.waitFor(
+      () => {
+        harness.detectChanges();
+        expect(root.querySelector('[role="status"].status-note')?.textContent).toContain(
+          'видалено',
+        );
+      },
+      { timeout: 10_000 },
+    );
   });
 });
 

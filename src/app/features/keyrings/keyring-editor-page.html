@@ -188,7 +188,13 @@
     }
 
     <ol class="cards-list" aria-label="Картки набору">
-      @for (card of current.cards; track card.id; let i = $index; let first = $first; let last = $last) {
+      @for (
+        card of current.cards;
+        track card.id;
+        let i = $index;
+        let first = $first;
+        let last = $last
+      ) {
         <li class="card-row">
           <button
             [id]="'card-picture-' + i"
@@ -256,7 +262,7 @@
                 type="button"
                 class="vs-btn vs-btn--quiet vs-btn--danger"
                 [attr.aria-label]="'Видалити картку ' + (i + 1) + ': ' + card.label"
-                (click)="remove(i)"
+                (click)="remove(i, $event)"
               >
                 Видалити
               </button>

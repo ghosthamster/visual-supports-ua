@@ -9,6 +9,8 @@ import {
   PASSPORT_SECTION_IDS,
   type Passport,
 } from '../../core/passport';
+import { announceText } from '../../core/announce';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { PassportRepository } from '../../core/services/passport-repository';
 import { VocabularyService } from '../../core/services/vocabulary.service';
 import { PreviewSymbol } from '../library/preview-symbol';
@@ -114,7 +116,7 @@ export class PassportsListPage {
     this.status.set('');
     try {
       await this.repo.duplicate(passport.id);
-      this.status.set(`Копію паспорта «${passportLabel(passport)}» створено.`);
+      announceText(this.status, `Копію паспорта «${passportLabel(passport)}» створено.`);
     } catch {
       this.error.set('Не вдалося створити копію паспорта.');
     } finally {
@@ -122,18 +124,35 @@ export class PassportsListPage {
     }
   }
 
-  protected async remove(passport: Passport): Promise<void> {
+  /**
+   * `dialog` is the confirm dialog: it stays open (its button disabled) until the delete is done,
+   * so a double click on «Видалити» cannot reach the «Друк» link lying under it.
+   */
+  protected async remove(
+    passport: Passport,
+    event: Event,
+    dialog: HTMLDialogElement,
+  ): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     this.status.set('');
+    const restoreFocus = rememberRemovalFocus(event.target, 'article.saved-card', '#saved-heading');
+    let deleted = false;
     try {
       await this.repo.delete(passport.id);
-      this.status.set(`Паспорт «${passportLabel(passport)}» видалено.`);
+      deleted = true;
+      announceText(this.status, `Паспорт «${passportLabel(passport)}» видалено.`);
     } catch {
       this.error.set('Не вдалося видалити паспорт.');
     } finally {
       this.busy.set(false);
+      dialog.close();
+      if (deleted) {
+        // A second click of a double click must not reach the page under the closing dialog.
+        swallowClicksBriefly();
+        restoreFocus();
+      }
     }
   }
 

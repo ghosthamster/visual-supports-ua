@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { SymbolRecord } from '../../core/models';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import {
   SymbolInUseError,
   SymbolLibraryService,
@@ -60,6 +61,9 @@ export class SymbolsPage {
   /** Each delete request gets an id, so a late `close` event can't clear a newer request. */
   private deleteRequest = 0;
   private shownDeleteRequest = 0;
+  /** The «Видалити» button of the tile being deleted: focus moves to a neighbour tile after it. */
+  private deleteTrigger: EventTarget | null = null;
+  protected readonly deleting = signal(false);
   private readonly usage = signal<SymbolUsage>({
     boardIds: [],
     storyIds: [],
@@ -160,8 +164,9 @@ export class SymbolsPage {
     }
   }
 
-  protected async askDelete(record: SymbolRecord): Promise<void> {
+  protected async askDelete(record: SymbolRecord, event?: Event): Promise<void> {
     this.error.set('');
+    this.deleteTrigger = event?.currentTarget ?? null;
     try {
       this.usage.set(await this.library.findUsage(record.id));
     } catch (error) {
@@ -196,31 +201,44 @@ export class SymbolsPage {
   /** Deletes the symbol, re-checking usage atomically against the confirmed snapshot. */
   protected async confirmDelete(clearReferences = false): Promise<void> {
     const record = this.toDelete();
-    if (!record) return;
+    // A double click on the confirm button must not delete twice.
+    if (!record || this.deleting()) return;
     if (this.usageText() && !clearReferences) return;
     const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds, keyringSetIds } = this.usage();
     this.error.set('');
+    this.deleting.set(true);
+    const restoreFocus = rememberRemovalFocus(
+      this.deleteTrigger,
+      'li.tile',
+      '.head-actions .primary',
+    );
     try {
-      await this.library.deleteSafely(record.id, {
-        confirmedBoardIds: boardIds,
-        confirmedStoryIds: storyIds,
-        confirmedTalkBoardIds: talkBoardIds,
-        confirmedScaleIds: scaleIds,
-        confirmedPassportIds: passportIds,
-        confirmedKeyringSetIds: keyringSetIds,
-      });
-    } catch (error) {
-      if (error instanceof SymbolInUseError) {
-        // Usage changed after the dialog opened; refresh the warning and keep the dialog open.
-        this.usage.set(error);
+      try {
+        await this.library.deleteSafely(record.id, {
+          confirmedBoardIds: boardIds,
+          confirmedStoryIds: storyIds,
+          confirmedTalkBoardIds: talkBoardIds,
+          confirmedScaleIds: scaleIds,
+          confirmedPassportIds: passportIds,
+          confirmedKeyringSetIds: keyringSetIds,
+        });
+      } catch (error) {
+        if (error instanceof SymbolInUseError) {
+          // Usage changed after the dialog opened; refresh the warning and keep the dialog open.
+          this.usage.set(error);
+          return;
+        }
+        this.error.set(messageOf(error));
+        this.closeDelete();
         return;
       }
-      this.error.set(messageOf(error));
+      await this.reload();
       this.closeDelete();
-      return;
+      swallowClicksBriefly();
+      restoreFocus();
+    } finally {
+      this.deleting.set(false);
     }
-    await this.reload();
-    this.closeDelete();
   }
 
   /** «на 1 дошці», «на 2 дошках», «на 21 дошці». */

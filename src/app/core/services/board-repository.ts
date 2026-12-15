@@ -323,7 +323,9 @@ export class BoardRepository {
   }
 
   async delete(id: string): Promise<void> {
-    await this.db.boards.delete(id);
+    const { boards } = this.db;
+    // Wait for commit before the live list drops the row that owns the confirm dialog.
+    await this.db.transaction('rw', boards, () => boards.delete(id));
   }
 
   private async requireBoard(id: string): Promise<Board> {

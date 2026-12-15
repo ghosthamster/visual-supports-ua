@@ -32,7 +32,7 @@
         <button
           type="button"
           class="quiet remove"
-          (click)="open(confirm, profile)"
+          (click)="open(confirm, profile, $event.currentTarget)"
           [attr.aria-label]="'Видалити профіль «' + profile.displayName + '»'"
         >
           Видалити
@@ -70,14 +70,18 @@
     </form>
   }
 </dialog>
-<dialog #confirm aria-labelledby="delete-profile">
+<dialog
+  #confirm
+  (cancel)="busy() ? $event.preventDefault() : undefined"
+  aria-labelledby="delete-profile"
+>
   <h2 id="delete-profile">Видалити профіль «{{ current()?.displayName }}»?</h2>
   <p>Дошки та їхнє оформлення збережуться.</p>
   @if (error()) {
     <p role="alert">{{ error() }}</p>
   }
   <div class="row">
-    <button (click)="confirm.close()">Скасувати</button>
+    <button [disabled]="busy()" (click)="confirm.close()">Скасувати</button>
     <button class="danger" [disabled]="busy()" (click)="submit(confirm)">Видалити</button>
   </div>
 </dialog>

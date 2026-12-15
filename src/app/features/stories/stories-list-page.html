@@ -33,6 +33,8 @@
 <!-- A teacher who already has stories sees them first; a new teacher starts with the templates. -->
 <!-- The ready section is rendered once, in one place, so it keeps its elements (and focus) when the
      first saved item arrives; only the saved section moves in front of it. -->
+<!-- Outside the moving sections, so the live region exists before any message. -->
+<p class="status-note" role="status">{{ status() }}</p>
 @if (stories()?.length) {
   <ng-container *ngTemplateOutlet="savedSection" />
 }
@@ -42,111 +44,120 @@
 }
 
 <ng-template #readySection>
-<section aria-labelledby="ready-stories">
-  <h2 id="ready-stories">Готові шаблони</h2>
-  <div class="templates" id="story-templates">
-    @for (item of shownTemplates(); track item.template.id) {
+  <section aria-labelledby="ready-stories">
+    <h2 id="ready-stories">Готові шаблони</h2>
+    <div class="templates" id="story-templates">
+      @for (item of shownTemplates(); track item.template.id) {
+        <button
+          type="button"
+          class="template-tile vs-card vs-card--interactive"
+          [disabled]="creating()"
+          (click)="createFromTemplate(item.template)"
+        >
+          <span class="pictures">
+            @for (src of item.pictures; track $index) {
+              <img
+                crossorigin="anonymous"
+                [src]="src"
+                alt=""
+                loading="lazy"
+                (error)="hide($event)"
+              />
+            }
+          </span>
+          <span class="copy">
+            <strong>{{ item.template.title }}</strong>
+            <small>{{ item.template.summary }}</small>
+            <span class="badge">{{ item.badge }}</span>
+          </span>
+        </button>
+      }
+    </div>
+    @if (collapsible()) {
       <button
         type="button"
-        class="template-tile vs-card vs-card--interactive"
-        [disabled]="creating()"
-        (click)="createFromTemplate(item.template)"
+        class="gallery-link quiet"
+        aria-controls="story-templates"
+        [attr.aria-expanded]="allTemplates()"
+        (click)="allTemplates.set(!allTemplates())"
       >
-        <span class="pictures">
-          @for (src of item.pictures; track $index) {
-            <img crossorigin="anonymous" [src]="src" alt="" loading="lazy" (error)="hide($event)" />
-          }
-        </span>
-        <span class="copy">
-          <strong>{{ item.template.title }}</strong>
-          <small>{{ item.template.summary }}</small>
-          <span class="badge">{{ item.badge }}</span>
-        </span>
+        {{ allTemplates() ? 'Показати менше' : 'Усі готові (' + readyTemplates.length + ')' }}
       </button>
     }
-  </div>
-  @if (collapsible()) {
-    <button
-      type="button"
-      class="gallery-link quiet"
-      aria-controls="story-templates"
-      [attr.aria-expanded]="allTemplates()"
-      (click)="allTemplates.set(!allTemplates())"
-    >
-      {{ allTemplates() ? 'Показати менше' : 'Усі готові (' + readyTemplates.length + ')' }}
-    </button>
-  }
-</section>
+  </section>
 </ng-template>
 
 <ng-template #savedSection>
-<section aria-labelledby="saved-stories">
-  <div class="row between">
-    <h2 id="saved-stories">Збережені історії</h2>
-    <label class="search">
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-      >
-        <circle cx="10" cy="10" r="7" />
-        <path d="m15 15 6 6" stroke-linecap="round" />
-      </svg>
-      <input
-        #search
-        type="search"
-        placeholder="Пошук за назвою"
-        aria-label="Пошук за назвою"
-        [value]="query()"
-        (input)="query.set(search.value)"
-      />
-    </label>
-  </div>
-  @if (loadFailed()) {
-    <p role="alert">
-      Не вдалося відкрити збережені історії. Можливо, браузер блокує сховище (приватний режим) або
-      на пристрої закінчилося місце.
-    </p>
-  }
-  @if (visible(); as list) {
-    @if (list.length) {
-      <div class="cards">
-        @for (story of list; track story.id) {
-          <app-story-card
-            [story]="story"
-            [now]="now()"
-            [profileName]="names().get(story.childProfileId ?? '')"
-          />
-        }
-      </div>
-    } @else if (stories()?.length) {
-      <div class="empty">
-        <h3>Історій не знайдено</h3>
-        <button type="button" (click)="query.set(''); profileId.set('')">Скинути фільтри</button>
-      </div>
-    } @else {
-      <div class="empty">
+  <section aria-labelledby="saved-stories">
+    <div class="row between">
+      <h2 id="saved-stories">Збережені історії</h2>
+      <label class="search">
         <svg
-          viewBox="0 0 88 64"
-          width="88"
+          viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linejoin="round"
+          stroke-width="2"
           aria-hidden="true"
         >
-          <path d="M10 14h26a8 8 0 0 1 8 8v32a6 6 0 0 0-6-6H10z" fill="var(--surface)" />
-          <path d="M78 14H52a8 8 0 0 0-8 8v32a6 6 0 0 1 6-6h28z" fill="var(--color-step-2-bg, #cceade)" />
-          <path d="M18 26h16M18 34h12M54 26h16M54 34h12" stroke-linecap="round" />
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" stroke-linecap="round" />
         </svg>
-        <h3>Тут будуть ваші історії</h3>
-        <p>Оберіть готовий шаблон вище або створіть власну соціальну історію.</p>
-      </div>
+        <input
+          #search
+          type="search"
+          placeholder="Пошук за назвою"
+          aria-label="Пошук за назвою"
+          [value]="query()"
+          (input)="query.set(search.value)"
+        />
+      </label>
+    </div>
+    @if (loadFailed()) {
+      <p role="alert">
+        Не вдалося відкрити збережені історії. Можливо, браузер блокує сховище (приватний режим) або
+        на пристрої закінчилося місце.
+      </p>
     }
-  } @else {
-    <p role="status">Завантажуємо історії…</p>
-  }
-</section>
+    @if (visible(); as list) {
+      @if (list.length) {
+        <div class="cards">
+          @for (story of list; track story.id) {
+            <app-story-card
+              [story]="story"
+              [now]="now()"
+              [profileName]="names().get(story.childProfileId ?? '')"
+            />
+          }
+        </div>
+      } @else if (stories()?.length) {
+        <div class="empty">
+          <h3>Історій не знайдено</h3>
+          <button type="button" (click)="query.set(''); profileId.set('')">Скинути фільтри</button>
+        </div>
+      } @else {
+        <div class="empty">
+          <svg
+            viewBox="0 0 88 64"
+            width="88"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10 14h26a8 8 0 0 1 8 8v32a6 6 0 0 0-6-6H10z" fill="var(--surface)" />
+            <path
+              d="M78 14H52a8 8 0 0 0-8 8v32a6 6 0 0 1 6-6h28z"
+              fill="var(--color-step-2-bg, #cceade)"
+            />
+            <path d="M18 26h16M18 34h12M54 26h16M54 34h12" stroke-linecap="round" />
+          </svg>
+          <h3>Тут будуть ваші історії</h3>
+          <p>Оберіть готовий шаблон вище або створіть власну соціальну історію.</p>
+        </div>
+      }
+    } @else {
+      <p role="status">Завантажуємо історії…</p>
+    }
+  </section>
 </ng-template>

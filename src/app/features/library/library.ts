@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
   inject,
   Injector,
@@ -13,6 +14,7 @@ import { Router, RouterLink } from '@angular/router';
 import { catchError, from, interval, map, merge, of, tap, timer, ignoreElements } from 'rxjs';
 import type { Board, BoardType, ChildProfile } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
+import { RemovalStatus } from '../../core/services/removal-status';
 import { BoardRepository } from '../../core/services/board-repository';
 import { BoardShareService } from '../../core/services/board-share.service';
 import { shareErrorMessage } from '../../core/share/board-share';
@@ -96,6 +98,9 @@ export class Library {
   private dragDepth = 0;
   protected readonly importError = signal('');
   protected readonly error = signal('');
+  /** Announced to screen readers after a board is deleted (set by the board card). */
+  private readonly removalStatus = inject(RemovalStatus);
+  protected readonly status = this.removalStatus.message;
   protected readonly now = toSignal(interval(60000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
   });
@@ -136,6 +141,12 @@ export class Library {
         ignoreElements(),
       ),
     );
+  }
+
+  constructor() {
+    // A message left over from an earlier visit must not be announced again, and a delete
+    // started on another page must not announce here.
+    this.removalStatus.claim(inject(DestroyRef));
   }
 
   protected dismissWelcome(): void {
