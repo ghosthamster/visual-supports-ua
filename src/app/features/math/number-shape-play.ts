@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -62,6 +63,7 @@ export class NumberShapePlay {
   private readonly nextButton = viewChild<ElementRef<HTMLButtonElement>>('nextButton');
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.cues.stop());
     afterRenderEffect(() => {
       this.step();
       (this.nextButton() ?? this.heading()).nativeElement.focus();
@@ -69,7 +71,9 @@ export class NumberShapePlay {
   }
 
   protected next() {
+    if (!this.correct()) return;
     this.voice.stop();
+    this.cues.stop();
     this.choice.set(null);
     this.step.update((i) => i + 1);
     if (!this.current()) this.cues.done();
@@ -77,9 +81,15 @@ export class NumberShapePlay {
 
   /** The answer the child tapped. It stays marked, right or not yet, until the next tap. */
   protected choose(value: number | NumberShapeSign) {
+    if (!this.current() || this.correct()) return;
     this.choice.set(value);
     if (value === this.current()?.answer) this.cues.right();
     else this.cues.again();
+  }
+
+  protected restart() {
+    this.cues.stop();
+    this.step.set(0);
   }
 
   protected toggleCues() {

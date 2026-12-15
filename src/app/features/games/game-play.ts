@@ -96,7 +96,10 @@ export class GamePlay implements OnInit {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.closeCards));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.closeCards);
+      this.cues.stop();
+    });
   }
 
   ngOnInit() {
@@ -112,6 +115,7 @@ export class GamePlay implements OnInit {
 
   protected restart() {
     clearTimeout(this.closeCards);
+    this.cues.stop();
     const previous = this.round();
     // A small custom pool can yield the same order on successive seeds.
     for (let i = 0; i < 32; i++) {

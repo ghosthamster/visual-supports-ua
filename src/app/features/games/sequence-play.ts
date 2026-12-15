@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
   ElementRef,
   inject,
@@ -105,6 +106,10 @@ export class SequencePlay {
     return 'Що спочатку? Натисни картку, потім місце';
   });
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.cues.stop());
+  }
+
   protected stepAt(slot: number): SequenceStepCard | undefined {
     const step = this.placed()[slot];
     return step === null ? undefined : this.round().steps[step];
@@ -140,6 +145,7 @@ export class SequencePlay {
 
   private reset(id: string, seed: number) {
     this.speech.stop();
+    this.cues.stop();
     this.currentId.set(id);
     this.seed.set(seed);
     this.selected.set(null);
@@ -262,10 +268,11 @@ export class SequencePlay {
 
   protected check() {
     if (this.finished() || !this.full()) return;
-    const wrong = this.placed().flatMap((step, slot) => (step === slot ? [] : [slot + 1]));
+    const placed = this.placed();
+    const wrong = placed.flatMap((step, slot) => (step === slot ? [] : [slot + 1]));
+    this.confirmed.set(placed.flatMap((step, slot) => (step === slot ? [slot] : [])));
     if (!wrong.length) return this.complete();
     this.marked.set(wrong.map((slot) => slot - 1));
-    this.confirmed.set(this.placed().flatMap((step, slot) => (step === slot ? [slot] : [])));
     this.feedback.set('look');
     this.cues.again();
     this.announcement.set(

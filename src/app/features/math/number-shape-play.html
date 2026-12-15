@@ -89,7 +89,7 @@
             [attr.aria-label]="verdict(n) ? n + verdict(n) : null"
             (click)="choose(n)"
           >
-            {{ n }}
+            <span class="number-value">{{ n }}</span>
             <ng-container *ngTemplateOutlet="mark; context: { $implicit: n }" />
           </button>
         }
@@ -98,7 +98,7 @@
   </div>
 } @else {
   <p>Усі завдання виконані.</p>
-  <button class="vs-btn" (click)="step.set(0)">Ще раз</button>
+  <button class="vs-btn" (click)="restart()">Ще раз</button>
 }
 
 <ng-template #mark let-value>

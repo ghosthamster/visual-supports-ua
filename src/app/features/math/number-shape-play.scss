@@ -69,6 +69,12 @@ h1 {
     padding: 0;
   }
 }
+@media (max-width: 40rem) {
+  .numbers button {
+    // Keep the corner badge above the two-digit answers on narrow screens.
+    padding-block-start: calc(2px + 1.6 * var(--text-sm));
+  }
+}
 @media (max-width: 30rem) {
   .numbers {
     grid-template-columns: repeat(5, minmax(0, 1fr));

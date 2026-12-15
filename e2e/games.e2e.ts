@@ -661,6 +661,7 @@ test('without errorless help any place is accepted and «Перевірити» 
   await slots.nth(4).click();
   await board.getByRole('button', { name: 'Перевірити' }).click();
   await expect(doneText(board)).toBeVisible();
+  await expect(slots.locator('.badge--right')).toHaveCount(steps.length);
 });
 
 test('setup chooses sequences, step count, labels and speech, and the choice survives a reload', async ({
@@ -983,8 +984,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     await expect(wrong).not.toHaveCSS('box-shadow', 'none');
     await expect(wrong).toHaveAttribute('aria-label', /, спробуй ще раз$/);
     await expect(board.getByText('Спробуй ще раз', { exact: true })).toBeVisible();
-    // The wiggle is over long ago; the mark is still there.
-    await page.waitForTimeout(900);
+    // The mark survives the end of the wiggle.
     await expect(wrong).toHaveCSS('animation-name', 'none');
     await expect(wrong).toHaveClass(/missed/);
     await expect(wrong.locator('.badge--try')).toBeVisible();
@@ -1047,9 +1047,8 @@ test('sounds: a soft cue for right, for «try again» and for done; one switch f
 }) => {
   await recordNotes(page);
   const { board, right, wrong } = await openShow(page);
-  const sound = board.getByRole('button', { name: /звукові сигнали$/ });
+  const sound = board.getByRole('button', { name: 'Звукові сигнали' });
   await expect(sound).toHaveAttribute('aria-pressed', 'true');
-  await expect(sound).toHaveAccessibleName('Вимкнути звукові сигнали');
   await takeNotes(page);
   await wrong.click();
   expect(await takeNotes(page)).toEqual(AGAIN_NOTES);
@@ -1067,10 +1066,13 @@ test('sounds: a soft cue for right, for «try again» and for done; one switch f
   expect(await takeNotes(page)).toEqual([]);
   await page.reload();
   await play(page).click();
-  await expect(dialog(page).getByRole('button', { name: /звукові сигнали$/ })).toHaveAttribute(
+  await expect(dialog(page).getByRole('button', { name: 'Звукові сигнали' })).toHaveAttribute(
     'aria-pressed',
     'false',
   );
+  await page.goto('/number-shapes');
+  await page.getByRole('button', { name: 'Грати онлайн' }).click();
+  await expect(page.getByRole('button', { name: 'Звук' })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('sounds: a right place in a sequence plays the rising pair', async ({ page }) => {
@@ -1108,6 +1110,6 @@ test.describe('phone', () => {
         .evaluate((el) => [el.clientWidth, el.scrollWidth]);
       expect(scroll, selector).toBeLessThanOrEqual(client);
     }
-    await expect(board.getByRole('button', { name: /звукові сигнали$/ })).toBeInViewport();
+    await expect(board.getByRole('button', { name: 'Звукові сигнали' })).toBeInViewport();
   });
 });

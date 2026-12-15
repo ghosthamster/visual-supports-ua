@@ -140,7 +140,7 @@ describe('ShowBoard', () => {
     fixture.detectChanges();
     const button = fixture.nativeElement.querySelector('button.corner-btn--sound') as HTMLElement;
     expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(button.getAttribute('aria-label')).toBe('Вимкнути звукові сигнали');
+    expect(button.getAttribute('aria-label')).toBe('Звукові сигнали');
     button.click();
     expect(changes).toEqual([false]);
     // The board's own chime is untouched.
@@ -148,7 +148,7 @@ describe('ShowBoard', () => {
     fixture.componentRef.setInput('cuesEnabled', false);
     fixture.detectChanges();
     expect(button.getAttribute('aria-pressed')).toBe('false');
-    expect(button.getAttribute('aria-label')).toBe('Увімкнути звукові сигнали');
+    expect(button.getAttribute('aria-label')).toBe('Звукові сигнали');
   });
 
   it('reuses a parent ShowSoundService when provided instead of shadowing it', () => {

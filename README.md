@@ -69,8 +69,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   with small star sparkles when motion is allowed (the marks never depend on motion), and short
   synthesised cues (no audio files): a bright two-note rise, a gentle same-pitch «boop-boop» and a
   calm arpeggio at the end of a round. The same marks and sounds are in the «Числові фігури» play
-  mode. One «Звук» switch (on by default, kept on this device in `vs-ua-feedback-sound`) covers
-  every game.
+  mode. The sound switch is on by default and saves one preference on the device for every game.
 - **Printable worksheets (`/activities`, «Завдання»):** **7 worksheet types** — «Знайди пару»,
   «Лото», «Сортування», «Знайди такий самий», «Розмальовка», «Пиши по пунктиру», and
   «Послідовність» (with **17 built-in 3–6 step sequences** and a custom sequence builder).

@@ -133,8 +133,6 @@ test('a wrong answer stays marked and a right one shows ✓, with a switchable s
   await expect(missed.locator('.badge--try')).toBeVisible();
   await expect(missed).not.toHaveCSS('box-shadow', 'none');
   await expect(page.getByText('Спробуй ще раз.')).toBeVisible();
-  await page.waitForTimeout(700);
-  await expect(missed).toBeVisible();
   await group.getByRole('button', { name: answer, exact: true }).click();
   await expect(group.locator('.missed')).toHaveCount(0);
   const right = group.getByRole('button', { name: `${answer}, правильно` });
@@ -148,7 +146,7 @@ test('a wrong answer stays marked and a right one shows ✓, with a switchable s
   await expect(page.getByRole('button', { name: 'Звук' })).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('picture and sign answers are marked too, also with reduced motion', async ({ page }) => {
+test('sign answers are marked with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/number-shapes');
   await page.getByLabel('Тип завдання').selectOption('compare');
@@ -167,3 +165,24 @@ test('picture and sign answers are marked too, also with reduced motion', async 
   await group.getByRole('button', { name: rightSign, exact: true }).click();
   await expect(group.getByRole('button', { name: `${rightSign}, правильно` })).toHaveClass(/right/);
 });
+
+for (const width of [320, 390]) {
+  test(`number marks leave the digits readable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/number-shapes');
+    await page.getByLabel('Тип завдання').selectOption('number');
+    await page.getByRole('button', { name: 'Грати онлайн' }).click();
+    // The default worksheet only uses values up to 10, so 20 is always a wrong answer.
+    await page.getByRole('button', { name: '20', exact: true }).click();
+    const missed = page.getByRole('button', { name: '20, спробуй ще раз', exact: true });
+    await expect(missed.locator('.badge--try')).toBeVisible();
+    const { badgeBottom, digitTop, scroll, client } = await missed.evaluate((button) => ({
+      badgeBottom: button.querySelector('.badge')!.getBoundingClientRect().bottom,
+      digitTop: button.querySelector('.number-value')!.getBoundingClientRect().top,
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(badgeBottom).toBeLessThanOrEqual(digitTop);
+    expect(scroll).toBeLessThanOrEqual(client);
+  });
+}

@@ -25,6 +25,7 @@ describe('GamePlay', () => {
     again: vi.fn(),
     done: vi.fn(),
     sample: vi.fn(),
+    stop: vi.fn(),
     setEnabled: vi.fn((value: boolean) => enabled.set(value)),
   };
   beforeEach(() => {
@@ -381,13 +382,13 @@ describe('GamePlay', () => {
       const { root, fixture } = start('show');
       const toggle = root.querySelector<HTMLButtonElement>('.corner-btn--sound')!;
       expect(toggle.getAttribute('aria-pressed')).toBe('true');
-      expect(toggle.getAttribute('aria-label')).toBe('Вимкнути звукові сигнали');
+      expect(toggle.getAttribute('aria-label')).toBe('Звукові сигнали');
       toggle.click();
       fixture.detectChanges();
       expect(cues.setEnabled).toHaveBeenLastCalledWith(false);
       expect(cues.sample).not.toHaveBeenCalled();
       expect(toggle.getAttribute('aria-pressed')).toBe('false');
-      expect(toggle.getAttribute('aria-label')).toBe('Увімкнути звукові сигнали');
+      expect(toggle.getAttribute('aria-label')).toBe('Звукові сигнали');
       toggle.click();
       expect(cues.setEnabled).toHaveBeenLastCalledWith(true);
       expect(cues.sample).toHaveBeenCalledTimes(1);

@@ -78,7 +78,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   protected readonly soundLabel = computed(() => {
     const action = this.soundEnabled() ? 'Вимкнути' : 'Увімкнути';
     if (this.speechEnabled() !== undefined) return action + ' озвучення';
-    return action + (this.cuesEnabled() === undefined ? ' м’який звук' : ' звукові сигнали');
+    return this.cuesEnabled() === undefined ? action + ' м’який звук' : 'Звукові сигнали';
   });
 
   readonly exit = output<void>();

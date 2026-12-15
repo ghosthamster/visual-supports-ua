@@ -24,7 +24,8 @@ describe('FeedbackSoundService', () => {
   let peaks: number[];
   let contexts: number;
   let ctxState: AudioContextState;
-  const resume = vi.fn(async () => undefined);
+  const resume = vi.fn(async (): Promise<void> => undefined);
+  const close = vi.fn(async () => undefined);
 
   beforeEach(() => {
     localStorage.clear();
@@ -32,12 +33,13 @@ describe('FeedbackSoundService', () => {
     peaks = [];
     contexts = 0;
     ctxState = 'running';
-    resume.mockClear();
+    resume.mockReset();
+    close.mockClear();
     class MockAudioContext {
       currentTime = 5;
       destination = {};
       resume = resume;
-      close = vi.fn(async () => undefined);
+      close = close;
       get state() {
         return ctxState;
       }
@@ -90,6 +92,11 @@ describe('FeedbackSoundService', () => {
     expect(contexts).toBe(0);
   });
 
+  it('uses the default for an unrecognized stored value', () => {
+    localStorage.setItem(FEEDBACK_SOUND_STORAGE_KEY, 'damaged');
+    expect(create().enabled()).toBe(true);
+  });
+
   it('remembers the choice on this device', () => {
     create().setEnabled(false);
     expect(localStorage.getItem(FEEDBACK_SOUND_STORAGE_KEY)).toBe('off');
@@ -118,6 +125,16 @@ describe('FeedbackSoundService', () => {
     service.sample();
     expect(contexts).toBe(0);
     expect(oscillators).toHaveLength(0);
+  });
+
+  it('cuts off scheduled notes when a new cue starts or sound is switched off', () => {
+    const service = create();
+    service.again();
+    service.done();
+    expect(oscillators.slice(0, 2).every((osc) => osc.stop.mock.calls.length === 2)).toBe(true);
+    service.setEnabled(false);
+    expect(oscillators.slice(2).every((osc) => osc.stop.mock.calls.length === 2)).toBe(true);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('right is a two-note rise, C5 then G5', () => {
@@ -168,6 +185,36 @@ describe('FeedbackSoundService', () => {
     service.again();
     expect(contexts).toBe(1);
     expect(resume).toHaveBeenCalled();
+  });
+
+  it('resumes on the first tap and only plays the latest cue when audio becomes available', async () => {
+    ctxState = 'suspended';
+    let resumed!: () => void;
+    const pending = new Promise<void>((resolve) => (resumed = resolve));
+    resume.mockReturnValue(pending);
+    const service = create();
+    service.again();
+    service.right();
+    expect(resume).toHaveBeenCalledTimes(2);
+    expect(pitches()).toEqual([]);
+    ctxState = 'running';
+    resumed();
+    await pending;
+    expect(pitches()).toEqual([523.25, 783.99]);
+  });
+
+  it('does not play a pending cue after stopping and closes the context on destroy', async () => {
+    ctxState = 'suspended';
+    const pending = Promise.resolve();
+    resume.mockReturnValue(pending);
+    const service = create();
+    service.again();
+    service.stop();
+    ctxState = 'running';
+    await pending;
+    expect(pitches()).toEqual([]);
+    TestBed.resetTestingModule();
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('stays silent, without throwing, when WebAudio is missing', () => {

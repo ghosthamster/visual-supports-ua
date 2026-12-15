@@ -23,6 +23,7 @@ describe('SequencePlay', () => {
     again: vi.fn(),
     done: vi.fn(),
     sample: vi.fn(),
+    stop: vi.fn(),
     setEnabled: vi.fn(),
   };
   beforeEach(() => {

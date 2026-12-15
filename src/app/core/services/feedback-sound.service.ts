@@ -52,6 +52,8 @@ export class FeedbackSoundService {
   private readonly win = inject(DOCUMENT).defaultView;
   readonly enabled = signal(this.read());
   private audioCtx: AudioContext | null = null;
+  private readonly active = new Map<OscillatorNode, GainNode>();
+  private cueId = 0;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.close());
@@ -62,6 +64,7 @@ export class FeedbackSoundService {
   }
 
   setEnabled(value: boolean): void {
+    if (!value) this.close();
     this.enabled.set(value);
     try {
       this.win?.localStorage?.setItem(FEEDBACK_SOUND_STORAGE_KEY, value ? 'on' : 'off');
@@ -72,6 +75,7 @@ export class FeedbackSoundService {
 
   /** Back to the default (on); «Видалити всі дані» has already cleared the stored value. */
   reset(): void {
+    this.stop();
     this.enabled.set(true);
   }
 
@@ -92,7 +96,16 @@ export class FeedbackSoundService {
     this.play(RIGHT_CUE);
   }
 
-  close(): void {
+  stop(): void {
+    this.cueId++;
+    for (const [osc, gain] of this.active) {
+      osc.stop();
+      this.release(osc, gain);
+    }
+  }
+
+  private close(): void {
+    this.stop();
     const ctx = this.audioCtx;
     this.audioCtx = null;
     if (ctx) void Promise.resolve(ctx.close?.()).catch(() => undefined);
@@ -102,6 +115,23 @@ export class FeedbackSoundService {
     if (!this.enabled()) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
+    this.stop();
+    const cueId = this.cueId;
+    if (ctx.state === 'running') {
+      this.schedule(ctx, notes);
+    } else {
+      // Resume inside the gesture, including on the first tap and after a Safari interruption.
+      // Only the latest cue may play once audio starts again.
+      void ctx
+        .resume()
+        .then(() => {
+          if (this.cueId === cueId && ctx.state === 'running') this.schedule(ctx, notes);
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  private schedule(ctx: AudioContext, notes: readonly Note[]): void {
     try {
       const now = ctx.currentTime;
       for (const note of notes) {
@@ -116,14 +146,7 @@ export class FeedbackSoundService {
         gain.gain.exponentialRampToValueAtTime(0.0001, end);
         osc.connect(gain);
         gain.connect(ctx.destination);
-        const release = () => {
-          try {
-            osc.disconnect();
-            gain.disconnect();
-          } catch {
-            // Already disconnected.
-          }
-        };
+        const release = () => this.release(osc, gain);
         if (typeof osc.addEventListener === 'function') {
           osc.addEventListener('ended', release, { once: true });
         } else {
@@ -131,17 +154,21 @@ export class FeedbackSoundService {
         }
         osc.start(start);
         osc.stop(end + 0.02);
+        this.active.set(osc, gain);
       }
     } catch {
       // WebAudio may refuse to play (autoplay rules) or be missing in a test environment.
     }
   }
 
+  private release(osc: OscillatorNode, gain: GainNode): void {
+    if (!this.active.delete(osc)) return;
+    osc.disconnect();
+    gain.disconnect();
+  }
+
   private ensureContext(): AudioContext | null {
-    if (this.audioCtx) {
-      if (this.audioCtx.state === 'suspended') void this.audioCtx.resume().catch(() => undefined);
-      return this.audioCtx;
-    }
+    if (this.audioCtx && this.audioCtx.state !== 'closed') return this.audioCtx;
     const win = this.win as
       | (Window & { webkitAudioContext?: typeof AudioContext; AudioContext?: typeof AudioContext })
       | null;

@@ -15,6 +15,7 @@ describe('NumberShapePlay', () => {
     again: vi.fn(),
     done: vi.fn(),
     sample: vi.fn(),
+    stop: vi.fn(),
     toggle: vi.fn(() => enabled.update((value) => !value)),
   };
   const voice = { speak: vi.fn(), stop: vi.fn(), unavailable: signal(false) };
@@ -45,9 +46,8 @@ describe('NumberShapePlay', () => {
       button.click();
       fixture.detectChanges();
     };
-    // The digit is the first text of the button; a badge may follow it.
     const byText = (text: string) =>
-      choices().find((button) => button.firstChild?.textContent?.trim() === text)!;
+      choices().find((button) => button.querySelector('.number-value')?.textContent === text)!;
     return { fixture, root, choices, click, byText };
   }
 
