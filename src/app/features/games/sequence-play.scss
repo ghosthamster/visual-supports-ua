@@ -1,3 +1,5 @@
+@use 'feedback-marks';
+
 :host {
   --show-control-size: 4rem;
   --touch-target-min: 4rem;
@@ -171,6 +173,10 @@ button {
   font-size: var(--text-2xl);
   color: var(--color-primary);
 }
+@include feedback-marks.marks;
+.feedback {
+  position: relative;
+}
 // Done: the cards are all in their places, so the places can take the room.
 .finished {
   grid-template-rows: minmax(0, 1fr);
@@ -260,13 +266,6 @@ button {
   .celebrate {
     animation: pop var(--duration-slow) var(--ease-out) backwards;
     animation-delay: calc(var(--i) * 90ms);
-  }
-}
-// Without the wiggle, the retry shows as a ring made of box-shadow; the focus ring stays an outline.
-@media (prefers-reduced-motion: reduce) {
-  .retry {
-    border-style: dashed;
-    box-shadow: 0 0 0 3px var(--color-step-3-border);
   }
 }
 @keyframes wiggle {

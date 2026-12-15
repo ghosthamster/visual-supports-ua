@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { vocabularyPicture } from '../activities/activity-config';
 import { BUILTIN_SEQUENCES } from '../activities/sequences';
@@ -16,11 +17,25 @@ describe('SequencePlay', () => {
   const speak = vi.fn();
   const stop = vi.fn();
   const unavailable = signal(false);
+  const cues = {
+    enabled: signal(true),
+    right: vi.fn(),
+    again: vi.fn(),
+    done: vi.fn(),
+    sample: vi.fn(),
+    setEnabled: vi.fn(),
+  };
   beforeEach(() => {
     speak.mockReset();
     stop.mockReset();
     unavailable.set(false);
-    TestBed.configureTestingModule({ imports: [SequencePlay] }).overrideComponent(SequencePlay, {
+    [cues.right, cues.again, cues.done, cues.sample, cues.setEnabled].forEach((cue) =>
+      cue.mockClear(),
+    );
+    TestBed.configureTestingModule({
+      imports: [SequencePlay],
+      providers: [{ provide: FeedbackSoundService, useValue: cues }],
+    }).overrideComponent(SequencePlay, {
       set: { providers: [{ provide: UkSpeechService, useValue: { speak, stop, unavailable } }] },
     });
   });
@@ -172,6 +187,79 @@ describe('SequencePlay', () => {
     click(card(1));
     click(slots()[1]);
     expect(slots()[1].getAttribute('aria-label')).toBe('2 намилити руки');
+  });
+
+  describe('feedback marks and sounds', () => {
+    it('keeps the wrong try marked on the card and the place after the wiggle, until the next pick', () => {
+      const { card, slots, click, fixture, root } = start();
+      click(card(0));
+      click(slots()[2]);
+      expect(cues.again).toHaveBeenCalledTimes(1);
+      for (const element of [slots()[2], card(0)]) {
+        expect(element.classList).toContain('missed');
+        expect(element.querySelector('.badge--try')?.textContent).toBe('↻');
+      }
+      slots()[2].dispatchEvent(new Event('animationend'));
+      fixture.detectChanges();
+      expect(slots()[2].classList).not.toContain('retry');
+      expect(slots()[2].classList).toContain('missed');
+      expect(card(0).classList).toContain('missed');
+      expect(root.textContent).toContain('Спробуй ще раз');
+      // The names do not change, so a screen reader still hears the card and the place as before.
+      expect(card(0).getAttribute('aria-label')).toBe(wash.steps[0].label);
+      click(card(1));
+      expect(root.querySelector('.missed')).toBeNull();
+    });
+
+    it('marks a right place with a ✓ and stars, then plays the right cue; the last one plays the finish cue', () => {
+      const { card, slots, click, root, sequence } = start();
+      click(card(0));
+      click(slots()[0]);
+      expect(cues.right).toHaveBeenCalledTimes(1);
+      expect(slots()[0].classList).toContain('right');
+      expect(slots()[0].querySelector('.badge--right')?.textContent).toBe('✓');
+      expect(slots()[0].querySelector('app-feedback-burst')).toBeTruthy();
+      click(card(1));
+      expect(root.querySelector('.badge--right')).toBeNull();
+      click(slots()[1]);
+      expect(slots()[0].querySelector('.badge')).toBeNull();
+      for (let i = 2; i < sequence.steps.length; i++) {
+        click(card(i));
+        click(slots()[i]);
+      }
+      expect(cues.again).not.toHaveBeenCalled();
+      expect(cues.right).toHaveBeenCalledTimes(sequence.steps.length - 1);
+      expect(cues.done).toHaveBeenCalledTimes(1);
+      expect(root.querySelector('.feedback app-feedback-burst')).toBeTruthy();
+    });
+
+    it('without errorless help, «Перевірити» marks the right places ✓ and plays the try cue', () => {
+      const { card, slots, click, button, sequence } = start({ errorless: false });
+      // Put the first two cards in each other's places, the rest where they belong.
+      const order = sequence.steps.map((_, i) => (i === 0 ? 1 : i === 1 ? 0 : i));
+      order.forEach((step, slot) => {
+        click(card(step));
+        click(slots()[slot]);
+      });
+      expect(cues.again).not.toHaveBeenCalled();
+      click(button('Перевірити')!);
+      expect(cues.again).toHaveBeenCalledTimes(1);
+      expect(slots()[0].classList).toContain('look');
+      expect(slots()[2].classList).toContain('right');
+      expect(slots()[2].querySelector('.badge--right')).toBeTruthy();
+      expect(slots()[2].getAttribute('aria-label')).toMatch(/, правильно$/);
+      // Taking a card back for another try ends the marks.
+      click(slots()[0]);
+      expect(slots()[2].classList).not.toContain('right');
+    });
+
+    it('switches the sounds from the corner button', () => {
+      const { root } = start();
+      const toggle = root.querySelector<HTMLButtonElement>('.corner-btn--sound')!;
+      expect(toggle.getAttribute('aria-pressed')).toBe('true');
+      toggle.click();
+      expect(cues.setEnabled).toHaveBeenCalledWith(false);
+    });
   });
 
   it('does nothing when a place is tapped before a card is chosen', () => {

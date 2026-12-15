@@ -111,3 +111,59 @@ test.describe('touch controls', () => {
     await expect(page.getByText('Правильно!')).toBeVisible();
   });
 });
+
+test('a wrong answer stays marked and a right one shows ✓, with a switchable sound', async ({
+  page,
+}) => {
+  await page.goto('/number-shapes');
+  await page.getByLabel('Тип завдання').selectOption('number');
+  await page.getByRole('combobox', { name: 'Кількість' }).selectOption({ label: '6' });
+  const answer = await page
+    .locator('.problem svg')
+    .first()
+    .evaluate((el) => String(el.querySelectorAll('circle').length));
+  await page.getByRole('button', { name: 'Грати онлайн' }).click();
+  const group = page.getByRole('group', { name: 'Вибери відповідь' });
+  const wrong = String((Number(answer) + 1) % 21);
+  const sound = page.getByRole('button', { name: 'Звук' });
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  await group.getByRole('button', { name: wrong, exact: true }).click();
+  const missed = group.getByRole('button', { name: `${wrong}, спробуй ще раз` });
+  await expect(missed).toBeVisible();
+  await expect(missed.locator('.badge--try')).toBeVisible();
+  await expect(missed).not.toHaveCSS('box-shadow', 'none');
+  await expect(page.getByText('Спробуй ще раз.')).toBeVisible();
+  await page.waitForTimeout(700);
+  await expect(missed).toBeVisible();
+  await group.getByRole('button', { name: answer, exact: true }).click();
+  await expect(group.locator('.missed')).toHaveCount(0);
+  const right = group.getByRole('button', { name: `${answer}, правильно` });
+  await expect(right.locator('.badge--right')).toHaveText('✓');
+  await expect(right).toHaveClass(/right/);
+  // The choice of sound is kept on this device.
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await page.getByRole('button', { name: 'Грати онлайн' }).click();
+  await expect(page.getByRole('button', { name: 'Звук' })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('picture and sign answers are marked too, also with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/number-shapes');
+  await page.getByLabel('Тип завдання').selectOption('compare');
+  await page.getByRole('button', { name: 'Грати онлайн' }).click();
+  const group = page.getByRole('group', { name: 'Вибери відповідь' });
+  const [a, b] = await page
+    .locator('app-number-shape-problem svg')
+    .evaluateAll((els) => els.map((el) => el.querySelectorAll('circle').length));
+  const rightSign = a === b ? 'дорівнює' : a < b ? 'менше' : 'більше';
+  const wrongSign = rightSign === 'дорівнює' ? 'менше' : 'дорівнює';
+  await group.getByRole('button', { name: wrongSign, exact: true }).click();
+  const wrong = group.getByRole('button', { name: `${wrongSign}, спробуй ще раз` });
+  await expect(wrong.locator('.badge--try')).toBeVisible();
+  await expect(wrong).toHaveCSS('animation-name', 'none');
+  await expect(wrong).not.toHaveCSS('box-shadow', 'none');
+  await group.getByRole('button', { name: rightSign, exact: true }).click();
+  await expect(group.getByRole('button', { name: `${rightSign}, правильно` })).toHaveClass(/right/);
+});

@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { APP_LOCAL_STORAGE_KEYS } from '../src/app/core/app-storage';
 import { DEFAULT_CONFIG, STORAGE_KEY } from '../src/app/features/games/game-config';
 import {
   arasaacImageUrl,
@@ -909,4 +910,204 @@ test('with reduced motion nothing wiggles or pops, and the retry is still visibl
   }
   await expect(board.locator('.slot').first()).toHaveCSS('animation-name', 'none');
   await expect(board.locator('.star')).toHaveCSS('animation-name', 'none');
+});
+
+// Feedback: what was tapped, whether it was right, and a short sound.
+const FEEDBACK_SOUND_KEY = APP_LOCAL_STORAGE_KEYS.feedbackSound;
+
+/** Stands in for WebAudio and records the pitch of every note a game starts. */
+async function recordNotes(page: Page) {
+  await page.addInitScript(() => {
+    const notes: number[] = [];
+    (window as unknown as { __notes: number[] }).__notes = notes;
+    class FakeContext {
+      currentTime = 0;
+      state = 'running';
+      destination = {};
+      resume = () => Promise.resolve();
+      close = () => Promise.resolve();
+      createOscillator() {
+        return {
+          type: 'sine',
+          frequency: { setValueAtTime: (hz: number) => notes.push(Math.round(hz * 100) / 100) },
+          connect() {},
+          disconnect() {},
+          start() {},
+          stop() {},
+          addEventListener() {},
+        };
+      }
+      createGain() {
+        const param = {
+          setValueAtTime() {},
+          linearRampToValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        };
+        return { gain: param, connect() {}, disconnect() {} };
+      }
+    }
+    (window as unknown as { AudioContext: unknown }).AudioContext = FakeContext;
+  });
+}
+
+/** The notes played since the last call. */
+const takeNotes = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __notes: number[] }).__notes.splice(0));
+
+const RIGHT_NOTES = [523.25, 783.99];
+const AGAIN_NOTES = [440, 440];
+
+async function openShow(page: Page) {
+  await setup(page, 'Покажи…');
+  await play(page).click();
+  const board = dialog(page);
+  const word = (await board.getByRole('heading').innerText()).replace('Покажи, де ', '');
+  const labels = await board
+    .locator('.card')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')!));
+  const answer = labels.indexOf(word);
+  expect(answer, word).toBeGreaterThanOrEqual(0);
+  const cards = board.locator('.card');
+  return { board, right: cards.nth(answer), wrong: cards.nth(answer === 0 ? 1 : 0) };
+}
+
+for (const motion of ['no-preference', 'reduce'] as const) {
+  test(`show: a wrong card stays marked until the next tap, and the right one shows ✓ (${motion} motion)`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    const { board, right, wrong } = await openShow(page);
+    await wrong.click();
+    await expect(wrong).toHaveClass(/missed/);
+    await expect(wrong.locator('.badge--try')).toHaveText('↻');
+    await expect(wrong).not.toHaveCSS('box-shadow', 'none');
+    await expect(wrong).toHaveAttribute('aria-label', /, спробуй ще раз$/);
+    await expect(board.getByText('Спробуй ще раз', { exact: true })).toBeVisible();
+    // The wiggle is over long ago; the mark is still there.
+    await page.waitForTimeout(900);
+    await expect(wrong).toHaveCSS('animation-name', 'none');
+    await expect(wrong).toHaveClass(/missed/);
+    await expect(wrong.locator('.badge--try')).toBeVisible();
+    await right.click();
+    await expect(wrong).not.toHaveClass(/missed/);
+    await expect(right).toHaveClass(/found/);
+    await expect(right.locator('.badge--right')).toHaveText('✓');
+    await expect(right).toHaveAttribute('aria-label', /, правильно$/);
+    await expect(doneText(board)).toBeVisible();
+    // Stars only fly when motion is allowed.
+    await expect(board.locator('app-feedback-burst').first()).toHaveCSS(
+      'display',
+      motion === 'reduce' ? 'none' : 'block',
+    );
+  });
+}
+
+test('sorting: the bin that was tapped is marked, wrong or right, until the next card', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await setup(page, 'Розклади по групах');
+  await play(page).click();
+  const board = dialog(page);
+  const card = board.locator('.movable');
+  const bins = board.locator('.bin');
+  const bin = await binFor(card);
+  await card.click();
+  await bins.nth(bin === 0 ? 1 : 0).click();
+  await expect(bins.nth(bin === 0 ? 1 : 0)).toHaveClass(/missed/);
+  await expect(bins.nth(bin === 0 ? 1 : 0).locator('.badge--try')).toBeVisible();
+  await expect(bins.nth(bin)).not.toHaveClass(/missed|right/);
+  await bins.nth(bin).click();
+  await expect(bins.nth(bin)).toHaveClass(/right/);
+  await expect(bins.nth(bin).locator('.badge--right')).toHaveText('✓');
+  await expect(bins.nth(bin === 0 ? 1 : 0)).not.toHaveClass(/missed/);
+  await board.locator('.movable').click();
+  await expect(board.locator('.bin.right')).toHaveCount(0);
+});
+
+test('a sequence keeps the wrong try marked on the card and the place, and ticks the right place', async ({
+  page,
+}) => {
+  const id = 'wash-hands';
+  const board = await openSequence(page, [id]);
+  await stepCard(board, id, 1).click();
+  await board.locator('.slot').first().click();
+  await expect(board.locator('.slot.missed')).toHaveCount(1);
+  await expect(board.locator('.movable.missed .badge--try')).toBeVisible();
+  await expect(board.locator('.slot.retry')).toHaveCount(0);
+  await expect(board.locator('.slot.missed .badge--try')).toBeVisible();
+  await stepCard(board, id, 0).click();
+  await expect(board.locator('.missed')).toHaveCount(0);
+  await board.locator('.slot').first().click();
+  await expect(board.locator('.slot.right .badge--right')).toHaveText('✓');
+});
+
+test('sounds: a soft cue for right, for «try again» and for done; one switch for every game', async ({
+  page,
+}) => {
+  await recordNotes(page);
+  const { board, right, wrong } = await openShow(page);
+  const sound = board.getByRole('button', { name: /звукові сигнали$/ });
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  await expect(sound).toHaveAccessibleName('Вимкнути звукові сигнали');
+  await takeNotes(page);
+  await wrong.click();
+  expect(await takeNotes(page)).toEqual(AGAIN_NOTES);
+  await right.click();
+  // The only card in a «show» round: the round is done, so the finish arpeggio plays.
+  expect(await takeNotes(page)).toHaveLength(4);
+  // Off: silence, and the choice survives a reload.
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  expect(await takeNotes(page)).toEqual([]);
+  expect(await page.evaluate((key) => localStorage.getItem(key), FEEDBACK_SOUND_KEY)).toBe('off');
+  await page.getByRole('button', { name: 'Ще раз' }).click();
+  // Whether the tapped card is right or not, nothing sounds.
+  await board.locator('.card').first().click();
+  expect(await takeNotes(page)).toEqual([]);
+  await page.reload();
+  await play(page).click();
+  await expect(dialog(page).getByRole('button', { name: /звукові сигнали$/ })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+});
+
+test('sounds: a right place in a sequence plays the rising pair', async ({ page }) => {
+  await recordNotes(page);
+  const id = 'wash-hands';
+  const board = await openSequence(page, [id]);
+  await takeNotes(page);
+  await stepCard(board, id, 1).click();
+  await board.locator('.slot').first().click();
+  expect(await takeNotes(page)).toEqual(AGAIN_NOTES);
+  await stepCard(board, id, 0).click();
+  await board.locator('.slot').first().click();
+  expect(await takeNotes(page)).toEqual(RIGHT_NOTES);
+});
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test('the marks stay inside the cards and add no scrolling', async ({ page }) => {
+    const { board, right, wrong } = await openShow(page);
+    await wrong.click();
+    const inside = async (card: Locator, badge: string) => {
+      const [outer, inner] = [await card.boundingBox(), await card.locator(badge).boundingBox()];
+      expect(inner!.x).toBeGreaterThanOrEqual(outer!.x);
+      expect(inner!.y).toBeGreaterThanOrEqual(outer!.y);
+      expect(inner!.x + inner!.width).toBeLessThanOrEqual(outer!.x + outer!.width + 0.5);
+      expect(inner!.y + inner!.height).toBeLessThanOrEqual(outer!.y + outer!.height + 0.5);
+    };
+    await inside(wrong, '.badge--try');
+    await right.click();
+    await inside(right, '.badge--right');
+    for (const selector of ['.grid', '.stage']) {
+      const [client, scroll] = await board
+        .locator(selector)
+        .first()
+        .evaluate((el) => [el.clientWidth, el.scrollWidth]);
+      expect(scroll, selector).toBeLessThanOrEqual(client);
+    }
+    await expect(board.getByRole('button', { name: /звукові сигнали$/ })).toBeInViewport();
+  });
 });

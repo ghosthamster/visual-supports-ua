@@ -5,9 +5,20 @@
     <span id="progress">{{ step() + 1 }} із {{ tasks().length }}</span>
     <button class="vs-btn vs-btn--secondary" (click)="read(t)">Озвучити</button>
   }
+  <button
+    type="button"
+    class="vs-btn vs-btn--secondary"
+    [attr.aria-pressed]="cues.enabled()"
+    (click)="toggleCues()"
+  >
+    <span aria-hidden="true">{{ cues.enabled() ? '🔊' : '🔇' }}</span> Звук
+  </button>
 </div>
 <h1 tabindex="-1" #heading [attr.aria-describedby]="t ? 'progress' : null">
   {{ t ? titles[t.kind] : 'Готово!' }}
+  @if (!t) {
+    <app-feedback-burst [big]="true" />
+  }
 </h1>
 @if (t) {
   @if (voice.unavailable()) {
@@ -37,10 +48,13 @@
         <button
           class="vs-btn vs-btn--secondary tile"
           [disabled]="correct()"
-          [attr.aria-label]="names[sign]"
-          (click)="choice.set(sign)"
+          [class.missed]="choice() === sign && !correct()"
+          [class.right]="choice() === sign && correct()"
+          [attr.aria-label]="names[sign] + verdict(sign)"
+          (click)="choose(sign)"
         >
           <app-number-shape-sign [sign]="sign" [size]="68" units="px" [decorative]="true" />
+          <ng-container *ngTemplateOutlet="mark; context: { $implicit: sign }" />
         </button>
       }
     } @else if (t.kind === 'find') {
@@ -48,8 +62,10 @@
         <button
           class="vs-btn vs-btn--secondary tile"
           [disabled]="correct()"
-          [attr.aria-label]="'Фігура ' + n"
-          (click)="choice.set(n)"
+          [class.missed]="choice() === n && !correct()"
+          [class.right]="choice() === n && correct()"
+          [attr.aria-label]="'Фігура ' + n + verdict(n)"
+          (click)="choose(n)"
         >
           <app-number-shape-piece
             [value]="n"
@@ -59,6 +75,7 @@
             [label]="labels()"
             [decorative]="true"
           />
+          <ng-container *ngTemplateOutlet="mark; context: { $implicit: n }" />
         </button>
       }
     } @else {
@@ -67,10 +84,13 @@
           <button
             class="vs-btn vs-btn--secondary"
             [disabled]="correct()"
-            [class.vs-btn--success]="correct() && choice() === n"
-            (click)="choice.set(n)"
+            [class.missed]="choice() === n && !correct()"
+            [class.right]="choice() === n && correct()"
+            [attr.aria-label]="verdict(n) ? n + verdict(n) : null"
+            (click)="choose(n)"
           >
             {{ n }}
+            <ng-container *ngTemplateOutlet="mark; context: { $implicit: n }" />
           </button>
         }
       </div>
@@ -80,3 +100,14 @@
   <p>Усі завдання виконані.</p>
   <button class="vs-btn" (click)="step.set(0)">Ще раз</button>
 }
+
+<ng-template #mark let-value>
+  @if (choice() === value) {
+    @if (correct()) {
+      <span aria-hidden="true" class="badge badge--right">✓</span>
+      <app-feedback-burst />
+    } @else {
+      <span aria-hidden="true" class="badge badge--try">↻</span>
+    }
+  }
+</ng-template>

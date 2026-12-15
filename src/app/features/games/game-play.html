@@ -1,6 +1,7 @@
 <app-show-board
   [title]="title()"
-  [soundToggle]="false"
+  [cuesEnabled]="cues.enabled()"
+  (cuesEnabledChange)="setCues($event)"
   [showReset]="true"
   (resetBoard)="restart()"
   (exit)="exit.emit()"
@@ -58,14 +59,30 @@
               class="card bin"
               [attr.data-bin]="i"
               [class.retry]="retry() === i"
+              [class.missed]="missed().includes(i)"
+              [class.right]="fresh().includes(i)"
+              [class.fresh]="fresh().includes(i)"
               [class.drop-target]="dropBin() === i"
               [attr.aria-disabled]="!selected()"
-              [attr.aria-label]="bin.name"
-              (animationend)="retry.set(null)"
+              [attr.aria-label]="
+                bin.name +
+                (fresh().includes(i)
+                  ? ', правильно'
+                  : missed().includes(i)
+                    ? ', спробуй ще раз'
+                    : '')
+              "
+              (animationend)="endWiggle($event)"
               (click)="place(i)"
             >
               <app-symbol-image [symbol]="examples()![i]" />
               <span>{{ bin.name }}</span>
+              @if (fresh().includes(i)) {
+                <span aria-hidden="true" class="badge badge--right">✓</span>
+                <app-feedback-burst />
+              } @else if (missed().includes(i)) {
+                <span aria-hidden="true" class="badge badge--try">↻</span>
+              }
             </button>
           }
         </div>
@@ -75,16 +92,21 @@
         @for (card of round().cards; track $index; let i = $index) {
           @let found = matched().includes(i);
           @let hidden = game() === 'pairs' && !found && !opened().includes(i);
+          @let tryAgain = missed().includes(i);
           <button
             #topCard
             type="button"
             class="card"
             [class.back]="hidden"
             [class.found]="found"
+            [class.fresh]="fresh().includes(i)"
+            [class.missed]="tryAgain && !hidden"
             [class.retry]="retry() === i"
-            (animationend)="retry.set(null)"
+            (animationend)="endWiggle($event)"
             [attr.aria-label]="
-              hidden ? 'Картка ' + (i + 1) : card.labelUk + (found ? ', правильно' : '')
+              hidden
+                ? 'Картка ' + (i + 1)
+                : card.labelUk + (found ? ', правильно' : tryAgain ? ', спробуй ще раз' : '')
             "
             [attr.aria-disabled]="found || done()"
             (click)="choose(i)"
@@ -97,7 +119,12 @@
                 <span>{{ card.labelUk }}</span>
               }
               @if (found) {
-                <span aria-hidden="true" class="mark">✓</span>
+                <span aria-hidden="true" class="badge badge--right">✓</span>
+              } @else if (tryAgain) {
+                <span aria-hidden="true" class="badge badge--try">↻</span>
+              }
+              @if (fresh().includes(i)) {
+                <app-feedback-burst />
               }
             }
           </button>
@@ -112,6 +139,9 @@
         @if (feedback() === 'success') {
           <span aria-hidden="true" class="star">★</span>
           {{ done() ? 'Готово!' : 'Чудово!' }}
+          @if (done()) {
+            <app-feedback-burst [big]="true" />
+          }
         } @else if (feedback() === 'retry') {
           Спробуй ще раз
         }

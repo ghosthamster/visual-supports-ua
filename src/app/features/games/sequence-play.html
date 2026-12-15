@@ -1,6 +1,7 @@
 <app-show-board
   [title]="title"
-  [soundToggle]="false"
+  [cuesEnabled]="cues.enabled()"
+  (cuesEnabledChange)="setCues($event)"
   [showReset]="true"
   (resetBoard)="restart()"
   (exit)="exit.emit()"
@@ -31,11 +32,14 @@
             [class.look]="flagged"
             [class.celebrate]="finished()"
             [class.retry]="retry()?.slot === i"
+            [class.missed]="missed()?.slot === i"
+            [class.right]="confirmed().includes(i)"
+            [class.fresh]="burst() === i"
             [class.drop-target]="dropSlot() === i"
             [style.--i]="i"
             [attr.aria-disabled]="isLocked(i)"
             [attr.aria-label]="slotLabel(i)"
-            (animationend)="clearRetry()"
+            (animationend)="endWiggle($event)"
             (click)="tapSlot(i)"
           >
             <span class="number" aria-hidden="true">{{ i + 1 }}</span>&ngsp;
@@ -44,6 +48,14 @@
               @if (config().labels) {
                 <span class="caption">{{ step.label }}</span>
               }
+            }
+            @if (confirmed().includes(i)) {
+              <span aria-hidden="true" class="badge badge--right">✓</span>
+            } @else if (missed()?.slot === i) {
+              <span aria-hidden="true" class="badge badge--try">↻</span>
+            }
+            @if (burst() === i) {
+              <app-feedback-burst />
             }
           </button>
         }
@@ -58,10 +70,11 @@
             [class.gone]="placed().includes(index)"
             [class.dragging]="dragging() === index"
             [class.retry]="retry()?.card === index"
+            [class.missed]="missed()?.card === index"
             [attr.aria-pressed]="selected() === index"
             [attr.aria-label]="step.label"
             [style.transform]="dragging() === index ? offset() : ''"
-            (animationend)="clearRetry()"
+            (animationend)="endWiggle($event)"
             (click)="pick(index, $event)"
             (pointerdown)="startDrag($event, index)"
             (pointermove)="moveDrag($event)"
@@ -72,6 +85,9 @@
             <app-symbol-image [symbol]="step.symbol" />
             @if (config().labels) {
               <span class="caption">{{ step.label }}</span>
+            }
+            @if (missed()?.card === index) {
+              <span aria-hidden="true" class="badge badge--try">↻</span>
             }
           </button>
         }
@@ -86,6 +102,9 @@
           @case ('success') {
             <span class="star">★</span>
             {{ finished() ? 'Готово!' : 'Чудово!' }}
+            @if (finished()) {
+              <app-feedback-burst [big]="true" />
+            }
           }
           @case ('retry') {
             Спробуй ще раз

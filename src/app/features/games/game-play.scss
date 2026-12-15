@@ -1,3 +1,5 @@
+@use 'feedback-marks';
+
 :host {
   --show-control-size: 4rem;
   --touch-target-min: 4rem;
@@ -108,16 +110,6 @@ button {
   color: var(--color-step-2-text);
   border-color: var(--color-step-2-border);
 }
-.mark {
-  position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
-  background: var(--color-success);
-  color: var(--color-on-success);
-  border-radius: var(--radius-pill);
-  width: 1.4em;
-  line-height: 1.4;
-}
 .star {
   display: inline-block;
   font-size: var(--text-2xl);
@@ -151,7 +143,7 @@ button {
   min-height: clamp(8rem, 24dvh, 16rem);
   border-style: dashed;
   background: var(--color-surface-raised);
-  &[aria-disabled='false'] {
+  &[aria-disabled='false']:not(.missed) {
     border-style: solid;
   }
   &.drop-target {
@@ -162,6 +154,10 @@ button {
     max-height: 14dvh;
     max-width: 10rem;
   }
+}
+@include feedback-marks.marks;
+.feedback {
+  position: relative;
 }
 @media (min-width: 641px) and (max-width: 820px) {
   header {
@@ -229,7 +225,6 @@ button {
   .retry {
     animation: wiggle var(--duration-slow) var(--ease-standard);
   }
-  .mark,
   .star {
     animation: appear var(--duration-normal) var(--ease-out);
   }

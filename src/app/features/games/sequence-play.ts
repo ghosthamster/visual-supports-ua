@@ -15,11 +15,13 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { nextSequenceSeed } from '../activities/generator';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { SymbolImage } from '../symbols/symbol-image';
 import { type CardDrag, dropTarget, startCardDrag } from './drop-target';
+import { FeedbackBurst } from './feedback-burst';
 import type { GameConfig } from './game-config';
 import { sequenceRound, type SequenceSource, type SequenceStepCard } from './rounds';
 
@@ -28,7 +30,7 @@ const DRAG_THRESHOLD = 8;
 
 @Component({
   selector: 'app-sequence-play',
-  imports: [ShowBoard, SymbolImage],
+  imports: [FeedbackBurst, ShowBoard, SymbolImage],
   providers: [UkSpeechService],
   templateUrl: './sequence-play.html',
   styleUrl: './sequence-play.scss',
@@ -40,6 +42,7 @@ export class SequencePlay {
   readonly exit = output<void>();
   private readonly speech = inject(UkSpeechService);
   protected readonly unavailable = this.speech.unavailable;
+  protected readonly cues = inject(FeedbackSoundService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly slotButtons = viewChildren<ElementRef<HTMLButtonElement>>('slotButton');
@@ -78,7 +81,14 @@ export class SequencePlay {
     Array<number | null>(this.round().steps.length).fill(null),
   );
   protected readonly selected = signal<number | null>(null);
+  /** The wiggle after a wrong place; it ends by itself. */
   protected readonly retry = signal<{ card: number; slot: number } | null>(null);
+  /** The card and place of the last wrong try. The mark stays until the child's next action. */
+  protected readonly missed = signal<{ card: number; slot: number } | null>(null);
+  /** Places that are right and show a ✓ until the next action: the one just filled, or after a check. */
+  protected readonly confirmed = signal<number[]>([]);
+  /** The place just filled correctly; a small burst of stars flies out of it. */
+  protected readonly burst = signal<number | null>(null);
   /** Slots that «Перевірити» found out of place; neutral, and cleared by the next move. */
   protected readonly marked = signal<number[]>([]);
   protected readonly finished = signal(false);
@@ -103,7 +113,12 @@ export class SequencePlay {
   // A filled place starts with its visible text, the number and the caption, as an accessible name should.
   protected slotLabel(slot: number) {
     const step = this.stepAt(slot);
-    const flag = this.marked().includes(slot) ? ', подивись ще раз' : '';
+    const flag = this.marked().includes(slot)
+      ? ', подивись ще раз'
+      : this.confirmed().includes(slot) && !this.errorless()
+        ? ', правильно'
+        : '';
+    // A wrong try is announced by the status line; the names of the card and place stay as they are.
     return step ? slot + 1 + ' ' + step.label + flag : 'Місце ' + (slot + 1) + ', порожнє';
   }
 
@@ -130,6 +145,9 @@ export class SequencePlay {
     this.selected.set(null);
     this.retry.set(null);
     this.marked.set([]);
+    this.missed.set(null);
+    this.confirmed.set([]);
+    this.burst.set(null);
     this.finished.set(false);
     this.feedback.set(null);
     this.announcement.set('');
@@ -195,7 +213,11 @@ export class SequencePlay {
       // The card goes back to the tray with a neutral wiggle.
       this.selected.set(null);
       this.retry.set({ card, slot });
+      this.missed.set({ card, slot });
+      this.confirmed.set([]);
+      this.burst.set(null);
       this.feedback.set('retry');
+      this.cues.again();
       this.announcement.set(
         'Спроба ' + ++this.attempts + '. ' + step.label + ': спробуй інше місце',
       );
@@ -204,9 +226,13 @@ export class SequencePlay {
     }
     this.put(card, slot);
     this.say(step);
+    this.missed.set(null);
+    this.confirmed.set([slot]);
+    this.burst.set(slot);
     this.feedback.set('success');
     this.attempts = 0;
     if (this.full()) return this.complete(step.label);
+    this.cues.right();
     this.announcement.set(step.label + ' — чудово!');
     this.focusTray();
   }
@@ -239,7 +265,9 @@ export class SequencePlay {
     const wrong = this.placed().flatMap((step, slot) => (step === slot ? [] : [slot + 1]));
     if (!wrong.length) return this.complete();
     this.marked.set(wrong.map((slot) => slot - 1));
+    this.confirmed.set(this.placed().flatMap((step, slot) => (step === slot ? [slot] : [])));
     this.feedback.set('look');
+    this.cues.again();
     this.announcement.set(
       'Подивись ще раз: ' + (wrong.length > 1 ? 'місця ' : 'місце ') + wrong.join(', '),
     );
@@ -250,12 +278,16 @@ export class SequencePlay {
     this.finished.set(true);
     this.feedback.set('success');
     this.marked.set([]);
+    this.cues.done();
     this.announcement.set((last ? last + ' — ' : '') + 'Готово!');
     afterNextRender(() => this.advanceButton()?.nativeElement.focus(), { injector: this.injector });
   }
 
   private clearMarks() {
     if (this.marked().length) this.marked.set([]);
+    if (this.confirmed().length) this.confirmed.set([]);
+    this.missed.set(null);
+    this.burst.set(null);
     if (this.feedback() === 'look') this.feedback.set(null);
   }
 
@@ -322,7 +354,13 @@ export class SequencePlay {
     this.dropSlot.set(null);
   }
 
-  protected clearRetry() {
-    this.retry.set(null);
+  protected setCues(on: boolean) {
+    this.cues.setEnabled(on);
+    if (on) this.cues.sample();
+  }
+
+  /** Only the card's own wiggle ends it; the badge and the stars have animations of their own. */
+  protected endWiggle(event: Event) {
+    if (event.target === event.currentTarget) this.retry.set(null);
   }
 }
