@@ -81,7 +81,7 @@
                 class="btn icon danger"
                 [attr.aria-label]="'Видалити: ' + record.labelUk"
                 title="Видалити"
-                (click)="askDelete(record)"
+                (click)="askDelete(record, $event)"
               >
                 🗑
               </button>
@@ -110,26 +110,41 @@
     #deleteDialog
     class="confirm-delete"
     aria-labelledby="delete-title"
+    (cancel)="deleting() ? $event.preventDefault() : undefined"
     (close)="onDeleteDialogClosed()"
   >
     @if (toDelete(); as record) {
       <h2 id="delete-title">Видалити «{{ record.labelUk }}»?</h2>
       @if (usageText(); as usage) {
         <p class="warning" role="alert">
-          Цей символ використовується {{ usage.places }}. Якщо видалити його, картинка зникне
-          з усіх цих матеріалів.
+          Цей символ використовується {{ usage.places }}. Якщо видалити його, картинка зникне з усіх
+          цих матеріалів.
         </p>
       } @else {
         <p>Символ зникне з вашої бібліотеки.</p>
       }
       <div class="row">
-        <button type="button" class="btn" autofocus (click)="closeDelete()">Скасувати</button>
+        <button type="button" class="btn" autofocus [disabled]="deleting()" (click)="closeDelete()">
+          Скасувати
+        </button>
         @if (usageText(); as usage) {
-          <button type="button" class="btn danger solid" (click)="confirmDelete(true)">
+          <button
+            type="button"
+            class="btn danger solid"
+            [disabled]="deleting()"
+            (click)="confirmDelete(true)"
+          >
             Видалити й прибрати з {{ usage.sources }}
           </button>
         } @else {
-          <button type="button" class="btn danger solid" (click)="confirmDelete()">Видалити</button>
+          <button
+            type="button"
+            class="btn danger solid"
+            [disabled]="deleting()"
+            (click)="confirmDelete()"
+          >
+            Видалити
+          </button>
         }
       </div>
     }

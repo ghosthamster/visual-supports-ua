@@ -54,12 +54,16 @@
   </div>
 </article>
 <app-share-dialog #share [board]="b" />
-<dialog #confirm aria-label="Видалити дошку">
+<dialog
+  #confirm
+  (cancel)="busy() ? $event.preventDefault() : undefined"
+  aria-label="Видалити дошку"
+>
   <h2>Видалити дошку «{{ b.title }}»?</h2>
   <p>Цю дію неможливо скасувати.</p>
   <div class="row">
-    <button (click)="confirm.close()">Скасувати</button>
-    <button class="danger" [disabled]="busy()" (click)="confirm.close(); act('delete')">
+    <button [disabled]="busy()" (click)="confirm.close()">Скасувати</button>
+    <button class="danger" [disabled]="busy()" (click)="act('delete', '', confirm)">
       Видалити
     </button>
   </div>

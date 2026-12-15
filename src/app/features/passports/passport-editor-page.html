@@ -66,8 +66,8 @@
   </div>
 
   <p class="hint">
-    Пишіть коротко й від першої особи, ніби говорить дитина. Картинка до кожного пункту —
-    за бажанням. Зміни зберігаються самі.
+    Пишіть коротко й від першої особи, ніби говорить дитина. Картинка до кожного пункту — за
+    бажанням. Зміни зберігаються самі.
   </p>
 
   <section class="section-card" aria-labelledby="identity-heading">
@@ -160,7 +160,9 @@
                   ' розділу «' +
                   meta.title +
                   '»: ' +
-                  (item.symbolId ? 'змінити «' + (data.labels().get(item.symbolId) || 'без підпису') + '»' : 'обрати')
+                  (item.symbolId
+                    ? 'змінити «' + (data.labels().get(item.symbolId) || 'без підпису') + '»'
+                    : 'обрати')
                 "
                 (click)="openItemPicker(meta.id, i)"
               >
@@ -174,7 +176,9 @@
                 <button
                   type="button"
                   class="link-btn"
-                  [attr.aria-label]="'Прибрати картинку пункту ' + (i + 1) + ' розділу «' + meta.title + '»'"
+                  [attr.aria-label]="
+                    'Прибрати картинку пункту ' + (i + 1) + ' розділу «' + meta.title + '»'
+                  "
                   (click)="clearItemSymbol(meta.id, i)"
                 >
                   Прибрати
@@ -202,7 +206,9 @@
                 class="vs-btn vs-btn--secondary icon-btn"
                 [id]="'move-up-' + meta.id + '-' + i"
                 [disabled]="i === 0"
-                [attr.aria-label]="'Перемістити пункт ' + (i + 1) + ' розділу «' + meta.title + '» вище'"
+                [attr.aria-label]="
+                  'Перемістити пункт ' + (i + 1) + ' розділу «' + meta.title + '» вище'
+                "
                 title="Вище"
                 (click)="moveItem(meta, i, -1)"
               >
@@ -213,7 +219,9 @@
                 class="vs-btn vs-btn--secondary icon-btn"
                 [id]="'move-down-' + meta.id + '-' + i"
                 [disabled]="i === items.length - 1"
-                [attr.aria-label]="'Перемістити пункт ' + (i + 1) + ' розділу «' + meta.title + '» нижче'"
+                [attr.aria-label]="
+                  'Перемістити пункт ' + (i + 1) + ' розділу «' + meta.title + '» нижче'
+                "
                 title="Нижче"
                 (click)="moveItem(meta, i, 1)"
               >
@@ -223,7 +231,7 @@
                 type="button"
                 class="vs-btn vs-btn--secondary"
                 [attr.aria-label]="'Видалити пункт ' + (i + 1) + ' розділу «' + meta.title + '»'"
-                (click)="removeItem(meta, i)"
+                (click)="removeItem(meta, i, $event)"
               >
                 Видалити
               </button>

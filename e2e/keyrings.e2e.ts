@@ -23,10 +23,7 @@ async function expectNoSeriousViolations(page: Page): Promise<void> {
 async function createFromPreset(page: Page, title = 'Мої прохання'): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Більше' }).click();
-  await page
-    .locator('#more-nav-popover')
-    .getByRole('link', { name: 'Картки на брелок' })
-    .click();
+  await page.locator('#more-nav-popover').getByRole('link', { name: 'Картки на брелок' }).click();
   await page.waitForURL(/\/keyrings$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Картки на брелок' })).toBeVisible();
   await page.getByRole('button', { name: new RegExp(`^${title}`) }).click();
@@ -112,9 +109,9 @@ test('create a set from a preset, edit it, print it to PDF and restore it from a
   await expect(page.getByRole('link', { name: 'Мої прохання' })).toHaveCount(0);
 
   await page.goto('/settings');
-  await page.locator('input[type="file"][aria-label="Файл резервної копії"]').setInputFiles(
-    backupPath,
-  );
+  await page
+    .locator('input[type="file"][aria-label="Файл резервної копії"]')
+    .setInputFiles(backupPath);
   const restore = page.getByRole('dialog', { name: 'Відновити дані' });
   await expect(restore).toContainText('наборів на брелок — 1');
   await restore.getByRole('button', { name: 'Об’єднати' }).click();
@@ -151,7 +148,9 @@ test('focus follows the card through the picker, reordering and removal', async 
   await expect(add).toBeFocused();
 });
 
-test('symbol deletion warns about the set and preserves the edited card label', async ({ page }) => {
+test('symbol deletion warns about the set and preserves the edited card label', async ({
+  page,
+}) => {
   await createFromPreset(page);
   const editorUrl = page.url();
   const label = page.getByLabel('Підпис картки 1', { exact: true });

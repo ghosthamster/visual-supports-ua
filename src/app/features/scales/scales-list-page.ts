@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
+import { announceText } from '../../core/announce';
+import { rememberRemovalFocus } from '../../core/removal-focus';
 import type { Scale } from '../../core/scale';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { VocabularyService } from '../../core/services/vocabulary.service';
@@ -32,6 +34,7 @@ export class ScalesListPage {
   protected readonly scales = signal<Scale[] | undefined>(undefined);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  protected readonly status = signal('');
 
   constructor() {
     from(this.repo.scales)
@@ -78,11 +81,15 @@ export class ScalesListPage {
     }
   }
 
-  protected async remove(scale: Scale): Promise<void> {
+  protected async remove(scale: Scale, event: Event): Promise<void> {
     if (!confirm(`Видалити шкалу «${scale.title}»?`)) return;
     this.error.set('');
+    this.status.set('');
+    const restoreFocus = rememberRemovalFocus(event.target, '.saved-card', '#saved-heading');
     try {
       await this.repo.delete(scale.id);
+      announceText(this.status, `Шкалу «${scale.title}» видалено.`);
+      restoreFocus();
     } catch {
       this.error.set('Не вдалося видалити шкалу.');
     }
