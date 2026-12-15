@@ -152,23 +152,3 @@ h3 {
     text-decoration: none;
   }
 }
-
-.confirm-dialog {
-  max-width: min(32rem, calc(100vw - var(--space-8)));
-  padding: var(--space-5);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: var(--border-width-card) solid var(--color-card-border);
-  border-radius: var(--radius-lg);
-
-  p {
-    margin: var(--space-3) 0;
-  }
-}
-
-.confirm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}

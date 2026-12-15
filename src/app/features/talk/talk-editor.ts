@@ -88,7 +88,9 @@ export class TalkEditor {
   private readonly made = new Set<string>();
 
   constructor() {
-    void this.load(inject(ActivatedRoute).snapshot.paramMap.get('id')!);
+    const route = inject(ActivatedRoute).snapshot;
+    // «Друк» in the list of boards opens the editor straight on the print preview.
+    void this.load(route.paramMap.get('id')!, route.queryParamMap.get('print') === '1');
     this.destroy.onDestroy(() => {
       // Wait for a save that is still running, so a recording it stores is not deleted under it.
       void (this.saving ?? Promise.resolve()).then(() =>
@@ -110,7 +112,7 @@ export class TalkEditor {
     });
   }
 
-  private async load(id: string) {
+  private async load(id: string, openPrint = false) {
     try {
       const board = await this.repo.get(id);
       if (!board) {
@@ -119,6 +121,7 @@ export class TalkEditor {
       }
       this.records.set(await this.repo.pictures(board));
       this.board.set(board);
+      if (openPrint) this.openPreview();
     } catch {
       this.error.set('Не вдалося відкрити дошку.');
     }

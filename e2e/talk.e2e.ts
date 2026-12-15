@@ -425,3 +425,38 @@ test('a restored board whose pictures are missing keeps every word as a label-on
   // The only missing file is the voice list the test setup withholds: no picture was requested.
   expect([...new Set(notFound)]).toEqual(['/audio/manifest.json']);
 });
+
+test('a saved board in the list opens in the child view and in the print preview', async ({
+  page,
+}) => {
+  await start(page, 'Порожня дошка');
+  const title = (await page.getByLabel('Назва дошки').inputValue()).trim();
+  await page.goto('/talk');
+  const row = page.locator('.saved', { hasText: title });
+  await row.getByRole('link', { name: `Показати дошку «${title}»` }).click();
+  await expect(page).toHaveURL(/\/talk\/[^/]+\/show$/);
+  await expect(page.getByRole('dialog')).toBeVisible();
+
+  await page.goto('/talk');
+  await page
+    .locator('.saved', { hasText: title })
+    .getByRole('link', { name: /^Друк дошки/ })
+    .click();
+  await expect(page).toHaveURL(/\/talk\/[^/]+\?print=1$/);
+  await expect(page.getByRole('heading', { name: 'Друк на A4' })).toBeVisible();
+  await page.getByRole('button', { name: '← До редагування' }).click();
+  await expect(page.getByLabel('Назва дошки')).toBeVisible();
+});
+
+test('the saved-board row keeps its actions inside the page at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await start(page, 'Порожня дошка');
+  await page.goto('/talk');
+  await expect(
+    page
+      .locator('.saved')
+      .first()
+      .getByRole('link', { name: /^Показати/ }),
+  ).toBeVisible();
+  expect(await horizontalOverflow(page)).toBe(0);
+});

@@ -86,11 +86,38 @@
             type="button"
             class="vs-btn vs-btn--quiet vs-btn--danger"
             [attr.aria-label]="'Видалити «' + scale.title + '»'"
-            (click)="remove(scale, $event)"
+            (click)="confirm.showModal()"
           >
             Видалити
           </button>
         </div>
+        <dialog
+          #confirm
+          class="confirm-dialog"
+          [attr.aria-label]="'Видалити шкалу «' + scale.title + '»'"
+          (cancel)="busy() ? $event.preventDefault() : undefined"
+        >
+          <h3>Видалити шкалу «{{ scale.title }}»?</h3>
+          <p>Цю дію неможливо скасувати.</p>
+          <div class="confirm-actions">
+            <button
+              type="button"
+              class="vs-btn vs-btn--secondary"
+              [disabled]="busy()"
+              (click)="confirm.close()"
+            >
+              Скасувати
+            </button>
+            <button
+              type="button"
+              class="vs-btn vs-btn--danger"
+              [disabled]="busy()"
+              (click)="remove(scale, $event, confirm)"
+            >
+              Видалити
+            </button>
+          </div>
+        </dialog>
       </div>
     } @empty {
       @if (scales()) {

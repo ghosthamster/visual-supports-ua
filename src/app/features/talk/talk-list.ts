@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
 import { announceText } from '../../core/announce';
-import { rememberRemovalFocus } from '../../core/removal-focus';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { TalkBoard } from '../../core/talk-board';
 import { SymbolImage } from '../symbols/symbol-image';
@@ -68,15 +68,61 @@ import { savedFirst } from '../../core/saved-first';
       <h2 id="saved-heading">Збережені дошки</h2>
       @for (board of boards(); track board.id) {
         <div class="row saved vs-card">
-          <a [routerLink]="['/talk', board.id]">{{ board.title }} · {{ board.size }}</a>
-          <button
-            type="button"
-            class="vs-btn vs-btn--quiet vs-btn--danger"
-            [attr.aria-label]="'Видалити «' + board.title + '»'"
-            (click)="remove(board, $event)"
+          <a class="saved-title" [routerLink]="['/talk', board.id]"
+            >{{ board.title }} · {{ board.size }}</a
           >
-            Видалити
-          </button>
+          <div class="saved-actions">
+            <a
+              class="vs-btn vs-btn--secondary"
+              [attr.aria-label]="'Показати дошку «' + board.title + '»'"
+              [routerLink]="['/talk', board.id, 'show']"
+            >
+              Показати
+            </a>
+            <a
+              class="vs-btn vs-btn--quiet"
+              [attr.aria-label]="'Друк дошки «' + board.title + '»'"
+              [routerLink]="['/talk', board.id]"
+              [queryParams]="{ print: 1 }"
+            >
+              Друк
+            </a>
+            <button
+              type="button"
+              class="vs-btn vs-btn--quiet vs-btn--danger"
+              [attr.aria-label]="'Видалити «' + board.title + '»'"
+              (click)="confirm.showModal()"
+            >
+              Видалити
+            </button>
+          </div>
+          <dialog
+            #confirm
+            class="confirm-dialog"
+            [attr.aria-label]="'Видалити дошку «' + board.title + '»'"
+            (cancel)="busy() ? $event.preventDefault() : undefined"
+          >
+            <h3>Видалити дошку «{{ board.title }}»?</h3>
+            <p>Цю дію неможливо скасувати.</p>
+            <div class="confirm-actions">
+              <button
+                type="button"
+                class="vs-btn vs-btn--secondary"
+                [disabled]="busy()"
+                (click)="confirm.close()"
+              >
+                Скасувати
+              </button>
+              <button
+                type="button"
+                class="vs-btn vs-btn--danger"
+                [disabled]="busy()"
+                (click)="remove(board, $event, confirm)"
+              >
+                Видалити
+              </button>
+            </div>
+          </dialog>
         </div>
       } @empty {
         @if (boards()) {
@@ -124,17 +170,31 @@ export class TalkList {
     }
   }
 
-  protected async remove(board: TalkBoard, event: Event) {
-    if (!confirm('Видалити дошку «' + board.title + '»?')) return;
+  /**
+   * `dialog` is the confirm dialog: it stays open (its button disabled) until the delete is done,
+   * so a double click on «Видалити» cannot reach the link lying under it.
+   */
+  protected async remove(board: TalkBoard, event: Event, dialog: HTMLDialogElement) {
+    if (this.busy()) return;
+    this.busy.set(true);
     this.error.set('');
     this.status.set('');
     const restoreFocus = rememberRemovalFocus(event.target, '.saved', '#saved-heading');
+    let deleted = false;
     try {
       await this.repo.delete(board.id);
+      deleted = true;
       announceText(this.status, `Дошку «${board.title}» видалено.`);
-      restoreFocus();
     } catch {
       this.error.set('Не вдалося видалити дошку.');
+    } finally {
+      this.busy.set(false);
+      dialog.close();
+      if (deleted) {
+        // A second click of a double click must not reach the page under the closing dialog.
+        swallowClicksBriefly();
+        restoreFocus();
+      }
     }
   }
 }

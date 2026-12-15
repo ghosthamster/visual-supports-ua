@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { from } from 'rxjs';
 import type { KeyringSet } from '../../core/keyring';
 import { announceText } from '../../core/announce';
-import { rememberRemovalFocus } from '../../core/removal-focus';
+import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { KeyringRepository } from '../../core/services/keyring-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { normalizeFontName } from '../boards/board-ui.types';
@@ -70,17 +70,31 @@ export class KeyringsListPage {
     return this.create(buildKeyringPreset(preset));
   }
 
-  protected async remove(set: KeyringSet, event: Event): Promise<void> {
-    if (!confirm(`Видалити набір «${set.title}»?`)) return;
+  /**
+   * `dialog` is the confirm dialog: it stays open (its button disabled) until the delete is done,
+   * so a double click on «Видалити» cannot reach the link lying under it.
+   */
+  protected async remove(set: KeyringSet, event: Event, dialog: HTMLDialogElement): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
     this.error.set('');
     this.status.set('');
     const restoreFocus = rememberRemovalFocus(event.target, '.saved-card', '#saved-heading');
+    let deleted = false;
     try {
       await this.repo.delete(set.id);
+      deleted = true;
       announceText(this.status, `Набір «${set.title}» видалено.`);
-      restoreFocus();
     } catch {
       this.error.set('Не вдалося видалити набір.');
+    } finally {
+      this.busy.set(false);
+      dialog.close();
+      if (deleted) {
+        // A second click of a double click must not reach the page under the closing dialog.
+        swallowClicksBriefly();
+        restoreFocus();
+      }
     }
   }
 

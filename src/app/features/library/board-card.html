@@ -34,6 +34,8 @@
     @if (!editing()) {
       <div class="actions">
         <a class="secondary" [routerLink]="['/board', b.id, 'edit']">Відкрити</a>
+        <a [routerLink]="['/board', b.id, 'show']">Показати</a>
+        <a [routerLink]="['/board', b.id, 'print']">Друк</a>
         <button
           type="button"
           class="quiet"
@@ -43,8 +45,6 @@
         >
           •••
         </button>
-        <a [routerLink]="['/board', b.id, 'show']">Показати</a>
-        <a [routerLink]="['/board', b.id, 'print']">Друк</a>
       </div>
       @if (more()) {
         <div class="more">

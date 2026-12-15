@@ -181,6 +181,30 @@ a.vs-btn {
   box-shadow: var(--shadow-md);
 }
 
+/*
+ * A styled delete confirmation: a modal <dialog class="confirm-dialog"> with a heading, one line of
+ * text and a .confirm-actions row (Скасувати, then the danger button). Used by every list page.
+ */
+.confirm-dialog {
+  max-width: min(32rem, calc(100vw - var(--space-8)));
+  padding: var(--space-5);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-card) solid var(--color-card-border);
+  border-radius: var(--radius-lg);
+
+  p {
+    margin: var(--space-3) 0;
+  }
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 .vs-tile {
   background: var(--color-surface-tint);
   border-radius: var(--radius-md);
