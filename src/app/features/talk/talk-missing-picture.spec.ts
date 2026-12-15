@@ -1,11 +1,14 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
+import type { SymbolRecord } from '../../core/models';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { setupTestDb } from '../../core/services/test-db';
 import type { TalkBoard } from '../../core/talk-board';
+import { SymbolPicker } from '../symbols/symbol-picker';
 import { TalkEditor } from './talk-editor';
 import { TalkPrint } from './talk-print';
 import { TalkShow } from './talk-show';
@@ -25,6 +28,12 @@ const board: TalkBoard = {
   createdAt: 1,
   updatedAt: 100,
 };
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => (resolve = done));
+  return { promise, resolve };
+}
 
 describe('a talk cell whose picture is missing', () => {
   let consoleError: ReturnType<typeof vi.spyOn>;
@@ -97,20 +106,28 @@ describe('a talk cell whose picture is missing', () => {
     expect(consoleError).not.toHaveBeenCalled();
   });
 
-  it('drops a picture deleted in another tab from the open editor once the board is saved', async () => {
+  const picture: SymbolRecord = {
+    id: 'arasaac:1',
+    source: 'arasaac',
+    sourceId: '1',
+    labelUk: 'малювати',
+    keywords: [],
+    imageUrl: 'https://example.test/1.png',
+    attribution: '',
+  };
+
+  async function openEditor(
+    missingPictures: (ids: Iterable<string>) => Promise<Set<string>>,
+    pictures = [picture],
+  ) {
     const shown: TalkBoard = {
       ...board,
-      cells: [{ symbolId: 'arasaac:1', label: 'малювати' }, null, null, null],
+      cells: board.cells.map((_, i) => {
+        const record = pictures[i];
+        return record ? { symbolId: record.id, label: record.labelUk } : null;
+      }),
     };
-    const record = {
-      id: 'arasaac:1',
-      source: 'arasaac' as const,
-      sourceId: '1',
-      labelUk: 'малювати',
-      keywords: [],
-      imageUrl: 'https://example.test/1.png',
-      attribution: '',
-    };
+    const save = vi.fn(async (saved: TalkBoard) => ({ ...saved, updatedAt: saved.updatedAt + 1 }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -118,10 +135,9 @@ describe('a talk cell whose picture is missing', () => {
           provide: TalkBoardRepository,
           useValue: {
             get: vi.fn(async () => shown),
-            pictures: vi.fn(async () => new Map([[record.id, record]])),
-            save: vi.fn(async (saved: TalkBoard) => ({ ...saved, updatedAt: saved.updatedAt + 1 })),
-            // Another tab has deleted the picture since the editor loaded it.
-            missingPictures: vi.fn(async () => new Set([record.id])),
+            pictures: vi.fn(async () => new Map(pictures.map((record) => [record.id, record]))),
+            save,
+            missingPictures,
           },
         },
       ],
@@ -130,16 +146,83 @@ describe('a talk cell whose picture is missing', () => {
     const editor = await harness.navigateByUrl('/talk/talk-1', TalkEditor);
     await harness.fixture.whenStable();
     harness.detectChanges();
-    const cells = () => harness.routeNativeElement!.querySelector<HTMLElement>('.grid')!;
-    expect(cells().querySelector('img')).not.toBeNull();
+    const root = harness.routeNativeElement!;
+    const rename = (title: string) => {
+      const input = root.querySelector<HTMLInputElement>('.title input')!;
+      input.value = title;
+      input.dispatchEvent(new Event('change'));
+    };
+    return { harness, editor, root, rename, save };
+  }
 
-    (editor as unknown as { update(change: Partial<TalkBoard>): void }).update({ title: 'Інший' });
-    await harness.fixture.whenStable();
-    await new Promise((resolve) => setTimeout(resolve));
+  it('drops a picture deleted in another tab from the open editor once the board is saved', async () => {
+    const { harness, editor, root, rename } = await openEditor(async () => new Set([picture.id]));
+    const cell = root.querySelector('#talk-cell-0') as HTMLElement;
+    expect(cell.querySelector('img')).not.toBeNull();
+
+    rename('Інший');
+    expect(await editor.canLeave()).toBe(true);
     harness.detectChanges();
 
-    expect(cells().querySelector('img')).toBeNull();
-    expect(cells().querySelector('app-symbol-card button')!.classList).toContain('is-label-only');
-    expect(cells().textContent).toContain('малювати');
+    expectLabelOnly(cell);
+    expect(cell.querySelector('app-symbol-card button')!.classList).toContain('is-label-only');
+  });
+
+  it('saves an edit made while checking for deleted pictures', async () => {
+    const started = deferred<void>();
+    const result = deferred<Set<string>>();
+    const { editor, rename, save } = await openEditor(() => {
+      started.resolve();
+      return result.promise;
+    });
+
+    rename('Перша назва');
+    await started.promise;
+    rename('Друга назва');
+    result.resolve(new Set([picture.id]));
+
+    expect(await editor.canLeave()).toBe(true);
+    expect(save.mock.calls.map(([saved]) => [saved.title, saved.updatedAt])).toEqual([
+      ['Перша назва', board.updatedAt],
+      ['Друга назва', board.updatedAt + 1],
+    ]);
+  });
+
+  it('keeps a picture picked during the check and still drops other missing pictures', async () => {
+    const started = deferred<void>();
+    const result = deferred<Set<string>>();
+    const other = { ...picture, id: 'arasaac:2', sourceId: '2' };
+    const { harness, editor, root, rename } = await openEditor(() => {
+      started.resolve();
+      return result.promise;
+    }, [picture, other]);
+
+    rename('Інший');
+    await started.promise;
+    const picker: SymbolPicker = harness.fixture.debugElement.query(
+      By.directive(SymbolPicker),
+    ).componentInstance;
+    const refreshedUrl = 'https://example.test/refreshed.png';
+    picker.picked.emit({ ...picture, imageUrl: refreshedUrl });
+    result.resolve(new Set([picture.id, other.id]));
+
+    expect(await editor.canLeave()).toBe(true);
+    harness.detectChanges();
+    expect(root.querySelector('#talk-cell-0 img')?.getAttribute('src')).toBe(refreshedUrl);
+    expectLabelOnly(root.querySelector<HTMLElement>('#talk-cell-1')!);
+  });
+
+  it('keeps the successful save status when checking pictures fails', async () => {
+    const { harness, editor, root, rename, save } = await openEditor(async () => {
+      throw new Error('Picture lookup failed');
+    });
+
+    rename('Інший');
+    expect(await editor.canLeave()).toBe(true);
+    harness.detectChanges();
+
+    expect(save).toHaveBeenCalledOnce();
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('Збережено');
+    expect(root.querySelector('#talk-cell-0 img')).not.toBeNull();
   });
 });
