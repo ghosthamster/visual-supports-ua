@@ -1,0 +1,80 @@
+import { expect, horizontalOverflow, test } from './fixtures';
+
+async function openEditor(page: import('@playwright/test').Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Спочатку → Потім/ }).click();
+  await page.waitForURL(/\/board\/[^/]+\/edit$/);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+test.describe('board editor: «Ще дії» on a phone', () => {
+  for (const width of [320, 330, 360, 390]) {
+    test(`${width}px: the open menu does not scroll sideways and every action fits`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openEditor(page);
+      await page.getByRole('button', { name: 'Ще дії' }).click();
+      const actions = page.locator('#board-more-actions');
+      await expect(actions).toBeVisible();
+      expect(await horizontalOverflow(page)).toBe(0);
+      for (const name of ['Дублювати', 'Поділитися', 'Друк']) {
+        const box = (await actions.getByText(name, { exact: true }).boundingBox())!;
+        expect(box.x, name).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, name).toBeLessThanOrEqual(width);
+        expect(box.height, name).toBeGreaterThanOrEqual(44);
+      }
+    });
+  }
+
+  test('Escape closes the menu and returns focus to the toggle', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openEditor(page);
+    const toggle = page.getByRole('button', { name: 'Ще дії' });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await page.getByRole('button', { name: 'Поділитися' }).focus();
+    await page.keyboard.press('Escape');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#board-more-actions')).toBeHidden();
+    await expect(toggle).toBeFocused();
+  });
+
+  test('clicking outside the menu closes it, and a click inside keeps it open', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openEditor(page);
+    const toggle = page.getByRole('button', { name: 'Ще дії' });
+    await toggle.click();
+    await page.locator('#board-more-actions').click({ position: { x: 2, y: 2 } });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await page.getByLabel('Назва дошки').click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('the first card is never under the settings bar with the menu open', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openEditor(page);
+    const toggle = page.getByRole('button', { name: 'Ще дії' });
+    const settings = page.getByRole('button', { name: 'Налаштування дошки' });
+    const slot = page.getByRole('button', { name: /Спочатку.*Обрати символ/ });
+    await expect(settings).toHaveCSS('position', 'sticky');
+
+    await toggle.click();
+    await expect(page.locator('#board-more-actions')).toBeVisible();
+    // The bar scrolls with the page while the menu is open, so it cannot cover the cards.
+    await expect(settings).toHaveCSS('position', 'static');
+    const bar = (await settings.boundingBox())!;
+    const card = (await slot.boundingBox())!;
+    expect(card.y + card.height).toBeLessThanOrEqual(bar.y);
+
+    // A card the keyboard moves to is scrolled clear of the bar either way.
+    await page.getByRole('button', { name: /^Картка 1\W+Спочатку/ }).focus();
+    const list = (await page.getByRole('button', { name: /^Картка 1\W+Спочатку/ }).boundingBox())!;
+    expect(list.y + list.height).toBeLessThanOrEqual(844 - 80); // above the bottom navigation
+
+    await page.keyboard.press('Escape');
+    await expect(settings).toHaveCSS('position', 'sticky');
+  });
+});

@@ -70,6 +70,8 @@ const limits = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'onKey($event)',
+    '(document:keydown.escape)': 'closeMore(true)',
+    '(document:click)': 'onDocumentClick($event)',
     '(window:pagehide)': 'session.flush()',
     '(document:visibilitychange)': 'onVisibilityChange()',
     '(window:beforeunload)': 'session.guardUnload($event)',
@@ -86,6 +88,7 @@ export class BoardEditorPage {
   private readonly injector = inject(Injector);
   private readonly cards = viewChildren<ElementRef<HTMLButtonElement>>('card');
   private readonly addCard = viewChild<ElementRef<HTMLButtonElement>>('addCard');
+  private readonly moreToggle = viewChild<ElementRef<HTMLButtonElement>>('moreToggle');
   private lastTyping?: { field: string; at: number };
   protected readonly moveStatus = signal('');
   protected readonly cardStatus = signal('');
@@ -223,6 +226,22 @@ export class BoardEditorPage {
     this.lastTyping = undefined;
     this.history.update((entries) => entries.slice(0, -1));
     this.session.change(previous, 500);
+  }
+
+  /** Closes «Ще дії». With `restoreFocus`, focus goes back to its toggle (Escape key). */
+  protected closeMore(restoreFocus = false): void {
+    if (!this.moreActions()) return;
+    this.moreActions.set(false);
+    if (restoreFocus) this.moreToggle()?.nativeElement.focus();
+  }
+
+  /** A click anywhere outside the toggle and the open menu closes it. */
+  protected onDocumentClick(event: MouseEvent): void {
+    if (!this.moreActions()) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('.more-toggle, #board-more-actions') !== null)
+      return;
+    this.closeMore();
   }
 
   protected onKey(event: KeyboardEvent): void {

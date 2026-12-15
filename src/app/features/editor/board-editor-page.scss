@@ -280,13 +280,16 @@ app-board-editor-page {
     .bar-actions {
       display: none;
       flex: 1 0 100%;
+      flex-wrap: wrap;
       gap: var(--space-2);
     }
     .bar-actions.is-open {
       display: flex;
     }
-    .bar-actions .vs-btn {
-      flex: 1 1 0;
+    /* Wraps onto a second row on the narrowest phones instead of pushing the page sideways.
+       The bar's own «.editor-bar .vs-btn» rule has the same weight, so this one comes after it. */
+    .editor-bar .bar-actions .vs-btn {
+      flex: 1 1 auto;
       min-width: 0;
       padding-inline: var(--space-2);
     }
@@ -295,6 +298,11 @@ app-board-editor-page {
     }
     .show {
       flex: 2 1 0;
+    }
+    /* The open menu makes the bar two rows taller, so the sticky «Налаштування дошки» button
+       would sit over the first cards. It scrolls with the page while the menu is open. */
+    .workspace.menu-open .open-sheet {
+      position: static;
     }
   }
 }

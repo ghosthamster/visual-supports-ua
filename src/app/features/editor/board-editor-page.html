@@ -44,6 +44,7 @@
     </button>
     <!-- On a phone these three share one «Ще дії» menu; on a wider screen they stay in the bar. -->
     <button
+      #moreToggle
       type="button"
       class="vs-btn vs-btn--quiet more-toggle"
       aria-controls="board-more-actions"
@@ -61,9 +62,7 @@
       >
         Дублювати
       </button>
-      <button type="button" class="vs-btn vs-btn--quiet" (click)="share.open()">
-        Поділитися
-      </button>
+      <button type="button" class="vs-btn vs-btn--quiet" (click)="share.open()">Поділитися</button>
       <a class="vs-btn vs-btn--quiet" [routerLink]="['/board', board.id, 'print']">Друк</a>
     </div>
     <a class="vs-btn show" [routerLink]="['/board', board.id, 'show']">
@@ -88,7 +87,11 @@
   @if (session.error()) {
     <p role="alert">{{ session.error() }}</p>
   }
-  <div class="workspace" [class.week-editor]="board.type === 'week'">
+  <div
+    class="workspace"
+    [class.week-editor]="board.type === 'week'"
+    [class.menu-open]="moreActions()"
+  >
     <section class="canvas" aria-label="Редактор дошки">
       <input
         class="vs-control board-title"
