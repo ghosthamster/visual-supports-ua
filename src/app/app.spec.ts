@@ -72,6 +72,19 @@ describe('App', () => {
       'Про проєкт',
     ]);
     expect(el.querySelector('#more-nav-popover a[href="/about"] svg')).not.toBeNull();
+
+    // The links sit in three labelled groups; the headings are not links.
+    const groups = Array.from(el.querySelectorAll<HTMLElement>('#more-nav-popover [role="group"]'));
+    expect(
+      groups.map((g) => [
+        document.getElementById(g.getAttribute('aria-labelledby') ?? '')?.textContent?.trim(),
+        g.querySelectorAll('a').length,
+      ]),
+    ).toEqual([
+      ['Матеріали', 9],
+      ['Ігри й таймер', 2],
+      ['Додаток', 4],
+    ]);
     expect(
       el.querySelector<HTMLAnchorElement>('#theme-popover a.theme-showcase-link'),
     ).not.toBeNull();
@@ -121,6 +134,22 @@ describe('App', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(popover.classList.contains('is-open')).toBe(false);
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('closes «Більше» for good when Escape comes before change detection has caught up', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const trigger = el.querySelector<HTMLButtonElement>('.nav-more-trigger')!;
+    const popover = el.querySelector<HTMLDivElement>('#more-nav-popover')!;
+
+    trigger.click();
+    // No whenStable() here: the menu is opened and closed within one frame.
+    popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+
+    expect(popover.classList.contains('is-open')).toBe(false);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('closes «Більше» on outside click and on navigation, and marks «Більше» active for its routes', async () => {
