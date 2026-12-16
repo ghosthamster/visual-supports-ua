@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { SymbolRecord } from '../../core/models';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
@@ -87,8 +87,11 @@ export class TalkEditor {
   // Recheck all clips when leaving, including ones whose board save failed or was coalesced.
   private readonly made = new Set<string>();
 
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
   constructor() {
-    const route = inject(ActivatedRoute).snapshot;
+    const route = this.route.snapshot;
     // «Друк» in the list of boards opens the editor straight on the print preview.
     void this.load(route.paramMap.get('id')!, route.queryParamMap.get('print') === '1');
     this.destroy.onDestroy(() => {
@@ -121,7 +124,16 @@ export class TalkEditor {
       }
       this.records.set(await this.repo.pictures(board));
       this.board.set(board);
-      if (openPrint) this.openPreview();
+      if (openPrint) {
+        this.openPreview();
+        // Drop `?print=1` from this history entry, so reload or Back returns to the editor.
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { print: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      }
     } catch {
       this.error.set('Не вдалося відкрити дошку.');
     }
