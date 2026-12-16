@@ -3,7 +3,7 @@ import type { BoardType } from '../../core/models';
 
 @Component({
   selector: 'app-template-illustration',
-  host: { '[class]': 'type()', '[class.compact]': 'compact()', 'aria-hidden': 'true' },
+  host: { '[class]': 'type()', 'aria-hidden': 'true' },
   templateUrl: './template-illustration.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
@@ -42,23 +42,9 @@ import type { BoardType } from '../../core/models';
       color: var(--primary);
       background: var(--surface);
     }
-    :host(.compact) {
-      min-height: 3.5rem;
-      padding: var(--space-1, 4px) var(--space-2, 8px);
-    }
-    :host(.compact)::after {
-      display: none;
-    }
-    :host(.compact) svg {
-      width: min(100%, 6rem);
-      height: auto;
-    }
     @media (max-width: 37rem) {
       :host {
         min-height: 6rem;
-      }
-      :host(.compact) {
-        min-height: 3.25rem;
       }
       :host::after {
         display: none;
@@ -71,5 +57,4 @@ import type { BoardType } from '../../core/models';
 })
 export class TemplateIllustration {
   readonly type = input.required<BoardType>();
-  readonly compact = input(false);
 }
