@@ -175,6 +175,11 @@ describe('App', () => {
     await router.navigateByUrl('/stories');
     await fixture.whenStable();
     expect(primary()).toEqual([null, 'page', null, null]);
+
+    // Matrix params must not drop the active state.
+    await router.navigateByUrl('/stories;view=list');
+    await fixture.whenStable();
+    expect(primary()).toEqual([null, 'page', null, null]);
   });
 
   it('closes «Більше» on outside click and on navigation, and marks «Більше» active for its routes', async () => {

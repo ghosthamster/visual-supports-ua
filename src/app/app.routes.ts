@@ -161,6 +161,8 @@ export const routes: Routes = [
         title: 'Про проєкт',
         data: { title: 'Про проєкт' },
       },
+      // The old developer demo is gone; keep its address leading to example boards.
+      { path: 'demo', redirectTo: 'templates' },
       { path: '**', redirectTo: '' },
     ],
   },
