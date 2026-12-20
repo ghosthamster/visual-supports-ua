@@ -4,8 +4,9 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "node scripts/audio-size.mjs && node scripts/stamp-build.mjs && node scripts/preload-chunks.mjs && node scripts/immutable-headers.mjs",
+    "build": "node scripts/audio-size.mjs && node scripts/stamp-build.mjs && node scripts/preload-chunks.mjs && node scripts/csp-headers.mjs && node scripts/immutable-headers.mjs",
     "test:scripts": "node --test scripts/*.test.mjs",
+    "test:csp": "playwright test -c playwright.csp.config.ts",
     "test:sw": "npm run build && ng build --output-path=dist/sw-before && node scripts/check-sw-update.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
@@ -13,6 +14,9 @@
     "e2e": "playwright test"
   },
   "private": true,
+  "engines": {
+    "node": ">=22.19"
+  },
   "packageManager": "npm@10.9.9",
   "dependencies": {
     "@angular/common": "^22.3.0",

@@ -224,7 +224,7 @@ describe('ShareDialog', () => {
 
   it('suggests the file when the link is too long, and offers no copy button', async () => {
     vi.spyOn(service, 'buildLink').mockResolvedValue({
-      url: 'https://x.test/import?b=z',
+      url: 'https://x.test/import#b=z',
       length: 9000,
       tooLong: true,
       photoSlots: 0,

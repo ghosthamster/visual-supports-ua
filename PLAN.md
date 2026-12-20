@@ -140,7 +140,7 @@ button.
   - File (`*.vsboard.json`): the board plus the symbols it uses. ARASAAC
     symbols travel as ids only; personal photos are left out unless the
     sender ticks a checkbox (with a warning about children's photos).
-  - Link (`/import?b=…`): deflate-raw + base64url, never carries photos
+  - Link (`/import?b=…`; `#b=…` is also read, and links move to it after a release): deflate-raw + base64url, never carries photos
     (those cards become labelled empty slots); above ~8000 characters the
     dialog suggests the file. The host must serve `index.html` for unknown
     paths (SPA fallback) so that `/import` opens from a pasted link.

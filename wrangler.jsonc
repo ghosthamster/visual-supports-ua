@@ -11,7 +11,7 @@
   ],
   "assets": {
     "directory": "./dist/visual-supports-ua/browser",
-    // Deep links such as /board/<id>/show and /import?b=… are client-side routes.
+    // Deep links such as /board/<id>/show and /import#b=… are client-side routes.
     "not_found_handling": "single-page-application"
   }
 }

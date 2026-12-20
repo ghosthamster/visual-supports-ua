@@ -198,7 +198,7 @@ for (const theme of THEMES) {
     });
 
     test('import: unreadable link', async ({ page }) => {
-      await page.goto('/import?b=zне-посилання');
+      await page.goto('/import#b=zне-посилання');
       await expect(page.getByRole('alert')).toBeVisible();
       await expectNoSeriousViolations(page);
     });
