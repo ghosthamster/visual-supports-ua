@@ -20,17 +20,21 @@ export class SettingsService {
   }
 
   /**
-   * Saves the general settings. The number-shape set is kept as stored: the number-shape panel saves it
-   * on its own (NumberShapeSettingsService), so an older copy of the form must not overwrite it.
+   * Saves the general settings. Values with their own owner are kept as stored, so an older copy of
+   * the form never overwrites them: the number-shape set (NumberShapeSettingsService) and the shelter
+   * pack's pointers (ShelterPackService).
    */
   async save(settings: AppSettings): Promise<void> {
     await this.db.transaction('rw', this.db.settings, async () => {
       const stored = await this.db.settings.get('app');
       const rest: AppSettings = { ...settings };
       delete rest.numberShapes;
-      await this.db.settings.put(
-        stored?.numberShapes ? { ...rest, numberShapes: stored.numberShapes } : rest,
-      );
+      delete rest.shelterPack;
+      await this.db.settings.put({
+        ...rest,
+        ...(stored?.numberShapes ? { numberShapes: stored.numberShapes } : {}),
+        ...(stored?.shelterPack ? { shelterPack: stored.shelterPack } : {}),
+      });
     });
   }
 }

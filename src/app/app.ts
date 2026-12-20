@@ -39,6 +39,7 @@ export type NavIcon =
   | 'games'
   | 'timer'
   | 'kid'
+  | 'shelter'
   | 'settings'
   | 'about';
 
@@ -77,6 +78,7 @@ export const MORE_NAV_ITEMS: readonly NavItem[] = [
     matchPrefixes: ['/kid'],
     group: 'child',
   },
+  { path: '/shelter', label: 'Укриття', icon: 'shelter', group: 'child' },
   { path: '/games', label: 'Ігри на екрані', icon: 'games', group: 'child' },
   { path: '/timer', label: 'Таймер', icon: 'timer', group: 'child' },
   { path: '/scales', label: 'Шкали емоцій', icon: 'scales', group: 'communication' },

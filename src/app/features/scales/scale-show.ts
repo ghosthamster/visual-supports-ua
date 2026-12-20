@@ -9,27 +9,13 @@ import {
   output,
   signal,
 } from '@angular/core';
-import type { Scale, ScaleLevel } from '../../core/scale';
+import { scaleLevelSpeech, type Scale, type ScaleLevel } from '../../core/scale';
 import { recordingIdsOf } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { RecordingClips } from '../recording/recording-clips';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
 import { ShowBoard } from '../boards/show-board/show-board';
-
-const NUMBER_WORDS: readonly string[] = [
-  'нуль',
-  'один',
-  'два',
-  'три',
-  'чотири',
-  "п'ять",
-  'шість',
-  'сім',
-  'вісім',
-  "дев'ять",
-  'десять',
-];
 
 @Component({
   selector: 'app-scale-show',
@@ -161,8 +147,7 @@ export class ScaleShow {
     this.selectedNumber.set(level.number);
     this.speech.setEnabled(this.scale().sound);
     // The dictionary keys numbers as words («один»), not digits.
-    const segments = [NUMBER_WORDS[level.number] ?? String(level.number), level.label];
-    if (level.strategy) segments.push(level.strategy);
+    const segments = scaleLevelSpeech(level);
     // A recording replaces the whole phrase (label and strategy), as the teacher recorded it.
     this.speech.speak({
       text: [String(level.number), ...segments.slice(1)].join('. '),

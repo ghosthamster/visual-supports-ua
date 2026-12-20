@@ -2,6 +2,7 @@ import type { KeyringSet } from './keyring';
 import type { NumberShapeSettings } from './number-shapes';
 import type { Passport } from './passport';
 import type { Scale } from './scale';
+import type { ShelterPack } from './shelter-pack';
 import type { TalkBoard } from './talk-board';
 
 /**
@@ -143,6 +144,8 @@ export interface AppSettings {
   hair?: (typeof HAIR_OPTIONS)[number];
   /** The teacher's number-shape set (colours, counts, size); see NumberShapeSettingsService. */
   numberShapes?: NumberShapeSettings;
+  /** Pointers to the teacher's shelter supports (see ShelterPackService); kept by SettingsService.save. */
+  shelterPack?: ShelterPack;
 }
 
 export type StoryFontSize = 'M' | 'L' | 'XL';

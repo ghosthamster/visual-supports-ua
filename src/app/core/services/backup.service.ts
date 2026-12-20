@@ -24,6 +24,7 @@ import {
   type SymbolRecord,
 } from '../models';
 import { normalizeNumberShapeSettings } from '../number-shapes';
+import { normalizeShelterPack } from '../shelter-pack';
 import {
   baseMimeType,
   bytesMatchMimeType,
@@ -444,10 +445,7 @@ function parseBackup(text: string) {
       passports,
       keyringSets,
       childProfiles,
-      settings:
-        settings?.numberShapes === undefined
-          ? settings
-          : { ...settings, numberShapes: normalizeNumberShapeSettings(settings.numberShapes) },
+      settings: cleanSettings(settings),
       recordings: usedRecordings(recordings, clean.talkBoards, clean.scales, clean.stories),
       recordingsOmitted:
         backup.recordingsIncluded === false && Number.isInteger(backup.recordingsOmitted)
@@ -459,6 +457,24 @@ function parseBackup(text: string) {
   } catch {
     throw new Error(invalidBackup);
   }
+}
+
+/**
+ * The file's settings with the values that have their own shape put in order. The shelter pack is
+ * never a reason to reject a file: whatever in it is invalid is dropped, and a pack that is left
+ * empty is left out.
+ */
+export function cleanSettings(settings: AppSettings | undefined): AppSettings | undefined {
+  if (!settings) return settings;
+  const { numberShapes, shelterPack, ...rest } = settings;
+  const pack = normalizeShelterPack(shelterPack);
+  return {
+    ...rest,
+    ...(numberShapes === undefined
+      ? {}
+      : { numberShapes: normalizeNumberShapeSettings(numberShapes) }),
+    ...(pack ? { shelterPack: pack } : {}),
+  };
 }
 
 /** Clears the pictures of `row` that are not in `known`, keeping its revision as it was. */

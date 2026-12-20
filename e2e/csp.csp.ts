@@ -74,6 +74,7 @@ for (const [path, heading] of [
   ['/talk', 'Дошки спілкування'],
   ['/stories', 'Соціальні історії'],
   ['/scales', 'Шкали'],
+  ['/shelter', 'Укриття'],
   ['/games', 'Ігри'],
   ['/activities', 'Завдання'],
   ['/sets', 'Набори карток'],
@@ -230,6 +231,56 @@ test('offline: the service worker serves the app under the same policy', async (
     'media',
     'all',
   );
+  await context.setOffline(false);
+});
+
+test('shelter pack: prepared online, it opens and shows its items offline', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(150_000);
+  await page.goto('/shelter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Укриття' })).toBeVisible();
+  // The worker registers once the app is stable (at most 30 s) and then caches the app.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, {
+    timeout: 30_000,
+  });
+  await page.getByRole('button', { name: 'Створити набір' }).click();
+  await expect(page.getByRole('link', { name: /^Шкала Як я почуваюся/ })).toBeVisible();
+  // Pictures are in the database and the voice files are in the worker's cache.
+  await expect(page.getByTestId('readiness')).toHaveText('Готово до роботи без інтернету', {
+    timeout: 60_000,
+  });
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('link', { name: /^Шкала Як я почуваюся/ })).toBeVisible();
+  await expect(page.getByTestId('readiness')).toHaveText('Готово до роботи без інтернету', {
+    timeout: 30_000,
+  });
+  for (const [name, url] of [
+    [/^Розклад /, /\/board\/[^/]+\/show$/],
+    [/^Дошка спілкування /, /\/talk\/[^/]+\/show$/],
+    [/^Шкала /, /\/scales\/[^/]+\/show$/],
+    [/^Історія 1 /, /\/stories\/[^/]+\/read$/],
+  ] as const) {
+    await page.getByRole('link', { name }).click();
+    await page.waitForURL(url);
+    await expect(page.getByRole('dialog').first()).toBeVisible();
+    // The pictures come from the database, not the network (which is off).
+    await expect(page.getByRole('dialog').locator('img').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.waitForURL(/\/shelter$/);
+  }
+  // A voice file of the pack plays from the worker's cache.
+  const clip = page.waitForResponse((response) => /\/audio\/uk\/.+\.mp3$/.test(response.url()));
+  await page.getByRole('link', { name: /^Дошка спілкування / }).click();
+  await page.waitForURL(/\/talk\/[^/]+\/show$/);
+  await page.getByRole('dialog').getByRole('button', { name: 'допоможи', exact: true }).click();
+  expect((await clip).ok()).toBe(true);
   await context.setOffline(false);
 });
 

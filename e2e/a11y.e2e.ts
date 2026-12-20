@@ -54,6 +54,7 @@ for (const theme of THEMES) {
       ['library', '/', 'Мої дошки'],
       ['talk boards', '/talk', 'Дошки спілкування'],
       ['scales', '/scales', 'Шкали'],
+      ['shelter: first visit', '/shelter', 'Укриття'],
       ['child passports', '/passports', 'Паспорт дитини'],
       ['games', '/games', 'Ігри'],
       ['activities', '/activities', 'Завдання'],
@@ -252,6 +253,33 @@ for (const theme of THEMES) {
       await expect(page.locator('.print-sheet').first()).toBeVisible();
       await expectNoSeriousViolations(page);
     });
+  });
+}
+
+for (const theme of [...THEMES, 'contrast']) {
+  test(`axe, ${theme} theme: shelter hub, its pickers and the child-screen checklist`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ([key, value]) => localStorage.setItem(key, value),
+      [THEME_STORAGE_KEY, theme],
+    );
+    await page.goto('/shelter');
+    await page.getByRole('button', { name: 'Створити набір' }).click();
+    await expect(page.getByRole('link', { name: /^Шкала / })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Укриття' })).toBeFocused();
+    await expect(page.getByTestId('readiness')).not.toBeEmpty();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expectNoSeriousViolations(page);
+    await page.locator('details.more summary').click();
+    await expectNoSeriousViolations(page);
+    await page.getByRole('button', { name: 'Вибрати іншу: Шкала' }).click();
+    await expect(page.getByRole('dialog', { name: 'Вибрати наявну: Шкала' })).toBeVisible();
+    await expectNoSeriousViolations(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Додати на дитячий екран' }).click();
+    await expect(page.getByRole('dialog', { name: 'Додати на дитячий екран' })).toBeVisible();
+    await expectNoSeriousViolations(page);
   });
 }
 

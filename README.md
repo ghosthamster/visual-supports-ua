@@ -52,6 +52,19 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   time. Real-size cut-out sheets (colour or outline) print the set. Colours, counts and square
   size are set in «Набір числових фігур» (`/settings`), stored in `AppSettings.numberShapes` and
   included in backups.
+- **Shelter pack (`/shelter`, «Укриття»):** the teacher's own copies of the shelter supports in
+  one place, for the seconds of an air-raid alert. «Створити набір» makes a schedule («Укриття під
+  час тривоги»), a communication board («Укриття»), a feelings scale («Як я почуваюся», with steps
+  that work in a shelter) and the stories «Коли звучить тривога» and «Ми в укритті»; any slot can
+  instead point at something the teacher already has («Вибрати наявну…»). The hub has one big
+  tile per item that opens its full-screen view, and «Змінити», «Друк» and «Вибрати іншу…» below
+  them. The pack is only pointers (`AppSettings.shelterPack`: ids, no new table, no backup schema
+  bump; a restore keeps it, and an invalid one is dropped on import). The hub also stores what the
+  pack needs to work offline: it fetches the images the starter records lack and the few voice
+  files of the pack's texts (`VoiceDownloadService.fetchFiles`, never the whole dictionary), and
+  says «Готово до роботи без інтернету» or «Не все збережено: N». It asks the browser to keep the
+  data, can add its tiles to the child screen (kept only on that device), shows as a compact card
+  on the home page once there is a pack, and is a web-app shortcut.
 - **Keyring cards (`/keyrings`, «Картки на брелок»):** small picture cards (S/M/L) to carry on
   a ring or lanyard, with 3 ready-made sets (requests, emotions and more), an editor, a full-screen
   show view and A4 printing as single-sided, duplex or fold cards with a punch-hole corner.
@@ -88,7 +101,8 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
 - **Pre-generated audio (`public/audio/uk/`):** **3,999 MP3 files** (content-hashed filenames,
   served with immutable caching) covering every one of the **3,413 dictionary words**, plus
   built-in story pages, scale template phrases, sequence captions, keyring preset labels, and the
-  «Покажи, де» game prompt.
+  «Покажи, де» game prompt. `scripts/audio-manifest.test.mjs` also requires a clip for every text
+  the shelter pack speaks.
 - **Manifest (`public/audio/manifest.json`):** maps normalised lower-case Ukrainian text to its
   MP3 filename and is loaded lazily at runtime.
 - **Offline caching:** `ngsw-config.json` has a lazy `audio` asset group, so a clip is stored the

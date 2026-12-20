@@ -72,6 +72,11 @@ export const routes: Routes = [
         data: { title: 'Шкали' },
       },
       {
+        path: 'shelter',
+        loadComponent: () => import('./features/shelter/shelter-page').then((m) => m.ShelterPage),
+        data: { title: 'Укриття' },
+      },
+      {
         path: 'passports',
         loadChildren: () =>
           import('./features/passports/passports.routes').then((m) => m.PASSPORTS_ROUTES),
