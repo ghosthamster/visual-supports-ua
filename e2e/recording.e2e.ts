@@ -352,8 +352,10 @@ test('scale: record a level, hear it in show mode, and it goes with the scale', 
     .getByRole('button', { name: /Видалити/ })
     .first()
     .click();
-  // Scales now confirm a delete in the styled dialog, not the browser's confirm().
-  await page.locator('dialog.confirm-dialog[open]').getByRole('button', { name: 'Видалити' }).click();
+  await page
+    .getByRole('dialog', { name: /^Видалити шкалу/ })
+    .getByRole('button', { name: 'Видалити', exact: true })
+    .click();
   await expect.poll(() => recordingCount(page)).toBe(0);
 });
 
@@ -408,8 +410,11 @@ test('talk: a failed save never deletes the saved recording, and an abandoned ne
   expect(await recordingCount(page)).toBe(2);
 
   // Leaving without saving drops only the clip nobody saved.
-  page.once('dialog', (confirmation) => confirmation.accept());
   await page.getByRole('link', { name: '← Усі дошки спілкування' }).click();
+  await page
+    .getByRole('dialog', { name: 'Вийти без збереження?' })
+    .getByRole('button', { name: 'Вийти' })
+    .click();
   await expect.poll(() => recordingCount(page)).toBe(1);
 });
 

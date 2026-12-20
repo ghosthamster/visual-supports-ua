@@ -17,8 +17,11 @@ async function mockSpeech(page: Page, language = 'uk-UA') {
       value: Object.assign(new EventTarget(), {
         getVoices: () => (lang ? [{ lang: 'en-US' }, { lang }] : []),
         cancel: () => undefined,
-        speak: (u: SpeechSynthesisUtterance) =>
-          Reflect.get(window, 'recordSpeech')([u.text, u.lang, u.voice?.lang].join('/')),
+        speak: (u: SpeechSynthesisUtterance) => {
+          Reflect.get(window, 'recordSpeech')([u.text, u.lang, u.voice?.lang].join('/'));
+          // Like a real voice, report the end of each word (a sentence waits for it).
+          setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent));
+        },
       }),
     });
     Object.defineProperty(window, 'SpeechSynthesisUtterance', {
@@ -67,7 +70,8 @@ test.describe('tablet', () => {
     await expect(show.locator('output')).toHaveText('я хочу ще раз');
     await expect.poll(() => spoken).toEqual(said('я', 'хочу', 'ще раз'));
     await show.getByRole('button', { name: 'Сказати' }).click();
-    await expect.poll(() => spoken).toEqual(said('я', 'хочу', 'ще раз', 'я хочу ще раз'));
+    // «Сказати» speaks the words one by one, each with its own voice.
+    await expect.poll(() => spoken).toEqual(said('я', 'хочу', 'ще раз', 'я', 'хочу', 'ще раз'));
     await show.getByRole('button', { name: 'Стерти останнє' }).tap();
     await expect(show.locator('output')).toHaveText('я хочу');
     await expect(show.getByRole('button', { name: 'хочу', exact: true })).toHaveAttribute(
@@ -92,7 +96,7 @@ test.describe('tablet', () => {
     await expect(show.locator('output')).toHaveText('ще раз');
     await page.keyboard.press('Escape');
     await expect(show).toBeHidden();
-    expect(spoken).toHaveLength(4);
+    expect(spoken).toHaveLength(6);
   });
 });
 
@@ -129,11 +133,14 @@ test('pick, move, shrink with confirmation and recover hidden cells after reload
   const cell = page.getByRole('button', { name: /^Клітинка 4, пити/ });
   await expect(cell).toBeFocused();
   const size = page.getByLabel('Сітка');
-  page.once('dialog', (dialog) => dialog.dismiss());
   await size.selectOption('2×2');
+  const confirm = page.getByRole('dialog', { name: 'Зменшити сітку?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Скасувати' }).click();
+  await expect(confirm).toBeHidden();
   await expect(size).toHaveValue('3×4');
-  page.once('dialog', (dialog) => dialog.accept());
   await size.selectOption('2×2');
+  await confirm.getByRole('button', { name: 'Зменшити' }).click();
   await expect(cell).toHaveCount(0);
   await expect(page.getByText('✓ Збережено')).toBeVisible();
   await page.reload();
@@ -454,6 +461,30 @@ test('a saved board in the list opens in the child view and in the print preview
   await page.goBack();
   await expect(page.getByLabel('Назва дошки')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Друк на A4' })).toHaveCount(0);
+});
+
+test('the sentence bar shows a picture with every word and stays inside the page at phone width', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await mockSpeech(page);
+  await start(page);
+  await page.getByLabel('Складати речення').check();
+  await page.getByRole('button', { name: 'Показати дитині' }).click();
+  const show = page.getByRole('dialog', { name: /Режим показу/ });
+  for (const word of ['я', 'хочу', 'ще', 'ще', 'я', 'хочу']) {
+    await show.getByRole('button', { name: word, exact: true }).first().click();
+  }
+  const bar = show.getByRole('status', { name: 'Слова' });
+  await expect(bar).toHaveText('я хочу ще ще я хочу');
+  await expect(bar.locator('.word')).toHaveCount(6);
+  await expect(bar.locator('.word img')).toHaveCount(6);
+  // The words stay readable text for a screen reader: the pictures are decoration.
+  await expect(bar.locator('img[alt=""]')).toHaveCount(6);
+  expect(await horizontalOverflow(page)).toBe(0);
+  const box = await bar.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(320);
 });
 
 test('the saved-board row keeps its actions inside the page at phone width', async ({ page }) => {

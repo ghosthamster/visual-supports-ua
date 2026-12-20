@@ -14,31 +14,46 @@ import { recordingIdsOf } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { RecordingClips } from '../recording/recording-clips';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
-import { grid, TalkBoard } from '../../core/talk-board';
+import { grid, TalkBoard, TalkCell } from '../../core/talk-board';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { SymbolCard } from '../boards/symbol-card/symbol-card';
 import { getFitzgeraldSpecForGroup } from '../card-sets/card-sets.data';
 
+/** One word of the sentence: what the cell said and showed when it was tapped. */
+export interface SentenceWord {
+  index: number;
+  label: string;
+  symbolId: string;
+  recordingId?: string;
+}
+
 export class SentenceStrip {
-  private readonly words = signal<{ index: number; label: string }[]>([]);
+  private readonly entries = signal<SentenceWord[]>([]);
+  /** The words in tapped order, each with its picture and recording. */
+  readonly words = this.entries.asReadonly();
   readonly text = computed(() =>
-    this.words()
+    this.entries()
       .map((word) => word.label)
       .join(' '),
   );
-  readonly selected = computed(() => this.words().at(-1)?.index ?? null);
+  readonly selected = computed(() => this.entries().at(-1)?.index ?? null);
 
-  tap(index: number, label: string, collect: boolean) {
-    const word = { index, label };
-    this.words.update((words) => (collect ? [...words, word] : [word]));
+  tap(index: number, cell: Pick<TalkCell, 'label' | 'symbolId' | 'recordingId'>, collect: boolean) {
+    const word: SentenceWord = {
+      index,
+      label: cell.label,
+      symbolId: cell.symbolId,
+      recordingId: cell.recordingId,
+    };
+    this.entries.update((words) => (collect ? [...words, word] : [word]));
   }
 
   removeLast() {
-    this.words.update((words) => words.slice(0, -1));
+    this.entries.update((words) => words.slice(0, -1));
   }
 
   clear() {
-    this.words.set([]);
+    this.entries.set([]);
   }
 }
 
@@ -55,7 +70,16 @@ export class SentenceStrip {
     >
       <div class="stage">
         <div class="strip">
-          <output aria-label="Слова" #words>{{ strip.text() }}</output>
+          <output aria-label="Слова" #words>
+            @for (word of strip.words(); track $index; let first = $first) {
+              <span class="word" [class.with-picture]="!!images().get(word.symbolId)">
+                @if (images().get(word.symbolId); as url) {
+                  <img [src]="url" alt="" crossorigin="anonymous" draggable="false" />
+                }
+                <span class="word-label">{{ first ? '' : ' ' }}{{ word.label }}</span>
+              </span>
+            }
+          </output>
           @if (board().sound && unavailable()) {
             <small role="status">без звуку</small>
           }
@@ -63,7 +87,7 @@ export class SentenceStrip {
             <button
               class="vs-btn"
               [disabled]="!board().sound || !strip.text()"
-              (click)="speak(strip.text())"
+              (click)="saySentence()"
             >
               Сказати
             </button>
@@ -93,7 +117,7 @@ export class SentenceStrip {
                 [selected]="strip.selected() === i"
                 [class.active]="strip.selected() === i"
                 [class.long]="cell.label.length > 16"
-                (activate)="tap(i, cell.label, words, cell.recordingId)"
+                (activate)="tap(i, cell, words)"
               />
             } @else {
               <div aria-hidden="true"></div>
@@ -133,15 +157,30 @@ export class TalkShow {
     this.soundChange.emit(enabled);
   }
 
-  protected tap(index: number, label: string, words: HTMLElement, recordingId?: string) {
-    this.strip.tap(index, label, this.board().sentence);
-    this.speak(label, recordingId);
+  protected tap(index: number, cell: TalkCell, words: HTMLElement) {
+    this.strip.tap(index, cell, this.board().sentence);
+    this.speak(cell.label, cell.recordingId);
     this.win?.requestAnimationFrame(() => (words.scrollTop = words.scrollHeight));
   }
 
   protected speak(text: string, recordingId?: string) {
     this.speech.setEnabled(this.board().sound);
     this.speech.speak({ text, recording: this.clips.get(recordingId) });
+  }
+
+  /**
+   * «Сказати»: every word keeps its own voice, as when it was tapped: the teacher's recording, then
+   * the pre-generated voice, then the device voice.
+   */
+  protected saySentence() {
+    this.speech.setEnabled(this.board().sound);
+    this.speech.speak({
+      text: this.strip.text(),
+      parts: this.strip.words().map((word) => ({
+        text: word.label,
+        recording: this.clips.get(word.recordingId),
+      })),
+    });
   }
 
   protected removeLast() {
