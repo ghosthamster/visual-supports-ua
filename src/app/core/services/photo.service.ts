@@ -1,5 +1,6 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import type { SymbolRecord } from '../models';
+import { withStorageAdvice } from '../storage-errors';
 import { APP_DB } from './app-db';
 import { newId, requiredLabel } from './record-utils';
 
@@ -64,7 +65,7 @@ export class PhotoService {
       attribution: '',
       lastUsedAt: Date.now(),
     };
-    await this.db.symbols.add(photo);
+    await withStorageAdvice(() => this.db.symbols.add(photo));
     return photo;
   }
 }

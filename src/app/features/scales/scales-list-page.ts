@@ -1,8 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { from } from 'rxjs';
+import { liveQuerySignal } from '../../core/live-query-signal';
 import { announceText } from '../../core/announce';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import type { Scale } from '../../core/scale';
@@ -11,6 +10,7 @@ import { VocabularyService } from '../../core/services/vocabulary.service';
 import { SymbolImage } from '../symbols/symbol-image';
 import { buildScaleFromTemplate, SCALE_TEMPLATES, type ScaleTemplate } from './scale-templates';
 import { savedFirst } from '../../core/saved-first';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 @Component({
   selector: 'app-scales-list-page',
@@ -33,21 +33,14 @@ export class ScalesListPage {
     };
   });
 
-  protected readonly scales = signal<Scale[] | undefined>(undefined);
+  private readonly scalesQuery = liveQuerySignal<Scale[]>(this.repo.scales);
+  protected readonly scales = this.scalesQuery.value;
+  protected readonly loadFailed = this.scalesQuery.failed;
   /** Saved items come first once there are some; see savedFirst. */
   protected readonly savedFirst = savedFirst(this.scales);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly status = signal('');
-
-  constructor() {
-    from(this.repo.scales)
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (scales) => this.scales.set(scales),
-        error: () => this.error.set('Не вдалося завантажити шкали.'),
-      });
-  }
 
   protected levelCountLabel(count: number): string {
     return count === 3 ? '3 рівні' : '5 рівнів';
@@ -60,8 +53,13 @@ export class ScalesListPage {
     try {
       const scale = await this.repo.create({ title: 'Нова шкала', levelCount: 5 });
       await this.router.navigate(['/scales', scale.id]);
-    } catch {
-      this.error.set('Не вдалося створити шкалу. Перевірте, чи є вільне місце на пристрої.');
+    } catch (error) {
+      this.error.set(
+        saveErrorMessage(
+          error,
+          'Не вдалося створити шкалу. Перевірте, чи є вільне місце на пристрої.',
+        ),
+      );
     } finally {
       this.busy.set(false);
     }
@@ -78,8 +76,13 @@ export class ScalesListPage {
       const preset = buildScaleFromTemplate(template, dictionary);
       const scale = await this.repo.create(preset);
       await this.router.navigate(['/scales', scale.id]);
-    } catch {
-      this.error.set('Не вдалося створити шкалу. Перевірте, чи є вільне місце на пристрої.');
+    } catch (error) {
+      this.error.set(
+        saveErrorMessage(
+          error,
+          'Не вдалося створити шкалу. Перевірте, чи є вільне місце на пристрої.',
+        ),
+      );
     } finally {
       this.busy.set(false);
     }

@@ -176,10 +176,7 @@ describe('merge of a recordings-omitted file keeps clips by content', () => {
     ]);
     const file = await newerFile();
     const idFromPreviousImport = PHOTO_ID + '-2';
-    await db.symbols.bulkPut([
-      photoRecord(8),
-      { ...photoRecord(), id: idFromPreviousImport },
-    ]);
+    await db.symbols.bulkPut([photoRecord(8), { ...photoRecord(), id: idFromPreviousImport }]);
     board.cells[1] = {
       symbolId: idFromPreviousImport,
       label: 'фото',

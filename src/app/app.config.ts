@@ -10,6 +10,7 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { AppTitleStrategy } from './core/app-title-strategy';
 import { routes } from './app.routes';
 import { RecordingRepository } from './core/services/recording-repository';
+import { StorageHealthService } from './core/services/storage-health.service';
 import { KidLock } from './features/kid-home/kid-lock';
 
 export const appConfig: ApplicationConfig = {
@@ -19,6 +20,10 @@ export const appConfig: ApplicationConfig = {
     // Not awaited, so it never delays start-up: it only starts the sweep.
     provideAppInitializer(() => {
       inject(RecordingRepository).sweepOrphansAtStartup();
+    }),
+    // Asks the browser to keep the teacher's data once there is some. Not awaited either.
+    provideAppInitializer(() => {
+      inject(StorageHealthService).start();
     }),
     provideRouter(
       routes,

@@ -35,6 +35,7 @@ import { newId } from '../../core/services/record-utils';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { symbolImageUrls } from './keyring-images';
 import { KEYRING_SIZE_LABEL, keyringGrid, keyringPageCount } from './keyring-layout';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 const AUTOSAVE_DEBOUNCE_MS = 250;
 
@@ -387,11 +388,7 @@ export class KeyringEditorPage {
     } catch (error) {
       if (gen !== this.generation) return;
       this.status.set('failed');
-      this.error.set(
-        error instanceof Error && error.name === 'Error'
-          ? error.message
-          : 'Не вдалося зберегти набір.',
-      );
+      this.error.set(saveErrorMessage(error, 'Не вдалося зберегти набір.'));
     } finally {
       if (gen === this.generation) this.saving = undefined;
     }

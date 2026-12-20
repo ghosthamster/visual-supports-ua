@@ -5,6 +5,7 @@ import { BackupService, RecordingExportError } from './backup.service';
 import { RecordingRepository } from './recording-repository';
 import { TalkBoardRepository } from './talk-board-repository';
 import { setupTestDb } from './test-db';
+import { imageBlob } from '../testing/image-fixtures';
 
 describe('serialized backup size', () => {
   let db: AppDb;
@@ -34,7 +35,7 @@ describe('serialized backup size', () => {
     labelUk: 'Фото',
     attribution: '',
     keywords: [],
-    imageBlob: new Blob([new Uint8Array(size)], { type: 'image/jpeg' }),
+    imageBlob: imageBlob('image/jpeg', new Uint8Array(size)),
   });
 
   it('counts base64, JSON metadata and UTF-8 bytes, even without recordings', async () => {

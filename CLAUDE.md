@@ -93,6 +93,14 @@ npm run e2e                     # full Playwright suite (~490 tests, ~4–8 min)
     tell it with `protectClips`.
   - Values stored inside `AppSettings` (for example `numberShapes`) are kept by
     `SettingsService.save`, so the general settings form never overwrites them.
+- **Storage failures:** show a save error with `saveErrorMessage(error, fallback)`
+  (`core/storage-errors.ts`), never `error.name === 'Error'`. It sees through Dexie's wrapped
+  `inner` error and says what to do when the disk is full or the database is closed. A list page
+  reads its live query with `liveQuerySignal` (`core/live-query-signal.ts`), which never throws
+  and reports a failure after 2.5 s of silence, and shows a message when `failed()` is true.
+- **Backup import is untrusted input.** Symbol images must be JPEG/PNG/WebP with matching magic
+  bytes, colours must be hex and image URLs exact ARASAAC hosts (`core/safe-values.ts`). Test
+  images need a real signature: use `core/testing/image-fixtures.ts`.
 - **Vocabulary is lazy.** Never statically import `src/app/data/vocabulary-uk.ts` from eager or
   shared code.
   - Built-in datasets use the slim pin index (`vocabulary-pins.ts`, from

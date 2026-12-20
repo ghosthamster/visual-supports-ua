@@ -9,6 +9,7 @@ import { SettingsService } from '../../core/services/settings.service';
 import { VoiceDownloadService } from '../../core/services/voice-download.service';
 import { button, enter, setupDialogs } from '../library/test-controls';
 import { Settings } from './settings';
+import { DOWNLOAD_URL_LIFETIME_MS } from './backup-panel';
 
 describe('Settings', () => {
   /** The offline-voice section has its own spec; here it must not touch the network. */
@@ -274,6 +275,10 @@ describe('Settings', () => {
     const link = download.mock.contexts[0] as HTMLAnchorElement;
     expect(createObjectURL).toHaveBeenCalledWith(blob);
     expect(link?.href).toBe('blob:download');
+    // A large file can take the browser a while to read: the link outlives the first seconds.
+    expect(revoke).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_URL_LIFETIME_MS);
+    expect(revoke).toHaveBeenCalledTimes(1);
     expect(revoke).toHaveBeenCalledWith('blob:download');
     expect(link?.download).toMatch(/^vizualni-pidtrymky-\d{4}-\d{2}-\d{2}\.json$/);
   });

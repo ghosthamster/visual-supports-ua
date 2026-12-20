@@ -8,6 +8,7 @@ import {
   validRecordingSize,
   type RecordingRecord,
 } from '../recording';
+import { withStorageAdvice } from '../storage-errors';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
 import {
@@ -58,7 +59,7 @@ export class RecordingRepository {
       throw new Error('Некоректний запис. Спробуйте ще раз.');
     }
     if (drafts) drafts.set(record.id, record);
-    else await this.db.recordings.add(record);
+    else await withStorageAdvice(() => this.db.recordings.add(record));
     return record.id;
   }
 

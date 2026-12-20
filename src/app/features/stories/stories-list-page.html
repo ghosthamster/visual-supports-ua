@@ -117,8 +117,7 @@
         Не вдалося відкрити збережені історії. Можливо, браузер блокує сховище (приватний режим) або
         на пристрої закінчилося місце.
       </p>
-    }
-    @if (visible(); as list) {
+    } @else if (visible(); as list) {
       @if (list.length) {
         <div class="cards">
           @for (story of list; track story.id) {

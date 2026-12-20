@@ -31,7 +31,11 @@ async function mockOutputs(page: Page) {
       value: Object.assign(new EventTarget(), {
         getVoices: () => [{ lang: 'uk-UA' }],
         cancel: () => undefined,
-        speak: (u: SpeechSynthesisUtterance) => Reflect.get(window, 'recordSpoken')(u.text),
+        speak: (u: SpeechSynthesisUtterance) => {
+          Reflect.get(window, 'recordSpoken')(u.text);
+          // Like a real voice, report the end of each word (a sentence waits for it).
+          setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent));
+        },
       }),
     });
     Object.defineProperty(window, 'SpeechSynthesisUtterance', {
@@ -96,6 +100,39 @@ test('dictionary words play their voice file; other words and broken files use t
     { path: '/audio/uk/aaaa.mp3', range: undefined },
     { path: '/audio/uk/bbbb.mp3', range: undefined },
   ]);
+});
+
+test('«Сказати» speaks every word of the sentence with its own voice: voice file, else device', async ({
+  page,
+}) => {
+  const { spoken, played } = await mockOutputs(page);
+  await page.route('**/audio/manifest.json', (route) =>
+    route.fulfill({ json: { я: 'aaaa.mp3', хочу: 'bbbb.mp3' } }),
+  );
+  await page.route('**/audio/uk/*.mp3', (route) =>
+    route.fulfill({ body: silentWav(), contentType: 'audio/wav' }),
+  );
+  await page.goto('/talk');
+  await page.getByRole('button', { name: 'Базові слова' }).click();
+  await page.getByLabel('Складати речення').check();
+  await page.getByRole('button', { name: 'Показати дитині' }).click();
+  const show = page.getByRole('dialog', { name: /Режим показу/ });
+  for (const [word, count] of [
+    ['я', 1],
+    ['хочу', 2],
+  ] as const) {
+    await show.getByRole('button', { name: word, exact: true }).click();
+    await expect.poll(() => played.length).toBe(count);
+  }
+  await show.getByRole('button', { name: 'ще', exact: true }).click();
+  await expect.poll(() => spoken).toEqual(['ще']);
+  await expect(show.locator('output')).toHaveText('я хочу ще');
+
+  await show.getByRole('button', { name: 'Сказати' }).click();
+  // Both dictionary words play their file, in order, and only «ще» is read by the device.
+  await expect.poll(() => played.length).toBe(4);
+  await expect.poll(() => spoken).toEqual(['ще', 'ще']);
+  expect(played.every((src) => src.startsWith('blob:'))).toBe(true);
 });
 
 test('muting stops the voice files', async ({ page }) => {
