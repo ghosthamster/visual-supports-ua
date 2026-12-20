@@ -53,7 +53,7 @@ test('every keyring preset label has a voice file', () => {
 //  - the talk board «Укриття»: each word on it;
 //  - the scale: a level's number as a word, its label and its step (see scaleLevelSpeech);
 //  - the stories «Коли звучить тривога» and «Ми в укритті»: each page.
-// The schedule «Укриття під час тривоги» is not listed: its show view only chimes and reads no step.
+// Also check the schedule's step labels, using its label override when present.
 const unquote = (text) => text.replace(/\\'/g, "'");
 const quoted = (source, key) =>
   [...source.matchAll(new RegExp(`${key}: '((?:[^'\\\\]|\\\\.)*)'`, 'g'))].map((m) =>
@@ -62,6 +62,18 @@ const quoted = (source, key) =>
 const numberWords = ['', 'один', 'два', 'три', 'чотири', "п'ять"];
 
 function shelterPackTexts() {
+  const boards = read('src/app/features/library/board-templates.ts');
+  const boardStart = boards.indexOf("id: 'shelter'");
+  assert.ok(boardStart > 0, 'the shelter board template is gone');
+  const shelterBoard = boards.slice(boardStart, boards.indexOf('\n  },', boardStart));
+  const shelterSteps = shelterBoard.match(/steps: \[([\s\S]*?)\]/)?.[1];
+  assert.ok(shelterSteps, 'the shelter board template has no step list');
+  const steps = [
+    ...shelterSteps.matchAll(/step\('((?:[^'\\]|\\.)*)'(?:, '((?:[^'\\]|\\.)*)')?\)/g),
+  ];
+  assert.equal(steps.length, shelterSteps.match(/\bstep\(/g)?.length, 'read every shelter step');
+  const boardLabels = steps.map(([, word, label]) => unquote(label ?? word));
+
   const topics = read('src/app/features/talk/topics.ts');
   const start = topics.indexOf("title: 'Укриття'");
   assert.ok(start > 0, 'the talk topic «Укриття» is gone');
@@ -87,6 +99,7 @@ function shelterPackTexts() {
   assert.ok(pages.length >= 8, `found only ${pages.length} story pages`);
 
   return {
+    'schedule steps': boardLabels,
     'talk words': words,
     'scale numbers': numberWords.slice(1),
     'scale labels': labels,
@@ -96,10 +109,11 @@ function shelterPackTexts() {
 }
 
 // Texts of the pack that have no clip yet: a clip costs the owner's text-to-speech key, so these are
-// generated separately (node scripts/generate-voice.mjs "текст" …). Until then the device voice reads
-// them. A text is added here only while its clip is missing; the second test below lists all of them
+// generated separately (node scripts/generate-voice.mjs "текст" …). Spoken text falls back to the
+// device voice. A text is added here only while its clip is missing; the second test lists all of them
 // as «todo» and passes once the clips exist, after which this list can be emptied.
 const WAITING_FOR_CLIPS = [
+  'взяти навушники',
   'Дуже тривожно',
   'Я сиджу поруч із дорослим.',
   'Я роблю повільний вдих і видих.',
