@@ -42,13 +42,16 @@ const board: Board = {
 
 describe('ImportPage', () => {
   const params = new BehaviorSubject(convertToParamMap({}));
+  const fragment = new BehaviorSubject<string | null>(null);
   let fixture: ComponentFixture<ImportPage>;
   let root: HTMLElement;
   let service: BoardShareService;
   let navigate: ReturnType<typeof vi.spyOn>;
 
-  async function open(b?: string) {
-    params.next(convertToParamMap(b === undefined ? {} : { b }));
+  /** Opens the page with `b` in the fragment (new links) or, with `legacy`, in the query. */
+  async function open(b?: string, legacy = false) {
+    params.next(convertToParamMap(b === undefined || !legacy ? {} : { b }));
+    fragment.next(b === undefined || legacy ? null : `b=${b}`);
     fixture = TestBed.createComponent(ImportPage);
     root = fixture.nativeElement;
     await fixture.whenStable();
@@ -63,7 +66,7 @@ describe('ImportPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { queryParamMap: params } },
+        { provide: ActivatedRoute, useValue: { queryParamMap: params, fragment } },
       ],
     });
     service = TestBed.inject(BoardShareService);
@@ -89,6 +92,11 @@ describe('ImportPage', () => {
     expect(root.textContent).toContain('ARASAAC');
     expect(root.textContent).toContain('Зберегти собі');
     expect(await service['db'].boards.count()).toBe(0);
+  });
+
+  it('still opens older links that carry the board in the query', async () => {
+    await open(await link(), true);
+    expect(root.querySelector('#received-title')?.textContent).toBe('«Ранок у класі»');
   });
 
   it('saves a copy and opens the editor', async () => {
@@ -190,14 +198,14 @@ describe('ImportPage', () => {
   it('clears the old preview and error when the link goes away', async () => {
     await open(await link());
     expect(root.querySelector('#received-title')).not.toBeNull();
-    params.next(convertToParamMap({}));
+    fragment.next(null);
     await fixture.whenStable();
     fixture.detectChanges();
     expect(root.querySelector('#received-title')).toBeNull();
     expect(root.querySelector('.pick')).not.toBeNull();
 
     fixture.destroy();
-    await open('zне-посилання');
+    await open('zне-посилання', true);
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
     params.next(convertToParamMap({}));
     await fixture.whenStable();

@@ -1,9 +1,16 @@
 # Cloudflare static-asset headers (not served as a file).
+# Content-Security-Policy: the build (scripts/csp-headers.mjs) appends the sha256 hashes of the
+# inline scripts in index.html to script-src. Pictures and pictogram search come from ARASAAC;
+# recordings play from blob: URLs and photos are stored as data: URLs. Angular adds component styles
+# as <style> elements, hence 'unsafe-inline' for styles only. Keep the policy on one line.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()
   X-Frame-Options: SAMEORIGIN
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://static.arasaac.org https://api.arasaac.org; font-src 'self'; connect-src 'self' https://api.arasaac.org https://static.arasaac.org; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'
 
 # Immutable caching for the hashed bundles and fonts is not declared here. Cloudflare serves the
 # SPA index.html for any missing path, so a pattern such as /chunk-*.js would also stamp a

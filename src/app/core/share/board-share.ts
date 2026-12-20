@@ -559,10 +559,23 @@ export async function decodeLinkParam(param: string): Promise<SharePayload> {
 }
 
 /** Full link for a `b` parameter, relative to the app's base address (works under a subpath). */
+/**
+ * The `/import` address for an encoded board. The board travels in the fragment (`#b=…`), which
+ * browsers never send to the server, so it stays out of server and CDN logs.
+ */
 export function buildImportUrl(param: string, baseUri: string): string {
   const url = new URL('import', baseUri);
-  url.searchParams.set('b', param);
+  url.hash = new URLSearchParams({ b: param }).toString();
   return url.toString();
+}
+
+/**
+ * The encoded board of an `/import` address: from the fragment (`#b=…`), or else from the query
+ * (`?b=…`), which older links used and which keeps working. `null` when neither has one.
+ */
+export function linkParamOf(query: string | null, fragment: string | null): string | null {
+  const fromFragment = fragment ? new URLSearchParams(fragment.replace(/^#/, '')).get('b') : null;
+  return fromFragment ?? query;
 }
 
 /** A friendly Ukrainian message for any error thrown while reading a share. */

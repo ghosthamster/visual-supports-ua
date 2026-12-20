@@ -5,6 +5,7 @@ import type { Board, SymbolRecord } from '../models';
 import {
   decodeLinkParam,
   decodeShareFile,
+  linkParamOf,
   ShareError,
   type SharePayload,
 } from '../share/board-share';
@@ -103,7 +104,8 @@ describe('BoardShareService', () => {
     expect(link.tooLong).toBe(false);
     const url = new URL(link.url);
     expect(url.pathname).toBe('/import');
-    const decoded = await decodeLinkParam(url.searchParams.get('b')!);
+    expect(url.search).toBe('');
+    const decoded = await decodeLinkParam(linkParamOf(null, url.hash)!);
     expect(decoded.board.items[1].symbolId).toBeNull();
     expect(JSON.stringify(decoded)).not.toContain('base64');
   });
@@ -119,7 +121,7 @@ describe('BoardShareService', () => {
     expect(saved.items[1].symbolId).toMatch(/^photo:/);
     expect(saved.items[1].symbolId).not.toBe('photo:p1');
     const link = await service.buildLink(original);
-    const decoded = await decodeLinkParam(new URL(link.url).searchParams.get('b')!);
+    const decoded = await decodeLinkParam(linkParamOf(null, new URL(link.url).hash)!);
     expect(decoded.board.days).toEqual(days);
     expect(decoded.board.items[1].symbolId).toBeNull();
     payload.board.days![0].count = 9;

@@ -1,0 +1,234 @@
+// Content-Security-Policy check against the production build with the built `_headers` applied
+// (see playwright.csp.config.ts). Every test fails on any CSP violation, reported either as a
+// `securitypolicyviolation` event or as a console message.
+import { expect, test as base, type Page } from '@playwright/test';
+import { COLOUR_PNG, mockArasaac } from './fixtures';
+
+const test = base.extend<{ violations: string[] }>({
+  violations: [
+    async ({ page }, use) => {
+      const found: string[] = [];
+      await page.exposeFunction('reportCspViolation', (text: string) => found.push(text));
+      // Init scripts run before the page's own scripts and are not subject to its policy.
+      await page.addInitScript(() => {
+        document.addEventListener('securitypolicyviolation', (event) =>
+          Reflect.get(
+            window,
+            'reportCspViolation',
+          )(
+            `${event.effectiveDirective} blocked ${event.blockedURI || 'inline'} at ${location.pathname}`,
+          ),
+        );
+      });
+      page.on('console', (message) => {
+        if (/Content.Security.Policy/i.test(message.text())) found.push(message.text());
+      });
+      await mockArasaac(page);
+      await use(found);
+      expect(found, 'CSP violations').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+/** A «Спочатку → Потім» board with one searched pictogram; returns its id. */
+async function boardWithCard(page: Page): Promise<string> {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Спочатку → Потім/ }).click();
+  await page.waitForURL(/\/board\/[^/]+\/edit$/);
+  await page.getByRole('button', { name: /^Картка 1\b/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Картка 1' })
+    .getByRole('button', { name: 'Обрати символ' })
+    .click();
+  const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+  await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('пити');
+  await picker.locator('[data-tile^="search:"]').first().click();
+  await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+  await expect(picker).toBeHidden();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  return /\/board\/([^/]+)\/edit$/.exec(page.url())![1];
+}
+
+test('the policy is served with the inline-script hashes and the page still styles itself', async ({
+  page,
+}) => {
+  const response = await page.goto('/');
+  const policy = (await response!.headerValue('content-security-policy')) ?? '';
+  expect(policy).toContain("default-src 'self'");
+  expect(policy).toMatch(/script-src 'self'( 'sha256-[A-Za-z0-9+/=]+'){3}; /);
+  expect(policy).not.toContain('unsafe-eval');
+  expect(await response!.headerValue('strict-transport-security')).toBe('max-age=31536000');
+  expect(await response!.headerValue('cross-origin-opener-policy')).toBe('same-origin');
+  await expect(page.getByRole('heading', { name: 'Готові шаблони' })).toBeVisible();
+  // The inline scripts ran: the theme is set, and the stylesheet was switched from print to all.
+  await expect(page.locator('html')).toHaveAttribute('data-theme', /^(day|night)$/);
+  await expect(page.locator('link[rel="stylesheet"][href^="styles-"]').first()).toHaveAttribute(
+    'media',
+    'all',
+  );
+});
+
+for (const [path, heading] of [
+  ['/templates', 'Готові дошки'],
+  ['/talk', 'Дошки спілкування'],
+  ['/stories', 'Соціальні історії'],
+  ['/scales', 'Шкали'],
+  ['/games', 'Ігри'],
+  ['/activities', 'Завдання'],
+  ['/sets', 'Набори карток'],
+  ['/keyrings', 'Картки на брелок'],
+  ['/passports', 'Паспорт дитини'],
+  ['/number-shapes', 'Числові фігури'],
+  ['/timer', 'Таймер'],
+  ['/symbols', 'Мої символи'],
+  ['/vocabulary', 'Словник'],
+  ['/kid/setup', 'Дитячий екран'],
+  ['/about', 'Про проєкт'],
+] as const) {
+  test(`${path} loads`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(heading);
+    await page.waitForLoadState('networkidle');
+  });
+}
+
+test('board: search, edit, show, print and share by link', async ({ page }) => {
+  const id = await boardWithCard(page);
+  await expect(page.getByRole('img', { name: 'пити' }).first()).toBeVisible();
+  await page.goto(`/board/${id}/show`);
+  await expect(page.locator('img').first()).toBeVisible();
+  await page.goto(`/board/${id}/print`);
+  await expect(page.locator('img').first()).toBeVisible();
+
+  await page.goto(`/board/${id}/edit`);
+  await page.getByRole('button', { name: 'Поділитися' }).click();
+  const link = await page
+    .getByRole('dialog', { name: 'Поділитися дошкою' })
+    .getByLabel('Посилання на дошку')
+    .inputValue();
+  expect(new URL(link).hash).toMatch(/^#b=/);
+  await page.goto(new URL(link).pathname + new URL(link).hash);
+  await expect(page.getByRole('button', { name: 'Зберегти собі' })).toBeVisible();
+});
+
+test('talk board: show mode plays a voice file', async ({ page }) => {
+  await page.goto('/talk');
+  await page.getByRole('button', { name: 'Базові слова' }).click();
+  await expect(page.getByLabel('Назва дошки')).toBeVisible();
+  await page.getByRole('button', { name: 'Показати дитині' }).click();
+  const show = page.getByRole('dialog', { name: /Режим показу/ });
+  const clip = page.waitForResponse((response) => /\/audio\/uk\/.+\.mp3$/.test(response.url()));
+  await show.getByRole('button', { name: 'я', exact: true }).click();
+  expect((await clip).ok()).toBe(true);
+  // The clip is played from a blob: URL; give the media element time to load it.
+  await page.waitForTimeout(500);
+});
+
+test('story: template, reader and print', async ({ page }) => {
+  await page.goto('/stories');
+  await page.getByRole('button', { name: /^Я мию руки/ }).click();
+  await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+  await page.getByRole('link', { name: 'Читати' }).click();
+  await page.waitForURL(/\/stories\/[^/]+\/read$/);
+  await expect(page.getByRole('dialog').locator('img').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+});
+
+test('activities: colouring page loads the outline pictures', async ({ page }) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Розмальовка', exact: true }).click();
+  await expect(page.locator('.print-sheet').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+});
+
+test('games: a game starts', async ({ page }) => {
+  await page.goto('/games');
+  await page.getByRole('button', { name: 'Що спочатку?', exact: true }).click();
+  await page.getByRole('button', { name: 'Почати гру' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+});
+
+test('symbols: a photo is previewed and saved', async ({ page }) => {
+  await page.goto('/symbols');
+  await page.getByRole('button', { name: 'Додати символ' }).click();
+  const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+  await picker.getByRole('tab', { name: 'Мої фото' }).click();
+  await picker.getByLabel('Файл із фото').setInputFiles({
+    name: 'photo.png',
+    mimeType: 'image/png',
+    buffer: COLOUR_PNG,
+  });
+  await picker.getByLabel('Підпис під символом').fill('фото');
+  await picker.getByRole('button', { name: 'Зберегти і додати' }).click();
+  await expect(picker).toBeHidden();
+  const saved = page.getByRole('list', { name: 'Збережені символи' });
+  await expect(saved).toContainText('фото');
+  await expect(saved.locator('img').first()).toBeVisible();
+});
+
+test('settings: a backup downloads', async ({ page }) => {
+  await boardWithCard(page);
+  await page.goto('/settings');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Зберегти резервну копію' }).click(),
+  ]);
+  expect(await download.path()).toBeTruthy();
+});
+
+test('kid screen: setup opens', async ({ page }) => {
+  await page.goto('/kid/setup');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+});
+
+test('offline: the service worker serves the app under the same policy', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Готові шаблони' })).toBeVisible();
+  // The worker registers once the app is stable (at most 30 s) and then caches the app.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, {
+    timeout: 30_000,
+  });
+  // A controlled reload: the worker answers with the cached page and its cached headers.
+  const cached = await page.reload();
+  expect(cached!.fromServiceWorker()).toBe(true);
+  expect(await cached!.headerValue('content-security-policy')).toContain(
+    "script-src 'self' 'sha256-",
+  );
+  await expect(page.getByRole('heading', { name: 'Готові шаблони' })).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Готові шаблони' })).toBeVisible();
+  await expect(page.locator('link[rel="stylesheet"][href^="styles-"]').first()).toHaveAttribute(
+    'media',
+    'all',
+  );
+  await context.setOffline(false);
+});
+
+base('the policy is enforced: an injected inline script does not run', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Готові шаблони' })).toBeVisible();
+  const outcome = await page.evaluate(
+    () =>
+      new Promise<{ ran: boolean; directive: string }>((resolve) => {
+        document.addEventListener('securitypolicyviolation', (event) =>
+          resolve({ ran: !!Reflect.get(window, 'cspProbe'), directive: event.effectiveDirective }),
+        );
+        const script = document.createElement('script');
+        script.textContent = 'window.cspProbe = true';
+        document.body.append(script);
+      }),
+  );
+  expect(outcome).toEqual({ ran: false, directive: 'script-src-elem' });
+});

@@ -12,6 +12,7 @@ npm start      # http://localhost:4200
 npm run lint && npx ng test --watch=false && npm run test:scripts && npm run build
 npx playwright install chromium   # once
 npm run test:sw # Chromium updates from a plain Angular build to the production build offline
+npm run test:csp # after a build: key pages under the real _headers (wrangler dev), no CSP violations
 npm run e2e    # Playwright smoke + axe a11y + 320px layout; ARASAAC is mocked, runs offline
 ```
 
@@ -84,9 +85,10 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 Read-aloud uses **teacher recording → pre-generated voice file → device Web Speech** in priority
 order, with automatic Ukrainian voice ranking and voice/speed settings in `/settings`:
 
-- **Pre-generated audio (`public/audio/uk/`):** **3,595 MP3 files** (content-hashed filenames,
+- **Pre-generated audio (`public/audio/uk/`):** **3,999 MP3 files** (content-hashed filenames,
   served with immutable caching) covering every one of the **3,413 dictionary words**, plus
-  built-in scale template phrases, built-in sequence captions, and the «Покажи, де» game prompt.
+  built-in story pages, scale template phrases, sequence captions, keyring preset labels, and the
+  «Покажи, де» game prompt.
 - **Manifest (`public/audio/manifest.json`):** maps normalised lower-case Ukrainian text to its
   MP3 filename and is loaded lazily at runtime.
 - **Offline caching:** `ngsw-config.json` has a lazy `audio` asset group, so a clip is stored the
@@ -148,6 +150,15 @@ https://visualhelp.party
 - Every push to `main` deploys automatically: the `deploy` job in `.github/workflows/ci.yml`
   runs after the unit and e2e jobs pass, builds the app and runs `wrangler deploy`.
 - Config lives in `wrangler.jsonc`. `not_found_handling: single-page-application` serves
-  `index.html` for client-side routes such as `/board/<id>/show` and `/import?b=…`.
+  `index.html` for client-side routes such as `/board/<id>/show` and `/import`.
+- Share links carry the board in the fragment (`/import#b=…`), which browsers never send to the
+  server, so boards stay out of server and CDN logs. Older `/import?b=…` links still open.
+- Security headers live in `public/_headers` under `/*`: a Content-Security-Policy, HSTS (one year,
+  no subdomains), `Cross-Origin-Opener-Policy: same-origin` and the usual nosniff/referrer/frame
+  headers. `scripts/csp-headers.mjs` adds the sha256 hashes of the built `index.html` inline
+  scripts to `script-src` during `npm run build`, and fails the build if it cannot.
+  `npm run test:csp` (also in CI) serves the build with `wrangler dev`, which applies `_headers`,
+  and fails on any CSP violation across the main pages. To roll the policy back, revert the
+  `Content-Security-Policy` line (or rename it to `Content-Security-Policy-Report-Only`).
 - Repo secrets: `CLOUDFLARE_API_TOKEN` ("Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`.
 - Manual deploy: `npm run build && npx wrangler deploy` (Node 22.19+).

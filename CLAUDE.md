@@ -28,6 +28,7 @@ npx ng test --watch=false       # Vitest unit tests (~1,600)
 npm run test:scripts            # node --test scripts/*.test.mjs (build scripts, audio, SEO)
 npm run build                   # see "Build pipeline" below
 npm run test:sw                 # two production builds: service-worker update A→B, offline
+npm run test:csp                # after a build: main pages under the built _headers, no CSP violations
 npx playwright test --project=chromium e2e/<spec>.e2e.ts --trace=off   # targeted e2e
 npm run e2e                     # full Playwright suite (~490 tests, ~4–8 min)
 ```
@@ -107,7 +108,12 @@ npm run e2e                     # full Playwright suite (~490 tests, ~4–8 min)
 3. `preload-chunks.mjs` adds per-route `modulepreload` hints. It follows **static imports only**
    (so lazy chunks stay lazy) and re-hashes `index.html` in `ngsw.json`. If that hash is wrong,
    service-worker updates break; `npm run test:sw` checks it.
-4. `immutable-headers.mjs` writes Cloudflare `_headers`. Cloudflare allows at most **100 rules**,
+4. `csp-headers.mjs` adds the sha256 hashes of `index.html`'s inline scripts to `script-src` in
+   the built `_headers`, so a new inline script needs no policy edit. An inline event handler
+   (`onload=…`) fails the build, because hashes cannot allow it. A new external origin (images,
+   fetch, audio) must be added to the policy in `public/_headers`; `npm run test:csp` checks the
+   main pages against the built policy.
+5. `immutable-headers.mjs` writes Cloudflare `_headers`. Cloudflare allows at most **100 rules**,
    and the build is at about 94. Lazy sections should share one chunk per section, not one chunk
    per page.
 

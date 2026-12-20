@@ -57,16 +57,23 @@ test.describe('sharing a board', () => {
     await expect(dialog.getByText('Посилання скопійовано.')).toBeVisible();
     const link = await dialog.getByLabel('Посилання на дошку').inputValue();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+    // The board travels in the fragment, which never reaches the server or CDN logs.
     expect(new URL(link).pathname).toBe('/import');
+    expect(new URL(link).search).toBe('');
+    expect(new URL(link).hash).toMatch(/^#b=z/);
     expect(link.length).toBeLessThan(8000);
 
     const colleague = await otherTeacher(browser);
+    const requested: string[] = [];
+    colleague.on('request', (request) => requested.push(request.url()));
     await colleague.goto(link);
     await expect(
       colleague.getByRole('heading', { level: 1, name: 'Отримана дошка' }),
     ).toBeVisible();
     await expect(colleague.getByRole('heading', { name: '«Дошка для колеги»' })).toBeVisible();
     await expect(colleague.locator('app-board-view img').first()).toBeVisible();
+    const board = new URL(link).hash.slice('#b='.length);
+    expect(requested.filter((url) => url.includes(board))).toEqual([]);
     // Nothing is saved until they decide.
     await colleague.goto('/');
     await expect(colleague.getByText('Тут будуть ваші дошки')).toBeVisible();
@@ -142,7 +149,28 @@ test.describe('sharing a board', () => {
     await colleague.context().close();
   });
 
+  test('older links with the board in the query still open', async ({ page, browser }) => {
+    await boardWithCard(page, 'Стара адреса');
+    await page.getByRole('button', { name: 'Поділитися' }).click();
+    const link = await page
+      .getByRole('dialog', { name: 'Поділитися дошкою' })
+      .getByLabel('Посилання на дошку')
+      .inputValue();
+    const legacy = link.replace('/import#b=', '/import?b=');
+    expect(legacy).not.toBe(link);
+
+    const colleague = await otherTeacher(browser);
+    await colleague.goto(legacy);
+    await expect(colleague.getByRole('heading', { name: '«Стара адреса»' })).toBeVisible();
+    await expect(colleague.getByRole('button', { name: 'Зберегти собі' })).toBeVisible();
+    await colleague.context().close();
+  });
+
   test('broken links and files give a friendly message and save nothing', async ({ page }) => {
+    await page.goto('/import#b=zне-посилання');
+    await expect(page.getByRole('alert')).toContainText('Не вдалося відкрити дошку');
+    await page.goto('/import#b=r' + Buffer.from('{"app":"x"}').toString('base64url'));
+    await expect(page.getByRole('alert')).toContainText('Це не файл і не посилання');
     await page.goto('/import?b=zне-посилання');
     await expect(page.getByRole('alert')).toContainText('Не вдалося відкрити дошку');
     await page.goto('/import?b=r' + Buffer.from('{"app":"x"}').toString('base64url'));
@@ -180,7 +208,7 @@ test.describe('sharing a board', () => {
     await card.getByRole('button', { name: /Інші дії/ }).click();
     await card.getByRole('button', { name: 'Поділитися' }).click();
     const dialog = page.getByRole('dialog', { name: 'Поділитися дошкою' });
-    await expect(dialog.getByLabel('Посилання на дошку')).toHaveValue(/\/import\?b=/);
+    await expect(dialog.getByLabel('Посилання на дошку')).toHaveValue(/\/import#b=/);
     await dialog.getByRole('button', { name: 'Закрити' }).click();
     await expect(dialog).toBeHidden();
   });
