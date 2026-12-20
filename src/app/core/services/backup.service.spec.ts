@@ -565,6 +565,22 @@ describe('BackupService', () => {
     await expect(backups.importBackup(file, 'merge')).rejects.toThrow('пошкоджено');
   });
 
+  it('drops a broken picture but restores the symbol and the rest of the file', async () => {
+    const board = await boards.create('schedule');
+    const exported = JSON.parse(await (await backups.exportBackup()).text());
+    const file = new Blob([
+      JSON.stringify({
+        ...exported,
+        symbols: [{ ...photo, imageBase64: 'data:image/jpeg;base64,???' }],
+      }),
+    ]);
+    await backups.importBackup(file, 'replace');
+    expect((await boards.list()).map((saved) => saved.id)).toEqual([board.id]);
+    const symbol = await db.symbols.get(photo.id);
+    expect(symbol?.labelUk).toBe(photo.labelUk);
+    expect(symbol?.imageBlob).toBeUndefined();
+  });
+
   it.each([undefined, null, '1', 0, -1, 1.5])(
     'rejects invalid schema version %s',
     async (schemaVersion) => {
@@ -584,7 +600,7 @@ describe('BackupService', () => {
     [
       JSON.stringify({
         ...empty,
-        symbols: [{ ...photo, imageBase64: 'data:image/jpeg;base64,???' }],
+        symbols: [{ ...photo, imageBase64: 42 }],
       }),
       'пошкоджено',
     ],

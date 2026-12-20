@@ -83,9 +83,27 @@ describe('backup import validation', () => {
       ['a payload that is not whole quadruples', `data:image/png;base64,${PNG}AA`],
       ['padding in the middle', `data:image/png;base64,iVBO=Rw0KGgoAAAAN`],
       ['a non-base64 encoding', `data:image/png;charset=utf-8,${PNG}`],
+      ['not a data URL', 'javascript:alert(1)'],
+    ])('drops %s but keeps the symbol and the rest of the backup', async (_name, imageBase64) => {
+      const incoming = { ...photo, imageBase64 };
+      await backups.importBackup(file({ ...empty, symbols: [incoming] }), 'replace');
+      const stored = await db.symbols.get(photo.id);
+      expect(stored?.labelUk).toBe(photo.labelUk);
+      expect(stored?.imageBlob).toBeUndefined();
+    });
+
+    it('keeps the local picture when a merge brings an unsafe one', async () => {
+      const local = { ...photo, imageBase64: `data:image/jpeg;base64,${JPEG}` };
+      await backups.importBackup(file({ ...empty, symbols: [local] }), 'replace');
+      const incoming = { ...photo, imageBase64: `data:image/svg+xml;base64,${SVG}` };
+      await backups.importBackup(file({ ...empty, symbols: [incoming] }), 'merge');
+      expect((await db.symbols.get(photo.id))?.imageBlob?.type).toBe('image/jpeg');
+    });
+
+    it.each([
       ['a number', 5],
       ['an object', { url: 'x' }],
-    ])('rejects %s', async (_name, imageBase64) => {
+    ])('rejects %s as a damaged file', async (_name, imageBase64) => {
       const incoming = { ...photo, imageBase64 };
       await expect(
         backups.importBackup(file({ ...empty, symbols: [incoming] }), 'merge'),
@@ -96,9 +114,9 @@ describe('backup import validation', () => {
       expect(await db.symbols.count()).toBe(0);
     });
 
-    it('does not touch the local data when a picture is rejected on a full replace', async () => {
+    it('does not touch the local data when a damaged symbol is rejected on a full replace', async () => {
       const board = await boards.create('schedule');
-      const incoming = { ...photo, imageBase64: `data:image/svg+xml;base64,${SVG}` };
+      const incoming = { ...photo, imageBase64: 5 };
       await expect(
         backups.importBackup(file({ ...empty, symbols: [incoming] }), 'replace'),
       ).rejects.toThrow('пошкоджено');

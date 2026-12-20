@@ -589,10 +589,10 @@ describe('backup integrity gaps', () => {
         (text) => JSON.stringify({ ...JSON.parse(text), exportedAt: 'вчора' }),
       ],
       [
-        'a symbol with a broken image',
+        'a symbol whose image is not text',
         (text) => {
-          const file: BackupFile = JSON.parse(text);
-          file.symbols[0].imageBase64 = 'not-a-data-url';
+          const file = JSON.parse(text);
+          file.symbols[0].imageBase64 = 42;
           return JSON.stringify(file);
         },
       ],

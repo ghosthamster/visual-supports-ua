@@ -287,11 +287,11 @@ function validProfile(profile: ChildProfile): boolean {
 /**
  * A symbol picture is a photo or pictogram: JPEG, PNG or WebP only, as strict base64 whose first
  * bytes really are that image type. A crafted file must not be able to store an SVG or HTML blob
- * (which can run script) on the app's origin.
+ * (which can run script) on the app's origin. A picture that fails this check is dropped on import
+ * (the symbol keeps its label, an ARASAAC one fetches its picture again); the rest of the backup
+ * still restores, because one odd picture must never cost a teacher all their work.
  */
-function validSymbolImage(data: unknown): boolean {
-  if (data === undefined) return true;
-  if (typeof data !== 'string') return false;
+function safeSymbolImage(data: string): boolean {
   const match = /^data:([a-z0-9/+.-]+)(?:;[^,]*)?;base64,([A-Za-z0-9+/]+={0,2})$/.exec(data);
   if (!match || !(SYMBOL_IMAGE_TYPES as readonly string[]).includes(match[1])) return false;
   if (match[2].length % 4 !== 0) return false;
@@ -312,7 +312,7 @@ function validSymbol(symbol: BackupFile['symbols'][number]): boolean {
     typeof symbol.attribution === 'string' &&
     strings(symbol.keywords) &&
     !('imageBlob' in symbol) &&
-    validSymbolImage(symbol.imageBase64) &&
+    optionalString(symbol.imageBase64) &&
     optionalString(symbol.imageVersion) &&
     (symbol.imageUrl === undefined || isArasaacImageUrl(symbol.imageUrl)) &&
     (symbol.lastUsedAt === undefined || Number.isFinite(symbol.lastUsedAt)) &&
@@ -414,7 +414,7 @@ function parseBackup(text: string) {
     }
 
     const symbols: SymbolRecord[] = backup.symbols.map(({ imageBase64, ...symbol }) =>
-      imageBase64 === undefined
+      imageBase64 === undefined || !safeSymbolImage(imageBase64)
         ? symbol
         : {
             ...symbol,
