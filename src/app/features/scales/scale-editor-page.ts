@@ -32,6 +32,7 @@ import { SymbolLibraryService } from '../../core/services/symbol-library.service
 import { pickReadableTextColor } from '../boards/color-contrast';
 import { VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolPicker } from '../symbols/symbol-picker';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 const AUTOSAVE_DEBOUNCE_MS = 250;
 
@@ -401,11 +402,7 @@ export class ScaleEditorPage {
     } catch (error) {
       if (gen !== this.generation) return;
       this.status.set('failed');
-      this.error.set(
-        error instanceof Error && error.name === 'Error'
-          ? error.message
-          : 'Не вдалося зберегти шкалу.',
-      );
+      this.error.set(saveErrorMessage(error, 'Не вдалося зберегти шкалу.'));
     } finally {
       if (gen === this.generation) {
         this.saving = undefined;

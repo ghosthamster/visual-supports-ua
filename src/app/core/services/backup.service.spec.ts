@@ -17,6 +17,7 @@ import { BackupService } from './backup.service';
 import { BoardRepository } from './board-repository';
 import { SettingsService } from './settings.service';
 import { StoryRepository } from './story-repository';
+import { imageBlob } from '../testing/image-fixtures';
 
 describe('BackupService', () => {
   let db: AppDb;
@@ -305,8 +306,9 @@ describe('BackupService', () => {
 
   it('round-trips every table, including exact bytes, MIME types and uncached symbols', async () => {
     const bytes = Uint8Array.from({ length: 75001 }, (_, i) => i % 256);
+    bytes.set([0xff, 0xd8, 0xff]);
     const jpeg = new Blob([bytes], { type: 'image/jpeg' });
-    const png = new Blob([new Uint8Array([0, 255, 128])], { type: 'image/png' });
+    const png = imageBlob('image/png', [0, 255, 128]);
     const pictogram: SymbolRecord = {
       id: 'arasaac:2248',
       source: 'arasaac',
@@ -336,7 +338,7 @@ describe('BackupService', () => {
       displayName: 'Саша',
       favouriteRewardSymbolIds: [photo.id],
       preferredSymbolSize: 'M' as const,
-      boardColor: 'red',
+      boardColor: '#ff0000',
     };
     await db.childProfiles.add(profile);
     const settings = { ...(await TestBed.inject(SettingsService).load()), pageMarginMm: 12 };
@@ -523,12 +525,14 @@ describe('BackupService', () => {
 
   it('keeps a local rename while taking newer imported usage, favourite and image', async () => {
     await db.symbols.add({ ...photo, labelUk: 'дім', favourite: false, lastUsedAt: 499 });
-    const incoming = { ...photo, imageBase64: 'data:image/jpeg;base64,YWJj' };
+    const incoming = { ...photo, imageBase64: 'data:image/jpeg;base64,/9j/4AAQ' };
     const file = new Blob([JSON.stringify({ ...empty, symbols: [incoming] })]);
     await backups.importBackup(file, 'merge');
     const merged = await db.symbols.get(photo.id);
     expect(merged).toMatchObject({ ...photo, labelUk: 'дім', imageVersion: expect.any(String) });
-    expect(await merged?.imageBlob?.text()).toBe('abc');
+    expect([...new Uint8Array((await merged?.imageBlob?.arrayBuffer()) ?? [])]).toEqual([
+      0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10,
+    ]);
   });
 
   it('keeps local settings on merge and restores imported settings on replace', async () => {
@@ -561,6 +565,22 @@ describe('BackupService', () => {
     await expect(backups.importBackup(file, 'merge')).rejects.toThrow('пошкоджено');
   });
 
+  it('drops a broken picture but restores the symbol and the rest of the file', async () => {
+    const board = await boards.create('schedule');
+    const exported = JSON.parse(await (await backups.exportBackup()).text());
+    const file = new Blob([
+      JSON.stringify({
+        ...exported,
+        symbols: [{ ...photo, imageBase64: 'data:image/jpeg;base64,???' }],
+      }),
+    ]);
+    await backups.importBackup(file, 'replace');
+    expect((await boards.list()).map((saved) => saved.id)).toEqual([board.id]);
+    const symbol = await db.symbols.get(photo.id);
+    expect(symbol?.labelUk).toBe(photo.labelUk);
+    expect(symbol?.imageBlob).toBeUndefined();
+  });
+
   it.each([undefined, null, '1', 0, -1, 1.5])(
     'rejects invalid schema version %s',
     async (schemaVersion) => {
@@ -580,7 +600,7 @@ describe('BackupService', () => {
     [
       JSON.stringify({
         ...empty,
-        symbols: [{ ...photo, imageBase64: 'data:image/jpeg;base64,???' }],
+        symbols: [{ ...photo, imageBase64: 42 }],
       }),
       'пошкоджено',
     ],

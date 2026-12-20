@@ -14,6 +14,7 @@ import {
 } from './board-templates';
 import { galleryGroups, stepCountLabel } from './template-gallery';
 import { TemplateTile } from './template-tile';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 interface GalleryTile {
   template: BoardTemplate;
@@ -72,8 +73,13 @@ export class TemplatesPage {
     try {
       const board: Board = await this.templates.create(template);
       await this.router.navigate(['/board', board.id, 'edit']);
-    } catch {
-      this.error.set('Не вдалося створити або відкрити дошку. Перевірте збережені дошки.');
+    } catch (error) {
+      this.error.set(
+        saveErrorMessage(
+          error,
+          'Не вдалося створити або відкрити дошку. Перевірте збережені дошки.',
+        ),
+      );
     } finally {
       this.creating.set(false);
     }

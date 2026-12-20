@@ -1,8 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { from } from 'rxjs';
+import { liveQuerySignal } from '../../core/live-query-signal';
 import {
   passportLabel,
   passportSymbolIds,
@@ -21,6 +20,7 @@ import {
 } from './passport-templates';
 import { resolveScaleTemplateSymbol } from '../scales/scale-templates';
 import { savedFirst } from '../../core/saved-first';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 const relative = new Intl.RelativeTimeFormat('uk', { numeric: 'auto' });
 
@@ -69,7 +69,9 @@ export class PassportsListPage {
     pictures: template.preview.map((key) => resolveScaleTemplateSymbol(key).imageUrl ?? ''),
   }));
 
-  protected readonly passports = signal<Passport[] | undefined>(undefined);
+  private readonly passportsQuery = liveQuerySignal<Passport[]>(this.repo.passports);
+  protected readonly passports = this.passportsQuery.value;
+  protected readonly loadFailed = this.passportsQuery.failed;
   protected readonly cards = computed(() =>
     this.passports()?.map((passport) => ({
       passport,
@@ -80,24 +82,13 @@ export class PassportsListPage {
   );
   /** Saved items come first once there are some; see savedFirst. */
   protected readonly savedFirst = savedFirst(this.cards);
-  protected readonly now = signal(Date.now());
+  /** «Щойно» and the like are counted from the moment the list last changed. */
+  protected readonly now = computed(() => (this.passports(), Date.now()));
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly status = signal('');
   protected readonly changedAgo = changedAgo;
   protected readonly itemCountLabel = itemCountLabel;
-
-  constructor() {
-    from(this.repo.passports)
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (passports) => {
-          this.now.set(Date.now());
-          this.passports.set(passports);
-        },
-        error: () => this.error.set('Не вдалося завантажити паспорти.'),
-      });
-  }
 
   protected createEmpty(): Promise<void> {
     return this.open(() => this.repo.create());
@@ -120,8 +111,8 @@ export class PassportsListPage {
     try {
       await this.repo.duplicate(passport.id);
       announceText(this.status, `Копію паспорта «${passportLabel(passport)}» створено.`);
-    } catch {
-      this.error.set('Не вдалося створити копію паспорта.');
+    } catch (error) {
+      this.error.set(saveErrorMessage(error, 'Не вдалося створити копію паспорта.'));
     } finally {
       this.busy.set(false);
     }
@@ -167,8 +158,13 @@ export class PassportsListPage {
     try {
       const passport = await make();
       await this.router.navigate(['/passports', passport.id]);
-    } catch {
-      this.error.set('Не вдалося створити паспорт. Перевірте, чи є вільне місце на пристрої.');
+    } catch (error) {
+      this.error.set(
+        saveErrorMessage(
+          error,
+          'Не вдалося створити паспорт. Перевірте, чи є вільне місце на пристрої.',
+        ),
+      );
     } finally {
       this.busy.set(false);
     }
