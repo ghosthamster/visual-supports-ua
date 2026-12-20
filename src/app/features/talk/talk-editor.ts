@@ -130,11 +130,14 @@ export class TalkEditor {
   private async load(id: string, openPrint = false) {
     try {
       const board = await this.repo.get(id);
+      if (this.destroy.destroyed) return;
       if (!board) {
         this.error.set('Дошку не знайдено.');
         return;
       }
-      this.records.set(await this.repo.pictures(board));
+      const records = await this.repo.pictures(board);
+      if (this.destroy.destroyed) return;
+      this.records.set(records);
       this.board.set(board);
       if (openPrint) {
         this.openPreview();
@@ -147,7 +150,7 @@ export class TalkEditor {
         });
       }
     } catch {
-      this.error.set('Не вдалося відкрити дошку.');
+      if (!this.destroy.destroyed) this.error.set('Не вдалося відкрити дошку.');
     }
   }
 

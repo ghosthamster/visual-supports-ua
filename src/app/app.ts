@@ -1,3 +1,4 @@
+import { ViewportScroller } from '@angular/common';
 import {
   Component,
   computed,
@@ -195,6 +196,14 @@ export class App {
   );
 
   constructor() {
+    // Angular's anchor scrolling uses window.scrollTo, which ignores CSS scroll-margin-top.
+    inject(ViewportScroller).setOffset(() => {
+      const header = this.document.querySelector('header.app-header');
+      const win = this.document.defaultView;
+      if (!header || !win || win.getComputedStyle(header).position !== 'sticky') return [0, 0];
+      const height = Math.round(header.getBoundingClientRect().height);
+      return [0, height > 0 ? height + 16 : 0];
+    });
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart) {
         if (this.moreMenuOpen()) this.closeMoreMenu(false);

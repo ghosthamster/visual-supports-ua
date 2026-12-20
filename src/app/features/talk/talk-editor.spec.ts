@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
@@ -216,6 +216,34 @@ describe('TalkEditor cell dialog', () => {
       button(confirm, 'Вийти').click();
       await nextTask();
       expect(answer).toBe(true);
+    });
+
+    it('does not reopen print preview or navigate back after leaving mid-load', async () => {
+      let resolveBoard!: (value: TalkBoard) => void;
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter(routes),
+          {
+            provide: TalkBoardRepository,
+            useValue: {
+              get: vi.fn(() => new Promise<TalkBoard>((resolve) => (resolveBoard = resolve))),
+              pictures: vi.fn(async () => new Map()),
+            },
+          },
+        ],
+      });
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/talk/talk-1?print=1', TalkEditor);
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate');
+
+      await harness.navigateByUrl('/stories');
+      resolveBoard(board);
+      await nextTask();
+      await harness.fixture.whenStable();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(router.url).toBe('/stories');
     });
   });
 });

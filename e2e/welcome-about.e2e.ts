@@ -343,7 +343,13 @@ test('settings: the jump list covers every panel and the credit text lives on th
   await expect(page.locator('app-settings form').first()).not.toContainText('Sergio Palao');
   await page.getByRole('link', { name: '«Про проєкт»' }).click();
   await expect(page).toHaveURL(/\/about#about-attribution$/);
-  await expect(page.locator('#about-attribution')).toBeFocused();
+  const attribution = page.locator('#about-attribution');
+  await expect(attribution).toBeFocused();
   await expect(page.getByRole('heading', { name: 'Авторство і ліцензія' })).toBeVisible();
   await expect(page.locator('main')).toContainText('Sergio Palao');
+  const headerBox = await page.locator('header.app-header').boundingBox();
+  const headingBox = await attribution.boundingBox();
+  expect(headerBox).not.toBeNull();
+  expect(headingBox).not.toBeNull();
+  expect(headingBox!.y).toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height - 1);
 });
