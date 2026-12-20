@@ -4,6 +4,7 @@ import type { TalkBoard } from '../../core/talk-board';
 import {
   type ShelterCheck,
   type ShelterItems,
+  shelterRecordedTexts,
   shelterStatus,
   shelterStatusText,
   shelterSymbolIds,
@@ -87,6 +88,39 @@ describe('shelter readiness', () => {
       ]);
     });
 
+    it("finds the texts that a teacher's own recording speaks", () => {
+      const recorded = {
+        talk: {
+          ...talk,
+          cells: [
+            { symbolId: 'arasaac:2', label: 'допоможи', recordingId: 'r1' },
+            null,
+            { symbolId: 'arasaac:4', label: 'вода' },
+            { symbolId: 'arasaac:5', label: 'вода', recordingId: 'r2' },
+          ],
+        },
+        scale: {
+          levels: [
+            { number: 1, label: 'Спокійно', strategy: 'Дихаю.', recordingId: 'r3' },
+            { number: 2, label: 'Тривожно' },
+          ],
+        },
+        stories: [
+          {
+            pages: [
+              { symbolIds: [], text: ' Ми в укритті. ', recordingId: 'r4' },
+              { symbolIds: [], text: 'Без запису.' },
+            ],
+          },
+        ],
+      } as unknown as ShelterItems;
+      expect([...shelterRecordedTexts(recorded)].sort()).toEqual(
+        ['допоможи', 'Спокійно', 'Дихаю.', 'Ми в укритті.'].sort(),
+      );
+      // «вода» is recorded in one cell only, so the other still needs a voice.
+      expect(shelterRecordedTexts({ stories: [] }).size).toBe(0);
+    });
+
     it('the schedule says nothing aloud, so its steps are not in the list', () => {
       expect(shelterVoiceTexts({ board, stories: [] })).toEqual([]);
     });
@@ -98,6 +132,7 @@ describe('shelter readiness', () => {
       manifestRead: true,
       missingFiles: 0,
       texts: 10,
+      unvoiced: 0,
       ...over,
     });
 
@@ -137,6 +172,21 @@ describe('shelter readiness', () => {
         kind: 'incomplete',
         count: 1,
       });
+    });
+
+    it('is not «ready» while some phrases have no voice file or recording: the device reads them', () => {
+      const status = shelterStatus({ missingPictures: 0, voice: voice({ unvoiced: 3 }) });
+      expect(status).toEqual({ kind: 'device-voice', count: 3 });
+      const text = shelterStatusText(status);
+      expect(text).toBe('Картинки збережено. Деякі фрази читатиме голос пристрою (3).');
+      expect(text).not.toContain('Готово');
+      // Anything still to store comes first; the missing worker is the bigger problem.
+      expect(shelterStatus({ missingPictures: 1, voice: voice({ unvoiced: 3 }) }).kind).toBe(
+        'incomplete',
+      );
+      expect(
+        shelterStatus({ missingPictures: 0, voice: voice({ unvoiced: 3, controlled: false }) }),
+      ).toEqual({ kind: 'no-worker' });
     });
 
     it('is ready with no voiced text at all', () => {

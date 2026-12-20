@@ -180,15 +180,22 @@ export class VoiceDownloadService {
    * Which of `files` the service worker has not stored yet (checks the cache's keys only, never the
    * audio). `checked` is false when no worker controls this page: nothing is cached for offline use
    * then, and every file counts as missing.
+   *
+   * Each app version has its own audio cache, and this page cannot tell which one the worker serves
+   * it from. A file counts as stored only when EVERY version's cache holds it, so an older version's
+   * copy never makes a file look stored when the version in use lacks it (it would not play
+   * offline). The price is a «missing» that lasts until a superseded cache is cleaned up, which is
+   * the safe side to err on.
    */
   async missingOf(files: readonly string[]): Promise<{ checked: boolean; missing: string[] }> {
     if (!this.hasController()) return { checked: false, missing: [...files] };
-    return { checked: true, missing: await this.missingFrom(files, false) };
+    return { checked: true, missing: await this.missingFrom(files, true) };
   }
 
   /**
-   * Fetches the files that are not stored yet, so the worker's lazy `audio` group stores them, and
-   * reports what is still missing. It is independent of {@link start}: it neither changes the state
+   * Fetches the files that are not stored yet (see {@link missingOf}: in every version's cache), so
+   * the worker's lazy `audio` group stores them in the cache of the version that serves this page,
+   * and reports what is still missing. It is independent of {@link start}: it neither changes the state
    * of the whole-dictionary download nor writes its marker. Never rejects.
    */
   async fetchFiles(

@@ -3,6 +3,7 @@ import { liveQuery } from 'dexie';
 import type { AppSettings } from '../models';
 import {
   normalizeShelterPack,
+  shelterSlotId,
   type ShelterPack,
   type ShelterSlot,
   withShelterSlot,
@@ -48,6 +49,33 @@ export class ShelterPackService {
   /** Points a slot at `id`, or empties it when `id` is undefined. */
   setSlot(slot: ShelterSlot, id: string | undefined): Promise<ShelterPack | undefined> {
     return this.update((pack) => withShelterSlot(pack, slot, id));
+  }
+
+  /**
+   * Makes a slot's item and points the slot at it in ONE transaction, so a crash, a full disk or a
+   * closed tab can never leave a copy nobody points at (a retry would make a second one). The slot
+   * is read inside the same transaction: when it is no longer empty (another tab chose or made an
+   * item meanwhile) nothing is made, so that choice wins. `create` must only write to the
+   * database, because a transaction ends when it waits for anything else.
+   *
+   * A slot that points at a deleted item counts as empty only with `replaceMissing`.
+   * Returns the new id, or undefined when the slot was not filled.
+   */
+  fillSlot(
+    slot: ShelterSlot,
+    create: () => Promise<{ id: string }>,
+    options: { replaceMissing?: boolean } = {},
+  ): Promise<string | undefined> {
+    // Every table: the item's own repository may touch the pictures, child profiles and more.
+    return this.db.transaction('rw', this.db.tables, async () => {
+      const current = shelterSlotId(await this.read(), slot);
+      if (current && !(options.replaceMissing && !(await this.exists(slot, current)))) {
+        return undefined;
+      }
+      const { id } = await create();
+      await this.setSlot(slot, id);
+      return id;
+    });
   }
 
   /** True when the board, talk board, scale or story a slot would point at is stored. */

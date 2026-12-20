@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -7,6 +8,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   signal,
   untracked,
   viewChild,
@@ -98,6 +100,7 @@ export class ShelterPage {
   private readonly kidStore = inject(KidHomeStore);
   private readonly voice = inject(VoiceDownloadService);
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   protected readonly readiness = inject(ShelterReadiness);
 
   private readonly packQuery = liveQuerySignal<ShelterPack>(this.packs.pack, { fallback: {} });
@@ -243,7 +246,9 @@ export class ShelterPage {
     if (status) return shelterStatusText(status);
     return this.readiness.phase() === 'working' ? 'Перевіряємо, чи все збережено…' : '';
   });
-  protected readonly canRetry = computed(() => this.readiness.status()?.kind === 'incomplete');
+  protected readonly canRetry = computed(
+    () => this.readiness.status()?.kind === 'incomplete' || !!this.readiness.error(),
+  );
 
   // --- «Вибрати наявну…» -------------------------------------------------------------------
   private readonly picker = viewChild<ElementRef<HTMLDialogElement>>('picker');
@@ -287,6 +292,9 @@ export class ShelterPage {
   );
 
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** A slot that just got its item: its tile link takes the focus once it is on the page. */
+  private readonly focusSlot = signal<ShelterSlot | undefined>(undefined);
 
   constructor() {
     // Opening the hub, choosing another item, or a service worker taking over: store what is missing.
@@ -297,6 +305,20 @@ export class ShelterPage {
         .map((view) => view.id)
         .join('|');
       untracked(() => void this.prepare());
+    });
+    // The button that made or chose an item is replaced by the tile's link; focus the link
+    // (after the page has drawn it), so a keyboard or screen-reader user is not left on nothing.
+    effect(() => {
+      const slot = this.focusSlot();
+      if (!slot || this.slots().find((view) => view.slot === slot)?.state !== 'ready') return;
+      untracked(() => this.focusSlot.set(undefined));
+      afterNextRender(
+        () =>
+          this.host.nativeElement
+            .querySelector<HTMLElement>(`a.tile[data-slot="${slot}"]`)
+            ?.focus(),
+        { injector: this.injector },
+      );
     });
   }
 
@@ -322,17 +344,29 @@ export class ShelterPage {
     }
   }
 
-  protected async makeSlot(view: ShelterSlotView): Promise<void> {
+  protected async makeSlot(view: ShelterSlotView, event: Event): Promise<void> {
     if (this.busy()) return;
+    const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
     this.busy.set(true);
     this.error.set('');
     try {
       const result = await this.builder.recreate(view.slot);
       this.report(result.failed.length, result.error);
-      if (result.created.length) announceText(this.status, `${view.role}: створено.`);
+      if (result.created.length) {
+        announceText(this.status, `${view.role}: створено.`);
+        // The button gives way to the new tile's link.
+        this.focusSlot.set(view.slot);
+      } else {
+        this.refocus(trigger);
+      }
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** The button was disabled while the work ran, which drops its focus: give it back. */
+  private refocus(element: HTMLElement | undefined): void {
+    afterNextRender(() => element?.isConnected && element.focus(), { injector: this.injector });
   }
 
   private report(failed: number, error: unknown): void {
@@ -363,7 +397,8 @@ export class ShelterPage {
         this.error.set('Цей елемент уже видалено. Виберіть інший.');
         return;
       }
-      this.closePicker();
+      // The slot's button is replaced by the chosen item's tile (or stays, for «Вибрати іншу»).
+      this.closePicker(view.state === 'ready' ? 'trigger' : 'tile');
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося зберегти вибір. Спробуйте ще.'));
     } finally {
@@ -371,10 +406,13 @@ export class ShelterPage {
     }
   }
 
-  protected closePicker(): void {
+  /** Closes the picker; focus goes back to the button that opened it, or to the new tile. */
+  protected closePicker(returnTo: 'trigger' | 'tile' = 'trigger'): void {
+    const slot = this.pickSlot()?.slot;
     this.picker()?.nativeElement.close();
     this.pickSlot.set(undefined);
-    this.pickTrigger?.focus();
+    if (returnTo === 'tile' && slot) this.focusSlot.set(slot);
+    else this.pickTrigger?.focus();
     this.pickTrigger = undefined;
   }
 
@@ -409,7 +447,8 @@ export class ShelterPage {
     );
     const plan = planKidTiles(this.kidStore.tiles(), wanted);
     if (plan.added.length) {
-      if (!this.kidStore.setTiles(plan.tiles)) {
+      // Saved first: when the browser refuses, the screen keeps its old tiles and this stays retryable.
+      if (!this.kidStore.saveTiles(plan.tiles)) {
         this.kidError.set(
           'Не вдалося зберегти дитячий екран: браузер не дає записати налаштування. Спробуйте ще раз.',
         );

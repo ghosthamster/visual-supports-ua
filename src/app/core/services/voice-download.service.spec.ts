@@ -773,6 +773,36 @@ describe('VoiceDownloadService for a few texts', () => {
     expect(result).toEqual({ checked: true, missing: ['b.mp3'] });
   });
 
+  it('does not count a file as stored when only an older version cache has it', async () => {
+    // Cache 0 is an older app version that has both files; cache 1 (the one in use) lacks b.mp3.
+    stubCaches(['a.mp3', 'b.mp3'], ['a.mp3']);
+    const service = TestBed.inject(VoiceDownloadService);
+    expect(await service.missingOf(['a.mp3', 'b.mp3'])).toEqual({
+      checked: true,
+      missing: ['b.mp3'],
+    });
+  });
+
+  it('fetches a file the version in use lacks, even when an older version has it', async () => {
+    const older = ['a.mp3', 'b.mp3'];
+    const current = ['a.mp3'];
+    stubCaches(older, current);
+    // The worker serving this page stores the file in its own version's cache.
+    fileRequests.mockImplementation((file) => current.push(file));
+    const service = TestBed.inject(VoiceDownloadService);
+    const result = await service.fetchFiles(['a.mp3', 'b.mp3']);
+    expect(fileRequests.mock.calls.map(([file]) => file)).toEqual(['b.mp3']);
+    expect(result).toEqual({ checked: true, missing: [] });
+  });
+
+  it('still reports the file missing when the version in use did not keep the download', async () => {
+    stubCaches(['a.mp3', 'b.mp3'], ['a.mp3']);
+    const service = TestBed.inject(VoiceDownloadService);
+    const result = await service.fetchFiles(['a.mp3', 'b.mp3']);
+    expect(fileRequests.mock.calls.map(([file]) => file)).toEqual(['b.mp3']);
+    expect(result).toEqual({ checked: true, missing: ['b.mp3'] });
+  });
+
   it('stops when told to', async () => {
     cacheWith([]);
     const controller = new AbortController();

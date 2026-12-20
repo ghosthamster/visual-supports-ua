@@ -52,6 +52,9 @@
       <p class="readiness-text" role="status" aria-live="polite" data-testid="readiness">
         {{ readinessText() }}
       </p>
+      @if (readiness.error()) {
+        <p class="error-banner" role="alert">{{ readiness.error() }}</p>
+      }
       @if (canRetry()) {
         <button
           type="button"
@@ -138,7 +141,12 @@
 
 <ng-template #tile let-view>
   @if (view.state === 'ready') {
-    <a class="tile vs-card vs-card--interactive" [routerLink]="view.show">
+    <a
+      class="tile vs-card vs-card--interactive"
+      [routerLink]="view.show"
+      [attr.data-slot]="view.slot"
+      [queryParams]="{ from: 'shelter' }"
+    >
       <span class="tile-visual" aria-hidden="true">
         <app-kid-tile-visual [kind]="view.kind" [symbolId]="view.symbolId" />
       </span>
@@ -163,7 +171,7 @@
           [attr.aria-label]="
             (view.state === 'missing' ? 'Створити знову: ' : 'Створити: ') + view.role
           "
-          (click)="makeSlot(view)"
+          (click)="makeSlot(view, $event)"
         >
           {{ view.state === 'missing' ? 'Створити знову' : 'Створити' }}
         </button>

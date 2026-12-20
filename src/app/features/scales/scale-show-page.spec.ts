@@ -169,4 +169,37 @@ describe('ScaleShowPage', () => {
     await harness.fixture.whenStable();
     expect(router.url).toBe('/kid');
   });
+  it('leaves for /shelter when opened from the shelter hub, with or without a history to go back to', async () => {
+    const repoStub = {
+      get: vi.fn(async () => makeScale()),
+      pictures: vi.fn(async () => new Map()),
+      save: vi.fn(async (s: Scale) => s),
+      scales: Promise.resolve([] as Scale[]),
+    };
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), { provide: ScaleRepository, useValue: repoStub }],
+    });
+    const router = TestBed.inject(Router);
+    const harness = await RouterTestingHarness.create();
+    const exit = async () => {
+      const dialog = harness.routeNativeElement!.querySelector('dialog.show-dialog')!;
+      dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+      await harness.fixture.whenStable();
+    };
+
+    // A cold start (a reload): nothing to go back to, yet the exit is the hub, not the editor.
+    await harness.navigateByUrl('/scales/scale-1/show?from=shelter', ScaleShowPage);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    await exit();
+    expect(router.url).toBe('/shelter');
+
+    // With a history that points elsewhere, the exit still goes to the hub.
+    await harness.navigateByUrl('/scales');
+    await harness.navigateByUrl('/scales/scale-1/show?from=shelter', ScaleShowPage);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    await exit();
+    expect(router.url).toBe('/shelter');
+  });
 });

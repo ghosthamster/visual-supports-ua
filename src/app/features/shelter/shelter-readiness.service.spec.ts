@@ -170,6 +170,64 @@ describe('ShelterReadiness', () => {
     expect(readiness.status()).toEqual({ kind: 'ready' });
   });
 
+  it('is not ready while a spoken text has no voice file and no recording', async () => {
+    voice.filesForTexts.mockImplementation(async (texts: Iterable<string>) => ({
+      files: [],
+      unvoiced: [...texts].slice(0, 2),
+    }));
+    const readiness = TestBed.inject(ShelterReadiness);
+    await readiness.prepare();
+    expect(readiness.status()).toEqual({ kind: 'device-voice', count: 2 });
+  });
+
+  it("does not count a text that the teacher's own recording speaks", async () => {
+    const pack = (await TestBed.inject(ShelterPackService).read())!;
+    const talk = (await db.talkBoards.get(pack.talkBoardId!))!;
+    const first = talk.cells.find((cell) => cell?.label.trim())!;
+    await db.talkBoards.put({
+      ...talk,
+      cells: talk.cells.map((cell) => (cell === first ? { ...cell, recordingId: 'rec' } : cell)),
+    });
+    voice.filesForTexts.mockImplementation(async () => ({
+      files: [],
+      unvoiced: [first!.label],
+    }));
+    const readiness = TestBed.inject(ShelterReadiness);
+    await readiness.prepare();
+    expect(readiness.status()).toEqual({ kind: 'ready' });
+  });
+
+  it('never keeps an earlier «ready» when a later check fails, and says what went wrong', async () => {
+    const readiness = TestBed.inject(ShelterReadiness);
+    await readiness.prepare();
+    expect(readiness.status()).toEqual({ kind: 'ready' });
+    vi.spyOn(db.settings, 'get').mockRejectedValue(new DOMException('closed', 'InvalidStateError'));
+    await readiness.check();
+    expect(readiness.status()).toBeUndefined();
+    expect(readiness.error()).toContain('Сховище браузера зараз недоступне');
+    // A good pass clears it again.
+    vi.restoreAllMocks();
+    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+    await readiness.check();
+    expect(readiness.error()).toBe('');
+    expect(readiness.status()).toEqual({ kind: 'ready' });
+  });
+
+  it('tells a full disk apart from a missing picture while storing images', async () => {
+    const full = new DOMException('full', 'QuotaExceededError');
+    vi.spyOn(db.symbols, 'update').mockRejectedValue(full);
+    const readiness = TestBed.inject(ShelterReadiness);
+    await readiness.prepare();
+    expect(readiness.error()).toContain('закінчилося місце');
+    expect(readiness.status()?.kind).toBe('incomplete');
+    // A plain network failure is only «missing», with no message of its own.
+    vi.restoreAllMocks();
+    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+    fetchImageBlob.mockRejectedValue(new Error('offline'));
+    await readiness.prepare();
+    expect(readiness.error()).toBe('');
+  });
+
   it('runs one pass for a burst of triggers, plus one more for what came in meanwhile', async () => {
     const readiness = TestBed.inject(ShelterReadiness);
     await Promise.all([readiness.prepare(), readiness.prepare(), readiness.prepare()]);

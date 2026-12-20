@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { setupTestDb } from './test-db';
 import type { AppDb } from '../db';
 import { ARASAAC_ATTRIBUTION } from '../models';
+import { storageErrorKind } from '../storage-errors';
 import { SymbolLibraryService } from './symbol-library.service';
 import { BoardRepository } from './board-repository';
 import { PassportRepository } from './passport-repository';
@@ -379,6 +380,16 @@ describe('SymbolLibraryService', () => {
       request.mockRejectedValue(new TypeError('offline'));
       expect(await library.ensureImage(starter.id)).toBe(false);
       expect((await db.symbols.get(starter.id))?.imageBlob).toBeUndefined();
+    });
+
+    it('hands back the error of a full disk, so the caller can tell it from a missing picture', async () => {
+      await db.symbols.add(starter);
+      const full = new DOMException('full', 'QuotaExceededError');
+      vi.spyOn(db.symbols, 'update').mockRejectedValue(full);
+      const result = await library.storeImage(starter.id);
+      expect(result.stored).toBe(false);
+      expect(storageErrorKind(result.error)).toBe('quota');
+      expect(await library.ensureImage(starter.id)).toBe(false);
     });
 
     it('keeps an image another tab stored while this one fetched', async () => {

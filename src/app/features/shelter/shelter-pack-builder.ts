@@ -31,7 +31,9 @@ export interface ShelterBuildResult {
  * an ordinary board, talk board, scale or story, made by the same code as the ready-made lists, so
  * it can be edited, printed and backed up like any other.
  *
- * - Each id is saved as soon as its item exists, so a failure half way keeps what was made.
+ * - An item and its pointer are written in one transaction, so a failure half way keeps what was
+ *   made and never leaves a copy that nothing points at.
+ * - A slot is only filled while it is still empty at that moment: an item another tab chose wins.
  * - Making a slot is idempotent: a slot that already points at a stored item is left alone.
  * - One build runs at a time: in this tab through a shared promise, across tabs through a Web Lock
  *   (where the browser has none, the tab guard still stops a double click).
@@ -52,7 +54,7 @@ export class ShelterPackBuilder {
       const result = new Outcome();
       for (const slot of SHELTER_SLOTS) {
         if (shelterSlotId(await this.pack.read(), slot)) continue;
-        await result.attempt(slot, () => this.make(slot));
+        await result.attempt(slot, () => this.make(slot, false));
       }
       return result.done();
     });
@@ -67,7 +69,7 @@ export class ShelterPackBuilder {
       const result = new Outcome();
       const id = shelterSlotId(await this.pack.read(), slot);
       if (id && (await this.pack.exists(slot, id))) return result.done();
-      await result.attempt(slot, () => this.make(slot));
+      await result.attempt(slot, () => this.make(slot, true));
       return result.done();
     });
   }
@@ -98,33 +100,34 @@ export class ShelterPackBuilder {
     }
   }
 
-  private async make(slot: ShelterSlot): Promise<void> {
-    const id = await this.build(slot);
-    // As soon as the item exists, so a later failure never loses it.
-    await this.pack.setSlot(slot, id);
+  /** True when this call made the slot's item; false when the slot was filled meanwhile. */
+  private async make(slot: ShelterSlot, replaceMissing: boolean): Promise<boolean> {
+    // Anything that needs the network happens here, before the transaction starts.
+    const create = await this.prepare(slot);
+    return !!(await this.pack.fillSlot(slot, create, { replaceMissing }));
   }
 
-  private async build(slot: ShelterSlot): Promise<string> {
+  /** Gets everything ready; the returned step only writes to the database. */
+  private async prepare(slot: ShelterSlot): Promise<() => Promise<{ id: string }>> {
     switch (slot) {
       case 'board': {
         const template = FEATURED_TEMPLATES.find((t) => t.id === SHELTER_BOARD_TEMPLATE_ID);
         if (!template) throw new Error('Немає шаблону розкладу для укриття.');
-        return (await this.boards.create(template)).id;
+        return this.boards.prepare(template);
       }
       case 'talk': {
         const topic = TOPICS.find((t) => t.title === SHELTER_TALK_TOPIC_TITLE);
         if (!topic) throw new Error('Немає теми «Укриття» для дошки спілкування.');
         const { cells, pictures } = starter(topic);
-        return (await this.talkBoards.create(topic.title, cells, pictures)).id;
+        return () => this.talkBoards.create(topic.title, cells, pictures);
       }
       case 'scale': {
         // The scale templates are a lazy chunk, loaded only when the pack needs them. The
         // dictionary only adds search keywords to the pictures; without it the scale is still made.
         const { buildScaleFromTemplate } = await import('../scales/scale-templates');
         const dictionary = await this.vocabulary.load().catch(() => undefined);
-        return (
-          await this.scales.create(buildScaleFromTemplate(SHELTER_SCALE_TEMPLATE, dictionary))
-        ).id;
+        const options = buildScaleFromTemplate(SHELTER_SCALE_TEMPLATE, dictionary);
+        return () => this.scales.create(options);
       }
       case 'story0':
       case 'story1': {
@@ -136,7 +139,7 @@ export class ShelterPackBuilder {
         ]);
         const template = STORY_TEMPLATES.find((t) => t.id === templateId);
         if (!template) throw new Error('Немає соціальної історії для укриття.');
-        return (await this.injector.get(StoryTemplateService).create(template)).id;
+        return this.injector.get(StoryTemplateService).prepare(template);
       }
     }
   }
@@ -148,10 +151,9 @@ class Outcome {
   private readonly failed: ShelterSlot[] = [];
   private error: unknown;
 
-  async attempt(slot: ShelterSlot, work: () => Promise<void>): Promise<void> {
+  async attempt(slot: ShelterSlot, work: () => Promise<boolean>): Promise<void> {
     try {
-      await work();
-      this.created.push(slot);
+      if (await work()) this.created.push(slot);
     } catch (error) {
       this.failed.push(slot);
       this.error ??= error;

@@ -52,6 +52,27 @@ describe('KidHomeStore', () => {
     expect(loadKidHomeConfig().tiles).toEqual([createBoardTile('old-board')]);
   });
 
+  it('saveTiles persists first and changes nothing in memory when the write fails, so it can be retried', () => {
+    saveKidHomeConfig({ tiles: [createBoardTile('old-board')] });
+    TestBed.configureTestingModule({});
+    const store = TestBed.inject(KidHomeStore);
+    const next = [createBoardTile('old-board'), createTimerTile(120)];
+
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    expect(store.saveTiles(next)).toBe(false);
+    expect(store.tiles()).toEqual([createBoardTile('old-board')]);
+    expect(loadKidHomeConfig().tiles).toEqual([createBoardTile('old-board')]);
+
+    // Retry once the browser lets it write.
+    setItem.mockRestore();
+    expect(store.saveTiles(next)).toBe(true);
+    expect(store.tiles()).toEqual(next);
+    expect(store.saveFailed()).toBe(false);
+    expect(loadKidHomeConfig().tiles).toEqual(next);
+  });
+
   it('syncs cross-tab storage events without wiping in-memory state when storage is blocked', () => {
     TestBed.configureTestingModule({});
     const store = TestBed.inject(KidHomeStore);

@@ -2,12 +2,14 @@ import { DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import { APP_DB } from '../../core/services/app-db';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { StorageHealthService } from '../../core/services/storage-health.service';
+import { saveErrorMessage, storageErrorMessage } from '../../core/storage-errors';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { VoiceDownloadService } from '../../core/services/voice-download.service';
 import { shelterSlotId } from '../../core/shelter-pack';
 import {
   type ShelterCheck,
   type ShelterItems,
+  shelterRecordedTexts,
   shelterStatus,
   type ShelterStatus,
   shelterSymbolIds,
@@ -25,7 +27,9 @@ const PICTURE_CONCURRENCY = 4;
  * - every voice file the pack's texts have is in the service worker's cache. Only these few files
  *   are fetched, through `VoiceDownloadService`, never the whole dictionary.
  *
- * Nothing here throws or blocks the page: a failure only shows up as «Не все збережено».
+ * Nothing here throws or blocks the page: a failure only shows up as «Не все збережено», or as a
+ * message about what to do (`error`). Phrases that have no voice file are not hidden either: the
+ * status then says that the device's voice reads them.
  */
 @Injectable({ providedIn: 'root' })
 export class ShelterReadiness {
@@ -41,6 +45,11 @@ export class ShelterReadiness {
   readonly phase = signal<ShelterReadinessPhase>('idle');
   /** The last result; undefined until the first check is done. */
   readonly status = signal<ShelterStatus | undefined>(undefined);
+  /**
+   * What to do about a storage problem the last pass met (a full disk, a closed database), or ''.
+   * While it is set the status is unknown or incomplete, never «ready».
+   */
+  readonly error = signal('');
 
   /**
    * Stores whatever is missing (when the device is online) and then reports. A call while one is
@@ -78,17 +87,24 @@ export class ShelterReadiness {
 
   private async run(mode: 'check' | 'prepare'): Promise<void> {
     this.phase.set('working');
+    // The old result describes the old state of the pack: never show it while a new one is made.
+    this.status.set(undefined);
+    this.error.set('');
     try {
       const items = await this.items();
       if (mode === 'prepare') {
         // Ask the browser to keep the data: a teacher's copies must outlive a low-storage purge.
         void this.storage.requestPersistence().catch(() => undefined);
-        await this.storePictures(items);
+        this.error.set(await this.storePictures(items));
       }
       const check = await this.inspect(items, mode === 'prepare');
       this.status.set(shelterStatus(check));
-    } catch {
-      // The status keeps its last value; a failed check is not a reason to alarm anyone.
+    } catch (error) {
+      // Unknown, not «ready»: a failed check must never leave an earlier «ready» on the screen.
+      this.status.set(undefined);
+      this.error.set(
+        saveErrorMessage(error, 'Не вдалося перевірити, чи все збережено. Спробуйте ще раз.'),
+      );
     } finally {
       this.phase.set('done');
     }
@@ -127,13 +143,23 @@ export class ShelterReadiness {
     return records.flatMap((record) => (record && !record.imageBlob ? [record.id] : []));
   }
 
-  private async storePictures(items: ShelterItems): Promise<void> {
+  /**
+   * Stores the images. A picture that cannot be fetched is only counted as missing by the check
+   * that follows, but a full disk is a different problem with a different remedy, so it is
+   * returned as its message (or '' when there was none).
+   */
+  private async storePictures(items: ShelterItems): Promise<string> {
     const queue = await this.picturesWithoutImage(items);
     let next = 0;
+    let message = '';
     const worker = async () => {
-      while (next < queue.length) await this.library.ensureImage(queue[next++]);
+      while (next < queue.length) {
+        const { error } = await this.library.storeImage(queue[next++]);
+        if (error) message ||= storageErrorMessage(error) ?? '';
+      }
     };
     await Promise.all(Array.from({ length: Math.min(PICTURE_CONCURRENCY, queue.length) }, worker));
+    return message;
   }
 
   private async inspect(items: ShelterItems, download: boolean): Promise<ShelterCheck> {
@@ -144,19 +170,33 @@ export class ShelterReadiness {
     if (!controlled) {
       return {
         missingPictures,
-        voice: { controlled: false, manifestRead: false, missingFiles: 0, texts: texts.length },
+        voice: {
+          controlled: false,
+          manifestRead: false,
+          missingFiles: 0,
+          texts: texts.length,
+          unvoiced: 0,
+        },
       };
     }
     const wanted = await this.voice.filesForTexts(texts);
     if (!wanted) {
       return {
         missingPictures,
-        voice: { controlled: true, manifestRead: false, missingFiles: 0, texts: texts.length },
+        voice: {
+          controlled: true,
+          manifestRead: false,
+          missingFiles: 0,
+          texts: texts.length,
+          unvoiced: 0,
+        },
       };
     }
     const state = download
       ? await this.voice.fetchFiles(wanted.files)
       : await this.voice.missingOf(wanted.files);
+    // A teacher's recording speaks its text instead of a file, so only the rest is «unvoiced».
+    const recorded = shelterRecordedTexts(items);
     return {
       missingPictures,
       voice: {
@@ -164,6 +204,7 @@ export class ShelterReadiness {
         manifestRead: true,
         missingFiles: state.missing.length,
         texts: texts.length,
+        unvoiced: wanted.unvoiced.filter((text) => !recorded.has(text)).length,
       },
     };
   }

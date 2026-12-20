@@ -146,16 +146,27 @@ export class SymbolLibraryService implements OnDestroy {
    * starter record keeps only the picture's address until the picture is first needed; this fetches
    * it once (outside the transaction) and stores it unless another tab did so meanwhile.
    * Returns true when the image is stored, false when there is no such record, it has no address or
-   * the fetch failed. Never throws.
+   * the fetch failed. Never throws; {@link storeImage} also says why it failed.
    */
   async ensureImage(id: string, signal?: AbortSignal): Promise<boolean> {
+    return (await this.storeImage(id, signal)).stored;
+  }
+
+  /**
+   * Like {@link ensureImage}, and on a failure also returns the error, so a caller can tell a full
+   * disk (worth a message of its own) from a missing picture or a network failure. Never throws.
+   */
+  async storeImage(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<{ stored: boolean; error?: unknown }> {
     try {
       const record = await this.get(id);
-      if (!record) return false;
-      if (record.imageBlob) return true;
-      if (!record.imageUrl) return false;
+      if (!record) return { stored: false };
+      if (record.imageBlob) return { stored: true };
+      if (!record.imageUrl) return { stored: false };
       const imageBlob = await this.client.fetchImageBlob(record.imageUrl, signal);
-      return await this.db.transaction('rw', this.db.symbols, async () => {
+      const stored = await this.db.transaction('rw', this.db.symbols, async () => {
         const current = await this.db.symbols.get(id);
         if (!current) return false;
         if (!current.imageBlob) {
@@ -163,8 +174,9 @@ export class SymbolLibraryService implements OnDestroy {
         }
         return true;
       });
-    } catch {
-      return false;
+      return { stored };
+    } catch (error) {
+      return { stored: false, error };
     }
   }
 

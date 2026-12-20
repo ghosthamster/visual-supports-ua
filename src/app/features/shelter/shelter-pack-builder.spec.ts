@@ -7,7 +7,8 @@ import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { StoryRepository } from '../../core/services/story-repository';
 import { setupTestDb } from '../../core/services/test-db';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
-import { VOCABULARY_LOADER } from '../../core/services/vocabulary.service';
+import { VocabularyService, VOCABULARY_LOADER } from '../../core/services/vocabulary.service';
+import { storageErrorKind } from '../../core/storage-errors';
 import { SHELTER_SLOTS, shelterSlotId } from '../../core/shelter-pack';
 import { SHELTER_LOCK_NAME, ShelterPackBuilder } from './shelter-pack-builder';
 import { SHELTER_SCALE_TEMPLATE } from './shelter-data';
@@ -106,11 +107,66 @@ describe('ShelterPackBuilder', () => {
       vi.spyOn(TestBed.inject(TalkBoardRepository), 'create').mockRejectedValue(boom);
       const result = await builder.createAll();
       expect([...result.failed]).toEqual(['talk']);
-      expect(result.error).toBe(boom);
+      // Dexie wraps the error of a transaction; the original stays on `inner`.
+      expect(storageErrorKind(result.error)).toBe('quota');
       expect([...result.created]).toEqual(['board', 'scale', 'story0', 'story1']);
       const stored = await pack.read();
       expect(stored?.talkBoardId).toBeUndefined();
       expect(await counts()).toEqual({ boards: 1, talk: 0, scales: 1, stories: 2 });
+    });
+  });
+
+  describe('one transaction for the item and its pointer', () => {
+    it('leaves no orphan copy when the pointer cannot be written, and a retry makes just one', async () => {
+      const original = pack.update.bind(pack);
+      const full = new DOMException('full', 'QuotaExceededError');
+      let failures = 1;
+      vi.spyOn(pack, 'update').mockImplementation((change) => {
+        if (failures-- > 0) return Promise.reject(full);
+        return original(change);
+      });
+      const first = await builder.recreate('scale');
+      expect([...first.failed]).toEqual(['scale']);
+      expect(storageErrorKind(first.error)).toBe('quota');
+      // The scale that was made a moment ago went away with the failed pointer write.
+      expect((await counts()).scales).toBe(0);
+      expect((await pack.read())?.scaleId).toBeUndefined();
+
+      const second = await builder.recreate('scale');
+      expect([...second.created]).toEqual(['scale']);
+      expect((await counts()).scales).toBe(1);
+      expect(await pack.exists('scale', (await pack.read())!.scaleId!)).toBe(true);
+    });
+
+    it('does not overwrite an item another tab chose while this one was getting ready', async () => {
+      const mine = await TestBed.inject(ScaleRepository).create({ title: 'Моя шкала' });
+      vi.spyOn(TestBed.inject(VocabularyService), 'load').mockImplementation(async () => {
+        // «Another tab» picks its own scale while the builder prepares the pack's one.
+        await pack.choose('scale', mine.id);
+        return [];
+      });
+      const result = await builder.createAll();
+      expect(result.created).not.toContain('scale');
+      expect((await pack.read())?.scaleId).toBe(mine.id);
+      // Only the teacher's own scale exists: nothing was made and then orphaned.
+      expect((await counts()).scales).toBe(1);
+    });
+
+    it('does not replace an existing pointer that «Створити знову» finds filled by then', async () => {
+      await builder.createAll();
+      const board = (await pack.read())!.boardId!;
+      await TestBed.inject(BoardRepository).delete(board);
+      const other = await TestBed.inject(BoardRepository).create('schedule');
+      // Another tab points the slot at a new item just before the commit.
+      const original = pack.fillSlot.bind(pack);
+      vi.spyOn(pack, 'fillSlot').mockImplementation(async (slot, create, options) => {
+        await pack.choose(slot, other.id);
+        return original(slot, create, options);
+      });
+      const result = await builder.recreate('board');
+      expect(result.created).toEqual([]);
+      expect((await pack.read())?.boardId).toBe(other.id);
+      expect((await counts()).boards).toBe(1);
     });
   });
 

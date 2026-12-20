@@ -68,11 +68,11 @@ test.describe('the shelter pack', () => {
   test('each tile opens its full-screen view and Esc comes back to the hub', async ({ page }) => {
     await createPack(page);
     const tiles: [RegExp, RegExp][] = [
-      [/^Розклад /, /\/board\/[^/]+\/show$/],
-      [/^Дошка спілкування /, /\/talk\/[^/]+\/show$/],
-      [/^Шкала /, /\/scales\/[^/]+\/show$/],
-      [/^Історія 1 /, /\/stories\/[^/]+\/read$/],
-      [/^Історія 2 /, /\/stories\/[^/]+\/read$/],
+      [/^Розклад /, /\/board\/[^/]+\/show\?from=shelter$/],
+      [/^Дошка спілкування /, /\/talk\/[^/]+\/show\?from=shelter$/],
+      [/^Шкала /, /\/scales\/[^/]+\/show\?from=shelter$/],
+      [/^Історія 1 /, /\/stories\/[^/]+\/read\?from=shelter$/],
+      [/^Історія 2 /, /\/stories\/[^/]+\/read\?from=shelter$/],
     ];
     for (const [name, url] of tiles) {
       await page.getByRole('link', { name }).click();
@@ -82,6 +82,92 @@ test.describe('the shelter pack', () => {
       await page.waitForURL(/\/shelter$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Укриття' })).toBeVisible();
     }
+  });
+
+  test('a reloaded full-screen view still leaves for the hub, not the editor or a list', async ({
+    page,
+  }) => {
+    await createPack(page);
+    const tiles: [RegExp, RegExp][] = [
+      [/^Розклад /, /\/board\/[^/]+\/show\?from=shelter$/],
+      [/^Дошка спілкування /, /\/talk\/[^/]+\/show\?from=shelter$/],
+      [/^Шкала /, /\/scales\/[^/]+\/show\?from=shelter$/],
+      [/^Історія 1 /, /\/stories\/[^/]+\/read\?from=shelter$/],
+    ];
+    for (const [name, url] of tiles) {
+      await page.getByRole('link', { name }).click();
+      await page.waitForURL(url);
+      // A reload (or a cold start offline) forgets the in-memory history.
+      await page.reload();
+      await expect(page.getByRole('dialog').first()).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.waitForURL(/\/shelter$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Укриття' })).toBeVisible();
+    }
+  });
+
+  test('the new tile takes the focus after «Створити знову» and after choosing an item', async ({
+    page,
+  }) => {
+    await createPack(page);
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('visual-supports-ua');
+          open.onsuccess = () => {
+            const tx = open.result.transaction(['scales', 'talkBoards'], 'readwrite');
+            tx.objectStore('scales').clear();
+            tx.objectStore('talkBoards').clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          };
+        }),
+    );
+    await page.reload();
+    await page.getByRole('button', { name: 'Створити знову: Шкала' }).click();
+    await expect(page.getByRole('link', { name: /^Шкала Як я почуваюся/ })).toBeFocused();
+
+    // Choosing an item for the other empty slot: the dialog closes onto the new tile.
+    await page.goto('/talk');
+    await page.getByRole('button', { name: 'Урок' }).click();
+    await page.waitForURL(/\/talk\/[^/]+$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    await page.goto('/shelter');
+    await page.getByRole('button', { name: 'Вибрати наявну: Дошка спілкування' }).click();
+    const picker = page.getByRole('dialog', { name: 'Вибрати наявну: Дошка спілкування' });
+    await picker.getByRole('button', { name: 'Вибрати «Урок»' }).click();
+    await expect(picker).toBeHidden();
+    await expect(page.getByRole('link', { name: /^Дошка спілкування Урок/ })).toBeFocused();
+  });
+
+  test('a child-screen save that the browser refuses can be retried', async ({ page }) => {
+    await createPack(page);
+    await page.getByRole('button', { name: 'Додати на дитячий екран' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Додати на дитячий екран' });
+    await page.evaluate((key) => {
+      const setItem = Storage.prototype.setItem;
+      Reflect.set(window, 'restoreSetItem', () => (Storage.prototype.setItem = setItem));
+      Storage.prototype.setItem = function (name: string, value: string) {
+        if (name === key) throw new DOMException('full', 'QuotaExceededError');
+        return setItem.call(this, name, value);
+      };
+    }, KID_HOME_KEY);
+    await dialog.getByRole('button', { name: 'Додати', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Не вдалося зберегти дитячий екран');
+    // Nothing was kept: the boxes are still free to add, and the button still works.
+    await expect(dialog.getByRole('checkbox', { name: /^Розклад:/ })).toBeChecked();
+    await expect(dialog.getByRole('checkbox', { name: /^Розклад:/ })).toBeEnabled();
+    await expect(dialog).toContainText('Вільних місць на дитячому екрані: 6 з 6.');
+    await expect(dialog.getByRole('button', { name: 'Додати', exact: true })).toBeEnabled();
+
+    await page.evaluate(() => (Reflect.get(window, 'restoreSetItem') as () => void)());
+    await dialog.getByRole('button', { name: 'Додати', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    const tiles = await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key)!).tiles.map((t: { kind: string }) => t.kind),
+      KID_HOME_KEY,
+    );
+    expect(tiles).toEqual(['board', 'talk']);
   });
 
   test('the pictures are stored in the database, and the hub says so', async ({ page }) => {
