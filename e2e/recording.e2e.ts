@@ -348,11 +348,12 @@ test('scale: record a level, hear it in show mode, and it goes with the scale', 
 
   expect(await recordingCount(page)).toBe(1);
   await page.goto('/scales');
-  page.once('dialog', (confirmation) => confirmation.accept());
   await page
     .getByRole('button', { name: /Видалити/ })
     .first()
     .click();
+  // Scales now confirm a delete in the styled dialog, not the browser's confirm().
+  await page.locator('dialog.confirm-dialog[open]').getByRole('button', { name: 'Видалити' }).click();
   await expect.poll(() => recordingCount(page)).toBe(0);
 });
 
