@@ -469,14 +469,43 @@ describe('UkSpeechService', () => {
         expect(spoken).toHaveLength(0);
       });
 
-      it('moves on from a device word whose end the device never reports', async () => {
+      it('moves on from a device word whose end the device never reports, cancelling the stuck utterance', async () => {
+        const cancel = vi.spyOn(speechSynthesis, 'cancel');
         const service = await setup({ хочу: 'audio/uk/want.mp3' });
         service.speak({ text, parts: [{ text: 'я' }, { text: 'хочу' }] });
         await vi.advanceTimersByTimeAsync(0);
         expect(spoken.map((u) => u.text)).toEqual(['я']);
         await vi.advanceTimersByTimeAsync(2700);
+        expect(cancel).toHaveBeenCalledOnce();
+        spoken[0].onend?.();
         await vi.advanceTimersByTimeAsync(150);
         expect(audio().src).toBe('blob:audio/uk/want.mp3');
+        expect(audio().clips).toHaveLength(1);
+      });
+
+      it('gives a late-arriving voice the full safety window and never speaks a skipped word later', async () => {
+        voices = [];
+        const service = await setup({ хочу: 'audio/uk/want.mp3' });
+        service.speak({ text, parts: [{ text: 'я' }, { text: 'хочу' }] });
+        await vi.advanceTimersByTimeAsync(2500);
+        voices = [voice('Compact')];
+        await vi.advanceTimersByTimeAsync(250);
+        expect(spoken.map((u) => u.text)).toEqual(['я']);
+        // 1 s into speaking is still well within the 2.7 s safety limit.
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(audio().clips).toEqual([]);
+        spoken[0].onend?.();
+        await vi.advanceTimersByTimeAsync(150);
+        expect(audio().src).toBe('blob:audio/uk/want.mp3');
+
+        // When polling gives up with no voice, a voice arriving afterwards must not play the skipped word.
+        voices = [];
+        service.speak({ text, parts: [{ text: 'я' }, { text: 'хочу' }] });
+        await vi.advanceTimersByTimeAsync(3200);
+        expect(audio().src).toBe('blob:audio/uk/want.mp3');
+        voices = [voice('Compact')];
+        await vi.advanceTimersByTimeAsync(500);
+        expect(spoken).toHaveLength(1);
       });
 
       it('skips a word the device cannot say and goes on to the next one', async () => {
@@ -486,6 +515,59 @@ describe('UkSpeechService', () => {
         await vi.advanceTimersByTimeAsync(3500);
         expect(audio().src).toBe('blob:audio/uk/want.mp3');
         expect(spoken).toHaveLength(0);
+      });
+
+      it('revokes each recording URL on end or stop and does not prefetch a recorded next word', async () => {
+        const service = await setup({ я: 'audio/uk/i.mp3', хочу: 'audio/uk/want.mp3' });
+        const two = new Blob(['two']);
+        const three = new Blob(['three']);
+        sources.set(two, 'rec-two');
+        sources.set(three, 'rec-three');
+        service.speak({
+          text,
+          parts: [
+            { text: 'я' },
+            { text: 'хочу', recording: two },
+            { text: 'пити', recording: three },
+          ],
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(audio().src).toBe('blob:audio/uk/i.mp3');
+        expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['audio/uk/i.mp3']);
+        audio().onended?.();
+        await vi.advanceTimersByTimeAsync(150);
+        expect(audio().src).toBe('blob:rec-two');
+        audio().onended?.();
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:rec-two');
+        await vi.advanceTimersByTimeAsync(150);
+        expect(audio().src).toBe('blob:rec-three');
+        service.stop();
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:rec-three');
+      });
+
+      it('waits for pending part recordings and drops them if stopped before they arrive', async () => {
+        const service = await setup({});
+        let resolveFirst!: (blob: Blob) => void;
+        const first = new Blob(['one']);
+        sources.set(first, 'rec-one');
+        service.speak({
+          text,
+          parts: [{ text: 'я', recording: new Promise<Blob>((r) => (resolveFirst = r)) }],
+        });
+        expect(audio().clips).toEqual([]);
+        resolveFirst(first);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(audio().src).toBe('blob:rec-one');
+
+        let resolveCancelled!: (blob: Blob) => void;
+        service.speak({
+          text,
+          parts: [{ text: 'я', recording: new Promise<Blob>((r) => (resolveCancelled = r)) }],
+        });
+        service.stop();
+        resolveCancelled(first);
+        await vi.advanceTimersByTimeAsync(FIRST_TAP_WAIT_MS);
+        expect(audio().clips).toEqual(['blob:rec-one']);
       });
 
       it('stops the whole sentence on stop and on a new request', async () => {

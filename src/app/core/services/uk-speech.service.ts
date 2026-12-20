@@ -249,7 +249,8 @@ export class UkSpeechService implements OnDestroy {
     const tap = this.tapId;
     const run = (index: number) => {
       if (tap !== this.tapId || index >= parts.length) return;
-      this.playPart(parts[index], parts[index + 1]?.text, () => {
+      const next = parts[index + 1];
+      this.playPart(parts[index], next && !next.recording ? next.text : undefined, () => {
         if (tap !== this.tapId || index + 1 >= parts.length) return;
         this.gapTimer = setTimeout(() => run(index + 1), SEGMENT_GAP_MS);
       });
@@ -357,28 +358,13 @@ export class UkSpeechService implements OnDestroy {
     }
     this.refreshVoices();
     this.pending = text;
-    this.pendingDone = done && this.limited(done, text);
+    this.pendingDone = done;
     if (this.voice) {
       this.playPending();
     } else {
       // Keep the text until a Ukrainian voice appears or the wait is over.
       this.startPolling();
     }
-  }
-
-  /** `done` runs once: when the device says so, or when the safety limit for this text is up. */
-  private limited(done: () => void, text: string): () => void {
-    clearTimeout(this.deviceTimer);
-    let called = false;
-    const run = () => {
-      if (called) return;
-      called = true;
-      clearTimeout(timer);
-      done();
-    };
-    const timer = setTimeout(run, DEVICE_WORD_BASE_MS + text.length * DEVICE_WORD_PER_CHAR_MS);
-    this.deviceTimer = timer;
-    return run;
   }
 
   stop(): void {
@@ -510,7 +496,19 @@ export class UkSpeechService implements OnDestroy {
     mayRetry: boolean,
     done?: () => void,
   ): void {
-    if (!voice || !this.synth || !this.win) return;
+    if (!voice || !this.synth || !this.win) {
+      done?.();
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const clearTimer = () => {
+      clearTimeout(timer);
+      if (this.deviceTimer === timer) this.deviceTimer = undefined;
+    };
+    const finish = () => {
+      clearTimer();
+      done?.();
+    };
     try {
       const message = new this.win.SpeechSynthesisUtterance(text);
       message.lang = 'uk-UA';
@@ -521,11 +519,12 @@ export class UkSpeechService implements OnDestroy {
       message.onend = () => {
         if (this.utterance !== message) return;
         this.utterance = undefined;
-        done?.();
+        finish();
       };
       message.onerror = (event) => {
         if (this.utterance !== message) return;
         this.utterance = undefined;
+        clearTimer();
         const reason = (event as SpeechSynthesisErrorEvent | undefined)?.error;
         if (reason === 'canceled' || reason === 'interrupted') return;
         if (mayRetry && isRemoteVoice(voice)) {
@@ -540,12 +539,24 @@ export class UkSpeechService implements OnDestroy {
         this.unavailable.set(true);
         done?.();
       };
+      if (done) {
+        clearTimeout(this.deviceTimer);
+        timer = setTimeout(() => {
+          if (this.utterance !== message) return;
+          this.utterance = undefined;
+          this.deviceTimer = undefined;
+          // Unwedge engines that never report onend and keep slow voices from overlapping.
+          this.synth?.cancel?.();
+          done();
+        }, DEVICE_WORD_BASE_MS + text.length * DEVICE_WORD_PER_CHAR_MS);
+        this.deviceTimer = timer;
+      }
       this.unavailable.set(false);
       this.synth.speak(message);
     } catch {
       this.utterance = undefined;
       this.unavailable.set(true);
-      done?.();
+      finish();
     }
   }
 

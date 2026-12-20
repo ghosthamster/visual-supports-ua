@@ -241,16 +241,18 @@ export class TalkEditor {
         cancel: 'Скасувати',
       }))
     ) {
-      select.value = board.size;
+      select.value = this.board()?.size ?? board.size;
       return;
     }
-    this.update({ size, cells: resizeCells(board, size) });
+    const latest = this.board();
+    if (!latest || this.destroy.destroyed) return;
+    this.update({ size, cells: resizeCells(latest, size) });
   }
 
   /** The styled confirm dialog (same look as the delete dialogs); resolves to the user's answer. */
   private ask(question: Question): Promise<boolean> {
     const dialog = this.confirmDialog()?.nativeElement;
-    if (!dialog) return Promise.resolve(false);
+    if (!dialog || !dialog.isConnected || this.destroy.destroyed) return Promise.resolve(false);
     this.settle(false);
     if (dialog.open) dialog.close();
     return new Promise<boolean>((resolve) => {
