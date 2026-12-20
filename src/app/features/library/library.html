@@ -17,9 +17,6 @@
   </div>
 </header>
 
-@if (importError()) {
-  <p role="alert">{{ importError() }}</p>
-}
 @if (dragging()) {
   <div class="drop" aria-hidden="true">Відпустіть файл тут, щоб відкрити дошку</div>
 }
@@ -191,5 +188,9 @@
         (change)="openFile(chooser.files?.[0]); chooser.value = ''"
       />
     </p>
+    @if (importError()) {
+      <!-- Beside the picker, so a phone user at the bottom of the list sees why the file failed. -->
+      <p role="alert">{{ importError() }}</p>
+    }
   </section>
 </ng-template>

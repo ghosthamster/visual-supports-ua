@@ -1,3 +1,4 @@
+import { ViewportScroller } from '@angular/common';
 import {
   Component,
   computed,
@@ -60,8 +61,8 @@ export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
     label: 'Дошки',
     icon: 'boards',
     exact: true,
-    // The ready-made boards gallery is reached from the library, not from the menu.
-    matchPrefixes: ['/templates'],
+    // The ready-made gallery and the board pages belong to the boards section.
+    matchPrefixes: ['/templates', '/board'],
   },
   { path: '/stories', label: 'Історії', icon: 'stories' },
   { path: '/activities', label: 'Завдання', icon: 'activities' },
@@ -110,7 +111,8 @@ export const MORE_NAV_GROUPS = MORE_NAV_GROUP_LABELS.map((group) => ({
 }));
 
 function urlPath(url: string): string {
-  return url.split(/[?#]/)[0] || '/';
+  // Drop query, fragment and matrix params (`/stories;view=list`) so section matching sees the path.
+  return url.split(/[?#]/)[0].replace(/;[^/]*/g, '') || '/';
 }
 
 function urlMatchesPrefix(url: string, prefix: string): boolean {
@@ -194,6 +196,14 @@ export class App {
   );
 
   constructor() {
+    // Angular's anchor scrolling uses window.scrollTo, which ignores CSS scroll-margin-top.
+    inject(ViewportScroller).setOffset(() => {
+      const header = this.document.querySelector('header.app-header');
+      const win = this.document.defaultView;
+      if (!header || !win || win.getComputedStyle(header).position !== 'sticky') return [0, 0];
+      const height = Math.round(header.getBoundingClientRect().height);
+      return [0, height > 0 ? height + 16 : 0];
+    });
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart) {
         if (this.moreMenuOpen()) this.closeMoreMenu(false);

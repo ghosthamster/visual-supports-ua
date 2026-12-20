@@ -449,10 +449,18 @@ test('a saved board in the list opens in the child view and in the print preview
     .locator('.saved', { hasText: title })
     .getByRole('link', { name: /^Друк дошки/ })
     .click();
-  await expect(page).toHaveURL(/\/talk\/[^/]+\?print=1$/);
   await expect(page.getByRole('heading', { name: 'Друк на A4' })).toBeVisible();
+  // The print flag leaves the URL, so reload and Back land on the editor, not the preview.
+  await expect(page).toHaveURL(/\/talk\/[^/?]+$/);
   await page.getByRole('button', { name: '← До редагування' }).click();
   await expect(page.getByLabel('Назва дошки')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Назва дошки')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Друк на A4' })).toHaveCount(0);
+  await page.goto('/talk');
+  await page.goBack();
+  await expect(page.getByLabel('Назва дошки')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Друк на A4' })).toHaveCount(0);
 });
 
 test('the sentence bar shows a picture with every word and stays inside the page at phone width', async ({

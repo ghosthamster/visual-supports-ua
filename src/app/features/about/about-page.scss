@@ -46,6 +46,10 @@
     font-size: var(--text-xl);
     line-height: var(--leading-tight);
 
+    &[id] {
+      scroll-margin-top: calc(var(--touch-target-min, 3.5rem) + var(--space-8, 2rem));
+    }
+
     svg {
       width: 28px;
       height: 28px;
