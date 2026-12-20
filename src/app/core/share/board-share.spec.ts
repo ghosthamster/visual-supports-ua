@@ -15,6 +15,7 @@ import {
   decodeShareFile,
   encodeLinkParam,
   encodeShareFile,
+  linkParamOf,
   parseArasaacId,
   shareErrorMessage,
   validateSharePayload,
@@ -323,6 +324,25 @@ describe('link round trip', () => {
     expect(buildImportUrl('zAbc', 'https://example.test/vs/')).toBe(
       'https://example.test/vs/import?b=zAbc',
     );
+  });
+
+  it('still builds query links, which every installed copy of the app can open', async () => {
+    const { payload } = buildSharePayload(board(), library, { includePhotos: false });
+    const url = new URL(buildImportUrl(await encodeLinkParam(payload), 'https://example.test/'));
+    expect(url.hash).toBe('');
+    expect(await decodeLinkParam(linkParamOf(url.searchParams.get('b'), url.hash)!)).toEqual(
+      payload,
+    );
+  });
+
+  it('reads the board from the fragment first and from an older query link otherwise', () => {
+    expect(linkParamOf(null, 'b=zNew')).toBe('zNew');
+    expect(linkParamOf(null, '#b=zNew')).toBe('zNew');
+    expect(linkParamOf('zOld', 'b=zNew')).toBe('zNew');
+    expect(linkParamOf('zOld', null)).toBe('zOld');
+    expect(linkParamOf('zOld', 'top')).toBe('zOld');
+    expect(linkParamOf(null, '')).toBeNull();
+    expect(linkParamOf(null, null)).toBeNull();
   });
 
   it('handles corrupted parameters with friendly errors', async () => {

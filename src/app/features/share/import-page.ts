@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { combineLatest, distinctUntilChanged, map } from 'rxjs';
 import { ARASAAC_ATTRIBUTION, type Board } from '../../core/models';
 import { ArasaacClient, type ImageOptions } from '../../core/services/arasaac-client';
 import { BoardShareService } from '../../core/services/board-share.service';
 import {
   decodeLinkParam,
+  linkParamOf,
   parseArasaacId,
   ShareError,
   shareErrorMessage,
@@ -108,9 +110,15 @@ export class ImportPage {
   });
 
   constructor() {
-    inject(ActivatedRoute)
-      .queryParamMap.pipe(takeUntilDestroyed())
-      .subscribe((params) => void this.loadFromLink(params.get('b')));
+    const route = inject(ActivatedRoute);
+    // Links carry the board in the query (?b=…) and, after a later release, in the fragment (#b=…).
+    combineLatest([route.queryParamMap, route.fragment])
+      .pipe(
+        map(([params, fragment]) => linkParamOf(params.get('b'), fragment)),
+        distinctUntilChanged(),
+        takeUntilDestroyed(),
+      )
+      .subscribe((param) => void this.loadFromLink(param));
   }
 
   private async loadFromLink(param: string | null): Promise<void> {
