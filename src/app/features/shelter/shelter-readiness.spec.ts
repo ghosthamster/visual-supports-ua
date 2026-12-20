@@ -44,8 +44,6 @@ const story = (text: string, ...symbolIds: string[]) =>
     ],
   }) as unknown as Story;
 
-type Voice = NonNullable<ShelterCheck['voice']>;
-
 describe('shelter readiness', () => {
   const items: ShelterItems = {
     board,
@@ -114,11 +112,11 @@ describe('shelter readiness', () => {
           },
         ],
       } as unknown as ShelterItems;
-      expect([...shelterRecordedTexts(recorded)].sort()).toEqual(
+      expect([...shelterRecordedTexts(recorded, new Set(['r1', 'r2', 'r3', 'r4']))].sort()).toEqual(
         ['допоможи', 'Спокійно', 'Дихаю.', 'Ми в укритті.'].sort(),
       );
       // «вода» is recorded in one cell only, so the other still needs a voice.
-      expect(shelterRecordedTexts({ stories: [] }).size).toBe(0);
+      expect(shelterRecordedTexts({ stories: [] }, new Set()).size).toBe(0);
     });
 
     it('the schedule says nothing aloud, so its steps are not in the list', () => {
@@ -127,70 +125,26 @@ describe('shelter readiness', () => {
   });
 
   describe('status', () => {
-    const voice = (over: Partial<Voice> = {}): Voice => ({
-      controlled: true,
-      manifestRead: true,
-      missingFiles: 0,
-      texts: 10,
-      unvoiced: 0,
-      ...over,
-    });
+    const check = (over: Partial<ShelterCheck> = {}) =>
+      shelterStatus({ missingPictures: 0, missingVoices: 0, unvoiced: 0, ...over });
 
-    it('is ready when every picture is stored and every voice file is cached', () => {
-      const status = shelterStatus({ missingPictures: 0, voice: voice() });
-      expect(status).toEqual({ kind: 'ready' });
-      expect(shelterStatusText(status)).toBe('Готово до роботи без інтернету');
+    it('is ready when every picture and voice file is stored', () => {
+      expect(check()).toEqual({ kind: 'ready' });
+      expect(shelterStatusText(check())).toBe('Готово до роботи без інтернету');
     });
 
     it('counts pictures and voice files that are still to be stored', () => {
-      const status = shelterStatus({ missingPictures: 2, voice: voice({ missingFiles: 3 }) });
+      const status = check({ missingPictures: 2, missingVoices: 3, unvoiced: 1 });
       expect(status).toEqual({ kind: 'incomplete', count: 5 });
       expect(shelterStatusText(status)).toBe('Не все збережено: 5');
-      expect(shelterStatus({ missingPictures: 0, voice: voice({ missingFiles: 1 }) })).toEqual({
-        kind: 'incomplete',
-        count: 1,
-      });
-      expect(shelterStatus({ missingPictures: 4, voice: undefined })).toEqual({
-        kind: 'incomplete',
-        count: 4,
-      });
     });
 
-    it('is not ready when the voice list could not be read: every voiced text is unverified', () => {
-      expect(shelterStatus({ missingPictures: 0, voice: voice({ manifestRead: false }) })).toEqual({
-        kind: 'incomplete',
-        count: 10,
-      });
-    });
-
-    it('does not claim offline voices without a service worker', () => {
-      const status = shelterStatus({ missingPictures: 0, voice: voice({ controlled: false }) });
-      expect(status).toEqual({ kind: 'no-worker' });
-      expect(shelterStatusText(status)).not.toContain('Готово');
-      // Missing pictures still come first.
-      expect(shelterStatus({ missingPictures: 1, voice: voice({ controlled: false }) })).toEqual({
-        kind: 'incomplete',
-        count: 1,
-      });
-    });
-
-    it('is not «ready» while some phrases have no voice file or recording: the device reads them', () => {
-      const status = shelterStatus({ missingPictures: 0, voice: voice({ unvoiced: 3 }) });
+    it('shows that the device reads phrases without a voice file or recording', () => {
+      const status = check({ unvoiced: 3 });
       expect(status).toEqual({ kind: 'device-voice', count: 3 });
-      const text = shelterStatusText(status);
-      expect(text).toBe('Картинки збережено. Деякі фрази читатиме голос пристрою (3).');
-      expect(text).not.toContain('Готово');
-      // Anything still to store comes first; the missing worker is the bigger problem.
-      expect(shelterStatus({ missingPictures: 1, voice: voice({ unvoiced: 3 }) }).kind).toBe(
-        'incomplete',
+      expect(shelterStatusText(status)).toBe(
+        'Картинки збережено. Деякі фрази читатиме голос пристрою (3).',
       );
-      expect(
-        shelterStatus({ missingPictures: 0, voice: voice({ unvoiced: 3, controlled: false }) }),
-      ).toEqual({ kind: 'no-worker' });
-    });
-
-    it('is ready with no voiced text at all', () => {
-      expect(shelterStatus({ missingPictures: 0, voice: undefined })).toEqual({ kind: 'ready' });
     });
   });
 });

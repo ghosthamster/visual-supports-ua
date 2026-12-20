@@ -1,3 +1,4 @@
+import { leaveShelterShow } from '../../core/shelter-show-navigation';
 import { Location } from '@angular/common';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -89,7 +90,7 @@ export class StorySession {
       return;
     }
     if (this.fromShelter()) {
-      void this.router.navigate(['/shelter'], { replaceUrl: true });
+      leaveShelterShow(this.location, this.router);
       return;
     }
     const story = this.story();

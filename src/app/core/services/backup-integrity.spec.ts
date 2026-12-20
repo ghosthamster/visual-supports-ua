@@ -685,6 +685,7 @@ describe('backup integrity gaps', () => {
           'stories',
           'symbols',
           'talkBoards',
+          'voiceClips',
         ]);
         expect(await upgraded.boards.toArray()).toEqual([board]);
         expect(await upgraded.childProfiles.toArray()).toEqual([profile]);

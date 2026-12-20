@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { APP_DB } from './app-db';
 import { DictionaryAudioService } from './dictionary-audio.service';
 import { FIRST_TAP_WAIT_MS, UkSpeechService } from './uk-speech.service';
 import { VOICE_STORAGE_KEY, VoiceSettingsService } from './voice-settings.service';
@@ -265,8 +266,12 @@ describe('UkSpeechService', () => {
     }
     const flush = () => new Promise((resolve) => setTimeout(resolve));
 
+    const getStoredClip = vi.fn();
+    const storedClips = { provide: APP_DB, useValue: { voiceClips: { get: getStoredClip } } };
+
     beforeEach(() => {
       FakeAudio.all = [];
+      getStoredClip.mockReset().mockResolvedValue(undefined);
       FakeAudio.playResult = () => Promise.resolve();
       vi.stubGlobal('Audio', FakeAudio);
       vi.stubGlobal(
@@ -281,9 +286,23 @@ describe('UkSpeechService', () => {
       TestBed.configureTestingModule({
         providers: [
           UkSpeechService,
+          storedClips,
           { provide: DictionaryAudioService, useValue: dictionary(files) },
         ],
       });
+    });
+
+    it('plays a stored dictionary blob before fetching and revokes its URL on destroy', async () => {
+      const blob = new Blob(['ID3voice'], { type: 'audio/mpeg' });
+      getStoredClip.mockResolvedValue({ file: 'aaa.mp3', blob });
+      const service = TestBed.inject(UkSpeechService);
+      service.speak('мама');
+      await vi.waitFor(() => expect(audio().src).toBe('blob:rec'));
+      expect(getStoredClip).toHaveBeenCalledExactlyOnceWith('aaa.mp3');
+      expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
+      expect(fetch).not.toHaveBeenCalled();
+      service.ngOnDestroy();
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:rec');
     });
 
     describe('segmented speech', () => {
@@ -294,7 +313,7 @@ describe('UkSpeechService', () => {
       async function setup(clips: Record<string, string>) {
         TestBed.resetTestingModule();
         vi.mocked(fetch).mockResolvedValueOnce(Response.json(clips));
-        TestBed.configureTestingModule({ providers: [UkSpeechService] });
+        TestBed.configureTestingModule({ providers: [UkSpeechService, storedClips] });
         await TestBed.inject(DictionaryAudioService).load();
         vi.useFakeTimers();
         return TestBed.inject(UkSpeechService);
@@ -393,6 +412,7 @@ describe('UkSpeechService', () => {
         TestBed.configureTestingModule({
           providers: [
             UkSpeechService,
+            storedClips,
             { provide: DictionaryAudioService, useValue: dictionary(clips) },
           ],
         });
@@ -632,6 +652,7 @@ describe('UkSpeechService', () => {
       const service = TestBed.inject(UkSpeechService);
       service.speak('мама');
       service.speak('мама');
+      await flush();
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(false);
       await flush();
@@ -676,6 +697,7 @@ describe('UkSpeechService', () => {
         )
         .mockReturnValueOnce(new Promise<Response>((resolve) => (finish = resolve)));
       service.speak('мама');
+      await flush();
       service.speak('тато');
       expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(true);
       await flush();
@@ -696,11 +718,13 @@ describe('UkSpeechService', () => {
         .mockReturnValueOnce(new Promise<Response>((_, reject) => (fail = reject)));
 
       service.speak('мама');
+      await flush();
       service.speak('тато');
       expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(true);
       finish(new Response('mp3'));
       await flush();
       service.speak('мама');
+      await flush();
       service.stop();
       expect(vi.mocked(fetch).mock.calls[1][1]?.signal?.aborted).toBe(true);
       fail(new TypeError('offline'));
@@ -831,6 +855,7 @@ describe('UkSpeechService', () => {
         TestBed.configureTestingModule({
           providers: [
             UkSpeechService,
+            storedClips,
             {
               provide: DictionaryAudioService,
               useValue: {

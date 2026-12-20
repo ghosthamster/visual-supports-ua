@@ -12,7 +12,10 @@ async function createPack(page: Page): Promise<void> {
 }
 
 /** Counts the rows of an IndexedDB table, without the app's own code. */
-function count(page: Page, table: 'boards' | 'talkBoards' | 'scales' | 'stories'): Promise<number> {
+function count(
+  page: Page,
+  table: 'boards' | 'talkBoards' | 'scales' | 'stories' | 'voiceClips',
+): Promise<number> {
   return page.evaluate(
     (name) =>
       new Promise<number>((resolve, reject) => {
@@ -66,6 +69,7 @@ test.describe('the shelter pack', () => {
   });
 
   test('each tile opens its full-screen view and Esc comes back to the hub', async ({ page }) => {
+    await page.goto('/');
     await createPack(page);
     const tiles: [RegExp, RegExp][] = [
       [/^Розклад /, /\/board\/[^/]+\/show\?from=shelter$/],
@@ -82,6 +86,9 @@ test.describe('the shelter pack', () => {
       await page.waitForURL(/\/shelter$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Укриття' })).toBeVisible();
     }
+    // No additional shelter entries should have been pushed by the exits.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test('a reloaded full-screen view still leaves for the hub, not the editor or a list', async ({
@@ -97,7 +104,7 @@ test.describe('the shelter pack', () => {
     for (const [name, url] of tiles) {
       await page.getByRole('link', { name }).click();
       await page.waitForURL(url);
-      // A reload (or a cold start offline) forgets the in-memory history.
+      // The link state survives a reload and still points back to the hub.
       await page.reload();
       await expect(page.getByRole('dialog').first()).toBeVisible();
       await page.keyboard.press('Escape');
@@ -170,7 +177,10 @@ test.describe('the shelter pack', () => {
     expect(tiles).toEqual(['board', 'talk']);
   });
 
-  test('the pictures are stored in the database, and the hub says so', async ({ page }) => {
+  test('the pictures and clips are stored in the database without a service worker', async ({
+    page,
+  }) => {
+    await page.unroute('**/audio/manifest.json');
     await page.addInitScript(() => {
       const storage = navigator.storage;
       Reflect.set(window, 'persistCalls', 0);
@@ -181,9 +191,8 @@ test.describe('the shelter pack', () => {
       };
     });
     await createPack(page);
-    // The test server has no service worker: the hub must not claim offline voices, but it reports
-    // that the pictures are saved once the starter records have their images.
-    await expect(page.getByTestId('readiness')).toContainText('Картинки збережено');
+    await expect(page.getByTestId('readiness')).toHaveText('Готово до роботи без інтернету');
+    expect(await count(page, 'voiceClips')).toBeGreaterThan(0);
     const withoutImage = await page.evaluate(
       () =>
         new Promise<number>((resolve, reject) => {

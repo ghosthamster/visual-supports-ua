@@ -1,3 +1,4 @@
+import { leaveShelterShow } from '../../core/shelter-show-navigation';
 import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -141,7 +142,7 @@ export class TalkShowPage {
       return;
     }
     if (this.fromShelter()) {
-      void this.router.navigate(['/shelter'], { replaceUrl: true });
+      leaveShelterShow(this.location, this.router);
       return;
     }
     const id = this.board()?.id;

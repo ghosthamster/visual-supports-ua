@@ -1,3 +1,4 @@
+import { leaveShelterShow } from '../../core/shelter-show-navigation';
 import { Location } from '@angular/common';
 import {
   computed,
@@ -62,7 +63,7 @@ export class BoardSession {
       return;
     }
     if (this.fromShelter()) {
-      void this.router.navigate(['/shelter'], { replaceUrl: true });
+      leaveShelterShow(this.location, this.router);
       return;
     }
     if (this.canGoBack) this.location.back();

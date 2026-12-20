@@ -969,7 +969,12 @@ export class BackupService {
           return copy;
         };
       if (mode === 'replace') {
-        await Promise.all(db.tables.map((table) => table.clear()));
+        // Downloaded clips are device-local assets and carry no backup data.
+        await Promise.all(
+          db.tables
+            .filter((table) => table.name !== db.voiceClips.name)
+            .map((table) => table.clear()),
+        );
         const known = new Set(childProfiles.map((p) => p.id));
         await db.symbols.bulkPut(symbols);
         await db.boards.bulkPut(boards.map(withKnownProfile(known)));

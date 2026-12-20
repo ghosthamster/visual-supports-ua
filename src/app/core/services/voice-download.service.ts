@@ -1,15 +1,12 @@
 import { APP_LOCAL_STORAGE_KEYS } from '../app-storage';
 import { computed, DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
-import { SPEECH_ALIASES } from '../../data/speech-aliases.generated';
 import { AUDIO_FOLDER, AUDIO_MANIFEST_URL } from './dictionary-audio.service';
-import { normalizeSpeechText } from './speech-text';
+import { readVoiceFile, VOICE_DOWNLOAD_CONCURRENCY } from './voice-file-download';
+
+export { VOICE_DOWNLOAD_CONCURRENCY, VOICE_FILE_TIMEOUT_MS } from './voice-file-download';
 
 export const VOICE_OFFLINE_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.voiceOffline;
 
-/** How many files are fetched at the same time. */
-export const VOICE_DOWNLOAD_CONCURRENCY = 4;
-/** A file that has not arrived after this long counts as failed (the rest carry on). */
-export const VOICE_FILE_TIMEOUT_MS = 30_000;
 /** Fallback for dev builds without the generated size file. */
 export const AVERAGE_VOICE_FILE_BYTES = 6400;
 
@@ -51,9 +48,6 @@ export class VoiceDownloadService {
   private readonly win = inject(DOCUMENT).defaultView;
   private readonly baseUri = inject(DOCUMENT).baseURI;
   private files: string[] = [];
-  /** Manifest key (the normalised text) → file, for the voice of one given text. */
-  private byKey: ReadonlyMap<string, string> = new Map();
-  private readonly aliases: ReadonlyMap<string, string> = new Map(SPEECH_ALIASES);
   private readonly savedFiles = new Set<string>();
   private failedFiles: string[] = [];
   private controller?: AbortController;
@@ -154,85 +148,6 @@ export class VoiceDownloadService {
     this.phase.set('idle');
   }
 
-  /**
-   * The voice files for some texts (a teacher's pack, say), without downloading the dictionary.
-   * `unvoiced` lists the texts that have no file: the device voice reads them. Returns undefined
-   * when the manifest could not be read.
-   */
-  async filesForTexts(
-    texts: Iterable<string>,
-  ): Promise<{ files: string[]; unvoiced: string[] } | undefined> {
-    await this.prepare();
-    if (this.manifestFailed()) return undefined;
-    const files = new Set<string>();
-    const unvoiced = new Set<string>();
-    for (const text of texts) {
-      const key = normalizeSpeechText(text);
-      if (!key) continue;
-      const file = this.byKey.get(key) ?? this.byKey.get(this.aliases.get(key) ?? '');
-      if (file) files.add(file);
-      else unvoiced.add(text);
-    }
-    return { files: [...files].sort(), unvoiced: [...unvoiced] };
-  }
-
-  /**
-   * Which of `files` the service worker has not stored yet (checks the cache's keys only, never the
-   * audio). `checked` is false when no worker controls this page: nothing is cached for offline use
-   * then, and every file counts as missing.
-   *
-   * Each app version has its own audio cache, and this page cannot tell which one the worker serves
-   * it from. A file counts as stored only when EVERY version's cache holds it, so an older version's
-   * copy never makes a file look stored when the version in use lacks it (it would not play
-   * offline). The price is a «missing» that lasts until a superseded cache is cleaned up, which is
-   * the safe side to err on.
-   */
-  async missingOf(files: readonly string[]): Promise<{ checked: boolean; missing: string[] }> {
-    if (!this.hasController()) return { checked: false, missing: [...files] };
-    return { checked: true, missing: await this.missingFrom(files, true) };
-  }
-
-  /**
-   * Fetches the files that are not stored yet (see {@link missingOf}: in every version's cache), so
-   * the worker's lazy `audio` group stores them in the cache of the version that serves this page,
-   * and reports what is still missing. It is independent of {@link start}: it neither changes the state
-   * of the whole-dictionary download nor writes its marker. Never rejects.
-   */
-  async fetchFiles(
-    files: readonly string[],
-    signal?: AbortSignal,
-  ): Promise<{ checked: boolean; missing: string[] }> {
-    let state = await this.missingOf(files);
-    if (!state.checked || !state.missing.length) return state;
-    // The cache that holds the files is found by the manifest stored beside them; a manifest read
-    // before the worker took over was not stored, so read it once more under its control.
-    if (state.missing.length === files.length) {
-      await this.refetchManifest();
-      state = await this.missingOf(files);
-    }
-    const queue = [...state.missing];
-    const stop = signal ?? new AbortController().signal;
-    let next = 0;
-    const worker = async () => {
-      while (!stop.aborted && next < queue.length) {
-        await this.download(queue[next++], stop);
-      }
-    };
-    await Promise.all(
-      Array.from({ length: Math.min(VOICE_DOWNLOAD_CONCURRENCY, queue.length) }, worker),
-    );
-    return this.missingOf(files);
-  }
-
-  private async refetchManifest(): Promise<void> {
-    try {
-      const response = await fetch(new URL(AUDIO_MANIFEST_URL, this.baseUri));
-      await response.arrayBuffer();
-    } catch {
-      // Offline: the check that follows reports what is missing.
-    }
-  }
-
   private async run(retry: boolean): Promise<void> {
     const generation = this.generation;
     const reset = () => generation !== this.generation;
@@ -310,35 +225,22 @@ export class VoiceDownloadService {
     file: string,
     runSignal: AbortSignal,
   ): Promise<'ok' | 'failed' | 'aborted'> {
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    runSignal.addEventListener('abort', abort, { once: true });
-    const timer = setTimeout(abort, VOICE_FILE_TIMEOUT_MS);
-    try {
-      const response = await fetch(new URL(AUDIO_FOLDER + file, this.baseUri), {
-        signal: controller.signal,
-      });
-      // A dev server may answer a missing file with the app's HTML page and status 200.
-      const type = response.headers?.get('content-type') ?? '';
-      if (response.status !== 200 || type.includes('text/html') || !response.body) {
-        await response.body?.cancel();
-        return 'failed';
-      }
-      // Drain without retaining the data. The worker caches its own response clone.
-      const reader = response.body.getReader();
-      let hasData = false;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value.byteLength) hasData = true;
-      }
-      return hasData ? 'ok' : 'failed';
-    } catch {
-      return runSignal.aborted ? 'aborted' : 'failed';
-    } finally {
-      clearTimeout(timer);
-      runSignal.removeEventListener('abort', abort);
-    }
+    const hasData = await readVoiceFile(
+      new URL(AUDIO_FOLDER + file, this.baseUri),
+      runSignal,
+      async (_response, body) => {
+        // Drain without retaining the data. The worker caches its own response clone.
+        const reader = body.getReader();
+        let hasData = false;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value.byteLength) hasData = true;
+        }
+        return hasData;
+      },
+    );
+    return runSignal.aborted ? 'aborted' : hasData ? 'ok' : 'failed';
   }
 
   private async loadManifest(): Promise<boolean> {
@@ -356,12 +258,6 @@ export class VoiceDownloadService {
         .sort();
       if (!files.length) throw new Error('manifest');
       this.files = files;
-      this.byKey = new Map(
-        Object.entries(data).filter(
-          (entry): entry is [string, string] =>
-            typeof entry[1] === 'string' && FILE_NAME.test(entry[1]),
-        ),
-      );
       this.signature = JSON.stringify({ count: files.length, hash: hashText(files.join('\n')) });
       this.total.set(files.length);
       this.manifestFailed.set(false);
@@ -370,7 +266,6 @@ export class VoiceDownloadService {
       return true;
     } catch {
       this.files = [];
-      this.byKey = new Map();
       this.total.set(0);
       this.manifestFailed.set(true);
       return false;
@@ -408,11 +303,8 @@ export class VoiceDownloadService {
   // cannot tell which version is serving this tab. Check keys only, never MP3 bodies.
   // A running tab can finish writing its own cache during an update. When restoring
   // across visits require all candidate caches to be complete, including the new one.
-  private missingFromCache(restoring: boolean): Promise<string[]> {
-    return this.missingFrom(this.files, restoring);
-  }
-
-  private async missingFrom(files: readonly string[], restoring: boolean): Promise<string[]> {
+  private async missingFromCache(restoring: boolean): Promise<string[]> {
+    const files = this.files;
     try {
       const storage = this.win?.caches;
       if (!storage) return [...files];

@@ -1,6 +1,7 @@
 import { DOCUMENT, inject, Injectable, type OnDestroy, signal } from '@angular/core';
 import { bestLocalVoice, isRemoteVoice, pickVoice, rankUkrainianVoices } from '../uk-voice';
-import { DictionaryAudioService } from './dictionary-audio.service';
+import { APP_DB } from './app-db';
+import { AUDIO_FOLDER, DictionaryAudioService } from './dictionary-audio.service';
 import { VoiceSettingsService } from './voice-settings.service';
 
 /**
@@ -46,6 +47,8 @@ const DEVICE_WORD_BASE_MS = 2500;
 const DEVICE_WORD_PER_CHAR_MS = 200;
 const AUDIO_BLOB_CACHE_SIZE = 30;
 const AUDIO_FETCH_TIMEOUT_MS = 8000;
+// A blocked database must not delay the dictionary fallback. Normal reads are a single indexed get.
+const STORED_CLIP_WAIT_MS = 150;
 /** 5 ms of silence, mono 8-bit PCM at 8 kHz. */
 const SILENT_WAV =
   'data:audio/wav;base64,UklGRkwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSgAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
@@ -60,6 +63,7 @@ export class UkSpeechService implements OnDestroy {
   private readonly synth = this.win?.speechSynthesis;
   private readonly settings = inject(VoiceSettingsService);
   private readonly dictionary = inject(DictionaryAudioService);
+  private readonly db = inject(APP_DB);
   private audio?: HTMLAudioElement;
   private clipId = 0;
   private recordingUrl?: string;
@@ -319,9 +323,13 @@ export class UkSpeechService implements OnDestroy {
   private async fetchClip(url: string, controller: AbortController): Promise<string | undefined> {
     const timer = setTimeout(() => controller.abort(), AUDIO_FETCH_TIMEOUT_MS);
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok || controller.signal.aborted) return undefined;
-      const blob = await response.blob();
+      let blob = await this.storedClip(url);
+      if (controller.signal.aborted) return undefined;
+      if (!blob?.size) {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok || controller.signal.aborted) return undefined;
+        blob = await response.blob();
+      }
       if (!blob.size || controller.signal.aborted) return undefined;
       // Some servers label MP3s as application/octet-stream.
       const audio = blob.type.startsWith('audio/')
@@ -338,6 +346,25 @@ export class UkSpeechService implements OnDestroy {
         }
       }
       return objectUrl;
+    } catch {
+      return undefined;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async storedClip(url: string): Promise<Blob | undefined> {
+    if (!url.startsWith(AUDIO_FOLDER)) return undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const bound = new Promise<undefined>((resolve) => {
+        timer = setTimeout(resolve, STORED_CLIP_WAIT_MS);
+      });
+      const clip = await Promise.race([
+        this.db.voiceClips.get(url.slice(AUDIO_FOLDER.length)),
+        bound,
+      ]);
+      return clip?.blob;
     } catch {
       return undefined;
     } finally {

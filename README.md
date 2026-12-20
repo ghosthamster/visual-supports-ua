@@ -58,11 +58,12 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   that work in a shelter) and the stories «Коли звучить тривога» and «Ми в укритті»; any slot can
   instead point at something the teacher already has («Вибрати наявну…»). The hub has one big
   tile per item that opens its full-screen view, and «Змінити», «Друк» and «Вибрати іншу…» below
-  them. The pack is only pointers (`AppSettings.shelterPack`: ids, no new table, no backup schema
+  them. The pack is only pointers (`AppSettings.shelterPack`: ids, no backup schema
   bump; a restore keeps it, and an invalid one is dropped on import). The hub also stores what the
   pack needs to work offline: it fetches the images the starter records lack and the few voice
-  files of the pack's texts (`VoiceDownloadService.fetchFiles`, never the whole dictionary), and
-  says «Готово до роботи без інтернету» or «Не все збережено: N». It asks the browser to keep the
+  clips needed by the pack's texts. It keeps these MP3 blobs in IndexedDB (`voiceClips`), so they
+  remain playable across app updates. Teacher recordings take priority, and the downloaded MP3s
+  are excluded from backups and cleared by «Видалити всі дані». The hub says «Готово до роботи без інтернету» or «Не все збережено: N». It asks the browser to keep the
   data, can add its tiles to the child screen (kept only on that device), shows as a compact card
   on the home page once there is a pack, and is a web-app shortcut.
 - **Keyring cards (`/keyrings`, «Картки на брелок»):** small picture cards (S/M/L) to carry on
@@ -104,7 +105,8 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
   «Покажи, де» game prompt. `scripts/audio-manifest.test.mjs` also requires a clip for every text
   the shelter pack speaks.
 - **Manifest (`public/audio/manifest.json`):** maps normalised lower-case Ukrainian text to its
-  MP3 filename and is loaded lazily at runtime.
+  MP3 filename. Production playback loads it from a lazy app chunk available offline. The
+  Settings dictionary download still uses the manifest endpoint.
 - **Offline caching:** `ngsw-config.json` has a lazy `audio` asset group, so a clip is stored the
   first time it is played online. Settings → «Голос офлайн» can fetch all of them on request
   (`VoiceDownloadService`: plain `fetch` through the service worker, 4 at a time, stoppable, failed

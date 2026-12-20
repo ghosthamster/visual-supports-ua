@@ -1,10 +1,17 @@
-import { DOCUMENT, inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import { APP_DB } from '../../core/services/app-db';
+import {
+  bytesMatchMimeType,
+  recordingIdsOf,
+  validRecordingMeta,
+  validRecordingSize,
+} from '../../core/recording';
+import { AUDIO_FOLDER, DictionaryAudioService } from '../../core/services/dictionary-audio.service';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { StorageHealthService } from '../../core/services/storage-health.service';
 import { saveErrorMessage, storageErrorMessage } from '../../core/storage-errors';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
-import { VoiceDownloadService } from '../../core/services/voice-download.service';
+import { readVoiceFile, VOICE_DOWNLOAD_CONCURRENCY } from '../../core/services/voice-file-download';
 import { shelterSlotId } from '../../core/shelter-pack';
 import {
   type ShelterCheck,
@@ -24,8 +31,7 @@ const PICTURE_CONCURRENCY = 4;
  * Makes the shelter pack work without a network, and says whether it does. «Ready» means:
  *
  * - every picture the pack uses is stored with its image in the database (a plain Dexie check), and
- * - every voice file the pack's texts have is in the service worker's cache. Only these few files
- *   are fetched, through `VoiceDownloadService`, never the whole dictionary.
+ * - each spoken text has a teacher recording or its dictionary clip stored in IndexedDB.
  *
  * Nothing here throws or blocks the page: a failure only shows up as «Не все збережено», or as a
  * message about what to do (`error`). Phrases that have no voice file are not hidden either: the
@@ -36,9 +42,10 @@ export class ShelterReadiness {
   private readonly db = inject(APP_DB);
   private readonly pack = inject(ShelterPackService);
   private readonly library = inject(SymbolLibraryService);
-  private readonly voice = inject(VoiceDownloadService);
+  private readonly dictionary = inject(DictionaryAudioService);
   private readonly storage = inject(StorageHealthService);
-  private readonly win = inject(DOCUMENT).defaultView;
+  private readonly doc = inject(DOCUMENT);
+  private readonly stop = new AbortController();
   private running: Promise<void> | undefined;
   private again: 'check' | 'prepare' | undefined;
 
@@ -51,6 +58,10 @@ export class ShelterReadiness {
    */
   readonly error = signal('');
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.stop.abort());
+  }
+
   /**
    * Stores whatever is missing (when the device is online) and then reports. A call while one is
    * running is queued once, so a burst of triggers (creation, opening the hub, coming online) ends
@@ -60,7 +71,7 @@ export class ShelterReadiness {
     return this.enqueue(this.online() ? 'prepare' : 'check');
   }
 
-  /** Only looks; never uses the network. */
+  /** Checks stored assets without downloading pictures or clips. */
   check(): Promise<void> {
     return this.enqueue('check');
   }
@@ -82,7 +93,7 @@ export class ShelterReadiness {
   }
 
   private online(): boolean {
-    return this.win?.navigator?.onLine !== false;
+    return this.doc.defaultView?.navigator?.onLine !== false;
   }
 
   private async run(mode: 'check' | 'prepare'): Promise<void> {
@@ -164,48 +175,78 @@ export class ShelterReadiness {
 
   private async inspect(items: ShelterItems, download: boolean): Promise<ShelterCheck> {
     const missingPictures = (await this.picturesWithoutImage(items)).length;
-    const texts = shelterVoiceTexts(items);
-    if (!texts.length) return { missingPictures, voice: undefined };
-    const controlled = this.voice.controlled();
-    if (!controlled) {
-      return {
-        missingPictures,
-        voice: {
-          controlled: false,
-          manifestRead: false,
-          missingFiles: 0,
-          texts: texts.length,
-          unvoiced: 0,
-        },
-      };
+    const recordingIds = recordingIdsOf([
+      ...(items.talk?.cells ?? []),
+      ...(items.scale?.levels ?? []),
+      ...items.stories.flatMap((story) => story.pages),
+    ]);
+    const recordings = await this.db.recordings.bulkGet(recordingIds);
+    const recorded = shelterRecordedTexts(
+      items,
+      new Set(
+        recordings.flatMap((record) =>
+          record?.blob && validRecordingSize(record.blob.size) && validRecordingMeta(record)
+            ? [record.id]
+            : [],
+        ),
+      ),
+    );
+    const texts = shelterVoiceTexts(items).filter((text) => !recorded.has(text));
+    if (!texts.length) return { missingPictures, missingVoices: 0, unvoiced: 0 };
+
+    await this.dictionary.load();
+    if (!this.dictionary.ready) {
+      return { missingPictures, missingVoices: texts.length, unvoiced: 0 };
     }
-    const wanted = await this.voice.filesForTexts(texts);
-    if (!wanted) {
-      return {
-        missingPictures,
-        voice: {
-          controlled: true,
-          manifestRead: false,
-          missingFiles: 0,
-          texts: texts.length,
-          unvoiced: 0,
-        },
-      };
+
+    const files = new Set<string>();
+    let unvoiced = 0;
+    for (const text of texts) {
+      const file = this.dictionary.fileFor(text);
+      if (file) files.add(file);
+      else unvoiced++;
     }
-    const state = download
-      ? await this.voice.fetchFiles(wanted.files)
-      : await this.voice.missingOf(wanted.files);
-    // A teacher's recording speaks its text instead of a file, so only the rest is «unvoiced».
-    const recorded = shelterRecordedTexts(items);
-    return {
-      missingPictures,
-      voice: {
-        controlled: state.checked,
-        manifestRead: true,
-        missingFiles: state.missing.length,
-        texts: texts.length,
-        unvoiced: wanted.unvoiced.filter((text) => !recorded.has(text)).length,
-      },
+    let missing = await this.missingClips([...files]);
+    if (download && missing.length) {
+      await this.storeClips(missing);
+      missing = await this.missingClips(missing);
+    }
+    return { missingPictures, missingVoices: missing.length, unvoiced };
+  }
+
+  private async missingClips(files: string[]): Promise<string[]> {
+    const clips = await this.db.voiceClips.bulkGet(files);
+    return files.filter((_, index) => !clips[index]?.blob?.size);
+  }
+
+  private async storeClips(files: string[]): Promise<void> {
+    const signal = this.stop.signal;
+    let next = 0;
+    const worker = async () => {
+      while (!signal.aborted && next < files.length) {
+        const file = files[next++];
+        const url = new URL(AUDIO_FOLDER + file, this.doc.baseURI);
+        const blob = await readVoiceFile(url, signal, async (response) => {
+          const data = await response.blob();
+          const head = new Uint8Array(await data.slice(0, 3).arrayBuffer());
+          return bytesMatchMimeType('audio/mpeg', head) ? data : undefined;
+        });
+        if (!blob || signal.aborted) continue;
+        try {
+          await this.db.transaction('rw', this.db.settings, this.db.voiceClips, async () => {
+            // A delete-all in another tab can finish while the download is in flight.
+            if (await this.pack.read()) await this.db.voiceClips.put({ file, blob });
+          });
+        } catch (error) {
+          this.error.set(
+            saveErrorMessage(error, 'Не вдалося зберегти голосові файли. Спробуйте ще раз.'),
+          );
+          return;
+        }
+      }
     };
+    await Promise.all(
+      Array.from({ length: Math.min(VOICE_DOWNLOAD_CONCURRENCY, files.length) }, worker),
+    );
   }
 }

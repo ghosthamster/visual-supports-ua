@@ -78,7 +78,9 @@ npm run e2e                     # full Playwright suite (~490 tests, ~4–8 min)
   - tell the teacher to choose «Фактичний розмір» / 100%;
   - keep content away from the paper edge.
 - **Stored data:**
-  - Dexie schema is at **v7**. Add a new table with a new `version()`.
+  - Dexie schema is at **v8**. Add a new table with a new `version()`.
+  - `voiceClips` stores re-downloadable shelter MP3 blobs by file name. Backups exclude it,
+    and «Видалити всі дані» clears it.
   - Backups carry a schema number chosen by content (`backupSchemaVersionFor`: 8 when passports
     exist, 9 when keyrings exist).
   - Old backups must always still import.

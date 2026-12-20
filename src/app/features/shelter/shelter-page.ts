@@ -23,7 +23,6 @@ import { ScaleRepository } from '../../core/services/scale-repository';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { StoryRepository } from '../../core/services/story-repository';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
-import { VoiceDownloadService } from '../../core/services/voice-download.service';
 import {
   hasShelterPack,
   SHELTER_SLOTS,
@@ -98,7 +97,6 @@ export class ShelterPage {
   private readonly packs = inject(ShelterPackService);
   private readonly builder = inject(ShelterPackBuilder);
   private readonly kidStore = inject(KidHomeStore);
-  private readonly voice = inject(VoiceDownloadService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   protected readonly readiness = inject(ShelterReadiness);
@@ -297,10 +295,9 @@ export class ShelterPage {
   private readonly focusSlot = signal<ShelterSlot | undefined>(undefined);
 
   constructor() {
-    // Opening the hub, choosing another item, or a service worker taking over: store what is missing.
+    // Opening the hub or choosing another item: store what is missing.
     effect(() => {
       if (this.view() !== 'hub') return;
-      this.voice.controlled();
       this.slots()
         .map((view) => view.id)
         .join('|');

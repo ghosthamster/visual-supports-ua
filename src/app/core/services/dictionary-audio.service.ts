@@ -1,4 +1,4 @@
-import { DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, Injectable, isDevMode, signal } from '@angular/core';
 import { SPEECH_ALIASES } from '../../data/speech-aliases.generated';
 import { normalizeSpeechText } from './speech-text';
 
@@ -53,15 +53,18 @@ export class DictionaryAudioService {
     return this.loading;
   }
 
-  /** The URL of the voice file for a text, once loaded; undefined when there is none. */
-  urlFor(text: string): string | undefined {
+  /** The file name for a text, once the manifest is loaded. */
+  fileFor(text: string): string | undefined {
     const key = normalizeSpeechText(text);
     if (!key) return undefined;
     const files = this.files();
     const file = files[key] ?? files[this.aliases.get(key) ?? ''];
-    return typeof file === 'string' && /^[A-Za-z0-9]+\.mp3$/.test(file)
-      ? AUDIO_FOLDER + file
-      : undefined;
+    return typeof file === 'string' && /^[A-Za-z0-9]+\.mp3$/.test(file) ? file : undefined;
+  }
+
+  urlFor(text: string): string | undefined {
+    const file = this.fileFor(text);
+    return file ? AUDIO_FOLDER + file : undefined;
   }
 
   private async fetchAll(): Promise<boolean> {
@@ -73,6 +76,11 @@ export class DictionaryAudioService {
 
   private async fetchManifest(): Promise<Record<string, string> | undefined> {
     try {
+      // The app version's prefetched JS includes the manifest so stored clips can still be
+      // resolved offline if the separate, lazy audio cache is dropped.
+      if (!isDevMode()) {
+        return (await import('../../../../public/audio/manifest.json')).default;
+      }
       const response = await fetch(new URL(AUDIO_MANIFEST_URL, this.doc.baseURI));
       if (!response.ok) return undefined;
       const data: unknown = await response.json();

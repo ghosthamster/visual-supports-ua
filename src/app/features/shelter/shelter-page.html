@@ -146,6 +146,7 @@
       [routerLink]="view.show"
       [attr.data-slot]="view.slot"
       [queryParams]="{ from: 'shelter' }"
+      [state]="{ fromShelter: true }"
     >
       <span class="tile-visual" aria-hidden="true">
         <app-kid-tile-visual [kind]="view.kind" [symbolId]="view.symbolId" />

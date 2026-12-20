@@ -1,10 +1,9 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../../core/db';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { setupTestDb } from '../../core/services/test-db';
 import { StorageHealthService } from '../../core/services/storage-health.service';
-import { VoiceDownloadService } from '../../core/services/voice-download.service';
+import { DictionaryAudioService } from '../../core/services/dictionary-audio.service';
 import { VOCABULARY_LOADER } from '../../core/services/vocabulary.service';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { ShelterPackBuilder } from './shelter-pack-builder';
@@ -19,12 +18,10 @@ await vi.hoisted(async () => {
 describe('ShelterReadiness', () => {
   let db: AppDb;
   let fetchImageBlob: ReturnType<typeof vi.fn>;
-  const voice = {
-    controlled: signal(true),
-    filesForTexts: vi.fn(),
-    missingOf: vi.fn(),
-    fetchFiles: vi.fn(),
-  };
+  const dictionary = { ready: true, load: vi.fn(async () => undefined), fileFor: vi.fn() };
+  const fetchClip = vi.fn();
+  const mp3 = (blob = 'ID3voice') =>
+    new Response(blob, { headers: { 'content-type': 'audio/mpeg' } });
   const requestPersistence = vi.fn(async () => true);
   let online = true;
 
@@ -45,13 +42,10 @@ describe('ShelterReadiness', () => {
   beforeEach(async () => {
     online = true;
     vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
-    voice.controlled.set(true);
-    voice.filesForTexts.mockReset().mockImplementation(async (texts: Iterable<string>) => ({
-      files: [...new Set([...texts].map((text) => `${text.length}.mp3`))],
-      unvoiced: [],
-    }));
-    voice.missingOf.mockReset().mockResolvedValue({ checked: true, missing: [] });
-    voice.fetchFiles.mockReset().mockResolvedValue({ checked: true, missing: [] });
+    dictionary.ready = true;
+    dictionary.fileFor.mockReset().mockImplementation((text: string) => `${text.length}.mp3`);
+    fetchClip.mockReset().mockImplementation(() => Promise.resolve(mp3()));
+    vi.stubGlobal('fetch', fetchClip);
     requestPersistence.mockClear();
 
     db = setupTestDb();
@@ -66,7 +60,7 @@ describe('ShelterReadiness', () => {
           },
         },
         { provide: VOCABULARY_LOADER, useValue: async () => [] },
-        { provide: VoiceDownloadService, useValue: voice },
+        { provide: DictionaryAudioService, useValue: dictionary },
         { provide: StorageHealthService, useValue: { requestPersistence } },
       ],
     });
@@ -85,10 +79,12 @@ describe('ShelterReadiness', () => {
     await readiness.check();
     const missing = await withoutImage(await packSymbols());
     expect(missing).toBeGreaterThan(0);
-    expect(readiness.status()).toEqual({ kind: 'incomplete', count: missing });
-    // Looking never uses the network.
+    expect(readiness.status()).toEqual({
+      kind: 'incomplete',
+      count: missing + new Set(dictionary.fileFor.mock.results.map(({ value }) => value)).size,
+    });
     expect(fetchImageBlob).not.toHaveBeenCalled();
-    expect(voice.fetchFiles).not.toHaveBeenCalled();
+    expect(fetchClip).not.toHaveBeenCalled();
   });
 
   it('stores the missing images and voice files, then says it is ready', async () => {
@@ -96,7 +92,10 @@ describe('ShelterReadiness', () => {
     await readiness.prepare();
     expect(await withoutImage(await packSymbols())).toBe(0);
     expect(fetchImageBlob).toHaveBeenCalled();
-    expect(voice.fetchFiles).toHaveBeenCalledTimes(1);
+    expect(await db.voiceClips.count()).toBeGreaterThan(0);
+    fetchClip.mockClear();
+    await readiness.prepare();
+    expect(fetchClip).not.toHaveBeenCalled();
     expect(readiness.status()).toEqual({ kind: 'ready' });
     expect(readiness.phase()).toBe('done');
     expect(requestPersistence).toHaveBeenCalled();
@@ -105,7 +104,7 @@ describe('ShelterReadiness', () => {
   it("asks only for the files of the pack's own texts, not the dictionary", async () => {
     const readiness = TestBed.inject(ShelterReadiness);
     await readiness.prepare();
-    const asked = voice.filesForTexts.mock.calls[0][0] as string[];
+    const asked = dictionary.fileFor.mock.calls.map(([text]) => text);
     const pack = (await TestBed.inject(ShelterPackService).read())!;
     const items = {
       talk: (await db.talkBoards.get(pack.talkBoardId!))!,
@@ -123,8 +122,7 @@ describe('ShelterReadiness', () => {
     const readiness = TestBed.inject(ShelterReadiness);
     await readiness.prepare();
     expect(fetchImageBlob).not.toHaveBeenCalled();
-    expect(voice.fetchFiles).not.toHaveBeenCalled();
-    expect(voice.missingOf).toHaveBeenCalled();
+    expect(fetchClip).not.toHaveBeenCalled();
     expect(readiness.status()?.kind).toBe('incomplete');
   });
 
@@ -140,26 +138,28 @@ describe('ShelterReadiness', () => {
     expect(readiness.status()).toEqual({ kind: 'ready' });
   });
 
-  it('is not ready while voice files are missing', async () => {
-    voice.fetchFiles.mockResolvedValue({ checked: true, missing: ['a.mp3', 'b.mp3'] });
+  it('reports a clip that was never stored or was removed, then stores it on retry', async () => {
+    fetchClip.mockImplementation(async (url: URL) =>
+      url.pathname.endsWith('/8.mp3') ? new Response(null, { status: 404 }) : mp3(),
+    );
     const readiness = TestBed.inject(ShelterReadiness);
     await readiness.prepare();
-    expect(readiness.status()).toEqual({ kind: 'incomplete', count: 2 });
+    expect(readiness.status()).toEqual({ kind: 'incomplete', count: 1 });
+
+    fetchClip.mockImplementation(async () => mp3());
+    await readiness.prepare();
+    expect(readiness.status()).toEqual({ kind: 'ready' });
+    await db.voiceClips.delete('8.mp3');
+    await readiness.check();
+    expect(readiness.status()).toEqual({ kind: 'incomplete', count: 1 });
   });
 
-  it('does not fail when the voice list cannot be read: the status says it is not saved', async () => {
-    voice.filesForTexts.mockResolvedValue(undefined);
+  it('reports the unresolved texts when the manifest cannot be read', async () => {
+    dictionary.ready = false;
     const readiness = TestBed.inject(ShelterReadiness);
     await readiness.prepare();
     expect(readiness.status()?.kind).toBe('incomplete');
-  });
-
-  it('says so, without «ready», when no service worker keeps voices yet', async () => {
-    voice.controlled.set(false);
-    const readiness = TestBed.inject(ShelterReadiness);
-    await readiness.prepare();
-    expect(readiness.status()).toEqual({ kind: 'no-worker' });
-    expect(voice.filesForTexts).not.toHaveBeenCalled();
+    expect(fetchClip).not.toHaveBeenCalled();
   });
 
   it('does not count a picture that was deleted: nothing can be stored for it', async () => {
@@ -170,31 +170,60 @@ describe('ShelterReadiness', () => {
     expect(readiness.status()).toEqual({ kind: 'ready' });
   });
 
-  it('is not ready while a spoken text has no voice file and no recording', async () => {
-    voice.filesForTexts.mockImplementation(async (texts: Iterable<string>) => ({
-      files: [],
-      unvoiced: [...texts].slice(0, 2),
-    }));
-    const readiness = TestBed.inject(ShelterReadiness);
-    await readiness.prepare();
-    expect(readiness.status()).toEqual({ kind: 'device-voice', count: 2 });
-  });
+  it.each([true, false])(
+    'resolves a recording reference before checking its dictionary clip (%s)',
+    async (hasRecording) => {
+      const pack = (await TestBed.inject(ShelterPackService).read())!;
+      const talk = (await db.talkBoards.get(pack.talkBoardId!))!;
+      const first = talk.cells.find((cell) => cell?.label.trim())!;
+      await db.talkBoards.put({
+        ...talk,
+        cells: talk.cells.map((cell) => (cell === first ? { ...cell, recordingId: 'rec' } : cell)),
+      });
+      if (hasRecording) {
+        await db.recordings.put({
+          id: 'rec',
+          blob: new Blob(['ID3', new Uint8Array(1024)], { type: 'audio/mpeg' }),
+          mimeType: 'audio/mpeg',
+          durationMs: 200,
+          createdAt: 1,
+        });
+      }
+      dictionary.fileFor.mockImplementation((text: string) =>
+        text === first.label ? 'recorded.mp3' : 'everyoneelse.mp3',
+      );
+      fetchClip.mockImplementation(async (url: URL) =>
+        url.pathname.endsWith('/recorded.mp3') ? new Response(null, { status: 404 }) : mp3(),
+      );
+      const readiness = TestBed.inject(ShelterReadiness);
+      await readiness.prepare();
+      expect(readiness.status()).toEqual(
+        hasRecording ? { kind: 'ready' } : { kind: 'incomplete', count: 1 },
+      );
+      expect(dictionary.fileFor.mock.calls.some(([text]) => text === first.label)).toBe(
+        !hasRecording,
+      );
 
-  it("does not count a text that the teacher's own recording speaks", async () => {
-    const pack = (await TestBed.inject(ShelterPackService).read())!;
-    const talk = (await db.talkBoards.get(pack.talkBoardId!))!;
-    const first = talk.cells.find((cell) => cell?.label.trim())!;
-    await db.talkBoards.put({
-      ...talk,
-      cells: talk.cells.map((cell) => (cell === first ? { ...cell, recordingId: 'rec' } : cell)),
-    });
-    voice.filesForTexts.mockImplementation(async () => ({
-      files: [],
-      unvoiced: [first!.label],
-    }));
+      // When the manifest has no clip either, a dangling reference needs the device voice.
+      dictionary.fileFor.mockImplementation((text: string) =>
+        text === first.label ? undefined : 'everyoneelse.mp3',
+      );
+      await readiness.check();
+      expect(readiness.status()).toEqual(
+        hasRecording ? { kind: 'ready' } : { kind: 'device-voice', count: 1 },
+      );
+    },
+  );
+
+  it('gives storage advice when a clip cannot be saved because the disk is full', async () => {
+    vi.spyOn(db.voiceClips, 'put').mockRejectedValue(
+      new DOMException('full', 'QuotaExceededError'),
+    );
     const readiness = TestBed.inject(ShelterReadiness);
     await readiness.prepare();
-    expect(readiness.status()).toEqual({ kind: 'ready' });
+    expect(readiness.error()).toContain('закінчилося місце');
+    expect(readiness.status()?.kind).toBe('incomplete');
+    expect(await db.voiceClips.count()).toBe(0);
   });
 
   it('never keeps an earlier «ready» when a later check fails, and says what went wrong', async () => {
@@ -232,7 +261,7 @@ describe('ShelterReadiness', () => {
     const readiness = TestBed.inject(ShelterReadiness);
     await Promise.all([readiness.prepare(), readiness.prepare(), readiness.prepare()]);
     // The first pass and one queued pass; a later trigger never starts a third.
-    expect(voice.fetchFiles.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(fetchClip).toHaveBeenCalledTimes(await db.voiceClips.count());
     expect(readiness.status()).toEqual({ kind: 'ready' });
   });
 });

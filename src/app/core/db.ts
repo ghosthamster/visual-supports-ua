@@ -6,6 +6,11 @@ import type { RecordingRecord } from './recording';
 import type { Scale } from './scale';
 import type { TalkBoard } from './talk-board';
 
+interface VoiceClip {
+  file: string;
+  blob: Blob;
+}
+
 /** Single IndexedDB database for the whole app. Bump the version when the schema changes. */
 export class AppDb extends Dexie {
   symbols!: EntityTable<SymbolRecord, 'id'>;
@@ -17,6 +22,7 @@ export class AppDb extends Dexie {
   settings!: EntityTable<AppSettings, 'id'>;
   recordings!: EntityTable<RecordingRecord, 'id'>;
   passports!: EntityTable<Passport, 'id'>;
+  voiceClips!: EntityTable<VoiceClip, 'file'>;
   keyringSets!: EntityTable<KeyringSet, 'id'>;
 
   constructor(name = 'visual-supports-ua') {
@@ -42,6 +48,7 @@ export class AppDb extends Dexie {
     this.version(6).stores({ passports: 'id, updatedAt' });
     // «Картки на брелок»: printable keyring card sets. Existing tables are untouched.
     this.version(7).stores({ keyringSets: 'id, updatedAt' });
+    this.version(8).stores({ voiceClips: 'file' });
   }
 }
 

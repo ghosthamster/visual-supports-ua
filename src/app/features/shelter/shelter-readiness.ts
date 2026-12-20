@@ -45,25 +45,28 @@ export function shelterVoiceTexts(items: ShelterItems): string[] {
  * The pack's texts that the teacher's own recording speaks in place of the voice files, so the
  * device never has to read them. A text counts only when every place that says it has a recording.
  */
-export function shelterRecordedTexts(items: ShelterItems): ReadonlySet<string> {
+export function shelterRecordedTexts(
+  items: ShelterItems,
+  recordings: ReadonlySet<string>,
+): ReadonlySet<string> {
   const recorded = new Map<string, boolean>();
   const track = (text: string, isRecorded: boolean) =>
     recorded.set(text, (recorded.get(text) ?? true) && isRecorded);
   if (items.talk) {
     const visible = grid(items.talk.size).count;
     for (const cell of items.talk.cells.slice(0, visible)) {
-      if (cell?.label.trim()) track(cell.label, !!cell.recordingId);
+      if (cell?.label.trim()) track(cell.label, recordings.has(cell.recordingId ?? ''));
     }
   }
   // A level's recording replaces its label and strategy; the number word is always a voice file.
   for (const level of items.scale?.levels ?? []) {
     const [number, ...rest] = scaleLevelSpeech(level);
     track(number, false);
-    for (const text of rest) track(text, !!level.recordingId);
+    for (const text of rest) track(text, recordings.has(level.recordingId ?? ''));
   }
   for (const story of items.stories) {
     for (const page of story.pages) {
-      if (page.text.trim()) track(page.text.trim(), !!page.recordingId);
+      if (page.text.trim()) track(page.text.trim(), recordings.has(page.recordingId ?? ''));
     }
   }
   return new Set([...recorded].flatMap(([text, isRecorded]) => (isRecorded ? [text] : [])));
@@ -73,23 +76,10 @@ export function shelterRecordedTexts(items: ShelterItems): ReadonlySet<string> {
 export interface ShelterCheck {
   /** Pictures that are stored without their image, so they need the network. */
   readonly missingPictures: number;
-  readonly voice:
-    | {
-        /** A service worker controls the page, so files fetched now are kept for offline use. */
-        readonly controlled: boolean;
-        /** The voice manifest was read; false when it could not be (offline, never stored). */
-        readonly manifestRead: boolean;
-        /** Voice files not stored yet. */
-        readonly missingFiles: number;
-        /** The pack's voiced texts, the most that can be missing when the manifest is unread. */
-        readonly texts: number;
-        /**
-         * Texts with neither a voice file nor a teacher's recording (a text the teacher edited):
-         * the device's own voice reads them, which a worker cannot store for offline use.
-         */
-        readonly unvoiced: number;
-      }
-    | undefined;
+  /** Dictionary clips still needed, or unresolved texts if the manifest could not be read. */
+  readonly missingVoices: number;
+  /** Texts with neither a teacher recording nor a dictionary clip. */
+  readonly unvoiced: number;
 }
 
 export type ShelterStatus =
@@ -97,20 +87,18 @@ export type ShelterStatus =
   | { readonly kind: 'ready' }
   /** `count` pictures and voice files are still to be stored. */
   | { readonly kind: 'incomplete'; readonly count: number }
-  /** The pictures are stored, but no service worker keeps voices for offline use yet. */
-  | { readonly kind: 'no-worker' }
   /** Pictures and voice files are stored; `count` phrases have none, so the device voice reads them. */
   | { readonly kind: 'device-voice'; readonly count: number };
 
 /** Turns a check into the one line the hub shows. */
-export function shelterStatus(check: ShelterCheck): ShelterStatus {
-  const { voice, missingPictures } = check;
-  let missingVoices = 0;
-  if (voice?.controlled) missingVoices = voice.manifestRead ? voice.missingFiles : voice.texts;
+export function shelterStatus({
+  missingPictures,
+  missingVoices,
+  unvoiced,
+}: ShelterCheck): ShelterStatus {
   const count = missingPictures + missingVoices;
   if (count > 0) return { kind: 'incomplete', count };
-  if (voice && !voice.controlled) return { kind: 'no-worker' };
-  if (voice && voice.unvoiced > 0) return { kind: 'device-voice', count: voice.unvoiced };
+  if (unvoiced > 0) return { kind: 'device-voice', count: unvoiced };
   return { kind: 'ready' };
 }
 
@@ -120,8 +108,6 @@ export function shelterStatusText(status: ShelterStatus): string {
       return 'Готово до роботи без інтернету';
     case 'incomplete':
       return `Не все збережено: ${status.count}`;
-    case 'no-worker':
-      return 'Картинки збережено. Щоб голоси працювали без інтернету, оновіть сторінку.';
     case 'device-voice':
       return `Картинки збережено. Деякі фрази читатиме голос пристрою (${status.count}).`;
   }
