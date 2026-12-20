@@ -6,6 +6,7 @@ import {
   DestroyRef,
   DOCUMENT,
   effect,
+  ElementRef,
   inject,
   signal,
   viewChild,
@@ -33,6 +34,13 @@ import { SymbolPicker } from '../symbols/symbol-picker';
 import { TalkPrint } from './talk-print';
 import { TalkShow } from './talk-show';
 
+interface Question {
+  title: string;
+  text: string;
+  accept: string;
+  cancel: string;
+}
+
 @Component({
   selector: 'app-talk-editor',
   imports: [
@@ -59,6 +67,9 @@ export class TalkEditor {
   private readonly destroy = inject(DestroyRef);
   private readonly picker = viewChild.required(SymbolPicker);
   protected readonly recorder = viewChild(VoiceRecorder);
+  private readonly confirmDialog = viewChild<ElementRef<HTMLDialogElement>>('confirmDialog');
+  protected readonly question = signal<Question | null>(null);
+  private answer?: (accepted: boolean) => void;
   private saving?: Promise<void>;
 
   protected readonly sizes = GRID_SIZES;
@@ -92,6 +103,7 @@ export class TalkEditor {
     // «Друк» in the list of boards opens the editor straight on the print preview.
     void this.load(route.paramMap.get('id')!, route.queryParamMap.get('print') === '1');
     this.destroy.onDestroy(() => {
+      this.settle(false);
       // Wait for a save that is still running, so a recording it stores is not deleted under it.
       void (this.saving ?? Promise.resolve()).then(() =>
         this.recordings.deleteUnreferenced(this.made),
@@ -213,22 +225,58 @@ export class TalkEditor {
       ?.focus();
   }
 
-  protected resize(select: HTMLSelectElement) {
+  protected async resize(select: HTMLSelectElement) {
     const size = select.value as GridSize;
     const board = this.board()!;
     const count = newlyHidden(board, size);
     if (
       count &&
-      !confirm(
-        'Заповнених клітинок, які буде приховано: ' +
+      !(await this.ask({
+        title: 'Зменшити сітку?',
+        text:
+          'Заповнених клітинок, які буде приховано: ' +
           count +
-          '. Вони знову з’являться, якщо збільшити сітку. Зменшити сітку?',
-      )
+          '. Вони знову з’являться, якщо збільшити сітку.',
+        accept: 'Зменшити',
+        cancel: 'Скасувати',
+      }))
     ) {
       select.value = board.size;
       return;
     }
     this.update({ size, cells: resizeCells(board, size) });
+  }
+
+  /** The styled confirm dialog (same look as the delete dialogs); resolves to the user's answer. */
+  private ask(question: Question): Promise<boolean> {
+    const dialog = this.confirmDialog()?.nativeElement;
+    if (!dialog) return Promise.resolve(false);
+    this.settle(false);
+    if (dialog.open) dialog.close();
+    return new Promise<boolean>((resolve) => {
+      this.answer = resolve;
+      this.question.set(question);
+      // Render the text and buttons first, so the dialog opens with focus on a button.
+      this.cdr.detectChanges();
+      dialog.showModal();
+    });
+  }
+
+  private settle(accepted: boolean) {
+    const resolve = this.answer;
+    this.answer = undefined;
+    resolve?.(accepted);
+  }
+
+  protected answerQuestion(accepted: boolean, dialog: HTMLDialogElement) {
+    this.settle(accepted);
+    dialog.close();
+  }
+
+  /** Escape or any other close without a button counts as «Скасувати». */
+  protected questionClosed(dialog: HTMLDialogElement) {
+    // A queued close event of an earlier question must not cancel the one open now.
+    if (!dialog.open) this.settle(false);
   }
 
   protected rename(input: HTMLInputElement) {
@@ -288,13 +336,39 @@ export class TalkEditor {
     this.records.set(refreshed);
   }
 
+  private pendingStores(): Promise<void>[] {
+    const store = this.recorder()?.pendingStore();
+    return store ? [store] : [];
+  }
+
   async canLeave() {
-    await this.saving;
-    return this.status() === 'saved' || confirm('Зміни не збережено. Вийти без збереження?');
+    // A clip stopped just now is still being stored: let it hand its id over, so the clean-up
+    // when this editor closes knows about it. A new clip can finish while a save runs, so recheck.
+    const waited = new Set<Promise<void>>();
+    const fresh = () => this.pendingStores().filter((store) => !waited.has(store));
+    for (;;) {
+      const stores = fresh();
+      if (stores.length) {
+        for (const store of stores) waited.add(store);
+        await Promise.allSettled(stores);
+        continue;
+      }
+      await this.saving;
+      if (!fresh().length && !this.saving) break;
+    }
+    return (
+      this.status() === 'saved' ||
+      this.ask({
+        title: 'Вийти без збереження?',
+        text: 'Зміни не збережено.',
+        accept: 'Вийти',
+        cancel: 'Залишитись',
+      })
+    );
   }
 
   protected guardUnload(event: BeforeUnloadEvent) {
-    if (this.status() !== 'saved') event.preventDefault();
+    if (this.pendingStores().length || this.status() !== 'saved') event.preventDefault();
   }
 
   protected async print() {

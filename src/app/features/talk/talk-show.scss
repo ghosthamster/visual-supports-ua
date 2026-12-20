@@ -35,6 +35,26 @@ output {
   text-align: center;
 }
 
+.word {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  vertical-align: top;
+  &.with-picture {
+    padding: 0 var(--space-1);
+    .word-label {
+      font-size: max(1rem, 0.6em);
+    }
+  }
+  img {
+    height: clamp(2.5rem, 9dvh, 4rem);
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+  }
+}
+
 .grid {
   display: grid;
   flex: 1;

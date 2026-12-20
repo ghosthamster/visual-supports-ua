@@ -13,9 +13,21 @@ export interface SpeechRequest {
   /** Optional individual dictionary keys, in spoken order. The device reads the full text. */
   segments?: readonly string[];
   /**
+   * Parts spoken one after another, each with its own source order: its own recording, then its
+   * dictionary voice file, then the device voice. Use it when the parts can differ in source (a
+   * sentence built from board words, some of them recorded by the teacher). `text` is then only
+   * the readable whole; `segments` and `recording` are ignored.
+   */
+  parts?: readonly SpeechPart[];
+  /**
    * The teacher's own recording of this text, if there is one: the clip itself, or a promise while
    * it is still being read from storage (the tap then waits briefly, see FIRST_TAP_WAIT_MS).
    */
+  recording?: Blob | Promise<Blob | undefined>;
+}
+
+export interface SpeechPart {
+  text: string;
   recording?: Blob | Promise<Blob | undefined>;
 }
 
@@ -26,6 +38,12 @@ export const FIRST_TAP_WAIT_MS = 1500;
 const POLL_INTERVAL_MS = 250;
 const POLL_LIMIT_MS = 3000;
 const SEGMENT_GAP_MS = 150;
+/**
+ * Some devices never report the end of an utterance. A word in a sentence moves on after this long
+ * anyway: a base plus a share per letter, far more than a slow voice needs.
+ */
+const DEVICE_WORD_BASE_MS = 2500;
+const DEVICE_WORD_PER_CHAR_MS = 200;
 const AUDIO_BLOB_CACHE_SIZE = 30;
 const AUDIO_FETCH_TIMEOUT_MS = 8000;
 /** 5 ms of silence, mono 8-bit PCM at 8 kHz. */
@@ -55,6 +73,7 @@ export class UkSpeechService implements OnDestroy {
   private readonly dictionaryUrls = new Map<string, string>();
   private voices: SpeechSynthesisVoice[] = [];
   private pending?: string;
+  private pendingDone?: () => void;
   private pollTimer?: ReturnType<typeof setTimeout>;
   private pollStarted = 0;
   private utterance?: SpeechSynthesisUtterance;
@@ -63,6 +82,7 @@ export class UkSpeechService implements OnDestroy {
   private tapId = 0;
   private waitTimer?: ReturnType<typeof setTimeout>;
   private gapTimer?: ReturnType<typeof setTimeout>;
+  private deviceTimer?: ReturnType<typeof setTimeout>;
 
   /** True when the browser has no Ukrainian voice or no Web Speech synthesis support. */
   readonly unavailable = signal(false);
@@ -116,33 +136,42 @@ export class UkSpeechService implements OnDestroy {
   }
 
   speak(request: string | SpeechRequest): void {
-    const { text, recording, segments }: SpeechRequest =
+    const { text, recording, segments, parts }: SpeechRequest =
       typeof request === 'string' ? { text: request } : request;
-    if (!this.enabled || (!text && !recording)) return;
+    const sequence = parts?.length ? parts : undefined;
+    if (!this.enabled || (!text && !recording && !sequence)) return;
     this.stopPlayback();
     this.unlockAudio();
+    const recordings = sequence ? sequence.map((part) => part.recording) : [recording];
     // An immediate dictionary lookup can reuse the previous tap's pending request.
-    if (recording || this.dictionary.loadingNow) this.abortFetch();
+    if (recordings.some(Boolean) || this.dictionary.loadingNow) this.abortFetch();
     const tap = this.tapId;
-    const recordingLoading = recording instanceof Promise;
-    if (!recordingLoading && !this.dictionary.loadingNow) {
-      this.play(text, recording, segments);
+    const start = (clips: (Blob | undefined)[]) =>
+      sequence
+        ? this.playParts(
+            sequence.map((part, index) => ({ text: part.text, recording: clips[index] })),
+          )
+        : this.play(text, clips[0], segments);
+    if (!recordings.some((clip) => clip instanceof Promise) && !this.dictionary.loadingNow) {
+      start(recordings as (Blob | undefined)[]);
       return;
     }
     // The first tap can beat the preloading of the voice files: hold it (the next tap or a stop
     // cancels it), then use the best source that is ready, within a short bound.
-    let clip: Blob | undefined;
+    const clips: (Blob | undefined)[] = recordings.map((clip) =>
+      clip instanceof Promise ? undefined : clip,
+    );
     const waits: Promise<unknown>[] = [this.dictionary.load()];
-    if (recordingLoading) {
-      waits.push(
-        recording.then(
-          (blob) => (clip = blob),
-          () => undefined,
-        ),
-      );
-    } else {
-      clip = recording;
-    }
+    recordings.forEach((clip, index) => {
+      if (clip instanceof Promise) {
+        waits.push(
+          clip.then(
+            (blob) => (clips[index] = blob),
+            () => undefined,
+          ),
+        );
+      }
+    });
     const bound = new Promise<void>((resolve) => {
       this.waitTimer = setTimeout(resolve, FIRST_TAP_WAIT_MS);
     });
@@ -150,7 +179,7 @@ export class UkSpeechService implements OnDestroy {
       if (tap !== this.tapId) return;
       clearTimeout(this.waitTimer);
       this.waitTimer = undefined;
-      this.play(text, clip, segments);
+      start(clips);
     });
   }
 
@@ -215,6 +244,48 @@ export class UkSpeechService implements OnDestroy {
     void playAt(0, this.dictionaryClip(urls[0]));
   }
 
+  /** Speaks each part in order; a part that cannot play is skipped after its own fallbacks. */
+  private playParts(parts: readonly { text: string; recording?: Blob }[]): void {
+    const tap = this.tapId;
+    const run = (index: number) => {
+      if (tap !== this.tapId || index >= parts.length) return;
+      this.playPart(parts[index], parts[index + 1]?.text, () => {
+        if (tap !== this.tapId || index + 1 >= parts.length) return;
+        this.gapTimer = setTimeout(() => run(index + 1), SEGMENT_GAP_MS);
+      });
+    };
+    run(0);
+  }
+
+  /** One part: its recording, then its dictionary file, then the device voice. `done` ends it. */
+  private playPart(
+    part: { text: string; recording?: Blob },
+    upcoming: string | undefined,
+    done: () => void,
+  ): void {
+    const tap = this.tapId;
+    const device = () => this.speakWithDevice(part.text, done);
+    const dictionary = () => {
+      const url = this.dictionary.urlFor(part.text);
+      if (!url) return device();
+      const clip = this.dictionaryClip(url);
+      void clip.then((blobUrl) => {
+        if (tap !== this.tapId) return;
+        // Fetch the next word while this one plays to keep the gap short.
+        const nextUrl = upcoming ? this.dictionary.urlFor(upcoming) : undefined;
+        if (nextUrl) void this.dictionaryClip(nextUrl);
+        if (!blobUrl || !this.playClip(blobUrl, false, device, done)) device();
+      });
+    };
+    if (
+      part.recording &&
+      this.playClip(URL.createObjectURL(part.recording), true, dictionary, done)
+    ) {
+      return;
+    }
+    dictionary();
+  }
+
   private abortFetch(): void {
     this.inFlight?.controller.abort();
     this.inFlight = undefined;
@@ -273,22 +344,41 @@ export class UkSpeechService implements OnDestroy {
     }
   }
 
-  private speakWithDevice(text: string): void {
-    this.abortFetch();
+  /** `done` runs when the utterance ends, or at once when the device cannot speak it. */
+  private speakWithDevice(text: string, done?: () => void): void {
+    // The next word's file may already be on its way: only a plain request drops it.
+    if (!done) this.abortFetch();
     if (!this.enabled) return;
     this.usingDevice.set(true);
     if (!text || !this.synth || !this.win?.SpeechSynthesisUtterance) {
       this.unavailable.set(true);
+      done?.();
       return;
     }
     this.refreshVoices();
     this.pending = text;
+    this.pendingDone = done && this.limited(done, text);
     if (this.voice) {
       this.playPending();
     } else {
       // Keep the text until a Ukrainian voice appears or the wait is over.
       this.startPolling();
     }
+  }
+
+  /** `done` runs once: when the device says so, or when the safety limit for this text is up. */
+  private limited(done: () => void, text: string): () => void {
+    clearTimeout(this.deviceTimer);
+    let called = false;
+    const run = () => {
+      if (called) return;
+      called = true;
+      clearTimeout(timer);
+      done();
+    };
+    const timer = setTimeout(run, DEVICE_WORD_BASE_MS + text.length * DEVICE_WORD_PER_CHAR_MS);
+    this.deviceTimer = timer;
+    return run;
   }
 
   stop(): void {
@@ -303,7 +393,10 @@ export class UkSpeechService implements OnDestroy {
     this.gapTimer = undefined;
     clearTimeout(this.waitTimer);
     this.waitTimer = undefined;
+    clearTimeout(this.deviceTimer);
+    this.deviceTimer = undefined;
     this.pending = undefined;
+    this.pendingDone = undefined;
     this.stopClip();
     if (this.utterance) {
       this.utterance = undefined;
@@ -384,8 +477,11 @@ export class UkSpeechService implements OnDestroy {
       this.refreshVoices();
       if (this.voice) return;
       if (Date.now() - this.pollStarted >= POLL_LIMIT_MS) {
+        const done = this.pendingDone;
         this.pending = undefined;
+        this.pendingDone = undefined;
         this.searching.set(false);
+        done?.();
         return;
       }
       this.pollTimer = setTimeout(tick, POLL_INTERVAL_MS);
@@ -401,12 +497,19 @@ export class UkSpeechService implements OnDestroy {
 
   private playPending(): void {
     const text = this.pending;
+    const done = this.pendingDone;
     this.pending = undefined;
+    this.pendingDone = undefined;
     if (!text || !this.enabled) return;
-    this.say(text, this.voice, true);
+    this.say(text, this.voice, true, done);
   }
 
-  private say(text: string, voice: SpeechSynthesisVoice | undefined, mayRetry: boolean): void {
+  private say(
+    text: string,
+    voice: SpeechSynthesisVoice | undefined,
+    mayRetry: boolean,
+    done?: () => void,
+  ): void {
     if (!voice || !this.synth || !this.win) return;
     try {
       const message = new this.win.SpeechSynthesisUtterance(text);
@@ -416,7 +519,9 @@ export class UkSpeechService implements OnDestroy {
       // Keep a strong reference until the engine finishes or we cancel it.
       this.utterance = message;
       message.onend = () => {
-        if (this.utterance === message) this.utterance = undefined;
+        if (this.utterance !== message) return;
+        this.utterance = undefined;
+        done?.();
       };
       message.onerror = (event) => {
         if (this.utterance !== message) return;
@@ -428,17 +533,19 @@ export class UkSpeechService implements OnDestroy {
           this.settings.remoteFailed.set(true);
           const local = bestLocalVoice(this.voices);
           if (local && !isRemoteVoice(local) && this.enabled) {
-            this.say(text, local, false);
+            this.say(text, local, false, done);
             return;
           }
         }
         this.unavailable.set(true);
+        done?.();
       };
       this.unavailable.set(false);
       this.synth.speak(message);
     } catch {
       this.utterance = undefined;
       this.unavailable.set(true);
+      done?.();
     }
   }
 

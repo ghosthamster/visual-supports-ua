@@ -383,6 +383,134 @@ describe('UkSpeechService', () => {
       });
     });
 
+    describe('speech parts', () => {
+      const manifest = { я: 'i.mp3', хочу: 'want.mp3', пити: 'drink.mp3' };
+      const text = 'я хочу пити';
+
+      async function setup(clips: Record<string, string>) {
+        TestBed.resetTestingModule();
+        vi.mocked(fetch).mockImplementation(async (url) => audioResponse(String(url)) as Response);
+        TestBed.configureTestingModule({
+          providers: [
+            UkSpeechService,
+            { provide: DictionaryAudioService, useValue: dictionary(clips) },
+          ],
+        });
+        vi.useFakeTimers();
+        return TestBed.inject(UkSpeechService);
+      }
+      afterEach(() => vi.useRealTimers());
+
+      it('plays each word from its own source in order: recording, voice file, then device voice', async () => {
+        const service = await setup({ я: 'audio/uk/i.mp3', хочу: 'audio/uk/want.mp3' });
+        service.speak({
+          text,
+          parts: [
+            { text: 'я', recording: new Blob(['mine']) },
+            { text: 'хочу' },
+            { text: 'пити', recording: Promise.resolve(undefined) },
+          ],
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(audio().src).toBe('blob:rec');
+        audio().onended?.();
+        await vi.advanceTimersByTimeAsync(150);
+        expect(audio().src).toBe('blob:audio/uk/want.mp3');
+        expect(spoken).toHaveLength(0);
+        audio().onended?.();
+        expect(spoken).toHaveLength(0);
+        await vi.advanceTimersByTimeAsync(150);
+        // No clip for the last word: only it is read by the device.
+        expect(spoken.map((u) => u.text)).toEqual(['пити']);
+        expect(audio().clips).toHaveLength(2);
+      });
+
+      it('waits for a spoken device word to end before the next recorded word', async () => {
+        const service = await setup({ хочу: 'audio/uk/want.mp3' });
+        service.speak({
+          text,
+          parts: [{ text: 'я' }, { text: 'хочу' }, { text: 'пити', recording: new Blob(['x']) }],
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(spoken.map((u) => u.text)).toEqual(['я']);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(audio().clips).toHaveLength(0);
+        spoken[0].onend?.();
+        await vi.advanceTimersByTimeAsync(150);
+        expect(audio().src).toBe('blob:audio/uk/want.mp3');
+        audio().onended?.();
+        await vi.advanceTimersByTimeAsync(150);
+        expect(audio().src).toBe('blob:rec');
+        expect(spoken).toHaveLength(1);
+      });
+
+      it("falls back to the word's voice file when its recording cannot play", async () => {
+        const service = await setup(manifest);
+        const files = {
+          я: 'audio/uk/i.mp3',
+          хочу: 'audio/uk/want.mp3',
+          пити: 'audio/uk/drink.mp3',
+        };
+        vi.spyOn(TestBed.inject(DictionaryAudioService), 'urlFor').mockImplementation(
+          (word) => files[word as keyof typeof files],
+        );
+        service.speak({
+          text,
+          parts: [{ text: 'я', recording: new Blob(['bad']) }, { text: 'хочу' }],
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(audio().src).toBe('blob:rec');
+        audio().onerror?.();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(audio().src).toBe('blob:audio/uk/i.mp3');
+        audio().onended?.();
+        await vi.advanceTimersByTimeAsync(150);
+        expect(audio().src).toBe('blob:audio/uk/want.mp3');
+        expect(spoken).toHaveLength(0);
+      });
+
+      it('moves on from a device word whose end the device never reports', async () => {
+        const service = await setup({ хочу: 'audio/uk/want.mp3' });
+        service.speak({ text, parts: [{ text: 'я' }, { text: 'хочу' }] });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(spoken.map((u) => u.text)).toEqual(['я']);
+        await vi.advanceTimersByTimeAsync(2700);
+        await vi.advanceTimersByTimeAsync(150);
+        expect(audio().src).toBe('blob:audio/uk/want.mp3');
+      });
+
+      it('skips a word the device cannot say and goes on to the next one', async () => {
+        voices = [];
+        const service = await setup({ хочу: 'audio/uk/want.mp3' });
+        service.speak({ text, parts: [{ text: 'я' }, { text: 'хочу' }] });
+        await vi.advanceTimersByTimeAsync(3500);
+        expect(audio().src).toBe('blob:audio/uk/want.mp3');
+        expect(spoken).toHaveLength(0);
+      });
+
+      it('stops the whole sentence on stop and on a new request', async () => {
+        const service = await setup({ я: 'audio/uk/i.mp3', хочу: 'audio/uk/want.mp3' });
+        const parts = [{ text: 'я' }, { text: 'хочу' }, { text: 'пити' }];
+        service.speak({ text, parts });
+        await vi.advanceTimersByTimeAsync(0);
+        const stale = audio().onended;
+        audio().onended?.();
+        service.stop();
+        stale?.();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(audio().clips).toHaveLength(1);
+        expect(spoken).toHaveLength(0);
+
+        service.speak({ text, parts });
+        await vi.advanceTimersByTimeAsync(0);
+        audio().onended?.();
+        service.speak('інше');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(audio().clips).toHaveLength(2);
+        expect(spoken.map((u) => u.text)).toEqual(['інше']);
+      });
+    });
+
     it('fetches the dictionary file and plays its blob URL instead of the device voice', async () => {
       const service = TestBed.inject(UkSpeechService);
       service.speak('мама');

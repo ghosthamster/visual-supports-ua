@@ -1,0 +1,121 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RecordingRepository } from '../../core/services/recording-repository';
+import { SpeechRequest, UkSpeechService } from '../../core/services/uk-speech.service';
+import type { TalkBoard } from '../../core/talk-board';
+import { button } from '../library/test-controls';
+import { TalkShow } from './talk-show';
+
+const board: TalkBoard = {
+  id: 'talk-1',
+  title: 'Слова',
+  size: '2×2',
+  cells: [
+    { symbolId: 'arasaac:1', label: 'я', recordingId: 'rec-1' },
+    { symbolId: 'arasaac:2', label: 'хочу' },
+    { symbolId: 'photo:gone', label: 'пити' },
+    null,
+  ],
+  sound: true,
+  sentence: true,
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+describe('TalkShow sentence', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  async function setup() {
+    const speech = {
+      speak: vi.fn<(request: string | SpeechRequest) => void>(),
+      stop: vi.fn(),
+      setEnabled: vi.fn(),
+      unavailable: signal(false),
+    };
+    const clip = new Blob(['mine']);
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: RecordingRepository,
+          useValue: { blobs: async () => new Map([['rec-1', clip]]) },
+        },
+      ],
+    });
+    TestBed.overrideComponent(TalkShow, {
+      set: { providers: [{ provide: UkSpeechService, useValue: speech }] },
+    });
+    const fixture = TestBed.createComponent(TalkShow);
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput(
+      'images',
+      new Map([
+        ['arasaac:1', 'blob:one'],
+        ['arasaac:2', 'blob:two'],
+      ]),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const tile = (label: string) =>
+      root.querySelector<HTMLButtonElement>(`app-symbol-card button[aria-label="${label}"]`)!;
+    const tap = async (label: string) => {
+      tile(label).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    return { speech, clip, root, tap, fixture };
+  }
+
+  it('says the sentence word by word, each with its recording or voice file', async () => {
+    const { speech, clip, root, fixture, tap } = await setup();
+    await tap('я');
+    await tap('хочу');
+    await tap('пити');
+    speech.speak.mockClear();
+    button(root, 'Сказати').click();
+    fixture.detectChanges();
+
+    expect(speech.speak).toHaveBeenCalledOnce();
+    const request = speech.speak.mock.calls[0][0] as SpeechRequest;
+    expect(request.text).toBe('я хочу пити');
+    expect(request.segments).toBeUndefined();
+    expect(request.parts?.map((part) => part.text)).toEqual(['я', 'хочу', 'пити']);
+    expect(request.parts?.[0].recording).toBe(clip);
+    expect(request.parts?.[1].recording).toBeUndefined();
+    expect(request.parts?.[2].recording).toBeUndefined();
+  });
+
+  it('still says a single tapped word with its own recording, and stops on erase', async () => {
+    const { speech, clip, root, fixture, tap } = await setup();
+    await tap('я');
+    expect(speech.speak).toHaveBeenLastCalledWith({ text: 'я', recording: clip });
+    await tap('хочу');
+    speech.stop.mockClear();
+    button(root, 'Стерти останнє').click();
+    fixture.detectChanges();
+    expect(speech.stop).toHaveBeenCalledOnce();
+    expect(root.querySelector('output')?.textContent).toBe('я');
+    button(root, 'Стерти').click();
+    fixture.detectChanges();
+    expect(speech.stop).toHaveBeenCalledTimes(2);
+    expect(root.querySelector('output')?.textContent?.trim()).toBe('');
+  });
+
+  it('shows each word with its picture, and the plain text for a screen reader', async () => {
+    const { root, tap } = await setup();
+    await tap('я');
+    await tap('хочу');
+    await tap('пити');
+    const output = root.querySelector('output')!;
+    expect(output.getAttribute('aria-label')).toBe('Слова');
+    expect(output.textContent).toBe('я хочу пити');
+    const words = Array.from(output.querySelectorAll('.word'));
+    expect(words.map((word) => word.querySelector('img')?.getAttribute('src') ?? null)).toEqual([
+      'blob:one',
+      'blob:two',
+      null,
+    ]);
+    expect(output.querySelectorAll('img[alt=""]')).toHaveLength(2);
+  });
+});
