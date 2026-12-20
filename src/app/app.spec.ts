@@ -56,6 +56,7 @@ describe('App', () => {
     const moreLinks = Array.from(el.querySelectorAll<HTMLAnchorElement>('#more-nav-popover a'));
     expect(moreLinks.map((a) => a.textContent?.trim())).toEqual([
       'Дитячий екран',
+      'Укриття',
       'Ігри на екрані',
       'Таймер',
       'Шкали емоцій',
@@ -82,7 +83,7 @@ describe('App', () => {
         g.querySelectorAll('a').length,
       ]),
     ).toEqual([
-      ['Дитині', 3],
+      ['Дитині', 4],
       ['Спілкування й емоції', 3],
       ['Навчання', 3],
       ['Картки й символи', 2],

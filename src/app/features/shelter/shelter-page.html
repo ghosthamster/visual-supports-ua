@@ -1,0 +1,275 @@
+<header class="page-head">
+  <div class="page-head__text">
+    <h1 #heading tabindex="-1">Укриття</h1>
+    @if (view() === 'first') {
+      <p class="page-head__sub">
+        Ваші власні копії розкладу, дошки спілкування, шкали та історій для укриття. Усе працює без
+        інтернету.
+      </p>
+    }
+  </div>
+</header>
+
+@if (loadFailed()) {
+  <p class="error-banner" role="alert">
+    Не вдалося відкрити збережені дані. Можливо, браузер блокує сховище (приватний режим) або інша
+    вкладка із цим застосунком не дає його оновити. Закрийте інші вкладки й оновіть сторінку.
+  </p>
+}
+@if (error()) {
+  <p class="error-banner" role="alert">{{ error() }}</p>
+}
+<!-- Outside every @if, so the live regions exist before any message. -->
+<p class="sr-only" role="status">{{ status() }}</p>
+
+@switch (view()) {
+  @case ('loading') {
+    <p role="status">Відкриваємо…</p>
+  }
+  @case ('first') {
+    <section class="first" aria-labelledby="first-heading">
+      <h2 id="first-heading" class="sr-only">Створити набір</h2>
+      <button
+        type="button"
+        class="vs-btn first-btn"
+        [disabled]="busy() || loadFailed()"
+        (click)="create()"
+      >
+        {{ busy() ? 'Створюємо…' : 'Створити набір' }}
+      </button>
+      <button
+        type="button"
+        class="vs-btn vs-btn--quiet"
+        [disabled]="busy() || loadFailed()"
+        (click)="manual.set(true)"
+      >
+        Вибрати наявні…
+      </button>
+    </section>
+  }
+  @case ('hub') {
+    <div class="readiness">
+      <p class="readiness-text" role="status" aria-live="polite" data-testid="readiness">
+        {{ readinessText() }}
+      </p>
+      @if (readiness.error()) {
+        <p class="error-banner" role="alert">{{ readiness.error() }}</p>
+      }
+      @if (canRetry()) {
+        <button
+          type="button"
+          class="vs-btn vs-btn--secondary"
+          [disabled]="readiness.phase() === 'working'"
+          (click)="prepare()"
+        >
+          Спробувати ще
+        </button>
+      }
+    </div>
+
+    <ul class="tiles" aria-label="Підтримки для укриття">
+      @for (view of mainSlots(); track view.slot) {
+        <li>
+          <ng-container *ngTemplateOutlet="tile; context: { $implicit: view }" />
+        </li>
+      }
+    </ul>
+
+    <h2 class="group-title" id="stories-heading">Історії</h2>
+    <ul class="tiles" aria-labelledby="stories-heading">
+      @for (view of storySlots(); track view.slot) {
+        <li>
+          <ng-container *ngTemplateOutlet="tile; context: { $implicit: view }" />
+        </li>
+      }
+    </ul>
+
+    <details class="more">
+      <summary>Змінити, друкувати, вибрати іншу</summary>
+      <ul class="more-list">
+        @for (view of slots(); track view.slot) {
+          <li class="more-row">
+            <span class="more-name">
+              <strong>{{ view.role }}</strong>
+              @if (view.state === 'ready') {
+                <span>{{ view.title }}</span>
+              }
+            </span>
+            <span class="more-actions">
+              @if (view.state === 'ready') {
+                <a
+                  class="vs-btn vs-btn--secondary"
+                  [routerLink]="view.edit"
+                  [attr.aria-label]="'Змінити: ' + view.role + ' «' + view.title + '»'"
+                  >Змінити</a
+                >
+                <a
+                  class="vs-btn vs-btn--secondary"
+                  [routerLink]="view.print"
+                  [queryParams]="view.printQuery"
+                  [attr.aria-label]="'Друк: ' + view.role + ' «' + view.title + '»'"
+                  >Друк</a
+                >
+              }
+              <button
+                type="button"
+                class="vs-btn vs-btn--secondary"
+                [attr.aria-label]="'Вибрати іншу: ' + view.role"
+                (click)="openPicker(view, $event)"
+              >
+                Вибрати іншу…
+              </button>
+            </span>
+          </li>
+        }
+      </ul>
+      <p class="print-note">Друкуйте на 100%: у вікні друку виберіть «Фактичний розмір».</p>
+    </details>
+
+    <p class="kid-row">
+      <button
+        type="button"
+        class="vs-btn vs-btn--secondary"
+        [disabled]="!kidChoices().length"
+        (click)="openKidDialog()"
+      >
+        Додати на дитячий екран
+      </button>
+    </p>
+  }
+}
+
+<ng-template #tile let-view>
+  @if (view.state === 'ready') {
+    <a
+      class="tile vs-card vs-card--interactive"
+      [routerLink]="view.show"
+      [attr.data-slot]="view.slot"
+      [queryParams]="{ from: 'shelter' }"
+      [state]="{ fromShelter: true }"
+    >
+      <span class="tile-visual" aria-hidden="true">
+        <app-kid-tile-visual [kind]="view.kind" [symbolId]="view.symbolId" />
+      </span>
+      <span class="tile-copy">
+        <strong class="tile-role">{{ view.role }}</strong>
+        <span class="tile-title">{{ view.title }}</span>
+      </span>
+    </a>
+  } @else {
+    <div class="tile tile--empty vs-card">
+      <span class="tile-copy">
+        <strong class="tile-role">{{ view.role }}</strong>
+        <span class="tile-title">
+          {{ view.state === 'missing' ? 'Видалено' : 'Ще не створено' }}
+        </span>
+      </span>
+      <span class="tile-actions">
+        <button
+          type="button"
+          class="vs-btn"
+          [disabled]="busy()"
+          [attr.aria-label]="
+            (view.state === 'missing' ? 'Створити знову: ' : 'Створити: ') + view.role
+          "
+          (click)="makeSlot(view, $event)"
+        >
+          {{ view.state === 'missing' ? 'Створити знову' : 'Створити' }}
+        </button>
+        <button
+          type="button"
+          class="vs-btn vs-btn--secondary"
+          [attr.aria-label]="'Вибрати наявну: ' + view.role"
+          (click)="openPicker(view, $event)"
+        >
+          Вибрати наявну…
+        </button>
+      </span>
+    </div>
+  }
+</ng-template>
+
+<dialog
+  #picker
+  class="shelter-dialog"
+  [attr.aria-label]="pickSlot() ? 'Вибрати наявну: ' + pickSlot()!.role : 'Вибрати наявну'"
+  (cancel)="busy() ? $event.preventDefault() : closePicker()"
+>
+  @if (pickSlot(); as target) {
+    <h2>Вибрати {{ target.of }}</h2>
+    @if (choices().length) {
+      <ul class="choice-list">
+        @for (choice of choices(); track choice.id) {
+          <li>
+            <button
+              type="button"
+              class="vs-btn vs-btn--secondary choice"
+              [disabled]="busy()"
+              [attr.aria-current]="choice.id === target.id ? 'true' : null"
+              [attr.aria-label]="'Вибрати «' + choice.title + '»'"
+              (click)="choose(target, choice)"
+            >
+              {{ choice.title }}
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p>Тут ще нічого не збережено.</p>
+    }
+  }
+  <div class="dialog-actions">
+    <button type="button" class="vs-btn vs-btn--quiet" [disabled]="busy()" (click)="closePicker()">
+      Скасувати
+    </button>
+  </div>
+</dialog>
+
+<dialog
+  #kidDialog
+  class="shelter-dialog"
+  aria-label="Додати на дитячий екран"
+  (cancel)="kidDialog.close()"
+>
+  <h2>Додати на дитячий екран</h2>
+  <fieldset class="kid-fieldset">
+    <legend>Що показувати дитині</legend>
+    @for (view of kidChoices(); track view.slot) {
+      <label class="kid-check">
+        <input
+          type="checkbox"
+          [checked]="kidHas(view) || kidPicked().has(view.slot)"
+          [disabled]="kidDisabled(view)"
+          (change)="toggleKid(view, $any($event.target).checked)"
+        />
+        <span>
+          {{ view.role }}: {{ view.title }}
+          @if (kidHas(view)) {
+            <small>(уже на екрані)</small>
+          }
+        </span>
+      </label>
+    }
+  </fieldset>
+  <p role="status">Вільних місць на дитячому екрані: {{ kidFree() }} з 6.</p>
+  <p>
+    Дитячий екран зберігається лише на цьому пристрої й не потрапляє в резервну копію. Наявні плитки
+    не змінюються.
+  </p>
+  @if (kidError()) {
+    <p role="alert">{{ kidError() }}</p>
+  }
+  <div class="dialog-actions">
+    <button
+      type="button"
+      class="vs-btn"
+      [disabled]="!kidWanted().length"
+      (click)="addToKidScreen()"
+    >
+      Додати
+    </button>
+    <button type="button" class="vs-btn vs-btn--quiet" (click)="kidDialog.close()">
+      Скасувати
+    </button>
+  </div>
+</dialog>

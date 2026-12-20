@@ -50,6 +50,20 @@ export class KidHomeStore {
     return saved;
   }
 
+  /**
+   * Persists first and changes the in-memory tiles only when the write succeeded, so a failure
+   * leaves the screen (and any dialog that reads it) exactly as it was and the caller can retry.
+   * Use it where a failed save must not look like a saved one; {@link setTiles} keeps the screen
+   * working in memory instead.
+   */
+  saveTiles(tiles: readonly KidTileConfig[]): boolean {
+    const clean = parseKidHomeConfig({ tiles });
+    if (!saveKidHomeConfig(clean)) return false;
+    this.state.set(clean);
+    this._saveFailed.set(false);
+    return true;
+  }
+
   /** Syncs from `localStorage` when available, without clobbering in-memory state if blocked. */
   reloadFromStorage(): void {
     const loaded = tryLoadKidHomeConfig();

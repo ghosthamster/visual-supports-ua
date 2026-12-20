@@ -163,7 +163,7 @@ describe('KeyringRepository', () => {
 });
 
 describe('keyring sets schema migration', () => {
-  it('upgrades a v5 database through v6 (passports) to v7: keeps every table and adds both new ones', async () => {
+  it('upgrades a v5 database through v6 (passports) and v7 (keyrings) to v8: keeps every table and adds both new ones', async () => {
     const db = setupTestDb();
     const old = new Dexie(db.name);
     old.version(1).stores({
@@ -182,7 +182,7 @@ describe('keyring sets schema migration', () => {
     old.close();
 
     await db.open();
-    expect(db.verno).toBe(7);
+    expect(db.verno).toBe(8);
     expect(await db.talkBoards.toArray()).toEqual([
       { id: 'talk', title: 'Стара дошка', updatedAt: 1 },
     ]);
@@ -201,7 +201,7 @@ describe('keyring sets schema migration', () => {
     await db.delete();
   });
 
-  it('upgrades a v6 database (with passports) to v7 without touching the passports', async () => {
+  it('upgrades a v6 database (with passports) to v8 without touching the passports', async () => {
     const db = setupTestDb();
     const old = new Dexie(db.name);
     old.version(1).stores({
@@ -220,7 +220,7 @@ describe('keyring sets schema migration', () => {
     old.close();
 
     await db.open();
-    expect(db.verno).toBe(7);
+    expect(db.verno).toBe(8);
     expect(await db.passports.toArray()).toEqual([
       { id: 'passport', name: 'Марійка', updatedAt: 1 },
     ]);
@@ -233,10 +233,10 @@ describe('keyring sets schema migration', () => {
     await db.delete();
   });
 
-  it('opens a fresh database at v7 with both new tables', async () => {
+  it('opens a fresh database at v8 with both new tables', async () => {
     const db = setupTestDb();
     await db.open();
-    expect(db.verno).toBe(7);
+    expect(db.verno).toBe(8);
     expect(db.tables.map((table) => table.name)).toEqual(
       expect.arrayContaining(['passports', 'keyringSets']),
     );

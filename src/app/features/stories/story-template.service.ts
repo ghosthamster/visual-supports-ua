@@ -18,6 +18,18 @@ export class StoryTemplateService {
 
   /** Creates a story from a starter template and saves all referenced symbols locally. */
   async create(template: StoryTemplate, options: { childProfileId?: string } = {}): Promise<Story> {
+    return (await this.prepare(template, options))();
+  }
+
+  /**
+   * Saves the template's pictures (which may use the network) and returns the step that stores the
+   * story. That step only writes to the database, so a caller can run it inside its own
+   * transaction, together with other writes that must stand or fall with the story.
+   */
+  async prepare(
+    template: StoryTemplate,
+    options: { childProfileId?: string } = {},
+  ): Promise<() => Promise<Story>> {
     const { skin, hair } = await this.settings.load();
     const uniqueWords = [...new Set(template.pages.flatMap((page) => [...page.words]))];
     const wordToRecord = new Map<string, SymbolRecord>();
@@ -29,19 +41,20 @@ export class StoryTemplateService {
     );
 
     const ensureSymbols = [...wordToRecord.values()];
-    return this.stories.create(
-      options.childProfileId
-        ? { childProfileId: options.childProfileId, ensureSymbols }
-        : { ensureSymbols },
-      (story) => ({
-        ...story,
-        title: template.title,
-        pages: template.pages.map((page) => ({
-          symbolIds: page.words.map((word) => wordToRecord.get(word)!.id),
-          text: page.text,
-        })),
-      }),
-    );
+    return () =>
+      this.stories.create(
+        options.childProfileId
+          ? { childProfileId: options.childProfileId, ensureSymbols }
+          : { ensureSymbols },
+        (story) => ({
+          ...story,
+          title: template.title,
+          pages: template.pages.map((page) => ({
+            symbolIds: page.words.map((word) => wordToRecord.get(word)!.id),
+            text: page.text,
+          })),
+        }),
+      );
   }
 
   private async saveSymbol(

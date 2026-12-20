@@ -427,7 +427,12 @@ describe('BackupService', () => {
       boardColor: '#ffffff',
       favouriteRewardSymbolIds: [],
     });
+    await db.voiceClips.add({
+      file: 'abc.mp3',
+      blob: new Blob(['ID3voice'], { type: 'audio/mpeg' }),
+    });
     const file = await backups.exportBackup();
+    expect(JSON.parse(await file.text())).not.toHaveProperty('voiceClips');
     await backups.clearAll();
     expect(await backups.inspectBackup(file)).toEqual({
       boards: 1,
@@ -443,6 +448,24 @@ describe('BackupService', () => {
     });
     await expect(backups.inspectBackup(new Blob(['{']))).rejects.toThrow('пошкоджено');
     for (const table of db.tables) expect(await table.count()).toBe(0);
+  });
+
+  it('ignores voice clips in an imported backup and preserves local downloads', async () => {
+    await db.voiceClips.add({
+      file: 'local.mp3',
+      blob: new Blob(['ID3voice'], { type: 'audio/mpeg' }),
+    });
+    const legacy = await boards.create('firstThen');
+    const file = new Blob([
+      JSON.stringify({
+        ...empty,
+        boards: [legacy],
+        voiceClips: [{ file: 'foreign.mp3', blob: 'untrusted' }],
+      }),
+    ]);
+    await backups.importBackup(file, 'replace');
+    expect(await boards.get(legacy.id)).toEqual(legacy);
+    expect(await db.voiceClips.toCollection().primaryKeys()).toEqual(['local.mp3']);
   });
 
   it('merges by id, preserves missing settings and clears omitted data on replace', async () => {

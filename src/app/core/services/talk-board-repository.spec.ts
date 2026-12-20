@@ -49,7 +49,7 @@ describe('TalkBoardRepository', () => {
     }
     old.close();
     const board = await repo.create();
-    expect(db.verno).toBe(7);
+    expect(db.verno).toBe(8);
     for (const name of ['boards', 'symbols', 'childProfiles', 'settings']) {
       expect(await db.table(name).toArray()).toEqual([{ id: name, title: 'Збережено' }]);
     }
@@ -72,7 +72,7 @@ describe('TalkBoardRepository', () => {
     await old.table('scales').add({ id: 'scale', title: 'Стара шкала', updatedAt: 1 });
     old.close();
     await db.open();
-    expect(db.verno).toBe(7);
+    expect(db.verno).toBe(8);
     expect(await db.talkBoards.toArray()).toEqual([
       { id: 'talk', title: 'Стара дошка', updatedAt: 1 },
     ]);

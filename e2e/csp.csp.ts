@@ -74,6 +74,7 @@ for (const [path, heading] of [
   ['/talk', 'Дошки спілкування'],
   ['/stories', 'Соціальні історії'],
   ['/scales', 'Шкали'],
+  ['/shelter', 'Укриття'],
   ['/games', 'Ігри'],
   ['/activities', 'Завдання'],
   ['/sets', 'Набори карток'],
@@ -124,22 +125,20 @@ test('talk board: show mode plays a voice file', async ({ page }) => {
       });
     };
   });
-  const manifest = page.waitForResponse((response) =>
-    new URL(response.url()).pathname.endsWith('/audio/manifest.json'),
-  );
   await page.goto('/talk');
   await page.getByRole('button', { name: 'Базові слова' }).click();
   await expect(page.getByLabel('Назва дошки')).toBeVisible();
   await page.getByRole('button', { name: 'Показати дитині' }).click();
   const show = page.getByRole('dialog', { name: /Режим показу/ });
-  // The app falls back to device speech when the first tap times out waiting for the manifest.
-  const manifestResponse = await manifest;
-  expect(manifestResponse.ok()).toBe(true);
-  expect(await manifestResponse.finished()).toBeNull();
-  const clip = page.waitForResponse((response) => /\/audio\/uk\/.+\.mp3$/.test(response.url()));
-  await show.getByRole('button', { name: 'я', exact: true }).click();
-  expect((await clip).ok()).toBe(true);
-  await expect(page.locator('html')).toHaveAttribute('data-voice-played', 'true');
+  // On a cold install the worker's prefetch can outlast the first-tap wait. Retry the
+  // interaction while the lazy manifest becomes available, then check actual playback.
+  const tile = show.getByRole('button', { name: 'я', exact: true });
+  await expect(async () => {
+    await tile.click();
+    await expect(page.locator('html')).toHaveAttribute('data-voice-played', 'true', {
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 12_000 });
 });
 
 test('story: template, reader and print', async ({ page }) => {
@@ -230,6 +229,83 @@ test('offline: the service worker serves the app under the same policy', async (
     'media',
     'all',
   );
+  await context.setOffline(false);
+});
+
+// «Готово» needs a voice file (or a recording) for every spoken text; every text of the pack has
+// one (scripts/audio-manifest.test.mjs), so a prepared pack must say exactly this.
+const READY = /^\s*Готово до роботи без інтернету\s*$/;
+
+test('shelter pack: prepared online, it opens and shows its items offline', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(150_000);
+  await page.goto('/shelter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Укриття' })).toBeVisible();
+  // The worker registers once the app is stable (at most 30 s) and then caches the app.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, {
+    timeout: 30_000,
+  });
+  await page.getByRole('button', { name: 'Створити набір' }).click();
+  await expect(page.getByRole('link', { name: /^Шкала Як я почуваюся/ })).toBeVisible();
+  // Both pictures and clips are in IndexedDB.
+  await expect(page.getByTestId('readiness')).toHaveText(READY, {
+    timeout: 60_000,
+  });
+
+  // Discard the lazy audio cache (including its manifest) while keeping the app shell.
+  await page.evaluate(async () => {
+    const names = (await caches.keys()).filter((name) => name.endsWith(':assets:audio:cache'));
+    for (const name of names) {
+      const cache = await caches.open(name);
+      await Promise.all((await cache.keys()).map((entry) => cache.delete(entry)));
+    }
+  });
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.src.startsWith('blob:')) {
+        this.addEventListener('timeupdate', () => {
+          if (this.currentTime > 0) document.documentElement.dataset['heardClip'] = 'true';
+        });
+      }
+      return play.call(this);
+    };
+  });
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('link', { name: /^Шкала Як я почуваюся/ })).toBeVisible();
+  await expect(page.getByTestId('readiness')).toHaveText(READY, {
+    timeout: 30_000,
+  });
+  for (const [name, url] of [
+    [/^Розклад /, /\/board\/[^/]+\/show\?from=shelter$/],
+    [/^Дошка спілкування /, /\/talk\/[^/]+\/show\?from=shelter$/],
+    [/^Шкала /, /\/scales\/[^/]+\/show\?from=shelter$/],
+    [/^Історія 1 /, /\/stories\/[^/]+\/read\?from=shelter$/],
+  ] as const) {
+    await page.getByRole('link', { name }).click();
+    await page.waitForURL(url);
+    await expect(page.getByRole('dialog').first()).toBeVisible();
+    // The pictures come from the database, not the network (which is off).
+    await expect(page.getByRole('dialog').locator('img').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.waitForURL(/\/shelter$/);
+  }
+  const audioRequests: string[] = [];
+  page.on('request', (request) => {
+    if (/\/audio\/uk\/.+\.mp3$/.test(request.url())) audioRequests.push(request.url());
+  });
+  await page.getByRole('link', { name: /^Дошка спілкування / }).click();
+  await page.waitForURL(/\/talk\/[^/]+\/show\?from=shelter$/);
+  await page.getByRole('dialog').getByRole('button', { name: 'допоможи', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-heard-clip', 'true');
+  expect(audioRequests).toEqual([]);
   await context.setOffline(false);
 });
 

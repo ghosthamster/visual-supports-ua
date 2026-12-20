@@ -1,3 +1,4 @@
+import { leaveShelterShow } from '../../core/shelter-show-navigation';
 import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -63,6 +64,10 @@ export class ScaleShowPage {
 
   private readonly canGoBack = !!this.router.currentNavigation()?.previousNavigation;
   private readonly fromKidParam = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
+  /** Opened from the «Укриття» hub: leaving goes back there, whatever the history holds. */
+  private readonly fromShelter = signal(
+    this.route.snapshot.queryParamMap.get('from') === 'shelter',
+  );
   private generation = 0;
   private flushing = false;
 
@@ -75,6 +80,7 @@ export class ScaleShowPage {
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.fromKidParam.set(params.get('from') === 'kid');
+      this.fromShelter.set(params.get('from') === 'shelter');
     });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id');
@@ -132,6 +138,10 @@ export class ScaleShowPage {
   protected goBack(): void {
     if (this.fromKid()) {
       void this.router.navigate(['/kid'], { replaceUrl: true });
+      return;
+    }
+    if (this.fromShelter()) {
+      leaveShelterShow(this.location, this.router);
       return;
     }
     const id = this.scale()?.id;

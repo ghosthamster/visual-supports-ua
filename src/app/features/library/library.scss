@@ -154,6 +154,17 @@ small {
 .page-head__actions > :where(a, button) {
   padding-inline: var(--space-3);
 }
+/* The shelter pack's link: compact, one tap from the home page. */
+.shelter-card {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  padding-inline: var(--space-4);
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--ink);
+}
 
 /* On a phone the title and the profile picker wrap onto separate rows. */
 @media (max-width: 37rem) {

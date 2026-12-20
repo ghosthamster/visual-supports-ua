@@ -1,13 +1,12 @@
 import { APP_LOCAL_STORAGE_KEYS } from '../app-storage';
 import { computed, DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import { AUDIO_FOLDER, AUDIO_MANIFEST_URL } from './dictionary-audio.service';
+import { readVoiceFile, VOICE_DOWNLOAD_CONCURRENCY } from './voice-file-download';
+
+export { VOICE_DOWNLOAD_CONCURRENCY, VOICE_FILE_TIMEOUT_MS } from './voice-file-download';
 
 export const VOICE_OFFLINE_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.voiceOffline;
 
-/** How many files are fetched at the same time. */
-export const VOICE_DOWNLOAD_CONCURRENCY = 4;
-/** A file that has not arrived after this long counts as failed (the rest carry on). */
-export const VOICE_FILE_TIMEOUT_MS = 30_000;
 /** Fallback for dev builds without the generated size file. */
 export const AVERAGE_VOICE_FILE_BYTES = 6400;
 
@@ -226,35 +225,22 @@ export class VoiceDownloadService {
     file: string,
     runSignal: AbortSignal,
   ): Promise<'ok' | 'failed' | 'aborted'> {
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    runSignal.addEventListener('abort', abort, { once: true });
-    const timer = setTimeout(abort, VOICE_FILE_TIMEOUT_MS);
-    try {
-      const response = await fetch(new URL(AUDIO_FOLDER + file, this.baseUri), {
-        signal: controller.signal,
-      });
-      // A dev server may answer a missing file with the app's HTML page and status 200.
-      const type = response.headers?.get('content-type') ?? '';
-      if (response.status !== 200 || type.includes('text/html') || !response.body) {
-        await response.body?.cancel();
-        return 'failed';
-      }
-      // Drain without retaining the data. The worker caches its own response clone.
-      const reader = response.body.getReader();
-      let hasData = false;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value.byteLength) hasData = true;
-      }
-      return hasData ? 'ok' : 'failed';
-    } catch {
-      return runSignal.aborted ? 'aborted' : 'failed';
-    } finally {
-      clearTimeout(timer);
-      runSignal.removeEventListener('abort', abort);
-    }
+    const hasData = await readVoiceFile(
+      new URL(AUDIO_FOLDER + file, this.baseUri),
+      runSignal,
+      async (_response, body) => {
+        // Drain without retaining the data. The worker caches its own response clone.
+        const reader = body.getReader();
+        let hasData = false;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value.byteLength) hasData = true;
+        }
+        return hasData;
+      },
+    );
+    return runSignal.aborted ? 'aborted' : hasData ? 'ok' : 'failed';
   }
 
   private async loadManifest(): Promise<boolean> {
@@ -318,23 +304,24 @@ export class VoiceDownloadService {
   // A running tab can finish writing its own cache during an update. When restoring
   // across visits require all candidate caches to be complete, including the new one.
   private async missingFromCache(restoring: boolean): Promise<string[]> {
+    const files = this.files;
     try {
       const storage = this.win?.caches;
-      if (!storage) return this.files;
+      if (!storage) return [...files];
       const manifest = new URL(AUDIO_MANIFEST_URL, this.baseUri);
       const folder = new URL(AUDIO_FOLDER, this.baseUri).href;
-      let missing = this.files;
+      let missing = [...files];
       for (const name of await storage.keys()) {
         const cache = await storage.open(name);
         if (!(await cache.keys(manifest)).length) continue;
         const urls = new Set((await cache.keys()).map((request) => request.url));
-        const absent = this.files.filter((file) => !urls.has(folder + file));
+        const absent = files.filter((file) => !urls.has(folder + file));
         if (restoring && absent.length) return absent;
         if (absent.length < missing.length) missing = absent;
       }
       return missing;
     } catch {
-      return this.files;
+      return [...files];
     }
   }
 

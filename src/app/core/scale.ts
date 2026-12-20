@@ -38,6 +38,32 @@ export const SCALE_COLOR_PALETTE: readonly ScaleColorSwatch[] = [
   { hex: '#4b5563', nameUk: 'Сірий' },
 ];
 
+/** How a level's number is spoken: the voice dictionary keys numbers as words, not digits. */
+export const SCALE_NUMBER_WORDS: readonly string[] = [
+  'нуль',
+  'один',
+  'два',
+  'три',
+  'чотири',
+  "п'ять",
+  'шість',
+  'сім',
+  'вісім',
+  "дев'ять",
+  'десять',
+];
+
+/** Everything a level says aloud, in order: its number, its label and its strategy. */
+export function scaleLevelSpeech(
+  level: Pick<ScaleLevel, 'number' | 'label' | 'strategy'>,
+): string[] {
+  return [
+    SCALE_NUMBER_WORDS[level.number] ?? String(level.number),
+    level.label,
+    ...(level.strategy ? [level.strategy] : []),
+  ];
+}
+
 export interface ScaleLevel {
   /** 1-based level number: 1..3 or 1..5. */
   number: number;

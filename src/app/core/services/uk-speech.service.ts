@@ -1,6 +1,7 @@
 import { DOCUMENT, inject, Injectable, type OnDestroy, signal } from '@angular/core';
 import { bestLocalVoice, isRemoteVoice, pickVoice, rankUkrainianVoices } from '../uk-voice';
-import { DictionaryAudioService } from './dictionary-audio.service';
+import { APP_DB } from './app-db';
+import { AUDIO_FOLDER, DictionaryAudioService } from './dictionary-audio.service';
 import { VoiceSettingsService } from './voice-settings.service';
 
 /**
@@ -46,9 +47,22 @@ const DEVICE_WORD_BASE_MS = 2500;
 const DEVICE_WORD_PER_CHAR_MS = 200;
 const AUDIO_BLOB_CACHE_SIZE = 30;
 const AUDIO_FETCH_TIMEOUT_MS = 8000;
+// A blocked database must not delay the dictionary fallback. Normal reads are a single indexed get.
+const STORED_CLIP_WAIT_MS = 150;
+// After the network failed, a slow database is the last copy of the clip: wait for it a little.
+const STORED_LATE_MS = 2000;
 /** 5 ms of silence, mono 8-bit PCM at 8 kHz. */
 const SILENT_WAV =
   'data:audio/wav;base64,UklGRkwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSgAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+
+/** The promise's value, or undefined when it has not settled after `ms`. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const wait = new Promise<undefined>((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  return Promise.race([promise, wait]).finally(() => clearTimeout(timer));
+}
 
 /**
  * Ukrainian Web Speech synthesis helper for child-facing show modes (talk boards, scales).
@@ -60,6 +74,7 @@ export class UkSpeechService implements OnDestroy {
   private readonly synth = this.win?.speechSynthesis;
   private readonly settings = inject(VoiceSettingsService);
   private readonly dictionary = inject(DictionaryAudioService);
+  private readonly db = inject(APP_DB);
   private audio?: HTMLAudioElement;
   private clipId = 0;
   private recordingUrl?: string;
@@ -319,10 +334,15 @@ export class UkSpeechService implements OnDestroy {
   private async fetchClip(url: string, controller: AbortController): Promise<string | undefined> {
     const timer = setTimeout(() => controller.abort(), AUDIO_FETCH_TIMEOUT_MS);
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok || controller.signal.aborted) return undefined;
-      const blob = await response.blob();
-      if (!blob.size || controller.signal.aborted) return undefined;
+      const stored = this.storedClip(url);
+      let blob = await within(stored, STORED_CLIP_WAIT_MS);
+      if (controller.signal.aborted) return undefined;
+      if (!blob?.size) {
+        blob = await this.networkClip(url, controller);
+        // A slow database may still answer after the network failed: that copy is the only one.
+        if (!blob?.size && !controller.signal.aborted) blob = await within(stored, STORED_LATE_MS);
+      }
+      if (!blob?.size || controller.signal.aborted) return undefined;
       // Some servers label MP3s as application/octet-stream.
       const audio = blob.type.startsWith('audio/')
         ? blob
@@ -342,6 +362,25 @@ export class UkSpeechService implements OnDestroy {
       return undefined;
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  private async networkClip(url: string, controller: AbortController): Promise<Blob | undefined> {
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      return response.ok && !controller.signal.aborted ? await response.blob() : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The clip stored for an app voice file, or undefined: absent, or the database failed. */
+  private async storedClip(url: string): Promise<Blob | undefined> {
+    if (!url.startsWith(AUDIO_FOLDER)) return undefined;
+    try {
+      return (await this.db.voiceClips.get(url.slice(AUDIO_FOLDER.length)))?.blob;
+    } catch {
+      return undefined;
     }
   }
 

@@ -46,6 +46,18 @@ export class BoardTemplateService {
 
   /** Creates a board from the template and returns it. Pictures are saved like picker picks. */
   async create(template: BoardTemplate, options: { childProfileId?: string } = {}): Promise<Board> {
+    return (await this.prepare(template, options))();
+  }
+
+  /**
+   * Saves the template's pictures (which may use the network) and returns the step that stores the
+   * board. That step only writes to the database, so a caller can run it inside its own
+   * transaction, together with other writes that must stand or fall with the board.
+   */
+  async prepare(
+    template: BoardTemplate,
+    options: { childProfileId?: string } = {},
+  ): Promise<() => Promise<Board>> {
     const { skin, hair } = await this.settings.load();
     const steps = [...template.steps, ...(template.reward ? [template.reward] : [])];
     const records = new Map<TemplateStep, SymbolRecord>();
@@ -73,18 +85,19 @@ export class BoardTemplateService {
       }
       return next;
     };
-    return this.boards.create(
-      template.type,
-      {
-        ...(options.childProfileId ? { childProfileId: options.childProfileId } : {}),
-        // The pictures were saved a moment ago. If another tab deletes one before the board is
-        // stored, the board's own transaction puts it back.
-        // Restore each from the template's own record: a teacher's rename, starring or extra
-        // keywords on the earlier record are metadata of a picture that was deleted since.
-        ensureSymbols: [...records].map(([step, record]) => templateRecord(step, record)),
-      },
-      fill,
-    );
+    return () =>
+      this.boards.create(
+        template.type,
+        {
+          ...(options.childProfileId ? { childProfileId: options.childProfileId } : {}),
+          // The pictures were saved a moment ago. If another tab deletes one before the board is
+          // stored, the board's own transaction puts it back.
+          // Restore each from the template's own record: a teacher's rename, starring or extra
+          // keywords on the earlier record are metadata of a picture that was deleted since.
+          ensureSymbols: [...records].map(([step, record]) => templateRecord(step, record)),
+        },
+        fill,
+      );
   }
 
   private async saveSymbol(

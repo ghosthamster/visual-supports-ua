@@ -28,7 +28,7 @@ const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
   // Workers static assets redirects /index.html to / and serves the SPA for /about.
   if (pathname === '/index.html') return res.writeHead(307, { Location: '/' }).end();
-  const file = pathname === '/' || pathname === '/about' ? 'index.html' : pathname;
+  const file = ['/', '/about', '/shelter'].includes(pathname) ? 'index.html' : pathname;
   try {
     const body = await readFile(join(current, file));
     res
@@ -71,12 +71,43 @@ try {
   const origin = 'http://127.0.0.1:' + server.address().port;
   const a = await checkBuild(origin, 'A');
   const page = await browser.newPage();
+  await page.context().route(/^https:\/\/(?:api|static)\.arasaac\.org\//, (route) =>
+    route.fulfill({
+      path: 'public/icons/icon-192.png',
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.src.startsWith('blob:')) {
+        this.addEventListener('timeupdate', () => {
+          if (this.currentTime > 0) document.documentElement.dataset.heardClip = 'true';
+        });
+      }
+      return play.call(this);
+    };
+  });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(origin + '/about');
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   // A controlled navigation assigns this tab to A before checking for B.
   await checkPage(page, await page.reload(), a);
+
+  // Prepare under A. Leave its lazy audio cache in place when checking for the update.
+  const ready = 'Готово до роботи без інтернету';
+  await page.goto(origin + '/shelter');
+  await page.getByRole('button', { name: 'Створити набір' }).click();
+  await expect(page.getByTestId('readiness')).toHaveText(ready, { timeout: 45_000 });
+  const oldAudioCaches = await page.evaluate(async () => {
+    // Also give A a cached manifest, as it would have after a Settings voice download.
+    const manifest = await fetch('/audio/manifest.json');
+    await manifest.json();
+    return (await caches.keys()).filter((name) => name.endsWith(':assets:audio:cache'));
+  });
+  assert.ok(oldAudioCaches.length > 0, 'A did not create a lazy audio cache');
+  await page.goto(origin + '/about');
 
   current = buildB;
   const b = await checkBuild(origin, 'B');
@@ -92,8 +123,57 @@ try {
   await checkPage(page, await navigation, b);
   const data = await page.locator('script[type="application/ld+json"]').textContent();
   assert.equal(JSON.parse(data)['@type'], 'WebApplication');
-  assert.deepEqual(errors, []);
   console.log('A offered the update and the worker rendered B offline.');
+
+  // Simulate B losing any audio entries copied during the update. Leave the old cache
+  // alone: the new tab's readiness and playback must be independent of both caches.
+  await page.evaluate(async (oldNames) => {
+    const currentNames = (await caches.keys()).filter(
+      (name) => name.endsWith(':assets:audio:cache') && !oldNames.includes(name),
+    );
+    if (!currentNames.length) throw new Error('No audio cache for B');
+    for (const name of currentNames) {
+      const cache = await caches.open(name);
+      await Promise.all((await cache.keys()).map((entry) => cache.delete(entry)));
+    }
+  }, oldAudioCaches);
+  await page.goto(origin + '/shelter');
+  await expect(page.getByTestId('readiness')).toHaveText(ready);
+  const audioRequests = [];
+  page.on('request', (request) => {
+    if (/\/audio\/uk\/.+\.mp3$/.test(request.url())) audioRequests.push(request.url());
+  });
+  await page.getByRole('link', { name: /^Дошка спілкування / }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'допоможи', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-heard-clip', 'true');
+  assert.deepEqual(audioRequests, []);
+  console.log('B reported ready and played a shelter clip from IndexedDB offline.');
+
+  // Conversely, a leftover audio cache must never make missing IndexedDB clips look stored.
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('voiceClips', 'readwrite');
+          tx.objectStore('voiceClips').clear();
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onabort = () => {
+            db.close();
+            reject(tx.error);
+          };
+        };
+      }),
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('readiness')).toHaveText(/^\s*Не все збережено: [1-9]\d*\s*$/);
+  assert.deepEqual(errors, []);
+  console.log('B reported missing clips even though A had cached copies.');
 } finally {
   server.close();
   await browser.close();

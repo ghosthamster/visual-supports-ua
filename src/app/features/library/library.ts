@@ -20,6 +20,8 @@ import { BoardRepository } from '../../core/services/board-repository';
 import { BoardShareService } from '../../core/services/board-share.service';
 import { shareErrorMessage } from '../../core/share/board-share';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { ShelterPackService } from '../../core/services/shelter-pack.service';
+import { hasShelterPack, type ShelterPack } from '../../core/shelter-pack';
 import { BoardCard } from './board-card';
 import {
   BOARD_TYPE_BADGE,
@@ -88,6 +90,11 @@ export class Library {
     fallback: [],
   });
   protected readonly loadFailed = this.boardsQuery.failed;
+  /** The shelter pack's pointers; once the teacher has a pack, the home page links to it. */
+  private readonly shelterQuery = liveQuerySignal<ShelterPack>(inject(ShelterPackService).pack, {
+    fallback: {},
+  });
+  protected readonly shelterReady = computed(() => hasShelterPack(this.shelterQuery.value()));
   protected readonly welcomeDismissed = signal(this.welcomeState.isDismissed());
   protected readonly boards = this.boardsQuery.value;
   /** Saved items come first once there are some; see savedFirst. */

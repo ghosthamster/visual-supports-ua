@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { setupTestDb } from './test-db';
 import type { AppDb } from '../db';
 import { ARASAAC_ATTRIBUTION } from '../models';
+import { storageErrorKind } from '../storage-errors';
 import { SymbolLibraryService } from './symbol-library.service';
 import { BoardRepository } from './board-repository';
 import { PassportRepository } from './passport-repository';
@@ -338,5 +339,68 @@ describe('SymbolLibraryService', () => {
     expect(revokeObjectURL.mock.calls).toEqual([['blob:1']]);
     library.ngOnDestroy();
     expect(revokeObjectURL.mock.calls).toEqual([['blob:1'], ['blob:2']]);
+  });
+
+  describe('ensureImage', () => {
+    const starter = {
+      id: 'arasaac:2248',
+      source: 'arasaac' as const,
+      sourceId: '2248',
+      labelUk: 'вода',
+      keywords: ['вода'],
+      imageUrl: pick.imageUrl,
+      attribution: ARASAAC_ATTRIBUTION,
+    };
+
+    it('stores the image of a record that has only an address', async () => {
+      await db.symbols.add(starter);
+      expect(await library.ensureImage(starter.id)).toBe(true);
+      const stored = await db.symbols.get(starter.id);
+      expect(stored?.imageBlob).toBeDefined();
+      expect(stored?.imageVersion).toBeTruthy();
+      expect(stored?.labelUk).toBe('вода');
+      expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not fetch again when the image is already there', async () => {
+      await library.save(pick);
+      request.mockClear();
+      expect(await library.ensureImage('arasaac:2248')).toBe(true);
+      expect(request).not.toHaveBeenCalled();
+    });
+
+    it('is false, and changes nothing, for a missing record, one without an address, or a failed fetch', async () => {
+      expect(await library.ensureImage('arasaac:1')).toBe(false);
+      const bare: Omit<typeof starter, 'imageUrl'> & { imageUrl?: string } = { ...starter };
+      delete bare.imageUrl;
+      await db.symbols.add(bare);
+      expect(await library.ensureImage(bare.id)).toBe(false);
+      await db.symbols.clear();
+      await db.symbols.add(starter);
+      request.mockRejectedValue(new TypeError('offline'));
+      expect(await library.ensureImage(starter.id)).toBe(false);
+      expect((await db.symbols.get(starter.id))?.imageBlob).toBeUndefined();
+    });
+
+    it('hands back the error of a full disk, so the caller can tell it from a missing picture', async () => {
+      await db.symbols.add(starter);
+      const full = new DOMException('full', 'QuotaExceededError');
+      vi.spyOn(db.symbols, 'update').mockRejectedValue(full);
+      const result = await library.storeImage(starter.id);
+      expect(result.stored).toBe(false);
+      expect(storageErrorKind(result.error)).toBe('quota');
+      expect(await library.ensureImage(starter.id)).toBe(false);
+    });
+
+    it('keeps an image another tab stored while this one fetched', async () => {
+      await db.symbols.add(starter);
+      const theirs = new Blob(['theirs'], { type: 'image/png' });
+      request.mockImplementation(async () => {
+        await db.symbols.update(starter.id, { imageBlob: theirs, imageVersion: 'theirs' });
+        return new Response('png', { headers: { 'Content-Type': 'image/png' } });
+      });
+      expect(await library.ensureImage(starter.id)).toBe(true);
+      expect((await db.symbols.get(starter.id))?.imageVersion).toBe('theirs');
+    });
   });
 });

@@ -141,6 +141,45 @@ export class SymbolLibraryService implements OnDestroy {
     return this.db.symbols.get(id);
   }
 
+  /**
+   * Makes sure a stored pictogram has its image in the database, so it shows without a network. A
+   * starter record keeps only the picture's address until the picture is first needed; this fetches
+   * it once (outside the transaction) and stores it unless another tab did so meanwhile.
+   * Returns true when the image is stored, false when there is no such record, it has no address or
+   * the fetch failed. Never throws; {@link storeImage} also says why it failed.
+   */
+  async ensureImage(id: string, signal?: AbortSignal): Promise<boolean> {
+    return (await this.storeImage(id, signal)).stored;
+  }
+
+  /**
+   * Like {@link ensureImage}, and on a failure also returns the error, so a caller can tell a full
+   * disk (worth a message of its own) from a missing picture or a network failure. Never throws.
+   */
+  async storeImage(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<{ stored: boolean; error?: unknown }> {
+    try {
+      const record = await this.get(id);
+      if (!record) return { stored: false };
+      if (record.imageBlob) return { stored: true };
+      if (!record.imageUrl) return { stored: false };
+      const imageBlob = await this.client.fetchImageBlob(record.imageUrl, signal);
+      const stored = await this.db.transaction('rw', this.db.symbols, async () => {
+        const current = await this.db.symbols.get(id);
+        if (!current) return false;
+        if (!current.imageBlob) {
+          await this.db.symbols.update(id, { imageBlob, imageVersion: newId() });
+        }
+        return true;
+      });
+      return { stored };
+    } catch (error) {
+      return { stored: false, error };
+    }
+  }
+
   async rename(id: string, labelUk: string): Promise<void> {
     await this.db.symbols.update(id, { labelUk: requiredLabel(labelUk) });
   }
