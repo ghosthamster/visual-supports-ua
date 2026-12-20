@@ -17,6 +17,7 @@ import { BoardRepository } from '../../core/services/board-repository';
 import { ShareDialog } from '../share/share-dialog';
 import { PreviewSymbol } from './preview-symbol';
 import { templates } from './templates';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 const relative = new Intl.RelativeTimeFormat('uk', { numeric: 'auto' });
 
@@ -112,8 +113,8 @@ export class BoardCard {
         }
       }
       this.more.set(false);
-    } catch {
-      this.error.set('Не вдалося зберегти зміни. Спробуйте ще раз.');
+    } catch (error) {
+      this.error.set(saveErrorMessage(error, 'Не вдалося зберегти зміни. Спробуйте ще раз.'));
     } finally {
       this.busy.set(false);
       dialog?.close();

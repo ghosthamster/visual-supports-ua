@@ -14,6 +14,7 @@ import {
 import { DAY_NAMES, weekColumns } from '../../core/week';
 import { BoardView } from '../boards';
 import { templates } from '../library/templates';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 /** `/import`: shows a received board read-only and saves it as a new board on request. */
 @Component({
@@ -202,7 +203,10 @@ export class ImportPage {
       this.saveError.set(
         error instanceof ShareError
           ? error.message
-          : 'Не вдалося зберегти дошку. Перевірте, чи є місце в браузері, і спробуйте ще раз.',
+          : saveErrorMessage(
+              error,
+              'Не вдалося зберегти дошку. Перевірте, чи є місце в браузері, і спробуйте ще раз.',
+            ),
       );
     } finally {
       this.saving.set(false);

@@ -35,6 +35,12 @@ import {
   validRecordingSize,
   type RecordingRecord,
 } from '../recording';
+import {
+  bytesMatchImageType,
+  isArasaacImageUrl,
+  isOptionalHexColor,
+  SYMBOL_IMAGE_TYPES,
+} from '../safe-values';
 import { PASSPORT_SECTION_IDS, validPassport } from '../passport';
 import { validKeyringSet, type KeyringSet } from '../keyring';
 import { clearScaleSymbol, validScale, type Scale } from '../scale';
@@ -186,11 +192,13 @@ function optionalString(value: unknown): boolean {
 
 function validItem(item: BoardItem): boolean {
   return (
+    !!item &&
+    typeof item === 'object' &&
     (item.symbolId === null || typeof item.symbolId === 'string') &&
     typeof item.done === 'boolean' &&
     optionalString(item.label) &&
     optionalString(item.heading) &&
-    optionalString(item.color)
+    isOptionalHexColor(item.color)
   );
 }
 
@@ -229,6 +237,7 @@ function validBoard(board: Board): boolean {
       PRINT_CARD_MODES.includes(board.style.printCardMode)) &&
     (board.style.printCopies === undefined ||
       (Number.isInteger(board.style.printCopies) && board.style.printCopies >= 1)) &&
+    isOptionalHexColor(board.style.boardColor) &&
     typeof board.style.boardColor === 'string' &&
     typeof board.style.highContrast === 'boolean'
   );
@@ -270,23 +279,42 @@ function validProfile(profile: ChildProfile): boolean {
     typeof profile.displayName === 'string' &&
     strings(profile.favouriteRewardSymbolIds) &&
     ['S', 'M', 'L', 'XL'].includes(profile.preferredSymbolSize) &&
+    isOptionalHexColor(profile.boardColor) &&
     typeof profile.boardColor === 'string'
   );
 }
 
+/**
+ * A symbol picture is a photo or pictogram: JPEG, PNG or WebP only, as strict base64 whose first
+ * bytes really are that image type. A crafted file must not be able to store an SVG or HTML blob
+ * (which can run script) on the app's origin.
+ */
+function validSymbolImage(data: unknown): boolean {
+  if (data === undefined) return true;
+  if (typeof data !== 'string') return false;
+  const match = /^data:([a-z0-9/+.-]+);base64,([A-Za-z0-9+/]+={0,2})$/.exec(data);
+  if (!match || !(SYMBOL_IMAGE_TYPES as readonly string[]).includes(match[1])) return false;
+  if (match[2].length % 4 !== 0) return false;
+  try {
+    return bytesMatchImageType(match[1], headBytes(match[2]));
+  } catch {
+    return false;
+  }
+}
+
 function validSymbol(symbol: BackupFile['symbols'][number]): boolean {
   return (
+    !!symbol &&
+    typeof symbol === 'object' &&
     ['arasaac', 'photo', 'dyvogra', 'mulberry'].includes(symbol.source) &&
     typeof symbol.sourceId === 'string' &&
     typeof symbol.labelUk === 'string' &&
     typeof symbol.attribution === 'string' &&
     strings(symbol.keywords) &&
     !('imageBlob' in symbol) &&
-    optionalString(symbol.imageBase64) &&
+    validSymbolImage(symbol.imageBase64) &&
     optionalString(symbol.imageVersion) &&
-    (symbol.imageUrl === undefined ||
-      symbol.imageUrl.startsWith('https://static.arasaac.org/') ||
-      symbol.imageUrl.startsWith('https://api.arasaac.org/')) &&
+    (symbol.imageUrl === undefined || isArasaacImageUrl(symbol.imageUrl)) &&
     (symbol.lastUsedAt === undefined || Number.isFinite(symbol.lastUsedAt)) &&
     (symbol.favourite === undefined || typeof symbol.favourite === 'boolean')
   );

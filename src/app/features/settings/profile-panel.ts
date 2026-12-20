@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { liveQuerySignal } from '../../core/live-query-signal';
 import type { ChildProfile } from '../../core/models';
+import { saveErrorMessage } from '../../core/storage-errors';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import {
   ChildProfileRepository,
@@ -34,9 +35,10 @@ import {
 })
 export class ProfilePanel {
   private readonly repo = inject(ChildProfileRepository);
-  protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(this.repo.profiles, {
-    initialValue: [],
-  });
+  private readonly profilesQuery = liveQuerySignal(this.repo.profiles, { fallback: [] });
+  protected readonly profiles = computed(() => this.profilesQuery.value() ?? []);
+  /** True when the saved profiles could not be read (private mode, blocked storage). */
+  protected readonly loadFailed = this.profilesQuery.failed;
   protected readonly current = signal<ChildProfile | undefined>(undefined);
   protected readonly draft = signal<ProfileDetails | undefined>(undefined);
   protected readonly error = signal('');
@@ -72,8 +74,10 @@ export class ProfilePanel {
       dialog.close();
       if (restoreFocus) swallowClicksBriefly();
       restoreFocus?.();
-    } catch {
-      this.error.set('Не вдалося зберегти зміни профілю. Спробуйте ще раз.');
+    } catch (error) {
+      this.error.set(
+        saveErrorMessage(error, 'Не вдалося зберегти зміни профілю. Спробуйте ще раз.'),
+      );
     } finally {
       this.busy.set(false);
     }

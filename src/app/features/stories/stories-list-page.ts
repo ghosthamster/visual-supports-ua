@@ -10,8 +10,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router } from '@angular/router';
-import { catchError, from, interval, map, of } from 'rxjs';
-import type { ChildProfile, Story } from '../../core/models';
+import { interval, map } from 'rxjs';
+import { liveQuerySignal } from '../../core/live-query-signal';
+import type { Story } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { RemovalStatus } from '../../core/services/removal-status';
@@ -21,6 +22,7 @@ import { pageCountLabel } from './story-pages';
 import { StoryTemplateService } from './story-template.service';
 import { STORY_TEMPLATES, storyTemplatePinnedId, type StoryTemplate } from './story-templates';
 import { savedFirst } from '../../core/saved-first';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 /** How many ready stories are shown before «Усі готові». */
 const FEATURED_STORY_TEMPLATES = 6;
@@ -59,15 +61,9 @@ export class StoriesListPage {
     ),
   }));
 
-  protected readonly loadFailed = signal(false);
-  protected readonly stories = toSignal<Story[]>(
-    from(this.repo.stories).pipe(
-      catchError(() => {
-        this.loadFailed.set(true);
-        return of([] as Story[]);
-      }),
-    ),
-  );
+  private readonly storiesQuery = liveQuerySignal<Story[]>(this.repo.stories, { fallback: [] });
+  protected readonly loadFailed = this.storiesQuery.failed;
+  protected readonly stories = this.storiesQuery.value;
   /** Saved items come first once there are some; see savedFirst. */
   protected readonly savedFirst = savedFirst(this.stories);
   /** Keep all templates open if the page started empty, even when another tab saves a story. */
@@ -83,10 +79,10 @@ export class StoriesListPage {
       ? this.readyTemplates.slice(0, FEATURED_STORY_TEMPLATES)
       : this.readyTemplates,
   );
-  protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
-    inject(ChildProfileRepository).profiles,
-    { initialValue: [] },
-  );
+  private readonly profilesQuery = liveQuerySignal(inject(ChildProfileRepository).profiles, {
+    fallback: [],
+  });
+  protected readonly profiles = computed(() => this.profilesQuery.value() ?? []);
   protected readonly names = computed(
     () => new Map(this.profiles().map((profile) => [profile.id, profile.displayName])),
   );
@@ -140,9 +136,11 @@ export class StoriesListPage {
       if (!this.destroyRef.destroyed && this.navigationGeneration === navGen) {
         await this.router.navigate(['/stories', story.id, 'edit']);
       }
-    } catch {
+    } catch (error) {
       if (!this.destroyRef.destroyed) {
-        this.error.set('Не вдалося створити або відкрити історію. Спробуйте ще раз.');
+        this.error.set(
+          saveErrorMessage(error, 'Не вдалося створити або відкрити історію. Спробуйте ще раз.'),
+        );
       }
     } finally {
       this.creating.set(false);

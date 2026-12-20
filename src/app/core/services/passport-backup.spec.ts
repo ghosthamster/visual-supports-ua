@@ -18,6 +18,7 @@ import { BoardRepository } from './board-repository';
 import { PassportRepository } from './passport-repository';
 import { StoryRepository } from './story-repository';
 import { setupTestDb } from './test-db';
+import { imageBlob } from '../testing/image-fixtures';
 
 const photo: SymbolRecord = {
   id: 'photo:child',
@@ -113,7 +114,7 @@ describe('passports in backups', () => {
   });
 
   it('remaps a conflicting photo once for the imported passport and all its pictures', async () => {
-    const image = (text: string) => new Blob([text], { type: 'image/jpeg' });
+    const image = (text: string) => imageBlob('image/jpeg', text);
     await db.symbols.add({ ...photo, imageBlob: image('one') });
     const imported = await passports.create({
       photoId: photo.id,
@@ -135,17 +136,17 @@ describe('passports in backups', () => {
     expect(id).toMatch(/^photo:[a-z0-9-]{1,64}$/i);
     expect(restored.sections.likes[0].symbolId).toBe(id);
     expect((await boards.get(board.id))!.items[0].symbolId).toBe(id);
-    expect(await (await db.symbols.get(id))!.imageBlob!.text()).toBe('one');
+    expect(await (await db.symbols.get(id))!.imageBlob!.text()).toMatch(/one$/);
     expect((await db.symbols.get(id))!.labelUk).toBe(photo.labelUk);
     expect(await passports.get(local.id)).toEqual(local);
-    expect(await (await db.symbols.get(photo.id))!.imageBlob!.text()).toBe('two');
+    expect(await (await db.symbols.get(photo.id))!.imageBlob!.text()).toMatch(/two$/);
     await backups.importBackup(file, 'merge');
     expect(await db.symbols.count()).toBe(2);
     expect(await passports.get(imported.id)).toEqual(restored);
 
     await backups.importBackup(file, 'replace');
     expect(await passports.list()).toEqual([imported]);
-    expect(await (await db.symbols.get(photo.id))!.imageBlob!.text()).toBe('one');
+    expect(await (await db.symbols.get(photo.id))!.imageBlob!.text()).toMatch(/one$/);
   });
 
   it('does not attach an unrelated local picture when the backup lacks its symbol', async () => {

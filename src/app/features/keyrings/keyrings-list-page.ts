@@ -1,8 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { from } from 'rxjs';
+import { liveQuerySignal } from '../../core/live-query-signal';
 import type { KeyringSet } from '../../core/keyring';
 import { announceText } from '../../core/announce';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
@@ -18,6 +17,7 @@ import {
   keyringPresetPicture,
 } from './keyring-presets';
 import { savedFirst } from '../../core/saved-first';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 /** «в 1 картці», «2 картки», «5 карток». */
 export function cardsPhrase(count: number): string {
@@ -44,7 +44,9 @@ export class KeyringsListPage {
     preset,
     picture: keyringPresetPicture(preset.cards[preset.previewIndex].word),
   }));
-  protected readonly sets = signal<KeyringSet[] | undefined>(undefined);
+  private readonly setsQuery = liveQuerySignal<KeyringSet[]>(this.repo.sets);
+  protected readonly sets = this.setsQuery.value;
+  protected readonly loadFailed = this.setsQuery.failed;
   /** Saved items come first once there are some; see savedFirst. */
   protected readonly savedFirst = savedFirst(this.sets);
   protected readonly busy = signal(false);
@@ -52,15 +54,6 @@ export class KeyringsListPage {
   protected readonly status = signal('');
   protected readonly sizeLabel = KEYRING_SIZE_LABEL;
   protected readonly cardsPhrase = cardsPhrase;
-
-  constructor() {
-    from(this.repo.sets)
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (sets) => this.sets.set(sets),
-        error: () => this.error.set('Не вдалося завантажити набори.'),
-      });
-  }
 
   protected createEmpty(): Promise<void> {
     return this.create({ title: 'Новий набір' });
@@ -114,8 +107,13 @@ export class KeyringsListPage {
         },
       });
       await this.router.navigate(['/keyrings', set.id]);
-    } catch {
-      this.error.set('Не вдалося створити набір. Перевірте, чи є вільне місце на пристрої.');
+    } catch (error) {
+      this.error.set(
+        saveErrorMessage(
+          error,
+          'Не вдалося створити набір. Перевірте, чи є вільне місце на пристрої.',
+        ),
+      );
     } finally {
       this.busy.set(false);
     }

@@ -32,6 +32,7 @@ import { PassportConflictError, PassportRepository } from '../../core/services/p
 import { pickReadableTextColor } from '../boards/color-contrast';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { PassportData } from './passport-data';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 const AUTOSAVE_DEBOUNCE_MS = 250;
 
@@ -353,7 +354,7 @@ export class PassportEditorPage {
         this.status.set('conflict');
       } else {
         this.status.set('failed');
-        this.error.set('Не вдалося зберегти паспорт. Спробуйте ще раз.');
+        this.error.set(saveErrorMessage(error, 'Не вдалося зберегти паспорт. Спробуйте ще раз.'));
       }
     } finally {
       if (generation === this.generation) this.saving = undefined;

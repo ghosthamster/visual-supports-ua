@@ -16,6 +16,7 @@ import { RemovalStatus } from '../../core/services/removal-status';
 import { StoryRepository } from '../../core/services/story-repository';
 import { PreviewSymbol } from '../library/preview-symbol';
 import { pageCountLabel } from './story-pages';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 const relative = new Intl.RelativeTimeFormat('uk', { numeric: 'auto' });
 
@@ -112,8 +113,8 @@ export class StoryCard {
         }
       }
       this.more.set(false);
-    } catch {
-      this.error.set('Не вдалося зберегти зміни. Спробуйте ще раз.');
+    } catch (error) {
+      this.error.set(saveErrorMessage(error, 'Не вдалося зберегти зміни. Спробуйте ще раз.'));
     } finally {
       this.busy.set(false);
       dialog?.close();

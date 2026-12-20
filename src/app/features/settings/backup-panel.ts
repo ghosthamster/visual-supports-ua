@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  type OnDestroy,
+  inject,
+  output,
+  signal,
+} from '@angular/core';
 import { MAX_BACKUP_RECORDING_BYTES } from '../../core/recording';
 import {
   BackupService,
@@ -6,6 +13,8 @@ import {
   megabytes,
   type RecordingExportInfo,
 } from '../../core/services/backup.service';
+import { StorageHealthService } from '../../core/services/storage-health.service';
+import { saveErrorMessage } from '../../core/storage-errors';
 import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
 import { VoiceSettingsService } from '../../core/services/voice-settings.service';
 import { clearAppStorage } from '../../core/app-storage';
@@ -26,6 +35,9 @@ export function confirmed(typed: string, word: string): boolean {
   return typed.trim().toLocaleUpperCase('uk') === word;
 }
 
+/** How long a backup download link stays valid: a large file can take the browser a while to save. */
+export const DOWNLOAD_URL_LIFETIME_MS = 30_000;
+
 function localDate() {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -37,8 +49,9 @@ function localDate() {
   templateUrl: './backup-panel.html',
   styleUrls: ['../library/controls.scss', './panel.scss'],
 })
-export class BackupPanel {
+export class BackupPanel implements OnDestroy {
   private readonly service = inject(BackupService);
+  private readonly storageHealth = inject(StorageHealthService);
   private readonly theme = inject(ThemeService);
   private readonly voice = inject(VoiceSettingsService);
   private readonly feedbackSound = inject(FeedbackSoundService);
@@ -48,6 +61,11 @@ export class BackupPanel {
   private readonly welcome = inject(WelcomeState);
   protected readonly confirmed = confirmed;
   protected readonly megabytes = megabytes;
+  protected readonly persisted = this.storageHealth.persisted;
+  protected readonly usage = this.storageHealth.usage;
+  protected readonly canPersist = this.storageHealth.canPersist;
+  /** Set when the last «Захистити дані» request was turned down by the browser. */
+  protected readonly protectDenied = signal(false);
   protected readonly limitBytes = MAX_BACKUP_RECORDING_BYTES;
   /** Set while the user is asked what to do with recordings that do not fit into the file. */
   protected readonly tooLarge = signal<(RecordingExportInfo & { reason?: string }) | undefined>(
@@ -71,9 +89,10 @@ export class BackupPanel {
       await action();
     } catch (error) {
       this.error.set(
-        error instanceof Error && /[а-яіїє]/i.test(error.message)
-          ? error.message
-          : 'Не вдалося виконати дію. Перевірте файл і вільне місце на пристрої.',
+        saveErrorMessage(
+          error,
+          'Не вдалося виконати дію. Перевірте файл і вільне місце на пристрої.',
+        ),
       );
     } finally {
       this.busy.set(false);
@@ -116,15 +135,44 @@ export class BackupPanel {
     return this.run(() => this.save('omit', info));
   }
 
+  private downloadUrl: string | undefined;
+  private revokeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    void this.storageHealth.refresh();
+  }
+
+  ngOnDestroy(): void {
+    this.revokeDownloadUrl();
+  }
+
+  /** The browser may still be reading the file for a while (a slow disk, a «Save as» prompt). */
+  private revokeDownloadUrl(): void {
+    clearTimeout(this.revokeTimer);
+    this.revokeTimer = undefined;
+    if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
+    this.downloadUrl = undefined;
+  }
+
+  protected async protect(): Promise<void> {
+    this.protectDenied.set(false);
+    const kept = await this.storageHealth.requestPersistence(true);
+    this.protectDenied.set(kept === false);
+  }
+
   private async save(recordings: 'include' | 'omit', info: RecordingExportInfo) {
-    const url = URL.createObjectURL(await this.service.exportBackup({ recordings }));
+    const file = await this.service.exportBackup({ recordings });
+    // A new download replaces the previous link; the old one has long been handed to the browser.
+    this.revokeDownloadUrl();
+    const url = URL.createObjectURL(file);
+    this.downloadUrl = url;
     const link = document.createElement('a');
     link.href = url;
     link.download = 'vizualni-pidtrymky-' + localDate() + '.json';
     try {
       link.click();
     } finally {
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      this.revokeTimer = setTimeout(() => this.revokeDownloadUrl(), DOWNLOAD_URL_LIFETIME_MS);
     }
     this.status.set(
       recordings === 'omit'
