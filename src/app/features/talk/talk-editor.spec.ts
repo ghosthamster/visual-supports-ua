@@ -59,7 +59,7 @@ describe('TalkEditor cell dialog', () => {
       ],
     });
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/talk/talk-1', TalkEditor);
+    const editor = await harness.navigateByUrl('/talk/talk-1', TalkEditor);
     await harness.fixture.whenStable();
     harness.detectChanges();
     const root = harness.routeNativeElement!;
@@ -79,7 +79,19 @@ describe('TalkEditor cell dialog', () => {
     const recorder = () =>
       harness.fixture.debugElement.query(By.directive(VoiceRecorder))
         .componentInstance as VoiceRecorder;
-    return { dialog, cells, label, cancel, settle, recorder, recordings, discarded, save };
+    return {
+      dialog,
+      cells,
+      label,
+      cancel,
+      settle,
+      recorder,
+      recordings,
+      discarded,
+      save,
+      editor,
+      root,
+    };
   }
 
   it('discards a recording that finishes saving after Escape and a quick reopen', async () => {
@@ -154,5 +166,56 @@ describe('TalkEditor cell dialog', () => {
     await nextTask();
     await settle();
     expect(label()).toBeNull();
+  });
+
+  describe('leaving', () => {
+    it('waits for a recording that is still being stored before it lets the editor go', async () => {
+      const { editor, recorder, settle } = await setup();
+      let stored!: () => void;
+      const pending = new Promise<void>((resolve) => (stored = resolve));
+      vi.spyOn(recorder(), 'pendingStore').mockReturnValue(pending);
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+
+      let answer: boolean | undefined;
+      void editor.canLeave().then((leave: boolean) => (answer = leave));
+      await nextTask();
+      expect(answer).toBeUndefined();
+      stored();
+      await settle();
+      await nextTask();
+      expect(answer).toBe(true);
+    });
+
+    it('asks in the styled dialog when changes are unsaved, and honours both answers', async () => {
+      const { editor, root, save, settle } = await setup();
+      save.mockRejectedValue(new Error('disk full'));
+      const title = root.querySelector<HTMLInputElement>('label.title input')!;
+      title.value = 'Нова назва';
+      title.dispatchEvent(new Event('change'));
+      await settle();
+      await nextTask();
+      const confirm = root.querySelector<HTMLDialogElement>('dialog.confirm-dialog')!;
+
+      let answer: boolean | undefined;
+      void editor.canLeave().then((leave: boolean) => (answer = leave));
+      await nextTask();
+      await settle();
+      expect(confirm.open).toBe(true);
+      expect(confirm.textContent).toContain('Вийти без збереження?');
+      button(confirm, 'Залишитись').click();
+      await nextTask();
+      expect(answer).toBe(false);
+      expect(confirm.open).toBe(false);
+
+      answer = undefined;
+      void editor.canLeave().then((leave: boolean) => (answer = leave));
+      await nextTask();
+      await settle();
+      button(confirm, 'Вийти').click();
+      await nextTask();
+      expect(answer).toBe(true);
+    });
   });
 });
