@@ -108,39 +108,12 @@ function shelterPackTexts() {
   };
 }
 
-// Texts of the pack that have no clip yet: a clip costs the owner's text-to-speech key, so these are
-// generated separately (node scripts/generate-voice.mjs "текст" …). Spoken text falls back to the
-// device voice. A text is added here only while its clip is missing; the second test lists all of them
-// as «todo» and passes once the clips exist, after which this list can be emptied.
-const WAITING_FOR_CLIPS = [
-  'взяти навушники',
-  'Дуже тривожно',
-  'Я сиджу поруч із дорослим.',
-  'Я роблю повільний вдих і видих.',
-  'Я п’ю воду й дихаю повільно.',
-  'Я надягаю навушники й беру м’яку іграшку.',
-  'Я тримаю дорослого за руку й дихаю повільно.',
-].map(normalize);
-
-test('every text the shelter pack says aloud has a voice file, except those waiting for one', () => {
+test('every text the shelter pack says aloud has a voice file', () => {
   const unknown = Object.entries(shelterPackTexts()).flatMap(([part, texts]) =>
-    texts
-      .filter((text) => !manifest[normalize(text)] && !WAITING_FOR_CLIPS.includes(normalize(text)))
-      .map((text) => `${part}: ${text}`),
+    texts.filter((text) => !manifest[normalize(text)]).map((text) => `${part}: ${text}`),
   );
   assert.deepEqual(unknown, []);
 });
-
-test(
-  'shelter pack voice clips still to generate',
-  { todo: 'run scripts/generate-voice.mjs for these texts' },
-  () => {
-    const missing = Object.values(shelterPackTexts())
-      .flat()
-      .filter((text) => !manifest[normalize(text)]);
-    assert.deepEqual([...new Set(missing)], []);
-  },
-);
 
 test('every manifest entry points at an existing file', () => {
   const absent = Object.values(manifest).filter(

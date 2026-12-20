@@ -234,12 +234,9 @@ test('offline: the service worker serves the app under the same policy', async (
   await context.setOffline(false);
 });
 
-// «Готово» needs a voice file (or a recording) for every spoken text. Until the voice files of the
-// pack's new texts are generated (see the todo in scripts/audio-manifest.test.mjs) the hub says,
-// truthfully, that the device voice reads those phrases; either way the pictures and every file
-// that does exist are stored, and it never says «Не все збережено».
-const READY_OR_DEVICE_VOICE =
-  /^\s*(Готово до роботи без інтернету|Картинки збережено\. Деякі фрази читатиме голос пристрою \(\d+\)\.)\s*$/;
+// «Готово» needs a voice file (or a recording) for every spoken text; every text of the pack has
+// one (scripts/audio-manifest.test.mjs), so a prepared pack must say exactly this.
+const READY = /^\s*Готово до роботи без інтернету\s*$/;
 
 test('shelter pack: prepared online, it opens and shows its items offline', async ({
   page,
@@ -258,14 +255,14 @@ test('shelter pack: prepared online, it opens and shows its items offline', asyn
   await page.getByRole('button', { name: 'Створити набір' }).click();
   await expect(page.getByRole('link', { name: /^Шкала Як я почуваюся/ })).toBeVisible();
   // Pictures are in the database and the voice files are in the worker's cache.
-  await expect(page.getByTestId('readiness')).toHaveText(READY_OR_DEVICE_VOICE, {
+  await expect(page.getByTestId('readiness')).toHaveText(READY, {
     timeout: 60_000,
   });
 
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('link', { name: /^Шкала Як я почуваюся/ })).toBeVisible();
-  await expect(page.getByTestId('readiness')).toHaveText(READY_OR_DEVICE_VOICE, {
+  await expect(page.getByTestId('readiness')).toHaveText(READY, {
     timeout: 30_000,
   });
   for (const [name, url] of [

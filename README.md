@@ -98,7 +98,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 Read-aloud uses **teacher recording → pre-generated voice file → device Web Speech** in priority
 order, with automatic Ukrainian voice ranking and voice/speed settings in `/settings`:
 
-- **Pre-generated audio (`public/audio/uk/`):** **3,999 MP3 files** (content-hashed filenames,
+- **Pre-generated audio (`public/audio/uk/`):** **4,006 MP3 files** (content-hashed filenames,
   served with immutable caching) covering every one of the **3,413 dictionary words**, plus
   built-in story pages, scale template phrases, sequence captions, keyring preset labels, and the
   «Покажи, де» game prompt. `scripts/audio-manifest.test.mjs` also requires a clip for every text
