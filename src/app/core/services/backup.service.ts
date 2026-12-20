@@ -65,7 +65,7 @@ async function encodeImage(blob: Blob): Promise<string> {
   for (let i = 0; i < bytes.length; i += size) {
     data += btoa(String.fromCharCode(...bytes.subarray(i, i + size)));
   }
-  return `data:${blob.type};base64,${data}`;
+  return `data:${baseMimeType(blob.type)};base64,${data}`;
 }
 
 function decodeImage(data: string): Blob {
@@ -75,7 +75,7 @@ function decodeImage(data: string): Blob {
   const decoded = atob(match[2]);
   const bytes = new Uint8Array(decoded.length);
   for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
-  return new Blob([bytes], { type: match[1] });
+  return new Blob([bytes], { type: baseMimeType(match[1]) });
 }
 
 const MAX_BACKUP_RECORDINGS = 1000;
@@ -292,7 +292,7 @@ function validProfile(profile: ChildProfile): boolean {
 function validSymbolImage(data: unknown): boolean {
   if (data === undefined) return true;
   if (typeof data !== 'string') return false;
-  const match = /^data:([a-z0-9/+.-]+);base64,([A-Za-z0-9+/]+={0,2})$/.exec(data);
+  const match = /^data:([a-z0-9/+.-]+)(?:;[^,]*)?;base64,([A-Za-z0-9+/]+={0,2})$/.exec(data);
   if (!match || !(SYMBOL_IMAGE_TYPES as readonly string[]).includes(match[1])) return false;
   if (match[2].length % 4 !== 0) return false;
   try {

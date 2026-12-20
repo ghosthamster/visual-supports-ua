@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  type OnDestroy,
-  inject,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
 import { MAX_BACKUP_RECORDING_BYTES } from '../../core/recording';
 import {
   BackupService,
@@ -49,7 +42,7 @@ function localDate() {
   templateUrl: './backup-panel.html',
   styleUrls: ['../library/controls.scss', './panel.scss'],
 })
-export class BackupPanel implements OnDestroy {
+export class BackupPanel {
   private readonly service = inject(BackupService);
   private readonly storageHealth = inject(StorageHealthService);
   private readonly theme = inject(ThemeService);
@@ -135,23 +128,8 @@ export class BackupPanel implements OnDestroy {
     return this.run(() => this.save('omit', info));
   }
 
-  private downloadUrl: string | undefined;
-  private revokeTimer: ReturnType<typeof setTimeout> | undefined;
-
   constructor() {
     void this.storageHealth.refresh();
-  }
-
-  ngOnDestroy(): void {
-    this.revokeDownloadUrl();
-  }
-
-  /** The browser may still be reading the file for a while (a slow disk, a «Save as» prompt). */
-  private revokeDownloadUrl(): void {
-    clearTimeout(this.revokeTimer);
-    this.revokeTimer = undefined;
-    if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
-    this.downloadUrl = undefined;
   }
 
   protected async protect(): Promise<void> {
@@ -162,17 +140,15 @@ export class BackupPanel implements OnDestroy {
 
   private async save(recordings: 'include' | 'omit', info: RecordingExportInfo) {
     const file = await this.service.exportBackup({ recordings });
-    // A new download replaces the previous link; the old one has long been handed to the browser.
-    this.revokeDownloadUrl();
     const url = URL.createObjectURL(file);
-    this.downloadUrl = url;
     const link = document.createElement('a');
     link.href = url;
     link.download = 'vizualni-pidtrymky-' + localDate() + '.json';
     try {
       link.click();
     } finally {
-      this.revokeTimer = setTimeout(() => this.revokeDownloadUrl(), DOWNLOAD_URL_LIFETIME_MS);
+      // Keep the link alive even if the teacher leaves Settings before the browser finishes saving.
+      setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
     }
     this.status.set(
       recordings === 'omit'
@@ -208,6 +184,7 @@ export class BackupPanel implements OnDestroy {
     return this.run(async () => {
       await this.service.importBackup(backup.file, mode);
       if (mode === 'replace') this.resetSettings.emit();
+      void this.storageHealth.refresh();
       this.status.set('Дані відновлено.');
     });
   }
@@ -229,6 +206,7 @@ export class BackupPanel implements OnDestroy {
       this.kidSession.end();
       this.welcome.reset();
       this.resetSettings.emit();
+      void this.storageHealth.refresh();
       this.status.set('Усі локальні дані видалено.');
     });
   }

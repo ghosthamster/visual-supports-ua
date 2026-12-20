@@ -62,11 +62,25 @@ describe('liveQuerySignal', () => {
     expect(query.value()).toEqual(['a']);
   });
 
-  it('recovers from an error when the source is replaced by new results', () => {
+  it('clears the timeout as soon as the first result arrives', () => {
     const source = new Subject<number>();
     const query = make(source, { fallback: 0 });
+    expect(vi.getTimerCount()).toBe(1);
     source.next(3);
     expect(query.value()).toBe(3);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('reports a failure when subscribing to the source throws synchronously', () => {
+    const broken = {
+      subscribe() {
+        throw new Error('blocked');
+      },
+    };
+    const query = make<string[]>(broken as never, { fallback: [] });
+    expect(query.failed()).toBe(true);
+    expect(query.value()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('stops listening when the injector is destroyed', () => {

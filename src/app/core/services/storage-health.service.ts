@@ -20,6 +20,7 @@ export class StorageHealthService {
   private readonly manager = inject(STORAGE_MANAGER);
   private asked = false;
   private watching = false;
+  private pendingRequest: Promise<boolean | undefined> | undefined;
 
   /** True when the browser promised not to clear the data; undefined while unknown or unsupported. */
   readonly persisted = signal<boolean | undefined>(undefined);
@@ -36,7 +37,7 @@ export class StorageHealthService {
     this.watchSaves();
     void this.hasContent().then(
       async (any) => {
-        if (any) await this.requestPersistence();
+        if (any && this.canPersist) await this.requestPersistence();
         else await this.refresh();
       },
       () => undefined,
@@ -45,17 +46,27 @@ export class StorageHealthService {
 
   /** Asks the browser to keep the data. Asks the browser once per visit unless `again` is set. */
   async requestPersistence(again = false): Promise<boolean | undefined> {
-    if (!this.canPersist || (this.asked && !again)) return this.persisted();
+    if (!this.canPersist) return this.persisted();
+    if (this.pendingRequest) return this.pendingRequest;
+    if (this.asked && !again) return this.persisted();
     this.asked = true;
+    const request = (async () => {
+      try {
+        const already = await this.manager?.persisted?.();
+        const granted = already || (await this.manager!.persist());
+        this.persisted.set(granted);
+      } catch {
+        // Some browsers refuse (an insecure context, a private window): the data stays as it was.
+      }
+      await this.readUsage();
+      return this.persisted();
+    })();
+    this.pendingRequest = request;
     try {
-      const already = await this.manager?.persisted?.();
-      const granted = already || (await this.manager!.persist());
-      this.persisted.set(granted);
-    } catch {
-      // Some browsers refuse (an insecure context, a private window): the data stays as it was.
+      return await request;
+    } finally {
+      if (this.pendingRequest === request) this.pendingRequest = undefined;
     }
-    await this.readUsage();
-    return this.persisted();
   }
 
   /** Reads whether the data is kept and how much space it uses. */

@@ -67,6 +67,8 @@ describe('list pages without a working database', () => {
       configure(name, failing);
       const root = await render(component);
       expect(alerts(root).join(' ')).toContain(message);
+      expect(root.textContent).not.toContain('Завантажуємо');
+      expect(root.textContent).not.toContain('Тут будуть ваші історії');
     });
 
     it('shows the same message when the database stays silent', async () => {
@@ -77,6 +79,7 @@ describe('list pages without a working database', () => {
       await vi.advanceTimersByTimeAsync(LIVE_QUERY_TIMEOUT_MS);
       fixture.detectChanges();
       expect(alerts(fixture.nativeElement).join(' ')).toContain(message);
+      expect(fixture.nativeElement.textContent).not.toContain('Завантажуємо');
     });
   });
 

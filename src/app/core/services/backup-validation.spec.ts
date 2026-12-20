@@ -61,8 +61,15 @@ describe('backup import validation', () => {
       expect((await db.symbols.get(photo.id))?.imageBlob?.type).toBe(`image/${type}`);
     });
 
+    it('accepts a real picture whose data URL carries MIME parameters and normalises its type', async () => {
+      const incoming = { ...photo, imageBase64: `data:image/png;charset=utf-8;base64,${PNG}` };
+      await backups.importBackup(file({ ...empty, symbols: [incoming] }), 'replace');
+      expect((await db.symbols.get(photo.id))?.imageBlob?.type).toBe('image/png');
+    });
+
     it.each([
       ['svg', `data:image/svg+xml;base64,${SVG}`],
+      ['svg with parameters', `data:image/svg+xml;charset=utf-8;base64,${SVG}`],
       ['html', `data:text/html;base64,${HTML}`],
       ['html under an image type', `data:image/png;base64,${HTML}`],
       ['svg under an image type', `data:image/jpeg;base64,${SVG}`],

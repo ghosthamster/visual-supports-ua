@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackupService } from '../../core/services/backup.service';
 import { STORAGE_MANAGER } from '../../core/services/storage-health.service';
 import { STORAGE_FULL_MESSAGE } from '../../core/storage-errors';
-import { BackupPanel } from './backup-panel';
+import { BackupPanel, DOWNLOAD_URL_LIFETIME_MS } from './backup-panel';
 
 describe('BackupPanel: protection of the data in the browser', () => {
   const backup = {
@@ -96,5 +96,41 @@ describe('BackupPanel: protection of the data in the browser', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(root.querySelector('[role="alert"]')?.textContent).toContain(STORAGE_FULL_MESSAGE);
+  });
+
+  it('keeps the download link alive for 30 s even if the panel is destroyed right after clicking', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const revoke = vi.fn();
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static override createObjectURL = vi.fn().mockReturnValue('blob:keep-alive');
+        static override revokeObjectURL = revoke;
+      },
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+    backup.recordingExportInfo.mockResolvedValue({ count: 0, bytes: 0, fits: true });
+    backup.exportBackup.mockResolvedValue(new Blob(['{}']));
+    try {
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: BackupService, useValue: backup },
+          { provide: STORAGE_MANAGER, useValue: undefined },
+        ],
+      });
+      const fixture = TestBed.createComponent(BackupPanel);
+      fixture.detectChanges();
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+        .find((b) => b.textContent?.includes('Зберегти резервну копію'))!
+        .click();
+      await vi.advanceTimersByTimeAsync(100);
+      fixture.destroy();
+      expect(revoke).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(DOWNLOAD_URL_LIFETIME_MS);
+      expect(revoke).toHaveBeenCalledOnce();
+      expect(revoke).toHaveBeenCalledWith('blob:keep-alive');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -90,12 +90,35 @@ describe('StorageHealthService', () => {
     expect(service.persisted()).toBeUndefined();
   });
 
-  it('ignores a storage manager without persist()', async () => {
+  it('ignores a storage manager without persist() but still reads usage on start-up', async () => {
     const storage = manager({ persist: undefined });
     const service = create(storage);
     expect(service.canPersist).toBe(false);
     await service.requestPersistence();
     expect(storage.persisted).not.toHaveBeenCalled();
+    await TestBed.inject(BoardRepository).create('schedule');
+    service.start();
+    await settle();
+    expect(service.usage()).toEqual({ used: 2_500_000, quota: 4_000_000_000 });
+  });
+
+  it('coalesces concurrent persist() requests into one browser call', async () => {
+    let resolvePersist!: (granted: boolean) => void;
+    const storage = manager({
+      persist: vi.fn().mockImplementation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolvePersist = resolve;
+          }),
+      ),
+    });
+    const service = create(storage);
+    const first = service.requestPersistence(true);
+    const second = service.requestPersistence(true);
+    await settle();
+    expect(storage.persist).toHaveBeenCalledOnce();
+    resolvePersist(true);
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
   });
 
   it('does not ask on start-up while the device holds nothing worth keeping', async () => {

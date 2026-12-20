@@ -44,12 +44,14 @@ export function liveQuerySignal<T>(
     subscription = from(source).subscribe({
       next: (result) => {
         received = true;
+        clearTimeout(timer);
         failed.set(false);
         value.set(result);
       },
       error: () => {
         // IndexedDB can be blocked, closed or broken (some private modes, a failed upgrade).
         received = true;
+        clearTimeout(timer);
         failed.set(true);
         if (options.fallback !== undefined) value.set(options.fallback);
       },
@@ -57,17 +59,9 @@ export function liveQuerySignal<T>(
   } catch {
     // A source that throws while it is being subscribed to counts as a failed read.
     received = true;
+    clearTimeout(timer);
     failed.set(true);
     if (options.fallback !== undefined) value.set(options.fallback);
   }
   return { value: value.asReadonly(), failed: failed.asReadonly() };
-}
-
-/** The text a list page shows when its saved items cannot be read. */
-export function loadFailedMessage(what: string): string {
-  return (
-    `Не вдалося відкрити ${what}. Можливо, браузер блокує сховище (приватний режим), ` +
-    'інша вкладка із цим застосунком не дає його оновити або на пристрої закінчилося місце. ' +
-    'Закрийте інші вкладки й оновіть сторінку.'
-  );
 }
