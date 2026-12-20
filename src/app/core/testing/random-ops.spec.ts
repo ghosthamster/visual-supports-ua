@@ -46,6 +46,7 @@ import type { SymbolSearchResult } from '../services/symbol-search.service';
 import { TalkBoardRepository } from '../services/talk-board-repository';
 import { setupTestDb } from '../services/test-db';
 import { findIntegrityViolations } from './integrity';
+import { imageBlob } from './image-fixtures';
 
 /*
  * Randomized, seeded "model-based" test. Each seed drives two fresh databases (two devices that
@@ -157,7 +158,7 @@ function clip(): Blob {
   return new Blob([bytes], { type: 'audio/webm;codecs=opus' });
 }
 
-const PNG = () => new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' });
+const PNG = () => imageBlob('image/png');
 const BOARD_TYPES: BoardType[] = ['firstThen', 'schedule', 'token', 'choice', 'week'];
 
 function hash(text: string): number {
@@ -1373,7 +1374,7 @@ describe('randomized add/delete/backup integrity', () => {
       downloads.clear();
       for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
     };
-    const photoCrop = async () => new Blob(['jpg'], { type: 'image/jpeg' });
+    const photoCrop = async () => imageBlob('image/jpeg', 'jpg');
     TestBed.configureTestingModule({
       providers: [
         { provide: ArasaacClient, useValue: client },

@@ -15,6 +15,7 @@ import { RecordingRepository } from '../services/recording-repository';
 import { ScaleRepository } from '../services/scale-repository';
 import { StoryRepository } from '../services/story-repository';
 import { TalkBoardRepository } from '../services/talk-board-repository';
+import { imageBlob } from './image-fixtures';
 
 /**
  * Test-only helpers that build a database in which every kind of record refers to a library
@@ -47,7 +48,7 @@ export function photoRecord(tweak = 7): SymbolRecord {
     labelUk: 'фото',
     keywords: ['фото'],
     attribution: '',
-    imageBlob: new Blob([new Uint8Array([1, 2, 3, tweak])], { type: 'image/png' }),
+    imageBlob: imageBlob('image/png', [1, 2, 3, tweak]),
     imageVersion: 'version-' + tweak,
   };
 }

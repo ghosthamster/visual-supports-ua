@@ -20,6 +20,7 @@ import { NumberShapePanel } from './number-shape-panel';
 import { OfflineVoicePanel } from './offline-voice-panel';
 import { ProfilePanel } from './profile-panel';
 import { VoicePanel } from './voice-panel';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 @Component({
   selector: 'app-settings',
@@ -138,8 +139,10 @@ export class Settings {
     try {
       await this.settings.save({ ...value });
       this.saved.set(true);
-    } catch {
-      this.error.set('Не вдалося зберегти налаштування. Спробуйте ще раз.');
+    } catch (error) {
+      this.error.set(
+        saveErrorMessage(error, 'Не вдалося зберегти налаштування. Спробуйте ще раз.'),
+      );
     } finally {
       this.busy.set(false);
     }

@@ -17,6 +17,7 @@ import {
 import { MAX_RECORDING_MS, type RecordingRecord } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { VoiceRecorderService } from '../../core/services/voice-recorder.service';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 /** The screen reader is told when this many seconds are left. */
 const WARN_SECONDS_LEFT = 3;
@@ -260,11 +261,7 @@ export class VoiceRecorder implements OnChanges, OnDestroy {
         id = await this.repo.add(clip.blob, clip.durationMs, drafts);
       } catch (error) {
         if (generation === this.recordGeneration) {
-          this.message.set(
-            error instanceof Error && error.name === 'Error'
-              ? error.message
-              : 'Не вдалося зберегти запис. Спробуйте ще раз.',
-          );
+          this.message.set(saveErrorMessage(error, 'Не вдалося зберегти запис. Спробуйте ще раз.'));
         }
         return;
       }

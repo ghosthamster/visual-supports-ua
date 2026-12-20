@@ -16,6 +16,7 @@ import { BackupService } from './backup.service';
 import { KeyringRepository } from './keyring-repository';
 import { PassportRepository } from './passport-repository';
 import { setupTestDb } from './test-db';
+import { imageBlob } from '../testing/image-fixtures';
 
 const photo: SymbolRecord = {
   id: 'photo:shared',
@@ -172,7 +173,7 @@ describe('passports and keyring sets together in backups', () => {
   });
 
   it('remaps a conflicting photo for passports and keyring cards alike', async () => {
-    const image = (text: string) => new Blob([text], { type: 'image/jpeg' });
+    const image = (text: string) => imageBlob('image/jpeg', text);
     await db.symbols.add({ ...photo, imageBlob: image('one') });
     const passport = await passports.create({ photoId: photo.id });
     const set = await keyrings.create({
@@ -187,8 +188,8 @@ describe('passports and keyring sets together in backups', () => {
     const id = (await passports.get(passport.id))!.photoId!;
     expect(id).not.toBe(photo.id);
     expect((await keyrings.get(set.id))!.cards[0]).toMatchObject({ symbolId: id, label: 'Пити' });
-    expect(await (await db.symbols.get(id))!.imageBlob!.text()).toBe('one');
-    expect(await (await db.symbols.get(photo.id))!.imageBlob!.text()).toBe('two');
+    expect(await (await db.symbols.get(id))!.imageBlob!.text()).toMatch(/one$/);
+    expect(await (await db.symbols.get(photo.id))!.imageBlob!.text()).toMatch(/two$/);
   });
 
   it('does not bind a keyring card to an unrelated local picture when the backup lacks it', async () => {

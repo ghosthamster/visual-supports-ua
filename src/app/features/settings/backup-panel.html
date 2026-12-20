@@ -34,9 +34,41 @@
   @if (error()) {
     <p role="alert">{{ error() }}</p>
   }
+  <div class="storage-note" data-testid="storage-state">
+    @if (persisted() === true) {
+      <p>Браузер не видалятиме дані застосунку автоматично, навіть якщо на пристрої мало місця.</p>
+    } @else if (persisted() === false) {
+      <p>
+        Браузер може видалити дані застосунку, якщо на пристрої мало місця або сайт довго не
+        відкривали (у Safari — через 7 днів без відвідування). Тому зберігайте резервну копію.
+      </p>
+      @if (canPersist) {
+        <button type="button" class="quiet" (click)="protect()">
+          Захистити дані від видалення
+        </button>
+        @if (protectDenied()) {
+          <p role="status">
+            Браузер поки не дав такого дозволу. Спробуйте пізніше або додайте застосунок на головний
+            екран.
+          </p>
+        }
+      }
+    }
+    @if (usage(); as space) {
+      <p>
+        Дані займають у браузері {{ megabytes(space.used) }} МБ із доступних
+        {{ megabytes(space.quota) }} МБ.
+      </p>
+    }
+  </div>
   <div class="row between divided">
     <p>Перед видаленням даних збережіть резервну копію.</p>
-    <button type="button" class="remove" [disabled]="busy()" (click)="typed.set(''); erase.showModal()">
+    <button
+      type="button"
+      class="remove"
+      [disabled]="busy()"
+      (click)="typed.set(''); erase.showModal()"
+    >
       Видалити всі дані
     </button>
   </div>

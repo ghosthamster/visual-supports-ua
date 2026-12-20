@@ -11,8 +11,9 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, from, interval, map, merge, of, tap, timer, ignoreElements } from 'rxjs';
-import type { Board, BoardType, ChildProfile } from '../../core/models';
+import { interval, map } from 'rxjs';
+import { LIVE_QUERY_TIMEOUT_MS, liveQuerySignal } from '../../core/live-query-signal';
+import type { Board, BoardType } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { BoardRepository } from '../../core/services/board-repository';
@@ -34,9 +35,10 @@ import { TemplateTile } from './template-tile';
 import { WelcomeHero } from './welcome-hero';
 import { shouldShowWelcome, WelcomeState } from './welcome-state';
 import { savedFirst } from '../../core/saved-first';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 /** How long the first read of the saved boards may take before it counts as a storage failure. */
-export const BOARDS_TIMEOUT_MS = 2500;
+export const BOARDS_TIMEOUT_MS = LIVE_QUERY_TIMEOUT_MS;
 
 @Component({
   selector: 'app-library',
@@ -76,9 +78,18 @@ export class Library {
       this.arasaac.imageUrl(PREVIEW_PICTOGRAM_IDS[word], { resolution: 300 }),
     ),
   }));
-  protected readonly loadFailed = signal(false);
+  /**
+   * The saved boards. A Dexie live query stays silent, rather than failing, when IndexedDB is
+   * unavailable or an upgrade is blocked; after BOARDS_TIMEOUT_MS without a first result the
+   * storage error is shown and the page stays usable. Boards that arrive later still render.
+   */
+  private readonly boardsQuery = liveQuerySignal<Board[]>(this.repo.boards, {
+    timeoutMs: BOARDS_TIMEOUT_MS,
+    fallback: [],
+  });
+  protected readonly loadFailed = this.boardsQuery.failed;
   protected readonly welcomeDismissed = signal(this.welcomeState.isDismissed());
-  protected readonly boards = toSignal<Board[]>(this.loadBoards());
+  protected readonly boards = this.boardsQuery.value;
   /** Saved items come first once there are some; see savedFirst. */
   protected readonly savedFirst = savedFirst(this.boards);
   protected readonly showWelcome = computed(
@@ -88,13 +99,11 @@ export class Library {
   protected readonly pending = computed(
     () => !this.loadFailed() && !this.welcomeDismissed() && this.boards() === undefined,
   );
-  protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
-    from(inject(ChildProfileRepository).profiles).pipe(
-      // A blocked IndexedDB must not leave the profile picker broken: no profiles, no picker.
-      catchError(() => of([] as ChildProfile[])),
-    ),
-    { initialValue: [] },
-  );
+  // A blocked IndexedDB must not leave the profile picker broken: no profiles, no picker.
+  private readonly profilesQuery = liveQuerySignal(inject(ChildProfileRepository).profiles, {
+    fallback: [],
+  });
+  protected readonly profiles = computed(() => this.profilesQuery.value() ?? []);
   protected readonly names = computed(
     () => new Map(this.profiles().map((p) => [p.id, p.displayName])),
   );
@@ -123,35 +132,6 @@ export class Library {
         b.title.toLocaleLowerCase('uk').includes(term),
     );
   });
-
-  /**
-   * The saved boards. A Dexie live query stays silent, rather than failing, when IndexedDB is
-   * unavailable or an upgrade is blocked; after BOARDS_TIMEOUT_MS without a first result the
-   * storage error is shown and the page stays usable. Boards that arrive later still render.
-   */
-  private loadBoards() {
-    let received = false;
-    return merge(
-      from(this.repo.boards).pipe(
-        tap(() => {
-          received = true;
-          this.loadFailed.set(false);
-        }),
-        catchError(() => {
-          // IndexedDB can be blocked or full (e.g. some private modes).
-          received = true;
-          this.loadFailed.set(true);
-          return of([] as Board[]);
-        }),
-      ),
-      timer(BOARDS_TIMEOUT_MS).pipe(
-        tap(() => {
-          if (!received) this.loadFailed.set(true);
-        }),
-        ignoreElements(),
-      ),
-    );
-  }
 
   constructor() {
     // A message left over from an earlier visit must not be announced again, and a delete
@@ -241,8 +221,13 @@ export class Library {
       const childProfileId = this.selected();
       const board = await make(childProfileId);
       await this.router.navigate(['/board', board.id, 'edit']);
-    } catch {
-      this.error.set('Не вдалося створити або відкрити дошку. Перевірте збережені дошки.');
+    } catch (error) {
+      this.error.set(
+        saveErrorMessage(
+          error,
+          'Не вдалося створити або відкрити дошку. Перевірте збережені дошки.',
+        ),
+      );
     } finally {
       this.creating.set(false);
     }

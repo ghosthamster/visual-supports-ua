@@ -20,6 +20,7 @@ import { RecordingRepository } from './recording-repository';
 import { SettingsService } from './settings.service';
 import { StoryRepository } from './story-repository';
 import { setupTestDb } from './test-db';
+import { PNG_SIGNATURE } from '../testing/image-fixtures';
 
 /**
  * Gaps the other backup specs leave open: where a merge remaps picture ids, shared clips,
@@ -141,8 +142,20 @@ describe('backup integrity gaps', () => {
       expect(ownersOf(refs, PICTOGRAM_ID)).toContain('board item');
       // Both photos are kept, each with its own bytes.
       const [mine, theirs] = await Promise.all([db.symbols.get(PHOTO_ID), db.symbols.get(moved)]);
-      expect([...new Uint8Array(await mine!.imageBlob!.arrayBuffer())]).toEqual([1, 2, 3, 99]);
-      expect([...new Uint8Array(await theirs!.imageBlob!.arrayBuffer())]).toEqual([1, 2, 3, 7]);
+      expect([...new Uint8Array(await mine!.imageBlob!.arrayBuffer())]).toEqual([
+        ...PNG_SIGNATURE,
+        1,
+        2,
+        3,
+        99,
+      ]);
+      expect([...new Uint8Array(await theirs!.imageBlob!.arrayBuffer())]).toEqual([
+        ...PNG_SIGNATURE,
+        1,
+        2,
+        3,
+        7,
+      ]);
       await assertIntegrity(db);
     });
 
@@ -576,10 +589,10 @@ describe('backup integrity gaps', () => {
         (text) => JSON.stringify({ ...JSON.parse(text), exportedAt: 'вчора' }),
       ],
       [
-        'a symbol with a broken image',
+        'a symbol whose image is not text',
         (text) => {
-          const file: BackupFile = JSON.parse(text);
-          file.symbols[0].imageBase64 = 'not-a-data-url';
+          const file = JSON.parse(text);
+          file.symbols[0].imageBase64 = 42;
           return JSON.stringify(file);
         },
       ],
