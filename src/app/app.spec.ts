@@ -172,7 +172,27 @@ describe('App', () => {
     expect(primary()).toEqual(['page', null, null, null]);
     expect(trigger.classList.contains('active')).toBe(false);
 
+    // The retired /demo path redirects to /templates and keeps «Дошки» active.
+    await router.navigateByUrl('/demo');
+    await fixture.whenStable();
+    expect(router.url).toBe('/templates');
+    expect(primary()).toEqual(['page', null, null, null]);
+
+    // Board routes belong to «Дошки», including with matrix params.
+    await router.navigateByUrl('/board/new/first-then');
+    await fixture.whenStable();
+    expect(primary()).toEqual(['page', null, null, null]);
+
+    await router.navigateByUrl('/board;view=compact/new/first-then');
+    await fixture.whenStable();
+    expect(primary()).toEqual(['page', null, null, null]);
+
     await router.navigateByUrl('/stories');
+    await fixture.whenStable();
+    expect(primary()).toEqual([null, 'page', null, null]);
+
+    // Matrix params must not drop the active state.
+    await router.navigateByUrl('/stories;view=list');
     await fixture.whenStable();
     expect(primary()).toEqual([null, 'page', null, null]);
   });
