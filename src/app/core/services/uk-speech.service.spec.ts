@@ -305,6 +305,34 @@ describe('UkSpeechService', () => {
       expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:rec');
     });
 
+    it('falls back to the network when the clip database fails (private mode)', async () => {
+      getStoredClip.mockRejectedValue(new DOMException('no idb', 'InvalidStateError'));
+      const service = TestBed.inject(UkSpeechService);
+      service.speak('мама');
+      await vi.waitFor(() => expect(audio().src).toBe('blob:audio/uk/aaa.mp3'));
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not wait for a database that never answers: the network clip plays', async () => {
+      getStoredClip.mockReturnValue(new Promise(() => undefined));
+      const service = TestBed.inject(UkSpeechService);
+      service.speak('мама');
+      await vi.waitFor(() => expect(audio().src).toBe('blob:audio/uk/aaa.mp3'));
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses a slow stored clip when the network fails, so a stored clip never goes unused', async () => {
+      const blob = new Blob(['ID3voice'], { type: 'audio/mpeg' });
+      getStoredClip.mockReturnValue(
+        new Promise((resolve) => setTimeout(() => resolve({ file: 'aaa.mp3', blob }), 250)),
+      );
+      vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+      const service = TestBed.inject(UkSpeechService);
+      service.speak('мама');
+      await vi.waitFor(() => expect(audio().src).toBe('blob:rec'), { timeout: 2000 });
+      expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
+    });
+
     describe('segmented speech', () => {
       const segments = ['один', '  МАМА ', 'Зроби   вдих'];
       const text = '1. МАМА. Зроби вдих';

@@ -215,6 +215,33 @@ describe('ShelterReadiness', () => {
     },
   );
 
+  it.each([
+    ['too small to be a recording', { size: 1, mimeType: 'audio/mpeg', durationMs: 200 }],
+    ['not audio', { size: 1024, mimeType: 'text/html', durationMs: 200 }],
+    ['of an impossible length', { size: 1024, mimeType: 'audio/mpeg', durationMs: -5 }],
+  ])('does not count a stored recording that is %s', async (_, bad) => {
+    const pack = (await TestBed.inject(ShelterPackService).read())!;
+    const talk = (await db.talkBoards.get(pack.talkBoardId!))!;
+    const first = talk.cells.find((cell) => cell?.label.trim())!;
+    await db.talkBoards.put({
+      ...talk,
+      cells: talk.cells.map((cell) => (cell === first ? { ...cell, recordingId: 'rec' } : cell)),
+    });
+    await db.recordings.put({
+      id: 'rec',
+      blob: new Blob([new Uint8Array(bad.size)], { type: bad.mimeType }),
+      mimeType: bad.mimeType,
+      durationMs: bad.durationMs,
+      createdAt: 1,
+    });
+    const readiness = TestBed.inject(ShelterReadiness);
+    await readiness.prepare();
+    // The clip of the text is stored instead, so it plays.
+    expect(readiness.status()).toEqual({ kind: 'ready' });
+    expect(dictionary.fileFor.mock.calls.some(([text]) => text === first.label)).toBe(true);
+    expect(await db.voiceClips.get(`${first.label.length}.mp3`)).toBeDefined();
+  });
+
   it('gives storage advice when a clip cannot be saved because the disk is full', async () => {
     vi.spyOn(db.voiceClips, 'put').mockRejectedValue(
       new DOMException('full', 'QuotaExceededError'),
