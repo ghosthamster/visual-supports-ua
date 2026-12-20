@@ -113,16 +113,31 @@ test('board: search, edit, show, print and share by link', async ({ page }) => {
 });
 
 test('talk board: show mode plays a voice file', async ({ page }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const source = this.src;
+      return play.call(this).then(() => {
+        if (source.startsWith('blob:')) document.documentElement.dataset['voicePlayed'] = 'true';
+      });
+    };
+  });
+  const manifest = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith('/audio/manifest.json'),
+  );
   await page.goto('/talk');
   await page.getByRole('button', { name: 'Базові слова' }).click();
   await expect(page.getByLabel('Назва дошки')).toBeVisible();
   await page.getByRole('button', { name: 'Показати дитині' }).click();
   const show = page.getByRole('dialog', { name: /Режим показу/ });
+  // The app falls back to device speech when the first tap times out waiting for the manifest.
+  const manifestResponse = await manifest;
+  expect(manifestResponse.ok()).toBe(true);
+  expect(await manifestResponse.finished()).toBeNull();
   const clip = page.waitForResponse((response) => /\/audio\/uk\/.+\.mp3$/.test(response.url()));
   await show.getByRole('button', { name: 'я', exact: true }).click();
   expect((await clip).ok()).toBe(true);
-  // The clip is played from a blob: URL; give the media element time to load it.
-  await page.waitForTimeout(500);
+  await expect(page.locator('html')).toHaveAttribute('data-voice-played', 'true');
 });
 
 test('story: template, reader and print', async ({ page }) => {

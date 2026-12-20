@@ -158,7 +158,7 @@ https://visualhelp.party
   headers. `scripts/csp-headers.mjs` adds the sha256 hashes of the built `index.html` inline
   scripts to `script-src` during `npm run build`, and fails the build if it cannot.
   `npm run test:csp` (also in CI) serves the build with `wrangler dev`, which applies `_headers`,
-  and fails on any CSP violation across the main pages. To roll the policy back, revert the
-  `Content-Security-Policy` line (or rename it to `Content-Security-Policy-Report-Only`).
+  and fails on any CSP violation across the main pages. To roll the policy back, remove the
+  CSP header, the `csp-headers.mjs` build step and the CI invocation of `test:csp` together.
 - Repo secrets: `CLOUDFLARE_API_TOKEN` ("Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`.
 - Manual deploy: `npm run build && npx wrangler deploy` (Node 22.19+).
