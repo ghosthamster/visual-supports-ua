@@ -104,8 +104,7 @@ describe('BoardShareService', () => {
     expect(link.tooLong).toBe(false);
     const url = new URL(link.url);
     expect(url.pathname).toBe('/import');
-    expect(url.search).toBe('');
-    const decoded = await decodeLinkParam(linkParamOf(null, url.hash)!);
+    const decoded = await decodeLinkParam(linkParamOf(url.searchParams.get('b'), url.hash)!);
     expect(decoded.board.items[1].symbolId).toBeNull();
     expect(JSON.stringify(decoded)).not.toContain('base64');
   });
@@ -121,7 +120,10 @@ describe('BoardShareService', () => {
     expect(saved.items[1].symbolId).toMatch(/^photo:/);
     expect(saved.items[1].symbolId).not.toBe('photo:p1');
     const link = await service.buildLink(original);
-    const decoded = await decodeLinkParam(linkParamOf(null, new URL(link.url).hash)!);
+    const linkUrl = new URL(link.url);
+    const decoded = await decodeLinkParam(
+      linkParamOf(linkUrl.searchParams.get('b'), linkUrl.hash)!,
+    );
     expect(decoded.board.days).toEqual(days);
     expect(decoded.board.items[1].symbolId).toBeNull();
     payload.board.days![0].count = 9;

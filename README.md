@@ -151,8 +151,10 @@ https://visualhelp.party
   runs after the unit and e2e jobs pass, builds the app and runs `wrangler deploy`.
 - Config lives in `wrangler.jsonc`. `not_found_handling: single-page-application` serves
   `index.html` for client-side routes such as `/board/<id>/show` and `/import`.
-- Share links carry the board in the fragment (`/import#b=…`), which browsers never send to the
-  server, so boards stay out of server and CDN logs. Older `/import?b=…` links still open.
+- `/import` reads a shared board from the fragment (`#b=…`, never sent to the server) or the query
+  (`?b=…`). New links still use the query so that copies of the app installed before fragment
+  reading can open them; once this release has reached installed devices, switch
+  `buildImportUrl` to the fragment so boards stay out of server and CDN logs.
 - Security headers live in `public/_headers` under `/*`: a Content-Security-Policy, HSTS (one year,
   no subdomains), `Cross-Origin-Opener-Policy: same-origin` and the usual nosniff/referrer/frame
   headers. `scripts/csp-headers.mjs` adds the sha256 hashes of the built `index.html` inline

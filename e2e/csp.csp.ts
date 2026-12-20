@@ -107,8 +107,10 @@ test('board: search, edit, show, print and share by link', async ({ page }) => {
     .getByRole('dialog', { name: 'Поділитися дошкою' })
     .getByLabel('Посилання на дошку')
     .inputValue();
-  expect(new URL(link).hash).toMatch(/^#b=/);
-  await page.goto(new URL(link).pathname + new URL(link).hash);
+  // Open it as a fragment link, the form links will switch to once every copy can read it.
+  const board = new URL(link).searchParams.get('b');
+  expect(board).toMatch(/^z/);
+  await page.goto(`/import#b=${board}`);
   await expect(page.getByRole('button', { name: 'Зберегти собі' })).toBeVisible();
 });
 

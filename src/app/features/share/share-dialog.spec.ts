@@ -98,7 +98,7 @@ describe('ShareDialog', () => {
     expect(root.textContent).toContain('Завантажити файл');
     expect(root.textContent).toContain('Скопіювати посилання');
     const link = root.querySelector<HTMLInputElement>('input[readonly]')!;
-    expect(link.value).toContain('/import#b=');
+    expect(link.value).toContain('/import?b=');
     expect(link.labels?.[0].textContent).toContain('Посилання на дошку');
   });
 
@@ -200,7 +200,7 @@ describe('ShareDialog', () => {
     await open();
     click('Скопіювати посилання');
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledOnce());
-    expect(writeText.mock.calls[0][0]).toContain('/import#b=');
+    expect(writeText.mock.calls[0][0]).toContain('/import?b=');
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(root.querySelector('[role="status"]:not(:empty)')?.textContent).toContain(

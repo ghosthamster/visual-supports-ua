@@ -57,23 +57,19 @@ test.describe('sharing a board', () => {
     await expect(dialog.getByText('Посилання скопійовано.')).toBeVisible();
     const link = await dialog.getByLabel('Посилання на дошку').inputValue();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
-    // The board travels in the fragment, which never reaches the server or CDN logs.
+    // Links still carry the board in the query until fragment reading has reached installed
+    // copies of the app (see buildImportUrl).
     expect(new URL(link).pathname).toBe('/import');
-    expect(new URL(link).search).toBe('');
-    expect(new URL(link).hash).toMatch(/^#b=z/);
+    expect(new URL(link).searchParams.get('b')).toMatch(/^z/);
     expect(link.length).toBeLessThan(8000);
 
     const colleague = await otherTeacher(browser);
-    const requested: string[] = [];
-    colleague.on('request', (request) => requested.push(request.url()));
     await colleague.goto(link);
     await expect(
       colleague.getByRole('heading', { level: 1, name: 'Отримана дошка' }),
     ).toBeVisible();
     await expect(colleague.getByRole('heading', { name: '«Дошка для колеги»' })).toBeVisible();
     await expect(colleague.locator('app-board-view img').first()).toBeVisible();
-    const board = new URL(link).hash.slice('#b='.length);
-    expect(requested.filter((url) => url.includes(board))).toEqual([]);
     // Nothing is saved until they decide.
     await colleague.goto('/');
     await expect(colleague.getByText('Тут будуть ваші дошки')).toBeVisible();
@@ -149,20 +145,25 @@ test.describe('sharing a board', () => {
     await colleague.context().close();
   });
 
-  test('older links with the board in the query still open', async ({ page, browser }) => {
+  test('links with the board in the fragment open too', async ({ page, browser }) => {
     await boardWithCard(page, 'Стара адреса');
     await page.getByRole('button', { name: 'Поділитися' }).click();
     const link = await page
       .getByRole('dialog', { name: 'Поділитися дошкою' })
       .getByLabel('Посилання на дошку')
       .inputValue();
-    const legacy = link.replace('/import#b=', '/import?b=');
-    expect(legacy).not.toBe(link);
+    const fragment = link.replace('/import?b=', '/import#b=');
+    expect(fragment).not.toBe(link);
 
     const colleague = await otherTeacher(browser);
-    await colleague.goto(legacy);
+    const requested: string[] = [];
+    colleague.on('request', (request) => requested.push(request.url()));
+    await colleague.goto(fragment);
     await expect(colleague.getByRole('heading', { name: '«Стара адреса»' })).toBeVisible();
     await expect(colleague.getByRole('button', { name: 'Зберегти собі' })).toBeVisible();
+    // A fragment never reaches the server or CDN logs.
+    const board = new URL(fragment).hash.slice('#b='.length);
+    expect(requested.filter((url) => url.includes(board))).toEqual([]);
     await colleague.context().close();
   });
 
@@ -208,7 +209,7 @@ test.describe('sharing a board', () => {
     await card.getByRole('button', { name: /Інші дії/ }).click();
     await card.getByRole('button', { name: 'Поділитися' }).click();
     const dialog = page.getByRole('dialog', { name: 'Поділитися дошкою' });
-    await expect(dialog.getByLabel('Посилання на дошку')).toHaveValue(/\/import#b=/);
+    await expect(dialog.getByLabel('Посилання на дошку')).toHaveValue(/\/import\?b=/);
     await dialog.getByRole('button', { name: 'Закрити' }).click();
     await expect(dialog).toBeHidden();
   });

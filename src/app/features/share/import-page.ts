@@ -110,7 +110,7 @@ export class ImportPage {
 
   constructor() {
     const route = inject(ActivatedRoute);
-    // New links carry the board in the fragment (#b=…), older ones in the query (?b=…).
+    // Links carry the board in the query (?b=…) and, after a later release, in the fragment (#b=…).
     combineLatest([route.queryParamMap, route.fragment])
       .pipe(
         map(([params, fragment]) => linkParamOf(params.get('b'), fragment)),

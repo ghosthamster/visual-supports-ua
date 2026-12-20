@@ -558,14 +558,16 @@ export async function decodeLinkParam(param: string): Promise<SharePayload> {
   return validateSharePayload(parsed, { allowPhotos: false });
 }
 
-/** Full link for a `b` parameter, relative to the app's base address (works under a subpath). */
 /**
- * The `/import` address for an encoded board. The board travels in the fragment (`#b=…`), which
- * browsers never send to the server, so it stays out of server and CDN logs.
+ * The `/import` address for an encoded board, relative to the app's base address (works under a
+ * subpath). The board still travels in the query (`?b=…`): a device whose offline copy of the app
+ * predates fragment links would open a `#b=…` link as an empty import form. Reading the fragment
+ * ships first (`linkParamOf`); once that release has reached installed devices, switch this to
+ * `url.hash` so the board stays out of server and CDN logs.
  */
 export function buildImportUrl(param: string, baseUri: string): string {
   const url = new URL('import', baseUri);
-  url.hash = new URLSearchParams({ b: param }).toString();
+  url.searchParams.set('b', param);
   return url.toString();
 }
 

@@ -319,18 +319,20 @@ describe('link round trip', () => {
 
   it('builds the address relative to the base, also under a subpath', () => {
     expect(buildImportUrl('zAbc', 'https://example.test/')).toBe(
-      'https://example.test/import#b=zAbc',
+      'https://example.test/import?b=zAbc',
     );
     expect(buildImportUrl('zAbc', 'https://example.test/vs/')).toBe(
-      'https://example.test/vs/import#b=zAbc',
+      'https://example.test/vs/import?b=zAbc',
     );
   });
 
-  it('keeps the board out of the query, so it never reaches the server', async () => {
+  it('still builds query links, which every installed copy of the app can open', async () => {
     const { payload } = buildSharePayload(board(), library, { includePhotos: false });
     const url = new URL(buildImportUrl(await encodeLinkParam(payload), 'https://example.test/'));
-    expect(url.search).toBe('');
-    expect(await decodeLinkParam(linkParamOf(null, url.hash)!)).toEqual(payload);
+    expect(url.hash).toBe('');
+    expect(await decodeLinkParam(linkParamOf(url.searchParams.get('b'), url.hash)!)).toEqual(
+      payload,
+    );
   });
 
   it('reads the board from the fragment first and from an older query link otherwise', () => {
