@@ -462,7 +462,7 @@ test.describe('the shelter pack', () => {
     await expect(group.getByRole('link', { name: 'Укриття' })).toBeVisible();
     await group.getByRole('link', { name: 'Укриття' }).click();
     await page.waitForURL(/\/shelter$/);
-    await expect(page).toHaveTitle(/^Укриття — Візуальні підтримки$/);
+    await expect(page).toHaveTitle(/^Укриття: .* — Візуальні підтримки$/);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
       'https://visualhelp.party/shelter',

@@ -325,3 +325,30 @@ base('the policy is enforced: an injected inline script does not run', async ({ 
   );
   expect(outcome).toEqual({ ran: false, directive: 'script-src-elem' });
 });
+
+test('public pages are served with their own title, and the app starts on them', async ({
+  page,
+  request,
+}) => {
+  for (const [path, title] of [
+    ['/stories', 'Соціальні історії для дітей з аутизмом'],
+    ['/sets', 'Набори карток для друку українською'],
+    ['/sets/emotions', 'Картки «Емоції» для друку'],
+  ]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    const html = await response.text();
+    expect(html).toContain(`<title>${title} — Візуальні підтримки</title>`);
+    expect(html).toContain(`<link rel="canonical" href="https://visualhelp.party${path}">`);
+    await page.goto(path);
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(page).toHaveTitle(`${title} — Візуальні підтримки`);
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
+      'href',
+      `https://visualhelp.party${path}`,
+    );
+  }
+  // Private addresses still get the app itself.
+  const board = await request.get('/board/abc/edit', { maxRedirects: 0 });
+  expect(await board.text()).toContain('<link rel="canonical" href="https://visualhelp.party/">');
+});

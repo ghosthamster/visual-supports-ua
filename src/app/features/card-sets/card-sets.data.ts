@@ -2102,6 +2102,11 @@ export function resolvePresetCards(
   return cards;
 }
 
+/** The set's title in the browser tab, search results and link previews. */
+export function cardSetPageTitle(preset: CardSetPreset): string {
+  return `Картки «${preset.titleUk}» для друку`;
+}
+
 export function findCardSetPreset(id: string | null | undefined): CardSetPreset | undefined {
   if (!id) {
     return undefined;

@@ -1,0 +1,187 @@
+// Writes one HTML file per public page, plus sitemap.xml, after `ng build`.
+//
+// The app is a single page: without this step every address returns the same index.html, whose
+// title and canonical link name the home page. Search engines then see copies of the home page
+// until they run the JavaScript, and link previews (messengers never run it) always show the home
+// page. Cloudflare serves /stories from stories.html and /sets/emotions from sets/emotions.html;
+// any other address still gets index.html. Each file is the final index.html with its own title,
+// description, canonical link, preview tags, structured data and no-JavaScript text, so the app
+// starts exactly as before. The service worker does not cache these files: it answers with
+// index.html, which the app then titles itself.
+//
+// Titles: src/app/core/section-titles.json (the app uses them too) and the card-set list.
+// Descriptions: scripts/section-descriptions.json. Runs after preload-chunks (it copies the final
+// inline scripts, so the CSP hashes stay valid) and before immutable-headers (see package.json).
+//
+// Usage: node scripts/public-pages.mjs [outputDir]
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild'; // Comes with @angular/build.
+
+export const DEFAULT_OUTPUT_DIR = 'dist/visual-supports-ua/browser';
+export const ORIGIN = 'https://visualhelp.party';
+const SITE = 'Візуальні підтримки';
+/** Search engines cut longer descriptions. */
+export const MAX_DESCRIPTION = 170;
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const json = (file) => JSON.parse(readFileSync(join(root, file), 'utf8'));
+
+export const escapeHtml = (text) =>
+  text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/** Joins as many words as fit after `start`, ending with «…» when some are left out. */
+export function listWithin(start, words, max = MAX_DESCRIPTION) {
+  let text = start;
+  for (const [i, word] of words.entries()) {
+    const next = `${text}${i ? ', ' : ''}${word}`;
+    const last = i === words.length - 1;
+    if (next.length + 1 > max) return `${text}…`;
+    text = last ? `${next}.` : next;
+  }
+  return text;
+}
+
+async function cardSets() {
+  const { outputFiles } = await build({
+    entryPoints: [join(root, 'src/app/features/card-sets/card-sets.data.ts')],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    logLevel: 'error',
+  });
+  const code = Buffer.from(outputFiles[0].contents).toString('base64');
+  return import(`data:text/javascript;base64,${code}`);
+}
+
+/** Every public page except the home page: `{ path, title, description, items?, parent? }`. */
+export async function publicPages() {
+  const titles = json('src/app/core/section-titles.json');
+  const descriptions = json('scripts/section-descriptions.json');
+  const sections = Object.entries(titles).map(([section, title]) => {
+    if (!descriptions[section]) throw new Error(`section-descriptions.json has no "${section}"`);
+    return { path: `/${section}`, title, description: descriptions[section] };
+  });
+  const { CARD_SETS_PRESETS, cardSetPageTitle, formatCardCountUk } = await cardSets();
+  const parent = sections.find((page) => page.path === '/sets');
+  const sets = CARD_SETS_PRESETS.map((preset) => ({
+    path: `/sets/${preset.id}`,
+    title: cardSetPageTitle(preset),
+    description: listWithin(
+      `${preset.descriptionUk} ${formatCardCountUk(preset.labels.length)}: `,
+      preset.labels,
+    ),
+    items: preset.labels,
+    parent,
+  }));
+  return [...sections, ...sets];
+}
+
+const link = (page) => `<li><a href="${page.path}">${escapeHtml(page.title)}</a></li>`;
+const list = (items) => `<ul>${items.join('')}</ul>`;
+
+function structuredData(page) {
+  const crumbs = [{ path: '/', title: SITE }, ...(page.parent ? [page.parent] : []), page];
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': page.items ? 'LearningResource' : 'WebPage',
+        name: page.title,
+        description: page.description,
+        url: ORIGIN + page.path,
+        inLanguage: 'uk',
+        isAccessibleForFree: true,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: crumbs.map((crumb, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: crumb.title,
+          item: ORIGIN + crumb.path,
+        })),
+      },
+    ],
+  };
+}
+
+/** Replaces exactly one match, so a changed index.html fails the build instead of going unnoticed. */
+function replaceOne(html, pattern, value) {
+  const found = html.match(new RegExp(pattern.source, `${pattern.flags}g`))?.length ?? 0;
+  if (found !== 1) throw new Error(`index.html: expected one match of ${pattern}, found ${found}`);
+  return html.replace(pattern, (...args) => (typeof value === 'function' ? value(args) : value));
+}
+
+/** The HTML of one page. `links` are the pages its no-JavaScript text points to. */
+export function renderPage(html, page, links) {
+  const url = ORIGIN + page.path;
+  const fullTitle = `${page.title} — ${SITE}`;
+  const meta = {
+    'name="description"': page.description,
+    'property="og:title"': page.title,
+    'property="og:description"': page.description,
+    'property="og:url"': url,
+    'name="twitter:title"': page.title,
+    'name="twitter:description"': page.description,
+  };
+  let out = replaceOne(html, /<title>[^<]*<\/title>/, `<title>${escapeHtml(fullTitle)}</title>`);
+  out = replaceOne(out, /<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${url}">`);
+  for (const [key, content] of Object.entries(meta)) {
+    out = replaceOne(
+      out,
+      new RegExp(`<meta ${key}[^>]*>`),
+      `<meta ${key} content="${escapeHtml(content)}">`,
+    );
+  }
+  const data = JSON.stringify(structuredData(page)).replace(/</g, '\\u003c');
+  out = replaceOne(
+    out,
+    /(<script type="application\/ld\+json">)[\s\S]*?(<\/script>)/,
+    ([, open, close]) => open + data + close,
+  );
+  return replaceOne(
+    out,
+    /(<noscript>\s*<h1>)[\s\S]*?(<\/noscript>)/,
+    ([, , close]) =>
+      `<noscript><h1>${escapeHtml(page.title)}</h1><p>${escapeHtml(page.description)}</p>` +
+      (page.items ? list(page.items.map((item) => `<li>${escapeHtml(item)}</li>`)) : '') +
+      '<p>Для роботи застосунку потрібен JavaScript. Увімкніть його в налаштуваннях браузера.</p>' +
+      `<p><a href="/">${SITE}</a></p>${list(links.map(link))}${close}`,
+  );
+}
+
+export function renderSitemap(pages) {
+  const urls = ['/', ...pages.map((page) => page.path)];
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    urls.map((path) => `  <url><loc>${ORIGIN}${path}</loc></url>\n`).join('') +
+    '</urlset>\n'
+  );
+}
+
+export async function run(dir = DEFAULT_OUTPUT_DIR) {
+  const html = readFileSync(join(dir, 'index.html'), 'utf8');
+  const pages = await publicPages();
+  const sections = pages.filter((page) => !page.parent);
+  for (const page of pages) {
+    const links = page.path === '/sets' || page.parent ? pages.filter((p) => p.parent) : sections;
+    const file = join(dir, `${page.path}.html`);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      renderPage(
+        html,
+        page,
+        links.filter((other) => other !== page),
+      ),
+    );
+  }
+  writeFileSync(join(dir, 'sitemap.xml'), renderSitemap(pages));
+  console.log(`public-pages: wrote ${pages.length} pages and the sitemap.`);
+  return pages;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await run(process.argv[2]);

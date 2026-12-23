@@ -1,34 +1,68 @@
-// Guards the public SEO files: every URL in the sitemap is a real route, robots.txt points at the
-// sitemap, and the social preview image is the 1200×630 PNG the meta tags promise.
+// Guards the public SEO files: every public page is a real route with its own title, description and
+// canonical link, robots.txt points at the sitemap, and the social preview image is the 1200×630 PNG the meta tags promise.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { MAX_DESCRIPTION, publicPages, renderPage, renderSitemap } from './public-pages.mjs';
 
 const read = (file) => readFileSync(file, 'utf8');
 const html = read('src/index.html');
 const routes = read('src/app/app.routes.ts');
-const urls = [...read('public/sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+const pages = await publicPages();
+const urls = [...renderSitemap(pages).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 
-test('sitemap lists only real top-level routes, once each', () => {
-  assert.ok(urls.length > 5);
+test('sitemap lists only real routes, once each', () => {
+  assert.ok(urls.length > 50);
   assert.equal(new Set(urls).size, urls.length);
   for (const url of urls) {
     assert.ok(url.startsWith('https://visualhelp.party/'), url);
-    const section = url.slice('https://visualhelp.party/'.length);
+    const [section] = url.slice('https://visualhelp.party/'.length).split('/');
     if (section) assert.match(routes, new RegExp(`path: '${section}'`), `${section} is not a route`);
   }
 });
 
-test('every sitemap URL is its own canonical page, and every canonical section is in the sitemap', () => {
-  const strategy = read('src/app/core/app-title-strategy.ts');
-  const list = strategy.match(/CANONICAL_SECTIONS = \[([\s\S]*?)\];/);
-  assert.ok(list, 'CANONICAL_SECTIONS not found');
-  const sections = [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
-  const listed = urls
-    .map((url) => url.slice('https://visualhelp.party/'.length))
-    .filter(Boolean)
-    .sort();
-  assert.deepEqual(sections, listed);
+test('every public page has its own title and a description that fits a search result', () => {
+  assert.equal(new Set(pages.map((page) => page.title)).size, pages.length);
+  assert.equal(new Set(pages.map((page) => page.description)).size, pages.length);
+  for (const { path, title, description } of pages) {
+    assert.ok(title.length <= 60, `${path}: long title`);
+    assert.ok(description.length <= MAX_DESCRIPTION, `${path}: long description`);
+  }
+});
+
+test('a page names itself everywhere index.html names the home page', () => {
+  const page = pages.find((entry) => entry.path === '/sets/emotions');
+  const out = renderPage(html, page, pages.slice(0, 3));
+  const url = 'https://visualhelp.party/sets/emotions';
+  assert.ok(out.includes(`<title>${page.title} — Візуальні підтримки</title>`));
+  assert.ok(out.includes(`<link rel="canonical" href="${url}">`));
+  assert.ok(out.includes(`<meta property="og:url" content="${url}">`));
+  assert.equal(out.split(`content="${page.title}"`).length - 1, 2);
+  assert.equal(out.split(`content="${page.description}"`).length - 1, 3);
+  assert.match(out, /<noscript><h1>[\s\S]*веселий[\s\S]*<a href="\/templates">/);
+  const data = JSON.parse(out.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual(
+    data['@graph'][1].itemListElement.map((crumb) => crumb.item),
+    ['https://visualhelp.party/', 'https://visualhelp.party/sets', url],
+  );
+});
+
+test('text from the lists cannot break out of the HTML', () => {
+  const nasty = '"><script>x</script>&';
+  const out = renderPage(html, { path: '/x', title: nasty, description: nasty, items: [nasty] }, []);
+  assert.ok(!out.includes('<script>x'));
+});
+
+test('a changed index.html fails the build', () => {
+  assert.throws(() => renderPage(html.replace(/<link rel="canonical"[^>]*>/, ''), pages[0], []));
+});
+
+test('the no-JavaScript text of the home page links only to public pages', () => {
+  const links = [...html.matchAll(/<li><a href="([^"]+)">([^<]+)</g)];
+  assert.ok(links.length > 10);
+  for (const [, path, title] of links) {
+    assert.equal(pages.find((page) => page.path === path)?.title, title, path);
+  }
 });
 
 test('robots.txt allows the site, hides app-only screens and names the sitemap', () => {
