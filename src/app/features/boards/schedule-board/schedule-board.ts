@@ -51,7 +51,11 @@ export class ScheduleBoard {
     return this.mode() === 'print' ? printSafeBoardColor(color, '#edf7f1') : color;
   });
   protected readonly fontStack = computed(() => resolveBoardFontStack(this.style().fontFamily));
-  protected readonly orientation = computed(() => this.style().orientation ?? 'vertical');
+  protected readonly orientation = computed(() =>
+    this.mode() === 'print' && this.printLayout().oneSheet
+      ? 'horizontal'
+      : (this.style().orientation ?? 'vertical'),
+  );
   protected readonly showDoneColumn = computed(() => Boolean(this.style().showDoneColumn));
   protected readonly scheduleShowMode = computed<ScheduleShowMode>(
     () => this.style().showMode ?? 'all',

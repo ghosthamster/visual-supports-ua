@@ -13,6 +13,7 @@ import {
   boardPaper,
   buildBoardsPrintPages,
   computeBoardPrintLayout,
+  oneSheetSchedule,
   PAPER_PAGE_MM,
   paperScale,
   PRINT_PAGE_MARGIN_MM,
@@ -144,6 +145,34 @@ describe('computeBoardPrintLayout', () => {
     ];
     const pages = buildBoardsPrintPages(boards);
     expect(pages.map((p) => p.kind)).toEqual(['firstThen', 'token', 'choice']);
+  });
+});
+
+describe('a schedule on one sheet', () => {
+  it('is offered only for schedules that take more', () => {
+    expect(oneSheetSchedule(makeBoard('schedule', 4, 'M'))).toBeNull();
+    expect(oneSheetSchedule(makeBoard('choice', 4, 'M'))).toBeNull();
+    expect(oneSheetSchedule(makeBoard('schedule', 5, 'M'))).toMatchObject({
+      effectiveSize: 'M',
+      columns: 3,
+    });
+  });
+
+  it('changes nothing until the teacher asks, and fits every schedule the editor allows', () => {
+    for (const size of ['S', 'M', 'L', 'XL'] as const) {
+      for (const orientation of ['vertical', 'horizontal'] as const) {
+        for (let count = 3; count <= 10; count++) {
+          const board = makeBoard('schedule', count, size, { orientation, showDoneColumn: true });
+          board.items[0].heading = 'Ранок';
+          const own = computeBoardPrintLayout(board);
+          expect(own.oneSheet).toBeUndefined();
+          board.style.fitSheet = true;
+          expect(computeBoardPrintLayout(board).pages).toHaveLength(1);
+          if (own.pages.length === 1)
+            expect(computeBoardPrintLayout(board).pages).toEqual(own.pages);
+        }
+      }
+    }
   });
 });
 

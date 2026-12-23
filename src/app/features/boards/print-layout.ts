@@ -126,6 +126,8 @@ export interface BoardPrintLayout {
   cardMm?: number;
   /** Number of columns used in print for grid-based layouts (choice / horizontal schedule). */
   columns: number;
+  /** A schedule put on one sheet at the teacher's choice: numbered rows, whatever its direction. */
+  oneSheet?: boolean;
   /** Whether print layout reflows items into multiple rows compared to screen single-row layout. */
   wasReflowed: boolean;
   /** Ukrainian teacher-facing hint shown in edit mode when print layout adjusts size or rows. */
@@ -268,7 +270,74 @@ function computeChoiceLayout(board: Board): SheetLayout {
   };
 }
 
+const SCHEDULE_COLUMN_GAP_MM = 6;
+/** The «Готово» pocket under a schedule printed in rows. */
+const SCHEDULE_POCKET_MM = 32;
+
+/** Grid of numbered steps in rows: how many fit across, and the height of one row. */
+function scheduleGrid(board: Board, size: SymbolSize): { columns: number; rowHeightMm: number } {
+  const cardMm = SIZE_PRINT_MM[size];
+  const fitting = Math.floor(
+    (PRINT_BOARD_INNER_WIDTH_MM + SCHEDULE_COLUMN_GAP_MM) / (cardMm + SCHEDULE_COLUMN_GAP_MM),
+  );
+  const cardHeightMm = cardMm + (hasAnyHeading(board) ? HEADING_EXTRA_MM[size] : 0);
+  return {
+    columns: Math.min(Math.max(board.items.length, 1), Math.max(1, fitting)),
+    // Step badge (~6mm) + gap (1.5mm) + card + row divider and gap (6mm).
+    rowHeightMm: 7.5 + cardHeightMm + 6,
+  };
+}
+
+/** Every step on one sheet, in rows, with the largest cards up to the board's own size. */
+function computeOneSheetSchedule(board: Board): SheetLayout | null {
+  const requestedSize = board.style.symbolSize;
+  const count = board.items.length;
+  const showPocket = Boolean(board.style.showDoneColumn);
+  const heightMm = PRINT_BOARD_ITEMS_HEIGHT_MM - (showPocket ? SCHEDULE_POCKET_MM : 0);
+  const effectiveSize = largestFittingSize(requestedSize, (size) => {
+    const { columns, rowHeightMm } = scheduleGrid(board, size);
+    return Math.ceil(count / columns) * rowHeightMm <= heightMm;
+  });
+  const { columns, rowHeightMm } = scheduleGrid(board, effectiveSize);
+  if (Math.ceil(count / columns) * rowHeightMm > heightMm) return null;
+  const wasScaledDown = effectiveSize !== requestedSize;
+  return {
+    requestedSize,
+    effectiveSize,
+    wasScaledDown,
+    oneSheet: true,
+    columns,
+    wasReflowed: true,
+    hintUk:
+      'Для друку всі кроки розміщено рядами на одному аркуші' +
+      (wasScaledDown ? `, картки зменшено до ${effectiveSize}` : ''),
+    pages: [
+      {
+        key: `${board.id}:fit`,
+        board,
+        kind: 'schedule',
+        columns,
+        slice: { start: 0, end: count, pageIndex: 0, pageCount: 1, showPocket },
+      },
+    ],
+  };
+}
+
+/** The one-sheet layout of a schedule that otherwise takes several sheets; null when no use. */
+export function oneSheetSchedule(board: Board): BoardPrintLayout | null {
+  if (board.type !== 'schedule') return null;
+  const own = { ...board, style: { ...board.style, fitSheet: false } };
+  if (computeBoardPrintLayout(own).pages.length < 2) return null;
+  const layout = computeOneSheetSchedule(board);
+  const paper = boardPaper(board);
+  return layout && { ...layout, paper, scale: paperScale(paper) };
+}
+
 function computeScheduleLayout(board: Board, paper: string): SheetLayout {
+  if (board.style.fitSheet) {
+    const oneSheet = oneSheetSchedule(board);
+    if (oneSheet) return oneSheet;
+  }
   const requestedSize = board.style.symbolSize;
   const orientation = board.style.orientation ?? 'vertical';
   const showDoneColumn = Boolean(board.style.showDoneColumn);
@@ -324,17 +393,9 @@ function computeScheduleLayout(board: Board, paper: string): SheetLayout {
   }
 
   // Horizontal schedule: reflow into rows that fit PRINT_BOARD_INNER_WIDTH_MM and paginate cleanly.
-  const colGapMm = 6;
-  const maxColsForWidth = Math.max(
-    1,
-    Math.floor((PRINT_BOARD_INNER_WIDTH_MM + colGapMm) / (cardMm + colGapMm)),
-  );
-  const columns = Math.min(Math.max(count, 1), maxColsForWidth);
+  const { columns, rowHeightMm } = scheduleGrid(board, requestedSize);
   const wasReflowed = count > columns;
-
-  // Each horizontal row includes step badge (~6mm) + gap (1.5mm) + card height + row divider/gap (6mm).
-  const rowHeightMm = 7.5 + cardHeightMm + 6;
-  const pocketHeightMm = showDoneColumn ? 32 : 0;
+  const pocketHeightMm = showDoneColumn ? SCHEDULE_POCKET_MM : 0;
   const fullPageRows = Math.max(1, Math.floor(PRINT_BOARD_ITEMS_HEIGHT_MM / rowHeightMm));
   const lastPageRows = Math.max(
     1,

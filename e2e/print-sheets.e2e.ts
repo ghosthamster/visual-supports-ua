@@ -159,3 +159,53 @@ test('a token board and its pieces share a sheet at their full size', async ({ p
     expect(await pdfPageCount(page), id).toBe(sheets);
   }
 });
+
+test('a schedule of 5 or more steps goes on one sheet when the teacher asks', async ({ page }) => {
+  test.slow(); // Opens 9 print pages.
+  const boards: PrintedBoard[] = [
+    { id: 'five', type: 'schedule', count: 5 },
+    {
+      id: 'ten',
+      type: 'schedule',
+      count: 10,
+      headings: true,
+      labels: LONG_LABELS,
+      style: { symbolSize: 'XL', showDoneColumn: true, highContrast: true },
+    },
+    { id: 'ten-a5', type: 'schedule', count: 10, style: { paperSize: 'a5' } },
+    { id: 'four', type: 'schedule', count: 4 },
+  ];
+  await storePrintedBoards(page, boards);
+  const choice = page.getByLabel('Усі кроки на одному аркуші');
+  for (const { id, count } of boards.slice(0, 3)) {
+    await openPrinted(page, id);
+    expect(await page.locator('.print-sheet').count(), id).toBeGreaterThan(1);
+    await page.emulateMedia({ media: 'screen' });
+    await expect(choice).not.toBeChecked();
+    await choice.check();
+    await expect(page.locator('.print-sheet')).toHaveCount(1);
+    // The choice is stored with the board.
+    await expect
+      .poll(async () => {
+        await openPrinted(page, id);
+        return page.locator('.print-sheet').count();
+      })
+      .toBe(1);
+    await expect(page.locator('.step-index')).toHaveText(
+      Array.from({ length: count }, (_, i) => String(i + 1)),
+    );
+    for (const fill of await sheetFill(page)) expect(fill, id).toBeLessThanOrEqual(1);
+    expect(await damagedLabels(page, '.card-label'), id).toEqual([]);
+    expect(await pdfPageCount(page), id).toBe(1);
+  }
+  await openPrinted(page, 'five');
+  // The cards are not cut smaller than on two sheets.
+  expect((await printedBoxes(page, '.symbol-card'))[0]).toMatchObject({
+    widthMm: 48,
+    heightMm: 48,
+  });
+
+  await openPrinted(page, 'four');
+  await expect(page.locator('.print-sheet')).toHaveCount(1);
+  await expect(choice).toHaveCount(0);
+});
