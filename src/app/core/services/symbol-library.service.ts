@@ -456,7 +456,9 @@ export class SymbolLibraryService implements OnDestroy {
     const copy = await this.readImage(id);
     cached.settled = true;
     // The last view let go, or another image took its place, during the read.
-    if (!copy || this.urls.get(id) !== cached) return undefined;
+    const current = this.urls.get(id);
+    if (current !== cached) return current?.url;
+    if (!copy) return undefined;
     URL.revokeObjectURL(cached.url);
     cached.retired = [...cached.retired, cached.url];
     return (cached.url = URL.createObjectURL(copy));

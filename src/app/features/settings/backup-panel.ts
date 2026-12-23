@@ -6,6 +6,7 @@ import {
   megabytes,
   type KidHomeOutcome,
   type RecordingExportInfo,
+  type UnreadableFiles,
 } from '../../core/services/backup.service';
 import { StorageHealthService } from '../../core/services/storage-health.service';
 import { saveErrorMessage } from '../../core/storage-errors';
@@ -39,6 +40,24 @@ const KID_HOME_NOTE: Readonly<Record<KidHomeOutcome, string>> = {
   unsaved:
     ' Плитки дитячого екрана не вдалося зберегти: після закриття застосунку їх треба буде вибрати знову.',
 };
+
+/** At most this many lost photos are named; the number says how many there are. */
+const NAMED_PHOTOS = 5;
+
+/** What the teacher must add again, because the browser lost the file. */
+function unreadableNote({ photos, recordings }: UnreadableFiles): string {
+  const names = photos.slice(0, NAMED_PHOTOS).map((label) => `«${label}»`);
+  if (photos.length > names.length) names.push('…');
+  return (
+    (photos.length
+      ? ` Фото, які не вдалося прочитати на цьому пристрої: ${photos.length} (${names.join(', ')}).` +
+        ' У копії є лише підписи до них. Додайте ці фото знову.'
+      : '') +
+    (recordings
+      ? ` Записи голосу, які не вдалося прочитати: ${recordings}. У копії їх немає. Запишіть їх знову.`
+      : '')
+  );
+}
 
 function localDate() {
   const now = new Date();
@@ -148,7 +167,12 @@ export class BackupPanel {
   }
 
   private async save(recordings: 'include' | 'omit', info: RecordingExportInfo) {
-    const file = await this.service.exportBackup({ recordings });
+    let lost: UnreadableFiles = { photos: [], recordings: 0 };
+    const file = await this.service.exportBackup({
+      recordings,
+      onUnreadable: (files) => (lost = files),
+    });
+    const saved = info.count - lost.recordings;
     const url = URL.createObjectURL(file);
     const link = document.createElement('a');
     link.href = url;
@@ -160,11 +184,13 @@ export class BackupPanel {
       setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
     }
     this.status.set(
-      recordings === 'omit'
+      (recordings === 'omit'
         ? `Резервну копію збережено без записів голосу (пропущено: ${info.count}). Вони залишилися на цьому пристрої.`
-        : info.count
-          ? `Резервну копію збережено разом із записами голосу (${info.count}).`
-          : 'Резервну копію збережено. Записів голосу немає.',
+        : saved
+          ? `Резервну копію збережено разом із записами голосу (${saved}).`
+          : info.count
+            ? 'Резервну копію збережено.'
+            : 'Резервну копію збережено. Записів голосу немає.') + unreadableNote(lost),
     );
   }
 
