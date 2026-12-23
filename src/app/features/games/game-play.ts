@@ -23,8 +23,7 @@ import { buildRound, type GameConfig, GAMES } from './game-config';
 import { type CardDrag, dropTarget, startCardDrag } from './drop-target';
 import { FeedbackBurst } from './feedback-burst';
 import type { Pool } from './rounds';
-
-export const SHOW_PROMPT = 'Покажи, де';
+import { showPrompt } from './show-prompt';
 
 @Component({
   selector: 'app-game-play',
@@ -57,10 +56,10 @@ export class GamePlay implements OnInit {
   protected readonly round = computed(() =>
     buildRound(this.config(), untracked(this.pools), this.seed()),
   );
+  /** «Покажи, де яблуко» or «Покажи: читати». */
+  private readonly task = computed(() => showPrompt(this.round().cards[this.round().answer!]));
   protected readonly prompt = computed(() =>
-    this.game() === 'show'
-      ? SHOW_PROMPT + ' ' + this.round().cards[this.round().answer!].labelUk
-      : this.title(),
+    this.game() === 'show' ? this.task().text : this.title(),
   );
   protected readonly columns = computed(() => {
     const n = this.round().cards.length;
@@ -108,9 +107,8 @@ export class GamePlay implements OnInit {
 
   protected repeat() {
     if (this.game() !== 'show') return this.speech.speak(this.prompt());
-    // «Покажи, де» and the word each have a dictionary voice file; the device reads the whole prompt.
-    const label = this.round().cards[this.round().answer!].labelUk;
-    this.speech.speak({ text: this.prompt(), segments: [SHOW_PROMPT, label] });
+    // The prompt's words and the card's word have voice files; the device reads the whole prompt.
+    this.speech.speak(this.task());
   }
 
   protected restart() {

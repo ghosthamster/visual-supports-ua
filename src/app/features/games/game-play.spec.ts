@@ -134,6 +134,17 @@ describe('GamePlay', () => {
     expect(root.textContent).toContain('Готово!');
   });
 
+  it('names an action after a colon, on screen and aloud', () => {
+    const actions = ['читати', 'писати'].map((word) => vocabularyPicture('word:' + word)!);
+    const { root } = start('show', false, [{ name: 'Школа', pictures: actions }]);
+    const prompt = root.querySelector('h1')!.textContent!;
+    expect(prompt).toMatch(/^Покажи: (читати|писати)$/);
+    expect(speak).toHaveBeenCalledWith({
+      text: prompt,
+      segments: ['Покажи', prompt.replace('Покажи: ', '')],
+    });
+  });
+
   it('announces each attempt even when the same wrong card is chosen twice', () => {
     const { click, cards, root } = start('odd');
     const wrong = cards.find((button) => /яблуко|банан/.test(button.textContent!))!;
