@@ -84,12 +84,42 @@
     </ul>
     <ng-container *ngTemplateOutlet="saveRow" />
   </section>
+} @else if (scale(); as scale) {
+  <section class="received" aria-labelledby="received-title">
+    <h2 id="received-title">«{{ scale.title }}»</h2>
+    <p>
+      Шкала · {{ scale.levelCount === 3 ? '3 рівні' : '5 рівнів' }}. Перегляньте її й збережіть до
+      своїх. Вона з’явиться як нова: ваші шкали не зміняться.
+    </p>
+    @if (photoCount() > 0) {
+      <p>На цій шкалі є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
+    }
+    <ol class="scale-levels">
+      @for (level of scale.levels; track level.number) {
+        <li class="scale-level" [style.border-left-color]="level.color">
+          @if (level.symbolId) {
+            <img crossorigin="anonymous" [src]="images()[level.symbolId]" alt="" />
+          }
+          <span class="scale-words">
+            <strong>{{ level.number }}. {{ level.label }}</strong>
+            @if (level.description) {
+              <span>{{ level.description }}</span>
+            }
+            @if (level.strategy) {
+              <span>Що можна зробити: {{ level.strategy }}</span>
+            }
+          </span>
+        </li>
+      }
+    </ol>
+    <ng-container *ngTemplateOutlet="saveRow" />
+  </section>
 } @else if (!loading()) {
   <section class="pick" aria-labelledby="pick-title">
-    <h2 id="pick-title">Відкрити файл із дошкою або історією</h2>
+    <h2 id="pick-title">Відкрити надісланий файл</h2>
     <p>
-      Якщо вам надіслали файл дошки чи історії, виберіть його тут або перетягніть на цю сторінку.
-      Якщо надіслали посилання, просто відкрийте його.
+      Якщо вам надіслали дошку, історію чи шкалу файлом, виберіть його тут або перетягніть на цю
+      сторінку. Якщо надіслали посилання, просто відкрийте його.
     </p>
     <div class="row">
       <button type="button" class="primary" (click)="chooser.click()">Вибрати файл</button>
@@ -100,7 +130,7 @@
       type="file"
       hidden
       accept=".json,application/json"
-      aria-label="Файл із дошкою або історією"
+      aria-label="Надісланий файл"
       (change)="openFile(chooser.files?.[0]); chooser.value = ''"
     />
   </section>

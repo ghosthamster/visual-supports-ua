@@ -10,6 +10,7 @@
     <button type="button" class="vs-btn" [disabled]="busy()" (click)="createEmpty()">
       + Порожня шкала
     </button>
+    <a class="vs-btn vs-btn--quiet" routerLink="/import">Відкрити надіслану</a>
   </div>
 </header>
 
@@ -90,6 +91,14 @@
           <a class="vs-btn vs-btn--quiet" [routerLink]="['/scales', scale.id, 'print']"> Друк </a>
           <button
             type="button"
+            class="vs-btn vs-btn--quiet"
+            [attr.aria-label]="'Поділитися шкалою «' + scale.title + '»'"
+            (click)="share.open()"
+          >
+            Поділитися
+          </button>
+          <button
+            type="button"
             class="vs-btn vs-btn--quiet vs-btn--danger"
             [attr.aria-label]="'Видалити «' + scale.title + '»'"
             (click)="confirm.showModal()"
@@ -97,6 +106,7 @@
             Видалити
           </button>
         </div>
+        <app-share-dialog #share [scale]="scale" />
         <dialog
           #confirm
           class="confirm-dialog"

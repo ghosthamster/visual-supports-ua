@@ -8,6 +8,7 @@ import { ArasaacClient, type ImageOptions } from '../../core/services/arasaac-cl
 import { BoardShareService } from '../../core/services/board-share.service';
 import {
   decodeLinkParam,
+  isScaleShare,
   isStoryShare,
   isTalkShare,
   linkParamOf,
@@ -21,7 +22,7 @@ import { BoardView } from '../boards';
 import { templates } from '../library/templates';
 import { saveErrorMessage } from '../../core/storage-errors';
 
-/** `/import`: shows a received board, story or communication board read-only and saves it as a new one on request. */
+/** `/import`: shows a received item read-only and saves it as a new one on request. */
 @Component({
   selector: 'app-import-page',
   imports: [BoardView, NgTemplateOutlet, RouterLink],
@@ -54,7 +55,7 @@ export class ImportPage {
   /** The received board as the board components expect it. It is never stored as is. */
   protected readonly preview = computed<Board | null>(() => {
     const payload = this.payload();
-    if (!payload || isStoryShare(payload) || isTalkShare(payload)) return null;
+    if (!payload || !('board' in payload)) return null;
     return { ...payload.board, id: 'import-preview', createdAt: 0, updatedAt: 0 };
   });
   protected readonly story = computed(() => {
@@ -65,13 +66,19 @@ export class ImportPage {
     const payload = this.payload();
     return payload && isTalkShare(payload) ? payload.talkBoard : null;
   });
+  protected readonly scale = computed(() => {
+    const payload = this.payload();
+    return payload && isScaleShare(payload) ? payload.scale : null;
+  });
   /** The section the received item belongs to: where «Не зберігати» leads. */
   protected readonly section = computed(() => {
     if (this.story()) return '/stories';
+    if (this.scale()) return '/scales';
     return this.talkBoard() ? '/talk' : '/';
   });
   protected readonly heading = computed(() => {
     if (this.story()) return 'Отримана історія';
+    if (this.scale()) return 'Отримана шкала';
     return this.payload() ? 'Отримана дошка' : 'Відкрити надіслане';
   });
   protected readonly typeName = computed(
@@ -231,6 +238,9 @@ export class ImportPage {
       } else if (isTalkShare(payload)) {
         const board = await this.service.importTalkBoard(payload);
         await this.router.navigate(['/talk', board.id]);
+      } else if (isScaleShare(payload)) {
+        const scale = await this.service.importScale(payload);
+        await this.router.navigate(['/scales', scale.id]);
       } else {
         const board = await this.service.importBoard(payload);
         await this.router.navigate(['/board', board.id, 'edit']);

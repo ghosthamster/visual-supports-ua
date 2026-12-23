@@ -151,7 +151,7 @@ describe('ImportPage', () => {
 
   it('offers a file picker when opened without a link', async () => {
     await open();
-    expect(root.querySelector('h2')?.textContent).toBe('Відкрити файл із дошкою або історією');
+    expect(root.querySelector('h2')?.textContent).toBe('Відкрити надісланий файл');
     const input = root.querySelector<HTMLInputElement>('input[type="file"]')!;
     expect(input.accept).toContain('.json');
   });

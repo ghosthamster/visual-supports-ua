@@ -228,6 +228,20 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('share dialog and the received scale', async ({ page }) => {
+      await page.goto('/scales');
+      await page.locator('.template-card').first().click();
+      await page.waitForURL(/\/scales\/[^/]+$/);
+      await page.goto('/scales');
+      await page.getByRole('button', { name: /^Поділитися шкалою/ }).click();
+      const link = await page.getByLabel('Посилання на шкалу').inputValue();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+      await page.goto(link);
+      await expect(page.locator('.scale-levels li').first()).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test('import: unreadable link', async ({ page }) => {
       await page.goto('/import#b=zне-посилання');
       await expect(page.getByRole('alert')).toBeVisible();

@@ -14,6 +14,7 @@ import {
   type Shareable,
   type ShareLink,
 } from '../../core/services/board-share.service';
+import type { Scale } from '../../core/scale';
 import type { TalkBoard } from '../../core/talk-board';
 import { ShareError } from '../../core/share/board-share';
 
@@ -59,7 +60,22 @@ const TALK_WORDS: typeof BOARD_WORDS = {
   shorten: 'Скоротіть підписи й спробуйте ще раз.',
 };
 
-/** «Поділитися»: a file and a link for one board, story or communication board. Open it with `open()`. */
+const SCALE_WORDS: typeof BOARD_WORDS = {
+  title: 'Поділитися шкалою',
+  name: 'Шкала',
+  link: 'Посилання на шкалу',
+  whole: 'усю шкалу',
+  photos: 'Фото на шкалі',
+  file: 'Невеликий файл зі шкалою.',
+  noPhotosInFile: 'Фото в нього не потраплять: на цих рівнях залишаться слова.',
+  noPhotosInLink: (count: number) =>
+    `Фото у посилання не додаються (${count}): на цих рівнях залишаться слова.`,
+  saved: 'на сторінці «Шкали» є кнопка «Відкрити надіслану».',
+  open: 'Колега відкриє його кнопкою «Відкрити надіслану» на сторінці «Шкали».',
+  shorten: 'Скоротіть підписи й спробуйте ще раз.',
+};
+
+/** «Поділитися»: a file and a link for one item. Open it with `open()`. */
 @Component({
   selector: 'app-share-dialog',
   templateUrl: './share-dialog.html',
@@ -68,18 +84,20 @@ const TALK_WORDS: typeof BOARD_WORDS = {
 })
 export class ShareDialog {
   private readonly service = inject(BoardShareService);
-  /** Give one of the three. */
+  /** Give one of the four. */
   readonly board = input<Board>();
   readonly story = input<Story>();
   readonly talkBoard = input<TalkBoard>();
+  readonly scale = input<Scale>();
   private readonly item = computed<Shareable>(() => {
-    const item = this.story() ?? this.talkBoard() ?? this.board();
+    const item = this.story() ?? this.talkBoard() ?? this.scale() ?? this.board();
     if (!item) throw new Error('ShareDialog needs something to share.');
     return item;
   });
   protected readonly title = computed(() => this.item().title);
   protected readonly words = computed(() => {
     if (this.story()) return STORY_WORDS;
+    if (this.scale()) return SCALE_WORDS;
     return this.talkBoard() ? TALK_WORDS : BOARD_WORDS;
   });
 

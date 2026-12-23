@@ -15,7 +15,13 @@ import {
 } from '../passport';
 import { recordingIdsOf, type RecordingRecord } from '../recording';
 import { resizeScaleLevels, type Scale, type ScaleLevelCount } from '../scale';
-import { decodeShareFile, isStoryShare, isTalkShare, ShareError } from '../share/board-share';
+import {
+  decodeShareFile,
+  isScaleShare,
+  isStoryShare,
+  isTalkShare,
+  ShareError,
+} from '../share/board-share';
 import { boardShare } from './share-fixtures';
 import { GRID_SIZES, resizeCells, type GridSize, type TalkBoard } from '../talk-board';
 import { replaceDay, resizeWeek } from '../week';
@@ -606,6 +612,23 @@ const shareTalk: Op = {
     const payload = decodeShareFile(await file.blob.text());
     if (!isTalkShare(payload)) throw new Error('Expected a communication board');
     const imported = await c.share.importTalkBoard(payload);
+    await c.settle();
+    return `${id} -> ${imported.id}`;
+  },
+};
+
+const shareScale: Op = {
+  name: 'scale.share',
+  strict: true,
+  weight: 4,
+  async run(c) {
+    const id = (await pickId(c, 'scales', 0))!;
+    const scale = await c.db.scales.get(id);
+    if (!scale) return 'none';
+    const file = await c.share.buildFile(scale, c.rnd.chance(0.5));
+    const payload = decodeShareFile(await file.blob.text());
+    if (!isScaleShare(payload)) throw new Error('Expected a scale');
+    const imported = await c.share.importScale(payload);
     await c.settle();
     return `${id} -> ${imported.id}`;
   },
@@ -1281,6 +1304,7 @@ const OPS: readonly Op[] = [
   shareBoard,
   shareStory,
   shareTalk,
+  shareScale,
   createStory,
   editStory,
   duplicateStory,

@@ -145,7 +145,7 @@ button.
     dialog suggests the file. The host must serve `index.html` for unknown
     paths (SPA fallback) so that `/import` opens from a pasted link.
   - Social stories (`*.vsstory.json`, payload version 2) and communication
-    boards (version 3) travel the same way, without the teacher's recordings
+    boards (version 3) and scales (`*.vsscale.json`, version 4) travel the same way, without the teacher's recordings
     or the child profile.
   - Everything received is validated strictly (`core/share/board-share.ts`).
 - Paper sizes for the plain sheet print format: A4, A5 (take-home cards) and
