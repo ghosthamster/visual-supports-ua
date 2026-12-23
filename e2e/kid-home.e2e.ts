@@ -431,6 +431,8 @@ test.describe('a new user on a phone', () => {
     await page.goto('/kid/setup');
     const start = page.getByRole('region', { name: 'З чого почати' });
     await expect(start).toBeVisible();
+    // The WebKit project opens its own profile: the size asked for above must reach it.
+    expect(await page.evaluate(() => innerWidth)).toBe(320);
     // No list of empty groups.
     await expect(page.getByText(/ще немає/)).toHaveCount(0);
     expect(await horizontalOverflow(page)).toBe(0);
