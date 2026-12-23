@@ -61,7 +61,11 @@ interface Question {
   templateUrl: './talk-editor.html',
   styleUrl: './talk.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(window:beforeunload)': 'guardUnload($event)' },
+  host: {
+    '(window:beforeunload)': 'guardUnload($event)',
+    '(window:pagehide)': 'saveTyped()',
+    '(document:visibilitychange)': 'onVisibilityChange()',
+  },
 })
 export class TalkEditor {
   private readonly cdr = inject(ChangeDetectorRef);
@@ -420,8 +424,30 @@ export class TalkEditor {
     );
   }
 
+  protected onVisibilityChange() {
+    if (this.document.visibilityState === 'hidden') this.saveTyped();
+  }
+
+  /** A phone may drop a hidden page without a word: do not leave the last typing to the timer. */
+  protected saveTyped() {
+    if (this.titleTimer !== undefined) this.saveTitle();
+  }
+
+  /** The open cell dialog holds something «Зберегти» has not put on the board yet. */
+  private cellChanged(): boolean {
+    const draft = this.draft();
+    const content = (cell: TalkCell | null | undefined) =>
+      JSON.stringify(cell && [cell.symbolId, cell.label.trim(), cell.group, cell.recordingId]);
+    return !!draft && content(draft) !== content(this.board()?.cells[this.index()]);
+  }
+
   protected guardUnload(event: BeforeUnloadEvent) {
-    if (this.pendingStores().length || this.recorder()?.fragment() || this.status() !== 'saved') {
+    if (
+      this.pendingStores().length ||
+      this.recorder()?.fragment() ||
+      this.cellChanged() ||
+      this.status() !== 'saved'
+    ) {
       event.preventDefault();
     }
   }

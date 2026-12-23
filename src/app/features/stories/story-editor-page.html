@@ -90,10 +90,17 @@
         class="vs-control story-title"
         #titleInput
         [value]="story.title"
+        [attr.aria-invalid]="titleEmpty() ? 'true' : null"
+        [attr.aria-describedby]="titleEmpty() ? 'title-note' : null"
         (input)="rename(titleInput.value)"
-        (blur)="titleInput.value = story.title.trim()"
+        (blur)="titleInput.value = story.title.trim(); titleEmpty.set(false)"
         (keydown.enter)="titleInput.blur()"
       />
+      @if (titleEmpty()) {
+        <p class="title-note" id="title-note">
+          Порожню назву не збережено. Поки що лишається «{{ story.title.trim() }}».
+        </p>
+      }
     </div>
 
     <div class="style-controls" role="region" aria-label="Стиль тексту">

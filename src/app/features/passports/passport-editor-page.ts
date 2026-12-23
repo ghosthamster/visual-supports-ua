@@ -62,6 +62,8 @@ function withoutSymbols(passport: Passport, gone: ReadonlySet<string>): Passport
   styleUrl: './passport-editor-page.scss',
   host: {
     '(window:beforeunload)': 'guardUnload($event)',
+    '(window:pagehide)': 'saveTyped()',
+    '(document:visibilitychange)': 'onVisibilityChange()',
     '[inert]': 'leaving()',
   },
 })
@@ -279,6 +281,15 @@ export class PassportEditorPage {
       !this.data.passport() ||
       confirm('Зміни не збережено. Вийти без збереження?')
     );
+  }
+
+  protected onVisibilityChange(): void {
+    if (document.visibilityState === 'hidden') this.saveTyped();
+  }
+
+  /** A phone may drop a hidden page without a word: do not leave the last typing to the timer. */
+  protected saveTyped(): void {
+    if (this.debounceTimer !== null) this.flushNow();
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {

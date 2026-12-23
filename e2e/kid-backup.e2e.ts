@@ -47,7 +47,7 @@ test('a backup brings the child screen to an empty device and leaves a chosen on
   await exitAsAdult(page);
 
   // This device now has a choice of its own.
-  await page.getByRole('button', { name: `Прибрати дошку «${title}»` }).click();
+  await page.getByRole('button', { name: `Прибрати «${title}»` }).click();
   await expect(page.locator('.selected-item')).toHaveCount(1);
   await merge(page, file);
   await expect(page.getByText('лишилися ті, що були на цьому пристрої')).toBeVisible();

@@ -137,6 +137,19 @@ for (const theme of THEMES) {
       }
     });
 
+    test('a board and a story with an empty title', async ({ page }) => {
+      await openEditorWithCards(page);
+      await page.getByLabel('Назва дошки').fill('');
+      await expect(page.getByText('Порожню назву не збережено.')).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await page.goto('/stories');
+      await page.getByRole('button', { name: '+ Нова історія' }).click();
+      await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+      await page.getByLabel('Назва історії').fill('');
+      await expect(page.getByText('Порожню назву не збережено.')).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test('an interrupted recording', async ({ page }) => {
       await page.addInitScript(() => {
         Object.defineProperty(navigator, 'mediaDevices', {

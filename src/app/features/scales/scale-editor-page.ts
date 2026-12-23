@@ -46,7 +46,11 @@ const AUTOSAVE_DEBOUNCE_MS = 250;
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scale-editor-page.html',
   styleUrl: './scale-editor-page.scss',
-  host: { '(window:beforeunload)': 'guardUnload($event)' },
+  host: {
+    '(window:beforeunload)': 'guardUnload($event)',
+    '(window:pagehide)': 'saveTyped()',
+    '(document:visibilitychange)': 'onVisibilityChange()',
+  },
 })
 export class ScaleEditorPage {
   private readonly repo = inject(ScaleRepository);
@@ -259,6 +263,15 @@ export class ScaleEditorPage {
     if (this.hasFragment() && !confirm(FRAGMENT_QUESTION)) return false;
     const held = this.validationMessage();
     return !held || confirm(`Збережено не все. ${held} Вийти без цього?`);
+  }
+
+  protected onVisibilityChange(): void {
+    if (document.visibilityState === 'hidden') this.saveTyped();
+  }
+
+  /** A phone may drop a hidden page without a word: do not leave the last typing to the timer. */
+  protected saveTyped(): void {
+    if (this.debounceTimer !== null) this.flushNow();
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {

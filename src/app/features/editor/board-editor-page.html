@@ -98,10 +98,17 @@
         #title
         aria-label="Назва дошки"
         [value]="board.title"
+        [attr.aria-invalid]="titleEmpty() ? 'true' : null"
+        [attr.aria-describedby]="titleEmpty() ? 'title-note' : null"
         (input)="rename(title.value)"
-        (blur)="title.value = board.title.trim()"
+        (blur)="title.value = board.title.trim(); titleEmpty.set(false)"
         (keydown.enter)="title.blur()"
       />
+      @if (titleEmpty()) {
+        <p class="title-note" id="title-note">
+          Порожню назву не збережено. Поки що лишається «{{ board.title.trim() }}».
+        </p>
+      }
       @if (board.type === 'week') {
         <div class="week-options" role="group" aria-label="Дні тижня">
           @for (n of weekLengths; track n) {
