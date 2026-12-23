@@ -145,11 +145,16 @@ describe('story page recordings', () => {
         const clip = await recordings.add(audio(), 10);
         const story = await storyWith(clip);
         const copy = shared ? await stories.duplicate(story.id) : undefined;
+        const read = vi.spyOn(db.recordings, 'bulkGet');
         const cleared = await stories.save(
           { ...story, pages: [withoutClip(story.pages[0])] },
           story.updatedAt,
           { drafts },
         );
+        // Safari cannot store a Blob again once the record it was read from is deleted.
+        const [stored] = (await read.mock.results[0].value) as RecordingRecord[];
+        expect(drafts.get(clip)!.blob).not.toBe(stored.blob);
+        read.mockRestore();
         if (copy) {
           expect(await recordings.get(clip)).toBeDefined();
           await stories.delete(copy.id);

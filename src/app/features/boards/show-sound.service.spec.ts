@@ -119,6 +119,17 @@ describe('ShowSoundService', () => {
     expect(contexts).toHaveLength(0);
   });
 
+  it.each(['suspended', 'interrupted'])('resumes audio that is %s', (state) => {
+    service.toggle();
+    service.playStepChime();
+    const [ctx] = contexts;
+    expect(ctx.resume).not.toHaveBeenCalled();
+    // Safari says `interrupted` after a call or Siri.
+    ctx.state = state as AudioContextState;
+    service.playStepChime();
+    expect(ctx.resume).toHaveBeenCalledOnce();
+  });
+
   it('plays overlapping step and celebration chimes in kid show mode without cancelling earlier taps', () => {
     service.toggle();
     expect(service.enabled()).toBe(true);

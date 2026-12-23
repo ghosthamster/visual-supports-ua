@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
-import { liveQuery } from 'dexie';
+import Dexie, { liveQuery } from 'dexie';
+import { inMemory } from '../in-memory';
 import type { Story, StoryPage, SymbolRecord } from '../models';
 import { recordingIdsOf, type RecordingRecord } from '../recording';
 import { APP_DB } from './app-db';
@@ -249,7 +250,10 @@ export class StoryRepository {
         if (options.drafts && removed.length) {
           // Even a shared clip can lose its last other owner before the teacher presses Undo.
           for (const record of await this.db.recordings.bulkGet(removed)) {
-            if (record) options.drafts.set(record.id, record);
+            if (!record) continue;
+            // Deleting the record below would take a clip read from it along.
+            const blob = await Dexie.waitFor(inMemory(record.blob).catch(() => record.blob));
+            options.drafts.set(record.id, { ...record, blob });
           }
         }
         await deleteUnreferencedRecordings(this.db, removed);

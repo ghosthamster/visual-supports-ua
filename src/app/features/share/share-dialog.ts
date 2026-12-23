@@ -214,7 +214,11 @@ export class ShareDialog {
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
       if (session !== this.session) return;
       this.status.set(
-        `Файл «${file.fileName}» збережено. Надішліть його колезі: ${this.words().saved}`,
+        `Файл «${file.fileName}» збережено. Надішліть його колезі: ${this.words().saved}` +
+          // They were asked for, but the browser has lost or never had the picture itself.
+          (this.withPhotos() && file.photoSlots
+            ? ` Деякі фото не вдалося додати до файлу: на їхніх місцях (${file.photoSlots}) будуть лише підписи.`
+            : ''),
       );
     } catch (error) {
       if (session !== this.session) return;

@@ -91,11 +91,26 @@ export async function mockArasaac(page: Page): Promise<void> {
 export const test = base.extend<{ arasaac: void }>({
   // A WebKit test context is a private window, where Safari stores no pictures or recordings. Use a
   // profile on disk, as on a teacher's iPad.
-  context: async ({ browserName, context, playwright, contextOptions, baseURL }, use, testInfo) => {
+  context: async (
+    {
+      browserName,
+      context,
+      playwright,
+      contextOptions,
+      baseURL,
+      locale,
+      viewport,
+      userAgent,
+      deviceScaleFactor,
+      hasTouch,
+      isMobile,
+    },
+    use,
+  ) => {
     if (browserName !== 'webkit') return use(context);
-    const { locale, viewport, userAgent, deviceScaleFactor } = testInfo.project.use;
     // Not `outputPath`: it holds the test title, and WebKit accepts only ASCII there.
     const folder = await mkdtemp(join(tmpdir(), 'webkit-profile-'));
+    // As options of the test, not of the project, so that `test.use` counts too.
     const profile = await playwright.webkit.launchPersistentContext(folder, {
       ...contextOptions,
       baseURL,
@@ -103,6 +118,8 @@ export const test = base.extend<{ arasaac: void }>({
       viewport,
       userAgent,
       deviceScaleFactor,
+      hasTouch,
+      isMobile,
     });
     await use(profile);
     await profile.close();

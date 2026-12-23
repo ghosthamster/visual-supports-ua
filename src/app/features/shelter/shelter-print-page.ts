@@ -33,6 +33,7 @@ import {
   shelterSheetCount,
 } from './shelter-print';
 import { shelterSymbolIds } from './shelter-readiness';
+import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
 
 const ROLE: Record<ShelterSlot, string> = {
   board: 'Розклад',
@@ -121,6 +122,7 @@ export class ShelterPrintPage {
   );
 
   constructor() {
+    fitPaperToScreen();
     void this.load();
   }
 

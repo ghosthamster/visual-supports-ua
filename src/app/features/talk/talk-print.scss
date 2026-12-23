@@ -56,12 +56,12 @@ app-talk-print {
     &:not(.preview) {
       display: none;
     }
-    --paper-width: 210mm;
-    width: var(--paper-width);
+    --paper-mm: 210;
+    width: calc(var(--paper-mm) * 1mm);
     margin-inline: auto;
-    zoom: min(1, calc((100vw - var(--space-10)) / var(--paper-width)));
+    zoom: min(1, calc(var(--screen-mm, 297) / var(--paper-mm)));
     &.landscape {
-      --paper-width: 297mm;
+      --paper-mm: 297;
     }
     .sheet {
       height: 297mm;

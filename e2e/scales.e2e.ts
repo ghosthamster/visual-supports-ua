@@ -154,9 +154,9 @@ test('backup round-trip preserves scales across delete-all and restore', async (
 
   // Restore backup via merge.
   await page.goto('/settings');
-  await page.locator('input[type="file"][aria-label="Файл резервної копії"]').setInputFiles(
-    backupPath!,
-  );
+  await page
+    .locator('input[type="file"][aria-label="Файл резервної копії"]')
+    .setInputFiles(backupPath!);
   const restoreDialog = page.getByRole('dialog', { name: 'Відновити дані' });
   await expect(restoreDialog).toContainText('шкал — 1');
   await restoreDialog.getByRole('button', { name: 'Об’єднати' }).click();
@@ -249,14 +249,28 @@ for (const theme of ['day', 'contrast'] as const) {
     await expectNoSeriousViolations(page);
 
     await page.setViewportSize({ width: 320, height: 760 });
-    expect(await horizontalOverflow(page), 'print @ 320px').toBe(0);
+    // The preview follows the screen with the next frame.
+    await expect.poll(() => horizontalOverflow(page), { message: 'print @ 320px' }).toBe(0);
   });
 }
 
 for (const viewport of [
   { width: 390, height: 844 },
+  { width: 390, height: 667 },
   { width: 320, height: 640 },
 ]) {
+  test(`show mode: the first level leaves the title free @ ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await createFromTemplate(page, 'Мій біль');
+    await page.goto(`${new URL(page.url()).pathname}/show`);
+    const dialog = page.getByRole('dialog', { name: /Мій біль/ });
+    const title = (await dialog.getByRole('heading', { level: 1 }).boundingBox())!;
+    const level = (await dialog.locator('.level-btn').first().boundingBox())!;
+    expect(title.y + title.height).toBeLessThanOrEqual(level.y);
+  });
+
   test(`show mode keeps each level's text inside its button and taps select that level @ ${viewport.width}×${viewport.height}`, async ({
     page,
   }) => {
@@ -279,7 +293,9 @@ for (const viewport of [
         .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
       for (const text of copyBoxes) {
         expect(text.top, `level ${i + 1} text top`).toBeGreaterThanOrEqual(box.y - 1);
-        expect(text.bottom, `level ${i + 1} text bottom`).toBeLessThanOrEqual(box.y + box.height + 1);
+        expect(text.bottom, `level ${i + 1} text bottom`).toBeLessThanOrEqual(
+          box.y + box.height + 1,
+        );
         expect(text.right, `level ${i + 1} text right`).toBeLessThanOrEqual(box.x + box.width + 1);
       }
 

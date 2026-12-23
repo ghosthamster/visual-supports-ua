@@ -29,6 +29,7 @@ import { PrintHint } from '../boards/print-hint/print-hint';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { PassportData } from './passport-data';
 import { paginatePassport } from './passport-pages';
+import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
 
 /** A4 print preview of «Про мене»: coloured heading bands, large pictograms, two sheets if needed. */
 @Component({
@@ -77,6 +78,7 @@ export class PassportPrintPage {
   });
 
   constructor() {
+    fitPaperToScreen();
     inject(SettingsService)
       .load()
       .then((settings) => this.attribution.set(settings.attributionText))
@@ -118,7 +120,8 @@ export class PassportPrintPage {
       const sheet = ref.nativeElement;
       const number = Number(sheet.dataset['page']);
       if (!Number.isFinite(number) || !sheet.clientHeight) return [];
-      return sheet.scrollHeight > sheet.clientHeight + 1 || sheet.scrollWidth > sheet.clientWidth + 1
+      return sheet.scrollHeight > sheet.clientHeight + 1 ||
+        sheet.scrollWidth > sheet.clientWidth + 1
         ? [number]
         : [];
     });
@@ -142,8 +145,11 @@ export class PassportPrintPage {
       this.checkOverflow();
       if (this.overflowing().length) return;
       const missing = passportSymbolIds(passport).some((id) => !this.data.images().get(id));
-      if ((missing || results.some((result) => result.status === 'rejected')) &&
-        !confirm('Не всі зображення завантажилися. Надрукувати паспорт без них?')) return;
+      if (
+        (missing || results.some((result) => result.status === 'rejected')) &&
+        !confirm('Не всі зображення завантажилися. Надрукувати паспорт без них?')
+      )
+        return;
       this.document.defaultView?.print();
     } finally {
       if (this.data.passport() === passport) this.printing.set(false);

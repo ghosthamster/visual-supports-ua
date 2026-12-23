@@ -10,6 +10,7 @@ import { grid, TalkBoard } from '../../core/talk-board';
 import { fitLabel } from '../boards/label-fit';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { getFitzgeraldSpecForGroup } from '../card-sets/card-sets.data';
+import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
 
 @Component({
   selector: 'app-talk-print',
@@ -58,6 +59,10 @@ export class TalkPrint {
   protected readonly layout = computed(() => grid(this.board().size));
   protected readonly visible = computed(() => this.board().cells.slice(0, this.layout().count));
   protected readonly color = getFitzgeraldSpecForGroup;
+
+  constructor() {
+    fitPaperToScreen();
+  }
 
   /** Shrinks a label only when a word is too wide for the column or it needs a fourth line. */
   protected labelPt(label: string): number {

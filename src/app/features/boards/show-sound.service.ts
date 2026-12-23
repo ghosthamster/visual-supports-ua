@@ -111,7 +111,8 @@ export class ShowSoundService implements OnDestroy {
 
   private ensureContext(): AudioContext | null {
     if (this.audioCtx) {
-      if (this.audioCtx.state === 'suspended') {
+      // Not only `suspended`: after a call or Siri, Safari says `interrupted`.
+      if (this.audioCtx.state !== 'running') {
         void this.audioCtx.resume().catch(() => undefined);
       }
       return this.audioCtx;

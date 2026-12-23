@@ -49,7 +49,8 @@ for (const [name, open, paper] of SCREENS) {
     );
     await page.setViewportSize({ width: 320, height: 700 });
     await expect(hint).toBeVisible();
-    expect(await horizontalOverflow(page)).toBe(0);
+    // The preview follows the screen with the next frame.
+    await expect.poll(() => horizontalOverflow(page)).toBe(0);
     await page.emulateMedia({ media: 'print' });
     await expect(hint).toBeHidden();
   });
@@ -69,4 +70,20 @@ test('the hint names the paper chosen for a board', async ({ page }) => {
   );
   await page.getByLabel('Формат друку').selectOption('whiteboard');
   await expect(hint).toContainText('A4, альбомну орієнтацію');
+});
+
+test('an old Safari, which ignores the paper size, says so on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'vendor', { get: () => 'Apple Computer, Inc.' });
+    const supports = CSS.supports.bind(CSS) as (name: string, value: string) => boolean;
+    CSS.supports = (name: string, value?: string) =>
+      !/scrollbar-gutter|ruby-align|text-box-trim/.test(name) && supports(name, value!);
+  });
+  await printNew(page, '/scales', /^Мій голос/);
+  const warning = page.locator('app-print-hint strong.old');
+  await expect(warning).toContainText('може надрукувати аркуш у неправильному розмірі');
+  await expect.poll(() => horizontalOverflow(page)).toBe(0);
+  await page.emulateMedia({ media: 'print' });
+  await expect(warning).toBeHidden();
 });

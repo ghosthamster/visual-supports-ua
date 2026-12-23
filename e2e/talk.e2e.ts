@@ -118,6 +118,43 @@ test('no Ukrainian voice shows one large word and never uses the default languag
   expect(spoken).toEqual([]);
 });
 
+// Safari does not focus a clicked button, so the app does (`core/click-focus.ts`). WebKit on Linux
+// and Chromium do focus it: take that focus away again, as on a Mac.
+test('the focus returns to the button that opened a cell, the picker, sharing or the show', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    document.addEventListener(
+      'mouseup',
+      () => (document.activeElement as HTMLElement)?.blur(),
+      true,
+    ),
+  );
+  await start(page);
+  const cell = page.getByRole('button', { name: /^Клітинка 1,/ });
+  await cell.click();
+  const edit = page.getByRole('dialog', { name: 'Клітинка 1' });
+  const choose = edit.getByRole('button', { name: /символ/ }).first();
+  await choose.click();
+  await expect(page.getByRole('dialog', { name: 'Вибір символу' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(choose).toBeFocused();
+  await edit.getByRole('button', { name: 'Скасувати' }).click();
+  await expect(cell).toBeFocused();
+
+  const share = page.getByRole('button', { name: /^Поділитися/ });
+  await share.click();
+  await expect(page.getByRole('dialog', { name: /Поділитися/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(share).toBeFocused();
+
+  const show = page.getByRole('button', { name: 'Показати дитині' });
+  await show.click();
+  await expect(page.getByRole('dialog', { name: /Режим показу/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(show).toBeFocused();
+});
+
 test('pick, move, shrink with confirmation and recover hidden cells after reload', async ({
   page,
 }) => {

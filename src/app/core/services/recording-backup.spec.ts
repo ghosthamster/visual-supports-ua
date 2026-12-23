@@ -1,7 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../db';
 import { BACKUP_SCHEMA_VERSION, type BackupFile } from '../models';
-import { MAX_BACKUP_FILE_BYTES, MAX_RECORDING_BYTES, MIN_RECORDING_BYTES } from '../recording';
+import {
+  MAX_BACKUP_FILE_BYTES,
+  MAX_RECORDING_BYTES,
+  MIN_RECORDING_BYTES,
+  type RecordingRecord,
+} from '../recording';
 import { BackupService, RecordingExportError, RecordingsTooLargeError } from './backup.service';
 import { RecordingRepository } from './recording-repository';
 import { SymbolLibraryService } from './symbol-library.service';
@@ -539,6 +544,63 @@ describe('teacher recordings', () => {
       expect(
         await backups.inspectBackup(await backups.exportBackup({ recordings: 'omit' })),
       ).toMatchObject({ recordings: 0, recordingsOmitted: 2 });
+    });
+
+    describe('a recording that can no longer be read', () => {
+      const gone = (clip: RecordingRecord) => ({
+        ...clip,
+        blob: Object.assign(new Blob([clip.blob], { type: clip.blob.type }), {
+          arrayBuffer: () => Promise.reject(new DOMException('gone', 'NotFoundError')),
+        }),
+      });
+
+      it('is left out and reported, and a merge keeps the clip where one still is', async () => {
+        const { board, id } = await boardWithRecording();
+        const second = await recordings.add(audio(1600), 10);
+        const saved = await talk.save({
+          ...board,
+          cells: [
+            board.cells[0],
+            { symbolId: 's', label: 'тато', recordingId: second },
+            ...board.cells.slice(2),
+          ],
+        });
+        const clips = await db.recordings.toArray();
+        const real = db.recordings.orderBy('createdAt').reverse();
+        vi.spyOn(real, 'toArray').mockResolvedValueOnce(
+          clips.map((clip) => (clip.id === id ? gone(clip) : clip)),
+        );
+        vi.spyOn(db.recordings, 'orderBy').mockReturnValue({ reverse: () => real } as never);
+        const onUnreadable = vi.fn();
+        const backup = await backups.exportBackup({ onUnreadable });
+        vi.restoreAllMocks();
+        expect(onUnreadable.mock.calls).toEqual([[{ photos: [], recordings: 1 }]]);
+        expect(await backups.inspectBackup(backup)).toMatchObject({
+          recordings: 1,
+          recordingsOmitted: 1,
+        });
+
+        // Another device has an older version of the board and both clips.
+        await db.talkBoards.put({ ...saved, updatedAt: 1 });
+        await backups.importBackup(backup, 'merge');
+        const merged = await talk.get(saved.id);
+        expect(merged?.cells.slice(0, 2).map((cell) => cell?.recordingId)).toEqual([id, second]);
+        expect(await db.recordings.count()).toBe(2);
+      });
+
+      it('does not stop a merge, which restores it from the file', async () => {
+        const { board, id } = await boardWithRecording();
+        const backup = await backups.exportBackup();
+        const stored = (await recordings.get(id))!;
+        await db.talkBoards.put({ ...board, updatedAt: 1 });
+        vi.spyOn(db.recordings, 'bulkGet').mockResolvedValueOnce([gone(stored)]);
+        const write = vi.spyOn(db.recordings, 'bulkPut');
+        await backups.importBackup(backup, 'merge');
+        expect(write.mock.calls[0][0]).toMatchObject([{ id }]);
+        vi.restoreAllMocks();
+        expect((await talk.get(board.id))?.cells[0]?.recordingId).toBe(id);
+        expect((await recordings.get(id))?.blob.size).toBe(stored.blob.size);
+      });
     });
 
     it('a complete export says the recordings are included', async () => {

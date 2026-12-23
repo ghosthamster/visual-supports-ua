@@ -29,6 +29,7 @@ import {
   resolveKidTiles,
 } from '../../features/kid-home/kid-home-config';
 import { KidHomeStore } from '../../features/kid-home/kid-home-store';
+import { inMemory, readablePicture } from '../in-memory';
 import { normalizeNumberShapeSettings } from '../number-shapes';
 import { normalizeShelterPack } from '../shelter-pack';
 import {
@@ -139,6 +140,14 @@ export interface RecordingExportInfo {
   bytes: number;
   /** True when all of them fit into a backup. */
   fits: boolean;
+}
+
+/** What a backup lacks because the browser lost the file (see `inMemory`). */
+export interface UnreadableFiles {
+  /** The labels of photos; the file carries their records without a picture. */
+  photos: string[];
+  /** How many recordings. */
+  recordings: number;
 }
 
 export function megabytes(bytes: number): string {
@@ -488,7 +497,7 @@ function parseBackup(text: string) {
         backup.recordingsIncluded === false && Number.isInteger(backup.recordingsOmitted)
           ? Math.max(0, backup.recordingsOmitted!)
           : 0,
-      /** The exporting device chose to leave the recordings out, so absent clips mean «unknown». */
+      /** The exporting device left recordings out, all or some, so absent clips mean «unknown». */
       withoutRecordings: backup.recordingsIncluded === false,
     };
   } catch {
@@ -735,8 +744,17 @@ export class BackupService {
    * Builds the backup file. Recordings are never dropped silently: when they do not all fit,
    * this throws {@link RecordingsTooLargeError} unless the caller chose `recordings: 'omit'`, in
    * which case the file says so (`recordingsIncluded: false`).
+   *
+   * A photo or recording that can no longer be read never stops the rest from being saved. The
+   * record of such a photo stays in the file, so its label survives and a merge finds the picture
+   * on a device that still has it. `onUnreadable` is called when there are any: tell the teacher.
    */
-  async exportBackup(options: { recordings?: 'include' | 'omit' } = {}): Promise<Blob> {
+  async exportBackup(
+    options: {
+      recordings?: 'include' | 'omit';
+      onUnreadable?: (files: UnreadableFiles) => void;
+    } = {},
+  ): Promise<Blob> {
     const db = this.db;
     const [
       symbols,
@@ -783,8 +801,14 @@ export class BackupService {
     // the browser as a Blob part, so their text is never all in memory at once.
     const binaries = new BinaryParts();
     const backupRecordings: BackupRecording[] = [];
+    const unreadable: UnreadableFiles = { photos: [], recordings: 0 };
     for (const { blob, mimeType, id, durationMs, createdAt } of kept) {
-      const audioBase64 = await encodeImage(new Blob([blob], { type: mimeType }));
+      const readable = await inMemory(blob).catch(() => undefined);
+      if (!readable) {
+        unreadable.recordings++;
+        continue;
+      }
+      const audioBase64 = await encodeImage(new Blob([readable], { type: mimeType }));
       const item: BackupRecording = { id, mimeType, durationMs, createdAt, audioBase64 };
       // Older versions could store clips below the minimum accepted on restore.
       if (!validBackupRecording(item)) {
@@ -794,10 +818,14 @@ export class BackupService {
     }
     const backupSymbols: BackupFile['symbols'] = [];
     for (const { imageBlob, ...symbol } of symbols) {
-      backupSymbols.push({
-        ...symbol,
-        imageBase64: imageBlob ? binaries.add(await encodeImage(imageBlob)) : undefined,
-      });
+      const image = await readablePicture({ id: symbol.id, imageBlob }, (id) => db.symbols.get(id));
+      if (image) {
+        backupSymbols.push({ ...symbol, imageBase64: binaries.add(await encodeImage(image)) });
+        continue;
+      }
+      // A pictogram whose file is gone can be downloaded again; a photo cannot.
+      if (imageBlob && !symbol.imageUrl) unreadable.photos.push(symbol.labelUk);
+      backupSymbols.push({ ...symbol, imageVersion: undefined });
     }
     const exportedAt = new Date().toISOString();
     const build = (carried: BackupRecording[], omitted: boolean): Blob => {
@@ -829,13 +857,20 @@ export class BackupService {
         childProfiles,
         settings,
         recordings: carried,
-        recordingsIncluded: !omitted,
-        ...(omitted ? { recordingsOmitted: info.count } : {}),
+        // Also false when some could not be read: an import then never takes an absent clip for one
+        // the teacher removed, and a device that still has it keeps it.
+        recordingsIncluded: !omitted && !unreadable.recordings,
+        ...(omitted || unreadable.recordings
+          ? { recordingsOmitted: omitted ? info.count : unreadable.recordings }
+          : {}),
       };
       return new Blob(binaries.splice(JSON.stringify(backup)), { type: 'application/json' });
     };
     const file = build(backupRecordings, omit);
-    if (file.size <= MAX_BACKUP_FILE_BYTES) return file;
+    if (file.size <= MAX_BACKUP_FILE_BYTES) {
+      if (unreadable.photos.length || unreadable.recordings) options.onUnreadable?.(unreadable);
+      return file;
+    }
     // Offer to leave the recordings out only when the file without them could be restored.
     if (!kept.length || build([], true).size > MAX_BACKUP_FILE_BYTES) throw tooLarge;
     throw new RecordingExportError(
@@ -867,6 +902,9 @@ export class BackupService {
       passports: passports.length,
       keyringSets: keyringSets.length,
       symbols: symbols.length,
+      /** Photos of which the file has only the label. */
+      photosMissing: symbols.filter(({ source, imageBlob }) => source === 'photo' && !imageBlob)
+        .length,
       profiles: childProfiles.length,
       recordings: recordings.length,
       recordingsOmitted,
@@ -934,7 +972,10 @@ export class BackupService {
           existing.source === incoming.source &&
           (!incoming.imageBlob ||
             !existing.imageBlob ||
-            (await Dexie.waitFor(sameBytes(existing.imageBlob, incoming.imageBlob))))
+            // The local file is unreadable (see inMemory): same id and size, so the backup restores it.
+            (await Dexie.waitFor(
+              sameBytes(existing.imageBlob, incoming.imageBlob).catch(() => true),
+            )))
         )
           break;
         do {
@@ -951,7 +992,19 @@ export class BackupService {
         reserved.add(incoming.id);
         remap.set(original, incoming.id);
       }
-      merged.push(mergeSymbol(incoming, existing));
+      const next = mergeSymbol(incoming, existing);
+      if (existing?.imageBlob && next.imageBlob === existing.imageBlob) {
+        try {
+          next.imageBlob = await Dexie.waitFor(inMemory(existing.imageBlob));
+        } catch {
+          // Unreadable (see inMemory). A photo has no other copy, so its record stays as it is.
+          if (!next.imageUrl) continue;
+          // A pictogram keeps its address and is downloaded again.
+          delete next.imageBlob;
+          delete next.imageVersion;
+        }
+      }
+      merged.push(next);
     }
     await this.db.symbols.bulkPut(merged);
     return remap;
@@ -981,12 +1034,20 @@ export class BackupService {
         continue;
       }
       // Blob reads are asynchronous outside IndexedDB. Keep the write transaction alive.
-      if (await Dexie.waitFor(sameBytes(existing.blob, clip.blob))) continue;
+      const same = await Dexie.waitFor(
+        sameBytes(existing.blob, clip.blob).catch(() => 'unreadable' as const),
+      );
+      if (same === true) continue;
+      if (same === 'unreadable') {
+        // Same id and size, but the local file is gone (see inMemory): the backup restores it.
+        additions.push(clip);
+        continue;
+      }
       const id = newId();
       remap.set(clip.id, id);
       additions.push({ ...clip, id });
     }
-    await this.db.recordings.bulkAdd(additions);
+    await this.db.recordings.bulkPut(additions);
     for (const item of owners) {
       if (item?.recordingId) item.recordingId = remap.get(item.recordingId) ?? item.recordingId;
     }

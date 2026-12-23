@@ -1,5 +1,6 @@
 import {
   ApplicationConfig,
+  DOCUMENT,
   inject,
   Injector,
   isDevMode,
@@ -9,6 +10,7 @@ import {
 import { provideRouter, TitleStrategy, withInMemoryScrolling } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { AppTitleStrategy } from './core/app-title-strategy';
+import { focusClickedControls } from './core/click-focus';
 import { routes } from './app.routes';
 import { RecordingRepository } from './core/services/recording-repository';
 import { StorageHealthService } from './core/services/storage-health.service';
@@ -21,6 +23,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideAppInitializer(() => inject(KidLock).start()),
+    provideAppInitializer(() => focusClickedControls(inject(DOCUMENT))),
     // Not awaited, so it never delays start-up: it only starts the sweep.
     provideAppInitializer(() => {
       inject(RecordingRepository).sweepOrphansAtStartup();
