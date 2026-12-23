@@ -98,6 +98,12 @@ export class PassportEditorPage {
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly announcement = signal('');
+  /** The last removed item and its place, for «Повернути». */
+  protected readonly removed = signal<{
+    section: PassportSectionId;
+    index: number;
+    item: PassportItem;
+  } | null>(null);
   protected readonly heading = computed(() => {
     const name = this.data.passport()?.name.trim();
     return name ? `Паспорт: ${name}` : 'Паспорт дитини';
@@ -160,9 +166,33 @@ export class PassportEditorPage {
   /** A second delete within 350 ms is ignored: the next item would slide under the pointer. */
   protected removeItem(meta: PassportSectionMeta, index: number, event?: Event): void {
     if (event && !this.rowDeleteGuard.allow(event)) return;
+    const item = this.data.passport()?.sections[meta.id][index];
+    if (!item) return;
     this.changeItems(meta.id, (items) => items.filter((_, i) => i !== index), false);
-    this.announcement.set(`Пункт ${index + 1} розділу «${meta.title}» видалено.`);
+    // An empty item is nothing to bring back.
+    const filled = !!item.text.trim() || !!item.symbolId;
+    this.removed.set(filled ? { section: meta.id, index, item } : null);
+    this.announcement.set(
+      `Пункт ${index + 1} розділу «${meta.title}» видалено.${filled ? ' Його можна повернути.' : ''}`,
+    );
     this.focus(`#add-${meta.id}`);
+  }
+
+  /** Puts the last removed item back. The second click of a double «Видалити» does not count. */
+  protected restoreItem(meta: PassportSectionMeta, event: Event): void {
+    const removed = this.removed();
+    const items = this.data.passport()?.sections[meta.id];
+    if (!items || removed?.section !== meta.id) return;
+    if (items.length >= MAX_PASSPORT_ITEMS_PER_SECTION || !this.rowDeleteGuard.allow(event)) return;
+    const index = Math.min(removed.index, items.length);
+    this.removed.set(null);
+    this.changeItems(
+      meta.id,
+      (all) => [...all.slice(0, index), removed.item, ...all.slice(index)],
+      false,
+    );
+    this.announcement.set(`Пункт ${index + 1} розділу «${meta.title}» повернуто.`);
+    this.focus(`#item-${meta.id}-${index}`);
   }
 
   protected moveItem(meta: PassportSectionMeta, index: number, delta: -1 | 1): void {
@@ -367,6 +397,7 @@ export class PassportEditorPage {
     this.saving = undefined;
     this.error.set('');
     this.notice.set('');
+    this.removed.set(null);
     await this.data.load(id);
     if (generation === this.generation) this.status.set('saved');
   }

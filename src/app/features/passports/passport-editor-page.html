@@ -250,6 +250,17 @@
       >
         + Додати пункт
       </button>
+      @if (removed()?.section === meta.id) {
+        <button
+          type="button"
+          class="vs-btn vs-btn--quiet restore-btn"
+          [disabled]="items.length >= maxItems"
+          [attr.aria-label]="'Повернути видалений пункт розділу «' + meta.title + '»'"
+          (click)="restoreItem(meta, $event)"
+        >
+          Повернути видалене
+        </button>
+      }
       @if (items.length >= maxItems) {
         <span class="limit-note">Це найбільше пунктів у розділі.</span>
       }

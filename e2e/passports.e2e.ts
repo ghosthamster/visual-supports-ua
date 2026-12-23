@@ -104,7 +104,9 @@ test('creates a passport, edits it, reads it aloud, prints it and passes the acc
   await expect(added).toBeFocused();
   await added.fill('Пити сік через трубочку');
   await likes
-    .getByRole('button', { name: `Картинка пункту ${before + 1} розділу «Мені подобається»: обрати` })
+    .getByRole('button', {
+      name: `Картинка пункту ${before + 1} розділу «Мені подобається»: обрати`,
+    })
     .click();
   const picker = page.getByRole('dialog', { name: 'Вибір символу' });
   await picker.getByRole('searchbox').fill('пити');
@@ -201,10 +203,17 @@ for (const template of PASSPORT_TEMPLATES) {
     const count = await sheets.count();
     expect(count).toBeLessThanOrEqual(2);
     await page.emulateMedia({ media: 'print' });
-    expect(await page.locator('.passport-page').evaluateAll((pages) =>
-      pages.every((sheet) => sheet.scrollHeight <= sheet.clientHeight + 1 &&
-        sheet.scrollWidth <= sheet.clientWidth + 1),
-    )).toBe(true);
+    expect(
+      await page
+        .locator('.passport-page')
+        .evaluateAll((pages) =>
+          pages.every(
+            (sheet) =>
+              sheet.scrollHeight <= sheet.clientHeight + 1 &&
+              sheet.scrollWidth <= sheet.clientWidth + 1,
+          ),
+        ),
+    ).toBe(true);
     const pdf = await page.pdf({ format: 'A4', printBackground: true });
     expect(countPdfPages(pdf), 'PDF pages').toBe(count);
   });
@@ -344,3 +353,32 @@ for (const theme of ['day', 'contrast'] as const) {
     expect(await horizontalOverflow(page), 'print @ 320px').toBe(0);
   });
 }
+
+test('a removed item can be put back in its place', async ({ page }) => {
+  await createFromTemplate(page);
+  const likes = page.getByRole('region', { name: 'Мені подобається' });
+  const texts = () =>
+    likes
+      .locator('[id^="item-"]')
+      .evaluateAll((all) => all.map((field) => (field as HTMLInputElement).value));
+  await expect(likes.locator('li.item').first()).toBeVisible();
+  const before = await texts();
+  const pictures = await likes.locator('.picture-slot img').count();
+  const restore = likes.getByRole('button', { name: /^Повернути видалений пункт/ });
+
+  await likes.getByRole('button', { name: /^Видалити пункт 1 / }).click();
+  await expect(likes.locator('li.item')).toHaveCount(before.length - 1);
+  await expect(restore).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Повернути видалений пункт/ })).toHaveCount(1);
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  await restore.press('Enter');
+  expect(await texts()).toEqual(before);
+  await expect(likes.locator('.picture-slot img')).toHaveCount(pictures);
+  await expect(likes.locator('[id^="item-"]').first()).toBeFocused();
+  await expect(restore).toHaveCount(0);
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  await page.reload();
+  await expect(likes.locator('li.item')).toHaveCount(before.length);
+  expect(await texts()).toEqual(before);
+});

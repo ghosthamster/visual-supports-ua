@@ -137,7 +137,6 @@ h2 {
   line-height: var(--leading-tight);
 }
 
-
 .field--wide {
   flex: 2 1 18rem;
 }
@@ -191,4 +190,14 @@ h2 {
 
 .settings-panel + .settings-panel {
   margin-top: var(--space-3);
+}
+
+.undo-row {
+  list-style: none;
+
+  .vs-btn {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 }
