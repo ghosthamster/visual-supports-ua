@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DOCUMENT,
   effect,
   ElementRef,
@@ -16,11 +17,18 @@ import {
 } from '@angular/core';
 import { MAX_RECORDING_MS, type RecordingRecord } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
-import { VoiceRecorderService } from '../../core/services/voice-recorder.service';
+import {
+  type RecordedClip,
+  VoiceRecorderService,
+} from '../../core/services/voice-recorder.service';
 import { saveErrorMessage } from '../../core/storage-errors';
 
 /** The screen reader is told when this many seconds are left. */
 const WARN_SECONDS_LEFT = 3;
+
+/** Asked before leaving an editor while an interrupted recording waits for a decision. */
+export const FRAGMENT_QUESTION =
+  'Уривок перерваного запису ще не збережено, і він зникне. Вийти без нього?';
 
 /**
  * Record, play back, re-record and delete a teacher's own voice for one card or level. The clip
@@ -42,6 +50,49 @@ const WARN_SECONDS_LEFT = 3;
           </button>
           <button type="button" class="vs-btn vs-btn--secondary" (click)="cancelRecording()">
             Скасувати
+          </button>
+        </div>
+      } @else if (fragment(); as clip) {
+        <p role="alert" class="time">
+          Запис перервався: мікрофон вимкнувся. Уривок ще не збережено ({{ fragmentSeconds(clip) }}
+          с).
+          @if (recordingId()) {
+            Попередній запис лишився без змін.
+          }
+        </p>
+        <div class="row">
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary"
+            data-primary
+            [disabled]="working()"
+            (click)="togglePlay()"
+          >
+            {{ playing() ? 'Зупинити' : 'Прослухати уривок' }}
+          </button>
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary"
+            [disabled]="working()"
+            (click)="record()"
+          >
+            Записати ще раз
+          </button>
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary"
+            [disabled]="working()"
+            (click)="useFragment(clip)"
+          >
+            Використати уривок
+          </button>
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary"
+            [disabled]="working()"
+            (click)="dropFragment()"
+          >
+            {{ recordingId() ? 'Залишити попередній запис' : 'Відкинути уривок' }}
           </button>
         </div>
       } @else {
@@ -155,13 +206,18 @@ export class VoiceRecorder implements OnChanges, OnDestroy {
   protected readonly max = MAX_RECORDING_MS / 1000;
   protected readonly playing = signal(false);
   protected readonly message = signal('');
-  readonly busy = signal(false);
+  /** Asking for the microphone, recording or storing. */
+  readonly working = signal(false);
+  /** What an interrupted recording left. It is not stored until the teacher chooses to use it. */
+  readonly fragment = signal<RecordedClip | undefined>(undefined);
+  /** Also while the teacher decides about a fragment: the controls must keep their card or page. */
+  readonly busy = computed(() => this.working() || !!this.fragment());
   private capture?: Promise<void>;
 
   /** After Stop, keep the owner alive until the stored id has been handed over. */
   pendingStore(): Promise<void> | undefined {
     const state = this.recorder.state();
-    return this.busy() && (state === 'stopping' || state === 'idle') ? this.capture : undefined;
+    return this.working() && (state === 'stopping' || state === 'idle') ? this.capture : undefined;
   }
   protected readonly announcements = signal<{ id: number; text: string }[]>([]);
   private audio?: HTMLAudioElement;
@@ -208,7 +264,12 @@ export class VoiceRecorder implements OnChanges, OnDestroy {
     if (changes['drafts'] && !changes['drafts'].firstChange && this.busy()) {
       this.recordGeneration++;
       this.recorder.cancel();
+      this.fragment.set(undefined);
     }
+  }
+
+  protected fragmentSeconds(clip: RecordedClip): number {
+    return Math.max(1, Math.round(clip.durationMs / 1000));
   }
 
   protected seconds(): number {
@@ -243,42 +304,65 @@ export class VoiceRecorder implements OnChanges, OnDestroy {
   }
 
   protected record(): void {
-    this.capture = this.captureAndStore();
+    this.capture = this.work(async (generation) => {
+      const clip = await this.recorder.record();
+      if (!clip || generation !== this.recordGeneration) return;
+      // A fragment from before is kept until something better is stored.
+      if (clip.interrupted) this.fragment.set(clip);
+      else await this.store(clip, generation);
+    });
   }
 
-  private async captureAndStore(): Promise<void> {
+  protected useFragment(clip: RecordedClip): void {
+    this.capture = this.work((generation) => this.store(clip, generation));
+  }
+
+  protected dropFragment(): void {
+    this.playGeneration++;
+    this.stopPlayback();
+    this.message.set('');
+    this.recorder.error.set('');
+    this.fragment.set(undefined);
+    this.announce('Уривок відкинуто');
+    this.moveFocus();
+  }
+
+  private async work(task: (generation: number) => Promise<void>): Promise<void> {
     this.playGeneration++;
     this.stopPlayback();
     this.message.set('');
     const generation = ++this.recordGeneration;
-    this.busy.set(true);
+    this.working.set(true);
     try {
-      const clip = await this.recorder.record();
-      if (!clip || generation !== this.recordGeneration) return;
-      const drafts = this.drafts();
-      let id: string;
-      try {
-        id = await this.repo.add(clip.blob, clip.durationMs, drafts);
-      } catch (error) {
-        if (generation === this.recordGeneration) {
-          this.message.set(saveErrorMessage(error, 'Не вдалося зберегти запис. Спробуйте ще раз.'));
-        }
-        return;
-      }
-      if (generation !== this.recordGeneration) {
-        // Closed or superseded while the clip was being stored: nobody owns it, so remove it.
-        if (drafts) drafts.delete(id);
-        else await this.repo.delete(id).catch(() => undefined);
-        return;
-      }
-      if (!drafts) this.announce('Запис збережено');
-      this.recorded.emit(id);
+      await task(generation);
     } finally {
       if (!this.destroyed) {
-        this.busy.set(false);
+        this.working.set(false);
         this.moveFocus();
       }
     }
+  }
+
+  private async store(clip: RecordedClip, generation: number): Promise<void> {
+    const drafts = this.drafts();
+    let id: string;
+    try {
+      id = await this.repo.add(clip.blob, clip.durationMs, drafts);
+    } catch (error) {
+      if (generation === this.recordGeneration) {
+        this.message.set(saveErrorMessage(error, 'Не вдалося зберегти запис. Спробуйте ще раз.'));
+      }
+      return;
+    }
+    if (generation !== this.recordGeneration) {
+      // Closed or superseded while the clip was being stored: nobody owns it, so remove it.
+      if (drafts) drafts.delete(id);
+      else await this.repo.delete(id).catch(() => undefined);
+      return;
+    }
+    this.fragment.set(undefined);
+    if (!drafts) this.announce('Запис збережено');
+    this.recorded.emit(id);
   }
 
   protected remove(): void {
@@ -292,12 +376,13 @@ export class VoiceRecorder implements OnChanges, OnDestroy {
   protected async togglePlay(): Promise<void> {
     if (this.playing()) return this.stopPlayback();
     const id = this.recordingId();
+    const fragment = this.fragment();
     const AudioCtor = this.win?.Audio;
-    if (!id || !AudioCtor) return;
+    if ((!id && !fragment) || !AudioCtor) return;
     this.message.set('');
     const generation = ++this.playGeneration;
     try {
-      const blob = this.drafts()?.get(id)?.blob ?? (await this.repo.blobs([id])).get(id);
+      const blob = fragment ? fragment.blob : await this.storedBlob(id!);
       if (generation !== this.playGeneration) return;
       if (!blob) throw new Error('missing');
       this.stopPlayback();
@@ -323,6 +408,10 @@ export class VoiceRecorder implements OnChanges, OnDestroy {
           : 'Не вдалося відтворити запис.',
       );
     }
+  }
+
+  private async storedBlob(id: string): Promise<Blob | undefined> {
+    return this.drafts()?.get(id)?.blob ?? (await this.repo.blobs([id])).get(id);
   }
 
   private stopPlayback(): void {

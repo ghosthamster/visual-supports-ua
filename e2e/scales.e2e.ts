@@ -332,3 +332,25 @@ test('a long unbroken title wraps in kid show mode and in print', async ({ page 
     expect(await sheetTitle.evaluate(fits), `${mode} title not clipped`).toBe(true);
   }
 });
+
+test('an empty level label holds back only itself', async ({ page }) => {
+  await page.goto('/scales');
+  await page.getByRole('button', { name: /^Мій голос/ }).click();
+  await page.waitForURL(/\/scales\/[^/]+$/);
+  const label = (n: number) => page.getByLabel(`Підпис рівня ${n}`, { exact: true });
+  const before = await label(5).inputValue();
+  await label(5).fill('');
+  await label(1).fill('Зовсім тихо');
+  await expect(page.locator('app-save-problem')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.save-status')).toHaveText('Збережено не все');
+
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.type());
+    void dialog.accept();
+  });
+  await page.reload();
+  expect(asked).toEqual(['beforeunload']);
+  await expect(label(1)).toHaveValue('Зовсім тихо');
+  await expect(label(5)).toHaveValue(before);
+});
