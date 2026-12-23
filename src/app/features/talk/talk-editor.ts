@@ -17,6 +17,7 @@ import type { SymbolRecord } from '../../core/models';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
+import { saveErrorMessage, storageErrorMessage } from '../../core/storage-errors';
 import {
   grid,
   GRID_SIZES,
@@ -149,8 +150,9 @@ export class TalkEditor {
           replaceUrl: true,
         });
       }
-    } catch {
-      if (!this.destroy.destroyed) this.error.set('Не вдалося відкрити дошку.');
+    } catch (error) {
+      if (this.destroy.destroyed) return;
+      this.error.set(storageErrorMessage(error) ?? 'Не вдалося відкрити дошку.');
     }
   }
 
@@ -326,11 +328,7 @@ export class TalkEditor {
       }
     } catch (error) {
       this.status.set('failed');
-      this.error.set(
-        error instanceof Error && error.name === 'Error'
-          ? error.message
-          : 'Не вдалося зберегти дошку.',
-      );
+      this.error.set(saveErrorMessage(error, 'Не вдалося зберегти дошку.'));
     } finally {
       this.saving = undefined;
     }

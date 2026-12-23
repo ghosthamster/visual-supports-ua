@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { SymbolRecord } from '../../core/models';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { storageErrorMessage } from '../../core/storage-errors';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import type { TalkBoard } from '../../core/talk-board';
 import { KidSession, kidReturnQuery } from '../kid-home/kid-session';
@@ -171,8 +172,9 @@ export class TalkShowPage {
       if (gen !== this.generation) return;
       this.records.set(pictures);
       this.board.set(board);
-    } catch {
-      if (gen === this.generation) this.error.set('Не вдалося відкрити дошку.');
+    } catch (error) {
+      if (gen !== this.generation) return;
+      this.error.set(storageErrorMessage(error) ?? 'Не вдалося відкрити дошку.');
     }
   }
 }
