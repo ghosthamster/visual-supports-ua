@@ -41,8 +41,8 @@ const ADVANCES: Record<BoardFontName, Record<number, string>> = {
     40: 'Jft',
     45: 'r-',
     50: 'гґ?czстs',
-    55: 'єзvyуe',
-    60: 'еьakxаяГҐFLвкхчouбо0123456789hn',
+    55: 'єзуe',
+    60: 'vyеьakxаяГҐFLвкхчouбо0123456789hn',
     65: 'лЕbdpqEийнпgZдрЗТTYцS',
     70: 'РPУБЄСЬCХKXмВКЯBR',
     75: 'ЧVGUАИЙAN',
@@ -101,9 +101,9 @@ function lineCount(text: string, font: BoardFontName, widthEms: number): number 
   const space = textEms(' ', font);
   let lines = 1;
   let used = 0;
-  // A no-break space joins its words; a hyphen allows a new line after it.
+  // A no-break space joins its words; a hyphen or a slash allows a new line after it.
   for (const word of text.split(/[^\S\u00a0\u202f]+/u).filter(Boolean)) {
-    word.split(/(?<=\p{L}-)(?=\p{L})/u).forEach((part, index) => {
+    word.split(/(?<=\p{L}[-/])(?=\p{L})/u).forEach((part, index) => {
       const width = textEms(part, font);
       if (width > widthEms) lines = Infinity;
       const gap = used && index === 0 ? space : 0;

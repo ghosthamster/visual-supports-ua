@@ -11,6 +11,7 @@ import {
   KEYRING_CROP_MARK_MM,
   KEYRING_HOLE_BAND_MM,
   KEYRING_HOLE_DIAMETER_MM,
+  KEYRING_PADDING_MM,
   KEYRING_SIZE_LABEL,
   KEYRING_SIZE_MM,
   keyringCutLines,
@@ -53,6 +54,7 @@ export class KeyringPrint {
   protected readonly crop = KEYRING_CROP_MARK_MM;
   protected readonly holeDiameter = KEYRING_HOLE_DIAMETER_MM;
   protected readonly holeBand = KEYRING_HOLE_BAND_MM;
+  protected readonly padding = KEYRING_PADDING_MM;
   protected readonly radius = KEYRING_CORNER_RADIUS_MM;
 
   protected panels(page: KeyringPage, card: KeyringCard): Panel[] {
@@ -110,7 +112,7 @@ export class KeyringPrint {
 
   protected fontPt(panel: Panel): number {
     const role = panel.role === 'back' ? 'back' : this.image(panel.card) ? 'front' : 'only';
-    return keyringLabelPt(this.set().size, role, panel.card.label);
+    return keyringLabelPt(this.set().size, role, this.text(panel.card), this.set().fontFamily);
   }
 
   protected sideLabel(page: KeyringPage): string {

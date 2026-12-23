@@ -5,6 +5,7 @@
     [class.panel--band-bottom]="band(panel) === 'bottom'"
     [style.height.mm]="panel.heightMm"
     [style.--hole-band]="holeBand + 'mm'"
+    [style.--padding]="padding + 'mm'"
     [attr.data-role]="panel.role"
   >
     <div class="panel-content" [class.is-rotated]="panel.rotate">
@@ -46,8 +47,8 @@
 <div class="no-print" role="status">
   @if (failedUrls().size) {
     <p>
-      Не всі малюнки завантажилися. Замість них на картках будуть підписи.
-      Перевірте картки й натисніть «Друкувати».
+      Не всі малюнки завантажилися. Замість них на картках будуть підписи. Перевірте картки й
+      натисніть «Друкувати».
     </p>
   }
 </div>
