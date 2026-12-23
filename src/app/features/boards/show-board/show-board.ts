@@ -14,6 +14,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { ignoreHoldRelease } from '../../../core/hold-release';
 import { reducedMotionSignal } from '../board-motion';
 import { ShowSoundService } from '../show-sound.service';
 
@@ -195,6 +196,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
       this.holdingAction.set(null);
       this.holdStep.set(0);
       this.armCompletedViaHold(action, HOLD_COMPLETE_SAFETY_MS);
+      ignoreHoldRelease(this.document.defaultView);
       this.executeAction(action);
     }, SHOW_EXIT_HOLD_MS);
   }

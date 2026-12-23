@@ -15,6 +15,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, from, of } from 'rxjs';
+import { ignoreHoldRelease } from '../../core/hold-release';
 import type { Board, Story } from '../../core/models';
 import type { Scale } from '../../core/scale';
 import { BoardRepository } from '../../core/services/board-repository';
@@ -237,6 +238,7 @@ export class KidScreenPage {
       this.holding.set(false);
       this.holdStep.set(0);
       this.armCompletedViaHold();
+      ignoreHoldRelease(this.document.defaultView);
       this.openAdultGate();
     }, ADULT_EXIT_HOLD_MS);
   }
