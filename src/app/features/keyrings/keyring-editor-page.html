@@ -234,13 +234,21 @@
                 [attr.maxlength]="maxLabelLength"
                 [value]="card.label"
                 [attr.aria-invalid]="labelNote(card) ? 'true' : null"
-                [attr.aria-describedby]="labelNote(card) ? 'card-label-error-' + i : null"
+                [attr.aria-describedby]="
+                  labelNote(card)
+                    ? 'card-label-error-' + i
+                    : tooLong().has(card.id)
+                      ? 'card-label-long-' + i
+                      : null
+                "
                 (input)="onCardLabel(i, labelInput.value)"
                 (blur)="onCardBlur(i, labelInput)"
               />
             </label>
             @if (labelNote(card); as note) {
               <p class="field-error" [id]="'card-label-error-' + i">{{ note }}</p>
+            } @else if (tooLong().has(card.id)) {
+              <p class="label-long" [id]="'card-label-long-' + i">{{ longLabelNote() }}</p>
             }
 
             <div class="card-actions" role="group" [attr.aria-label]="'Дії з карткою ' + (i + 1)">

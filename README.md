@@ -71,6 +71,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Keyring cards (`/keyrings`, «Картки на брелок»):** small picture cards (S/M/L) to carry on
   a ring or lanyard, with 3 ready-made sets (requests, emotions and more), an editor, a full-screen
   show view and A4 printing as single-sided, duplex or fold cards with a punch-hole corner.
+  The editor says beside a card when its label is too long for the card size.
   Stored in the `keyringSets` table (Dexie v7) and included in backups (schema 9, written only
   when keyring sets exist; schema 8 when only passports exist).
 - **Communication boards (`/talk`, «Дошки спілкування»):** symbol grids with **25 ready-made

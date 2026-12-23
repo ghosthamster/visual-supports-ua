@@ -2,10 +2,12 @@ import type {
   KeyringCard,
   KeyringFont,
   KeyringHoleCorner,
+  KeyringSet,
   KeyringSides,
   KeyringSize,
 } from '../../core/keyring';
-import { fitLabel } from '../boards/label-fit';
+import { fitLabel, type LabelFit } from '../boards/label-fit';
+import { formatCardLabel } from '../card-sets/card-sets.data';
 
 /**
  * Print geometry of «Картки на брелок». Everything is in millimetres on an A4 portrait sheet
@@ -248,12 +250,12 @@ const SMALLEST_LABEL_PT = 5;
  * label keeps the full size on up to two lines and shrinks only when they are not enough. A label
  * that is the whole card gets smaller with its length. No word is broken.
  */
-export function keyringLabelPt(
+function keyringLabelFit(
   size: KeyringSize,
   role: 'front' | 'back' | 'only',
   label: string,
   font: KeyringFont,
-): number {
+): LabelFit {
   const text = label.trim();
   const front = role === 'front';
   const factor = text.length <= 12 ? 1 : text.length <= 20 ? 0.8 : text.length <= 30 ? 0.65 : 0.55;
@@ -265,5 +267,28 @@ export function keyringLabelPt(
     minPt: SMALLEST_LABEL_PT,
     lines: front ? 2 : 3,
     maxLines: front ? 2 : 3,
-  }).pt;
+  });
+}
+
+/** The size from {@link keyringLabelFit}, in points. */
+export const keyringLabelPt = (...label: Parameters<typeof keyringLabelFit>): number =>
+  keyringLabelFit(...label).pt;
+
+/** Smaller than this a label is hard to read on a card in the hand. */
+const READABLE_LABEL_PT = 7;
+
+/** True when some side of the printed card has a tiny label, or one with a broken word. */
+export function keyringLabelTooLong(
+  card: Pick<KeyringCard, 'label' | 'symbolId'>,
+  set: Pick<KeyringSet, 'size' | 'sides' | 'labelPosition' | 'letterCase' | 'fontFamily'>,
+): boolean {
+  const roles: ('front' | 'back' | 'only')[] = [];
+  if (!card.symbolId) roles.push('only');
+  else if (set.labelPosition !== 'none') roles.push('front');
+  if (set.sides !== 'single') roles.push('back');
+  const text = formatCardLabel(card.label, set.letterCase);
+  return roles.some((role) => {
+    const { pt, fits } = keyringLabelFit(set.size, role, text, set.fontFamily);
+    return !fits || pt < READABLE_LABEL_PT;
+  });
 }
