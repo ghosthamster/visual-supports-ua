@@ -211,5 +211,7 @@
 
   .timer-controls .pick-btn {
     width: 100%;
+    /* Enlarged text does not fit on one line. */
+    white-space: normal;
   }
 }
