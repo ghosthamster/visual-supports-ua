@@ -50,9 +50,9 @@ test('the printed answer key says which steps may change places', async ({ page 
   await page.goto('/activities');
   await page.getByRole('button', { name: 'Послідовність', exact: true }).click();
   const choose = async (title: string) => {
-    const select = page.getByLabel('Послідовність', { exact: true });
-    const option = select.locator('option', { hasText: title });
-    await select.selectOption((await option.getAttribute('value'))!);
+    const option = page.locator('option', { hasText: title });
+    const select = page.locator('select', { has: option });
+    await select.selectOption({ label: (await option.innerText()).trim() });
   };
   await choose('Ранок');
   await page.getByLabel('Аркуш із відповідями').check();

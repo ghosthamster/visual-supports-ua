@@ -198,7 +198,7 @@ for (const [width, height] of [
   [768, 1024],
   [1024, 768],
 ]) {
-  test(`the task and all its answers fit a ${width}x${height} screen`, async ({ page }, info) => {
+  test(`the task and all its answers fit a ${width}x${height} screen`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/number-shapes');
     await page.getByLabel('Показати числа на фігурах').check();
@@ -228,12 +228,6 @@ for (const [width, height] of [
           };
         });
       const before = await measure();
-      await info.attach(`${kind}-${width}x${height}`, {
-        body: await page.screenshot({
-          path: process.env['SHOTS'] && `${process.env['SHOTS']}/ns-${kind}-${width}x${height}.png`,
-        }),
-        contentType: 'image/png',
-      });
       expect(before.scrolls).toBeLessThanOrEqual(0);
       for (const { x, y, w, h } of [...before.answers, ...before.parts]) {
         expect(x).toBeGreaterThanOrEqual(0);

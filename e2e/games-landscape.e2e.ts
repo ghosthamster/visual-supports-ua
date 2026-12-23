@@ -51,8 +51,6 @@ for (const [width, height] of [
       await page.setViewportSize({ width, height });
       const board = await open(page, game, count, name === 'sort-long');
       await expect(board.locator(cards).first()).toBeVisible();
-      const shots = process.env['SHOTS'];
-      if (shots) await page.screenshot({ path: `${shots}/g-${name}-${width}x${height}.png` });
       const seen = await board.evaluate((el, selector) => {
         const boxes = (of: string) =>
           Array.from(el.querySelectorAll(of), (node) => {
