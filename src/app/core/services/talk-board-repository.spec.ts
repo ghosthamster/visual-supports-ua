@@ -190,4 +190,25 @@ describe('TalkBoardRepository', () => {
       expect(spy).not.toHaveBeenCalled();
     });
   });
+
+  it('duplicates a board once per «(копія)», and a shared recording outlives either of them', async () => {
+    await db.recordings.add({
+      id: 'voice',
+      blob: new Blob(['x'], { type: 'audio/webm' }),
+      mimeType: 'audio/webm',
+      durationMs: 1,
+      createdAt: 1,
+    });
+    const { id } = await repo.create('Урок', [
+      { symbolId: 'arasaac:1', label: 'вода', recordingId: 'voice' },
+    ]);
+    const copy = await repo.duplicate(id);
+    expect(copy.id).not.toBe(id);
+    expect(copy.title).toBe('Урок (копія)');
+    expect(copy.cells).toEqual((await repo.get(id))?.cells);
+    expect((await repo.duplicate(copy.id)).title).toBe('Урок (копія)');
+    await repo.delete(id);
+    expect(await db.recordings.get('voice')).toBeDefined();
+    await expect(repo.duplicate(id)).rejects.toThrow('видалено');
+  });
 });

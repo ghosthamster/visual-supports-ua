@@ -99,6 +99,15 @@ import { savedFirst } from '../../core/saved-first';
             <button
               type="button"
               class="vs-btn vs-btn--quiet"
+              [disabled]="busy()"
+              [attr.aria-label]="'Дублювати дошку «' + board.title + '»'"
+              (click)="duplicate(board)"
+            >
+              Дублювати
+            </button>
+            <button
+              type="button"
+              class="vs-btn vs-btn--quiet"
               [attr.aria-label]="'Поділитися дошкою «' + board.title + '»'"
               (click)="share.open()"
             >
@@ -181,6 +190,21 @@ export class TalkList {
           'Не вдалося створити дошку. Перевірте, чи є вільне місце на пристрої.',
         ),
       );
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async duplicate(board: TalkBoard): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.status.set('');
+    try {
+      await this.repo.duplicate(board.id);
+      announceText(this.status, `Копію дошки «${board.title}» створено.`);
+    } catch (error) {
+      this.error.set(saveErrorMessage(error, 'Не вдалося створити копію дошки.'));
     } finally {
       this.busy.set(false);
     }

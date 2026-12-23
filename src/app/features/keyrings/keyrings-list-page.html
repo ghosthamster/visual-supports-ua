@@ -92,6 +92,15 @@
           <button
             type="button"
             class="vs-btn vs-btn--quiet"
+            [disabled]="busy()"
+            [attr.aria-label]="'Дублювати набір «' + set.title + '»'"
+            (click)="duplicate(set)"
+          >
+            Дублювати
+          </button>
+          <button
+            type="button"
+            class="vs-btn vs-btn--quiet"
             [attr.aria-label]="'Поділитися набором «' + set.title + '»'"
             (click)="share.open()"
           >

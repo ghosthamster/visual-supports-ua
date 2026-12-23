@@ -21,6 +21,16 @@ describe('ScaleRepository', () => {
     await db.delete();
   });
 
+  it('duplicates a scale as a valid new one, also with the longest title', async () => {
+    const { id } = await repo.create({ title: 'ш'.repeat(60) });
+    const copy = await repo.duplicate(id);
+    expect(validScale(copy)).toBe(true);
+    expect(copy.id).not.toBe(id);
+    expect(copy.title).toHaveLength(60);
+    expect(copy.title.endsWith(' (копія)')).toBe(true);
+    expect(await repo.get(copy.id)).toEqual(copy);
+  });
+
   it('creates a default 5-level vertical scale, retrieves it, and updates with optimistic concurrency', async () => {
     const created = await repo.create();
     expect(created.title).toBe('Нова шкала');

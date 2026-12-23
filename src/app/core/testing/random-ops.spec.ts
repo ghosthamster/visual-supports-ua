@@ -968,6 +968,30 @@ const editPassport: Op = {
     return `${id} ${parts.join(',')}`;
   },
 };
+const duplicateTalk: Op = {
+  name: 'talk.duplicate',
+  weight: 3,
+  async run(c) {
+    const id = (await pickId(c, 'talkBoards'))!;
+    return (await c.talk.duplicate(id)).id;
+  },
+};
+const duplicateScale: Op = {
+  name: 'scale.duplicate',
+  weight: 3,
+  async run(c) {
+    const id = (await pickId(c, 'scales'))!;
+    return (await c.scales.duplicate(id)).id;
+  },
+};
+const duplicateKeyring: Op = {
+  name: 'keyring.duplicate',
+  weight: 3,
+  async run(c) {
+    const id = (await pickId(c, 'keyringSets'))!;
+    return (await c.keyrings.duplicate(id)).id;
+  },
+};
 const duplicatePassport: Op = {
   name: 'passport.duplicate',
   weight: 3,
@@ -1331,9 +1355,11 @@ const OPS: readonly Op[] = [
   deleteStory,
   storyFromTemplate,
   createTalk,
+  duplicateTalk,
   editTalk,
   deleteTalk,
   createScale,
+  duplicateScale,
   editScale,
   deleteScale,
   createPassport,
@@ -1341,6 +1367,7 @@ const OPS: readonly Op[] = [
   duplicatePassport,
   deletePassport,
   createKeyring,
+  duplicateKeyring,
   editKeyring,
   deleteKeyring,
   takeSnapshot,

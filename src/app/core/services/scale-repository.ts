@@ -3,6 +3,7 @@ import { liveQuery } from 'dexie';
 import type { SymbolRecord } from '../models';
 import {
   defaultScaleLevels,
+  MAX_SCALE_TITLE_LENGTH,
   type Scale,
   type ScaleLevel,
   type ScaleLevelCount,
@@ -11,7 +12,7 @@ import {
 } from '../scale';
 import { recordingIdsOf } from '../recording';
 import { APP_DB } from './app-db';
-import { newId } from './record-utils';
+import { copyTitle, newId } from './record-utils';
 import { deleteUnreferencedRecordings, recordingCleanupTables } from './recording-cleanup';
 
 export interface CreateScaleOptions {
@@ -146,6 +147,25 @@ export class ScaleRepository {
         recordingIdsOf(current.levels).filter((id) => !kept.has(id)),
       );
       return normalized;
+    });
+  }
+
+  /** A copy with the same content; the teacher's recordings, if any, are shared with it. */
+  duplicate(id: string): Promise<Scale> {
+    const { scales } = this.db;
+    return this.db.transaction('rw', scales, async () => {
+      const scale = await scales.get(id);
+      if (!scale) throw new Error('Шкалу вже видалено.');
+      const now = Date.now();
+      const copy: Scale = {
+        ...scale,
+        id: newId(),
+        title: copyTitle(scale.title, MAX_SCALE_TITLE_LENGTH),
+        createdAt: now,
+        updatedAt: now,
+      };
+      await scales.add(copy);
+      return copy;
     });
   }
 

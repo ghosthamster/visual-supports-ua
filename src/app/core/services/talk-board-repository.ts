@@ -4,8 +4,11 @@ import type { SymbolRecord } from '../models';
 import { recordingIdsOf } from '../recording';
 import { grid, GRID_SIZES, TalkBoard, validTalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
-import { newId } from './record-utils';
+import { copyTitle, newId } from './record-utils';
 import { deleteUnreferencedRecordings, recordingCleanupTables } from './recording-cleanup';
+
+/** The same limit as the title field of the editor. */
+const MAX_TITLE_LENGTH = 60;
 
 @Injectable({ providedIn: 'root' })
 export class TalkBoardRepository {
@@ -103,6 +106,25 @@ export class TalkBoardRepository {
         ),
       );
       return saved;
+    });
+  }
+
+  /** A copy with the same content; the teacher's recordings, if any, are shared with it. */
+  duplicate(id: string): Promise<TalkBoard> {
+    const { talkBoards } = this.db;
+    return this.db.transaction('rw', talkBoards, async () => {
+      const board = await talkBoards.get(id);
+      if (!board) throw new Error('Дошку вже видалено.');
+      const now = Date.now();
+      const copy: TalkBoard = {
+        ...board,
+        id: newId(),
+        title: copyTitle(board.title, MAX_TITLE_LENGTH),
+        createdAt: now,
+        updatedAt: now,
+      };
+      await talkBoards.add(copy);
+      return copy;
     });
   }
 
