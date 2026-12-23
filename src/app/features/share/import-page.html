@@ -114,12 +114,34 @@
     </ol>
     <ng-container *ngTemplateOutlet="saveRow" />
   </section>
+} @else if (keyring(); as set) {
+  <section class="received" aria-labelledby="received-title">
+    <h2 id="received-title">«{{ set.title }}»</h2>
+    <p>
+      Картки на брелок: {{ set.cards.length }}. Перегляньте їх і збережіть до своїх. Набір з’явиться
+      як новий: ваші набори не зміняться.
+    </p>
+    @if (photoCount() > 0) {
+      <p>На цих картках є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
+    }
+    <ul class="talk-cells">
+      @for (card of set.cards; track $index) {
+        <li class="story-page">
+          @if (card.symbolId) {
+            <img crossorigin="anonymous" [src]="images()[card.symbolId]" alt="" />
+          }
+          <span>{{ card.label }}</span>
+        </li>
+      }
+    </ul>
+    <ng-container *ngTemplateOutlet="saveRow" />
+  </section>
 } @else if (!loading()) {
   <section class="pick" aria-labelledby="pick-title">
     <h2 id="pick-title">Відкрити надісланий файл</h2>
     <p>
-      Якщо вам надіслали дошку, історію чи шкалу файлом, виберіть його тут або перетягніть на цю
-      сторінку. Якщо надіслали посилання, просто відкрийте його.
+      Якщо вам надіслали дошку, історію, шкалу чи картки файлом, виберіть його тут або перетягніть
+      на цю сторінку. Якщо надіслали посилання, просто відкрийте його.
     </p>
     <div class="row">
       <button type="button" class="primary" (click)="chooser.click()">Вибрати файл</button>

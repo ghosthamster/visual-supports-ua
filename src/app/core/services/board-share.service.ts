@@ -11,6 +11,7 @@ import {
 import {
   type BuildOptions,
   buildImportUrl,
+  buildKeyringSharePayload,
   buildScaleSharePayload,
   buildSharePayload,
   buildStorySharePayload,
@@ -24,12 +25,14 @@ import {
   parseArasaacId,
   ShareError,
   type ReceivedShare,
+  type KeyringSharePayload,
   type ScaleSharePayload,
   type SharedSymbol,
   type SharePayload,
   type StorySharePayload,
   type TalkSharePayload,
 } from '../share/board-share';
+import type { KeyringSet } from '../keyring';
 import type { Scale } from '../scale';
 import { grid, type TalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
@@ -77,16 +80,18 @@ function fromDataUrl(data: string): Blob {
 }
 
 /** What «Поділитися» can send. */
-export type Shareable = Board | Story | TalkBoard | Scale;
+export type Shareable = Board | Story | TalkBoard | Scale | KeyringSet;
 
 const isStory = (item: Shareable): item is Story => 'pages' in item;
 const isTalkBoard = (item: Shareable): item is TalkBoard => 'cells' in item;
 const isScale = (item: Shareable): item is Scale => 'levels' in item;
+const isKeyring = (item: Shareable): item is KeyringSet => 'cards' in item;
 
 const FILE_NAMES = {
   board: ['дошка', 'vsboard'],
   story: ['історія', 'vsstory'],
   scale: ['шкала', 'vsscale'],
+  keyring: ['картки на брелок', 'vskeyring'],
 } as const;
 
 /** A safe, readable file name for what is shared. */
@@ -109,6 +114,7 @@ function usedSymbolIds(shared: Shareable): string[] {
     return [...new Set(visible.flatMap((cell) => cell?.symbolId ?? []))];
   }
   if (isScale(shared)) return [...new Set(shared.levels.flatMap((level) => level.symbolId ?? []))];
+  if (isKeyring(shared)) return [...new Set(shared.cards.flatMap((card) => card.symbolId ?? []))];
   const board = shared;
   const ids = new Set<string>();
   for (const item of [...board.items, board.reward]) if (item?.symbolId) ids.add(item.symbolId);
@@ -161,7 +167,7 @@ export class BoardShareService {
       blob: new Blob([content], { type: 'application/json' }),
       fileName: shareFileName(
         item.title,
-        isStory(item) ? 'story' : isScale(item) ? 'scale' : 'board',
+        isStory(item) ? 'story' : isScale(item) ? 'scale' : isKeyring(item) ? 'keyring' : 'board',
       ),
       photoSlots,
     };
@@ -182,6 +188,7 @@ export class BoardShareService {
     if (isStory(item)) return buildStorySharePayload(item, symbols, options);
     if (isTalkBoard(item)) return buildTalkSharePayload(item, symbols, options);
     if (isScale(item)) return buildScaleSharePayload(item, symbols, options);
+    if (isKeyring(item)) return buildKeyringSharePayload(item, symbols, options);
     return buildSharePayload(item, symbols, options);
   }
 
@@ -293,6 +300,29 @@ export class BoardShareService {
     };
     await this.store(payload.symbols, mapId, now, this.db.scales, () => this.db.scales.add(scale));
     return scale;
+  }
+
+  /** Saves a received set of keyring cards as a new one, by the same rules as {@link importBoard}. */
+  async importKeyring(payload: KeyringSharePayload): Promise<KeyringSet> {
+    const now = Date.now();
+    const { keyring: shared } = payload;
+    const mapId = freshPhotoIds(payload.symbols);
+    const set: KeyringSet = {
+      ...shared,
+      id: newId(),
+      title: shared.title.trim(),
+      cards: shared.cards.map(({ symbolId, label }) => ({
+        id: newId(),
+        symbolId: symbolId && mapId(symbolId),
+        label: label.trim(),
+      })),
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.store(payload.symbols, mapId, now, this.db.keyringSets, () =>
+      this.db.keyringSets.add(set),
+    );
+    return set;
   }
 
   /** Stores the received item together with the pictures this device lacks, or nothing at all. */

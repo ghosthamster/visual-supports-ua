@@ -8,6 +8,7 @@ import { ArasaacClient, type ImageOptions } from '../../core/services/arasaac-cl
 import { BoardShareService } from '../../core/services/board-share.service';
 import {
   decodeLinkParam,
+  isKeyringShare,
   isScaleShare,
   isStoryShare,
   isTalkShare,
@@ -70,15 +71,21 @@ export class ImportPage {
     const payload = this.payload();
     return payload && isScaleShare(payload) ? payload.scale : null;
   });
+  protected readonly keyring = computed(() => {
+    const payload = this.payload();
+    return payload && isKeyringShare(payload) ? payload.keyring : null;
+  });
   /** The section the received item belongs to: where «Не зберігати» leads. */
   protected readonly section = computed(() => {
     if (this.story()) return '/stories';
     if (this.scale()) return '/scales';
+    if (this.keyring()) return '/keyrings';
     return this.talkBoard() ? '/talk' : '/';
   });
   protected readonly heading = computed(() => {
     if (this.story()) return 'Отримана історія';
     if (this.scale()) return 'Отримана шкала';
+    if (this.keyring()) return 'Отриманий набір карток';
     return this.payload() ? 'Отримана дошка' : 'Відкрити надіслане';
   });
   protected readonly typeName = computed(
@@ -241,6 +248,9 @@ export class ImportPage {
       } else if (isScaleShare(payload)) {
         const scale = await this.service.importScale(payload);
         await this.router.navigate(['/scales', scale.id]);
+      } else if (isKeyringShare(payload)) {
+        const set = await this.service.importKeyring(payload);
+        await this.router.navigate(['/keyrings', set.id]);
       } else {
         const board = await this.service.importBoard(payload);
         await this.router.navigate(['/board', board.id, 'edit']);

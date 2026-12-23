@@ -8,6 +8,7 @@ import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-f
 import { KeyringRepository } from '../../core/services/keyring-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { normalizeFontName } from '../boards/board-ui.types';
+import { ShareDialog } from '../share/share-dialog';
 import { SymbolImage } from '../symbols/symbol-image';
 import { KEYRING_SIZE_LABEL } from './keyring-layout';
 import {
@@ -30,7 +31,7 @@ export function cardsPhrase(count: number): string {
 
 @Component({
   selector: 'app-keyrings-list-page',
-  imports: [NgTemplateOutlet, RouterLink, SymbolImage],
+  imports: [NgTemplateOutlet, RouterLink, ShareDialog, SymbolImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './keyrings-list-page.html',
   styleUrl: './keyrings-list-page.scss',

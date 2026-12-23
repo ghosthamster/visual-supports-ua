@@ -12,6 +12,7 @@ import {
   buildImportUrl,
   buildSharePayload,
   buildStorySharePayload,
+  buildKeyringSharePayload,
   buildScaleSharePayload,
   buildTalkSharePayload,
   decodeLinkParam,
@@ -26,6 +27,7 @@ import {
   type SharePayload,
   type SharedSymbol,
 } from './board-share';
+import { KEYRING_SET_DEFAULTS, type KeyringSet } from '../keyring';
 import { defaultScaleLevels, type Scale } from '../scale';
 import type { TalkBoard } from '../talk-board';
 import { boardShare } from '../testing/share-fixtures';
@@ -870,5 +872,65 @@ describe('shared scales', () => {
     extra.scale.levels[0].recordingId = 'r1';
     extra.scale.id = 'x';
     expect(validateReceivedShare(extra)).toEqual(rawScale());
+  });
+});
+
+describe('shared keyring cards', () => {
+  const set: KeyringSet = {
+    ...KEYRING_SET_DEFAULTS,
+    id: 'local-set',
+    title: 'Мої потреби',
+    cards: [
+      { id: 'local-card', symbolId: wash.id, label: 'мити' },
+      { id: 'c2', symbolId: photo.id, label: 'мама' },
+      { id: 'c3', symbolId: wash.id, label: 'ще раз' },
+    ],
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const rawSet = (): any =>
+    JSON.parse(
+      JSON.stringify(buildKeyringSharePayload(set, library, { includePhotos: true }).payload),
+    );
+
+  it('round-trips through a file and a link, with its own version', async () => {
+    expect(rawSet().version).toBe(5);
+    expect(JSON.stringify(rawSet())).not.toContain('local-');
+    expect(rawSet().symbols).toHaveLength(2);
+    expect(decodeShareFile(encodeShareFile(rawSet()))).toEqual(rawSet());
+    const { payload, photoSlots } = buildKeyringSharePayload(set, library, {
+      includePhotos: false,
+    });
+    expect(photoSlots).toBe(1);
+    expect(payload.keyring.cards[1]).toEqual({ symbolId: null, label: 'мама' });
+    expect(await decodeLinkParam(await encodeLinkParam(payload))).toEqual(payload);
+    await expectCode(decodeLinkParam(await encodeLinkParam(rawSet())), 'corrupt');
+  });
+
+  it('rejects anything malformed and copies nothing unknown', () => {
+    const cases: ((value: any) => void)[] = [
+      (v) => (v.keyring = []),
+      (v) => (v.keyring.title = ' '),
+      (v) => (v.keyring.title = 'я'.repeat(61)),
+      (v) => (v.keyring.size = 'XL'),
+      (v) => (v.keyring.sides = 'both'),
+      (v) => (v.keyring.holeCorner = 'middle'),
+      (v) => (v.keyring.fontFamily = 'Comic'),
+      (v) => (v.keyring.rounded = 1),
+      (v) => (v.keyring.cards = Array(61).fill(v.keyring.cards[0])),
+      (v) => (v.keyring.cards[0].label = ''),
+      (v) => (v.keyring.cards[0].label = 'я'.repeat(41)),
+      (v) => (v.keyring.cards[0].symbolId = 'arasaac:999'),
+      (v) => delete v.keyring.cards[0].symbolId,
+    ];
+    for (const [i, corrupt] of cases.entries()) {
+      const bad = rawSet();
+      corrupt(bad);
+      expect(() => validateReceivedShare(bad), `case ${i}`).toThrow(ShareError);
+    }
+    const extra = rawSet();
+    extra.keyring.id = 'x';
+    extra.keyring.cards[0].id = 'y';
+    expect(validateReceivedShare(extra)).toEqual(rawSet());
   });
 });

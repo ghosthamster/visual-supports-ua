@@ -5,6 +5,7 @@ import type { Board, Story, SymbolRecord } from '../models';
 import {
   decodeLinkParam,
   decodeShareFile,
+  isKeyringShare,
   isScaleShare,
   isStoryShare,
   isTalkShare,
@@ -12,6 +13,7 @@ import {
   ShareError,
   type SharePayload,
 } from '../share/board-share';
+import { KEYRING_SET_DEFAULTS, validKeyringSet, type KeyringSet } from '../keyring';
 import { defaultScaleLevels, validScale, type Scale } from '../scale';
 import { validTalkBoard, type TalkBoard } from '../talk-board';
 import { ArasaacClient } from './arasaac-client';
@@ -486,5 +488,35 @@ describe('BoardShareService', () => {
       expect(id).not.toBe('photo:p1');
       expect((await db.symbols.get(id))?.labelUk).toBe('Мама');
     });
+  });
+
+  it('saves received keyring cards as a valid new set, with photos only on request', async () => {
+    const set: KeyringSet = {
+      ...KEYRING_SET_DEFAULTS,
+      id: 'k1',
+      title: 'Мої потреби',
+      cards: [
+        { id: 'c1', symbolId: 'arasaac:2248', label: 'мити' },
+        { id: 'c2', symbolId: 'photo:p1', label: 'мама' },
+      ],
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    const send = async (photos: boolean) => {
+      const file = await service.buildFile(set, photos);
+      expect(file.fileName).toBe('Мої потреби.vskeyring.json');
+      const payload = await service.readFile(file.blob);
+      if (!isKeyringShare(payload)) throw new Error('Expected keyring cards');
+      return service.importKeyring(payload);
+    };
+    const words = await send(false);
+    expect(validKeyringSet(words)).toBe(true);
+    expect(words.id).not.toBe('k1');
+    expect(words.cards.map((card) => card.symbolId)).toEqual(['arasaac:2248', null]);
+    expect(await db.keyringSets.get(words.id)).toEqual(words);
+
+    const photo = (await send(true)).cards[1].symbolId!;
+    expect(photo).not.toBe('photo:p1');
+    expect((await db.symbols.get(photo))?.labelUk).toBe('Мама');
   });
 });
