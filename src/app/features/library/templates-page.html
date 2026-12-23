@@ -9,19 +9,7 @@
 </header>
 
 <div class="filters">
-  <div class="chips" role="group" aria-label="Розділ">
-    @for (chip of chips; track chip.id) {
-      <button
-        type="button"
-        class="chip"
-        [attr.aria-pressed]="group() === chip.id"
-        [class.is-active]="group() === chip.id"
-        (click)="group.set(chip.id)"
-      >
-        {{ chip.title }} <span class="count">{{ chip.count }}</span>
-      </button>
-    }
-  </div>
+  <app-filter-chips label="Розділ" [chips]="chips" [(value)]="group" />
   <label class="search">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
       <circle cx="10" cy="10" r="7" />
@@ -69,6 +57,7 @@
   <div class="empty">
     <h2>Нічого не знайдено</h2>
     <button type="button" (click)="reset()">Скинути фільтри</button>
+    <app-ready-stories-link [query]="query()" />
   </div>
 }
 

@@ -6,6 +6,7 @@ import {
   type ImageOptions,
   rethrowAbort,
 } from './arasaac-client';
+import { apostrophe, dictionaryKey, sameWord, words } from '../text-match';
 import { VocabularyService } from './vocabulary.service';
 
 export interface SymbolSearchResult {
@@ -25,14 +26,7 @@ const resultLimit = 60;
 const mappedTermLimit = 3;
 /** Below this many pins and keyword-confirmed hits, loose ARASAAC matches fill the list. */
 const minRelevantResults = 4;
-const wordPattern = /[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu;
 const stopWords = new Set(['a', 'an', 'the', 'to', 'of', 'for', 'on', 'in', 'at', 'with', 'and']);
-const apostrophe = /['’ʼ`‘´]/gu;
-
-function dictionaryKey(text: string): string {
-  return text.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase().replace(apostrophe, "'");
-}
-
 function nativeTerms(text: string): string[] {
   const terms = new Set([text]);
   if (text.search(apostrophe) !== -1) {
@@ -71,37 +65,10 @@ function formDistance(entry: VocabularyEntry): number {
   return label.split(' ').length * 1000 + label.length;
 }
 
-function words(text: string): string[] {
-  return dictionaryKey(text).match(wordPattern) ?? [];
-}
-
-const cyrillic = /^[\p{Script=Cyrillic}']+$/u;
-
 function contentWords(term: string): string[] {
   const all = words(term);
   const wanted = all.filter((word) => !stopWords.has(word));
   return wanted.length ? wanted : all;
-}
-
-/** The same word, allowing a prefix, an English plural or a Ukrainian ending ("книга"/"книги"). */
-function sameWord(keyword: string, term: string): boolean {
-  if (keyword === term) return true;
-  // "I" in "I'm", but not the single Ukrainian letter "м" in "м'яч".
-  if (/^[a-z]{1,2}$/u.test(term) && keyword.startsWith(term + "'")) return true;
-  if (term.length >= 3 && keyword.startsWith(term)) return true;
-  if (keyword.length >= 3 && term.startsWith(keyword)) return true;
-  if (keyword.length < 3 || term.length < 3) return false;
-  if (term.endsWith('y') && keyword === term.slice(0, -1) + 'ies') return true;
-  if (keyword.endsWith('y') && term === keyword.slice(0, -1) + 'ies') return true;
-  if (keyword.length < 4 || term.length < 4 || !cyrillic.test(keyword + term)) return false;
-  let common = 0;
-  while (common < keyword.length && keyword[common] === term[common]) common++;
-  // Bound both endings: "книжка"/"книжками" share a stem, "пити"/"питання" do not.
-  return (
-    common >= 3 &&
-    Math.min(keyword.length, term.length) - common <= 2 &&
-    Math.max(keyword.length, term.length) - common <= 3
-  );
 }
 
 /**

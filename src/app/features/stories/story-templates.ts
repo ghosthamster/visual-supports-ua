@@ -6,10 +6,28 @@ export interface StoryTemplatePage {
   text: string;
 }
 
+/** What a teacher would look a ready story up by, in the order of the chips. */
+export const STORY_CATEGORIES = [
+  { id: 'health', title: 'Здоров’я' },
+  { id: 'school', title: 'Школа' },
+  { id: 'routines', title: 'Щоденні справи' },
+  { id: 'feelings', title: 'Емоції та поведінка' },
+  { id: 'safety', title: 'Безпека' },
+  { id: 'outings', title: 'Поїздки та місця' },
+  { id: 'home', title: 'Дім і родина' },
+  { id: 'holidays', title: 'Свята й канікули' },
+] as const;
+
+export type StoryCategoryId = (typeof STORY_CATEGORIES)[number]['id'];
+
 export interface StoryTemplate {
   id: string;
   title: string;
   summary: string;
+  /** Every section the story is listed under: at least one. */
+  categories: readonly [StoryCategoryId, ...StoryCategoryId[]];
+  /** Words a teacher may type that the title and the summary do not have. */
+  keywords: readonly string[];
   pages: readonly StoryTemplatePage[];
   /** 3–4 words shown as preview pictures on the template card. */
   preview: readonly string[];
@@ -20,6 +38,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'haircut',
     title: 'Я йду до перукаря',
     summary: 'Підготовка до стрижки крок за кроком',
+    categories: ['routines', 'outings'],
+    keywords: ['стрижка', 'перукарня', 'волосся', 'постригтися', 'підстригтися'],
     preview: ['розчесатися', 'ножиці', 'навушники', 'готово'],
     pages: [
       {
@@ -48,6 +68,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'air-raid',
     title: 'Коли звучить тривога',
     summary: 'Зрозумілі кроки переходу до укриття',
+    categories: ['safety'],
+    keywords: ['сирена', 'укриття', 'бомбосховище', 'страх'],
     preview: ['повітряна тривога', 'навушники', 'укриття', 'книга'],
     pages: [
       {
@@ -80,6 +102,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'waiting-turn',
     title: 'Я чекаю своєї черги',
     summary: 'Як дочекатися своєї черги у грі чи на занятті',
+    categories: ['school', 'feelings'],
+    keywords: ['черга', 'терпіння'],
     preview: ['гратися', 'стати в чергу', 'чекати', 'моя черга'],
     pages: [
       {
@@ -108,6 +132,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'wash-hands',
     title: 'Я мию руки',
     summary: 'Послідовність миття рук перед їжею та після прогулянки',
+    categories: ['routines'],
+    keywords: ['мило', 'гігієна', 'мити', 'помити'],
     preview: ['мити руки', 'кран', 'мило', 'рушник'],
     pages: [
       {
@@ -136,6 +162,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'doctor',
     title: 'Я йду до лікаря',
     summary: 'Що відбувається під час огляду і як показати, де болить',
+    categories: ['health'],
+    keywords: ['лікарня', 'поліклініка', 'огляд'],
     preview: ['лікар', 'чекати', 'градусник', 'показати пальцем'],
     pages: [
       {
@@ -172,6 +200,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'dentist',
     title: 'Я йду до стоматолога',
     summary: 'Огляд зубів і домовленість про паузу',
+    categories: ['health'],
+    keywords: ['зуби', 'зубний', 'лікар'],
     preview: ['стоматолог', 'зуби', 'рот', 'навушники'],
     pages: [
       {
@@ -208,6 +238,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'new-teacher',
     title: 'Новий учитель',
     summary: 'Знайомство в класі та допомога на уроці',
+    categories: ['school'],
+    keywords: ['вчитель', 'вчителька'],
     preview: ['вчитель', 'клас', 'розклад', 'підняти руку'],
     pages: [
       {
@@ -244,6 +276,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'bus',
     title: 'Ми їдемо автобусом',
     summary: 'Від зупинки до виходу з автобуса',
+    categories: ['outings'],
+    keywords: ['маршрутка', 'транспорт'],
     preview: ['автобусна зупинка', 'автобус', 'двері', 'вікно'],
     pages: [
       {
@@ -280,6 +314,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'recess',
     title: 'Перерва в школі',
     summary: 'Різні способи відпочити між уроками',
+    categories: ['school'],
+    keywords: ['відпочинок'],
     preview: ['перерва', "подвір'я", 'гойдалка', 'шкільний дзвінок'],
     pages: [
       {
@@ -316,6 +352,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'loud-sounds',
     title: 'Коли гучно',
     summary: 'Як повідомити про шум і знайти тихіше місце',
+    categories: ['feelings'],
+    keywords: ['шум', 'навушники'],
     preview: ['музика', 'вуха', 'навушники', 'куточок спокою'],
     pages: [
       {
@@ -352,6 +390,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'cafeteria',
     title: 'Я їм у їдальні',
     summary: 'Черга за обідом, вибір страв і прохання про допомогу',
+    categories: ['school'],
+    keywords: ['обід', 'їжа'],
     preview: ['їдальня', 'стати в чергу', 'обід', 'ложка'],
     pages: [
       {
@@ -388,6 +428,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'bedtime',
     title: 'Я лягаю спати',
     summary: 'Вечірні справи й відпочинок у ліжку',
+    categories: ['routines'],
+    keywords: ['сон', 'ніч', 'спальня'],
     preview: ['піжама', 'чистити зуби', 'подушка', 'сон'],
     pages: [
       {
@@ -428,6 +470,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'first-day-school',
     title: 'Перший день у школі',
     summary: 'Знайомство зі школою, класом і розкладом дня',
+    categories: ['school'],
+    keywords: ['вересень', 'перший', 'клас'],
     preview: ['школа', 'клас', 'розклад', 'додому'],
     pages: [
       {
@@ -460,6 +504,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'fire-drill',
     title: 'Евакуація з будинку',
     summary: 'Спокійні кроки під час навчальної чи справжньої евакуації',
+    categories: ['safety', 'school'],
+    keywords: ['пожежа', 'тривога'],
     preview: ['увага', 'навушники', 'спускатися по сходах', 'вихід'],
     pages: [
       {
@@ -492,6 +538,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'in-shelter',
     title: 'Ми в укритті',
     summary: 'Як спокійно провести час в укритті до відбою',
+    categories: ['safety'],
+    keywords: ['тривога', 'бомбосховище'],
     preview: ['укриття', 'у безпеці', "м'яка іграшка", 'книга'],
     pages: [
       {
@@ -524,6 +572,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'visiting-grandparents',
     title: 'У гостях у бабусі й дідуся',
     summary: 'Поїздка в гості, привітання та спокійний відпочинок',
+    categories: ['home', 'outings'],
+    keywords: ['гості', 'родина', 'сім’я'],
     preview: ['бабуся', 'дідусь', 'привіт', 'чай'],
     pages: [
       {
@@ -556,6 +606,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'friends-birthday',
     title: 'День народження друга',
     summary: 'Як святкувати чужий день народження і ділитися радістю',
+    categories: ['holidays'],
+    keywords: ['свято', 'подарунок', 'гості'],
     preview: ['день народження', 'подарунок', 'святковий торт', 'задути свічки'],
     pages: [
       {
@@ -588,6 +640,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'losing-game',
     title: 'Коли я програю у грі',
     summary: 'Як спокійно сприйняти поразку й підтримати гру',
+    categories: ['feelings'],
+    keywords: ['поразка', 'програш'],
     preview: ['настільна гра', 'розчарований', 'подихати', 'ще раз'],
     pages: [
       {
@@ -620,6 +674,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'plans-change',
     title: 'Коли плани змінюються',
     summary: 'Що робити, коли звичний розклад раптом змінився',
+    categories: ['feelings'],
+    keywords: ['зміни', 'розклад'],
     preview: ['розклад', 'зміна', 'подихати', 'спокійний'],
     pages: [
       {
@@ -652,6 +708,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'going-to-shop',
     title: 'Ми йдемо в магазин',
     summary: 'Вибір покупок, черга на касі та спокійне очікування',
+    categories: ['outings'],
+    keywords: ['супермаркет', 'крамниця', 'покупки'],
     preview: ['магазин', 'вибрати', 'стати в чергу', 'платити'],
     pages: [
       {
@@ -684,6 +742,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'riding-train',
     title: 'Ми їдемо потягом',
     summary: 'Вокзал, посадка у вагон і спокійний час у дорозі',
+    categories: ['outings'],
+    keywords: ['поїзд', 'електричка', 'вокзал'],
     preview: ['вокзал', 'поїзд', 'місце біля вікна', 'книга'],
     pages: [
       {
@@ -716,6 +776,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'vaccination',
     title: 'Мені роблять щеплення',
     summary: 'Короткий укол для здоров’я та способи впоратися з хвилюванням',
+    categories: ['health'],
+    keywords: ['вакцинація', 'укол', 'лікар'],
     preview: ['медсестра', 'укол', 'подихати', 'пластир'],
     pages: [
       {
@@ -748,6 +810,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'blood-test',
     title: 'Я здаю аналіз крові',
     summary: 'Що відбувається в лабораторії крок за кроком',
+    categories: ['health'],
+    keywords: ['кров', 'лабораторія', 'лікар'],
     preview: ['аналіз крові', 'медсестра', 'подихати', 'пластир'],
     pages: [
       {
@@ -780,6 +844,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'bath-washing-hair',
     title: 'Купання і миття голови',
     summary: 'Тепла вода, шампунь і м’який рушник',
+    categories: ['routines'],
+    keywords: ['ванна', 'душ', 'гігієна', 'купатися', 'помити', 'мити'],
     preview: ['прийняти ванну', 'шампунь', 'помити голову', 'рушник'],
     pages: [
       {
@@ -812,6 +878,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'brushing-teeth',
     title: 'Я чищу зуби',
     summary: 'Простий порядок чищення зубів вранці та ввечері',
+    categories: ['routines'],
+    keywords: ['щітка', 'паста', 'гігієна', 'чистити', 'почистити'],
     preview: ['зубна щітка', 'видавлювати пасту', 'чистити зуби', 'полоскати'],
     pages: [
       {
@@ -844,6 +912,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'school-toilet',
     title: 'Туалет у школі',
     summary: 'Як попросити вийти, скористатися кабінкою й помити руки',
+    categories: ['school', 'routines'],
+    keywords: ['вбиральня', 'гігієна'],
     preview: ['мені потрібно в туалет', 'туалет', 'змити воду', 'мити руки з милом'],
     pages: [
       {
@@ -876,6 +946,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'asking-for-help',
     title: 'Я прошу про допомогу',
     summary: 'Коли завдання складне і як попросити дорослого про підтримку',
+    categories: ['school', 'feelings'],
+    keywords: ['допомога'],
     preview: ['завдання', 'допоможи', 'не розумію', 'допомагати'],
     pages: [
       {
@@ -908,6 +980,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'saying-no',
     title: 'Я ввічливо кажу «ні»',
     summary: 'Як спокійно відмовити, коли щось не підходить',
+    categories: ['feelings'],
+    keywords: ['відмова'],
     preview: ['я не хочу', 'ні', 'стоп', 'ввічливий'],
     pages: [
       {
@@ -940,6 +1014,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'sharing-toys',
     title: 'Я ділюся іграшками',
     summary: 'Як гратися іграшками разом і домовлятися про чергу',
+    categories: ['feelings'],
+    keywords: ['друзі', 'іграшка'],
     preview: ['конструктор', 'ділитися', 'таймер', 'гратися'],
     pages: [
       {
@@ -972,6 +1048,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'new-clothes',
     title: 'Новий одяг',
     summary: 'Знайомство з новими речами, тканиною та зручним вибором',
+    categories: ['routines'],
+    keywords: ['одяг'],
     preview: ['новий', 'одяг', 'торкатися', 'одягнутися'],
     pages: [
       {
@@ -1004,6 +1082,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'new-year',
     title: 'Новий рік',
     summary: 'Ялинка, гірлянди, подарунки й спокійне святкування',
+    categories: ['holidays'],
+    keywords: ['ялинка', 'різдво', 'зима'],
     preview: ['ялинка', 'гірлянда', 'подарунок', 'навушники'],
     pages: [
       {
@@ -1036,6 +1116,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'swimming-pool',
     title: 'Я йду в басейн',
     summary: 'Роздягальня, душ і безпечне плавання у воді',
+    categories: ['outings'],
+    keywords: ['плавання', 'вода'],
     preview: ['басейн', 'купальник', 'плавати', 'рушник'],
     pages: [
       {
@@ -1068,6 +1150,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'photo-day',
     title: 'День фотографій',
     summary: 'Як проходить фотографування у школі чи садочку',
+    categories: ['school'],
+    keywords: ['фото', 'фотограф', 'дитячий садок'],
     preview: ['фотограф', 'фотографувати', 'усміхатися', 'фото'],
     pages: [
       {
@@ -1100,6 +1184,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'someone-crying',
     title: 'Коли хтось плаче',
     summary: 'Чому люди плачуть і як спокійно проявити турботу',
+    categories: ['feelings'],
+    keywords: ['сльози', 'сум', 'плач', 'плакати'],
     preview: ['плакати', 'турбота', 'серветка', 'заспокоїтися'],
     pages: [
       {
@@ -1132,6 +1218,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'power-outage',
     title: 'Коли вимикають світло',
     summary: 'Що відбувається, коли вдома чи в школі немає світла',
+    categories: ['safety', 'home'],
+    keywords: ['електрика', 'відключення', 'блекаут', 'темрява'],
     preview: ['темно', 'ліхтарик', 'настільна гра', 'у безпеці'],
     pages: [
       {
@@ -1164,6 +1252,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'seatbelt',
     title: 'Ремінь безпеки в машині',
     summary: 'Навіщо пристібатися в машині й як їхати зручно',
+    categories: ['safety', 'outings'],
+    keywords: ['автомобіль', 'автокрісло'],
     preview: ['машина', 'пасок безпеки', 'застібати ремінь безпеки', 'у безпеці'],
     pages: [
       {
@@ -1196,6 +1286,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'speech-therapist',
     title: 'Я йду до логопеда',
     summary: 'Що ми робимо на занятті з логопедом і як попросити перерву',
+    categories: ['health', 'school'],
+    keywords: ['мовлення', 'логопед'],
     preview: ['логопед', 'дзеркало', 'говорити', 'готово'],
     pages: [
       {
@@ -1228,6 +1320,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'psychologist',
     title: 'Заняття з психологом',
     summary: 'Хто такий психолог, що відбувається на зустрічі й що я можу обирати',
+    categories: ['health', 'school'],
+    keywords: ['психолог'],
     preview: ['психолог', 'малювати', 'говорити', 'готово'],
     pages: [
       {
@@ -1260,6 +1354,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'clinic-waiting',
     title: 'Я чекаю в поліклініці',
     summary: 'Як я чекаю на прийом і що можу робити в цей час',
+    categories: ['health'],
+    keywords: ['лікарня', 'лікар', 'черга'],
     preview: ['зал очікування', 'чекати', 'книга', 'моя черга'],
     pages: [
       {
@@ -1292,6 +1388,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'playground',
     title: 'Я гуляю на дитячому майданчику',
     summary: 'Як гратися на майданчику, чекати своєї черги й домовлятися з дітьми',
+    categories: ['outings'],
+    keywords: ['гойдалка', 'гірка', 'прогулянка'],
     preview: ['гірка', 'гойдалка', 'грати в піску', 'гратися'],
     pages: [
       {
@@ -1324,6 +1422,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'elevator',
     title: 'Я їду в ліфті',
     summary: 'Як ми їдемо ліфтом і що можна зробити, якщо я не хочу ним їхати',
+    categories: ['outings'],
+    keywords: ['ліфт'],
     preview: ['ліфт', 'двері', 'сходи', 'навушники'],
     pages: [
       {
@@ -1356,6 +1456,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'library',
     title: 'Візит до бібліотеки',
     summary: 'Як вибрати книжку в бібліотеці й узяти її додому',
+    categories: ['outings', 'school'],
+    keywords: ['книги'],
     preview: ['бібліотека', 'книга', 'бібліотекар', 'читати'],
     pages: [
       {
@@ -1388,6 +1490,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'nail-cutting',
     title: 'Я підстригаю нігті',
     summary: 'Як спокійно підстригти нігті разом із дорослим',
+    categories: ['routines'],
+    keywords: ['ножиці', 'гігієна', 'стригти', 'постригти'],
     preview: ['підстригти нігті', 'ножиці для нігтів', 'пилка для нігтів', 'готово'],
     pages: [
       {
@@ -1420,6 +1524,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'getting-dressed',
     title: 'Я одягаюся і взуваюся',
     summary: 'Послідовність одягання: одяг, взуття, шнурки й куртка',
+    categories: ['routines'],
+    keywords: ['вдягання', 'одяг', 'взуття', 'одягатися', 'вдягатися', 'взуватися'],
     preview: ['одягнутися', "зав'язати шнурки", 'одягати куртку', 'готово'],
     pages: [
       {
@@ -1452,6 +1558,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'school-party',
     title: 'Шкільне свято',
     summary: 'Музика й виступи на святі та можливість відпочити в тихому місці',
+    categories: ['school', 'holidays'],
+    keywords: ['концерт', 'ранок'],
     preview: ['свято', 'музика', 'сцена', 'танцювати'],
     pages: [
       {
@@ -1484,6 +1592,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'excursion',
     title: 'Екскурсія',
     summary: 'Поїздка класом до нового місця: що буде і як почуватися спокійно',
+    categories: ['school', 'outings'],
+    keywords: ['музей', 'поїздка'],
     preview: ['екскурсія', 'автобус', 'музей', 'парк'],
     pages: [
       {
@@ -1516,6 +1626,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'airplane',
     title: 'Ми летимо літаком',
     summary: 'Аеропорт, посадка, політ і приземлення крок за кроком',
+    categories: ['outings'],
+    keywords: ['аеропорт', 'подорож'],
     preview: ['аеропорт', 'літак', 'салон літака', 'дивитися у вікно'],
     pages: [
       {
@@ -1548,6 +1660,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'cafe',
     title: 'Ми йдемо в кафе',
     summary: 'Як вибрати їжу, почекати на замовлення і подякувати',
+    categories: ['outings'],
+    keywords: ['ресторан', 'їжа'],
     preview: ['кафе', 'офіціант', 'вибрати', 'ложка'],
     pages: [
       {
@@ -1580,6 +1694,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'sick-at-home',
     title: 'Коли я хворію і залишаюся вдома',
     summary: 'Як я відпочиваю вдома і хто допомагає мені одужати',
+    categories: ['health', 'home'],
+    keywords: ['хвороба', 'температура', 'застуда'],
     preview: ['градусник', 'ліжко', 'чай', 'ковдра'],
     pages: [
       {
@@ -1612,6 +1728,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'new-sibling',
     title: 'Новий брат чи сестра',
     summary: 'Що змінюється вдома, коли з’являється немовля, і що лишається таким самим',
+    categories: ['home'],
+    keywords: ['малюк', 'немовля', 'родина', 'братик', 'сестричка', 'сім’я'],
     preview: ['немовля', 'мама і тато', 'обійми мене', 'брат'],
     pages: [
       {
@@ -1644,6 +1762,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'moving-house',
     title: 'Ми переїжджаємо',
     summary: 'Збирання речей, дорога й звикання до нового дому',
+    categories: ['home'],
+    keywords: ['переїзд', 'дім'],
     preview: ['дім', 'коробка', 'вантажити', 'ключ'],
     pages: [
       {
@@ -1676,6 +1796,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'feeling-bored',
     title: 'Коли мені нудно',
     summary: 'Що можна робити, коли не знаєш, чим зайнятися',
+    categories: ['feelings'],
+    keywords: ['нудьга'],
     preview: ['нудно', 'пазл', 'конструктор', 'малювати'],
     pages: [
       {
@@ -1708,6 +1830,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'feeling-angry',
     title: 'Коли я злюся',
     summary: 'Що я відчуваю, коли злюся, і що допомагає мені заспокоїтися',
+    categories: ['feelings'],
+    keywords: ['злість', 'гнів', 'злий', 'сердитий', 'істерика'],
     preview: ['злитися', 'кулак', 'подихати', 'подушка'],
     pages: [
       {
@@ -1740,6 +1864,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'personal-space',
     title: 'Особистий простір',
     summary: 'Як запитати про обійми й сказати «Стоп», якщо мені неприємно',
+    categories: ['safety', 'feelings'],
+    keywords: ['обійми', 'дотик', 'кордони'],
     preview: ['близько', 'відстань', 'стоп', 'обійматися'],
     pages: [
       {
@@ -1772,6 +1898,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'parents-at-work',
     title: 'Коли батьки йдуть на роботу',
     summary: 'Як ми прощаємося вранці й зустрічаємося ввечері',
+    categories: ['home', 'routines', 'feelings'],
+    keywords: ['прощання', 'розлука', 'мама', 'тато', 'сім’я'],
     preview: ['мама і тато', 'прощатися', 'вчитель', 'вечір'],
     pages: [
       {
@@ -1804,6 +1932,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'holidays',
     title: 'Канікули',
     summary: 'Коли немає уроків: інший розклад, відпочинок і повернення до школи',
+    categories: ['holidays', 'school'],
+    keywords: ['літо', 'відпочинок'],
     preview: ['канікули', 'розклад', 'море', 'друг'],
     pages: [
       {

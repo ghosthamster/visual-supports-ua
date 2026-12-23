@@ -86,6 +86,20 @@ describe('TemplatesPage', () => {
     expect(root.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('');
   });
 
+  it('points to the ready stories when only they match', async () => {
+    type('перукаря');
+    expect(tiles()).toHaveLength(0);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const link = root.querySelector<HTMLAnchorElement>('app-ready-stories-link a')!;
+      expect(link.textContent).toBe('Знайдено 1 готову історію');
+      expect(new URL(link.href).pathname).toBe('/stories');
+      expect(new URL(link.href).searchParams.get('q')).toBe('перукаря');
+    });
+    type('мити');
+    expect(root.querySelector('app-ready-stories-link')).toBeNull();
+  });
+
   it('creates the board from the template and opens the editor', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     chip('Гігієна').click();
