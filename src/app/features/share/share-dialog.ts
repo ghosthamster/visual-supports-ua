@@ -8,13 +8,47 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import type { Board } from '../../core/models';
-import { BoardShareService, type ShareLink } from '../../core/services/board-share.service';
+import type { Board, Story } from '../../core/models';
+import {
+  BoardShareService,
+  type Shareable,
+  type ShareLink,
+} from '../../core/services/board-share.service';
 import { ShareError } from '../../core/share/board-share';
 
 let nextId = 0;
 
-/** «Поділитися»: a file and a link for one board. Open it with `open()`. */
+/** The words that differ between a board and a story. */
+const BOARD_WORDS = {
+  title: 'Поділитися дошкою',
+  name: 'Дошка',
+  link: 'Посилання на дошку',
+  whole: 'усю дошку',
+  photos: 'Фото на дошці',
+  file: 'Невеликий файл із дошкою.',
+  noPhotosInFile: 'Фото в нього не потраплять: ці картки стануть порожніми, а підписи збережуться.',
+  noPhotosInLink: (count: number) =>
+    `Фото у посилання не додаються: картки з фото (${count}) стануть порожніми, а підписи збережуться.`,
+  saved: 'у «Мої дошки» його можна перетягнути на сторінку.',
+  open: 'Колега відкриє його на сторінці «Мої дошки».',
+  shorten: 'Приберіть частину карток і спробуйте ще раз.',
+};
+const STORY_WORDS: typeof BOARD_WORDS = {
+  title: 'Поділитися історією',
+  name: 'Історія',
+  link: 'Посилання на історію',
+  whole: 'усю історію',
+  photos: 'Фото в історії',
+  file: 'Невеликий файл з історією.',
+  noPhotosInFile: 'Фото в нього не потраплять: на цих сторінках залишиться текст.',
+  noPhotosInLink: (count: number) =>
+    `Фото у посилання не додаються (${count}): на цих сторінках залишиться текст.`,
+  saved: 'на сторінці «Соціальні історії» є кнопка «Відкрити надіслану».',
+  open: 'Колега відкриє його кнопкою «Відкрити надіслану» на сторінці «Соціальні історії».',
+  shorten: 'Скоротіть текст або приберіть частину сторінок і спробуйте ще раз.',
+};
+
+/** «Поділитися»: a file and a link for one board or story. Open it with `open()`. */
 @Component({
   selector: 'app-share-dialog',
   templateUrl: './share-dialog.html',
@@ -23,7 +57,16 @@ let nextId = 0;
 })
 export class ShareDialog {
   private readonly service = inject(BoardShareService);
-  readonly board = input.required<Board>();
+  /** Give one of the two. */
+  readonly board = input<Board>();
+  readonly story = input<Story>();
+  private readonly item = computed<Shareable>(() => {
+    const item = this.story() ?? this.board();
+    if (!item) throw new Error('ShareDialog needs a board or a story.');
+    return item;
+  });
+  protected readonly title = computed(() => this.item().title);
+  protected readonly words = computed(() => (this.story() ? STORY_WORDS : BOARD_WORDS));
 
   protected readonly id = `share-${nextId++}`;
   protected readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
@@ -39,7 +82,7 @@ export class ShareDialog {
   protected readonly error = signal('');
   protected readonly busy = signal(false);
   protected readonly canShare = typeof navigator !== 'undefined' && !!navigator.share;
-  protected readonly photos = computed(() => this.service.countPhotos(this.board()));
+  protected readonly photos = computed(() => this.service.countPhotos(this.item()));
 
   open(): void {
     this.session++;
@@ -59,9 +102,8 @@ export class ShareDialog {
   }
 
   private async prepareLink(session: number): Promise<void> {
-    const board = this.board();
     try {
-      const link = await this.service.buildLink(board);
+      const link = await this.service.buildLink(this.item());
       if (session === this.session) this.link.set(link);
     } catch {
       if (session === this.session) this.linkFailed.set(true);
@@ -75,7 +117,7 @@ export class ShareDialog {
     this.error.set('');
     this.status.set('');
     try {
-      const file = await this.service.buildFile(this.board(), this.withPhotos());
+      const file = await this.service.buildFile(this.item(), this.withPhotos());
       const url = URL.createObjectURL(file.blob);
       const anchor = document.createElement('a');
       anchor.href = url;
@@ -84,7 +126,7 @@ export class ShareDialog {
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
       if (session !== this.session) return;
       this.status.set(
-        `Файл «${file.fileName}» збережено. Надішліть його колезі: у «Мої дошки» його можна перетягнути на сторінку.`,
+        `Файл «${file.fileName}» збережено. Надішліть його колезі: ${this.words().saved}`,
       );
     } catch (error) {
       if (session !== this.session) return;
@@ -115,22 +157,22 @@ export class ShareDialog {
   protected async shareNatively(): Promise<void> {
     const session = this.session;
     const link = this.link();
-    const board = this.board();
+    const item = this.item();
     this.error.set('');
     try {
       if (link && !link.tooLong) {
         await navigator.share({
-          title: board.title,
-          text: `Дошка «${board.title}»`,
+          title: item.title,
+          text: `${this.words().name} «${item.title}»`,
           url: link.url,
         });
         return;
       }
-      const file = await this.service.buildFile(board, this.withPhotos());
+      const file = await this.service.buildFile(item, this.withPhotos());
       if (session !== this.session) return;
       const shared = new File([file.blob], file.fileName, { type: 'application/json' });
       if (navigator.canShare?.({ files: [shared] })) {
-        await navigator.share({ title: board.title, files: [shared] });
+        await navigator.share({ title: item.title, files: [shared] });
       } else {
         this.error.set(
           'На цьому пристрої надіслати файл не вдалося. Завантажте файл і надішліть його.',
@@ -156,8 +198,8 @@ export class ShareDialog {
     // ShareError messages are written for the person receiving a board; the sender needs their own.
     if (error.code !== 'too-large') return fallback;
     return this.withPhotos() && this.photos() > 0
-      ? 'Дошка з фото завелика для файлу. Спробуйте поділитися без фото: зніміть позначку «Додати мої фото».'
-      : 'Дошка завелика для файлу. Приберіть частину карток і спробуйте ще раз.';
+      ? `${this.words().name} з фото завелика для файлу. Спробуйте поділитися без фото: зніміть позначку «Додати мої фото».`
+      : `${this.words().name} завелика для файлу. ${this.words().shorten}`;
   }
 
   protected closed(): void {

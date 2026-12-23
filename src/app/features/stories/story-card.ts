@@ -15,6 +15,7 @@ import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-f
 import { RemovalStatus } from '../../core/services/removal-status';
 import { StoryRepository } from '../../core/services/story-repository';
 import { PreviewSymbol } from '../library/preview-symbol';
+import { ShareDialog } from '../share/share-dialog';
 import { pageCountLabel } from './story-pages';
 import { saveErrorMessage } from '../../core/storage-errors';
 
@@ -36,7 +37,7 @@ function relativeTime(ms: number): string {
 
 @Component({
   selector: 'app-story-card',
-  imports: [RouterLink, PreviewSymbol],
+  imports: [RouterLink, PreviewSymbol, ShareDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './story-card.html',
   styleUrls: ['../library/controls.scss', '../library/board-card.scss'],

@@ -198,6 +198,22 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('share dialog and the received story', async ({ page }) => {
+      await page.goto('/stories');
+      await page.getByRole('button', { name: /^Я мию руки/ }).click();
+      await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+      await expect(page.getByText('✓ Збережено')).toBeVisible();
+      await page.goto('/stories');
+      await page.getByRole('button', { name: /^Інші дії для/ }).click();
+      await page.getByRole('button', { name: 'Поділитися' }).click();
+      const link = await page.getByLabel('Посилання на історію').inputValue();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+      await page.goto(link);
+      await expect(page.locator('.story-page').first()).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test('import: unreadable link', async ({ page }) => {
       await page.goto('/import#b=zне-посилання');
       await expect(page.getByRole('alert')).toBeVisible();

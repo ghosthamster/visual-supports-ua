@@ -1,9 +1,18 @@
 import { DOCUMENT } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
-import { ARASAAC_ATTRIBUTION, type Board, type BoardItem, type SymbolRecord } from '../models';
+import type { Table } from 'dexie';
 import {
+  ARASAAC_ATTRIBUTION,
+  type Board,
+  type BoardItem,
+  type Story,
+  type SymbolRecord,
+} from '../models';
+import {
+  type BuildOptions,
   buildImportUrl,
   buildSharePayload,
+  buildStorySharePayload,
   decodeShareFile,
   encodeLinkParam,
   encodeShareFile,
@@ -12,8 +21,10 @@ import {
   MAX_LINK_LENGTH,
   parseArasaacId,
   ShareError,
+  type ReceivedShare,
   type SharedSymbol,
   type SharePayload,
+  type StorySharePayload,
 } from '../share/board-share';
 import { APP_DB } from './app-db';
 import { ArasaacClient, type ImageOptions } from './arasaac-client';
@@ -59,8 +70,13 @@ function fromDataUrl(data: string): Blob {
   return new Blob([bytes], { type: match[1] });
 }
 
-/** A safe, readable file name for the board. */
-export function shareFileName(title: string): string {
+/** What «Поділитися» can send. */
+export type Shareable = Board | Story;
+
+export const isStory = (item: Shareable): item is Story => 'pages' in item;
+
+/** A safe, readable file name for the board or story. */
+export function shareFileName(title: string, story = false): string {
   const base = title
     // eslint-disable-next-line no-control-regex
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '')
@@ -68,10 +84,12 @@ export function shareFileName(title: string): string {
     .trim()
     .slice(0, 60)
     .trim();
-  return `${base || 'дошка'}.vsboard.json`;
+  return story ? `${base || 'історія'}.vsstory.json` : `${base || 'дошка'}.vsboard.json`;
 }
 
-function usedSymbolIds(board: Board): string[] {
+function usedSymbolIds(shared: Shareable): string[] {
+  if (isStory(shared)) return [...new Set(shared.pages.flatMap((page) => page.symbolIds))];
+  const board = shared;
   const ids = new Set<string>();
   for (const item of [...board.items, board.reward]) if (item?.symbolId) ids.add(item.symbolId);
   const shape = board.style.tokenShape;
@@ -79,55 +97,69 @@ function usedSymbolIds(board: Board): string[] {
   return [...ids];
 }
 
+/** A photo always gets a fresh id: a local photo with the same id may be another child's. */
+function freshPhotoIds(symbols: readonly SharedSymbol[]): (id: string) => string {
+  const remap = new Map<string, string>();
+  for (const symbol of symbols) {
+    if (symbol.source === 'photo') remap.set(symbol.id, 'photo:' + newId());
+  }
+  return (id) => remap.get(id) ?? id;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BoardShareService {
   private readonly db = inject(APP_DB);
   private readonly client = inject(ArasaacClient);
   private readonly document = inject(DOCUMENT);
-  private pending: SharePayload | null = null;
+  private pending: ReceivedShare | null = null;
 
   /** Hands a file that was read in one page (the library) over to the import page. */
-  handOver(payload: SharePayload): void {
+  handOver(payload: ReceivedShare): void {
     this.pending = payload;
   }
 
   /** What was handed over, once. A reload of the import page does not bring it back. */
-  takeHandedOver(): SharePayload | null {
+  takeHandedOver(): ReceivedShare | null {
     const payload = this.pending;
     this.pending = null;
     return payload;
   }
 
-  /** How many different personal photos the board uses. */
-  countPhotos(board: Board): number {
-    return usedSymbolIds(board).filter(isPhotoId).length;
+  /** How many different personal photos the board or story uses. */
+  countPhotos(item: Shareable): number {
+    return usedSymbolIds(item).filter(isPhotoId).length;
   }
 
-  async buildFile(board: Board, includePhotos: boolean): Promise<ShareFile> {
-    const symbols = await this.gather(board, includePhotos);
-    const { payload, photoSlots } = buildSharePayload(board, symbols, { includePhotos });
+  async buildFile(item: Shareable, includePhotos: boolean): Promise<ShareFile> {
+    const { payload, photoSlots } = await this.build(item, { includePhotos });
     const content = encodeShareFile(payload);
     if (content.length > MAX_FILE_CHARS) throw new ShareError('too-large');
     return {
       blob: new Blob([content], { type: 'application/json' }),
-      fileName: shareFileName(board.title),
+      fileName: shareFileName(item.title, isStory(item)),
       photoSlots,
     };
   }
 
   /** A link never carries photos. */
-  async buildLink(board: Board): Promise<ShareLink> {
-    const symbols = await this.gather(board, false);
-    const { payload, photoSlots } = buildSharePayload(board, symbols, {
-      includePhotos: false,
-      compact: true,
-    });
+  async buildLink(item: Shareable): Promise<ShareLink> {
+    const { payload, photoSlots } = await this.build(item, { includePhotos: false, compact: true });
     const url = buildImportUrl(await encodeLinkParam(payload), this.document.baseURI);
     return { url, length: url.length, tooLong: url.length > MAX_LINK_LENGTH, photoSlots };
   }
 
+  private async build(
+    item: Shareable,
+    options: BuildOptions,
+  ): Promise<{ payload: ReceivedShare; photoSlots: number }> {
+    const symbols = await this.gather(item, options.includePhotos);
+    return isStory(item)
+      ? buildStorySharePayload(item, symbols, options)
+      : buildSharePayload(item, symbols, options);
+  }
+
   /** Reads and validates a file chosen or dropped by the teacher. */
-  async readFile(file: Blob): Promise<SharePayload> {
+  async readFile(file: Blob): Promise<ReceivedShare> {
     if (file.size > MAX_FILE_CHARS * 2) throw new ShareError('too-large');
     return decodeShareFile(await file.text());
   }
@@ -140,12 +172,7 @@ export class BoardShareService {
     const now = Date.now();
     const { board: shared } = payload;
 
-    // A photo always gets a fresh id: a local photo with the same id may be another child's.
-    const remap = new Map<string, string>();
-    for (const symbol of payload.symbols) {
-      if (symbol.source === 'photo') remap.set(symbol.id, 'photo:' + newId());
-    }
-    const mapId = (id: string): string => remap.get(id) ?? id;
+    const mapId = freshPhotoIds(payload.symbols);
     const mapItem = (item: BoardItem): BoardItem => ({
       ...item,
       symbolId: item.symbolId ? mapId(item.symbolId) : null,
@@ -167,24 +194,57 @@ export class BoardShareService {
     if (shared.header !== undefined) board.header = shared.header;
     if (shared.reward) board.reward = mapItem(shared.reward);
 
+    await this.store(payload.symbols, mapId, now, this.db.boards, () => this.db.boards.add(board));
+    return board;
+  }
+
+  /** Saves a received story as a new one, by the same rules as {@link importBoard}. */
+  async importStory(payload: StorySharePayload): Promise<Story> {
+    const now = Date.now();
+    const { story: shared } = payload;
+    const mapId = freshPhotoIds(payload.symbols);
+    const story: Story = {
+      id: newId(),
+      title: shared.title.trim(),
+      pages: shared.pages.map((page) => ({
+        symbolIds: page.symbolIds.map(mapId),
+        text: page.text,
+      })),
+      style: { ...shared.style },
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.store(payload.symbols, mapId, now, this.db.stories, () =>
+      this.db.stories.add(story),
+    );
+    return story;
+  }
+
+  /** Stores the received item together with the pictures this device lacks, or nothing at all. */
+  private async store(
+    symbols: readonly SharedSymbol[],
+    mapId: (id: string) => string,
+    now: number,
+    table: Table,
+    addItem: () => PromiseLike<unknown>,
+  ): Promise<void> {
     // Decode every photo before touching the database: a bad file must not look like a full disk.
-    const photos = payload.symbols
+    const photos = symbols
       .filter((symbol) => symbol.source === 'photo')
       .map((symbol) => this.toRecord({ ...symbol, id: mapId(symbol.id) }, now));
 
     const added: SymbolRecord[] = [];
-    await this.db.transaction('rw', this.db.symbols, this.db.boards, async () => {
+    await this.db.transaction('rw', this.db.symbols, table, async () => {
       await this.db.symbols.bulkAdd(photos);
-      for (const symbol of payload.symbols) {
+      for (const symbol of symbols) {
         if (symbol.source === 'photo' || (await this.db.symbols.get(symbol.id))) continue;
         const record = this.toRecord(symbol, now);
         await this.db.symbols.add(record);
         added.push(record);
       }
-      await this.db.boards.add(board);
+      await addItem();
     });
     void this.cacheImages(added);
-    return board;
   }
 
   private toRecord(symbol: SharedSymbol, now: number): SymbolRecord {
@@ -236,8 +296,8 @@ export class BoardShareService {
     );
   }
 
-  private async gather(board: Board, includePhotos: boolean): Promise<SharedSymbol[]> {
-    const records = await this.db.symbols.bulkGet(usedSymbolIds(board));
+  private async gather(item: Shareable, includePhotos: boolean): Promise<SharedSymbol[]> {
+    const records = await this.db.symbols.bulkGet(usedSymbolIds(item));
     const out: SharedSymbol[] = [];
     for (const record of records) {
       if (!record) continue;

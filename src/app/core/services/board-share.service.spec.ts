@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDb } from '../db';
-import type { Board, SymbolRecord } from '../models';
+import type { Board, Story, SymbolRecord } from '../models';
 import {
   decodeLinkParam,
   decodeShareFile,
+  isStoryShare,
   linkParamOf,
   ShareError,
   type SharePayload,
@@ -12,6 +13,7 @@ import {
 import { ArasaacClient } from './arasaac-client';
 import { BoardShareService, shareFileName } from './board-share.service';
 import { setupTestDb } from './test-db';
+import { boardShare } from '../testing/share-fixtures';
 
 const PNG = new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' });
 const JPEG = new Blob([new Uint8Array([255, 216, 255, 224, 0, 16])], { type: 'image/jpeg' });
@@ -82,7 +84,7 @@ describe('BoardShareService', () => {
     const plain = await service.buildFile(board(), false);
     expect(plain.fileName).toBe('Розклад «школа».vsboard.json');
     expect(plain.photoSlots).toBe(1);
-    const decoded = decodeShareFile(await plain.blob.text());
+    const decoded = boardShare(decodeShareFile(await plain.blob.text()));
     expect(decoded.board.items[1]).toEqual({ symbolId: null, done: false, label: 'Мама' });
     expect(decoded.symbols.map((s) => s.id).sort()).toEqual([
       'arasaac:2248',
@@ -91,7 +93,7 @@ describe('BoardShareService', () => {
     expect(await plain.blob.text()).not.toContain('child');
 
     const withPhotos = await service.buildFile(board(), true);
-    const full = decodeShareFile(await withPhotos.blob.text());
+    const full = boardShare(decodeShareFile(await withPhotos.blob.text()));
     expect(full.board.items[1].symbolId).toBe('photo:p1');
     expect(full.symbols.find((s) => s.id === 'photo:p1')?.imageBase64).toMatch(
       /^data:image\/jpeg;base64,/,
@@ -104,7 +106,9 @@ describe('BoardShareService', () => {
     expect(link.tooLong).toBe(false);
     const url = new URL(link.url);
     expect(url.pathname).toBe('/import');
-    const decoded = await decodeLinkParam(linkParamOf(url.searchParams.get('b'), url.hash)!);
+    const decoded = boardShare(
+      await decodeLinkParam(linkParamOf(url.searchParams.get('b'), url.hash)!),
+    );
     expect(decoded.board.items[1].symbolId).toBeNull();
     expect(JSON.stringify(decoded)).not.toContain('base64');
   });
@@ -113,7 +117,7 @@ describe('BoardShareService', () => {
     const days = [1, 0, 0, 1, 1].map((count) => ({ count, note: 'Школа' }));
     const original = board({ type: 'week', days });
     const file = await service.buildFile(original, true);
-    const payload = await service.readFile(file.blob);
+    const payload = boardShare(await service.readFile(file.blob));
     const saved = await service.importBoard(payload);
     expect(saved.days).toEqual(days);
     expect(saved.items[0]).toMatchObject({ done: false, label: 'Руки' });
@@ -121,8 +125,8 @@ describe('BoardShareService', () => {
     expect(saved.items[1].symbolId).not.toBe('photo:p1');
     const link = await service.buildLink(original);
     const linkUrl = new URL(link.url);
-    const decoded = await decodeLinkParam(
-      linkParamOf(linkUrl.searchParams.get('b'), linkUrl.hash)!,
+    const decoded = boardShare(
+      await decodeLinkParam(linkParamOf(linkUrl.searchParams.get('b'), linkUrl.hash)!),
     );
     expect(decoded.board.days).toEqual(days);
     expect(decoded.board.items[1].symbolId).toBeNull();
@@ -139,7 +143,7 @@ describe('BoardShareService', () => {
       items: symbols.map((s) => ({ symbolId: s.id, done: false })),
     });
     const file = await service.buildFile(original, false);
-    expect((await service.readFile(file.blob)).symbols).toHaveLength(56);
+    expect(boardShare(await service.readFile(file.blob)).symbols).toHaveLength(56);
   });
 
   it('flags a link that is too long', async () => {
@@ -156,7 +160,7 @@ describe('BoardShareService', () => {
 
   it('imports as a new board, adds missing pictures and keeps local labels', async () => {
     const file = await service.buildFile(board(), true);
-    const payload = decodeShareFile(await file.blob.text());
+    const payload = boardShare(decodeShareFile(await file.blob.text()));
     // The receiver already has one of the symbols under their own name.
     await db.symbols.clear();
     await db.symbols.add(symbol('arasaac:2248', 'Миємо руки', { imageBlob: PNG }));
@@ -183,7 +187,9 @@ describe('BoardShareService', () => {
 
   it('gives imported photos fresh ids, even when the same id exists locally', async () => {
     const own = await db.symbols.get('photo:p1');
-    const payload = decodeShareFile(await (await service.buildFile(board(), true)).blob.text());
+    const payload = boardShare(
+      decodeShareFile(await (await service.buildFile(board(), true)).blob.text()),
+    );
     // The receiver has a different child's photo under the very same id.
     await db.symbols.put({ ...own!, labelUk: 'Чужа дитина', imageBlob: PNG });
     const saved = await service.importBoard(payload);
@@ -208,7 +214,9 @@ describe('BoardShareService', () => {
       reward: { symbolId: 'photo:p1', done: false },
       style: { ...board().style, tokenCount: 3, tokenShape: 'photo:p1' },
     });
-    const payload = decodeShareFile(await (await service.buildFile(tokens, true)).blob.text());
+    const payload = boardShare(
+      decodeShareFile(await (await service.buildFile(tokens, true)).blob.text()),
+    );
     expect(payload.symbols.map((s) => s.id)).toEqual(['photo:p1']);
     const saved = await service.importBoard(payload);
     const fresh = saved.reward?.symbolId;
@@ -221,7 +229,9 @@ describe('BoardShareService', () => {
   });
 
   it('fails with a decoding error, not a storage one, for a broken photo', async () => {
-    const payload = decodeShareFile(await (await service.buildFile(board(), true)).blob.text());
+    const payload = boardShare(
+      decodeShareFile(await (await service.buildFile(board(), true)).blob.text()),
+    );
     payload.symbols.find((s) => s.source === 'photo')!.imageBase64 = 'data:image/jpeg;base64,A';
     const boards = await db.boards.count();
     const symbols = await db.symbols.count();
@@ -233,7 +243,7 @@ describe('BoardShareService', () => {
   it('never overwrites: importing twice makes two boards and leaves the old one alone', async () => {
     await db.boards.add(board({ id: 'mine', title: 'Моя' }));
     const file = await service.buildFile(board(), false);
-    const payload = decodeShareFile(await file.blob.text());
+    const payload = boardShare(decodeShareFile(await file.blob.text()));
     const first = await service.importBoard(payload);
     const second = await service.importBoard(payload);
     expect(new Set([first.id, second.id, 'mine']).size).toBe(3);
@@ -242,7 +252,9 @@ describe('BoardShareService', () => {
   });
 
   it('rebuilds the picture address and ignores a hostile one', async () => {
-    const payload = decodeShareFile(await (await service.buildFile(board(), false)).blob.text());
+    const payload = boardShare(
+      decodeShareFile(await (await service.buildFile(board(), false)).blob.text()),
+    );
     (payload.symbols[0] as unknown as Record<string, string>)['imageUrl'] =
       'https://evil.test/x.png';
     await db.symbols.clear();
@@ -252,7 +264,9 @@ describe('BoardShareService', () => {
   });
 
   it('caches the new pictures in the background', async () => {
-    const payload = decodeShareFile(await (await service.buildFile(board(), false)).blob.text());
+    const payload = boardShare(
+      decodeShareFile(await (await service.buildFile(board(), false)).blob.text()),
+    );
     await db.symbols.clear();
     await service.importBoard(payload);
     await vi.waitFor(async () => {
@@ -263,7 +277,9 @@ describe('BoardShareService', () => {
 
   it('keeps the board when the picture cannot be downloaded', async () => {
     fetchImage.mockRejectedValue(new Error('offline'));
-    const payload = decodeShareFile(await (await service.buildFile(board(), false)).blob.text());
+    const payload = boardShare(
+      decodeShareFile(await (await service.buildFile(board(), false)).blob.text()),
+    );
     await db.symbols.clear();
     const saved = await service.importBoard(payload);
     expect(await db.boards.get(saved.id)).toBeTruthy();
@@ -273,7 +289,7 @@ describe('BoardShareService', () => {
   it('reads files strictly', async () => {
     await expect(service.readFile(new Blob(['nope']))).rejects.toBeInstanceOf(ShareError);
     const file = await service.buildFile(board(), false);
-    expect((await service.readFile(file.blob)).board.title).toBe('Розклад: «школа»?');
+    expect(boardShare(await service.readFile(file.blob)).board.title).toBe('Розклад: «школа»?');
   });
 
   it('hands a file over to the import page exactly once', () => {
@@ -287,5 +303,69 @@ describe('BoardShareService', () => {
     expect(shareFileName('  a/b\\c:d*e?f"g<h>i|j  ')).toBe('abcdefghij.vsboard.json');
     expect(shareFileName('///')).toBe('дошка.vsboard.json');
     expect(shareFileName('я'.repeat(100)).length).toBeLessThan(80);
+  });
+
+  describe('social stories', () => {
+    const story = (overrides: Partial<Story> = {}): Story => ({
+      id: 's1',
+      title: 'Я мию руки',
+      pages: [
+        { symbolIds: ['arasaac:2248', 'photo:p1'], text: 'Я мию руки.', recordingId: 'my-voice' },
+        { symbolIds: ['gone'], text: 'Руки чисті.' },
+      ],
+      style: { fontSize: 'L', letterCase: 'asTyped', fontFamily: 'Andika' },
+      childProfileId: 'kid',
+      autoRead: true,
+      createdAt: 1,
+      updatedAt: 2,
+      ...overrides,
+    });
+
+    async function received(file: Blob) {
+      const payload = await service.readFile(file);
+      if (!isStoryShare(payload)) throw new Error('Expected a story');
+      return payload;
+    }
+
+    it('sends the pages without photos, voice, child or local ids', async () => {
+      const file = await service.buildFile(story(), false);
+      expect(file.fileName).toBe('Я мию руки.vsstory.json');
+      expect(file.photoSlots).toBe(1);
+      const text = await file.blob.text();
+      for (const secret of ['kid', 'my-voice', 's1', 'base64', 'photo:']) {
+        expect(text).not.toContain(secret);
+      }
+      expect((await received(file.blob)).story).toEqual({
+        title: 'Я мию руки',
+        pages: [
+          { symbolIds: ['arasaac:2248'], text: 'Я мию руки.' },
+          { symbolIds: [], text: 'Руки чисті.' },
+        ],
+        style: { fontSize: 'L', letterCase: 'asTyped', fontFamily: 'Andika' },
+      });
+    });
+
+    it('saves a received story as a new one, with photos under fresh ids', async () => {
+      await db.stories.add(story({ childProfileId: undefined }));
+      const file = await service.buildFile(story(), true);
+      const saved = await service.importStory(await received(file.blob));
+      expect(saved.id).not.toBe('s1');
+      expect(await db.stories.count()).toBe(2);
+      const [known, photoId] = saved.pages[0].symbolIds;
+      expect(known).toBe('arasaac:2248');
+      expect(photoId).toMatch(/^photo:/);
+      expect(photoId).not.toBe('photo:p1');
+      expect((await db.symbols.get(photoId))?.labelUk).toBe('Мама');
+      expect(saved).not.toHaveProperty('childProfileId');
+    });
+
+    it('fits a link, which never carries photos', async () => {
+      const link = await service.buildLink(story());
+      const url = new URL(link.url);
+      const payload = await decodeLinkParam(linkParamOf(url.searchParams.get('b'), url.hash)!);
+      expect(isStoryShare(payload) && payload.story.pages).toHaveLength(2);
+      expect(JSON.stringify(payload)).not.toContain('photo:');
+      expect(link.photoSlots).toBe(1);
+    });
   });
 });

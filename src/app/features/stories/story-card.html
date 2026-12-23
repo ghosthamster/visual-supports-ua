@@ -50,6 +50,7 @@
       @if (more()) {
         <div class="more">
           <button type="button" class="quiet" [disabled]="busy()" (click)="act('duplicate')">Дублювати</button>
+          <button type="button" class="quiet" (click)="share.open()">Поділитися</button>
           <button type="button" class="quiet" (click)="editing.set(true); error.set('')">Перейменувати</button>
           <button type="button" class="quiet remove" (click)="confirm.showModal()">Видалити</button>
         </div>
@@ -57,6 +58,7 @@
     }
   </div>
 </article>
+<app-share-dialog #share [story]="s" />
 <dialog
   #confirm
   (cancel)="busy() ? $event.preventDefault() : undefined"

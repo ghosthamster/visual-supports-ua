@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -7,21 +8,22 @@ import { ArasaacClient, type ImageOptions } from '../../core/services/arasaac-cl
 import { BoardShareService } from '../../core/services/board-share.service';
 import {
   decodeLinkParam,
+  isStoryShare,
   linkParamOf,
   parseArasaacId,
   ShareError,
   shareErrorMessage,
-  type SharePayload,
+  type ReceivedShare,
 } from '../../core/share/board-share';
 import { DAY_NAMES, weekColumns } from '../../core/week';
 import { BoardView } from '../boards';
 import { templates } from '../library/templates';
 import { saveErrorMessage } from '../../core/storage-errors';
 
-/** `/import`: shows a received board read-only and saves it as a new board on request. */
+/** `/import`: shows a received board or story read-only and saves it as a new one on request. */
 @Component({
   selector: 'app-import-page',
-  imports: [BoardView, RouterLink],
+  imports: [BoardView, NgTemplateOutlet, RouterLink],
   templateUrl: './import-page.html',
   styleUrls: ['../library/controls.scss', './import-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,7 +45,7 @@ export class ImportPage {
   protected readonly dragging = signal(false);
   protected readonly error = signal('');
   protected readonly saveError = signal('');
-  protected readonly payload = signal<SharePayload | null>(null);
+  protected readonly payload = signal<ReceivedShare | null>(null);
   private dragDepth = 0;
   /** Bumped on every navigation, so a slow link that was left does not show up afterwards. */
   private loadId = 0;
@@ -51,11 +53,15 @@ export class ImportPage {
   /** The received board as the board components expect it. It is never stored as is. */
   protected readonly preview = computed<Board | null>(() => {
     const payload = this.payload();
-    if (!payload) return null;
+    if (!payload || isStoryShare(payload)) return null;
     return { ...payload.board, id: 'import-preview', createdAt: 0, updatedAt: 0 };
   });
+  protected readonly story = computed(() => {
+    const payload = this.payload();
+    return payload && isStoryShare(payload) ? payload.story : null;
+  });
   protected readonly typeName = computed(
-    () => templates.find((entry) => entry.type === this.payload()?.board.type)?.title ?? '',
+    () => templates.find((entry) => entry.type === this.preview()?.type)?.title ?? '',
   );
   protected readonly images = computed<Record<string, string>>(() => {
     const out: Record<string, string> = {};
@@ -82,7 +88,7 @@ export class ImportPage {
   );
   /** Text version of the preview, for people who cannot see the pictures. */
   protected readonly summary = computed(() => {
-    const board = this.payload()?.board;
+    const board = this.preview();
     if (!board) return '';
     if (board.type === 'token') {
       const count = board.style.tokenCount ?? board.items.length;
@@ -152,7 +158,7 @@ export class ImportPage {
     }
   }
 
-  private show(payload: SharePayload): void {
+  private show(payload: ReceivedShare): void {
     this.error.set('');
     this.payload.set(payload);
   }
@@ -205,15 +211,20 @@ export class ImportPage {
     this.saving.set(true);
     this.saveError.set('');
     try {
-      const board = await this.service.importBoard(payload);
-      await this.router.navigate(['/board', board.id, 'edit']);
+      if (isStoryShare(payload)) {
+        const story = await this.service.importStory(payload);
+        await this.router.navigate(['/stories', story.id, 'edit']);
+      } else {
+        const board = await this.service.importBoard(payload);
+        await this.router.navigate(['/board', board.id, 'edit']);
+      }
     } catch (error) {
       this.saveError.set(
         error instanceof ShareError
           ? error.message
           : saveErrorMessage(
               error,
-              'Не вдалося зберегти дошку. Перевірте, чи є місце в браузері, і спробуйте ще раз.',
+              'Не вдалося зберегти. Перевірте, чи є місце в браузері, і спробуйте ще раз.',
             ),
       );
     } finally {
