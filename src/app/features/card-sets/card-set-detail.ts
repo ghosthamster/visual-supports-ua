@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { ARASAAC_ATTRIBUTION, LabelPosition, LetterCase } from '../../core/models';
 import { VocabularyEntry } from '../../data/vocabulary-uk';
+import { PrintHint } from '../boards/print-hint/print-hint';
 import { CardSetWordSearch } from './card-set-word-search';
 import { CardSetsPrintPages } from './card-sets-print-pages';
 import {
@@ -27,7 +28,7 @@ import { CARD_SIZE_LIST, CARD_SIZE_SPECS, paginateCards } from './card-sets.prin
 
 @Component({
   selector: 'app-card-set-detail',
-  imports: [RouterLink, CardSetsPrintPages, CardSetWordSearch],
+  imports: [RouterLink, CardSetsPrintPages, CardSetWordSearch, PrintHint],
   templateUrl: './card-set-detail.html',
   styleUrl: './card-set-detail.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

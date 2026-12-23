@@ -28,6 +28,7 @@ import {
   TalkCell,
 } from '../../core/talk-board';
 import { VoiceRecorder } from '../recording/voice-recorder';
+import { PrintHint } from '../boards/print-hint/print-hint';
 import { SymbolCard } from '../boards/symbol-card/symbol-card';
 import { FITZGERALD_KEY, getFitzgeraldSpecForGroup } from '../card-sets/card-sets.data';
 import { SymbolImage } from '../symbols/symbol-image';
@@ -49,6 +50,7 @@ interface Question {
     FormsModule,
     RouterLink,
     SymbolCard,
+    PrintHint,
     ShareDialog,
     SymbolPicker,
     SymbolImage,
@@ -92,7 +94,11 @@ export class TalkEditor {
   protected readonly status = signal<'saving' | 'saved' | 'failed'>('saved');
   protected readonly showing = signal(false);
   protected readonly preview = signal(false);
-  protected readonly landscape = signal(false);
+  /** The teacher's own choice; until then a wide grid starts in landscape. */
+  protected readonly landscapeChoice = signal<boolean | undefined>(undefined);
+  protected readonly landscape = computed(
+    () => this.landscapeChoice() ?? this.layout().columns >= 6,
+  );
   protected readonly cuts = signal(false);
   protected readonly index = signal(0);
   protected readonly draft = signal<TalkCell | null>(null);

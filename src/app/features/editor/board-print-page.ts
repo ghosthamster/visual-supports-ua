@@ -21,6 +21,7 @@ import {
 import { SettingsService } from '../../core/services/settings.service';
 import {
   BoardPrintPages,
+  boardPaper,
   PAPER_LABEL,
   PAPER_PAGE_MM,
   paperScale,
@@ -29,12 +30,13 @@ import {
   STRIP_HEIGHT_MM,
   STRIP_WIDTH_MM,
 } from '../boards';
+import { PrintHint } from '../boards/print-hint/print-hint';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
 
 @Component({
   selector: 'app-board-print-page',
-  imports: [BoardLoadState, BoardPrintPages],
+  imports: [BoardLoadState, BoardPrintPages, PrintHint],
   providers: [BoardSession],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
@@ -65,10 +67,12 @@ import { BoardSession } from './board-session';
         >
           Друкувати
         </button>
+        <app-print-hint
+          [paper]="paperLabel()"
+          [orientation]="landscape() ? 'landscape' : 'portrait'"
+        />
       </div>
-      @if (board.type === 'week') {
-        <div class="print-options no-print">A4, альбомна орієнтація</div>
-      } @else {
+      @if (board.type !== 'week') {
         <div class="print-options no-print">
           <label>
             Формат друку
@@ -169,7 +173,7 @@ import { BoardSession } from './board-session';
       @if (attribution() !== undefined) {
         <app-board-print-pages
           [boards]="[board]"
-          [class.landscape]="board.type === 'week' || board.style.printFormat === 'whiteboard'"
+          [class.landscape]="landscape()"
           [symbolImages]="session.images()"
           [symbolLabels]="session.labels()"
           [attribution]="attribution()!"
@@ -204,6 +208,11 @@ export class BoardPrintPage {
       a3: 'A3 — на стіну в класі',
     }[value],
   }));
+  protected readonly landscape = computed(() => {
+    const board = this.session.preview()!;
+    return board.type === 'week' || board.style.printFormat === 'whiteboard';
+  });
+  protected readonly paperLabel = computed(() => PAPER_LABEL[boardPaper(this.session.preview()!)]);
   protected readonly paperNote = computed(() => {
     const board = this.session.preview()!;
     const paper = board.style.paperSize ?? 'a4';

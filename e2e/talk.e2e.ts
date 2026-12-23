@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { TOPICS } from '../src/app/features/talk/topics';
-import { expect, horizontalOverflow, test } from './fixtures';
+import { damagedLabels, expect, horizontalOverflow, test } from './fixtures';
 
 async function start(page: Page, title = 'Базові слова') {
   await page.goto('/talk');
@@ -161,7 +161,9 @@ test('largest board previews and prints on white A4 in either orientation with c
   await expect(sheet.locator('.crop-mark')).toHaveCount(0);
   await page.getByLabel('Лінії розрізу').check();
   for (const landscape of [false, true]) {
-    if (landscape) await page.getByLabel('Орієнтація').selectOption({ label: 'Альбомна' });
+    await page
+      .getByLabel('Орієнтація')
+      .selectOption({ label: landscape ? 'Альбомна' : 'Книжкова' });
     await expect(sheet.locator('.cuts .paper-cell')).toHaveCount(24);
     await expect(sheet.locator('.crop-mark')).toHaveCount(4);
     await expect(sheet.locator('img')).toHaveCount(12);
@@ -191,6 +193,35 @@ test('largest board previews and prints on white A4 in either orientation with c
     ).toBe(true);
     await page.emulateMedia({ media: 'screen' });
   }
+});
+
+test('a wide grid starts in landscape, the choice wins, and no printed word is broken', async ({
+  page,
+}) => {
+  await start(page, 'Лікар');
+  const orientation = page.getByLabel('Орієнтація');
+  await page.getByRole('button', { name: 'Друк на A4' }).click();
+  await expect(orientation.locator('option:checked')).toHaveText('Альбомна');
+  await expect(page.locator('app-print-hint')).toContainText('альбомну орієнтацію');
+  const labels = 'app-talk-print .paper-cell span';
+  for (const choice of ['Альбомна', 'Книжкова']) {
+    await orientation.selectOption({ label: choice });
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator(labels)).toHaveCount(24);
+    expect(await damagedLabels(page, labels), choice).toEqual([]);
+    await page.emulateMedia({ media: 'screen' });
+  }
+  await expect(page.locator('app-print-hint')).toContainText('книжкову орієнтацію');
+  // The teacher's choice stays, whatever the grid is.
+  await page.getByRole('button', { name: '← До редагування' }).click();
+  await page.getByRole('button', { name: 'Друк на A4' }).click();
+  await expect(orientation.locator('option:checked')).toHaveText('Книжкова');
+});
+
+test('a small grid starts in portrait', async ({ page }) => {
+  await start(page);
+  await page.getByRole('button', { name: 'Друк на A4' }).click();
+  await expect(page.getByLabel('Орієнтація').locator('option:checked')).toHaveText('Книжкова');
 });
 
 for (const [title, size, count] of [

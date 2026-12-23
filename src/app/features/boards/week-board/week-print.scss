@@ -76,22 +76,18 @@ img {
   flex: 1 1 0;
   object-fit: contain;
 }
-/* Labels wrap to two lines («Кімната відпочинку», «ПОВІТРЯНА ТРИВОГА») before they are cut. */
+/* The font size and the number of lines come from `fitLabel`, so whole words fit. */
 span {
   max-width: 100%;
   /* Keep clear of the velcro dot in the corner. */
   padding-inline: 3.2mm;
   font-weight: var(--weight-bold);
-  font-size: clamp(9pt, calc(60pt / var(--rows)), 13pt);
   line-height: 1.15;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-.dense span {
-  font-size: 8pt;
+  -webkit-line-clamp: var(--lines);
+  line-clamp: var(--lines);
 }
 .velcro-dot {
   position: absolute;

@@ -17,6 +17,7 @@ import {
   findCardSetPreset,
   resolvePresetCards,
 } from '../card-sets/card-sets.data';
+import { PrintHint } from '../boards/print-hint/print-hint';
 import { SymbolImage } from '../symbols/symbol-image';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import {
@@ -49,7 +50,7 @@ import { minimum, usablePictures, worksheets } from './worksheets';
 
 @Component({
   selector: 'app-activities-page',
-  imports: [FormsModule, SymbolImage, SymbolPicker, ActivitySheets],
+  imports: [FormsModule, PrintHint, SymbolImage, SymbolPicker, ActivitySheets],
   templateUrl: './activities-page.html',
   styleUrl: './activities-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

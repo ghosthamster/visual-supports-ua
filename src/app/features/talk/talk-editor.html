@@ -34,13 +34,18 @@
       <div class="row panel vs-card">
         <label
           >Орієнтація
-          <select class="vs-control" [(ngModel)]="landscape">
+          <select
+            class="vs-control"
+            [ngModel]="landscape()"
+            (ngModelChange)="landscapeChoice.set($event)"
+          >
             <option [ngValue]="false">Книжкова</option>
             <option [ngValue]="true">Альбомна</option>
           </select>
         </label>
         <label><input type="checkbox" [(ngModel)]="cuts" />Лінії розрізу</label>
         <button class="vs-btn" (click)="print()">Друкувати</button>
+        <app-print-hint [orientation]="landscape() ? 'landscape' : 'portrait'" />
       </div>
     } @else {
       <header class="page-head">
