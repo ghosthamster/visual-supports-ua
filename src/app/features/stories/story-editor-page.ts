@@ -98,6 +98,8 @@ export class StoryEditorPage {
   private lastTyping?: { field: string; at: number };
   private readonly pickTarget = signal<PickTarget>({ pageIndex: 0, slotIndex: 0 });
 
+  /** The title field is empty: that is not saved, and the last title comes back on leaving it. */
+  protected readonly titleEmpty = signal(false);
   protected readonly announcement = signal('');
   protected readonly copying = signal(false);
   protected readonly copyError = signal(false);
@@ -222,6 +224,7 @@ export class StoryEditorPage {
   }
 
   protected rename(value: string): void {
+    this.titleEmpty.set(!value.trim());
     const story = this.session.story();
     if (!story || !value.trim()) return;
     this.change({ ...story, title: value }, 'title');

@@ -165,6 +165,7 @@ describe('BackupService', () => {
         recordings: 0,
         passports: 0,
         recordingsOmitted: 0,
+        kidTiles: 0,
       });
       await backups.importBackup(old, 'merge');
       expect(await scaleRepo.get(localScale.id)).toEqual(localScale);
@@ -272,6 +273,7 @@ describe('BackupService', () => {
       recordings: 0,
       passports: 0,
       recordingsOmitted: 0,
+      kidTiles: 0,
     });
     expect(await backups.localCounts()).toEqual({ ...counts, recordings: 0, passports: 0 });
     const newer = await repo.save({ ...saved, title: 'Змінено' });
@@ -445,6 +447,7 @@ describe('BackupService', () => {
       recordings: 0,
       passports: 0,
       recordingsOmitted: 0,
+      kidTiles: 0,
     });
     await expect(backups.inspectBackup(new Blob(['{']))).rejects.toThrow('пошкоджено');
     for (const table of db.tables) expect(await table.count()).toBe(0);
@@ -659,6 +662,7 @@ describe('BackupService', () => {
       recordings: 0,
       passports: 0,
       recordingsOmitted: 0,
+      kidTiles: 0,
     });
     await backups.importBackup(v1, 'merge');
     expect((await boards.get(board.id))?.title).toBe('З v1');

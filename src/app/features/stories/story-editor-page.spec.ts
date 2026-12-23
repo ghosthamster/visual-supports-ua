@@ -110,7 +110,9 @@ describe('StoryEditorPage', () => {
     expect(textareas()).toEqual(['Перша сторінка.', 'Друга сторінка.', 'Третя сторінка.']);
 
     // Move page 2 up to page 1.
-    root.querySelector<HTMLButtonElement>('button[aria-label="Перемістити сторінку 2 вище"]')?.click();
+    root
+      .querySelector<HTMLButtonElement>('button[aria-label="Перемістити сторінку 2 вище"]')
+      ?.click();
     harness.detectChanges();
     expect(textareas()).toEqual(['Друга сторінка.', 'Перша сторінка.', 'Третя сторінка.']);
 
@@ -130,6 +132,25 @@ describe('StoryEditorPage', () => {
     await harness.fixture.whenStable();
     expect(repo.save).toHaveBeenCalledTimes(1);
     expect(story.pages.map((p) => p.text)).toEqual(['Друга сторінка.', 'Перша сторінка.', '']);
+  });
+
+  it('says that an empty title is not saved, until the last one is back', async () => {
+    await harness.navigateByUrl('/stories/story-1/edit', StoryEditorPage);
+    await harness.fixture.whenStable();
+    const root = harness.routeNativeElement as HTMLElement;
+    const title = root.querySelector<HTMLInputElement>('#story-title')!;
+    const before = title.value;
+    title.value = '';
+    title.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    const note = root.querySelector('#' + title.getAttribute('aria-describedby'));
+    expect(note?.textContent).toContain(`Поки що лишається «${before}».`);
+    title.dispatchEvent(new Event('blur'));
+    harness.detectChanges();
+    expect(title.value).toBe(before);
+    expect(root.querySelector('.title-note')).toBeNull();
+    expect(repo.save).not.toHaveBeenCalled();
   });
 
   it('guards leaving the editor when saving fails and lets the teacher stay', async () => {

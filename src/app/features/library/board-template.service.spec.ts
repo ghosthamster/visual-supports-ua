@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../../core/db';
-import { ArasaacClient } from '../../core/services/arasaac-client';
+import { ArasaacClient, ArasaacTimeoutError } from '../../core/services/arasaac-client';
 import { BoardRepository } from '../../core/services/board-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { setupTestDb } from '../../core/services/test-db';
@@ -127,6 +127,24 @@ describe('BoardTemplateService', () => {
       else expect(board.items, t.id).toHaveLength(t.steps.length);
     }
   }, 60_000);
+
+  it('stops waiting for every other picture once one has timed out', async () => {
+    let calls = 0;
+    fetchImageBlob.mockImplementation(async (_url: string, signal: AbortSignal) => {
+      signal.throwIfAborted();
+      if (!calls++) throw new ArasaacTimeoutError();
+      return new Promise((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason)),
+      );
+    });
+    const board = await service.create(template('morning'));
+    expect(board.items).toHaveLength(7);
+    for (const item of board.items) {
+      const record = await db.symbols.get(item.symbolId!);
+      expect(record?.imageBlob).toBeUndefined();
+      expect(record?.imageUrl).toContain('static.arasaac.org');
+    }
+  });
 
   it('uses the selected child profile', async () => {
     const profile = {

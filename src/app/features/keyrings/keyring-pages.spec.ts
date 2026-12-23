@@ -367,6 +367,15 @@ describe('keyring pages', () => {
         expect(await storedLabels(created.id)).toEqual(['Хочу пити', 'Зупинись', 'Авжеж']);
       });
 
+      it('saves at once when the page is hidden', async () => {
+        const { root } = await openEditor();
+        const save = vi.spyOn(repo, 'save');
+        type(cardInputs(root)[0], 'Хочу пити');
+        window.dispatchEvent(new Event('pagehide'));
+        expect(save).toHaveBeenCalledOnce();
+        expect(save.mock.calls[0][0].cards[0].label).toBe('Хочу пити');
+      });
+
       it('never says that all is saved, and explains it beside the field', async () => {
         const { harness, root, instance } = await openEditor();
         const input = cardInputs(root)[1];

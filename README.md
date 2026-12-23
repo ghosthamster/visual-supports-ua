@@ -66,7 +66,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   clips needed by the pack's texts. It keeps these MP3 blobs in IndexedDB (`voiceClips`), so they
   remain playable across app updates. Teacher recordings take priority, and the downloaded MP3s
   are excluded from backups and cleared by «Видалити всі дані». The hub says «Готово до роботи без інтернету» or «Не все збережено: N». It asks the browser to keep the
-  data, can add its tiles to the child screen (kept only on that device), shows as a compact card
+  data, can add its tiles to the child screen, shows as a compact card
   on the home page once there is a pack, and is a web-app shortcut.
 - **Keyring cards (`/keyrings`, «Картки на брелок»):** small picture cards (S/M/L) to carry on
   a ring or lanyard, with 3 ready-made sets (requests, emotions and more), an editor, a full-screen
@@ -98,7 +98,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Card sets (`/sets`, «Набори карток»):** **59 ready-made printable card sets** with S/M/L
   sizes, Fitzgerald colour borders, and cut/key-ring guides.
 - **Classroom & child tools:** visual timer (`/timer`), child-facing home screen (`/kid`,
-  «Дитячий екран») with guarded exit, custom symbols and photos (`/symbols`), 4 colour themes +
+  «Дитячий екран») with guarded exit that the installed app reopens after a relaunch (its tiles go
+  into backups, schema 10), custom symbols and photos (`/symbols`), 4 colour themes +
   auto (`/themes`), and voice, profile, and backup settings (`/settings`).
 
 ## Voice files and read-aloud

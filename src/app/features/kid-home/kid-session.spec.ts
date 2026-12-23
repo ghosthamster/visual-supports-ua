@@ -3,7 +3,15 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
-import { isKidShellRoute, KID_SESSION_STORAGE_KEY, KidSession } from './kid-session';
+import { INSTALLED_APP, runsInstalled } from '../../core/installed-app';
+import { KidLock } from './kid-lock';
+import {
+  isKidShellRoute,
+  KID_SESSION_INSTALLED_KEY,
+  KID_SESSION_STORAGE_KEY,
+  KidSession,
+} from './kid-session';
+import { KID_HOME_STORAGE_KEY } from './kid-home-config';
 
 describe('KidSession and kidSessionGuard', () => {
   beforeEach(() => {
@@ -86,6 +94,98 @@ describe('KidSession and kidSessionGuard', () => {
       expect(session.active()).toBe(true);
       expect(() => session.end()).not.toThrow();
       expect(session.active()).toBe(false);
+    });
+  });
+
+  describe('relaunch of the installed app', () => {
+    function launch(installed: boolean): KidSession {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [provideRouter(routes), { provide: INSTALLED_APP, useValue: installed }],
+      });
+      // The system closed the app: the window's own storage is gone.
+      sessionStorage.clear();
+      return TestBed.inject(KidSession);
+    }
+
+    it('is still locked after the system closed it, whatever address opens', async () => {
+      launch(true).start();
+      const relaunched = launch(true);
+      expect(relaunched.active()).toBe(true);
+      // The window's own flag is back too, so a resurrected page does not unlock itself.
+      relaunched.syncFromStorage();
+      expect(relaunched.active()).toBe(true);
+
+      const harness = await RouterTestingHarness.create();
+      const router = TestBed.inject(Router);
+      for (const url of ['/', '/settings', '/shelter', '/kid/setup', '/board/b1/edit']) {
+        await harness.navigateByUrl(url);
+        expect(router.url, url).toBe('/kid');
+      }
+    });
+
+    it('opens the adult pages after an adult exit', () => {
+      launch(true).start();
+      launch(true).end();
+      expect(localStorage.getItem(KID_SESSION_INSTALLED_KEY)).toBeNull();
+      expect(launch(true).active()).toBe(false);
+    });
+
+    it('leaves ordinary browser tabs as they were', () => {
+      launch(false).start();
+      expect(localStorage.getItem(KID_SESSION_INSTALLED_KEY)).toBeNull();
+      expect(launch(false).active()).toBe(false);
+      // A session of the installed app does not lock a tab of the same browser.
+      launch(true).start();
+      const tab = launch(false);
+      expect(tab.active()).toBe(false);
+      // Nor does an adult exit in the tab end the app's own session.
+      tab.start();
+      tab.end();
+      expect(launch(true).active()).toBe(true);
+    });
+
+    it('forgets the session while the child screen has nothing to show', async () => {
+      launch(true);
+      let harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/kid');
+      await vi.waitFor(() => expect(localStorage.getItem(KID_SESSION_INSTALLED_KEY)).toBeNull());
+      expect(TestBed.inject(KidSession).active()).toBe(true);
+
+      localStorage.setItem(KID_HOME_STORAGE_KEY, JSON.stringify({ tiles: [{ kind: 'games' }] }));
+      launch(true);
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/kid');
+      await vi.waitFor(() =>
+        expect(harness.routeNativeElement?.querySelector('.kid-tile')).toBeTruthy(),
+      );
+      expect(localStorage.getItem(KID_SESSION_INSTALLED_KEY)).toBe('1');
+    });
+
+    it('does not reopen a child screen that could not be loaded', async () => {
+      const session = launch(true);
+      session.start();
+      const router = TestBed.inject(Router);
+      router.resetConfig([
+        { path: 'kid', loadComponent: () => Promise.reject(new Error('chunk')) },
+      ]);
+      TestBed.inject(KidLock).start();
+      await router.navigateByUrl('/kid').catch(() => undefined);
+      expect(launch(true).active()).toBe(false);
+    });
+
+    it('recognises an installed app by its display mode or the iOS flag', () => {
+      const win = (modes: string[], standalone?: boolean) =>
+        ({
+          navigator: { standalone },
+          matchMedia: (query: string) => ({ matches: modes.some((mode) => query.includes(mode)) }),
+        }) as unknown as Window;
+      expect(runsInstalled(win(['standalone']))).toBe(true);
+      // A browser window made full screen is still a browser window.
+      expect(runsInstalled(win(['fullscreen']))).toBe(false);
+      expect(runsInstalled(win([], true))).toBe(true);
+      expect(runsInstalled(win(['browser'], false))).toBe(false);
+      expect(runsInstalled(null)).toBe(false);
     });
   });
 

@@ -102,13 +102,18 @@ export class SymbolLibraryService implements OnDestroy {
   private readonly client = inject(ArasaacClient);
   private readonly urls = new Map<string, CachedUrl>();
 
-  async save(pick: SymbolSearchResult, labelUk?: string): Promise<SymbolRecord> {
+  /** `signal` cancels only the download: once the picture has arrived, it is stored. */
+  async save(
+    pick: SymbolSearchResult,
+    labelUk?: string,
+    signal?: AbortSignal,
+  ): Promise<SymbolRecord> {
     const sourceId = String(pick.arasaacId);
     const id = pictogramId(pick);
     const cached = await this.get(id);
     const label = requiredLabel(labelUk ?? cached?.labelUk ?? pick.labelUk);
     const cachedBlob = cached?.imageUrl === pick.imageUrl ? cached.imageBlob : undefined;
-    const imageBlob = cachedBlob ?? (await this.client.fetchImageBlob(pick.imageUrl));
+    const imageBlob = cachedBlob ?? (await this.client.fetchImageBlob(pick.imageUrl, signal));
     const imageVersion = cachedBlob && cached?.imageVersion ? cached.imageVersion : newId();
 
     // Fetch outside the transaction, then retain edits made during the download.

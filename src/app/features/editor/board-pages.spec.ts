@@ -174,6 +174,23 @@ describe('Board routes', () => {
     expect(el('.status').textContent).toContain('Збережено');
   });
 
+  it('says that an empty title is not saved, until the last one is back', async () => {
+    await edit();
+    const title = el<HTMLInputElement>('.board-title');
+    expect(title.getAttribute('aria-describedby')).toBeNull();
+    type('.board-title', ' ');
+    harness.detectChanges();
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    const note = el('#' + title.getAttribute('aria-describedby'));
+    expect(note.textContent).toContain('Порожню назву не збережено. Поки що лишається «Ранок».');
+    title.dispatchEvent(new Event('blur'));
+    harness.detectChanges();
+    expect(title.value).toBe('Ранок');
+    expect(title.getAttribute('aria-invalid')).toBeNull();
+    expect(el('.title-note')).toBeNull();
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
   it('accepts a pick, removing the old override and completion, and releases cached images', async () => {
     const page = await edit();
     el('button.symbol-card').click();

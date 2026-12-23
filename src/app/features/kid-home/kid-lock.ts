@@ -39,6 +39,10 @@ export class KidLock {
       if (event instanceof NavigationError && this.session.active() && !isKidRootUrl(event.url)) {
         void this.router.navigateByUrl('/kid', { replaceUrl: true });
       }
+      // The child screen itself did not load, so it has no way out: do not reopen it at a relaunch.
+      if (event instanceof NavigationError && isKidRootUrl(event.url)) {
+        this.session.keepForRelaunch(false);
+      }
     });
     this.destroyRef.onDestroy(() => events.unsubscribe());
 

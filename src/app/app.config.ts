@@ -1,6 +1,7 @@
 import {
   ApplicationConfig,
   inject,
+  Injector,
   isDevMode,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
@@ -13,6 +14,9 @@ import { RecordingRepository } from './core/services/recording-repository';
 import { StorageHealthService } from './core/services/storage-health.service';
 import { KidLock } from './features/kid-home/kid-lock';
 
+/** Late enough not to compete with the first page. */
+const PICTURE_BACKFILL_DELAY_MS = 3000;
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
@@ -24,6 +28,17 @@ export const appConfig: ApplicationConfig = {
     // Asks the browser to keep the teacher's data once there is some. Not awaited either.
     provideAppInitializer(() => {
       inject(StorageHealthService).start();
+    }),
+    // Stores the images of ready-made and restored pictures, for offline use. Not awaited, and its
+    // code stays out of the first download.
+    provideAppInitializer(() => {
+      const injector = inject(Injector);
+      setTimeout(() => {
+        import('./core/services/picture-backfill').then(
+          ({ PictureBackfill }) => injector.get(PictureBackfill).start(),
+          () => undefined,
+        );
+      }, PICTURE_BACKFILL_DELAY_MS);
     }),
     provideRouter(
       routes,

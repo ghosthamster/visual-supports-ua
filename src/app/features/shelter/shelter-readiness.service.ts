@@ -9,6 +9,7 @@ import {
 import { AUDIO_FOLDER, DictionaryAudioService } from '../../core/services/dictionary-audio.service';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { StorageHealthService } from '../../core/services/storage-health.service';
+import { ArasaacTimeoutError } from '../../core/services/arasaac-client';
 import { saveErrorMessage, storageErrorMessage } from '../../core/storage-errors';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { readVoiceFile, VOICE_DOWNLOAD_CONCURRENCY } from '../../core/services/voice-file-download';
@@ -167,6 +168,8 @@ export class ShelterReadiness {
       while (next < queue.length) {
         const { error } = await this.library.storeImage(queue[next++]);
         if (error) message ||= storageErrorMessage(error) ?? '';
+        // The other pictures would only wait as long again.
+        if (error instanceof ArasaacTimeoutError) next = queue.length;
       }
     };
     await Promise.all(Array.from({ length: Math.min(PICTURE_CONCURRENCY, queue.length) }, worker));

@@ -85,10 +85,19 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - `voiceClips` stores re-downloadable shelter MP3 blobs by file name. Backups exclude it,
     and «Видалити всі дані» clears it.
   - Backups carry a schema number chosen by content (`backupSchemaVersionFor`: 8 when passports
-    exist, 9 when keyrings exist).
+    exist, 9 when keyrings exist, 10 when child-screen tiles are chosen).
+  - `kidHome` in a backup holds only the child screen's tiles, each rebuilt from known fields; tiles
+    whose item is missing are dropped. A merge keeps this device's own tiles when it has any; a full
+    restore takes the file's. Session state, and any PIN added later, must never go into a file.
   - Old backups must always still import.
   - Browser-storage keys (`localStorage`/`sessionStorage`) live only in `src/app/core/app-storage.ts`;
     «Видалити всі дані» removes them all and `scripts/storage-keys.test.mjs` enforces it.
+  - The child session is per tab (`sessionStorage`). Only the installed app also keeps it in
+    `localStorage` (`KidSession`), so a relaunch opens `/kid` again; every adult exit must go through
+    `KidSession.end()`, which clears both.
+  - A symbol record may hold only a picture's address. `PictureBackfill` finds such records (at
+    start, when one is stored, when online again) and stores the image in the background, so a
+    `create()` never has to fetch.
   - An import prunes picture ids that neither the file nor (on merge) this device has, except
     on talk cells: those keep their label and recording and show as a label-only tile.
   - A file exported without recordings never deletes a local clip. A merge gives each incoming
@@ -96,6 +105,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - The start-up sweep of unused recordings runs only when this is the only open tab (Web Locks,
     `RecordingRepository.sweepOrphansAtStartup`). An editor that keeps clips only in memory must
     tell it with `protectClips`.
+  - An editor with an autosave delay saves at once on `pagehide` and when the page is hidden.
   - An empty required field never blocks autosave: the keyring and scale editors store
     `storableKeyringSet` / `storableScale` (the empty field keeps its last stored text) and say
     «Збережено не все». A new editor does the same and guards leaving while a field is held back.
@@ -108,6 +118,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   `inner` error and says what to do when the disk is full or the database is closed. A list page
   reads its live query with `liveQuerySignal` (`core/live-query-signal.ts`), which never throws
   and reports a failure after 2.5 s of silence, and shows a message when `failed()` is true.
+- **ARASAAC requests** go through `ArasaacClient`, which gives up after 9 s
+  (`ArasaacTimeoutError`). Code that needs several pictures drops the rest after the first timeout.
 - **Backup import is untrusted input.** Symbol images must be JPEG/PNG/WebP with matching magic
   bytes, colours must be hex and image URLs exact ARASAAC hosts (`core/safe-values.ts`). Test
   images need a real signature: use `core/testing/image-fixtures.ts`.

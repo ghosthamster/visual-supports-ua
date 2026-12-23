@@ -118,6 +118,17 @@ describe('PassportEditorPage', () => {
     expect(await repo.get(created.id)).toMatchObject({ name: 'Іван', age: '5 років' });
   });
 
+  it('saves at once when the page is hidden', async () => {
+    const created = await repo.create();
+    await open(created.id);
+    const save = vi.spyOn(repo, 'save');
+    type(root.querySelector<HTMLInputElement>('.identity-fields input')!, 'Іван');
+    expect(save).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0][0].name).toBe('Іван');
+  });
+
   it('drains in-flight edits before leaving without a later redundant write', async () => {
     const created = await repo.create();
     await open(created.id);

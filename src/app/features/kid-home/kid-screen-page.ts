@@ -103,21 +103,24 @@ export class KidScreenPage {
     return 'Утримуйте 2 секунди (або Enter на клавіатурі)';
   });
 
+  /** A source could not be read, so tiles may be missing although their items still exist. */
+  private readonly readFailed = signal(false);
+
   private readonly boards = toSignal<Board[] | undefined>(
-    from(this.boardRepo.boards).pipe(catchError(() => of([] as Board[]))),
+    from(this.boardRepo.boards).pipe(catchError(() => this.unread([] as Board[]))),
   );
   private readonly stories = toSignal<Story[] | undefined>(
-    from(this.storyRepo.stories).pipe(catchError(() => of([] as Story[]))),
+    from(this.storyRepo.stories).pipe(catchError(() => this.unread([] as Story[]))),
   );
   private readonly talkBoards = toSignal<TalkBoard[] | undefined>(
-    from(this.talkRepo.boards).pipe(catchError(() => of([] as TalkBoard[]))),
+    from(this.talkRepo.boards).pipe(catchError(() => this.unread([] as TalkBoard[]))),
   );
   private readonly scales = toSignal<Scale[] | undefined>(
-    from(this.scaleRepo.scales).pipe(catchError(() => of([] as Scale[]))),
+    from(this.scaleRepo.scales).pipe(catchError(() => this.unread([] as Scale[]))),
   );
 
   private readonly pack = toSignal<ShelterPack | undefined>(
-    from(this.packs.pack).pipe(catchError(() => of({} as ShelterPack))),
+    from(this.packs.pack).pipe(catchError(() => this.unread({} as ShelterPack))),
   );
   private readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -157,6 +160,12 @@ export class KidScreenPage {
   constructor() {
     this.kidSession.start();
     void this.wakeLock.acquire();
+    // With the setup or all its items deleted there is nothing to come back to after a relaunch.
+    effect(() => {
+      if (this.loaded() && !this.readFailed()) {
+        this.kidSession.keepForRelaunch(this.homeTiles().length > 0);
+      }
+    });
     // Same page, new tiles: the pressed button is gone, so put the focus somewhere that makes sense.
     let shown: boolean | undefined;
     effect(() => {
@@ -181,6 +190,11 @@ export class KidScreenPage {
       }
       void this.wakeLock.release();
     });
+  }
+
+  private unread<T>(empty: T) {
+    this.readFailed.set(true);
+    return of(empty);
   }
 
   protected openTile(tile: ResolvedKidTile): void {

@@ -1,6 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import type { VocabularyEntry } from '../../data/vocabulary-uk';
-import { ArasaacClient, type ImageOptions, rethrowAbort } from './arasaac-client';
+import {
+  ArasaacClient,
+  ArasaacTimeoutError,
+  type ImageOptions,
+  rethrowAbort,
+} from './arasaac-client';
 import { apostrophe, dictionaryKey, sameWord, words } from '../text-match';
 import { VocabularyService } from './vocabulary.service';
 
@@ -116,12 +121,16 @@ export class SymbolSearchService {
     const results = new Map<number, SymbolSearchResult>();
     const client = this.client;
 
+    let stalled = false;
     async function lookup(lang: 'uk' | 'en', term: string) {
       signal?.throwIfAborted();
+      // The lookups run one after another: once one has timed out, do not wait for the rest.
+      if (stalled) return [];
       try {
         return await client.search(lang, term, signal);
       } catch (error) {
         rethrowAbort(error, signal);
+        stalled ||= error instanceof ArasaacTimeoutError;
         partial = true;
         return [];
       }

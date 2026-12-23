@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ArasaacClient } from './arasaac-client';
+import { ARASAAC_TIMEOUT_MS, ArasaacClient, ArasaacTimeoutError } from './arasaac-client';
 
 describe('ArasaacClient', () => {
   const request = vi.fn<typeof fetch>();
@@ -23,7 +23,7 @@ describe('ArasaacClient', () => {
     ]);
     expect(request).toHaveBeenCalledWith(
       'https://api.arasaac.org/v1/pictograms/uk/search/' + encodeURIComponent('мити руки'),
-      { signal },
+      { signal: expect.any(AbortSignal) },
     );
   });
 
@@ -63,6 +63,48 @@ describe('ArasaacClient', () => {
     request.mockRejectedValue(error);
     await expect(client.search('uk', 'вода')).rejects.toBe(error);
     await expect(client.fetchImageBlob(client.imageUrl(1))).rejects.toBe(error);
+  });
+
+  describe('a stalled connection', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    /** Like the browser: nothing arrives, and only the request's signal ends the wait. */
+    const stall = (signal: AbortSignal) =>
+      new Promise<never>((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason)),
+      );
+
+    it('gives up on a request that never answers', async () => {
+      request.mockImplementation((_url, init) => stall(init!.signal!));
+      const image = client.fetchImageBlob(client.imageUrl(1)).catch((error) => error);
+      const search = client.search('uk', 'вода').catch((error) => error);
+      await vi.advanceTimersByTimeAsync(ARASAAC_TIMEOUT_MS);
+      expect(await image).toBeInstanceOf(ArasaacTimeoutError);
+      expect(await search).toBeInstanceOf(ArasaacTimeoutError);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('gives up on an answer whose body stops', async () => {
+      request.mockImplementation(async (_url, init) => {
+        const response = new Response();
+        vi.spyOn(response, 'blob').mockImplementation(() => stall(init!.signal!));
+        return response;
+      });
+      const image = client.fetchImageBlob(client.imageUrl(1)).catch((error) => error);
+      await vi.advanceTimersByTimeAsync(ARASAAC_TIMEOUT_MS);
+      expect(await image).toBeInstanceOf(ArasaacTimeoutError);
+    });
+
+    it('lets the caller cancel first, without AbortSignal.any or AbortSignal.timeout', async () => {
+      vi.stubGlobal('AbortSignal', { any: undefined, timeout: undefined });
+      request.mockImplementation((_url, init) => stall(init!.signal!));
+      const caller = new AbortController();
+      const image = client.fetchImageBlob(client.imageUrl(1), caller.signal).catch((e) => e);
+      caller.abort();
+      expect(await image).toMatchObject({ name: 'AbortError' });
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 
   it('rejects non-image responses', async () => {

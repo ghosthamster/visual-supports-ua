@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { ARASAAC_ATTRIBUTION, type Story, type SymbolRecord } from '../../core/models';
 import { APP_DB } from '../../core/services/app-db';
-import { ArasaacClient } from '../../core/services/arasaac-client';
+import { ArasaacClient, ArasaacTimeoutError } from '../../core/services/arasaac-client';
 import { SettingsService } from '../../core/services/settings.service';
 import { StoryRepository } from '../../core/services/story-repository';
 import { pictogramId, SymbolLibraryService } from '../../core/services/symbol-library.service';
@@ -25,18 +25,22 @@ export class StoryTemplateService {
    * Saves the template's pictures (which may use the network) and returns the step that stores the
    * story. That step only writes to the database, so a caller can run it inside its own
    * transaction, together with other writes that must stand or fall with the story.
+   *
+   * The first picture that times out aborts `network`, and every picture still wanted keeps only
+   * its address. Pass one controller to several calls to share that between them.
    */
   async prepare(
     template: StoryTemplate,
-    options: { childProfileId?: string } = {},
+    options: { childProfileId?: string; network?: AbortController } = {},
   ): Promise<() => Promise<Story>> {
     const { skin, hair } = await this.settings.load();
+    const network = options.network ?? new AbortController();
     const uniqueWords = [...new Set(template.pages.flatMap((page) => [...page.words]))];
     const wordToRecord = new Map<string, SymbolRecord>();
 
     await Promise.all(
       uniqueWords.map(async (word) => {
-        wordToRecord.set(word, await this.saveSymbol(word, { skin, hair }));
+        wordToRecord.set(word, await this.saveSymbol(word, { skin, hair }, network));
       }),
     );
 
@@ -60,6 +64,7 @@ export class StoryTemplateService {
   private async saveSymbol(
     word: string,
     options: Parameters<ArasaacClient['imageUrl']>[1],
+    network: AbortController,
   ): Promise<SymbolRecord> {
     const arasaacId = storyTemplatePinnedId(word);
     if (!arasaacId) throw new Error(`Немає піктограми для «${word}».`);
@@ -71,8 +76,9 @@ export class StoryTemplateService {
       matchedBy: 'pinned' as const,
     };
     try {
-      return await this.library.save(pick);
-    } catch {
+      return await this.library.save(pick, undefined, network.signal);
+    } catch (error) {
+      if (error instanceof ArasaacTimeoutError) network.abort();
       const id = pictogramId(pick);
       const fallback: SymbolRecord = {
         id,

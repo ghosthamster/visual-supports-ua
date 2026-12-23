@@ -101,6 +101,36 @@ describe('ScaleEditorPage', () => {
     expect(saves.at(-1)?.levels[0].label).toBe('Тихий голос');
   });
 
+  it.each([
+    ['pagehide', () => window.dispatchEvent(new Event('pagehide'))],
+    [
+      'visibilitychange',
+      () => {
+        vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+      },
+    ],
+  ])('saves at once when the page is hidden (%s)', async (_name, hide) => {
+    const save = vi.fn(async (scale: Scale) => persist(scale, 101));
+    const harness = await open({
+      get: vi.fn(async () => makeScale()),
+      pictures: vi.fn(async () => new Map()),
+      save,
+    });
+    const label = harness.routeNativeElement!.querySelector<HTMLInputElement>(
+      '.level-card input.vs-control',
+    )!;
+    // Nothing to save: hiding the page writes nothing.
+    window.dispatchEvent(new Event('pagehide'));
+    expect(save).not.toHaveBeenCalled();
+    label.value = 'Тихо';
+    label.dispatchEvent(new Event('input'));
+    hide();
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0][0].levels[0].label).toBe('Тихо');
+    vi.restoreAllMocks();
+  });
+
   it('asks before a fragment of an interrupted recording is lost, and keeps its level', async () => {
     const harness = await open({
       get: vi.fn(async () => makeScale()),

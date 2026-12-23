@@ -90,6 +90,8 @@ export class BoardEditorPage {
   private readonly addCard = viewChild<ElementRef<HTMLButtonElement>>('addCard');
   private readonly moreToggle = viewChild<ElementRef<HTMLButtonElement>>('moreToggle');
   private lastTyping?: { field: string; at: number };
+  /** The title field is empty: that is not saved, and the last title comes back on leaving it. */
+  protected readonly titleEmpty = signal(false);
   protected readonly moveStatus = signal('');
   protected readonly cardStatus = signal('');
   protected readonly history = linkedSignal<Board[]>(() => {
@@ -217,6 +219,7 @@ export class BoardEditorPage {
   }
 
   protected rename(value: string): void {
+    this.titleEmpty.set(!value.trim());
     if (value.trim()) this.change({ ...this.session.board()!, title: value }, 'title');
   }
 

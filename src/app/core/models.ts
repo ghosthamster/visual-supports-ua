@@ -1,3 +1,4 @@
+import type { KidHomeConfig } from '../features/kid-home/kid-home-config';
 import type { KeyringSet } from './keyring';
 import type { NumberShapeSettings } from './number-shapes';
 import type { Passport } from './passport';
@@ -188,9 +189,12 @@ export const ARASAAC_ATTRIBUTION =
 /**
  * The newest schema this app reads. Version 6 added «Тиждень» (`week`) boards; version 7 added
  * teacher recordings on story pages (`pages[].recordingId`); version 8 added `passports`;
- * version 9 added `keyringSets`.
+ * version 9 added `keyringSets`; version 10 added `kidHome`.
  */
-export const BACKUP_SCHEMA_VERSION = 9;
+export const BACKUP_SCHEMA_VERSION = 10;
+
+/** The first schema that has the child screen's setup (`kidHome`). */
+export const BACKUP_KID_HOME_SCHEMA_VERSION = 10;
 
 /** The first schema that has «Паспорт дитини» (`passports`). */
 export const BACKUP_PASSPORT_SCHEMA_VERSION = 8;
@@ -211,17 +215,20 @@ export const BACKUP_WEEK_SCHEMA_VERSION = 6;
 export const BACKUP_BASE_SCHEMA_VERSION = 5;
 
 /**
- * The schema version a file with these boards, stories, passports and keyring sets needs. Older
- * apps would import story recordings as unreachable clips and refuse a file with passports or
- * keyring sets as «newer», so a file only gets version 7, 8 or 9 when it really carries them;
- * every other file keeps its old number and stays restorable on older apps.
+ * The schema version a file with these boards, stories, passports, keyring sets and child-screen
+ * tiles needs. Older apps would import story recordings as unreachable clips, and would drop
+ * passports, keyring sets or the child screen without a word if the number did not make them refuse
+ * the file as «newer». So a file only gets version 7 to 10 when it really carries them; every other
+ * file keeps its old number and stays restorable on older apps.
  */
 export function backupSchemaVersionFor(
   boards: readonly { type: string }[],
   stories: readonly { pages: readonly { recordingId?: string }[] }[] = [],
   passports: readonly unknown[] = [],
   keyringSets: readonly unknown[] = [],
+  kidTiles: readonly unknown[] = [],
 ): number {
+  if (kidTiles.length) return BACKUP_KID_HOME_SCHEMA_VERSION;
   if (keyringSets.length) return BACKUP_KEYRING_SCHEMA_VERSION;
   if (passports.length) return BACKUP_PASSPORT_SCHEMA_VERSION;
   if (stories.some((story) => story.pages.some((page) => page.recordingId))) {
@@ -255,6 +262,11 @@ export interface BackupFile {
   passports?: Passport[];
   /** «Картки на брелок» (since schema 9); absent in files without any. */
   keyringSets?: KeyringSet[];
+  /**
+   * The tiles chosen for the child screen (since schema 10); absent when none are chosen. Whether a
+   * child session is running, or anything that guards the way out of it, never goes into a file.
+   */
+  kidHome?: KidHomeConfig;
   childProfiles: ChildProfile[];
   settings?: AppSettings;
   /** Teacher voice recordings used by talk cells, scale levels and story pages (since schema 5). */

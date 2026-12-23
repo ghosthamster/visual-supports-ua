@@ -219,6 +219,14 @@ describe('TalkEditor cell dialog', () => {
       expect(status()).toBe('✓ Збережено');
     });
 
+    it('is stored at once when the page is hidden', async () => {
+      const { save, type } = await titleSetup();
+      type('Наш клас');
+      window.dispatchEvent(new Event('pagehide'));
+      expect(save).toHaveBeenCalledOnce();
+      expect(save.mock.calls[0][0].title).toBe('Наш клас');
+    });
+
     it('goes back to the title from before when it is left empty', async () => {
       const { save, input, type, settle } = await titleSetup();
       type('У');
@@ -235,6 +243,37 @@ describe('TalkEditor cell dialog', () => {
   });
 
   describe('leaving', () => {
+    const closingWarns = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    it('warns about unsaved changes in the open cell dialog, and only about changes', async () => {
+      const { dialog, label, cancel, settle, cells } = await setup();
+      expect(closingWarns()).toBe(false);
+      label()!.value = 'читаю';
+      label()!.dispatchEvent(new Event('input'));
+      await settle();
+      expect(closingWarns()).toBe(true);
+      cancel().click();
+      await nextTask();
+      await settle();
+      expect(closingWarns()).toBe(false);
+
+      cells()[0].click();
+      await settle();
+      const group = dialog.querySelector('select')!;
+      group.selectedIndex = 1;
+      group.dispatchEvent(new Event('change'));
+      await settle();
+      expect(closingWarns()).toBe(true);
+      button(dialog, 'Зберегти').click();
+      await nextTask();
+      await settle();
+      expect(closingWarns()).toBe(false);
+    });
+
     it('waits for a recording that is still being stored before it lets the editor go', async () => {
       const { editor, recorder, settle } = await setup();
       let stored!: () => void;

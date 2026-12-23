@@ -6,7 +6,7 @@ import {
   type SymbolRecord,
 } from '../../core/models';
 import { APP_DB } from '../../core/services/app-db';
-import { ArasaacClient } from '../../core/services/arasaac-client';
+import { ArasaacClient, ArasaacTimeoutError } from '../../core/services/arasaac-client';
 import { BoardRepository, resizeTokens } from '../../core/services/board-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { pictogramId, SymbolLibraryService } from '../../core/services/symbol-library.service';
@@ -53,16 +53,20 @@ export class BoardTemplateService {
    * Saves the template's pictures (which may use the network) and returns the step that stores the
    * board. That step only writes to the database, so a caller can run it inside its own
    * transaction, together with other writes that must stand or fall with the board.
+   *
+   * The first picture that times out aborts `network`, and every picture still wanted keeps only
+   * its address. Pass one controller to several calls to share that between them.
    */
   async prepare(
     template: BoardTemplate,
-    options: { childProfileId?: string } = {},
+    options: { childProfileId?: string; network?: AbortController } = {},
   ): Promise<() => Promise<Board>> {
     const { skin, hair } = await this.settings.load();
+    const network = options.network ?? new AbortController();
     const steps = [...template.steps, ...(template.reward ? [template.reward] : [])];
     const records = new Map<TemplateStep, SymbolRecord>();
     await Promise.all(
-      steps.map(async (s) => records.set(s, await this.saveSymbol(s, { skin, hair }))),
+      steps.map(async (s) => records.set(s, await this.saveSymbol(s, { skin, hair }, network))),
     );
 
     const filled = (s: TemplateStep): Partial<BoardItem> => ({
@@ -103,6 +107,7 @@ export class BoardTemplateService {
   private async saveSymbol(
     step: TemplateStep,
     options: Parameters<ArasaacClient['imageUrl']>[1],
+    network: AbortController,
   ): Promise<SymbolRecord> {
     const arasaacId = pinnedId(step.word);
     if (!arasaacId) throw new Error(`Немає піктограми для «${step.word}».`);
@@ -114,8 +119,9 @@ export class BoardTemplateService {
       matchedBy: 'pinned' as const,
     };
     try {
-      return await this.library.save(pick);
-    } catch {
+      return await this.library.save(pick, undefined, network.signal);
+    } catch (error) {
+      if (error instanceof ArasaacTimeoutError) network.abort();
       // Offline: keep the remote address; the picture is fetched when the board is opened online.
       const id = pictogramId(pick);
       // Check and insert atomically so a concurrent save of the same symbol is never overwritten.
