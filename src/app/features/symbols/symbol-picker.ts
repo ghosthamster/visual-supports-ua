@@ -23,7 +23,7 @@ import { checkPhoto } from './photo-check';
 import { SymbolImage } from './symbol-image';
 import { SymbolTile } from './symbol-tile';
 import { HAIR_LABELS, SKIN_LABELS } from './symbol-options';
-import { storageErrorMessage } from '../../core/storage-errors';
+import { saveErrorMessage } from '../../core/storage-errors';
 
 export type PickerTab = 'search' | 'recent' | 'favourites' | 'photos';
 
@@ -36,12 +36,7 @@ export const SEARCH_DEBOUNCE_MS = 250;
 const RECENT_LIMIT = 30;
 
 function messageOf(error: unknown): string {
-  return (
-    storageErrorMessage(error) ??
-    (error instanceof Error && error.message
-      ? error.message
-      : 'Щось пішло не так. Спробуйте ще раз.')
-  );
+  return saveErrorMessage(error, 'Щось пішло не так. Спробуйте ще раз.');
 }
 
 /**

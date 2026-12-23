@@ -5,7 +5,7 @@
  * trusting `error.name` of the outer error.
  */
 
-export type StorageErrorKind = 'quota' | 'unavailable';
+export type StorageErrorKind = 'quota' | 'unavailable' | 'no-files';
 
 export const STORAGE_FULL_MESSAGE =
   'На пристрої закінчилося місце. Видаліть непотрібні фото або записи голосу, ' +
@@ -14,6 +14,13 @@ export const STORAGE_FULL_MESSAGE =
 export const STORAGE_UNAVAILABLE_MESSAGE =
   'Сховище браузера зараз недоступне. Закрийте інші вкладки із цим застосунком і оновіть ' +
   'сторінку. У приватному режимі браузера дані не зберігаються.';
+
+export const STORAGE_NO_FILES_MESSAGE =
+  'У приватному режимі цей браузер не зберігає фото, картинки й записи голосу. ' +
+  'Відкрийте застосунок у звичайному вікні.';
+
+/** WebKit (Safari) in private browsing: text can be stored, a Blob cannot. */
+const NO_FILES = /preparing Blob\/File data/i;
 
 const QUOTA_NAMES = new Set(['QuotaExceededError', 'NS_ERROR_DOM_QUOTA_REACHED']);
 const UNAVAILABLE_NAMES = new Set([
@@ -61,6 +68,9 @@ export function storageErrorKind(error: unknown): StorageErrorKind | undefined {
     return QUOTA_NAMES.has(nameOf(value)) || code === 22 || code === 1014;
   });
   if (quota) return 'quota';
+  if (errors.some((value) => NO_FILES.test(String((value as { message?: unknown }).message)))) {
+    return 'no-files';
+  }
   return errors.some((value) => UNAVAILABLE_NAMES.has(nameOf(value))) ? 'unavailable' : undefined;
 }
 
@@ -71,6 +81,8 @@ export function storageErrorMessage(error: unknown): string | undefined {
       return STORAGE_FULL_MESSAGE;
     case 'unavailable':
       return STORAGE_UNAVAILABLE_MESSAGE;
+    case 'no-files':
+      return STORAGE_NO_FILES_MESSAGE;
     default:
       return undefined;
   }

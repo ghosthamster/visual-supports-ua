@@ -58,6 +58,16 @@ describe('storage errors', () => {
     expect(storageErrorKind(dexieError('DatabaseClosedError', quota))).toBe('quota');
   });
 
+  it("recognises Safari's private browsing, which stores no pictures or recordings", () => {
+    const raw = new DOMException(
+      'Error preparing Blob/File data to be stored in object store',
+      'UnknownError',
+    );
+    expect(storageErrorKind(raw)).toBe('no-files');
+    expect(storageErrorKind(Object.assign(new Error('x'), { inner: raw }))).toBe('no-files');
+    expect(storageErrorMessage(raw)).toContain('У приватному режимі');
+  });
+
   it('leaves other errors alone', () => {
     for (const other of [new Error('x'), new TypeError('x'), 'text', null, undefined, 5, {}]) {
       expect(storageErrorKind(other)).toBeUndefined();

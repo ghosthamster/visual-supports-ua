@@ -266,6 +266,25 @@ describe('SymbolLibraryService', () => {
     expect(await db.symbols.count()).toBe(4);
   });
 
+  it('keeps only the address where the browser cannot store pictures (Safari private browsing)', async () => {
+    const refuse = (_: unknown, record: { imageBlob?: Blob }) => {
+      if (record.imageBlob) {
+        throw new DOMException(
+          'Error preparing Blob/File data to be stored in object store',
+          'UnknownError',
+        );
+      }
+    };
+    db.symbols.hook('creating', refuse);
+    const saved = await library.save(pick, 'водичка');
+    expect(saved.imageBlob).toBeUndefined();
+    expect(await library.get(saved.id)).toMatchObject({
+      labelUk: 'водичка',
+      imageUrl: pick.imageUrl,
+    });
+    expect(library.acquireObjectUrl(saved)).toBe(pick.imageUrl);
+  });
+
   it('returns the 20 most recently used records, including photos', async () => {
     const records = Array.from({ length: 22 }, (_, i) => ({
       id: String(i),
