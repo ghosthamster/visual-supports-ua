@@ -24,7 +24,7 @@ import type { NumberShapeTask } from './number-shape-tasks';
         [color]="colors()[t.a - 1]"
         [unit]="unit()"
         [units]="units()"
-        [label]="labels()"
+        [label]="labels() && t.kind !== 'number'"
       />
       @if (t.kind === 'compare') {
         <span class="box">?</span>
@@ -100,6 +100,7 @@ import type { NumberShapeTask } from './number-shape-tasks';
 export class NumberShapeProblem {
   readonly task = input.required<NumberShapeTask>();
   readonly colors = input.required<string[]>();
+  /** Numbers on the plates, except in «Яке число?», where the number is the answer. */
   readonly labels = input(false);
   readonly realMm = input(0);
   readonly online = input(false);
