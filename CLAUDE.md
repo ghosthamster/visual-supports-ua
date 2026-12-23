@@ -72,7 +72,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - visible labels;
   - keyboard paths that work;
   - `aria-live` for status messages;
-  - focus moved sensibly after add, move or delete;
+  - focus moved sensibly after add, move or delete. Safari does not focus a clicked button;
+    `core/click-focus.ts` does, so a dialog can return the focus to `document.activeElement`;
   - layouts that work at 320–390 px wide with no horizontal scroll.
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
@@ -81,7 +82,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     button with `aria-describedby="print-hint"`;
   - size a label with `fitLabel` (`features/boards/label-fit.ts`), so no word is cut or broken;
   - a keyring label under a picture takes up to two lines before it gets smaller (`keyringLabelPt`);
-  - keep content away from the paper edge.
+  - keep content away from the paper edge;
+  - a preview shrinks to the screen with `fitPaperToScreen()` (`print-sheet/fit-paper.ts`) and unitless
+    `calc()`: older browsers cannot divide a length by a length.
 - **Stored data:**
   - Dexie schema is at **v8**. Add a new table with a new `version()`.
   - `voiceClips` stores re-downloadable shelter MP3 blobs by file name. Backups exclude it,
