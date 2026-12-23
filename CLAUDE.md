@@ -51,7 +51,7 @@ npm run e2e                     # full Playwright suite (~490 tests, ~4–8 min)
 | `public/audio/`               | Pre-generated MP3s (`uk/`) plus `manifest.json`                                                                        |
 | `scripts/`                    | Build steps and generators. Each has a `*.test.mjs`.                                                                   |
 | `e2e/`                        | Playwright specs, including `a11y.e2e.ts` (axe in day/night/contrast themes)                                           |
-| `.github/workflows/ci.yml`    | build job, e2e job, then deploy (main only, `wrangler deploy`)                                                         |
+| `.github/workflows/ci.yml`    | build, pwa (service worker, CSP) and 4 e2e shard jobs, then deploy (main only, `wrangler deploy`)                      |
 
 ## Conventions
 
