@@ -48,7 +48,7 @@ describe('schema version with passports and keyring sets', () => {
     expect(BACKUP_STORY_RECORDING_SCHEMA_VERSION).toBe(7);
     expect(BACKUP_PASSPORT_SCHEMA_VERSION).toBe(8);
     expect(BACKUP_KEYRING_SCHEMA_VERSION).toBe(9);
-    expect(BACKUP_SCHEMA_VERSION).toBe(9);
+    expect(BACKUP_SCHEMA_VERSION).toBe(10);
 
     expect(backupSchemaVersionFor([], [], [], [])).toBe(5);
     expect(backupSchemaVersionFor(week, [], [], [])).toBe(6);

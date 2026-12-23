@@ -23,6 +23,12 @@ import {
   type StoryPage,
   type SymbolRecord,
 } from '../models';
+import {
+  type KidTileConfig,
+  parseKidHomeConfig,
+  resolveKidTiles,
+} from '../../features/kid-home/kid-home-config';
+import { KidHomeStore } from '../../features/kid-home/kid-home-store';
 import { normalizeNumberShapeSettings } from '../number-shapes';
 import { normalizeShelterPack } from '../shelter-pack';
 import {
@@ -368,6 +374,8 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   [7, (file) => ({ ...file, schemaVersion: 8, passports: [] })],
   // Version 9 only adds `keyringSets`; older files simply have none.
   [8, (file) => ({ ...file, schemaVersion: 9 })],
+  // Version 10 only adds `kidHome`; older files simply have none.
+  [9, (file) => ({ ...file, schemaVersion: 10 })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -471,6 +479,9 @@ function parseBackup(text: string) {
       keyringSets,
       childProfiles,
       settings: cleanSettings(settings),
+      // Like the shelter pack, never a reason to reject a file: each tile is rebuilt from the
+      // fields it may have, and one that is invalid is dropped.
+      kidTiles: parseKidHomeConfig(backup.kidHome).tiles,
       recordings: usedRecordings(recordings, clean.talkBoards, clean.scales, clean.stories),
       recordingsOmitted:
         backup.recordingsIncluded === false && Number.isInteger(backup.recordingsOmitted)
@@ -662,15 +673,36 @@ function mergeSymbol(incoming: SymbolRecord, local?: SymbolRecord): SymbolRecord
   return merged;
 }
 
+/**
+ * What an import did with the child screen of the file: took it, took it but could not store it
+ * (it lasts until the app is closed), kept this device's own instead, or had nothing to decide.
+ */
+export type KidHomeOutcome = 'restored' | 'unsaved' | 'kept' | 'none';
+
 @Injectable({ providedIn: 'root' })
 export class BackupService {
   private readonly db = inject(APP_DB);
+  private readonly kidHome = inject(KidHomeStore);
 
   /** How many recordings, and how many bytes of them, one backup file may carry. */
   readonly recordingLimits = {
     count: MAX_BACKUP_RECORDINGS,
     bytes: MAX_BACKUP_RECORDING_BYTES,
   };
+
+  /** Those of `tiles` whose item is stored. Call it inside a transaction over these tables. */
+  private async usableTiles(tiles: readonly KidTileConfig[]): Promise<KidTileConfig[]> {
+    if (!tiles.length) return [];
+    const [boards, stories, talkBoards, scales, settings] = await Promise.all([
+      this.db.boards.toArray(),
+      this.db.stories.toArray(),
+      this.db.talkBoards.toArray(),
+      this.db.scales.toArray(),
+      this.db.settings.get('app'),
+    ]);
+    const sources = { boards, stories, talkBoards, scales, shelterPack: settings?.shelterPack };
+    return resolveKidTiles(tiles, sources).map((tile) => tile.config);
+  }
 
   private infoOf(records: RecordingRecord[]): RecordingExportInfo {
     const bytes = records.reduce((sum, record) => sum + record.blob.size, 0);
@@ -716,6 +748,7 @@ export class BackupService {
       childProfiles,
       settings,
       recordings,
+      kidTiles,
     ] = await db.transaction('r', db.tables, () =>
       Promise.all([
         db.symbols.toArray(),
@@ -728,6 +761,7 @@ export class BackupService {
         db.childProfiles.toArray(),
         db.settings.get('app'),
         db.recordings.orderBy('createdAt').reverse().toArray(),
+        this.usableTiles(this.kidHome.tiles()),
       ]),
     );
     const used = usedRecordings(recordings, talkBoards, scales, stories);
@@ -774,7 +808,13 @@ export class BackupService {
       );
       const backup: BackupFile = {
         app: 'visual-supports-ua',
-        schemaVersion: backupSchemaVersionFor(boards, clean.stories, passports, keyringSets),
+        schemaVersion: backupSchemaVersionFor(
+          boards,
+          clean.stories,
+          passports,
+          keyringSets,
+          kidTiles,
+        ),
         exportedAt,
         symbols: backupSymbols,
         boards,
@@ -784,6 +824,7 @@ export class BackupService {
         // Only present when there are any, so other files stay readable by older apps.
         ...(passports.length ? { passports } : {}),
         ...(keyringSets.length ? { keyringSets } : {}),
+        ...(kidTiles.length ? { kidHome: { tiles: kidTiles } } : {}),
         childProfiles,
         settings,
         recordings: carried,
@@ -815,6 +856,7 @@ export class BackupService {
       childProfiles,
       recordings,
       recordingsOmitted,
+      kidTiles,
     } = parseBackup(await file.text());
     return {
       boards: boards.length,
@@ -827,6 +869,7 @@ export class BackupService {
       profiles: childProfiles.length,
       recordings: recordings.length,
       recordingsOmitted,
+      kidTiles: kidTiles.length,
     };
   }
 
@@ -948,12 +991,15 @@ export class BackupService {
     }
   }
 
-  async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<void> {
+  /**
+   * Says what became of the child screen the file carries (see {@link restoreKidHome}).
+   */
+  async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<KidHomeOutcome> {
     assertBackupSize(file);
     const parsed = parseBackup(await file.text());
     const { symbols, settings, withoutRecordings } = parsed;
     const db = this.db;
-    await db.transaction('rw', db.tables, async () => {
+    const kidTiles = await db.transaction('rw', db.tables, async () => {
       // Pictures count as present when the file has them or, on merge, this device has them
       // (a pictogram id means the same picture everywhere; photos are only trusted from the file).
       const knownSymbols = new Set(symbols.map(({ id }) => id));
@@ -1109,6 +1155,31 @@ export class BackupService {
           ]);
         }
       }
+      return {
+        incoming: await this.usableTiles(parsed.kidTiles),
+        local: await this.usableTiles(this.kidHome.tiles()),
+      };
     });
+    return this.restoreKidHome(kidTiles.incoming, kidTiles.local, mode);
+  }
+
+  /**
+   * The child screen is one arrangement an adult made for one device, with no date to compare. A
+   * merge therefore takes it from the file only when this device has none; mixing two sets of at
+   * most six tiles, or replacing one silently, would change what a child sees. A full restore takes
+   * the file's. A file without one (an older app wrote it) leaves the tiles that still work.
+   */
+  private restoreKidHome(
+    incoming: KidTileConfig[],
+    local: KidTileConfig[],
+    mode: 'merge' | 'replace',
+  ): KidHomeOutcome {
+    const take = incoming.length > 0 && (mode === 'replace' || !local.length);
+    const next = take ? incoming : local;
+    const ids = (tiles: readonly KidTileConfig[]) => tiles.map(({ id }) => id).join();
+    const saved = ids(next) === ids(this.kidHome.tiles()) || this.kidHome.setTiles(next);
+    if (!incoming.length) return 'none';
+    if (!take) return ids(incoming) === ids(local) ? 'none' : 'kept';
+    return saved ? 'restored' : 'unsaved';
   }
 }

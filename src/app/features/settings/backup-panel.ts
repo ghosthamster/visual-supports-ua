@@ -4,6 +4,7 @@ import {
   BackupService,
   RecordingExportError,
   megabytes,
+  type KidHomeOutcome,
   type RecordingExportInfo,
 } from '../../core/services/backup.service';
 import { StorageHealthService } from '../../core/services/storage-health.service';
@@ -30,6 +31,14 @@ export function confirmed(typed: string, word: string): boolean {
 
 /** How long a backup download link stays valid: a large file can take the browser a while to save. */
 export const DOWNLOAD_URL_LIFETIME_MS = 30_000;
+
+const KID_HOME_NOTE: Readonly<Record<KidHomeOutcome, string>> = {
+  none: '',
+  restored: ' Плитки дитячого екрана теж відновлено.',
+  kept: ' Плитки дитячого екрана лишилися ті, що були на цьому пристрої.',
+  unsaved:
+    ' Плитки дитячого екрана не вдалося зберегти: після закриття застосунку їх треба буде вибрати знову.',
+};
 
 function localDate() {
   const now = new Date();
@@ -182,10 +191,10 @@ export class BackupPanel {
       return;
     dialog.close();
     return this.run(async () => {
-      await this.service.importBackup(backup.file, mode);
+      const kidHome = await this.service.importBackup(backup.file, mode);
       if (mode === 'replace') this.resetSettings.emit();
       void this.storageHealth.refresh();
-      this.status.set('Дані відновлено.');
+      this.status.set('Дані відновлено.' + KID_HOME_NOTE[kidHome]);
     });
   }
 

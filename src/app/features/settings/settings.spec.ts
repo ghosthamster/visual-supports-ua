@@ -80,7 +80,9 @@ describe('Settings', () => {
       passports: 2,
       keyringSets: 4,
       recordingsOmitted: 0,
+      kidTiles: 0,
     });
+    backup.importBackup.mockResolvedValue('none');
     backup.localCounts.mockResolvedValue({
       boards: 7,
       stories: 8,
@@ -296,6 +298,18 @@ describe('Settings', () => {
     expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
     expect(settings.load).toHaveBeenCalledTimes(1);
     expect(dialog()).toBeNull();
+  });
+
+  it('says what became of the child screen and that no PIN goes into the file', async () => {
+    expect(root.textContent).toMatch(
+      /плитки дитячого екрана[\s\S]*PIN-кодів і паролів у файлі немає/,
+    );
+    backup.importBackup.mockResolvedValueOnce('kept');
+    await pickFile();
+    await click('Об’єднати');
+    expect(root.textContent).toContain(
+      'Дані відновлено. Плитки дитячого екрана лишилися ті, що були на цьому пристрої.',
+    );
   });
 
   it('ignores a late close event from a previous review once the dialog is open again', async () => {

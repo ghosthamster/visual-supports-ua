@@ -55,7 +55,7 @@ describe('keyring sets in backups', () => {
   }
 
   it('picks the backup schema version only from what the file really holds', () => {
-    expect(BACKUP_SCHEMA_VERSION).toBe(BACKUP_KEYRING_SCHEMA_VERSION);
+    expect(BACKUP_SCHEMA_VERSION).toBeGreaterThan(BACKUP_KEYRING_SCHEMA_VERSION);
     expect(backupSchemaVersionFor([])).toBe(BACKUP_BASE_SCHEMA_VERSION);
     expect(backupSchemaVersionFor([], [], [], [])).toBe(BACKUP_BASE_SCHEMA_VERSION);
     expect(backupSchemaVersionFor([{ type: 'week' }])).toBe(BACKUP_WEEK_SCHEMA_VERSION);
