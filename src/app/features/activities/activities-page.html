@@ -30,6 +30,7 @@
       <button
         type="button"
         class="vs-btn vs-btn--secondary"
+        aria-describedby="print-hint"
         (click)="print()"
         [disabled]="!result().pages.length || !!printHint()"
       >

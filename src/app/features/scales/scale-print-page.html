@@ -26,7 +26,13 @@
       </label>
     }
 
-    <button type="button" class="vs-btn" [disabled]="attribution() === undefined" (click)="print()">
+    <button
+      type="button"
+      class="vs-btn"
+      [disabled]="attribution() === undefined"
+      aria-describedby="print-hint"
+      (click)="print()"
+    >
       Друкувати
     </button>
     <app-print-hint />

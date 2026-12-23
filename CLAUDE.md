@@ -77,7 +77,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
   - pages must print exactly at 100% scale;
-  - tell the teacher to choose «Фактичний розмір» / 100% with `<app-print-hint>`;
+  - tell the teacher to choose «Фактичний розмір» / 100% with `<app-print-hint>`, and name it on the print
+    button with `aria-describedby="print-hint"`;
   - size a label with `fitLabel` (`features/boards/label-fit.ts`), so no word is cut or broken;
   - keep content away from the paper edge.
 - **Stored data:**

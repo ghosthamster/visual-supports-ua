@@ -1,10 +1,14 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-/** What to choose in the browser's print window, so the sheet comes out at its real size. */
+/**
+ * What to choose in the browser's print window, so the sheet comes out at its real size. One per
+ * page, and the page's print button names it: `aria-describedby="print-hint"`. A screen reader
+ * then reads it with the button, though it stands after it.
+ */
 @Component({
   selector: 'app-print-hint',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'no-print' },
+  host: { class: 'no-print', id: 'print-hint' },
   template: `
     У вікні друку виберіть формат {{ paper()
     }}{{

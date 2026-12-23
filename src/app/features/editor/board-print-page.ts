@@ -65,6 +65,7 @@ import { BoardSession } from './board-session';
           type="button"
           class="vs-btn"
           [disabled]="attribution() === undefined"
+          aria-describedby="print-hint"
           (click)="print()"
         >
           Друкувати
