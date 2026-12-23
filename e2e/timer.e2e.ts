@@ -116,6 +116,8 @@ test.describe('visual timer', () => {
     await expect(dialog.getByText('Готово!', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    // Leaving steps back over the timer's own history entry; only then may the page load again.
+    await expect.poll(() => page.evaluate(() => history.state?.fullScreenView)).toBeFalsy();
     await page.reload();
     await expect(page.getByRole('button', { name: 'Запустити таймер' })).toBeVisible();
     await expect(dialog).toHaveCount(0);
