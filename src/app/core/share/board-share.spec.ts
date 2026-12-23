@@ -12,6 +12,7 @@ import {
   buildImportUrl,
   buildSharePayload,
   buildStorySharePayload,
+  buildScaleSharePayload,
   buildTalkSharePayload,
   decodeLinkParam,
   decodeShareFile,
@@ -25,6 +26,7 @@ import {
   type SharePayload,
   type SharedSymbol,
 } from './board-share';
+import { defaultScaleLevels, type Scale } from '../scale';
 import type { TalkBoard } from '../talk-board';
 import { boardShare } from '../testing/share-fixtures';
 
@@ -801,5 +803,72 @@ describe('shared communication boards', () => {
     extra.talkBoard.cells[0].recordingId = 'r1';
     extra.talkBoard.id = 'x';
     expect(validateReceivedShare(extra)).toEqual(rawTalk());
+  });
+});
+
+describe('shared scales', () => {
+  const scale: Scale = {
+    id: 'local-scale',
+    title: 'Гучність голосу',
+    levelCount: 3,
+    levels: defaultScaleLevels(3).map((level, i) => ({
+      ...level,
+      symbolId: [wash.id, photo.id, null][i],
+      ...(i === 0 ? { description: 'Тихо', strategy: 'Говорю пошепки' } : {}),
+    })),
+    orientation: 'vertical',
+    sound: true,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const rawScale = (): any =>
+    JSON.parse(
+      JSON.stringify(buildScaleSharePayload(scale, library, { includePhotos: true }).payload),
+    );
+
+  it('round-trips through a file and a link, with its own version', async () => {
+    expect(rawScale().version).toBe(4);
+    expect(decodeShareFile(encodeShareFile(rawScale()))).toEqual(rawScale());
+    const { payload, photoSlots } = buildScaleSharePayload(scale, library, {
+      includePhotos: false,
+    });
+    expect(photoSlots).toBe(1);
+    expect(await decodeLinkParam(await encodeLinkParam(payload))).toEqual(payload);
+    await expectCode(decodeLinkParam(await encodeLinkParam(rawScale())), 'corrupt');
+  });
+
+  it('tells the sender when a text is longer than a receiver accepts', async () => {
+    const long = { ...scale, title: 'я'.repeat(201) };
+    await expectCode(
+      () => buildScaleSharePayload(long, library, { includePhotos: false }),
+      'text-too-long',
+    );
+  });
+
+  it('rejects anything malformed and copies nothing unknown', () => {
+    const cases: ((value: any) => void)[] = [
+      (v) => (v.scale = []),
+      (v) => (v.scale.title = ' '),
+      (v) => (v.scale.levelCount = 4),
+      (v) => (v.scale.levelCount = 5),
+      (v) => v.scale.levels.pop(),
+      (v) => (v.scale.levels[0].number = 2),
+      (v) => (v.scale.levels[0].color = 'red;background:url(x)'),
+      (v) => (v.scale.levels[0].label = ' '),
+      (v) => (v.scale.levels[0].strategy = 5),
+      (v) => (v.scale.levels[0].symbolId = 'arasaac:999'),
+      (v) => delete v.scale.levels[0].symbolId,
+      (v) => (v.scale.orientation = 'diagonal'),
+      (v) => (v.scale.sound = 1),
+    ];
+    for (const [i, corrupt] of cases.entries()) {
+      const bad = rawScale();
+      corrupt(bad);
+      expect(() => validateReceivedShare(bad), `case ${i}`).toThrow(ShareError);
+    }
+    const extra = rawScale();
+    extra.scale.levels[0].recordingId = 'r1';
+    extra.scale.id = 'x';
+    expect(validateReceivedShare(extra)).toEqual(rawScale());
   });
 });

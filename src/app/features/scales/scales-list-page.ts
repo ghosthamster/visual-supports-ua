@@ -7,6 +7,7 @@ import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-f
 import type { Scale } from '../../core/scale';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { VocabularyService } from '../../core/services/vocabulary.service';
+import { ShareDialog } from '../share/share-dialog';
 import { SymbolImage } from '../symbols/symbol-image';
 import { buildScaleFromTemplate, SCALE_TEMPLATES, type ScaleTemplate } from './scale-templates';
 import { savedFirst } from '../../core/saved-first';
@@ -14,7 +15,7 @@ import { saveErrorMessage } from '../../core/storage-errors';
 
 @Component({
   selector: 'app-scales-list-page',
-  imports: [NgTemplateOutlet, RouterLink, SymbolImage],
+  imports: [NgTemplateOutlet, RouterLink, ShareDialog, SymbolImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scales-list-page.html',
   styleUrl: './scales-list-page.scss',

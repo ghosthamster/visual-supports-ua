@@ -5,12 +5,14 @@ import type { Board, Story, SymbolRecord } from '../models';
 import {
   decodeLinkParam,
   decodeShareFile,
+  isScaleShare,
   isStoryShare,
   isTalkShare,
   linkParamOf,
   ShareError,
   type SharePayload,
 } from '../share/board-share';
+import { defaultScaleLevels, validScale, type Scale } from '../scale';
 import { validTalkBoard, type TalkBoard } from '../talk-board';
 import { ArasaacClient } from './arasaac-client';
 import { BoardShareService, shareFileName } from './board-share.service';
@@ -304,6 +306,7 @@ describe('BoardShareService', () => {
   it('makes safe file names', () => {
     expect(shareFileName('  a/b\\c:d*e?f"g<h>i|j  ')).toBe('abcdefghij.vsboard.json');
     expect(shareFileName('///')).toBe('дошка.vsboard.json');
+    expect(shareFileName('///', 'scale')).toBe('шкала.vsscale.json');
     expect(shareFileName('я'.repeat(100)).length).toBeLessThan(80);
   });
 
@@ -435,6 +438,51 @@ describe('BoardShareService', () => {
       const file = await service.buildFile(talk, true);
       const saved = await service.importTalkBoard(await received(file.blob));
       const id = saved.cells[1]!.symbolId;
+      expect(id).not.toBe('photo:p1');
+      expect((await db.symbols.get(id))?.labelUk).toBe('Мама');
+    });
+  });
+
+  describe('scales', () => {
+    const scale: Scale = {
+      id: 's1',
+      title: 'Мій стан',
+      levelCount: 3,
+      levels: defaultScaleLevels(3).map((level, i) => ({
+        ...level,
+        symbolId: ['arasaac:2248', 'photo:p1', 'gone'][i],
+        ...(i === 0 ? { strategy: 'Дихаю', recordingId: 'my-voice' } : {}),
+      })),
+      orientation: 'vertical',
+      sound: true,
+      createdAt: 1,
+      updatedAt: 2,
+    };
+
+    async function received(file: Blob) {
+      const payload = await service.readFile(file);
+      if (!isScaleShare(payload)) throw new Error('Expected a scale');
+      return payload;
+    }
+
+    it('sends the levels without photos, voice or local ids, and saves a valid new scale', async () => {
+      const file = await service.buildFile(scale, false);
+      expect(file.photoSlots).toBe(1);
+      expect(file.fileName).toBe('Мій стан.vsscale.json');
+      const text = await file.blob.text();
+      for (const secret of ['my-voice', 's1', 'photo:', 'gone']) expect(text).not.toContain(secret);
+      const saved = await service.importScale(await received(file.blob));
+      expect(validScale(saved)).toBe(true);
+      expect(saved.id).not.toBe('s1');
+      expect(saved.levels.map((level) => level.symbolId)).toEqual(['arasaac:2248', null, null]);
+      expect(saved.levels[0].strategy).toBe('Дихаю');
+      expect(await db.scales.get(saved.id)).toEqual(saved);
+    });
+
+    it('brings photos in a file on request, under fresh ids', async () => {
+      const file = await service.buildFile(scale, true);
+      const saved = await service.importScale(await received(file.blob));
+      const id = saved.levels[1].symbolId!;
       expect(id).not.toBe('photo:p1');
       expect((await db.symbols.get(id))?.labelUk).toBe('Мама');
     });

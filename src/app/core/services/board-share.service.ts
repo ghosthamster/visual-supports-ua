@@ -11,6 +11,7 @@ import {
 import {
   type BuildOptions,
   buildImportUrl,
+  buildScaleSharePayload,
   buildSharePayload,
   buildStorySharePayload,
   buildTalkSharePayload,
@@ -23,11 +24,13 @@ import {
   parseArasaacId,
   ShareError,
   type ReceivedShare,
+  type ScaleSharePayload,
   type SharedSymbol,
   type SharePayload,
   type StorySharePayload,
   type TalkSharePayload,
 } from '../share/board-share';
+import type { Scale } from '../scale';
 import { grid, type TalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
 import { ArasaacClient, type ImageOptions } from './arasaac-client';
@@ -74,13 +77,20 @@ function fromDataUrl(data: string): Blob {
 }
 
 /** What «Поділитися» can send. */
-export type Shareable = Board | Story | TalkBoard;
+export type Shareable = Board | Story | TalkBoard | Scale;
 
 const isStory = (item: Shareable): item is Story => 'pages' in item;
 const isTalkBoard = (item: Shareable): item is TalkBoard => 'cells' in item;
+const isScale = (item: Shareable): item is Scale => 'levels' in item;
 
-/** A safe, readable file name for the board or story. */
-export function shareFileName(title: string, story = false): string {
+const FILE_NAMES = {
+  board: ['дошка', 'vsboard'],
+  story: ['історія', 'vsstory'],
+  scale: ['шкала', 'vsscale'],
+} as const;
+
+/** A safe, readable file name for what is shared. */
+export function shareFileName(title: string, kind: keyof typeof FILE_NAMES = 'board'): string {
   const base = title
     // eslint-disable-next-line no-control-regex
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '')
@@ -88,7 +98,8 @@ export function shareFileName(title: string, story = false): string {
     .trim()
     .slice(0, 60)
     .trim();
-  return story ? `${base || 'історія'}.vsstory.json` : `${base || 'дошка'}.vsboard.json`;
+  const [fallback, extension] = FILE_NAMES[kind];
+  return `${base || fallback}.${extension}.json`;
 }
 
 function usedSymbolIds(shared: Shareable): string[] {
@@ -97,6 +108,7 @@ function usedSymbolIds(shared: Shareable): string[] {
     const visible = shared.cells.slice(0, grid(shared.size).count);
     return [...new Set(visible.flatMap((cell) => cell?.symbolId ?? []))];
   }
+  if (isScale(shared)) return [...new Set(shared.levels.flatMap((level) => level.symbolId ?? []))];
   const board = shared;
   const ids = new Set<string>();
   for (const item of [...board.items, board.reward]) if (item?.symbolId) ids.add(item.symbolId);
@@ -147,7 +159,10 @@ export class BoardShareService {
     if (content.length > MAX_FILE_CHARS) throw new ShareError('too-large');
     return {
       blob: new Blob([content], { type: 'application/json' }),
-      fileName: shareFileName(item.title, isStory(item)),
+      fileName: shareFileName(
+        item.title,
+        isStory(item) ? 'story' : isScale(item) ? 'scale' : 'board',
+      ),
       photoSlots,
     };
   }
@@ -166,6 +181,7 @@ export class BoardShareService {
     const symbols = await this.gather(item, options.includePhotos);
     if (isStory(item)) return buildStorySharePayload(item, symbols, options);
     if (isTalkBoard(item)) return buildTalkSharePayload(item, symbols, options);
+    if (isScale(item)) return buildScaleSharePayload(item, symbols, options);
     return buildSharePayload(item, symbols, options);
   }
 
@@ -257,6 +273,26 @@ export class BoardShareService {
       this.db.talkBoards.add(board),
     );
     return board;
+  }
+
+  /** Saves a received scale as a new one, by the same rules as {@link importBoard}. */
+  async importScale(payload: ScaleSharePayload): Promise<Scale> {
+    const now = Date.now();
+    const { scale: shared } = payload;
+    const mapId = freshPhotoIds(payload.symbols);
+    const scale: Scale = {
+      ...shared,
+      id: newId(),
+      title: shared.title.trim(),
+      levels: shared.levels.map((level) => ({
+        ...level,
+        symbolId: level.symbolId && mapId(level.symbolId),
+      })),
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.store(payload.symbols, mapId, now, this.db.scales, () => this.db.scales.add(scale));
+    return scale;
   }
 
   /** Stores the received item together with the pictures this device lacks, or nothing at all. */

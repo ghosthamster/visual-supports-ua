@@ -1,6 +1,6 @@
 /**
- * Sharing one board, social story or communication board without a server: a small JSON document (a file) or the same document,
- * compressed and base64url-encoded, in a link. Everything in this module is pure and treats
+ * Sharing one board, social story, communication board or scale without a server: a small JSON
+ * document (a file) or the same document, compressed and base64url-encoded, in a link. Everything in this module is pure and treats
  * incoming data as untrusted: nothing is copied from the input except validated fields.
  *
  * What travels: the board, plus the symbols it uses. ARASAAC symbols are only an id (the picture
@@ -27,6 +27,13 @@ import {
   type StoryPage,
 } from '../models';
 
+import {
+  isOpaqueHexColor,
+  SCALE_LEVEL_COUNTS,
+  SCALE_ORIENTATIONS,
+  type Scale,
+  type ScaleLevel,
+} from '../scale';
 import { FITZGERALD_GROUPS, grid, GRID_SIZES, type TalkBoard, type TalkCell } from '../talk-board';
 import { MAX_WEEK_CARDS, parseDays } from '../week';
 
@@ -39,6 +46,8 @@ export const SHARE_VERSION = 1;
 export const STORY_SHARE_VERSION = 2;
 /** Communication boards, for the same reason: copies that know only stories say «newer». */
 export const TALK_SHARE_VERSION = 3;
+/** Self-regulation scales, for the same reason. */
+export const SCALE_SHARE_VERSION = 4;
 
 /** A link longer than this is unreliable in messengers and e-mail: suggest the file instead. */
 export const MAX_LINK_LENGTH = 8000;
@@ -87,7 +96,7 @@ export type ShareErrorCode =
   | 'image';
 
 const messages: Record<ShareErrorCode, string> = {
-  format: 'Це не файл і не посилання з дошкою чи історією із «Візуальних підтримок».',
+  format: 'Це не файл і не посилання з «Візуальних підтримок».',
   version: 'Це створено новішою версією застосунку. Оновіть сторінку й спробуйте ще раз.',
   type: 'Цей тип дошки ще не підтримується у вашій версії застосунку.',
   'too-large': 'Файл або посилання завелике. Попросіть надіслати ще раз.',
@@ -165,8 +174,23 @@ export interface TalkSharePayload {
   symbols: SharedSymbol[];
 }
 
+/** A scale without ids, dates or voice recordings. A level without a picture keeps its words. */
+export type SharedScale = Omit<Scale, 'id' | 'createdAt' | 'updatedAt' | 'levels'> & {
+  levels: Omit<ScaleLevel, 'recordingId'>[];
+};
+
+export interface ScaleSharePayload {
+  app: typeof SHARE_APP;
+  version: typeof SCALE_SHARE_VERSION;
+  scale: SharedScale;
+  symbols: SharedSymbol[];
+}
+
 /** What a file or a link can bring. */
-export type ReceivedShare = SharePayload | StorySharePayload | TalkSharePayload;
+export type ReceivedShare = SharePayload | StorySharePayload | TalkSharePayload | ScaleSharePayload;
+
+export const isScaleShare = (payload: ReceivedShare): payload is ScaleSharePayload =>
+  'scale' in payload;
 
 export const isTalkShare = (payload: ReceivedShare): payload is TalkSharePayload =>
   'talkBoard' in payload;
@@ -350,6 +374,48 @@ export function buildTalkSharePayload(
       app: SHARE_APP,
       version: TALK_SHARE_VERSION,
       talkBoard: { title, size, cells, sound, sentence },
+      symbols: sharedSymbols(used.values(), compact),
+    },
+    photoSlots,
+  };
+}
+
+/** Prepares a scale for sharing, like {@link buildSharePayload} does a board. */
+export function buildScaleSharePayload(
+  scale: Scale,
+  symbols: readonly SharedSymbol[],
+  { includePhotos, compact = false }: BuildOptions,
+): { payload: ScaleSharePayload; photoSlots: number } {
+  // The receiver would refuse such a text; say so now, to the person who can shorten it.
+  const texts = scale.levels.flatMap((l) => [l.label, l.description ?? '', l.strategy ?? '']);
+  if ([scale.title, ...texts].some((t) => t.length > MAX_TEXT)) fail('text-too-long');
+  const known = new Map(symbols.map((symbol) => [symbol.id, symbol]));
+  const used = new Map<string, SharedSymbol>();
+  let photoSlots = 0;
+  const levels = scale.levels.map((level) => {
+    const out: SharedScale['levels'][number] = {
+      number: level.number,
+      color: level.color,
+      label: level.label,
+      symbolId: null,
+    };
+    if (level.description) out.description = level.description;
+    if (level.strategy) out.strategy = level.strategy;
+    const symbol = level.symbolId ? known.get(level.symbolId) : undefined;
+    if (symbol?.source === 'photo' && !(includePhotos && symbol.imageBase64)) {
+      photoSlots++;
+    } else if (symbol) {
+      out.symbolId = symbol.id;
+      used.set(symbol.id, symbol);
+    }
+    return out;
+  });
+  const { title, levelCount, orientation, sound } = scale;
+  return {
+    payload: {
+      app: SHARE_APP,
+      version: SCALE_SHARE_VERSION,
+      scale: { title, levelCount, levels, orientation, sound },
       symbols: sharedSymbols(used.values(), compact),
     },
     photoSlots,
@@ -662,7 +728,53 @@ function validateTalkShare(raw: Obj, allowPhotos: boolean): TalkSharePayload {
   };
 }
 
-/** A board, a story or a communication board, strictly validated; throws {@link ShareError}. */
+function validateScaleShare(raw: Obj, allowPhotos: boolean): ScaleSharePayload {
+  const scaleRaw = obj(raw['scale']);
+  const levelCount = oneOf(scaleRaw['levelCount'], SCALE_LEVEL_COUNTS);
+  const symbols = list(raw['symbols'], levelCount).map((entry) => symbol(entry, allowPhotos));
+  const symbolIds = new Set(symbols.map((entry) => entry.id));
+  if (symbolIds.size !== symbols.length) fail();
+  const title = text(scaleRaw['title']);
+  if (!title.trim()) fail();
+  const usedIds = new Set<string>();
+  const levels = list(scaleRaw['levels'], levelCount).map((entry, index) => {
+    const level = obj(entry);
+    if (level['number'] !== index + 1) fail();
+    const id = level['symbolId'];
+    if (id !== null && (typeof id !== 'string' || !symbolIds.has(id))) fail();
+    const levelColor = level['color'];
+    if (!isOpaqueHexColor(levelColor)) fail();
+    const label = text(level['label']);
+    if (!label.trim()) fail();
+    const out: SharedScale['levels'][number] = {
+      number: index + 1,
+      color: levelColor.trim(),
+      label,
+      symbolId: id as string | null,
+    };
+    if (out.symbolId) usedIds.add(out.symbolId);
+    const description = optText(level['description']);
+    if (description) out.description = description;
+    const strategy = optText(level['strategy']);
+    if (strategy) out.strategy = strategy;
+    return out;
+  });
+  if (levels.length !== levelCount) fail();
+  return {
+    app: SHARE_APP,
+    version: SCALE_SHARE_VERSION,
+    scale: {
+      title,
+      levelCount,
+      levels,
+      orientation: oneOf(scaleRaw['orientation'], SCALE_ORIENTATIONS),
+      sound: bool(scaleRaw['sound']),
+    },
+    symbols: symbols.filter((entry) => usedIds.has(entry.id)),
+  };
+}
+
+/** A board, a story, a communication board or a scale, strictly validated; throws {@link ShareError}. */
 export function validateReceivedShare(
   input: unknown,
   { allowPhotos = true }: ValidateOptions = {},
@@ -672,6 +784,7 @@ export function validateReceivedShare(
     if (raw['app'] === SHARE_APP) {
       if (raw['version'] === STORY_SHARE_VERSION) return validateStoryShare(raw, allowPhotos);
       if (raw['version'] === TALK_SHARE_VERSION) return validateTalkShare(raw, allowPhotos);
+      if (raw['version'] === SCALE_SHARE_VERSION) return validateScaleShare(raw, allowPhotos);
     }
   }
   return validateSharePayload(input, { allowPhotos });
