@@ -4,6 +4,7 @@ import {
   computed,
   DOCUMENT,
   effect,
+  ElementRef,
   inject,
   signal,
   viewChild,
@@ -20,6 +21,7 @@ import {
 import { PrintHint } from '../boards/print-hint/print-hint';
 import { SymbolImage } from '../symbols/symbol-image';
 import { SymbolPicker } from '../symbols/symbol-picker';
+import { GAME_TOPICS } from '../games/game-topics';
 import {
   ActivityConfig,
   Category,
@@ -33,6 +35,7 @@ import {
   SEQUENCING_MAX_STEPS,
   SEQUENCING_MIN_STEPS,
   SequencingConfig,
+  SortingConfig,
   STARTER,
   STORAGE_KEY,
   TRACING_CASES,
@@ -43,10 +46,13 @@ import {
   vocabularyPicture,
 } from './activity-config';
 import { ActivitySheets } from './activity-sheets';
-import { nextSequenceSeed, nextShuffleSeed } from './generator';
+import { nextConnectSeed, nextSequenceSeed, nextShuffleSeed } from './generator';
 import { BUILTIN_SEQUENCES, findBuiltinSequence } from './sequences';
 import { clampRows, MAX_WORD_LENGTH, MAX_WORDS, rowChoices } from './tracing';
 import { minimum, usablePictures, worksheets } from './worksheets';
+
+/** How many missing pictures the message names; the rest are counted. */
+const NAMED_PICTURES = 6;
 
 @Component({
   selector: 'app-activities-page',
@@ -59,9 +65,67 @@ export class ActivitiesPage {
   private readonly document = inject(DOCUMENT);
   private readonly library = inject(SymbolLibraryService);
   private readonly sheets = viewChild(ActivitySheets);
+  private readonly previewTitle = viewChild<ElementRef<HTMLElement>>('previewTitle');
   protected readonly printHint = computed(() =>
-    this.config().kind === 'connect' ? this.sheets()?.connectPrintHint() : '',
+    this.config().kind === 'connect' && this.sheets()?.wordTooLong()
+      ? 'Підпис не вміщується в рядку. Скоротіть його в бібліотеці або виберіть інший малюнок.'
+      : '',
   );
+  protected readonly loadingPictures = computed(() => this.sheets()?.loading() ?? false);
+  protected readonly missing = computed(() => this.sheets()?.missing() ?? []);
+  protected readonly canPrint = computed(
+    () =>
+      this.result().pages.length > 0 &&
+      !this.printHint() &&
+      !this.loadingPictures() &&
+      !this.missing().length,
+  );
+  /** The words alone still make a worksheet, so the teacher may print without some pictures. */
+  protected readonly worksWithoutPictures = computed(() => {
+    const { kind } = this.config();
+    if (kind !== 'trace' && !(this.wordsCanStandIn() && this.options().labels)) return false;
+    return this.missing().every(({ labelUk }) => labelUk.trim());
+  });
+  private readonly wordsCanStandIn = computed(() =>
+    ['sort', 'lotto', 'sequence'].includes(this.config().kind),
+  );
+  protected readonly missingText = computed(() => {
+    const names = this.missing().map(({ labelUk }) => '«' + (labelUk || 'без підпису') + '»');
+    const more = names.length - NAMED_PICTURES;
+    const list = names.slice(0, NAMED_PICTURES).join(', ') + (more > 0 ? ' та ще ' + more : '');
+    return (names.length === 1 ? 'Не завантажився малюнок ' : 'Не завантажилися малюнки: ') + list;
+  });
+  protected readonly missingAdvice = computed(() => {
+    const { kind, sequencing } = this.config();
+    const again = 'Перевірте інтернет і спробуйте ще раз';
+    const swap =
+      kind === 'sequence' && sequencing.source === 'preset'
+        ? 'замініть малюнок: для цього натисніть «Редагувати як власну»'
+        : 'виберіть інші малюнки';
+    if (this.worksWithoutPictures()) {
+      return `${again} або ${swap}. Можна й надрукувати без них: слова на аркуші залишаться.`;
+    }
+    const words =
+      this.wordsCanStandIn() && !this.options().labels
+        ? ' Якщо ввімкнути «Підписи під малюнками», завдання можна надрукувати зі словами.'
+        : '';
+    return `Без малюнків це завдання не виконати. ${again} або ${swap}.${words}`;
+  });
+  /** Topic pictures swapped out because they did not load. Forgotten when the page is left. */
+  private readonly swapped = signal<ReadonlySet<string>>(new Set());
+  private readonly swappedNext = computed(
+    () => new Set([...this.swapped(), ...this.missing().map(({ id }) => id)]),
+  );
+  /** False when the topics have no other pictures left: the same ones would come back. */
+  protected readonly canSwap = computed(() => {
+    if (!this.sortsTopics() || !this.missing().length) return false;
+    const next = this.swappedNext();
+    const { pages } = worksheets(this.config(), this.symbols(), this.settings()?.letterCase, next);
+    const shown = pages.flatMap((page) =>
+      page.kind === 'sort' ? [...page.cards, ...page.categories.map(({ image }) => image)] : [],
+    );
+    return !shown.some((picture) => picture && next.has(picture.id));
+  });
   private readonly picker = viewChild.required(SymbolPicker);
   private readonly storage = this.getStorage();
   private pickTarget: 'pictures' | 'sequence' | number = 'pictures';
@@ -74,6 +138,7 @@ export class ActivitiesPage {
   protected readonly tracingTextMax = TRACING_TEXT_MAX;
   protected readonly maxWords = MAX_WORDS;
   protected readonly maxWordLength = MAX_WORD_LENGTH;
+  protected readonly topics = GAME_TOPICS;
   protected readonly sequences = BUILTIN_SEQUENCES;
   protected readonly minSequenceSteps = SEQUENCING_MIN_STEPS;
   protected readonly maxSequenceSteps = SEQUENCING_MAX_STEPS;
@@ -87,8 +152,12 @@ export class ActivitiesPage {
   protected readonly type = computed(() => TYPES.find((t) => t.id === this.config().kind)!);
   protected readonly options = computed(() => this.config().options[this.config().kind]);
   /** How many of the chosen pictures this worksheet can use (photos have no line art). */
-  protected readonly available = computed(
-    () => usablePictures(this.config(), this.symbols()).length,
+  protected readonly available = computed(() =>
+    this.sortsTopics() ? this.type().max : usablePictures(this.config(), this.symbols()).length,
+  );
+  /** Sorting by ready topics brings its own columns and pictures. */
+  protected readonly sortsTopics = computed(
+    () => this.config().kind === 'sort' && this.config().sorting.source === 'topics',
   );
   protected readonly rowChoices = computed(() => rowChoices(this.config().tracing.size));
   protected readonly counts = computed(() => {
@@ -111,7 +180,7 @@ export class ActivitiesPage {
     return seq.source === 'preset' ? this.presetSteps().length : seq.customSteps.length;
   });
   protected readonly result = computed(() =>
-    worksheets(this.config(), this.symbols(), this.settings()?.letterCase),
+    worksheets(this.config(), this.symbols(), this.settings()?.letterCase, this.swapped()),
   );
 
   constructor() {
@@ -180,6 +249,8 @@ export class ActivitiesPage {
   }
 
   protected update(changes: Partial<ActivityConfig>) {
+    // A message about the pictures of one worksheet says nothing about another.
+    if (changes.kind || changes.sorting) this.notice.set('');
     this.config.update((config) => ({ ...config, ...changes }));
     const current = this.config();
     if (current.kind !== 'same' && this.options().count < minimum(current)) {
@@ -203,6 +274,19 @@ export class ActivitiesPage {
     // Bigger letters leave room for fewer ruled lines.
     tracing.rows = clampRows(tracing.rows, tracing.size);
     this.update({ tracing });
+  }
+
+  protected sorting(changes: Partial<SortingConfig>) {
+    this.update({ sorting: { ...this.config().sorting, ...changes } });
+  }
+
+  protected chooseTopic(index: number, id: string) {
+    const topics = [...this.config().sorting.topics];
+    // The unused third topic may be the chosen one: it takes the old topic, so all stay different.
+    const other = topics.indexOf(id);
+    if (other >= 0) topics[other] = topics[index];
+    topics[index] = id;
+    this.sorting({ topics });
   }
 
   protected connect(changes: Partial<ConnectConfig>) {
@@ -339,18 +423,34 @@ export class ActivitiesPage {
     }
     if (kind === 'connect') {
       // The same order of the same pictures would look like nothing happened.
-      this.configure({ seed: nextSequenceSeed(this.count(), seed) });
+      this.configure({ seed: nextConnectSeed(this.count(), seed) });
       return;
     }
     this.configure({
       seed:
-        kind === 'sort' || kind === 'pairs'
+        (kind === 'sort' && !this.sortsTopics()) || kind === 'pairs'
           ? nextShuffleSeed(pictures.slice(0, count), seed)
           : (seed + 1) >>> 0,
     });
   }
 
-  protected print() {
-    if (this.result().pages.length && !this.printHint()) this.document.defaultView?.print();
+  protected print(withoutPictures = false) {
+    const allowed = withoutPictures ? this.worksWithoutPictures() : this.canPrint();
+    if (allowed) this.document.defaultView?.print();
+  }
+
+  protected retryPictures() {
+    this.sheets()?.retry();
+    this.focusPreview();
+  }
+
+  protected swapPictures() {
+    this.swapped.set(this.swappedNext());
+    this.focusPreview();
+  }
+
+  /** The button that was pressed goes away with its message. */
+  private focusPreview() {
+    this.previewTitle()?.nativeElement.focus();
   }
 }

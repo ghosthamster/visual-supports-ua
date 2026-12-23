@@ -30,9 +30,9 @@
       <button
         type="button"
         class="vs-btn vs-btn--secondary"
-        aria-describedby="print-hint"
+        [attr.aria-describedby]="canPrint() ? 'print-hint' : 'print-hint print-block'"
         (click)="print()"
-        [disabled]="!result().pages.length || !!printHint()"
+        [disabled]="!canPrint()"
       >
         <svg
           viewBox="0 0 24 24"
@@ -81,6 +81,19 @@
             (ngModelChange)="configure({ title: $event })"
           />
         </label>
+        @if (state.kind === 'sort') {
+          <label
+            >Що сортувати
+            <select
+              class="vs-control"
+              [ngModel]="state.sorting.source"
+              (ngModelChange)="sorting({ source: $event })"
+            >
+              <option value="topics">Готові теми</option>
+              <option value="custom">Мої категорії й малюнки</option>
+            </select>
+          </label>
+        }
         <div class="fields">
           @if (state.kind === 'lotto') {
             <label
@@ -392,7 +405,37 @@
             показано сірим кольором.
           </p>
         }
-        @if (state.kind === 'sort') {
+        @if (sortsTopics()) {
+          <div class="fields">
+            @for (
+              id of state.sorting.topics.slice(0, state.columns);
+              track $index;
+              let i = $index
+            ) {
+              <label
+                >Тема {{ i + 1 }}
+                <select class="vs-control" [ngModel]="id" (ngModelChange)="chooseTopic(i, $event)">
+                  @for (topic of topics; track topic.id) {
+                    <option
+                      [ngValue]="topic.id"
+                      [disabled]="
+                        topic.id !== id &&
+                        state.sorting.topics.slice(0, state.columns).includes(topic.id)
+                      "
+                    >
+                      {{ topic.name }}
+                    </option>
+                  }
+                </select>
+              </label>
+            }
+          </div>
+          <p>
+            Назви стовпчиків і картки беремо з цих тем, тому кожна картка має своє місце. Малюнок
+            біля назви — зразок.
+          </p>
+          <p role="status">{{ notice() }}</p>
+        } @else if (state.kind === 'sort') {
           @for (
             category of state.categories.slice(0, state.columns);
             track $index;
@@ -432,7 +475,10 @@
               }
             </div>
           }
-          <p>Натисніть «+», щоб додати малюнок до назви категорії.</p>
+          <p>
+            Натисніть «+», щоб додати малюнок до назви категорії. Перевірте, щоб кожен малюнок зі
+            списку підходив лише до однієї категорії.
+          </p>
         }
       </section>
 
@@ -537,7 +583,7 @@
             }
           }
         </section>
-      } @else {
+      } @else if (!sortsTopics()) {
         <section>
           <h2>Малюнки ({{ state.pictures.length }})</h2>
           <div class="preset">
@@ -613,8 +659,11 @@
       }
     </div>
     <div class="preview">
-      <h2 class="no-print">
+      <h2 #previewTitle class="no-print" tabindex="-1">
         Перегляд · A4 <span aria-live="polite">({{ result().pages.length }} арк.)</span>
+        @if (loadingPictures()) {
+          <span id="print-block" class="loading">Завантажуємо малюнки…</span>
+        }
       </h2>
       @if (result().note; as note) {
         <p class="hint no-print" role="status">{{ note }}</p>
@@ -624,6 +673,31 @@
       } @else {
         @if (printHint(); as hint) {
           <p class="hint no-print" role="status">{{ hint }}</p>
+        }
+        @if (!loadingPictures() && missing().length) {
+          <div class="hint missing no-print">
+            <div id="print-block" role="status">
+              <p>
+                <strong>{{ missingText() }}.</strong>
+              </p>
+              <p>{{ missingAdvice() }}</p>
+            </div>
+            <div class="actions">
+              <button type="button" class="vs-btn" (click)="retryPictures()">
+                Спробувати ще раз
+              </button>
+              @if (canSwap()) {
+                <button type="button" class="vs-btn vs-btn--secondary" (click)="swapPictures()">
+                  Узяти інші малюнки
+                </button>
+              }
+              @if (worksWithoutPictures()) {
+                <button type="button" class="vs-btn vs-btn--secondary" (click)="print(true)">
+                  Друкувати без цих малюнків
+                </button>
+              }
+            </div>
+          </div>
         }
         <app-activity-sheets [pages]="result().pages" [options]="current" [settings]="settings()" />
       }

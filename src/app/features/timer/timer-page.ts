@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ShowBoard } from '../boards/show-board/show-board';
@@ -23,6 +30,7 @@ import {
 } from './timer-settings';
 import { spokenDuration } from './timer-clock';
 import { TimerRun } from './timer-run';
+import { clearTimerRun, loadTimerRun, saveTimerRun, type TimerRunState } from './timer-session';
 
 const SECOND_STEP = 5;
 
@@ -62,15 +70,25 @@ export class TimerPage {
   });
   protected readonly running = signal(false);
   protected readonly query = signal('');
+  /** The timer that was on screen before a reload. */
+  protected readonly resume = signal<TimerRunState | null>(null);
+  /** Who started the timer on screen: the teacher, or a child tile of one length. */
+  private owner = '';
 
   constructor() {
+    // Opening the page from inside the app always starts afresh; only a reload (or a tab the
+    // browser had put away) brings the timer back.
+    const reloaded = !!this.router && !this.router.lastSuccessfulNavigation();
+    if (!reloaded) clearTimerRun();
+    // Leaving for another page ends the timer. A reload does not destroy the component.
+    inject(DestroyRef).onDestroy(clearTimerRun);
     this.route?.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const fromKidParam = params.get('from') === 'kid';
       this.fromKidParam.set(fromKidParam);
       this.kidDurationSec.set(parseDurationParam(params.get('duration')));
-      if (this.fromKid() && !this.running()) {
-        this.launch(false);
-      }
+      if (this.running()) return;
+      const saved = reloaded ? loadTimerRun(this.currentOwner()) : null;
+      if (saved || this.fromKid()) this.launch(false, saved);
     });
   }
 
@@ -158,7 +176,16 @@ export class TimerPage {
     this.launch(true);
   }
 
+  protected remember(state: TimerRunState): void {
+    if (this.running()) saveTimerRun(this.owner, state);
+  }
+
+  private currentOwner(): string {
+    return this.fromKid() ? 'kid:' + this.runSettings().durationSec : 'teacher';
+  }
+
   protected stop(): void {
+    clearTimerRun();
     this.sound.close();
     this.running.set(false);
     if (this.fromKid()) {
@@ -166,13 +193,17 @@ export class TimerPage {
     }
   }
 
-  private launch(persist: boolean): void {
+  private launch(persist: boolean, saved: TimerRunState | null = null): void {
+    if (saved) this.settings.update((current) => ({ ...current, ...saved.look }));
     const active = this.runSettings();
+    this.owner = this.currentOwner();
+    this.resume.set(saved);
     if (persist) saveTimerSettings(this.settings());
     this.sound.stopAll();
-    this.sound.setEnabled(active.sound);
-    // The start tap is the user gesture that lets the end-of-timer chime play later.
-    this.sound.unlock();
+    this.sound.setEnabled(saved?.sound ?? active.sound);
+    // The start tap is the user gesture that lets the end-of-timer chime play later. After a
+    // reload there was none: `TimerRun` unlocks the sound on the first touch.
+    if (!saved) this.sound.unlock();
     this.running.set(true);
   }
 

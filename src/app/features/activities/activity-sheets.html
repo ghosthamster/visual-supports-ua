@@ -58,7 +58,7 @@
     <feComposite in="art" in2="box" operator="in" />
   </filter>
 </svg>
-@if (lineArt.count(); as fallbacks) {
+@if (missing().length ? 0 : lineArt.count(); as fallbacks) {
   <p class="outline-note no-print" role="status">
     Контурну версію не вдалося завантажити для малюнків: {{ fallbacks }}. Замість неї показано
     спрощений контур кольорового малюнка. Перевірте з’єднання з інтернетом.
@@ -285,7 +285,7 @@
             </div>
             <div role="group" class="sequence-cards" aria-label="Картки для вирізання">
               @for (card of page.cards; track card.step) {
-                <div class="sequence-card cut" [attr.data-step]="card.step">
+                <div class="sequence-card cut" [attr.data-card]="card.step">
                   @if (page.cardNumbers) {
                     <span class="card-number">{{ card.step }}</span>
                   }
@@ -303,7 +303,7 @@
           >
             <div role="group" class="sequence-answers" aria-label="Правильна послідовність">
               @for (card of page.cards; track card.step) {
-                <div class="sequence-answer" [attr.data-step]="card.step">
+                <div class="sequence-answer" [attr.data-card]="card.step">
                   <span class="card-number">{{ card.step }}</span>
                   <app-activity-picture [symbol]="card.symbol" [label]="label(card.label)" />
                 </div>

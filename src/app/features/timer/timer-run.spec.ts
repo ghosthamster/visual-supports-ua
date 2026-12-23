@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShowSoundService } from '../boards/show-sound.service';
 import { TIMER_TICK_MS, TimerRun } from './timer-run';
 import { DEFAULT_TIMER_SETTINGS, type TimerSettings } from './timer-settings';
+import type { TimerRunState } from './timer-session';
 import { ScreenWakeLock } from './wake-lock.service';
 
 describe('TimerRun', () => {
@@ -15,12 +16,18 @@ describe('TimerRun', () => {
     unlock: vi.fn(),
     playStepChime: vi.fn(),
     playTimerChime: vi.fn(),
+    ready: vi.fn(() => false),
     stopAll: vi.fn(),
   };
   const wakeLock = { acquire: vi.fn(async () => true), release: vi.fn(async () => undefined) };
 
-  function create(settings: Partial<TimerSettings> = {}): void {
+  const changes: TimerRunState[] = [];
+
+  function create(settings: Partial<TimerSettings> = {}, resume?: TimerRunState): void {
     fixture = TestBed.createComponent(TimerRun);
+    changes.length = 0;
+    fixture.componentInstance.runChange.subscribe((state) => changes.push(state));
+    if (resume) fixture.componentRef.setInput('resume', resume);
     fixture.componentRef.setInput('settings', { ...DEFAULT_TIMER_SETTINGS, ...settings });
     fixture.detectChanges();
     root = fixture.nativeElement;
@@ -285,5 +292,73 @@ describe('TimerRun', () => {
     expect(sound.stopAll).toHaveBeenCalled();
     expect(wakeLock.release).toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(running - 1);
+  });
+
+  describe('after a reload', () => {
+    /** What the page had stored when it went away, `awayMs` ago. */
+    function reload(awayMs: number): void {
+      const saved = changes.at(-1)!;
+      fixture.destroy();
+      vi.clearAllMocks();
+      vi.advanceTimersByTime(awayMs);
+      create({ durationSec: 120 }, saved);
+    }
+
+    it('goes on from the real end time, with added minutes and digits', () => {
+      create({ durationSec: 120 });
+      button(/Цифри/).click();
+      advance(6_000);
+      button(/\+1 хв/).click();
+      fixture.detectChanges();
+      reload(4_000);
+      expect(root.querySelector('.digits')?.textContent?.trim()).toBe('02:50');
+      expect(wakeLock.acquire).toHaveBeenCalledTimes(1);
+      advance(10_000);
+      expect(root.querySelector('.digits')?.textContent?.trim()).toBe('02:40');
+    });
+
+    it('stores changes, not ticks', () => {
+      create({ durationSec: 120 });
+      expect(changes).toHaveLength(1);
+      advance(10_000);
+      expect(changes).toHaveLength(1);
+    });
+
+    it('keeps a paused timer paused', () => {
+      create({ durationSec: 120, showDigits: true });
+      advance(20_000);
+      button(/Пауза/).click();
+      fixture.detectChanges();
+      reload(600_000);
+      expect(root.querySelector('.paused-badge')).toBeTruthy();
+      expect(root.querySelector('.digits')?.textContent?.trim()).toBe('01:40');
+      expect(wakeLock.acquire).not.toHaveBeenCalled();
+    });
+
+    it('shows a timer that ended meanwhile as done, without a sound', () => {
+      create({ durationSec: 120 });
+      reload(300_000);
+      expect(root.textContent).toContain('Готово!');
+      expect(status()).toBe('Час вийшов. Готово!');
+      document.dispatchEvent(new Event('pointerup'));
+      advance(5_000);
+      expect(sound.playTimerChime).not.toHaveBeenCalled();
+    });
+
+    it('chimes on time after a touch, and stays silent when nothing may play yet', () => {
+      create({ durationSec: 120 });
+      reload(60_000);
+      advance(61_000);
+      expect(root.textContent).toContain('Готово!');
+      expect(sound.playTimerChime).not.toHaveBeenCalled();
+
+      fixture.destroy();
+      create({ durationSec: 120 });
+      reload(60_000);
+      document.dispatchEvent(new Event('pointerup'));
+      expect(sound.unlock).toHaveBeenCalled();
+      advance(61_000);
+      expect(sound.playTimerChime).toHaveBeenCalledTimes(1);
+    });
   });
 });

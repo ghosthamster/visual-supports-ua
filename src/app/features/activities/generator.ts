@@ -44,15 +44,35 @@ export function shuffleSequence<T>(items: readonly T[], seed: number): T[] {
 
 /** Advances past repeated layouts when clicking «Перемішати ще раз» on a sequence. */
 export function nextSequenceSeed(length: number, seed: number) {
-  if (length <= 2) return (seed + 1) >>> 0;
   const indices = Array.from({ length }, (_, i) => i);
-  const previous = shuffleSequence(indices, seed);
+  return nextOrderSeed(length, seed, (value) => shuffleSequence(indices, value));
+}
+
+/** The same for the words of a «З’єднай лінією» sheet. */
+export function nextConnectSeed(length: number, seed: number) {
+  return nextOrderSeed(length, seed, (value) => connectOrder(length, value));
+}
+
+function nextOrderSeed(length: number, seed: number, order: (seed: number) => number[]) {
+  if (length <= 2) return (seed + 1) >>> 0;
+  const previous = order(seed);
   let next = (seed + 1) >>> 0;
   for (let tries = 0; tries < 32; tries++) {
-    if (shuffleSequence(indices, next).some((value, i) => value !== previous[i])) break;
+    if (order(next).some((value, i) => value !== previous[i])) break;
     next = (next + 1) >>> 0;
   }
   return next;
+}
+
+/**
+ * True when three rows running have their answer in the same place: straight across, one row
+ * lower, and so on. The child would then follow the pattern instead of looking at the pictures.
+ */
+function hasPattern(answers: readonly number[]) {
+  const shift = (row: number) => answers[row] - row;
+  return answers.some(
+    (_, row) => row > 1 && shift(row) === shift(row - 1) && shift(row) === shift(row - 2),
+  );
 }
 
 /** Small decks can repeat the same permutation for several consecutive seeds.
@@ -75,8 +95,24 @@ export function matchingPairs<T>(items: readonly T[], seed: number) {
   }
   const random = randomStream(seed);
   const left = shuffle(items, random);
-  const right = shuffle(left, random, true);
+  const rows = left.map((_, row) => row);
+  let order = shuffle(rows, random, true);
+  for (let tries = 0; tries < 64 && hasPattern(order); tries++) {
+    order = shuffle(rows, random, true);
+  }
+  const right = order.map((row) => left[row]);
   return left.map((target, i) => ({ target, match: right[i] }));
+}
+
+/** Row of the picture whose word stands in each row of the right column. */
+function connectOrder(length: number, seed: number): number[] {
+  const random = randomStream(seed);
+  const rows = Array.from({ length }, (_, row) => row);
+  // From three rows on, the untouched order is a pattern too: all lines straight across.
+  let order = shuffle(rows, random);
+  for (let tries = 0; tries < 64 && hasPattern(order); tries++) order = shuffle(rows, random);
+  // The reverse order has no two equal shifts.
+  return hasPattern(order) ? rows.reverse() : order;
 }
 
 /**
@@ -88,10 +124,7 @@ export function connectLines<T>(items: readonly T[], seed: number) {
   if (items.length < 3 || items.length > 6 || new Set(items).size !== items.length) {
     throw new RangeError('Connecting needs 3–6 distinct pictures');
   }
-  const order = shuffleSequence(
-    items.map((_, index) => index),
-    seed,
-  );
+  const order = connectOrder(items.length, seed);
   const answers = items.map((_, index) => order.indexOf(index));
   return { left: [...items], right: order.map((index) => items[index]), answers };
 }
@@ -108,12 +141,18 @@ export function findSame<T>(items: readonly T[], rows: number, options: number, 
     throw new RangeError('Insufficient distinct pictures for the requested rows and options');
   }
   const random = randomStream(seed);
-  return shuffle(pool.slice(0, rows), random).map((target) => {
-    const others = shuffle(
-      pool.filter((item) => item !== target),
-      random,
-    );
-    return { target, choices: shuffle([target, ...others.slice(0, options - 1)], random) };
+  const targets = shuffle(pool.slice(0, rows), random);
+  // The columns come in full shuffled rounds. So all are used evenly, and the answer is in the same
+  // column at most twice running: at the end of one round and the start of the next.
+  const columns: number[] = [];
+  while (columns.length < rows) {
+    columns.push(...shuffle([...Array(options).keys()], random));
+  }
+  return targets.map((target, row) => {
+    const others = pool.filter((item) => item !== target);
+    const choices = shuffle(others, random).slice(0, options - 1);
+    choices.splice(columns[row], 0, target);
+    return { target, choices };
   });
 }
 
