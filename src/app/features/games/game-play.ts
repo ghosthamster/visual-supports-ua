@@ -16,6 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
+import { silentWordsNote } from '../../core/silent-words';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { SymbolImage } from '../symbols/symbol-image';
@@ -39,7 +40,6 @@ export class GamePlay implements OnInit {
   readonly pools = input.required<Pool[]>();
   readonly exit = output<void>();
   private readonly speech = inject(UkSpeechService);
-  protected readonly unavailable = this.speech.unavailable;
   protected readonly cues = inject(FeedbackSoundService);
   private readonly sounds = new OneSound();
   private readonly document = inject(DOCUMENT);
@@ -63,6 +63,16 @@ export class GamePlay implements OnInit {
   protected readonly prompt = computed(() =>
     this.game() === 'show' ? this.task().text : this.title(),
   );
+  /** What this deal says aloud but nothing can say: no voice file and no device voice. */
+  protected readonly silentNote = computed(() => {
+    const { cards } = this.round();
+    return silentWordsNote(
+      this.speech.silent([
+        ...(this.game() === 'show' ? this.task().segments : []),
+        ...(this.config().speech ? cards.map((card) => card.labelUk) : []),
+      ]),
+    );
+  });
   protected readonly columns = computed(() => {
     const n = this.round().cards.length;
     return n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4;

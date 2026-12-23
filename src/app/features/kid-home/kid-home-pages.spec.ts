@@ -29,6 +29,7 @@ import { KidHomeStore } from './kid-home-store';
 import { ADULT_EXIT_HOLD_MS, KidScreenPage } from './kid-screen-page';
 import { KidSession } from './kid-session';
 import { KidSetupPage } from './kid-setup-page';
+import { KidSetupTrip } from './kid-setup-trip';
 
 async function waitFor<T>(check: () => T | null | undefined | false, label: string): Promise<T> {
   for (let i = 0; i < 60; i++) {
@@ -115,6 +116,79 @@ describe('Kid home pages and ?from=kid child modes', () => {
 
     return { profileA, profileB, boardA, boardB, storyA, talk };
   }
+
+  it('setup gives a new user a way to begin, and offers what they made on the trip first', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    await harness.navigateByUrl('/kid/setup', KidSetupPage);
+    let root = harness.routeNativeElement as HTMLElement;
+    const settle = async (check: () => unknown, label: string) =>
+      waitFor(() => (harness.detectChanges(), check()), label);
+    await settle(() => root.querySelector('#start-heading'), 'the start panel');
+    expect(root.querySelector('#picker-heading')).toBeNull();
+
+    // A game needs no preparation. Adding it does not take the rest of the way back.
+    const games = [...root.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Додати ігри'),
+    )!;
+    games.click();
+    harness.detectChanges();
+    expect(root.querySelectorAll('.selected-item')).toHaveLength(1);
+    expect(root.querySelector('#start-heading')).not.toBeNull();
+
+    const trip = TestBed.inject(KidSetupTrip);
+    root.querySelector<HTMLAnchorElement>('a[href="/stories"]')!.click();
+    await settle(() => router.url === '/stories' && trip.active(), 'the ready stories');
+    const story = await TestBed.inject(StoryRepository).create({}, (s) => ({
+      ...s,
+      title: 'Я мию руки',
+    }));
+    await harness.navigateByUrl('/kid/setup', KidSetupPage);
+    root = harness.routeNativeElement as HTMLElement;
+    expect(trip.active()).toBe(false);
+    const add = await settle(
+      () => root.querySelector<HTMLButtonElement>('.fresh-btn'),
+      'the new story',
+    );
+    expect((add as HTMLElement).getAttribute('aria-label')).toBe(
+      'Додати «Я мию руки» на дитячий екран',
+    );
+    (add as HTMLElement).click();
+    await settle(() => !root.querySelector('.fresh-btn'), 'the new story to be added');
+    expect(loadKidHomeConfig().tiles.map((tile) => tile.id)).toEqual([
+      'games',
+      createStoryTile(story.id).id,
+    ]);
+    await waitFor(
+      () => document.activeElement === root.querySelector('.launch-btn'),
+      'focus on the next step',
+    );
+  });
+
+  it('setup looks as usual when a tile is already chosen or something is saved', async () => {
+    saveKidHomeConfig({ tiles: [createTimerTile(300)] });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/kid/setup', KidSetupPage);
+    const root = harness.routeNativeElement as HTMLElement;
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(root.querySelector('#start-heading')).toBeNull();
+    expect(root.querySelector('#picker-heading')).not.toBeNull();
+    expect(root.querySelector('#fresh-heading')).toBeNull();
+  });
+
+  it('a trip from the setup ends in any other section', async () => {
+    const harness = await RouterTestingHarness.create();
+    const trip = TestBed.inject(KidSetupTrip);
+    trip.start(new MouseEvent('click', { ctrlKey: true }));
+    expect(trip.finish()).toBeUndefined();
+    trip.start(new MouseEvent('click'));
+    await harness.navigateByUrl('/templates');
+    expect(trip.active()).toBe(true);
+    await harness.navigateByUrl('/about');
+    expect(trip.active()).toBe(false);
+    expect(trip.finish()).toBeUndefined();
+  });
 
   it('setup filters by child profile, adds, reorders, persists, and drops deleted items', async () => {
     const { profileA, boardA, storyA, talk } = await seedData();
@@ -252,7 +326,9 @@ describe('Kid home pages and ?from=kid child modes', () => {
   it('auto-starts the timer tile without changing the saved duration and returns to /kid', async () => {
     localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify({ durationSec: 600, sound: false }));
     const { router, harness, tiles } = await openKidScreen();
-    const unlockSpy = vi.spyOn(ShowSoundService.prototype, 'unlock').mockImplementation(() => undefined);
+    const unlockSpy = vi
+      .spyOn(ShowSoundService.prototype, 'unlock')
+      .mockImplementation(() => undefined);
     tiles[3].click();
     await waitFor(() => router.url.includes('/timer?from=kid&duration=180'), 'timer kid url');
     await waitFor(
@@ -266,9 +342,9 @@ describe('Kid home pages and ?from=kid child modes', () => {
     expect(JSON.parse(localStorage.getItem(TIMER_STORAGE_KEY)!).durationSec).toBe(600);
     expect(unlockSpy).toHaveBeenCalled();
 
-    harness.routeNativeElement!.querySelector('dialog.show-dialog')!.dispatchEvent(
-      new Event('cancel', { cancelable: true }),
-    );
+    harness
+      .routeNativeElement!.querySelector('dialog.show-dialog')!
+      .dispatchEvent(new Event('cancel', { cancelable: true }));
     await waitFor(
       () => router.url === '/kid' && harness.routeNativeElement?.querySelector('.kid-exit-btn'),
       'kid exit button after return from timer',
@@ -372,9 +448,7 @@ describe('Kid home pages and ?from=kid child modes', () => {
     });
 
     // Replace the board with the story while localStorage writes fail.
-    root
-      .querySelector<HTMLButtonElement>('button[aria-label="Прибрати «Ранковий план»"]')!
-      .click();
+    root.querySelector<HTMLButtonElement>('button[aria-label="Прибрати «Ранковий план»"]')!.click();
     root
       .querySelector<HTMLButtonElement>('button[aria-label="Додати історію «Я мию руки»"]')!
       .click();
@@ -393,9 +467,9 @@ describe('Kid home pages and ?from=kid child modes', () => {
     );
     harness.detectChanges();
 
-    const labels = Array.from(
-      harness.routeNativeElement!.querySelectorAll('.kid-tile__label'),
-    ).map((el) => el.textContent?.trim());
+    const labels = Array.from(harness.routeNativeElement!.querySelectorAll('.kid-tile__label')).map(
+      (el) => el.textContent?.trim(),
+    );
     expect(labels).toEqual(['Я мию руки']);
   });
 

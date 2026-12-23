@@ -96,10 +96,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   «Лото», «Сортування», «Знайди такий самий», «Розмальовка», «Пиши по пунктиру», and
   «Послідовність» (with **17 built-in 3–6 step sequences** and a custom sequence builder).
 - **Card sets (`/sets`, «Набори карток»):** **59 ready-made printable card sets** with S/M/L
-  sizes, Fitzgerald colour borders, and cut/key-ring guides.
+  sizes, borders coloured by word type (Fitzgerald key), and cut/key-ring guides.
 - **Classroom & child tools:** visual timer (`/timer`), child-facing home screen (`/kid`,
   «Дитячий екран») with guarded exit that the installed app reopens after a relaunch (its tiles go
-  into backups, schema 10), custom symbols and photos (`/symbols`), 4 colour themes +
+  into backups, schema 10; an empty setup page offers games, the timer and ready boards and stories
+  to begin with), custom symbols and photos (`/symbols`), 4 colour themes +
   auto (`/themes`), and voice, profile, and backup settings (`/settings`).
 
 ## Voice files and read-aloud
@@ -110,7 +111,7 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
 - **Pre-generated audio (`public/audio/uk/`):** **4,006 MP3 files** (content-hashed filenames,
   served with immutable caching) covering every one of the **3,413 dictionary words**, plus
   built-in story pages, scale template phrases, sequence captions, keyring preset labels, and the
-  «Покажи, де» game prompt. `scripts/audio-manifest.test.mjs` also requires a clip for every text
+  «Покажи, де» and «Покажи» game prompts. `scripts/audio-manifest.test.mjs` also requires a clip for every text
   the shelter pack speaks.
 - **Manifest (`public/audio/manifest.json`):** maps normalised lower-case Ukrainian text to its
   MP3 filename. Production playback loads it from a lazy app chunk available offline. The

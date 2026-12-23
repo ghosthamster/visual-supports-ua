@@ -215,3 +215,23 @@
     white-space: normal;
   }
 }
+
+.start-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3, 12px);
+
+  .vs-btn {
+    text-align: center;
+  }
+}
+
+.start-links--more {
+  gap: 0 var(--space-5, 20px);
+}
+
+@media (max-width: 639.98px) {
+  .start-links .vs-btn {
+    flex: 1 1 100%;
+  }
+}

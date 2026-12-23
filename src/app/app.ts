@@ -21,6 +21,7 @@ import {
 } from '@angular/router';
 import { AppUpdate, AppUpdateService } from './core/app-update';
 import { ThemePreference, ThemeService } from './core/theme.service';
+import { KidSetupTrip } from './features/kid-home/kid-setup-trip';
 import { isKidAllowedRoute, KidSession } from './features/kid-home/kid-session';
 
 export type NavIcon =
@@ -140,6 +141,7 @@ export class App {
   // Keep the update service subscribed even while <app-update> is unmounted in kid mode.
   protected readonly updateService = inject(AppUpdateService);
   protected readonly themeService = inject(ThemeService);
+  protected readonly kidSetupTrip = inject(KidSetupTrip);
 
   protected readonly primaryNavItems = PRIMARY_NAV_ITEMS;
   protected readonly moreNavItems = MORE_NAV_ITEMS;

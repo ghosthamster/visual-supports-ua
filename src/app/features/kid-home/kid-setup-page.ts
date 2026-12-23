@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -48,12 +49,20 @@ import {
 } from './kid-home-config';
 import { KidHomeStore } from './kid-home-store';
 import { KidSession } from './kid-session';
+import { KidSetupTrip } from './kid-setup-trip';
 import { KidTileVisual } from './kid-tile-visual';
+
+/** Something made on a trip from this page: {@link KidSetupTrip}. */
+interface FreshItem {
+  tile: KidTileConfig;
+  title: string;
+  symbolId: string | null;
+}
 
 /** Adult setup page (`/kid/setup`): pick and order up to 6 tiles for the child home screen. */
 @Component({
   selector: 'app-kid-setup-page',
-  imports: [RouterLink, KidTileVisual],
+  imports: [NgTemplateOutlet, RouterLink, KidTileVisual],
   templateUrl: './kid-setup-page.html',
   styleUrls: ['../library/controls.scss', './kid-setup-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -69,6 +78,10 @@ export class KidSetupPage {
   private readonly talkRepo = inject(TalkBoardRepository);
   private readonly scaleRepo = inject(ScaleRepository);
   private readonly profileRepo = inject(ChildProfileRepository);
+
+  protected readonly trip = inject(KidSetupTrip);
+  /** Boards, stories and so on made since then are offered first. */
+  private readonly freshSince = this.trip.finish();
 
   private readonly packs = inject(ShelterPackService);
 
@@ -93,6 +106,7 @@ export class KidSetupPage {
   protected readonly profileId = signal('');
 
   protected readonly config = this.store.config;
+  private readonly openedEmpty = !this.store.config().tiles.length;
 
   protected readonly boards = toSignal<Board[] | undefined>(
     from(this.boardRepo.boards).pipe(
@@ -157,6 +171,26 @@ export class KidSetupPage {
   }));
   /** What the «Укриття» tile would open: the pack's items that still exist. */
   protected readonly shelterItems = computed(() => resolveShelterTiles(this.sources()));
+
+  private readonly nothingSaved = computed(
+    () =>
+      this.loaded() &&
+      !this.loadFailed() &&
+      !this.boards()?.length &&
+      !this.stories()?.length &&
+      !this.talkBoards()?.length &&
+      !this.scales()?.length &&
+      !this.shelterItems().length,
+  );
+  /**
+   * A new user: nothing is saved and nothing was chosen when the page opened. They get a short way
+   * to begin instead of a list of empty groups. It stays while they add a game or a timer.
+   */
+  protected readonly starting = computed(() => this.openedEmpty && this.nothingSaved());
+  /** The full list. On an empty screen it waits until it is known that something is saved. */
+  protected readonly picking = computed(
+    () => !this.starting() && (!this.openedEmpty || this.loaded() || this.loadFailed()),
+  );
 
   protected readonly profileNames = computed(
     () => new Map(this.profiles().map((profile) => [profile.id, profile.displayName])),
@@ -251,6 +285,38 @@ export class KidSetupPage {
     })),
   );
 
+  /** What the teacher has just made for this screen and not added yet, newest first. */
+  protected readonly freshItems = computed<FreshItem[]>(() => {
+    const since = this.freshSince;
+    if (since === undefined) return [];
+    const made = [
+      ...(this.boards() ?? []).map((item) => ({
+        item,
+        tile: createBoardTile(item.id),
+        symbolId: firstBoardSymbolId(item),
+      })),
+      ...(this.stories() ?? []).map((item) => ({
+        item,
+        tile: createStoryTile(item.id),
+        symbolId: firstStorySymbolId(item),
+      })),
+      ...(this.talkBoards() ?? []).map((item) => ({
+        item,
+        tile: createTalkTile(item.id),
+        symbolId: firstTalkSymbolId(item),
+      })),
+      ...(this.scales() ?? []).map((item) => ({
+        item,
+        tile: createScaleTile(item.id),
+        symbolId: firstScaleSymbolId(item),
+      })),
+    ];
+    return made
+      .filter(({ item, tile }) => item.createdAt >= since && !this.selectedIds().has(tile.id))
+      .sort((a, b) => b.item.createdAt - a.item.createdAt)
+      .map(({ item, tile, symbolId }) => ({ tile, symbolId, title: item.title }));
+  });
+
   protected readonly pendingTimerTile = computed(() => createTimerTile(this.timerMinutes() * 60));
 
   protected readonly pendingTimerAdded = computed(() =>
@@ -295,6 +361,20 @@ export class KidSetupPage {
 
   protected toggleShelter(): void {
     this.toggleTile(SHELTER_TILE, 'Укриття');
+  }
+
+  /** The pressed button goes away: the focus moves to the next new item, or to «Відкрити». */
+  protected addFresh(item: FreshItem): void {
+    this.toggleTile(item.tile, item.title);
+    afterNextRender(
+      () => {
+        const next =
+          this.document.querySelector<HTMLElement>('.fresh-btn:not(:disabled)') ??
+          this.document.querySelector<HTMLElement>('.launch-btn');
+        next?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected addTimer(): void {

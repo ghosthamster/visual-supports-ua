@@ -19,15 +19,17 @@ describe('NumberShapePlay', () => {
     prime: vi.fn(),
     setEnabled: vi.fn((value: boolean) => enabled.set(value)),
   };
+  const mute = signal(false);
   const voice = {
     speak: vi.fn(),
     stop: vi.fn(),
     phase: signal('idle'),
-    unavailable: signal(false),
+    silent: (texts: string[]) => (mute() ? texts : []),
   };
 
   beforeEach(() => {
     enabled.set(true);
+    mute.set(false);
     [cues.right, cues.again, cues.done, cues.sample, cues.setEnabled].forEach((cue) =>
       cue.mockClear(),
     );
@@ -62,6 +64,14 @@ describe('NumberShapePlay', () => {
   const number: NumberShapeTask = { kind: 'number', a: 3, answer: 3 };
   const find: NumberShapeTask = { kind: 'find', a: 4, answer: 4 };
   const compare: NumberShapeTask = { kind: 'compare', a: 2, b: 5, answer: 'lt' };
+
+  it('says so when nothing can read the task aloud', () => {
+    const { root, fixture } = start([number]);
+    expect(root.textContent).not.toContain('Без звуку');
+    mute.set(true);
+    fixture.detectChanges();
+    expect(root.querySelector('header [role="status"]')?.textContent).toContain('Без звуку');
+  });
 
   it('marks a wrong number, keeps it until the next tap, and plays the soft try cue', () => {
     const { click, byText, root } = start([number]);

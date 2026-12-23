@@ -278,9 +278,24 @@ test.describe('kid home screen', () => {
 
     // Add 3 supports + 3 timer presets = 6 tiles total, then test counts 1 to 6.
     await page.goto('/kid/setup');
-    await page.locator('.picker-group').nth(0).getByRole('button', { name: /^Додати/ }).first().click();
-    await page.locator('.picker-group').nth(1).getByRole('button', { name: /^Додати/ }).first().click();
-    await page.locator('.picker-group').nth(2).getByRole('button', { name: /^Додати/ }).first().click();
+    await page
+      .locator('.picker-group')
+      .nth(0)
+      .getByRole('button', { name: /^Додати/ })
+      .first()
+      .click();
+    await page
+      .locator('.picker-group')
+      .nth(1)
+      .getByRole('button', { name: /^Додати/ })
+      .first()
+      .click();
+    await page
+      .locator('.picker-group')
+      .nth(2)
+      .getByRole('button', { name: /^Додати/ })
+      .first()
+      .click();
     for (const preset of ['1 хв', '5 хв', '10 хв']) {
       await page.getByRole('button', { name: preset, exact: true }).click();
       await page.getByRole('button', { name: new RegExp(`Додати таймер · ${preset}`) }).click();
@@ -299,9 +314,11 @@ test.describe('kid home screen', () => {
 
       for (const viewport of LAYOUT_VIEWPORTS) {
         await page.setViewportSize(viewport);
-        await expect.poll(() => horizontalOverflow(page), {
-          message: `${count} tiles @ ${viewport.width}×${viewport.height}`,
-        }).toBe(0);
+        await expect
+          .poll(() => horizontalOverflow(page), {
+            message: `${count} tiles @ ${viewport.width}×${viewport.height}`,
+          })
+          .toBe(0);
 
         const metrics = await page.evaluate(() => {
           const doc = document.documentElement;
@@ -403,4 +420,75 @@ test.describe('kid home screen', () => {
       await expectNoSeriousViolations(page);
     });
   }
+});
+
+test.describe('a new user on a phone', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test('gets from an empty setup to a child screen with a game, a timer and a story', async ({
+    page,
+  }) => {
+    await page.goto('/kid/setup');
+    const start = page.getByRole('region', { name: 'З чого почати' });
+    await expect(start).toBeVisible();
+    // No list of empty groups.
+    await expect(page.getByText(/ще немає/)).toHaveCount(0);
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoSeriousViolations(page);
+
+    await start.getByRole('button', { name: 'Додати ігри' }).click();
+    await start.getByRole('button', { name: /Додати таймер/ }).click();
+    await expect(page.locator('.selected-item')).toHaveCount(2);
+
+    await start.getByRole('link', { name: 'Вибрати готову історію' }).click();
+    await page.waitForURL(/\/stories$/);
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    expect(await horizontalOverflow(page)).toBe(0);
+    await expectNoSeriousViolations(page);
+
+    await page.getByRole('link', { name: 'Повернутися й додати' }).click();
+    await page.waitForURL(/\/kid\/setup$/);
+    const add = page.getByRole('button', { name: 'Додати «Я мию руки» на дитячий екран' });
+    await expect(add).toBeInViewport();
+    await expectNoSeriousViolations(page);
+    await add.click();
+    await expect(add).toHaveCount(0);
+    const open = page.getByRole('button', { name: 'Відкрити дитячий екран' });
+    await expect(open).toBeFocused();
+    await open.press('Enter');
+    await expect(page.locator('.kid-tile')).toHaveCount(3);
+  });
+
+  test('the way back stays while opening a received file, but not on a print page', async ({
+    page,
+  }) => {
+    await page.goto('/kid/setup');
+    await page.getByRole('link', { name: 'Вибрати готову історію' }).click();
+    const back = page.getByRole('link', { name: 'Повернутися й додати' });
+    await expect(back).toBeVisible();
+    await page.getByRole('link', { name: 'Відкрити надіслану' }).click();
+    await page.waitForURL(/\/import$/);
+    await expect(back).toBeVisible();
+    await page.goBack();
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await page.getByRole('link', { name: /Друк/ }).click();
+    await page.waitForURL(/\/print$/);
+    await expect(page.locator('.print-sheet, app-print-sheet').first()).toBeVisible();
+    await expect(back).toHaveCount(0);
+    await page.goBack();
+    await expect(back).toBeVisible();
+  });
+
+  test('the way back disappears when the teacher goes elsewhere', async ({ page }) => {
+    await page.goto('/kid/setup');
+    await page.getByRole('link', { name: 'Вибрати готову дошку' }).click();
+    const back = page.getByRole('link', { name: 'Повернутися й додати' });
+    await expect(back).toBeVisible();
+    await page.getByRole('link', { name: 'Про проєкт' }).click();
+    await page.waitForURL(/\/about$/);
+    await expect(back).toHaveCount(0);
+  });
 });

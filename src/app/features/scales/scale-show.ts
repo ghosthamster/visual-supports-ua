@@ -13,6 +13,7 @@ import { scaleLevelSpeech, type Scale, type ScaleLevel } from '../../core/scale'
 import { recordingIdsOf } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { RecordingClips } from '../recording/recording-clips';
+import { silentWordsNote } from '../../core/silent-words';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
 import { ShowBoard } from '../boards/show-board/show-board';
@@ -33,8 +34,8 @@ import { ShowBoard } from '../boards/show-board/show-board';
       <div class="stage">
         <header class="stage-head">
           <h1>{{ scale().title }}</h1>
-          @if (scale().sound && unavailable()) {
-            <small class="muted-note" role="status">без звуку</small>
+          @if (silentNote(); as note) {
+            <small class="muted-note" role="status">{{ note }}</small>
           }
         </header>
 
@@ -119,7 +120,18 @@ export class ScaleShow {
   private readonly recordings = inject(RecordingRepository);
   /** The teacher's recordings used by this scale, preloaded when it opens. */
   private readonly clips = new RecordingClips();
-  protected readonly unavailable = this.speech.unavailable;
+  /** Labels and strategies that nothing can say: no recording, no voice file, no device voice. */
+  protected readonly silentNote = computed(() =>
+    this.scale().sound
+      ? silentWordsNote(
+          this.speech.silent(
+            this.scale().levels.flatMap((level) =>
+              this.clips.has(level.recordingId) ? [] : scaleLevelSpeech(level).slice(1),
+            ),
+          ),
+        )
+      : '',
+  );
   protected readonly selectedNumber = signal<number | null>(null);
 
   protected readonly selectedLevel = computed<ScaleLevel | null>(() => {

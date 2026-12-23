@@ -39,12 +39,12 @@ describe('AboutPage', () => {
     expect(text).toContain('файлу або короткого посилання');
     expect(text).toContain('Формати друку');
     expect(text).toContain('Теми оформлення');
-    expect(text).toContain('Робота офлайн (PWA)');
+    expect(text).toContain('Робота без інтернету');
     expect(text).toContain('уже використані піктограми працюють без інтернету');
     expect(text).toContain('інтернет потрібен лише для пошуку нових малюнків');
 
     // Data & privacy
-    expect(text).toContain('IndexedDB');
+    expect(text).toContain('Лише на цьому пристрої');
     expect(text).toContain('Aoede');
     expect(text).toContain('власних файлів застосунку');
     expect(text).toContain('Власні записи голосу');

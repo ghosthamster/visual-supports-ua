@@ -6,6 +6,7 @@ import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { vocabularyPicture } from '../activities/activity-config';
 import { DEFAULT_CONFIG, type Game } from './game-config';
 import { GamePlay } from './game-play';
+import { SHOW_WHERE } from './show-prompt';
 
 const pools = [
   { name: 'Їжа', pictures: ['яблуко', 'банан'] },
@@ -19,7 +20,8 @@ describe('GamePlay', () => {
   const speak = vi.fn();
   const stop = vi.fn();
   const phase = signal<'idle' | 'starting' | 'sounding'>('idle');
-  const unavailable = signal(false);
+  const silentWords = signal<string[]>([]);
+  const silent = (texts: string[]) => texts.filter((text) => silentWords().includes(text));
   const enabled = signal(true);
   const cues = {
     enabled,
@@ -35,7 +37,7 @@ describe('GamePlay', () => {
     speak.mockReset();
     stop.mockReset();
     phase.set('idle');
-    unavailable.set(false);
+    silentWords.set([]);
     enabled.set(true);
     [cues.right, cues.again, cues.done, cues.sample, cues.setEnabled].forEach((cue) =>
       cue.mockClear(),
@@ -44,9 +46,7 @@ describe('GamePlay', () => {
       imports: [GamePlay],
       providers: [{ provide: FeedbackSoundService, useValue: cues }],
     }).overrideComponent(GamePlay, {
-      set: {
-        providers: [{ provide: UkSpeechService, useValue: { speak, stop, phase, unavailable } }],
-      },
+      set: { providers: [{ provide: UkSpeechService, useValue: { speak, stop, phase, silent } }] },
     });
   });
 
@@ -205,15 +205,16 @@ describe('GamePlay', () => {
     }
   });
 
-  it('shows the unavailable voice note only for games requesting speech', () => {
-    unavailable.set(true);
-    expect(start('pairs').root.textContent).not.toContain('без звуку');
-    expect(start('pairs', true).root.textContent).toContain('без звуку');
+  it('names what has no sound, only in games that speak', () => {
     const { root, fixture } = start('show');
-    expect(root.textContent).toContain('без звуку');
-    unavailable.set(false);
+    expect(root.textContent).not.toContain('Без звуку');
+    silentWords.set([SHOW_WHERE]);
     fixture.detectChanges();
-    expect(root.textContent).not.toContain('без звуку');
+    expect(root.textContent).toContain('Без звуку: «' + SHOW_WHERE + '»');
+    const labels = pools.flatMap((pool) => pool.pictures.map((picture) => picture.labelUk));
+    silentWords.set(labels);
+    expect(start('pairs').root.textContent).not.toContain('Без звуку');
+    expect(start('pairs', true).root.textContent).toContain('Без звуку');
   });
 
   it('ignores a Safari mouse click after a drop, then accepts the next tap', () => {

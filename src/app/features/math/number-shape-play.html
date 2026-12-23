@@ -16,8 +16,8 @@
       @if (t) {
         <span id="progress">{{ step() + 1 }} із {{ tasks().length }}</span>
         <button type="button" class="vs-btn vs-btn--secondary" (click)="read(t)">Озвучити</button>
-        @if (voice.unavailable()) {
-          <small role="status">Український голос недоступний.</small>
+        @if (silent()) {
+          <small role="status">Без звуку: немає українського голосу.</small>
         }
       }
     </header>

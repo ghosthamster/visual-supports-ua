@@ -17,7 +17,8 @@ describe('SequencePlay', () => {
   const speak = vi.fn();
   const stop = vi.fn();
   const phase = signal<'idle' | 'starting' | 'sounding'>('idle');
-  const unavailable = signal(false);
+  const silentWords = signal<string[]>([]);
+  const silent = (texts: string[]) => texts.filter((text) => silentWords().includes(text));
   const cues = {
     enabled: signal(true),
     right: vi.fn(),
@@ -32,7 +33,7 @@ describe('SequencePlay', () => {
     speak.mockReset();
     stop.mockReset();
     phase.set('idle');
-    unavailable.set(false);
+    silentWords.set([]);
     [cues.right, cues.again, cues.done, cues.sample, cues.setEnabled].forEach((cue) =>
       cue.mockClear(),
     );
@@ -40,9 +41,7 @@ describe('SequencePlay', () => {
       imports: [SequencePlay],
       providers: [{ provide: FeedbackSoundService, useValue: cues }],
     }).overrideComponent(SequencePlay, {
-      set: {
-        providers: [{ provide: UkSpeechService, useValue: { speak, stop, phase, unavailable } }],
-      },
+      set: { providers: [{ provide: UkSpeechService, useValue: { speak, stop, phase, silent } }] },
     });
   });
 
@@ -164,10 +163,13 @@ describe('SequencePlay', () => {
     expect(speak).not.toHaveBeenCalled();
   });
 
-  it('shows «без звуку» only when speech is on and the voice is unavailable', () => {
-    unavailable.set(true);
-    expect(start().text()).not.toContain('без звуку');
-    expect(start({ speech: true }).text()).toContain('без звуку');
+  it('names the captions without sound only when speech is on', () => {
+    expect(start({ speech: true }).text()).not.toContain('Без звуку');
+    const { fixture } = start();
+    const [first] = fixture.componentInstance['round']().steps;
+    silentWords.set([first.label]);
+    expect(start().text()).not.toContain('Без звуку');
+    expect(start({ speech: true }).text()).toContain('Без звуку: «' + first.label + '»');
   });
 
   it('returns a card from a wrong place with a neutral wiggle and a polite announcement', () => {

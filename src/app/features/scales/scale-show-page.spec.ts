@@ -43,6 +43,28 @@ describe('ScaleShowPage', () => {
     vi.restoreAllMocks();
   });
 
+  it('names only the labels and strategies that nothing here can say', async () => {
+    const initial = makeScale({ sound: true });
+    vi.spyOn(UkSpeechService.prototype, 'silent').mockImplementation((texts) =>
+      texts.filter((text) => text === 'Крок 2'),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: ScaleRepository,
+          useValue: { get: async () => initial, pictures: async () => new Map() },
+        },
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/scales/scale-1/show', ScaleShowPage);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const note = harness.routeNativeElement!.querySelector('.stage-head [role="status"]');
+    expect(note?.textContent).toBe('Без звуку: «Крок 2»');
+  });
+
   it('passes the level number, label and optional strategy separately for dictionary playback', async () => {
     const initial = makeScale({ sound: true });
     delete initial.levels[1].strategy;
