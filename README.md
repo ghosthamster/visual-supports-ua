@@ -126,7 +126,7 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
   built-in sequence caption is in the manifest and every manifest entry points to an existing file
   in `public/audio/uk/`.
 - **Teacher recordings:** recorded in the talk-board cell, scale-level and social-story page editors, stored locally
-  in IndexedDB, included in backups (within size limits), and never sent with a shared board or story.
+  in IndexedDB, included in backups (within size limits), and never sent with anything shared.
 
 ## Vocabulary and card sets
 
@@ -169,7 +169,7 @@ https://visualhelp.party
   runs after the unit and e2e jobs pass, builds the app and runs `wrangler deploy`.
 - Config lives in `wrangler.jsonc`. `not_found_handling: single-page-application` serves
   `index.html` for client-side routes such as `/board/<id>/show` and `/import`.
-- `/import` reads a shared board or social story from the fragment (`#b=…`, never sent to the server) or the query
+- `/import` reads a shared board, social story or communication board from the fragment (`#b=…`, never sent to the server) or the query
   (`?b=…`). New links still use the query so that copies of the app installed before fragment
   reading can open them; once this release has reached installed devices, switch
   `buildImportUrl` to the fragment so boards stay out of server and CDN logs.

@@ -9,6 +9,7 @@ import { BoardShareService } from '../../core/services/board-share.service';
 import {
   decodeLinkParam,
   isStoryShare,
+  isTalkShare,
   linkParamOf,
   parseArasaacId,
   ShareError,
@@ -20,7 +21,7 @@ import { BoardView } from '../boards';
 import { templates } from '../library/templates';
 import { saveErrorMessage } from '../../core/storage-errors';
 
-/** `/import`: shows a received board or story read-only and saves it as a new one on request. */
+/** `/import`: shows a received board, story or communication board read-only and saves it as a new one on request. */
 @Component({
   selector: 'app-import-page',
   imports: [BoardView, NgTemplateOutlet, RouterLink],
@@ -53,12 +54,21 @@ export class ImportPage {
   /** The received board as the board components expect it. It is never stored as is. */
   protected readonly preview = computed<Board | null>(() => {
     const payload = this.payload();
-    if (!payload || isStoryShare(payload)) return null;
+    if (!payload || isStoryShare(payload) || isTalkShare(payload)) return null;
     return { ...payload.board, id: 'import-preview', createdAt: 0, updatedAt: 0 };
   });
   protected readonly story = computed(() => {
     const payload = this.payload();
     return payload && isStoryShare(payload) ? payload.story : null;
+  });
+  protected readonly talkBoard = computed(() => {
+    const payload = this.payload();
+    return payload && isTalkShare(payload) ? payload.talkBoard : null;
+  });
+  /** The section the received item belongs to: where «Не зберігати» leads. */
+  protected readonly section = computed(() => {
+    if (this.story()) return '/stories';
+    return this.talkBoard() ? '/talk' : '/';
   });
   protected readonly typeName = computed(
     () => templates.find((entry) => entry.type === this.preview()?.type)?.title ?? '',
@@ -214,6 +224,9 @@ export class ImportPage {
       if (isStoryShare(payload)) {
         const story = await this.service.importStory(payload);
         await this.router.navigate(['/stories', story.id, 'edit']);
+      } else if (isTalkShare(payload)) {
+        const board = await this.service.importTalkBoard(payload);
+        await this.router.navigate(['/talk', board.id]);
       } else {
         const board = await this.service.importBoard(payload);
         await this.router.navigate(['/board', board.id, 'edit']);

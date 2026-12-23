@@ -60,6 +60,30 @@
     </ol>
     <ng-container *ngTemplateOutlet="saveRow" />
   </section>
+} @else if (talkBoard(); as board) {
+  <section class="received" aria-labelledby="received-title">
+    <h2 id="received-title">«{{ board.title }}»</h2>
+    <p>
+      Дошка спілкування · {{ board.size }}. Перегляньте її й збережіть до своїх. Вона з’явиться як
+      нова: ваші дошки не зміняться.
+    </p>
+    @if (photoCount() > 0) {
+      <p>У цій дошці є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
+    }
+    <ul class="talk-cells">
+      @for (cell of board.cells; track $index) {
+        @if (cell) {
+          <li class="story-page">
+            @if (cell.symbolId) {
+              <img crossorigin="anonymous" [src]="images()[cell.symbolId]" alt="" />
+            }
+            <span>{{ cell.label }}</span>
+          </li>
+        }
+      }
+    </ul>
+    <ng-container *ngTemplateOutlet="saveRow" />
+  </section>
 } @else if (!loading()) {
   <section class="pick" aria-labelledby="pick-title">
     <h2 id="pick-title">Відкрити файл із дошкою або історією</h2>
@@ -94,7 +118,7 @@
     <button type="button" class="primary" [disabled]="saving()" (click)="save()">
       Зберегти собі
     </button>
-    <a [routerLink]="story() ? '/stories' : '/'">Не зберігати</a>
+    <a [routerLink]="section()">Не зберігати</a>
   </div>
   <small class="credit">{{ attribution }}</small>
 </ng-template>
