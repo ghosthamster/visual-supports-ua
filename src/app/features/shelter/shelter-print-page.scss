@@ -1,0 +1,109 @@
+:host {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.print-tools {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  max-width: 210mm;
+  margin: 0 auto var(--space-6);
+
+  h1,
+  p {
+    margin: 0;
+  }
+}
+
+fieldset {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    font-weight: var(--weight-bold);
+  }
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target-min);
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: var(--space-6);
+    height: var(--space-6);
+    accent-color: var(--color-primary);
+  }
+}
+
+.per-sheet,
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.per-sheet {
+  font-weight: var(--weight-bold);
+}
+
+.hint {
+  color: var(--color-text-muted);
+}
+
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-card) solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-weight: var(--weight-bold);
+}
+
+@media screen {
+  .part + .part {
+    margin-top: var(--space-6);
+  }
+
+  .paper {
+    --paper-width: 210mm;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    width: var(--paper-width);
+    margin-inline: auto;
+    zoom: min(1, calc((100vw - var(--space-10)) / var(--paper-width)));
+  }
+
+  .landscape .paper {
+    --paper-width: 297mm;
+  }
+}
+
+/*
+ * Every part names its page, because a landscape schedule can stand next to portrait parts. The
+ * root takes the first part's page in styles.scss.
+ */
+@media print {
+  .part {
+    page: shelter-portrait;
+  }
+
+  .part.landscape {
+    page: whiteboard;
+  }
+
+  /* Each part ends with an unbroken last sheet, so the break belongs to the next part. */
+  .part + .part {
+    break-before: page;
+  }
+}

@@ -1,0 +1,117 @@
+<div class="print-tools no-print">
+  <a class="vs-btn vs-btn--secondary" routerLink="/shelter">← До укриття</a>
+  <h1>Друк набору для укриття</h1>
+
+  @if (loading()) {
+    <p role="status">Готуємо набір до друку…</p>
+  } @else if (failed()) {
+    <p class="notice" role="alert">
+      Не вдалося відкрити збережені дані. Закрийте інші вкладки із цим застосунком і оновіть
+      сторінку.
+    </p>
+  } @else if (!parts().length) {
+    <p>У наборі ще нічого немає. Створіть його на сторінці «Укриття».</p>
+  } @else {
+    <fieldset>
+      <legend>Що друкувати</legend>
+      @for (part of parts(); track part.slot) {
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="isPicked(part)"
+            [disabled]="!part.sheets"
+            (change)="toggle(part.slot, $any($event.target).checked)"
+          />
+          <span>
+            {{ part.role }}: {{ part.title }}
+            @if (!part.sheets) {
+              <small>(немає сторінок)</small>
+            }
+          </span>
+        </label>
+      }
+    </fieldset>
+
+    @if (hasStories()) {
+      <label class="per-sheet">
+        Сторінок історії на аркуші
+        <select
+          #perSheetSelect
+          class="vs-control"
+          [value]="perSheet()"
+          (change)="setPerSheet(perSheetSelect.value)"
+        >
+          @for (option of perSheetOptions; track option) {
+            <option [value]="option" [selected]="option === perSheet()">{{ option }}</option>
+          }
+        </select>
+      </label>
+    }
+
+    <div class="go">
+      <button type="button" class="vs-btn" [disabled]="!printed().length" (click)="print()">
+        Друкувати
+      </button>
+      <p role="status">{{ summary() }}</p>
+    </div>
+    <p class="hint">Друкуйте на 100%: у вікні друку виберіть «Фактичний розмір».</p>
+
+    @if (overflow().length) {
+      <div class="notice" role="alert">
+        @for (story of overflow(); track $index) {
+          <p>«{{ story.title }}»: текст не вміщується на сторінках {{ story.pages }}.</p>
+        }
+        <p>Виберіть менше сторінок на аркуші або скоротіть текст в історії.</p>
+      </div>
+    }
+  }
+</div>
+
+@for (part of printed(); track part.slot) {
+  <div class="part" [class.landscape]="part.slot === 'board' && boardLandscape()">
+    @switch (part.slot) {
+      @case ('board') {
+        <app-board-print-pages
+          class="paper"
+          [boards]="[items().board!]"
+          [symbolImages]="images()"
+          [symbolLabels]="labels()"
+          [attribution]="attribution()"
+        />
+      }
+      @case ('talk') {
+        <!-- Scales its own preview to the screen. -->
+        <app-talk-print
+          class="preview"
+          [board]="items().talk!"
+          [images]="imageMap()"
+          [attribution]="attribution()"
+        />
+      }
+      @case ('scale') {
+        <div class="paper">
+          <app-print-sheet
+            [attribution]="attribution()"
+            [showCutMarks]="false"
+            [showVelcroDots]="false"
+            [matchPrintLayout]="true"
+            [isLast]="true"
+          >
+            <app-scale-poster [scale]="items().scale!" [images]="imageMap()" />
+          </app-print-sheet>
+        </div>
+      }
+      @default {
+        <div class="paper">
+          <app-story-sheets
+            [story]="part.slot === 'story0' ? items().story0! : items().story1!"
+            [images]="images()"
+            [labels]="labels()"
+            [perSheet]="perSheet()"
+            [attribution]="attribution()"
+          />
+        </div>
+      }
+    }
+  </div>
+}
