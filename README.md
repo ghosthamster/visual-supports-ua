@@ -95,9 +95,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Printable worksheets (`/activities`, «Завдання»):** **7 worksheet types** — «Знайди пару»,
   «Лото», «Сортування», «Знайди такий самий», «Розмальовка», «Пиши по пунктиру», and
   «Послідовність» (with **17 built-in 3–6 step sequences** and a custom sequence builder).
+  «Сортування» fills its columns and cards from 2–3 ready topics, or takes the teacher's own. A
+  sheet waits for its pictures and names any that did not load.
 - **Card sets (`/sets`, «Набори карток»):** **59 ready-made printable card sets** with S/M/L
   sizes, borders coloured by word type (Fitzgerald key), and cut/key-ring guides.
-- **Classroom & child tools:** visual timer (`/timer`), child-facing home screen (`/kid`,
+- **Classroom & child tools:** visual timer (`/timer`, goes on after a reload), child-facing home screen (`/kid`,
   «Дитячий екран») with guarded exit that the installed app reopens after a relaunch (its tiles go
   into backups, schema 10; an empty setup page offers games, the timer and ready boards and stories
   to begin with), custom symbols and photos (`/symbols`), 4 colour themes +

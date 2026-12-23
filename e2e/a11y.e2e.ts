@@ -222,6 +222,7 @@ for (const theme of THEMES) {
 
     for (const [name, button] of [
       ['colouring pages', 'Розмальовка'],
+      ['sorting worksheet', 'Сортування'],
       ['tracing worksheet', 'Пиши по пунктиру'],
       ['sequencing worksheet', 'Послідовність'],
       ['connect worksheet', 'З’єднай лінією'],
@@ -246,6 +247,15 @@ for (const theme of THEMES) {
       await page.getByLabel('Аркуш із відповідями').check();
       await page.getByRole('button', { name: 'Редагувати як власну' }).click();
       await expect(page.locator('.print-sheet')).toHaveCount(2);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    });
+
+    test('activities: message about missing pictures', async ({ page }) => {
+      await page.route('https://*.arasaac.org/**', (route) => route.abort());
+      await page.goto('/activities');
+      await page.getByRole('button', { name: 'Сортування', exact: true }).click();
+      await expect(page.locator('.hint.missing')).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expectNoSeriousViolations(page);
     });

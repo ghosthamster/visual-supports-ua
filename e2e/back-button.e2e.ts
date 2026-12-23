@@ -65,10 +65,15 @@ for (const { path, start, choose, kept } of VIEWS) {
     await expect(button).toBeInViewport();
     await kept(page);
 
-    // A reload in the middle of a game opens the setup, and one Back then leaves the page.
+    // A reload in the middle of a game opens the setup (a timer goes on, and Back closes it as
+    // before). One Back then leaves the page.
     await button.click();
     await expect(dialog).toBeVisible();
     await page.reload();
+    if (path === '/timer') {
+      await expect(dialog).toBeVisible();
+      await page.goBack();
+    }
     await expect(button).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => history.state?.fullScreenView)).toBeFalsy();

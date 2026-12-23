@@ -31,6 +31,8 @@ export const APP_LOCAL_STORAGE_KEYS = {
 
 export const APP_SESSION_STORAGE_KEYS = {
   kidSession: 'vs-ua-kid-session',
+  /** The timer on screen, so a reload goes on from its real end time. */
+  timerRun: 'vs-ua-timer-run',
 } as const;
 
 function removeAll(storage: () => Storage, keys: readonly string[]): void {

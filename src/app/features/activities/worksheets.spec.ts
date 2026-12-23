@@ -55,7 +55,11 @@ describe('worksheet settings and page composition', () => {
   });
 
   it('requires distinct nonempty category names and includes only active headers', () => {
-    const config = { ...defaults, kind: 'sort' as const };
+    const config = {
+      ...defaults,
+      kind: 'sort' as const,
+      sorting: { ...defaults.sorting, source: 'custom' as const },
+    };
     const categories = [
       { name: 'Їжа', image: STARTER[0] },
       { name: 'Іграшки', image: null },

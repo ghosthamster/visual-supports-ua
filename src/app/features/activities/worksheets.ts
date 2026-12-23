@@ -20,6 +20,7 @@ import {
   shuffleSequence,
 } from './generator';
 import { findBuiltinSequence, freeOrderNotes, isRightOrder } from './sequences';
+import { misfits, SortColumn, topicSorting } from './sorting';
 import {
   cleanLabel,
   layoutTracing,
@@ -43,7 +44,7 @@ export interface SequenceCard {
 export type Sheet =
   | { kind: 'pairs'; rows: { target: SymbolRecord; match: SymbolRecord }[]; words: boolean }
   | { kind: 'same'; rows: { target: SymbolRecord; choices: SymbolRecord[] }[] }
-  | { kind: 'sort'; cards: SymbolRecord[]; categories: { name: string; image?: SymbolRecord }[] }
+  | { kind: 'sort'; cards: SymbolRecord[]; categories: SortColumn[] }
   | { kind: 'lotto'; cards: SymbolRecord[]; side: number; number: number }
   | { kind: 'calls'; cards: SymbolRecord[] }
   | { kind: 'colour'; cards: SymbolRecord[]; perPage: number; label: ColouringLabel }
@@ -112,9 +113,12 @@ export function worksheets(
   config: ActivityConfig,
   symbols: Map<string, SymbolRecord>,
   appCase: LetterCase = 'asTyped',
+  /** Ids of topic pictures the teacher has swapped out. */
+  skip: ReadonlySet<string> = new Set(),
 ): Worksheets {
   if (config.kind === 'trace') return tracing(config, symbols, appCase);
   if (config.kind === 'sequence') return sequencing(config, symbols);
+  if (config.kind === 'sort' && config.sorting.source === 'topics') return topics(config, skip);
   const pool = usablePictures(config, symbols);
   const required = minimum(config);
   if (pool.length < required) {
@@ -208,6 +212,20 @@ function build(
       ) {
         return { pages: [], hint: 'Впишіть різні назви для всіх категорій.' };
       }
+      const wrong = misfits(
+        chosen,
+        categories.map(({ name }) => name),
+      );
+      if (wrong.length) {
+        return {
+          pages: [],
+          hint:
+            'Ці малюнки не підходять до жодної категорії: ' +
+            wrong.map(({ labelUk }) => labelUk).join(', ') +
+            '. Дитина не зможе виконати таке завдання. Змініть назви категорій, замініть малюнки ' +
+            'або виберіть «Готові теми».',
+        };
+      }
       return { pages: [{ kind: 'sort', categories, cards: shuffled(chosen, seed) }] };
     }
     case 'lotto': {
@@ -231,6 +249,13 @@ function build(
       return { pages };
     }
   }
+}
+
+function topics(config: ActivityConfig, skip: ReadonlySet<string>): Worksheets {
+  const { count, seed } = config.options.sort;
+  const ids = config.sorting.topics.slice(0, config.columns);
+  const sheet = topicSorting(ids, Math.max(count, config.columns), seed, skip);
+  return { pages: [{ kind: 'sort', ...sheet }] };
 }
 
 function tracing(

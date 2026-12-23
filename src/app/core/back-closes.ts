@@ -10,7 +10,8 @@ const MARK = 'fullScreenView';
  *
  * While the view is open the history holds one more entry with the same address. Closing the view
  * by any other way takes that entry out again, so Back never needs a second press. The view does
- * not open by itself: after a reload, or on Forward, a leftover entry is stepped over.
+ * not open by itself: after a reload, or on Forward, a leftover entry is stepped over. A page that
+ * opens its view again while it is being built (the timer after a reload) keeps the entry.
  *
  * `open` must be false during a child session: there Back belongs to the child lock.
  */
