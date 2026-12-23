@@ -28,6 +28,11 @@
 
   &.mode-print {
     --board-tint-strength: 100%;
+    /* print-layout.ts counts rows per sheet by square cards; a stretched card would push the last
+       row and the frame off the paper. The basis matters only on paper: without it Chromium's print
+       engine lays the picture out at its full height, though the page looks right on screen. */
+    --card-body-min-height: 0;
+    --card-media-basis: 0px;
     padding: 4.5mm;
     border-radius: 4mm;
     border: 0.6mm solid var(--color-card-border, #2b3a4a);

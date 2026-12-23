@@ -300,6 +300,13 @@ for (const theme of [...THEMES, 'contrast']) {
     await page.getByRole('link', { name: 'Надрукувати весь набір' }).click();
     await expect(page.locator('.print-sheet').first()).toBeVisible();
     await expectNoSeriousViolations(page);
+    await page.goto('/kid/setup');
+    await page.getByRole('button', { name: 'Додати укриття' }).click();
+    await expectNoSeriousViolations(page);
+    await page.getByRole('button', { name: 'Відкрити дитячий екран' }).click();
+    await page.getByRole('button', { name: 'Укриття' }).click();
+    await expect(page.locator('.kid-tile')).toHaveCount(5);
+    await expectNoSeriousViolations(page);
   });
 }
 

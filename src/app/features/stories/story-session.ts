@@ -11,7 +11,7 @@ import {
   StoryRepository,
 } from '../../core/services/story-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
-import { KidSession } from '../kid-home/kid-session';
+import { KidSession, kidReturnQuery } from '../kid-home/kid-session';
 
 interface Picture {
   url: string;
@@ -86,7 +86,10 @@ export class StorySession {
 
   goBack(): void {
     if (this.fromKid()) {
-      void this.router.navigate(['/kid'], { replaceUrl: true });
+      void this.router.navigate(['/kid'], {
+        queryParams: kidReturnQuery(this.route.snapshot.queryParamMap),
+        replaceUrl: true,
+      });
       return;
     }
     if (this.fromShelter()) {

@@ -69,6 +69,31 @@ async function encodeImage(blob: Blob): Promise<string> {
   return `data:${baseMimeType(blob.type)};base64,${data}`;
 }
 
+/**
+ * Encoded photos and recordings kept as Blobs, outside the JavaScript heap. The backup is written
+ * with a short placeholder for each, which {@link splice} swaps for its Blob: the file is exactly
+ * what one big `JSON.stringify` would give.
+ */
+class BinaryParts {
+  private readonly parts: Blob[] = [];
+  /** New for every export, so no text of the teacher's can look like a placeholder. */
+  private readonly mark = `binary-${newId()}-`;
+
+  /** Keeps `text` and returns the placeholder to put in its place. */
+  add(text: string): string {
+    this.parts.push(new Blob([JSON.stringify(text)]));
+    return `${this.mark}${this.parts.length - 1}`;
+  }
+
+  /** The parts of the file: the JSON around the placeholders, with their Blobs in between. */
+  splice(json: string): BlobPart[] {
+    // Every odd piece is the number of a placeholder.
+    return json
+      .split(new RegExp(`"${this.mark}(\\d+)"`))
+      .map((piece, index) => (index % 2 ? this.parts[Number(piece)] : piece));
+  }
+}
+
 function decodeImage(data: string): Blob {
   const match = /^data:([^,]*);base64,(.*)$/.exec(data);
   if (!match) throw new Error(invalidBackup);
@@ -719,76 +744,58 @@ export class BackupService {
     );
     if (imageBytes > MAX_BACKUP_FILE_BYTES) throw tooLarge;
     const kept = omit ? [] : used;
-    const backupRecordings: BackupRecording[] = await Promise.all(
-      kept.map(async ({ blob, mimeType, id, durationMs, createdAt }) => ({
-        id,
-        mimeType,
-        durationMs,
-        createdAt,
-        audioBase64: await encodeImage(new Blob([blob], { type: mimeType })),
-      })),
-    );
-    // Older versions could store clips below the minimum accepted on restore.
-    if (!validBackupRecordings(backupRecordings)) {
-      throw new RecordingExportError(info, 'Деякі записи голосу пошкоджені або закороткі.');
+    // Photos and recordings make up nearly the whole file. Each is encoded on its own and handed to
+    // the browser as a Blob part, so their text is never all in memory at once.
+    const binaries = new BinaryParts();
+    const backupRecordings: BackupRecording[] = [];
+    for (const { blob, mimeType, id, durationMs, createdAt } of kept) {
+      const audioBase64 = await encodeImage(new Blob([blob], { type: mimeType }));
+      const item: BackupRecording = { id, mimeType, durationMs, createdAt, audioBase64 };
+      // Older versions could store clips below the minimum accepted on restore.
+      if (!validBackupRecording(item)) {
+        throw new RecordingExportError(info, 'Деякі записи голосу пошкоджені або закороткі.');
+      }
+      backupRecordings.push({ ...item, audioBase64: binaries.add(audioBase64) });
     }
-    const clean = withoutMissingRecordings(
-      talkBoards,
-      scales,
-      stories,
-      new Set(backupRecordings.map(({ id }) => id)),
-    );
-    const backup: BackupFile = {
-      app: 'visual-supports-ua',
-      schemaVersion: backupSchemaVersionFor(boards, clean.stories, passports, keyringSets),
-      exportedAt: new Date().toISOString(),
-      symbols: await Promise.all(
-        symbols.map(async ({ imageBlob, ...symbol }) => ({
-          ...symbol,
-          imageBase64: imageBlob ? await encodeImage(imageBlob) : undefined,
-        })),
-      ),
-      boards,
-      stories: clean.stories,
-      talkBoards: clean.talkBoards,
-      scales: clean.scales,
-      // Only present when there are any, so other files stay readable by older apps.
-      ...(passports.length ? { passports } : {}),
-      ...(keyringSets.length ? { keyringSets } : {}),
-      childProfiles,
-      settings,
-      recordings: backupRecordings,
-      recordingsIncluded: !omit,
-      ...(omit ? { recordingsOmitted: info.count } : {}),
+    const backupSymbols: BackupFile['symbols'] = [];
+    for (const { imageBlob, ...symbol } of symbols) {
+      backupSymbols.push({
+        ...symbol,
+        imageBase64: imageBlob ? binaries.add(await encodeImage(imageBlob)) : undefined,
+      });
+    }
+    const exportedAt = new Date().toISOString();
+    const build = (carried: BackupRecording[], omitted: boolean): Blob => {
+      const clean = withoutMissingRecordings(
+        talkBoards,
+        scales,
+        stories,
+        new Set(carried.map(({ id }) => id)),
+      );
+      const backup: BackupFile = {
+        app: 'visual-supports-ua',
+        schemaVersion: backupSchemaVersionFor(boards, clean.stories, passports, keyringSets),
+        exportedAt,
+        symbols: backupSymbols,
+        boards,
+        stories: clean.stories,
+        talkBoards: clean.talkBoards,
+        scales: clean.scales,
+        // Only present when there are any, so other files stay readable by older apps.
+        ...(passports.length ? { passports } : {}),
+        ...(keyringSets.length ? { keyringSets } : {}),
+        childProfiles,
+        settings,
+        recordings: carried,
+        recordingsIncluded: !omitted,
+        ...(omitted ? { recordingsOmitted: info.count } : {}),
+      };
+      return new Blob(binaries.splice(JSON.stringify(backup)), { type: 'application/json' });
     };
-    const serialize = (data: BackupFile) =>
-      new Blob([JSON.stringify(data)], { type: 'application/json' });
-    const fullSize = (() => {
-      const file = serialize(backup);
-      return file.size <= MAX_BACKUP_FILE_BYTES ? file : file.size;
-    })();
-    if (fullSize instanceof Blob) return fullSize;
-    if (!kept.length) throw tooLarge;
-    // Size the alternative without serializing the photos a second time: only these fields
-    // differ, so the byte difference of the partial objects equals the difference of the files.
-    const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
-    const stripped = withoutMissingRecordings(talkBoards, scales, stories, new Set());
-    const withSize = bytes({
-      talkBoards: backup.talkBoards,
-      scales: backup.scales,
-      stories: backup.stories,
-      recordings: backup.recordings,
-      recordingsIncluded: backup.recordingsIncluded,
-    });
-    const withoutSize = bytes({
-      talkBoards: stripped.talkBoards,
-      scales: stripped.scales,
-      stories: stripped.stories,
-      recordings: [],
-      recordingsIncluded: false,
-      recordingsOmitted: info.count,
-    });
-    if (fullSize - withSize + withoutSize > MAX_BACKUP_FILE_BYTES) throw tooLarge;
+    const file = build(backupRecordings, omit);
+    if (file.size <= MAX_BACKUP_FILE_BYTES) return file;
+    // Offer to leave the recordings out only when the file without them could be restored.
+    if (!kept.length || build([], true).size > MAX_BACKUP_FILE_BYTES) throw tooLarge;
     throw new RecordingExportError(
       info,
       `Разом із записами голосу розмір файлу перевищує ${megabytes(MAX_BACKUP_FILE_BYTES)} МБ.`,

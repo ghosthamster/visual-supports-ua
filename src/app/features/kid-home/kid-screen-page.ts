@@ -1,30 +1,40 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   DOCUMENT,
+  effect,
   ElementRef,
   inject,
+  Injector,
   signal,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, from, of } from 'rxjs';
 import type { Board, Story } from '../../core/models';
 import type { Scale } from '../../core/scale';
 import { BoardRepository } from '../../core/services/board-repository';
 import { ScaleRepository } from '../../core/services/scale-repository';
+import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { StoryRepository } from '../../core/services/story-repository';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
+import type { ShelterPack } from '../../core/shelter-pack';
 import type { TalkBoard } from '../../core/talk-board';
 import { reducedMotionSignal } from '../boards/board-motion';
 import { ScreenWakeLock } from '../timer/wake-lock.service';
 import { AdultExitDialog } from './adult-exit-dialog';
-import { resolveKidTiles, type ResolvedKidTile } from './kid-home-config';
+import {
+  resolveKidTiles,
+  type ResolvedKidTile,
+  resolveShelterTiles,
+  SHELTER_TILE,
+} from './kid-home-config';
 import { KidHomeStore } from './kid-home-store';
-import { KidSession } from './kid-session';
+import { KID_GROUP_PARAM, KID_SHELTER_GROUP, KidSession } from './kid-session';
 import { KidTileVisual } from './kid-tile-visual';
 
 export const ADULT_EXIT_HOLD_MS = 2000;
@@ -47,6 +57,8 @@ export class KidScreenPage {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
   private readonly wakeLock = inject(ScreenWakeLock);
   private readonly store = inject(KidHomeStore);
   private readonly kidSession = inject(KidSession);
@@ -54,6 +66,8 @@ export class KidScreenPage {
   private readonly storyRepo = inject(StoryRepository);
   private readonly talkRepo = inject(TalkBoardRepository);
   private readonly scaleRepo = inject(ScaleRepository);
+
+  private readonly packs = inject(ShelterPackService);
 
   private readonly stageRef = viewChild<ElementRef<HTMLElement>>('stage');
   private readonly exitBtnRef = viewChild<ElementRef<HTMLButtonElement>>('exitBtn');
@@ -99,26 +113,61 @@ export class KidScreenPage {
     from(this.scaleRepo.scales).pipe(catchError(() => of([] as Scale[]))),
   );
 
+  private readonly pack = toSignal<ShelterPack | undefined>(
+    from(this.packs.pack).pipe(catchError(() => of({} as ShelterPack))),
+  );
+  private readonly query = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
   protected readonly loaded = computed(
     () =>
       this.boards() !== undefined &&
       this.stories() !== undefined &&
       this.talkBoards() !== undefined &&
-      this.scales() !== undefined,
+      this.scales() !== undefined &&
+      this.pack() !== undefined,
   );
 
+  private readonly sources = computed(() => ({
+    boards: this.boards() ?? [],
+    stories: this.stories() ?? [],
+    talkBoards: this.talkBoards() ?? [],
+    scales: this.scales() ?? [],
+    shelterPack: this.pack(),
+  }));
+  private readonly homeTiles = computed(() => resolveKidTiles(this.store.tiles(), this.sources()));
+
+  /**
+   * The pack's items are on show. Only behind a tile the adult chose: with the tile gone (or the
+   * pack emptied in another tab) the address alone opens nothing, and the usual tiles show.
+   */
+  protected readonly inShelter = computed(
+    () =>
+      this.query().get(KID_GROUP_PARAM) === KID_SHELTER_GROUP &&
+      this.homeTiles().some((tile) => tile.id === SHELTER_TILE.id),
+  );
   protected readonly tiles = computed(() =>
-    resolveKidTiles(this.store.tiles(), {
-      boards: this.boards() ?? [],
-      stories: this.stories() ?? [],
-      talkBoards: this.talkBoards() ?? [],
-      scales: this.scales() ?? [],
-    }),
+    this.inShelter() ? resolveShelterTiles(this.sources()) : this.homeTiles(),
   );
 
   constructor() {
     this.kidSession.start();
     void this.wakeLock.acquire();
+    // Same page, new tiles: the pressed button is gone, so put the focus somewhere that makes sense.
+    let shown: boolean | undefined;
+    effect(() => {
+      if (!this.loaded()) return;
+      const inShelter = this.inShelter();
+      const changed = shown !== undefined && shown !== inShelter;
+      shown = inShelter;
+      if (!changed) return;
+      const target = inShelter ? '.kid-heading' : `[data-tile="${SHELTER_TILE.id}"]`;
+      afterNextRender(
+        () => this.stageRef()?.nativeElement.querySelector<HTMLElement>(target)?.focus(),
+        { injector: this.injector },
+      );
+    });
     this.destroyRef.onDestroy(() => {
       this.clearHoldTimers();
       this.clearHintTimer();
@@ -132,6 +181,11 @@ export class KidScreenPage {
 
   protected openTile(tile: ResolvedKidTile): void {
     void this.router.navigate(tile.route, { queryParams: tile.queryParams });
+  }
+
+  /** «Назад» on the pack's screen: the chosen tiles again. */
+  protected leaveShelter(): void {
+    void this.router.navigate(['/kid'], { replaceUrl: true });
   }
 
   protected onExitPointerDown(event: PointerEvent): void {

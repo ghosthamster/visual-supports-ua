@@ -5,13 +5,9 @@ import {
   createTalkTile,
   createTimerTile,
   MAX_KID_TILES,
-} from '../kid-home/kid-home-config';
-import {
-  freeKidTiles,
-  planKidTiles,
-  SHELTER_KID_DEFAULT_SLOTS,
   shelterKidTile,
-} from './shelter-kid';
+} from '../kid-home/kid-home-config';
+import { freeKidTiles, planKidTiles, SHELTER_KID_DEFAULT_SLOTS } from './shelter-kid';
 
 describe('shelter tiles on the child screen', () => {
   const board = createBoardTile('b');
