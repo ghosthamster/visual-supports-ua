@@ -16,19 +16,23 @@ describe('NumberShapePlay', () => {
     done: vi.fn(),
     sample: vi.fn(),
     stop: vi.fn(),
-    toggle: vi.fn(() => enabled.update((value) => !value)),
+    prime: vi.fn(),
+    setEnabled: vi.fn((value: boolean) => enabled.set(value)),
   };
   const mute = signal(false);
   const voice = {
     speak: vi.fn(),
     stop: vi.fn(),
+    phase: signal('idle'),
     silent: (texts: string[]) => (mute() ? texts : []),
   };
 
   beforeEach(() => {
     enabled.set(true);
     mute.set(false);
-    [cues.right, cues.again, cues.done, cues.sample, cues.toggle].forEach((cue) => cue.mockClear());
+    [cues.right, cues.again, cues.done, cues.sample, cues.setEnabled].forEach((cue) =>
+      cue.mockClear(),
+    );
     TestBed.configureTestingModule({
       imports: [NumberShapePlay],
       providers: [{ provide: FeedbackSoundService, useValue: cues }],
@@ -63,10 +67,10 @@ describe('NumberShapePlay', () => {
 
   it('says so when nothing can read the task aloud', () => {
     const { root, fixture } = start([number]);
-    expect(root.textContent).not.toContain('без звуку');
+    expect(root.textContent).not.toContain('Без звуку');
     mute.set(true);
     fixture.detectChanges();
-    expect(root.querySelector('p[role="status"]')?.textContent).toContain('Це завдання без звуку');
+    expect(root.querySelector('header [role="status"]')?.textContent).toContain('Без звуку');
   });
 
   it('marks a wrong number, keeps it until the next tap, and plays the soft try cue', () => {
@@ -139,12 +143,12 @@ describe('NumberShapePlay', () => {
 
   it('has a sound button with a pressed state; it plays a sample when switched on', () => {
     const { click, root } = start([number]);
-    const toggle = Array.from(root.querySelectorAll('.toolbar button')).find((b) =>
-      b.textContent!.includes('Звук'),
+    const toggle = Array.from(root.querySelectorAll('button')).find((b) =>
+      /Звук/.test(b.getAttribute('aria-label') ?? b.textContent!),
     ) as HTMLButtonElement;
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     click(toggle);
-    expect(cues.toggle).toHaveBeenCalledTimes(1);
+    expect(cues.setEnabled).toHaveBeenCalledTimes(1);
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(cues.sample).not.toHaveBeenCalled();
     click(toggle);

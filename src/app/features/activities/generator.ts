@@ -22,30 +22,40 @@ export function shuffled<T>(items: readonly T[], seed: number): T[] {
   return shuffle(items, randomStream(seed));
 }
 
+const isIdentity = (order: readonly number[]) => order.every((value, i) => value === i);
+
 /**
- * Seedable shuffle for sequencing cards that never returns the identity order when given
- * two or more steps. Uses Fisher-Yates on indices with rejection of the identity permutation
- * and falls back to Sattolo's single-cycle derangement so the guarantee is unconditional.
+ * Seedable shuffle for sequencing cards that never returns a solved order when given two or more
+ * steps. `solved` tells which orders of indices are right; by default only the listed one. Uses
+ * Fisher-Yates with rejection of solved permutations and falls back to Sattolo's single-cycle
+ * derangement. That moves every step, so it is unsolved whenever some step has just one place.
  */
-export function shuffleSequence<T>(items: readonly T[], seed: number): T[] {
+export function shuffleSequence<T>(
+  items: readonly T[],
+  seed: number,
+  solved: (order: readonly number[]) => boolean = isIdentity,
+): T[] {
   if (items.length < 2) return [...items];
   const random = randomStream(seed);
   const indices = Array.from({ length: items.length }, (_, i) => i);
-  const isIdentity = (order: readonly number[]) => order.every((value, i) => value === i);
   let order = shuffle(indices, random);
-  for (let tries = 0; tries < 16 && isIdentity(order); tries++) {
+  for (let tries = 0; tries < 16 && solved(order); tries++) {
     order = shuffle(indices, random);
   }
-  if (isIdentity(order)) {
+  if (solved(order)) {
     order = shuffle(indices, random, true);
   }
   return order.map((index) => items[index]);
 }
 
 /** Advances past repeated layouts when clicking «Перемішати ще раз» on a sequence. */
-export function nextSequenceSeed(length: number, seed: number) {
+export function nextSequenceSeed(
+  length: number,
+  seed: number,
+  solved?: (order: readonly number[]) => boolean,
+) {
   const indices = Array.from({ length }, (_, i) => i);
-  return nextOrderSeed(length, seed, (value) => shuffleSequence(indices, value));
+  return nextOrderSeed(length, seed, (value) => shuffleSequence(indices, value, solved));
 }
 
 /** The same for the words of a «З’єднай лінією» sheet. */

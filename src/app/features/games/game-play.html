@@ -88,7 +88,12 @@
         </div>
       </div>
     } @else {
-      <div class="grid" [style.--columns]="columns()" [class.memory]="game() === 'pairs'">
+      <div
+        class="grid"
+        [style.--columns]="columns()"
+        [style.--wide-columns]="wideColumns()"
+        [class.memory]="game() === 'pairs'"
+      >
         @for (card of round().cards; track $index; let i = $index) {
           @let found = matched().includes(i);
           @let hidden = game() === 'pairs' && !found && !opened().includes(i);

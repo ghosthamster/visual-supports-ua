@@ -813,17 +813,20 @@ for (const [width, height] of phones) {
       };
       await inView();
       expect(
-        await board.getByRole('button').evaluateAll((buttons) =>
-          buttons
-            .filter((button) => button.getClientRects().length)
-            .every((button) => {
-              const rect = button.getBoundingClientRect();
-              return rect.width >= 64 && rect.height >= 64;
-            }),
+        await board.getByRole('button').evaluateAll(
+          // Held sideways there is less height to share out: 48 px is still a big target.
+          (buttons, least) =>
+            buttons
+              .filter((button) => button.getClientRects().length)
+              .every((button) => {
+                const rect = button.getBoundingClientRect();
+                return rect.width >= least && rect.height >= least;
+              }),
+          height < 500 ? 48 : 64,
         ),
       ).toBe(true);
       // A wrong place gives visible feedback inside the screen too.
-      await stepCard(board, id, 1).click();
+      await stepCard(board, id, steps.length - 1).click();
       await board.locator('.slot').first().click();
       await expect(board.getByText('Спробуй ще раз', { exact: true })).toBeInViewport({ ratio: 1 });
       await inView();
@@ -835,6 +838,8 @@ for (const [width, height] of phones) {
       await expect(board.getByRole('button', { name: 'Ще раз' })).toBeInViewport({ ratio: 1 });
       await inView();
       await page.keyboard.press('Escape');
+      // Leaving steps back over the game's own history entry; only then may the page load again.
+      await expect.poll(() => page.evaluate(() => history.state?.fullScreenView)).toBeFalsy();
     }
   });
 }
@@ -1072,7 +1077,10 @@ test('sounds: a soft cue for right, for «try again» and for done; one switch f
   );
   await page.goto('/number-shapes');
   await page.getByRole('button', { name: 'Грати онлайн' }).click();
-  await expect(page.getByRole('button', { name: 'Звук' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Звукові сигнали' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
 });
 
 test('sounds: a right place in a sequence plays the rising pair', async ({ page }) => {

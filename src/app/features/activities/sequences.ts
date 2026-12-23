@@ -3,6 +3,12 @@ export interface SequenceStep {
   readonly word: string;
   /** Short natural Ukrainian caption printed under the step picture. */
   readonly label: string;
+  /**
+   * Steps that share a group may be done in any order: each fits every place the group takes up.
+   * Members stand next to each other. Give a group only when every order is right in real life;
+   * without one a step has exactly one place.
+   */
+  readonly group?: string;
 }
 
 export interface BuiltinSequence {
@@ -37,11 +43,11 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     id: 'dress-winter',
     title: 'Одягаюся взимку',
     steps: [
-      { word: 'одягати штани', label: 'надіти штани' },
-      { word: 'светр', label: 'надіти светр' },
-      { word: 'взутися', label: 'взути черевики' },
-      { word: 'одягати куртку', label: 'надіти куртку' },
-      { word: 'одягати шапку', label: 'надіти шапку' },
+      { word: 'одягати штани', label: 'надіти штани', group: 'clothes' },
+      { word: 'светр', label: 'надіти светр', group: 'clothes' },
+      { word: 'взутися', label: 'взути черевики', group: 'outdoor' },
+      { word: 'одягати куртку', label: 'надіти куртку', group: 'outdoor' },
+      { word: 'одягати шапку', label: 'надіти шапку', group: 'outdoor' },
       { word: 'рукавички', label: 'надіти рукавички' },
     ],
   },
@@ -59,9 +65,10 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
   {
     id: 'plant-flower',
     title: 'Саджу квітку',
+    // No picture before the sprout may show a grown plant: that would contradict the order.
     steps: [
-      { word: 'насіння', label: 'посадити насіння' },
-      { word: 'поливати', label: 'полити водою' },
+      { word: 'сіяти', label: 'посадити насіння' },
+      { word: 'садова лійка', label: 'полити водою' },
       { word: 'паросток', label: 'з’явився паросток' },
       { word: 'квітка', label: 'виросла квітка' },
     ],
@@ -71,10 +78,10 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     title: 'Ранок',
     steps: [
       { word: 'прокинутися', label: 'прокинутися' },
-      { word: 'застеляти ліжко', label: 'застелити ліжко' },
-      { word: 'умитися', label: 'умитися' },
-      { word: 'одягнутися', label: 'одягнутися' },
-      { word: 'сніданок', label: 'поснідати' },
+      { word: 'застеляти ліжко', label: 'застелити ліжко', group: 'get-ready' },
+      { word: 'умитися', label: 'умитися', group: 'get-ready' },
+      { word: 'одягнутися', label: 'одягнутися', group: 'get-ready' },
+      { word: 'сніданок', label: 'поснідати', group: 'get-ready' },
       { word: 'йти до школи', label: 'йти до школи' },
     ],
   },
@@ -83,9 +90,9 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     title: 'Збираю рюкзак',
     steps: [
       { word: 'рюкзак', label: 'відкрити рюкзак' },
-      { word: 'книга', label: 'покласти підручник' },
-      { word: 'зошит', label: 'покласти зошит' },
-      { word: 'пенал', label: 'покласти пенал' },
+      { word: 'книга', label: 'покласти підручник', group: 'supplies' },
+      { word: 'зошит', label: 'покласти зошит', group: 'supplies' },
+      { word: 'пенал', label: 'покласти пенал', group: 'supplies' },
       { word: 'надягати рюкзак', label: 'надіти рюкзак' },
     ],
   },
@@ -96,8 +103,8 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
       { word: 'зняти штани', label: 'спустити штани' },
       { word: 'сидіти на туалеті', label: 'сісти на унітаз' },
       { word: 'туалетний папір', label: 'взяти туалетний папір' },
-      { word: 'надіти штани', label: 'надіти штани' },
-      { word: 'змити воду', label: 'змити воду' },
+      { word: 'надіти штани', label: 'надіти штани', group: 'after' },
+      { word: 'змити воду', label: 'змити воду', group: 'after' },
       { word: 'мити руки', label: 'помити руки' },
     ],
   },
@@ -106,8 +113,8 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     title: 'Іду спати',
     steps: [
       { word: 'прийняти душ', label: 'прийняти душ' },
-      { word: 'піжама', label: 'надіти піжаму' },
-      { word: 'чистити зуби', label: 'почистити зуби' },
+      { word: 'піжама', label: 'надіти піжаму', group: 'get-ready' },
+      { word: 'чистити зуби', label: 'почистити зуби', group: 'get-ready' },
       { word: 'розповідати казку', label: 'послухати казку' },
       { word: 'лягти спати', label: 'лягти спати' },
     ],
@@ -149,8 +156,8 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     id: 'make-tea',
     title: 'Заварюю чай',
     steps: [
-      { word: 'чайник', label: 'закип’ятити воду' },
-      { word: 'чашка', label: 'взяти чашку' },
+      { word: 'чайник', label: 'закип’ятити воду', group: 'prepare' },
+      { word: 'чашка', label: 'взяти чашку', group: 'prepare' },
       { word: 'наливати', label: 'налити воду в чашку' },
       { word: 'чай', label: 'чай готовий' },
     ],
@@ -180,8 +187,8 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
     id: 'paint-picture',
     title: 'Малюю фарбами',
     steps: [
-      { word: 'папір', label: 'взяти аркуш' },
-      { word: 'фарби', label: 'взяти фарби' },
+      { word: 'папір', label: 'взяти аркуш', group: 'supplies' },
+      { word: 'фарби', label: 'взяти фарби', group: 'supplies' },
       { word: 'малювати фарбами', label: 'намалювати картину' },
     ],
   },
@@ -339,4 +346,36 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
 
 export function findBuiltinSequence(id: string): BuiltinSequence | undefined {
   return BUILTIN_SEQUENCES.find((seq) => seq.id === id);
+}
+
+type Grouped = Pick<SequenceStep, 'group'>;
+
+/** True when step `step` (an index in the listed order) is right in place `place`. */
+export function fitsPlace(steps: readonly Grouped[], step: number, place: number): boolean {
+  if (step === place) return true;
+  const { group } = steps[step];
+  return group !== undefined && group === steps[place].group;
+}
+
+/** True when the whole order (step indices, place by place) is one of the right ones. */
+export function isRightOrder(steps: readonly Grouped[], order: readonly number[]): boolean {
+  return order.every((step, place) => fitsPlace(steps, step, place));
+}
+
+/** Tells the teacher which steps are interchangeable; one sentence per group. */
+export function freeOrderNotes(steps: readonly Grouped[]): string[] {
+  const places = new Map<string, number[]>();
+  steps.forEach(({ group }, i) => {
+    if (group !== undefined) places.set(group, [...(places.get(group) ?? []), i + 1]);
+  });
+  return [...places.values()]
+    .filter((numbers) => numbers.length > 1)
+    .map(
+      (numbers) =>
+        'Кроки ' +
+        numbers.slice(0, -1).join(', ') +
+        ' і ' +
+        numbers.at(-1) +
+        ' можна робити в будь-якому порядку.',
+    );
 }

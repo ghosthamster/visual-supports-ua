@@ -47,7 +47,7 @@ import {
 } from './activity-config';
 import { ActivitySheets } from './activity-sheets';
 import { nextConnectSeed, nextSequenceSeed, nextShuffleSeed } from './generator';
-import { BUILTIN_SEQUENCES, findBuiltinSequence } from './sequences';
+import { BUILTIN_SEQUENCES, findBuiltinSequence, isRightOrder } from './sequences';
 import { clampRows, MAX_WORD_LENGTH, MAX_WORDS, rowChoices } from './tracing';
 import { minimum, usablePictures, worksheets } from './worksheets';
 
@@ -172,7 +172,9 @@ export class ActivitiesPage {
     if (!preset) return [];
     return preset.steps.flatMap((step) => {
       const symbol = vocabularyPicture('word:' + step.word);
-      return symbol ? [{ key: 'word:' + step.word, symbol, label: step.label }] : [];
+      return symbol
+        ? [{ key: 'word:' + step.word, symbol, label: step.label, group: step.group }]
+        : [];
     });
   });
   protected readonly sequenceStepCount = computed(() => {
@@ -418,7 +420,14 @@ export class ActivitiesPage {
     const { kind, pictures } = this.config();
     const { seed, count } = this.options();
     if (kind === 'sequence') {
-      this.configure({ seed: nextSequenceSeed(this.sequenceStepCount(), seed) });
+      const steps = this.config().sequencing.source === 'preset' ? this.presetSteps() : undefined;
+      this.configure({
+        seed: nextSequenceSeed(
+          this.sequenceStepCount(),
+          seed,
+          steps && ((order) => isRightOrder(steps, order)),
+        ),
+      });
       return;
     }
     if (kind === 'connect') {

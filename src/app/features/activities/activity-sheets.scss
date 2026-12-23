@@ -457,6 +457,14 @@ p {
   justify-content: center;
 }
 
+.sequence-note {
+  margin: 0;
+  font-size: 12pt;
+  font-weight: 700;
+  color: #000;
+  text-align: center;
+}
+
 // The same line as `.cut`: a border that differs between cards would tell the child their order.
 .sequence-answer {
   border: 0.35mm dashed;

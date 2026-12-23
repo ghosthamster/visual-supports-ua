@@ -23,9 +23,9 @@ import { SymbolImage } from '../symbols/symbol-image';
 import { buildRound, type GameConfig, GAMES } from './game-config';
 import { type CardDrag, dropTarget, startCardDrag } from './drop-target';
 import { FeedbackBurst } from './feedback-burst';
+import { OneSound } from './one-sound';
 import type { Pool } from './rounds';
-
-export const SHOW_PROMPT = 'Покажи, де';
+import { showPrompt } from './show-prompt';
 
 @Component({
   selector: 'app-game-play',
@@ -41,6 +41,7 @@ export class GamePlay implements OnInit {
   readonly exit = output<void>();
   private readonly speech = inject(UkSpeechService);
   protected readonly cues = inject(FeedbackSoundService);
+  private readonly sounds = new OneSound();
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly topCard = viewChild<ElementRef<HTMLButtonElement>>('topCard');
@@ -57,17 +58,17 @@ export class GamePlay implements OnInit {
   protected readonly round = computed(() =>
     buildRound(this.config(), untracked(this.pools), this.seed()),
   );
+  /** «Покажи, де яблуко» or «Покажи: читати». */
+  private readonly task = computed(() => showPrompt(this.round().cards[this.round().answer!]));
   protected readonly prompt = computed(() =>
-    this.game() === 'show'
-      ? SHOW_PROMPT + ' ' + this.round().cards[this.round().answer!].labelUk
-      : this.title(),
+    this.game() === 'show' ? this.task().text : this.title(),
   );
   /** What this deal says aloud but nothing can say: no voice file and no device voice. */
   protected readonly silentNote = computed(() => {
-    const { cards, answer } = this.round();
+    const { cards } = this.round();
     return silentWordsNote(
       this.speech.silent([
-        ...(this.game() === 'show' ? [SHOW_PROMPT, cards[answer!].labelUk] : []),
+        ...(this.game() === 'show' ? this.task().segments : []),
         ...(this.config().speech ? cards.map((card) => card.labelUk) : []),
       ]),
     );
@@ -75,6 +76,11 @@ export class GamePlay implements OnInit {
   protected readonly columns = computed(() => {
     const n = this.round().cards.length;
     return n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4;
+  });
+  /** On a phone held sideways: one row, and two for the pairs. */
+  protected readonly wideColumns = computed(() => {
+    const n = this.round().cards.length;
+    return this.game() === 'pairs' ? n / 2 : n;
   });
   protected readonly opened = signal<number[]>([]);
   protected readonly matched = signal<number[]>([]);
@@ -106,10 +112,7 @@ export class GamePlay implements OnInit {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
-      clearTimeout(this.closeCards);
-      this.cues.stop();
-    });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.closeCards));
   }
 
   ngOnInit() {
@@ -117,15 +120,14 @@ export class GamePlay implements OnInit {
   }
 
   protected repeat() {
-    if (this.game() !== 'show') return this.speech.speak(this.prompt());
-    // «Покажи, де» and the word each have a dictionary voice file; the device reads the whole prompt.
-    const label = this.round().cards[this.round().answer!].labelUk;
-    this.speech.speak({ text: this.prompt(), segments: [SHOW_PROMPT, label] });
+    if (this.game() !== 'show') return this.sounds.speak(this.prompt());
+    // The prompt's words and the card's word have voice files; the device reads the whole prompt.
+    this.sounds.speak(this.task());
   }
 
   protected restart() {
     clearTimeout(this.closeCards);
-    this.cues.stop();
+    this.sounds.stop();
     const previous = this.round();
     // A small custom pool can yield the same order on successive seeds.
     for (let i = 0; i < 32; i++) {
@@ -153,7 +155,8 @@ export class GamePlay implements OnInit {
   protected choose(index: number) {
     if (this.done() || this.matched().includes(index)) return;
     const card = this.round().cards[index];
-    if (this.config().speech) this.speech.speak(card.labelUk);
+    if (this.config().speech) this.sounds.speak(card.labelUk);
+    else this.sounds.hush();
     if (this.game() !== 'pairs') {
       if (index !== this.round().answer) return this.again([index], index, card.labelUk);
       this.matched.set([index]);
@@ -193,7 +196,7 @@ export class GamePlay implements OnInit {
     if (this.done()) return;
     this.selected.set(true);
     this.clearMarks();
-    if (this.config().speech) this.speech.speak(this.round().cards[this.position()].labelUk);
+    if (this.config().speech) this.sounds.speak(this.round().cards[this.position()].labelUk);
   }
 
   protected place(index: number) {
@@ -224,10 +227,10 @@ export class GamePlay implements OnInit {
     this.attempts = 0;
     this.announcement.set(choice + (this.done() ? ' — готово!' : ' — чудово!'));
     if (this.done()) {
-      this.cues.done();
+      this.sounds.cue('done');
       afterNextRender(() => this.nextButton()?.nativeElement.focus(), { injector: this.injector });
     } else {
-      this.cues.right();
+      this.sounds.cue('right');
     }
   }
 
@@ -237,7 +240,7 @@ export class GamePlay implements OnInit {
     this.missed.set(marked);
     this.fresh.set([]);
     this.feedback.set('retry');
-    this.cues.again();
+    this.sounds.cue('again');
     this.announcement.set('Спроба ' + ++this.attempts + '. ' + choice + ' — спробуй ще раз');
   }
 
@@ -248,7 +251,7 @@ export class GamePlay implements OnInit {
 
   protected setCues(on: boolean) {
     this.cues.setEnabled(on);
-    if (on) this.cues.sample();
+    if (on) this.sounds.sample();
   }
 
   private focusCard() {

@@ -113,7 +113,7 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
 - **Pre-generated audio (`public/audio/uk/`):** **4,006 MP3 files** (content-hashed filenames,
   served with immutable caching) covering every one of the **3,413 dictionary words**, plus
   built-in story pages, scale template phrases, sequence captions, keyring preset labels, and the
-  «Покажи, де» game prompt. `scripts/audio-manifest.test.mjs` also requires a clip for every text
+  «Покажи, де» and «Покажи» game prompts. `scripts/audio-manifest.test.mjs` also requires a clip for every text
   the shelter pack speaks.
 - **Manifest (`public/audio/manifest.json`):** maps normalised lower-case Ukrainian text to its
   MP3 filename. Production playback loads it from a lazy app chunk available offline. The

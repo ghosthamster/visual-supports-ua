@@ -5,7 +5,8 @@ import { FeedbackSoundService } from '../../core/services/feedback-sound.service
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { vocabularyPicture } from '../activities/activity-config';
 import { DEFAULT_CONFIG, type Game } from './game-config';
-import { GamePlay, SHOW_PROMPT } from './game-play';
+import { GamePlay } from './game-play';
+import { SHOW_WHERE } from './show-prompt';
 
 const pools = [
   { name: 'Їжа', pictures: ['яблуко', 'банан'] },
@@ -17,6 +18,8 @@ const pools = [
 
 describe('GamePlay', () => {
   const speak = vi.fn();
+  const stop = vi.fn();
+  const phase = signal<'idle' | 'starting' | 'sounding'>('idle');
   const silentWords = signal<string[]>([]);
   const silent = (texts: string[]) => texts.filter((text) => silentWords().includes(text));
   const enabled = signal(true);
@@ -27,10 +30,13 @@ describe('GamePlay', () => {
     done: vi.fn(),
     sample: vi.fn(),
     stop: vi.fn(),
+    prime: vi.fn(),
     setEnabled: vi.fn((value: boolean) => enabled.set(value)),
   };
   beforeEach(() => {
     speak.mockReset();
+    stop.mockReset();
+    phase.set('idle');
     silentWords.set([]);
     enabled.set(true);
     [cues.right, cues.again, cues.done, cues.sample, cues.setEnabled].forEach((cue) =>
@@ -40,7 +46,7 @@ describe('GamePlay', () => {
       imports: [GamePlay],
       providers: [{ provide: FeedbackSoundService, useValue: cues }],
     }).overrideComponent(GamePlay, {
-      set: { providers: [{ provide: UkSpeechService, useValue: { speak, silent } }] },
+      set: { providers: [{ provide: UkSpeechService, useValue: { speak, stop, phase, silent } }] },
     });
   });
 
@@ -135,6 +141,36 @@ describe('GamePlay', () => {
     expect(root.textContent).toContain('Готово!');
   });
 
+  it('plays the cue only after the spoken word, and cuts a prompt short for an answer', () => {
+    const { click, cards, fixture } = start('odd', true);
+    speak.mockImplementation(() => phase.set('sounding'));
+    click(cards.find((button) => /кубики|пазл/.test(button.textContent!))!);
+    expect(speak).toHaveBeenCalledOnce();
+    expect(cues.done).not.toHaveBeenCalled();
+    phase.set('idle');
+    fixture.detectChanges();
+    expect(cues.done).toHaveBeenCalledOnce();
+
+    stop.mockImplementation(() => phase.set('idle'));
+    const show = start('show');
+    expect(phase()).toBe('sounding');
+    cues.done.mockClear();
+    show.click(show.cards[show.fixture.componentInstance['round']().answer!]);
+    expect(stop).toHaveBeenCalled();
+    expect(cues.done).toHaveBeenCalledOnce();
+  });
+
+  it('names an action after a colon, on screen and aloud', () => {
+    const actions = ['читати', 'писати'].map((word) => vocabularyPicture('word:' + word)!);
+    const { root } = start('show', false, [{ name: 'Школа', pictures: actions }]);
+    const prompt = root.querySelector('h1')!.textContent!;
+    expect(prompt).toMatch(/^Покажи: (читати|писати)$/);
+    expect(speak).toHaveBeenCalledWith({
+      text: prompt,
+      segments: ['Покажи', prompt.replace('Покажи: ', '')],
+    });
+  });
+
   it('announces each attempt even when the same wrong card is chosen twice', () => {
     const { click, cards, root } = start('odd');
     const wrong = cards.find((button) => /яблуко|банан/.test(button.textContent!))!;
@@ -172,9 +208,9 @@ describe('GamePlay', () => {
   it('names what has no sound, only in games that speak', () => {
     const { root, fixture } = start('show');
     expect(root.textContent).not.toContain('Без звуку');
-    silentWords.set([SHOW_PROMPT]);
+    silentWords.set([SHOW_WHERE]);
     fixture.detectChanges();
-    expect(root.textContent).toContain('Без звуку: «' + SHOW_PROMPT + '»');
+    expect(root.textContent).toContain('Без звуку: «' + SHOW_WHERE + '»');
     const labels = pools.flatMap((pool) => pool.pictures.map((picture) => picture.labelUk));
     silentWords.set(labels);
     expect(start('pairs').root.textContent).not.toContain('Без звуку');

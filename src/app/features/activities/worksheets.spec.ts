@@ -9,7 +9,7 @@ import {
 } from './activity-config';
 import { CARD_SETS_PRESETS, resolvePresetCards } from '../card-sets/card-sets.data';
 import { nextSequenceSeed } from './generator';
-import { BUILTIN_SEQUENCES } from './sequences';
+import { BUILTIN_SEQUENCES, isRightOrder } from './sequences';
 import { worksheets } from './worksheets';
 
 describe('worksheet settings and page composition', () => {
@@ -472,6 +472,31 @@ describe('sequencing worksheets', () => {
         'витерти руки',
       ]);
     }
+  });
+
+  it('never deals a right order and names the interchangeable steps in the answer key', () => {
+    for (const { id, steps } of BUILTIN_SEQUENCES) {
+      for (let seed = 0; seed < 60; seed++) {
+        const [page] = worksheets(config({ presetId: id }, seed), symbols).pages;
+        if (page.kind !== 'sequence') throw new Error(page.kind);
+        const order = page.cards.map((card) => card.step - 1);
+        expect(isRightOrder(steps, order), `${id}, seed ${seed}`).toBe(false);
+      }
+    }
+    const notes = (sequencing: Partial<ActivityConfig['sequencing']>) => {
+      const key = worksheets(config({ ...sequencing, answerKey: true }), symbols).pages[1];
+      return key.kind === 'sequence-key' ? key.notes : undefined;
+    };
+    expect(notes({ presetId: 'pack-backpack' })).toEqual([
+      'Кроки 2, 3 і 4 можна робити в будь-якому порядку.',
+    ]);
+    expect(notes({ presetId: 'wash-hands' })).toEqual([]);
+    // A teacher's own order is strict, even when its steps come from a ready sequence.
+    const customSteps = [
+      { key: STARTER[0], label: 'взяти аркуш' },
+      { key: STARTER[1], label: 'взяти фарби' },
+    ];
+    expect(notes({ source: 'custom', customSteps })).toEqual([]);
   });
 
   it('builds a custom sequence from teacher-picked steps and explains when fewer than two exist', () => {

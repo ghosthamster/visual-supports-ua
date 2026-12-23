@@ -46,7 +46,7 @@ test('play the same worksheet using the keyboard, retry and finish', async ({ pa
     await page.keyboard.press('Enter');
   }
   await expect(page.getByRole('heading', { name: 'Готово!' })).toBeFocused();
-  await page.getByRole('button', { name: 'До завдань' }).click();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Грати онлайн' })).toBeFocused();
 });
 
@@ -125,7 +125,7 @@ test('a wrong answer stays marked and a right one shows ✓, with a switchable s
   await page.getByRole('button', { name: 'Грати онлайн' }).click();
   const group = page.getByRole('group', { name: 'Вибери відповідь' });
   const wrong = String((Number(answer) + 1) % 21);
-  const sound = page.getByRole('button', { name: 'Звук' });
+  const sound = page.getByRole('button', { name: 'Звукові сигнали' });
   await expect(sound).toHaveAttribute('aria-pressed', 'true');
   await group.getByRole('button', { name: wrong, exact: true }).click();
   const missed = group.getByRole('button', { name: `${wrong}, спробуй ще раз` });
@@ -143,7 +143,10 @@ test('a wrong answer stays marked and a right one shows ✓, with a switchable s
   await expect(sound).toHaveAttribute('aria-pressed', 'false');
   await page.reload();
   await page.getByRole('button', { name: 'Грати онлайн' }).click();
-  await expect(page.getByRole('button', { name: 'Звук' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Звукові сигнали' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
 });
 
 test('sign answers are marked with reduced motion', async ({ page }) => {
@@ -184,5 +187,70 @@ for (const width of [320, 390]) {
     }));
     expect(badgeBottom).toBeLessThanOrEqual(digitTop);
     expect(scroll).toBeLessThanOrEqual(client);
+  });
+}
+
+// A child screen: nothing around the game, the task and every answer in view, no jump after a tap.
+for (const [width, height] of [
+  [320, 568],
+  [360, 740],
+  [740, 360],
+  [768, 1024],
+  [1024, 768],
+]) {
+  test(`the task and all its answers fit a ${width}x${height} screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/number-shapes');
+    await page.getByLabel('Показати числа на фігурах').check();
+    for (const kind of ['number', 'find', 'add', 'compose', 'compare']) {
+      await page.getByLabel('Тип завдання').selectOption(kind);
+      await page.getByRole('button', { name: 'Грати онлайн' }).click();
+      const dialog = page.getByRole('dialog', { name: /Числові фігури/ });
+      const answers = dialog.locator('.choices button');
+      await expect(answers.first()).toBeVisible();
+      // «Яке число?» must not give the number away, the other tasks show it.
+      const labels = dialog.locator('app-number-shape-problem svg text');
+      if (kind === 'number') await expect(labels).toHaveCount(0);
+      if (kind === 'add') await expect(labels).toHaveCount(2);
+      const measure = () =>
+        dialog.evaluate((el) => {
+          const box = (node: Element) => {
+            const { x, y, width: w, height: h } = node.getBoundingClientRect();
+            return { x, y, w, h };
+          };
+          const all = (selector: string) => Array.from(el.querySelectorAll(selector), box);
+          const stage = el.querySelector('.stage')!;
+          return {
+            answers: all('.choices button'),
+            parts: all('h1, #progress, header button, .problem svg, .problem .box'),
+            corner: all('.corner-btn'),
+            scrolls: stage.scrollHeight - stage.clientHeight,
+          };
+        });
+      const before = await measure();
+      expect(before.scrolls).toBeLessThanOrEqual(0);
+      for (const { x, y, w, h } of [...before.answers, ...before.parts]) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(x + w).toBeLessThanOrEqual(width + 0.5);
+        expect(y + h).toBeLessThanOrEqual(height + 0.5);
+        for (const c of before.corner) {
+          const apart = x + w <= c.x || c.x + c.w <= x || y + h <= c.y || c.y + c.h <= y;
+          expect(apart, 'a corner control covers the task').toBe(true);
+        }
+      }
+      for (const { w, h } of before.answers) expect(Math.min(w, h)).toBeGreaterThanOrEqual(44);
+      // Tap answers until the right one: nothing moves, not even when «Далі» appears.
+      for (let i = 0; i < before.answers.length; i++) {
+        await answers.nth(i).click();
+        await expect(answers.nth(i)).toHaveClass(/missed|right/);
+        if (await answers.nth(i).isDisabled()) break;
+      }
+      await expect(dialog.getByRole('button', { name: 'Далі' })).toBeInViewport({ ratio: 1 });
+      const after = await measure();
+      expect(after.answers).toEqual(before.answers);
+      expect(after.parts).toEqual(before.parts);
+      await page.keyboard.press('Escape');
+    }
   });
 }

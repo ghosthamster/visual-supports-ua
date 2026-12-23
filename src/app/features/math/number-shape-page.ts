@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { backCloses } from '../../core/back-closes';
 import {
   MAX_NUMBER_SHAPE_COUNT,
   MAX_NUMBER_SHAPE_SIGN_COUNT,
@@ -75,6 +76,7 @@ export class NumberShapePage {
   private readonly start = viewChild<ElementRef<HTMLButtonElement>>('start');
 
   constructor() {
+    backCloses(this.playing, () => this.playing.set(false));
     let wasPlaying = false;
     afterRenderEffect(() => {
       if (wasPlaying && !this.playing()) this.start()?.nativeElement.focus();

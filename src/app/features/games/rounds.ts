@@ -1,5 +1,7 @@
 import type { SymbolRecord } from '../../core/models';
 import { shuffled, shuffleSequence } from '../activities/generator';
+import { isRightOrder } from '../activities/sequences';
+import { cardsConflict } from './fair-cards';
 
 export interface Pool {
   name: string;
@@ -85,11 +87,29 @@ export function sortRound(pools: readonly Pool[], seed: number): Round {
   };
 }
 
+/** The cards that may lie next to the asked one: none of them is a second right answer. */
+function fairOthers(cards: readonly SymbolRecord[], asked: SymbolRecord) {
+  return cards.filter((card) => card !== asked && !cardsConflict(card.labelUk, asked.labelUk));
+}
+
+/** Whether «Покажи…» can deal `count` cards with exactly one right answer. */
+export function canAskFrom(pool: Pool, count: number): boolean {
+  const { pictures } = distinctPools([pool])[0];
+  return pictures.some((asked) => fairOthers(pictures, asked).length >= count - 1);
+}
+
 export function receptiveRound(pool: Pool, count: number, seed: number): Round {
-  if (count < 2 || count > 6) throw new RangeError('Потрібно від 2 до 6 малюнків');
-  const chosen = sample(distinctPools([pool])[0], count, seed);
-  const cards = shuffled(chosen, seed + 1);
-  return { cards, answer: cards.indexOf(chosen[0]) };
+  if (!Number.isInteger(count) || count < 2 || count > 6) {
+    throw new RangeError('Потрібно від 2 до 6 малюнків');
+  }
+  const pictures = shuffled(distinctPools([pool])[0].pictures, seed);
+  for (const asked of pictures) {
+    const others = fairOthers(pictures, asked).slice(0, count - 1);
+    if (others.length < count - 1) continue;
+    const cards = shuffled([asked, ...others], seed + 1);
+    return { cards, answer: cards.indexOf(asked) };
+  }
+  throw new RangeError('Недостатньо різних малюнків');
 }
 
 export const SEQUENCE_MIN_STEPS = 3;
@@ -101,6 +121,8 @@ export interface SequenceStepCard {
   /** Caption shown under the picture and read aloud. */
   label: string;
   symbol: SymbolRecord;
+  /** Steps of one group fit each other's places. */
+  group?: string;
 }
 
 export interface SequenceSource {
@@ -112,15 +134,15 @@ export interface SequenceSource {
 export interface SequenceRound {
   id: string;
   title: string;
-  /** The correct order. Slot `i` takes `steps[i]`. */
+  /** A correct order. Slot `i` takes `steps[i]` or another step of its group (`fitsPlace`). */
   steps: SequenceStepCard[];
-  /** Indices into `steps` in the order the cards lie in the tray. Never the correct order. */
+  /** Indices into `steps` in the order the cards lie in the tray. Never a correct order. */
   deck: number[];
 }
 
 /**
  * `count` of 0 shows every step; otherwise the first `count` steps (3 for beginners).
- * The tray order never equals the correct order, whatever the seed.
+ * The tray never starts in a correct order, whatever the seed.
  */
 export function sequenceRound(source: SequenceSource, count: number, seed: number): SequenceRound {
   if (!Number.isInteger(count) || count < 0 || (count > 0 && count < SEQUENCE_MIN_STEPS)) {
@@ -133,6 +155,7 @@ export function sequenceRound(source: SequenceSource, count: number, seed: numbe
   const deck = shuffleSequence(
     steps.map((_, index) => index),
     seed,
+    (order) => isRightOrder(steps, order),
   );
   return { id: source.id, title: source.title, steps, deck };
 }

@@ -222,9 +222,9 @@ export function playableSequences(
   records: ReadonlyMap<string, SymbolRecord | null>,
 ): SequenceSource[] {
   return chosenSequences(config).flatMap(({ id, title, steps }) => {
-    const cards = steps.flatMap(({ word, label }) => {
+    const cards = steps.flatMap(({ word, label, group }) => {
       const symbol = records.get(sequenceKey(word));
-      return symbol ? [{ word, label: label || symbol.labelUk, symbol }] : [];
+      return symbol ? [{ word, label: label || symbol.labelUk, symbol, group }] : [];
     });
     const shown = Math.min(config.counts.sequence || steps.length, steps.length);
     // A hole among the shown steps would shift the order; one beyond them is never dealt.

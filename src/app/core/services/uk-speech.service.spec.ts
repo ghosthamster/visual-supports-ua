@@ -67,6 +67,36 @@ describe('UkSpeechService', () => {
     expect(service.ukVoices().map((x) => x.name)).toEqual(['Lesya (Enhanced)', 'Compact']);
   });
 
+  it('tells when the device is speaking and when it is through', () => {
+    const service = TestBed.inject(UkSpeechService);
+    expect(service.phase()).toBe('idle');
+    service.speak('мама');
+    expect(service.phase()).toBe('sounding');
+    service.speak('тато');
+    // The first word was cut off: its late end says nothing about the second.
+    spoken[0].onend?.();
+    expect(service.phase()).toBe('sounding');
+    spoken[1].onend?.();
+    expect(service.phase()).toBe('idle');
+    service.speak('мама');
+    service.stop();
+    expect(service.phase()).toBe('idle');
+  });
+
+  it('is starting while it looks for a voice, then idle when there is none', () => {
+    vi.useFakeTimers();
+    try {
+      voices = [];
+      const service = TestBed.inject(UkSpeechService);
+      service.speak('мама');
+      expect(service.phase()).toBe('starting');
+      vi.advanceTimersByTime(3500);
+      expect(service.phase()).toBe('idle');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('applies the chosen voice and rate live, and falls back when the voice disappears', () => {
     const settings = TestBed.inject(VoiceSettingsService);
     const service = TestBed.inject(UkSpeechService);

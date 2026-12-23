@@ -16,6 +16,7 @@ const morning = BUILTIN_SEQUENCES.find((sequence) => sequence.id === 'morning')!
 describe('SequencePlay', () => {
   const speak = vi.fn();
   const stop = vi.fn();
+  const phase = signal<'idle' | 'starting' | 'sounding'>('idle');
   const silentWords = signal<string[]>([]);
   const silent = (texts: string[]) => texts.filter((text) => silentWords().includes(text));
   const cues = {
@@ -25,11 +26,13 @@ describe('SequencePlay', () => {
     done: vi.fn(),
     sample: vi.fn(),
     stop: vi.fn(),
+    prime: vi.fn(),
     setEnabled: vi.fn(),
   };
   beforeEach(() => {
     speak.mockReset();
     stop.mockReset();
+    phase.set('idle');
     silentWords.set([]);
     [cues.right, cues.again, cues.done, cues.sample, cues.setEnabled].forEach((cue) =>
       cue.mockClear(),
@@ -38,7 +41,7 @@ describe('SequencePlay', () => {
       imports: [SequencePlay],
       providers: [{ provide: FeedbackSoundService, useValue: cues }],
     }).overrideComponent(SequencePlay, {
-      set: { providers: [{ provide: UkSpeechService, useValue: { speak, stop, silent } }] },
+      set: { providers: [{ provide: UkSpeechService, useValue: { speak, stop, phase, silent } }] },
     });
   });
 
@@ -598,5 +601,29 @@ describe('SequencePlay', () => {
         fixture.detectChanges();
       }
     });
+  });
+
+  it('accepts free steps in any order, step by step and with «Перевірити»', () => {
+    const order = [0, 3, 1, 2, 4];
+    for (const errorless of [true, false]) {
+      cues.again.mockClear();
+      const { card, slots, click, text, button } = start({ errorless, ids: ['pack-backpack'] });
+      order.forEach((step, slot) => {
+        click(card(step));
+        click(slots()[slot]);
+      });
+      if (!errorless) click(button('Перевірити')!);
+      expect(text()).toContain('Готово!');
+      expect(cues.again).not.toHaveBeenCalled();
+      expect(slots()[1].getAttribute('aria-label')).toContain('покласти пенал');
+    }
+  });
+
+  it('still returns a free step from a place outside its group', () => {
+    const { card, slots, click, text } = start({ ids: ['pack-backpack'] });
+    click(card(1));
+    click(slots()[4]);
+    expect(slots()[4].getAttribute('aria-label')).toBe('Місце 5, порожнє');
+    expect(text()).toContain('Спробуй ще раз');
   });
 });

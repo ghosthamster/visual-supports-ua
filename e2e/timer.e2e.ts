@@ -74,6 +74,7 @@ test.describe('visual timer', () => {
     // Esc exits back to teacher setup, and saved settings survive reload.
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    await expect.poll(() => page.evaluate(() => history.state?.fullScreenView)).toBeFalsy();
 
     await page.reload();
     await expect(page.getByRole('button', { name: '1 хв', exact: true })).toHaveAttribute(
@@ -101,6 +102,8 @@ test.describe('visual timer', () => {
     await expect(digits).toHaveText(/^(00:40|00:[23]\d)$/);
 
     await dialog.getByRole('button', { name: 'Пауза' }).click();
+    // The click returns before the page is drawn again and the run is stored.
+    await expect(dialog.locator('.paused-badge')).toBeVisible();
     const paused = (await digits.textContent())!;
     await page.clock.fastForward(30_000);
     await page.reload();
@@ -109,12 +112,15 @@ test.describe('visual timer', () => {
 
     // It ends while the page is away: the end is shown, and leaving it clears the timer.
     await dialog.getByRole('button', { name: 'Продовжити' }).click();
+    await expect(dialog.locator('.paused-badge')).toBeHidden();
     await page.goto('about:blank');
     await page.clock.setSystemTime(new Date('2026-03-02T09:30:00Z'));
     await page.goto('/timer');
     await expect(dialog.getByText('Готово!', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    // Leaving steps back over the timer's own history entry; only then may the page load again.
+    await expect.poll(() => page.evaluate(() => history.state?.fullScreenView)).toBeFalsy();
     await page.reload();
     await expect(page.getByRole('button', { name: 'Запустити таймер' })).toBeVisible();
     await expect(dialog).toHaveCount(0);

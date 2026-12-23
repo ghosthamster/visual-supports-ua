@@ -309,6 +309,9 @@
                 </div>
               }
             </div>
+            @for (note of page.notes; track note) {
+              <p class="sequence-note">{{ note }}</p>
+            }
           </div>
         }
         @case ('connect') {

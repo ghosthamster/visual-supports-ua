@@ -1,13 +1,17 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { backCloses } from '../../core/back-closes';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { ShowSoundService } from '../boards/show-sound.service';
 import { VocabularyService } from '../../core/services/vocabulary.service';
@@ -74,8 +78,19 @@ export class TimerPage {
   protected readonly resume = signal<TimerRunState | null>(null);
   /** Who started the timer on screen: the teacher, or a child tile of one length. */
   private owner = '';
+  private readonly startButton = viewChild<ElementRef<HTMLButtonElement>>('startButton');
 
   constructor() {
+    backCloses(
+      () => this.running() && !this.kidSession.active(),
+      () => this.stop(),
+    );
+    // The setup is drawn anew after a run: go back to the button that started it.
+    let wasRunning = false;
+    afterRenderEffect(() => {
+      if (wasRunning && !this.running()) this.startButton()?.nativeElement.focus();
+      wasRunning = this.running();
+    });
     // Opening the page from inside the app always starts afresh; only a reload (or a tab the
     // browser had put away) brings the timer back.
     const reloaded = !!this.router && !this.router.lastSuccessfulNavigation();

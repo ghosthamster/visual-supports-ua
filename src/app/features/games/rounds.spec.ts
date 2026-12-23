@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { vocabularyPicture } from '../activities/activity-config';
 import { CATEGORIES, DEFAULT_CONFIG, loadGames, poolKeys, SETS, STORAGE_KEY } from './game-config';
 import { GAME_TOPICS } from './game-topics';
-import { BUILTIN_SEQUENCES } from '../activities/sequences';
+import { BUILTIN_SEQUENCES, isRightOrder } from '../activities/sequences';
 import {
   dealPairs,
   oddOneOut,
@@ -235,6 +235,23 @@ describe('sequence round', () => {
       const round = sequenceRound({ id, title, steps: cards }, 0, 9);
       expect(round.steps.map((step) => step.word)).toEqual(steps.map((step) => step.word));
       expect(round.deck.every((step, i) => step === i)).toBe(false);
+    }
+  });
+
+  it('never starts in any right order, also when steps are interchangeable', () => {
+    for (const { id, title, steps } of BUILTIN_SEQUENCES) {
+      const cards = steps.map(({ word, label, group }) => ({
+        word,
+        label,
+        group,
+        symbol: vocabularyPicture('word:' + word)!,
+      }));
+      for (const count of [0, 3]) {
+        for (let seed = 0; seed < 200; seed++) {
+          const round = sequenceRound({ id, title, steps: cards }, count, seed);
+          expect(isRightOrder(round.steps, round.deck), `${id}, ${count}, ${seed}`).toBe(false);
+        }
+      }
     }
   });
 });
