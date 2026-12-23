@@ -77,7 +77,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
   - pages must print exactly at 100% scale;
-  - tell the teacher to choose «Фактичний розмір» / 100%;
+  - tell the teacher to choose «Фактичний розмір» / 100% with `<app-print-hint>`;
+  - size a label with `fitLabel` (`features/boards/label-fit.ts`), so no word is cut or broken;
   - keep content away from the paper edge.
 - **Stored data:**
   - Dexie schema is at **v8**. Add a new table with a new `version()`.

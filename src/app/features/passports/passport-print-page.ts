@@ -25,6 +25,7 @@ import {
 } from '../../core/passport';
 import { SettingsService } from '../../core/services/settings.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
+import { PrintHint } from '../boards/print-hint/print-hint';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { PassportData } from './passport-data';
 import { paginatePassport } from './passport-pages';
@@ -32,7 +33,7 @@ import { paginatePassport } from './passport-pages';
 /** A4 print preview of «Про мене»: coloured heading bands, large pictograms, two sheets if needed. */
 @Component({
   selector: 'app-passport-print-page',
-  imports: [PrintSheet, RouterLink],
+  imports: [PrintHint, PrintSheet, RouterLink],
   providers: [PassportData],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './passport-print-page.html',

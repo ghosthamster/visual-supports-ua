@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { grid, TalkBoard } from '../../core/talk-board';
+import { fitLabel } from '../boards/label-fit';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { getFitzgeraldSpecForGroup } from '../card-sets/card-sets.data';
 
@@ -39,7 +40,7 @@ import { getFitzgeraldSpecForGroup } from '../card-sets/card-sets.data';
                 @if (images().get(cell.symbolId); as url) {
                   <img crossorigin="anonymous" [src]="url" alt="" />
                 }
-                <span [class.long]="cell.label.length > 16">{{ cell.label }}</span>
+                <span [style.font-size.pt]="labelPt(cell.label)">{{ cell.label }}</span>
               }
             </div>
           </div>
@@ -57,4 +58,11 @@ export class TalkPrint {
   protected readonly layout = computed(() => grid(this.board().size));
   protected readonly visible = computed(() => this.board().cells.slice(0, this.layout().count));
   protected readonly color = getFitzgeraldSpecForGroup;
+
+  /** Shrinks a label only when a word is too wide for the column or it needs a fourth line. */
+  protected labelPt(label: string): number {
+    // The printed sheet, less the slot's padding and the cell's border and padding.
+    const widthMm = (this.landscape() ? 273 : 186) / this.layout().columns - 2 * (1 + 0.8 + 1);
+    return fitLabel(label, { widthMm, font: 'Nunito', maxPt: 12, lines: 3 }).pt;
+  }
 }

@@ -16,6 +16,7 @@ import { ScaleRepository } from '../../core/services/scale-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
+import { PrintHint } from '../boards/print-hint/print-hint';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { ScalePoster } from './scale-poster';
 
@@ -23,7 +24,7 @@ export type ScalePrintMode = 'poster' | 'cards2';
 
 @Component({
   selector: 'app-scale-print-page',
-  imports: [PrintSheet, RouterLink, ScalePoster],
+  imports: [PrintHint, PrintSheet, RouterLink, ScalePoster],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scale-print-page.html',
   styleUrl: './scale-print-page.scss',

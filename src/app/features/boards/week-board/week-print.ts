@@ -3,12 +3,23 @@ import type { Board } from '../../../core/models';
 import { DAY_NAMES, weekColumns } from '../../../core/week';
 import {
   formatLabelCase,
+  normalizeFontName,
   resolveBoardFontStack,
   resolveItemImage,
   resolveItemLabel,
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
+import { fitLabel, type LabelBox, type LabelFit } from '../label-fit';
+
+/**
+ * Room for a label beside the velcro dot: the 268 mm sheet and its 1 mm gaps shared by the days, less
+ * the day's border, the card's padding and the label's own.
+ */
+function labelWidthMm(days: number, highContrast: boolean): number {
+  const border = highContrast ? 1.3 : 0.4;
+  return (268 - (days - 1)) / days - 2 * (border + 1 + 3.2);
+}
 
 @Component({
   selector: 'app-week-print',
@@ -17,7 +28,6 @@ import {
   template: `
     @let style = board().style;
     <section
-      [class.dense]="rows() >= 7"
       [class.has-notes]="hasNotes()"
       [style.font-family]="font()"
       [style.--rows]="rows()"
@@ -36,7 +46,11 @@ import {
                   <img crossorigin="anonymous" [src]="src" [alt]="caption || 'Символ'" />
                 }
                 @if (caption && style.labelPosition !== 'none') {
-                  <span>{{ format(caption, style.letterCase) }}</span>
+                  @let text = format(caption, style.letterCase);
+                  @let size = fit(text);
+                  <span [style.font-size.pt]="size.pt" [style.--lines]="size.lines">{{
+                    text
+                  }}</span>
                 }
                 <i class="velcro-dot" aria-hidden="true"></i>
               </div>
@@ -62,4 +76,23 @@ export class WeekPrint {
   protected readonly rows = computed(() =>
     Math.max(3, ...this.columns().map((day) => day.items.length)),
   );
+
+  /** Fewer lessons leave room for bigger labels; narrow columns and long words need smaller ones. */
+  protected fit(text: string): LabelFit {
+    const rows = this.rows();
+    const dense = rows >= 7;
+    const style = this.board().style;
+    const box: LabelBox = {
+      widthMm: labelWidthMm(this.columns().length, style.highContrast),
+      font: normalizeFontName(style.fontFamily),
+      maxPt: dense ? 8 : Math.min(13, 60 / rows),
+      lines: rows === 3 ? 3 : 2,
+    };
+    if (!dense) return fitLabel(text, box);
+    // A short row: a third line takes the picture's room, so only a text that would be cut gets it.
+    const two = fitLabel(text, { ...box, maxLines: 2 });
+    if (two.fits) return two;
+    const three = fitLabel(text, box);
+    return three.fits ? three : two;
+  }
 }
