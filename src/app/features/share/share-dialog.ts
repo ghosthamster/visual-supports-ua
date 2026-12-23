@@ -14,6 +14,7 @@ import {
   type Shareable,
   type ShareLink,
 } from '../../core/services/board-share.service';
+import type { KeyringSet } from '../../core/keyring';
 import type { Scale } from '../../core/scale';
 import type { TalkBoard } from '../../core/talk-board';
 import { ShareError } from '../../core/share/board-share';
@@ -75,6 +76,21 @@ const SCALE_WORDS: typeof BOARD_WORDS = {
   shorten: 'Скоротіть підписи й спробуйте ще раз.',
 };
 
+const KEYRING_WORDS: typeof BOARD_WORDS = {
+  title: 'Поділитися картками',
+  name: 'Набір карток',
+  link: 'Посилання на набір',
+  whole: 'увесь набір',
+  photos: 'Фото на картках',
+  file: 'Невеликий файл із набором карток.',
+  noPhotosInFile: 'Фото в нього не потраплять: на цих картках залишаться слова.',
+  noPhotosInLink: (count: number) =>
+    `Фото у посилання не додаються (${count}): на цих картках залишаться слова.`,
+  saved: 'на сторінці «Картки на брелок» є кнопка «Відкрити надісланий».',
+  open: 'Колега відкриє його кнопкою «Відкрити надісланий» на сторінці «Картки на брелок».',
+  shorten: 'Приберіть частину карток і спробуйте ще раз.',
+};
+
 /** «Поділитися»: a file and a link for one item. Open it with `open()`. */
 @Component({
   selector: 'app-share-dialog',
@@ -84,13 +100,14 @@ const SCALE_WORDS: typeof BOARD_WORDS = {
 })
 export class ShareDialog {
   private readonly service = inject(BoardShareService);
-  /** Give one of the four. */
+  /** Give one of the five. */
   readonly board = input<Board>();
   readonly story = input<Story>();
   readonly talkBoard = input<TalkBoard>();
   readonly scale = input<Scale>();
+  readonly keyring = input<KeyringSet>();
   private readonly item = computed<Shareable>(() => {
-    const item = this.story() ?? this.talkBoard() ?? this.scale() ?? this.board();
+    const item = this.story() ?? this.talkBoard() ?? this.scale() ?? this.keyring() ?? this.board();
     if (!item) throw new Error('ShareDialog needs something to share.');
     return item;
   });
@@ -98,6 +115,7 @@ export class ShareDialog {
   protected readonly words = computed(() => {
     if (this.story()) return STORY_WORDS;
     if (this.scale()) return SCALE_WORDS;
+    if (this.keyring()) return KEYRING_WORDS;
     return this.talkBoard() ? TALK_WORDS : BOARD_WORDS;
   });
 

@@ -11,6 +11,7 @@
     <button type="button" class="vs-btn" [disabled]="busy()" (click)="createEmpty()">
       + Порожній набір
     </button>
+    <a class="vs-btn vs-btn--quiet" routerLink="/import">Відкрити надісланий</a>
   </div>
 </header>
 
@@ -90,6 +91,14 @@
           </a>
           <button
             type="button"
+            class="vs-btn vs-btn--quiet"
+            [attr.aria-label]="'Поділитися набором «' + set.title + '»'"
+            (click)="share.open()"
+          >
+            Поділитися
+          </button>
+          <button
+            type="button"
             class="vs-btn vs-btn--quiet vs-btn--danger"
             [attr.aria-label]="'Видалити «' + set.title + '»'"
             (click)="confirm.showModal()"
@@ -97,6 +106,7 @@
             Видалити
           </button>
         </div>
+        <app-share-dialog #share [keyring]="set" />
         <dialog
           #confirm
           class="confirm-dialog"

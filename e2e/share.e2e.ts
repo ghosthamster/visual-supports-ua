@@ -479,3 +479,40 @@ test('a scale travels by link and by file, and opens in the editor', async ({ pa
   await expect(colleague.locator('.saved-title')).toHaveCount(1);
   await colleague.context().close();
 });
+
+test('keyring cards travel by link and by file, and open in the editor', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/keyrings');
+  await page.locator('.preset-card').first().click();
+  await page.waitForURL(/\/keyrings\/[^/]+$/);
+  await expect(page.locator('.card-row').first()).toBeVisible();
+  const cards = await page.locator('.card-row').count();
+  expect(cards).toBeGreaterThan(3);
+  await page.goto('/keyrings');
+  const title = (await page.locator('.saved-title').textContent())!.trim();
+  await page.getByRole('button', { name: `Поділитися набором «${title}»` }).click();
+  const link = await page.getByLabel('Посилання на набір').inputValue();
+  expect(link.length).toBeLessThan(8000);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Завантажити файл' }).click();
+  const path = (await (await download).path())!;
+
+  const colleague = await otherTeacher(browser);
+  await colleague.setViewportSize({ width: 320, height: 640 });
+  await colleague.goto(link);
+  await expect(colleague.getByRole('heading', { name: 'Отриманий набір карток' })).toBeVisible();
+  await expect(colleague.locator('.talk-cells li')).toHaveCount(cards);
+  expect(await horizontalOverflow(colleague)).toBeLessThanOrEqual(0);
+  await colleague.getByRole('button', { name: 'Зберегти собі' }).click();
+  await colleague.waitForURL(/\/keyrings\/[^/]+$/);
+  await expect(colleague.locator('.card-row')).toHaveCount(cards);
+
+  await colleague.goto('/keyrings');
+  expect(await horizontalOverflow(colleague)).toBeLessThanOrEqual(0);
+  await colleague.getByRole('link', { name: 'Відкрити надісланий' }).click();
+  await colleague.locator('input[type="file"]').setInputFiles(path);
+  await expect(colleague.locator('.talk-cells li')).toHaveCount(cards);
+  await colleague.context().close();
+});

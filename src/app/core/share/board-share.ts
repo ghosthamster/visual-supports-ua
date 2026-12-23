@@ -1,5 +1,5 @@
 /**
- * Sharing one board, social story, communication board or scale without a server: a small JSON
+ * Sharing one board, social story, communication board, scale or set of keyring cards without a server: a small JSON
  * document (a file) or the same document, compressed and base64url-encoded, in a link. Everything in this module is pure and treats
  * incoming data as untrusted: nothing is copied from the input except validated fields.
  *
@@ -28,6 +28,16 @@ import {
 } from '../models';
 
 import {
+  KEYRING_FONTS,
+  KEYRING_HOLE_CORNERS,
+  KEYRING_SIDES,
+  KEYRING_SIZES,
+  MAX_KEYRING_CARDS,
+  MAX_KEYRING_LABEL_LENGTH,
+  MAX_KEYRING_TITLE_LENGTH,
+  type KeyringSet,
+} from '../keyring';
+import {
   isOpaqueHexColor,
   SCALE_LEVEL_COUNTS,
   SCALE_ORIENTATIONS,
@@ -48,6 +58,8 @@ export const STORY_SHARE_VERSION = 2;
 export const TALK_SHARE_VERSION = 3;
 /** Self-regulation scales, for the same reason. */
 export const SCALE_SHARE_VERSION = 4;
+/** Sets of keyring cards, for the same reason. */
+export const KEYRING_SHARE_VERSION = 5;
 
 /** A link longer than this is unreliable in messengers and e-mail: suggest the file instead. */
 export const MAX_LINK_LENGTH = 8000;
@@ -186,8 +198,24 @@ export interface ScaleSharePayload {
   symbols: SharedSymbol[];
 }
 
+/** A set of keyring cards without ids and dates. A card without a picture keeps its word. */
+export type SharedKeyring = Omit<KeyringSet, 'id' | 'createdAt' | 'updatedAt' | 'cards'> & {
+  cards: { symbolId: string | null; label: string }[];
+};
+
+export interface KeyringSharePayload {
+  app: typeof SHARE_APP;
+  version: typeof KEYRING_SHARE_VERSION;
+  keyring: SharedKeyring;
+  symbols: SharedSymbol[];
+}
+
 /** What a file or a link can bring. */
-export type ReceivedShare = SharePayload | StorySharePayload | TalkSharePayload | ScaleSharePayload;
+export type ReceivedShare =
+  SharePayload | StorySharePayload | TalkSharePayload | ScaleSharePayload | KeyringSharePayload;
+
+export const isKeyringShare = (payload: ReceivedShare): payload is KeyringSharePayload =>
+  'keyring' in payload;
 
 export const isScaleShare = (payload: ReceivedShare): payload is ScaleSharePayload =>
   'scale' in payload;
@@ -416,6 +444,47 @@ export function buildScaleSharePayload(
       app: SHARE_APP,
       version: SCALE_SHARE_VERSION,
       scale: { title, levelCount, levels, orientation, sound },
+      symbols: sharedSymbols(used.values(), compact),
+    },
+    photoSlots,
+  };
+}
+
+/** Prepares a set of keyring cards for sharing, like {@link buildSharePayload} does a board. */
+export function buildKeyringSharePayload(
+  set: KeyringSet,
+  symbols: readonly SharedSymbol[],
+  { includePhotos, compact = false }: BuildOptions,
+): { payload: KeyringSharePayload; photoSlots: number } {
+  const known = new Map(symbols.map((symbol) => [symbol.id, symbol]));
+  const used = new Map<string, SharedSymbol>();
+  let photoSlots = 0;
+  const cards = set.cards.map(({ symbolId, label }) => {
+    const symbol = symbolId ? known.get(symbolId) : undefined;
+    if (!symbol) return { symbolId: null, label };
+    if (symbol.source === 'photo' && !(includePhotos && symbol.imageBase64)) {
+      photoSlots++;
+      return { symbolId: null, label };
+    }
+    used.set(symbol.id, symbol);
+    return { symbolId: symbol.id, label };
+  });
+  const { title, size, labelPosition, letterCase, fontFamily, holeCorner, rounded, sides } = set;
+  return {
+    payload: {
+      app: SHARE_APP,
+      version: KEYRING_SHARE_VERSION,
+      keyring: {
+        title,
+        cards,
+        size,
+        labelPosition,
+        letterCase,
+        fontFamily,
+        holeCorner,
+        rounded,
+        sides,
+      },
       symbols: sharedSymbols(used.values(), compact),
     },
     photoSlots,
@@ -774,7 +843,44 @@ function validateScaleShare(raw: Obj, allowPhotos: boolean): ScaleSharePayload {
   };
 }
 
-/** A board, a story, a communication board or a scale, strictly validated; throws {@link ShareError}. */
+function validateKeyringShare(raw: Obj, allowPhotos: boolean): KeyringSharePayload {
+  const setRaw = obj(raw['keyring']);
+  const symbols = list(raw['symbols'], MAX_KEYRING_CARDS).map((entry) =>
+    symbol(entry, allowPhotos),
+  );
+  const symbolIds = new Set(symbols.map((entry) => entry.id));
+  if (symbolIds.size !== symbols.length) fail();
+  const title = text(setRaw['title'], MAX_KEYRING_TITLE_LENGTH);
+  if (!title.trim()) fail();
+  const usedIds = new Set<string>();
+  const cards = list(setRaw['cards'], MAX_KEYRING_CARDS).map((entry) => {
+    const card = obj(entry);
+    const id = card['symbolId'];
+    if (id !== null && (typeof id !== 'string' || !symbolIds.has(id))) fail();
+    const label = text(card['label'], MAX_KEYRING_LABEL_LENGTH);
+    if (!label.trim()) fail();
+    if (id) usedIds.add(id as string);
+    return { symbolId: id as string | null, label };
+  });
+  return {
+    app: SHARE_APP,
+    version: KEYRING_SHARE_VERSION,
+    keyring: {
+      title,
+      cards,
+      size: oneOf(setRaw['size'], KEYRING_SIZES),
+      labelPosition: oneOf(setRaw['labelPosition'], ['above', 'below', 'none'] as const),
+      letterCase: oneOf(setRaw['letterCase'], ['upper', 'lower', 'asTyped'] as const),
+      fontFamily: oneOf(setRaw['fontFamily'], KEYRING_FONTS),
+      holeCorner: oneOf(setRaw['holeCorner'], KEYRING_HOLE_CORNERS),
+      rounded: bool(setRaw['rounded']),
+      sides: oneOf(setRaw['sides'], KEYRING_SIDES),
+    },
+    symbols: symbols.filter((entry) => usedIds.has(entry.id)),
+  };
+}
+
+/** Anything that can be shared, strictly validated; throws {@link ShareError}. */
 export function validateReceivedShare(
   input: unknown,
   { allowPhotos = true }: ValidateOptions = {},
@@ -785,6 +891,7 @@ export function validateReceivedShare(
       if (raw['version'] === STORY_SHARE_VERSION) return validateStoryShare(raw, allowPhotos);
       if (raw['version'] === TALK_SHARE_VERSION) return validateTalkShare(raw, allowPhotos);
       if (raw['version'] === SCALE_SHARE_VERSION) return validateScaleShare(raw, allowPhotos);
+      if (raw['version'] === KEYRING_SHARE_VERSION) return validateKeyringShare(raw, allowPhotos);
     }
   }
   return validateSharePayload(input, { allowPhotos });

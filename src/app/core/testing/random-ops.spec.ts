@@ -17,6 +17,7 @@ import { recordingIdsOf, type RecordingRecord } from '../recording';
 import { resizeScaleLevels, type Scale, type ScaleLevelCount } from '../scale';
 import {
   decodeShareFile,
+  isKeyringShare,
   isScaleShare,
   isStoryShare,
   isTalkShare,
@@ -629,6 +630,23 @@ const shareScale: Op = {
     const payload = decodeShareFile(await file.blob.text());
     if (!isScaleShare(payload)) throw new Error('Expected a scale');
     const imported = await c.share.importScale(payload);
+    await c.settle();
+    return `${id} -> ${imported.id}`;
+  },
+};
+
+const shareKeyring: Op = {
+  name: 'keyring.share',
+  strict: true,
+  weight: 4,
+  async run(c) {
+    const id = (await pickId(c, 'keyringSets', 0))!;
+    const set = await c.db.keyringSets.get(id);
+    if (!set) return 'none';
+    const file = await c.share.buildFile(set, c.rnd.chance(0.5));
+    const payload = decodeShareFile(await file.blob.text());
+    if (!isKeyringShare(payload)) throw new Error('Expected keyring cards');
+    const imported = await c.share.importKeyring(payload);
     await c.settle();
     return `${id} -> ${imported.id}`;
   },
@@ -1305,6 +1323,7 @@ const OPS: readonly Op[] = [
   shareStory,
   shareTalk,
   shareScale,
+  shareKeyring,
   createStory,
   editStory,
   duplicateStory,
