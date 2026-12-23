@@ -55,3 +55,34 @@ section,
   text-align: center;
   pointer-events: none;
 }
+.story-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-4, 16px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.story-page {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3, 12px);
+  padding: var(--space-4, 16px);
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.story-pictures {
+  display: flex;
+  gap: var(--space-2, 8px);
+}
+.story-pictures img {
+  flex: 0 1 7rem;
+  min-width: 0;
+  max-width: 7rem;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--color-pictogram-bg, #ffffff);
+  border-radius: var(--radius-md, 12px);
+}

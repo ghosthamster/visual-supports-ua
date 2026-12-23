@@ -15,7 +15,8 @@ import {
 } from '../passport';
 import { recordingIdsOf, type RecordingRecord } from '../recording';
 import { resizeScaleLevels, type Scale, type ScaleLevelCount } from '../scale';
-import { decodeShareFile, ShareError } from '../share/board-share';
+import { decodeShareFile, isStoryShare, ShareError } from '../share/board-share';
+import { boardShare } from './share-fixtures';
 import { GRID_SIZES, resizeCells, type GridSize, type TalkBoard } from '../talk-board';
 import { replaceDay, resizeWeek } from '../week';
 import { APP_DB } from '../services/app-db';
@@ -569,8 +570,25 @@ const shareBoard: Op = {
     const board = await c.boards.get(id);
     if (!board) return 'none';
     const file = await c.share.buildFile(board, c.rnd.chance(0.5));
-    const payload = decodeShareFile(await file.blob.text());
+    const payload = boardShare(decodeShareFile(await file.blob.text()));
     const imported = await c.share.importBoard(payload);
+    await c.settle();
+    return `${id} -> ${imported.id}`;
+  },
+};
+
+const shareStory: Op = {
+  name: 'story.share',
+  strict: true,
+  weight: 4,
+  async run(c) {
+    const id = (await pickId(c, 'stories', 0))!;
+    const story = await c.stories.get(id);
+    if (!story) return 'none';
+    const file = await c.share.buildFile(story, c.rnd.chance(0.5));
+    const payload = decodeShareFile(await file.blob.text());
+    if (!isStoryShare(payload)) throw new Error('Expected a story');
+    const imported = await c.share.importStory(payload);
     await c.settle();
     return `${id} -> ${imported.id}`;
   },
@@ -1244,6 +1262,7 @@ const OPS: readonly Op[] = [
   deleteBoard,
   boardFromTemplate,
   shareBoard,
+  shareStory,
   createStory,
   editStory,
   duplicateStory,

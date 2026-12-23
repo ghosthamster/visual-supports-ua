@@ -1,12 +1,12 @@
 <dialog #dialog [attr.aria-labelledby]="id + '-title'" (close)="closed()">
   @if (isOpen()) {
     <div class="share">
-      <h2 [id]="id + '-title'">Поділитися дошкою</h2>
-      <p class="board-name">«{{ board().title }}»</p>
+      <h2 [id]="id + '-title'">{{ words().title }}</h2>
+      <p class="board-name">«{{ title() }}»</p>
 
       @if (photos() > 0) {
         <fieldset class="photos">
-          <legend>Фото на дошці</legend>
+          <legend>{{ words().photos }}</legend>
           <label class="check">
             <input
               type="checkbox"
@@ -22,12 +22,16 @@
         </fieldset>
       }
 
+      @if (story()) {
+        <p>Ваші записи голосу та профіль дитини не передаються.</p>
+      }
+
       <section aria-labelledby="{{ id }}-file">
         <h3 [id]="id + '-file'">Файл</h3>
         <p>
-          Невеликий файл із дошкою. Колега відкриє його на сторінці «Мої дошки».
+          {{ words().file }} {{ words().open }}
           @if (photos() > 0 && !withPhotos()) {
-            Фото в нього не потраплять: ці картки стануть порожніми, а підписи збережуться.
+            {{ words().noPhotosInFile }}
           }
         </p>
         <button type="button" class="primary" [disabled]="busy()" (click)="download()">
@@ -49,14 +53,13 @@
             </p>
           } @else {
             <p>
-              Посилання містить усю дошку, сервера немає.
+              Посилання містить {{ words().whole }}, сервера немає.
               @if (l.photoSlots > 0) {
-                Фото у посилання не додаються: картки з фото ({{ l.photoSlots }}) стануть порожніми,
-                а підписи збережуться. Щоб передати фото, скористайтеся файлом.
+                {{ words().noPhotosInLink(l.photoSlots) }} Щоб передати фото, скористайтеся файлом.
               }
             </p>
             <label>
-              Посилання на дошку
+              {{ words().link }}
               <input #linkField type="text" readonly [value]="l.url" (focus)="linkField.select()" />
             </label>
             <button type="button" class="primary" (click)="copy()">Скопіювати посилання</button>

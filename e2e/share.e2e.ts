@@ -169,11 +169,11 @@ test.describe('sharing a board', () => {
 
   test('broken links and files give a friendly message and save nothing', async ({ page }) => {
     await page.goto('/import#b=zне-посилання');
-    await expect(page.getByRole('alert')).toContainText('Не вдалося відкрити дошку');
+    await expect(page.getByRole('alert')).toContainText('Не вдалося відкрити');
     await page.goto('/import#b=r' + Buffer.from('{"app":"x"}').toString('base64url'));
     await expect(page.getByRole('alert')).toContainText('Це не файл і не посилання');
     await page.goto('/import?b=zне-посилання');
-    await expect(page.getByRole('alert')).toContainText('Не вдалося відкрити дошку');
+    await expect(page.getByRole('alert')).toContainText('Не вдалося відкрити');
     await page.goto('/import?b=r' + Buffer.from('{"app":"x"}').toString('base64url'));
     await expect(page.getByRole('alert')).toContainText('Це не файл і не посилання');
     await expect(page.getByRole('button', { name: 'Зберегти собі' })).toHaveCount(0);
@@ -341,5 +341,67 @@ test.describe('paper sizes', () => {
     }
     await format.selectOption('a4');
     await expect(paper).toHaveValue('a3');
+  });
+});
+
+test.describe('sharing a social story', () => {
+  /** Makes a story from a template and opens its «Поділитися» dialog. */
+  async function shareStory(page: Page): Promise<string> {
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    const title = await page.getByLabel('Назва історії').inputValue();
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    await page.goto('/stories');
+    await page.getByRole('button', { name: `Інші дії для «${title}»` }).click();
+    await page.getByRole('button', { name: 'Поділитися' }).click();
+    await expect(page.getByRole('dialog', { name: 'Поділитися історією' })).toBeVisible();
+    return title;
+  }
+
+  test('link: a colleague previews the story and saves their own copy', async ({
+    page,
+    browser,
+  }) => {
+    const title = await shareStory(page);
+    const link = await page.getByLabel('Посилання на історію').inputValue();
+    expect(link.length).toBeLessThan(8000);
+
+    const colleague = await otherTeacher(browser);
+    await colleague.setViewportSize({ width: 320, height: 640 });
+    await colleague.goto(link);
+    await expect(
+      colleague.getByRole('heading', { level: 1, name: 'Отримана історія' }),
+    ).toBeVisible();
+    await expect(colleague.getByRole('heading', { name: `«${title}»` })).toBeVisible();
+    const pages = await colleague.locator('.story-page').count();
+    expect(pages).toBeGreaterThan(1);
+    await expect(colleague.locator('.story-page img').first()).toBeVisible();
+    expect(await horizontalOverflow(colleague)).toBeLessThanOrEqual(0);
+
+    await colleague.getByRole('button', { name: 'Зберегти собі' }).click();
+    await colleague.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(colleague.getByLabel('Назва історії')).toHaveValue(title);
+    await colleague.goto('/stories');
+    await expect(colleague.getByRole('heading', { level: 3, name: title })).toBeVisible();
+    await colleague.context().close();
+  });
+
+  test('file: saved here, opened with «Відкрити надіслану» there', async ({ page, browser }) => {
+    const title = await shareStory(page);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Завантажити файл' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(`${title}.vsstory.json`);
+
+    const colleague = await otherTeacher(browser);
+    await colleague.goto('/stories');
+    await colleague.getByRole('link', { name: 'Відкрити надіслану' }).click();
+    await colleague.waitForURL('**/import');
+    await colleague.locator('input[type="file"]').setInputFiles((await file.path())!);
+    await expect(colleague.getByRole('heading', { name: `«${title}»` })).toBeVisible();
+    await colleague.getByRole('button', { name: 'Зберегти собі' }).click();
+    await colleague.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await colleague.context().close();
   });
 });

@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NavigationStart, Router } from '@angular/router';
+import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { interval, map } from 'rxjs';
 import { liveQuerySignal } from '../../core/live-query-signal';
 import type { Story } from '../../core/models';
@@ -29,7 +29,7 @@ const FEATURED_STORY_TEMPLATES = 6;
 
 @Component({
   selector: 'app-stories-list-page',
-  imports: [NgTemplateOutlet, StoryCard],
+  imports: [NgTemplateOutlet, RouterLink, StoryCard],
   templateUrl: './stories-list-page.html',
   styleUrls: ['../library/controls.scss', './stories-list-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

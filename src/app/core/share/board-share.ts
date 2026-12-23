@@ -1,5 +1,5 @@
 /**
- * Sharing one board without a server: a small JSON document (a file) or the same document,
+ * Sharing one board or social story without a server: a small JSON document (a file) or the same document,
  * compressed and base64url-encoded, in a link. Everything in this module is pure and treats
  * incoming data as untrusted: nothing is copied from the input except validated fields.
  *
@@ -9,22 +9,33 @@
  */
 import {
   HAIR_OPTIONS,
+  MAX_STORY_PAGE_SYMBOLS,
+  MAX_STORY_PAGES,
+  MIN_STORY_PAGES,
   PAPER_SIZES,
   PRINT_CARD_MODES,
   PRINT_FORMATS,
   SCHEDULE_SHOW_MODES,
   SKIN_OPTIONS,
+  STORY_FONT_SIZES,
   type Board,
   type BoardItem,
   type BoardStyle,
   type BoardType,
   type ScheduleShowMode,
+  type Story,
+  type StoryPage,
 } from '../models';
 
 import { MAX_WEEK_CARDS, parseDays } from '../week';
 
 export const SHARE_APP = 'visual-supports-ua-board';
 export const SHARE_VERSION = 1;
+/**
+ * Stories use the next version. Copies of the app from before stories could be shared read only
+ * version 1, so they say «made by a newer version, refresh the page» instead of «damaged».
+ */
+export const STORY_SHARE_VERSION = 2;
 
 /** A link longer than this is unreliable in messengers and e-mail: suggest the file instead. */
 export const MAX_LINK_LENGTH = 8000;
@@ -41,6 +52,9 @@ const MAX_KEYWORD = MAX_TEXT;
 const MAX_SYMBOLS = 24;
 const MAX_IMAGE_CHARS = 1_500_000;
 const MAX_FONT = 100;
+/** The editor stops at 280; a restored backup may hold a little more. */
+const MAX_STORY_TEXT = 1000;
+const MAX_STORY_SYMBOLS = MAX_STORY_PAGES * MAX_STORY_PAGE_SYMBOLS;
 
 /** Item count limits per board type; the same ones the editor enforces. */
 export const BOARD_ITEM_LIMITS: Record<BoardType, readonly [min: number, max: number]> = {
@@ -68,14 +82,13 @@ export type ShareErrorCode =
   | 'image';
 
 const messages: Record<ShareErrorCode, string> = {
-  format: 'Це не файл і не посилання з дошкою із «Візуальних підтримок».',
-  version: 'Цю дошку створено новішою версією застосунку. Оновіть сторінку й спробуйте ще раз.',
+  format: 'Це не файл і не посилання з дошкою чи історією із «Візуальних підтримок».',
+  version: 'Це створено новішою версією застосунку. Оновіть сторінку й спробуйте ще раз.',
   type: 'Цей тип дошки ще не підтримується у вашій версії застосунку.',
-  'too-large': 'Файл або посилання завелике. Попросіть надіслати дошку ще раз.',
-  corrupt: 'Дані дошки пошкоджені або неповні. Попросіть надіслати дошку ще раз.',
+  'too-large': 'Файл або посилання завелике. Попросіть надіслати ще раз.',
+  corrupt: 'Дані пошкоджені або неповні. Попросіть надіслати ще раз.',
   unsupported: 'Цей браузер не вміє відкривати такі посилання. Попросіть надіслати файл.',
-  image:
-    'Фото в цій дошці пошкоджене, тому дошку не вдалося зберегти. Попросіть надіслати файл ще раз.',
+  image: 'Одне з фото пошкоджене, тому зберегти не вдалося. Попросіть надіслати файл ще раз.',
 };
 
 export class ShareError extends Error {
@@ -105,6 +118,26 @@ export interface SharePayload {
   board: SharedBoard;
   symbols: SharedSymbol[];
 }
+
+/** A story without anything personal or local: no id, dates, child profile or voice recordings. */
+export interface SharedStory {
+  title: string;
+  pages: Omit<StoryPage, 'recordingId'>[];
+  style: Story['style'];
+}
+
+export interface StorySharePayload {
+  app: typeof SHARE_APP;
+  version: typeof STORY_SHARE_VERSION;
+  story: SharedStory;
+  symbols: SharedSymbol[];
+}
+
+/** What a file or a link can bring. */
+export type ReceivedShare = SharePayload | StorySharePayload;
+
+export const isStoryShare = (payload: ReceivedShare): payload is StorySharePayload =>
+  'story' in payload;
 
 // --- Building -----------------------------------------------------------------------------
 
@@ -178,7 +211,19 @@ export function buildSharePayload(
   if (board.header !== undefined) shared.header = board.header;
   if (board.reward) shared.reward = share(board.reward);
 
-  const out: SharedSymbol[] = [...used.values()].map((symbol) => {
+  return {
+    payload: {
+      app: SHARE_APP,
+      version: SHARE_VERSION,
+      board: shared,
+      symbols: sharedSymbols(used.values(), compact),
+    },
+    photoSlots,
+  };
+}
+
+function sharedSymbols(used: Iterable<SharedSymbol>, compact: boolean): SharedSymbol[] {
+  return [...used].map((symbol) => {
     const entry: SharedSymbol = {
       id: symbol.id,
       source: symbol.source,
@@ -189,8 +234,45 @@ export function buildSharePayload(
     if (symbol.source === 'photo' && symbol.imageBase64) entry.imageBase64 = symbol.imageBase64;
     return entry;
   });
+}
+
+/**
+ * Prepares a social story for sharing, like {@link buildSharePayload} does a board. A photo that
+ * is not shared, or a picture the sender no longer has, leaves its page with the text alone.
+ */
+export function buildStorySharePayload(
+  story: Story,
+  symbols: readonly SharedSymbol[],
+  { includePhotos, compact = false }: BuildOptions,
+): { payload: StorySharePayload; photoSlots: number } {
+  // The receiver would refuse such a text; say so now, to the person who can shorten it.
+  if (story.title.length > MAX_TEXT || story.pages.some((p) => p.text.length > MAX_STORY_TEXT)) {
+    fail('too-large');
+  }
+  const known = new Map(symbols.map((symbol) => [symbol.id, symbol]));
+  const used = new Map<string, SharedSymbol>();
+  let photoSlots = 0;
+  const pages = story.pages.map((page) => {
+    const symbolIds: string[] = [];
+    for (const id of page.symbolIds) {
+      const symbol = known.get(id);
+      if (!symbol) continue;
+      if (symbol.source === 'photo' && !(includePhotos && symbol.imageBase64)) {
+        photoSlots++;
+        continue;
+      }
+      symbolIds.push(id);
+      used.set(id, symbol);
+    }
+    return { symbolIds, text: page.text };
+  });
   return {
-    payload: { app: SHARE_APP, version: SHARE_VERSION, board: shared, symbols: out },
+    payload: {
+      app: SHARE_APP,
+      version: STORY_SHARE_VERSION,
+      story: { title: story.title, pages, style: { ...story.style } },
+      symbols: sharedSymbols(used.values(), compact),
+    },
     photoSlots,
   };
 }
@@ -427,14 +509,63 @@ export function validateSharePayload(
   };
 }
 
+function validateStoryShare(raw: Obj, allowPhotos: boolean): StorySharePayload {
+  const storyRaw = obj(raw['story']);
+  const symbols = list(raw['symbols'], MAX_STORY_SYMBOLS).map((entry) =>
+    symbol(entry, allowPhotos),
+  );
+  const symbolIds = new Set(symbols.map((entry) => entry.id));
+  if (symbolIds.size !== symbols.length) fail();
+  const title = text(storyRaw['title']);
+  if (!title.trim()) fail();
+  const usedIds = new Set<string>();
+  const pages = list(storyRaw['pages'], MAX_STORY_PAGES).map((entry) => {
+    const page = obj(entry);
+    const ids = list(page['symbolIds'], MAX_STORY_PAGE_SYMBOLS).map((id) => {
+      if (typeof id !== 'string' || !symbolIds.has(id)) fail();
+      usedIds.add(id);
+      return id;
+    });
+    return { symbolIds: ids, text: text(page['text'], MAX_STORY_TEXT) };
+  });
+  if (pages.length < MIN_STORY_PAGES) fail();
+  const styleRaw = obj(storyRaw['style']);
+  const font = optText(styleRaw['fontFamily'], MAX_FONT);
+  const storyStyle: Story['style'] = {
+    fontSize: oneOf(styleRaw['fontSize'], STORY_FONT_SIZES),
+    letterCase: oneOf(styleRaw['letterCase'], ['upper', 'lower', 'asTyped'] as const),
+  };
+  if (font !== undefined) storyStyle.fontFamily = /andika/i.test(font) ? 'Andika' : 'Nunito';
+  return {
+    app: SHARE_APP,
+    version: STORY_SHARE_VERSION,
+    story: { title, pages, style: storyStyle },
+    symbols: symbols.filter((entry) => usedIds.has(entry.id)),
+  };
+}
+
+/** A board or a story, strictly validated; throws {@link ShareError}. */
+export function validateReceivedShare(
+  input: unknown,
+  { allowPhotos = true }: ValidateOptions = {},
+): ReceivedShare {
+  if (typeof input === 'object' && input !== null && !Array.isArray(input)) {
+    const raw = input as Obj;
+    if (raw['app'] === SHARE_APP && raw['version'] === STORY_SHARE_VERSION) {
+      return validateStoryShare(raw, allowPhotos);
+    }
+  }
+  return validateSharePayload(input, { allowPhotos });
+}
+
 // --- File ---------------------------------------------------------------------------------
 
-export function encodeShareFile(payload: SharePayload): string {
+export function encodeShareFile(payload: ReceivedShare): string {
   return JSON.stringify(payload);
 }
 
 /** Parses the text of a shared file; throws {@link ShareError}. */
-export function decodeShareFile(content: string): SharePayload {
+export function decodeShareFile(content: string): ReceivedShare {
   if (content.length > MAX_FILE_CHARS) fail('too-large');
   let parsed: unknown;
   try {
@@ -442,7 +573,7 @@ export function decodeShareFile(content: string): SharePayload {
   } catch {
     return fail('format');
   }
-  return validateSharePayload(parsed);
+  return validateReceivedShare(parsed);
 }
 
 // --- Link ---------------------------------------------------------------------------------
@@ -507,7 +638,7 @@ export const canDecompress = (): boolean =>
   typeof DecompressionStream === 'function' && typeof ReadableStream === 'function';
 
 /** The value of the `b` query parameter: a mode letter, then base64url. Never contains photos. */
-export async function encodeLinkParam(payload: SharePayload): Promise<string> {
+export async function encodeLinkParam(payload: ReceivedShare): Promise<string> {
   const json = new TextEncoder().encode(JSON.stringify(payload));
   if (canCompress()) {
     try {
@@ -523,7 +654,7 @@ export async function encodeLinkParam(payload: SharePayload): Promise<string> {
 }
 
 /** Decodes the `b` parameter of an import link; throws {@link ShareError}. */
-export async function decodeLinkParam(param: string): Promise<SharePayload> {
+export async function decodeLinkParam(param: string): Promise<ReceivedShare> {
   if (param.length > MAX_LINK_PARAM_CHARS) fail('too-large');
   if (param.length < 2) fail('format');
   const mode = param[0] as LinkMode | string;
@@ -555,7 +686,7 @@ export async function decodeLinkParam(param: string): Promise<SharePayload> {
   } catch {
     return fail();
   }
-  return validateSharePayload(parsed, { allowPhotos: false });
+  return validateReceivedShare(parsed, { allowPhotos: false });
 }
 
 /**

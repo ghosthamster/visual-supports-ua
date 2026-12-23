@@ -1,12 +1,12 @@
-<h1>Отримана дошка</h1>
+<h1>{{ story() ? 'Отримана історія' : 'Отримана дошка' }}</h1>
 
 @if (loading()) {
-  <p role="status">Відкриваємо дошку…</p>
+  <p role="status">Відкриваємо…</p>
 }
 
 @if (error()) {
   <div class="problem" role="alert">
-    <h2>Не вдалося відкрити дошку</h2>
+    <h2>Не вдалося відкрити</h2>
     <p>{{ error() }}</p>
   </div>
 }
@@ -32,23 +32,40 @@
         />
       </div>
     </div>
-    @if (saveError()) {
-      <p role="alert">{{ saveError() }}</p>
+    <ng-container *ngTemplateOutlet="saveRow" />
+  </section>
+} @else if (story(); as story) {
+  <section class="received" aria-labelledby="received-title">
+    <h2 id="received-title">«{{ story.title }}»</h2>
+    <p>
+      Соціальна історія. Перегляньте її й збережіть до своїх. Вона з’явиться як нова: ваші історії
+      не зміняться.
+    </p>
+    @if (photoCount() > 0) {
+      <p>У цій історії є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
     }
-    <div class="row">
-      <button type="button" class="primary" [disabled]="saving()" (click)="save()">
-        Зберегти собі
-      </button>
-      <a routerLink="/">Не зберігати</a>
-    </div>
-    <small class="credit">{{ attribution }}</small>
+    <ol class="story-pages">
+      @for (page of story.pages; track $index) {
+        <li class="story-page">
+          @if (page.symbolIds.length) {
+            <span class="story-pictures">
+              @for (id of page.symbolIds; track $index) {
+                <img crossorigin="anonymous" [src]="images()[id]" [alt]="labels()[id]" />
+              }
+            </span>
+          }
+          <span>{{ page.text }}</span>
+        </li>
+      }
+    </ol>
+    <ng-container *ngTemplateOutlet="saveRow" />
   </section>
 } @else if (!loading()) {
   <section class="pick" aria-labelledby="pick-title">
-    <h2 id="pick-title">Відкрити файл із дошкою</h2>
+    <h2 id="pick-title">Відкрити файл із дошкою або історією</h2>
     <p>
-      Якщо вам надіслали файл дошки, виберіть його тут або перетягніть на цю сторінку. Якщо
-      надіслали посилання, просто відкрийте його.
+      Якщо вам надіслали файл дошки чи історії, виберіть його тут або перетягніть на цю сторінку.
+      Якщо надіслали посилання, просто відкрийте його.
     </p>
     <div class="row">
       <button type="button" class="primary" (click)="chooser.click()">Вибрати файл</button>
@@ -59,12 +76,25 @@
       type="file"
       hidden
       accept=".json,application/json"
-      aria-label="Файл із дошкою"
+      aria-label="Файл із дошкою або історією"
       (change)="openFile(chooser.files?.[0]); chooser.value = ''"
     />
   </section>
 }
 
 @if (dragging()) {
-  <div class="drop" aria-hidden="true">Відпустіть файл тут, щоб відкрити дошку</div>
+  <div class="drop" aria-hidden="true">Відпустіть файл тут, щоб відкрити</div>
 }
+
+<ng-template #saveRow>
+  @if (saveError()) {
+    <p role="alert">{{ saveError() }}</p>
+  }
+  <div class="row">
+    <button type="button" class="primary" [disabled]="saving()" (click)="save()">
+      Зберегти собі
+    </button>
+    <a [routerLink]="story() ? '/stories' : '/'">Не зберігати</a>
+  </div>
+  <small class="credit">{{ attribution }}</small>
+</ng-template>

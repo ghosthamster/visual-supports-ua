@@ -7,6 +7,7 @@ import { BoardShareService } from '../../core/services/board-share.service';
 import { setupTestDb } from '../../core/services/test-db';
 import {
   buildSharePayload,
+  buildStorySharePayload,
   encodeLinkParam,
   type SharedSymbol,
 } from '../../core/share/board-share';
@@ -99,6 +100,31 @@ describe('ImportPage', () => {
     expect(root.querySelector('#received-title')?.textContent).toBe('«Ранок у класі»');
   });
 
+  it('previews a received story as pages and saves it to the stories', async () => {
+    const { payload } = buildStorySharePayload(
+      {
+        id: 'x',
+        title: 'Я мию руки',
+        pages: [{ symbolIds: [wash.id], text: 'Я мию руки з милом.' }],
+        style: { fontSize: 'L', letterCase: 'asTyped' },
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      [wash],
+      { includePhotos: false },
+    );
+    await open(await encodeLinkParam(payload));
+    expect(root.querySelector('h1')?.textContent).toBe('Отримана історія');
+    expect(root.querySelector('.story-page')?.textContent).toContain('Я мию руки з милом.');
+    expect(root.querySelector('.story-page img')?.getAttribute('alt')).toBe('мити руки');
+    root.querySelector<HTMLButtonElement>('button.primary')!.click();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+    const saved = await service['db'].stories.toArray();
+    expect(saved).toHaveLength(1);
+    expect(navigate).toHaveBeenCalledWith(['/stories', saved[0].id, 'edit']);
+    expect(await service['db'].boards.count()).toBe(0);
+  });
+
   it('saves a copy and opens the editor', async () => {
     await open(await link());
     root.querySelector<HTMLButtonElement>('button.primary')!.click();
@@ -125,7 +151,7 @@ describe('ImportPage', () => {
 
   it('offers a file picker when opened without a link', async () => {
     await open();
-    expect(root.querySelector('h2')?.textContent).toBe('Відкрити файл із дошкою');
+    expect(root.querySelector('h2')?.textContent).toBe('Відкрити файл із дошкою або історією');
     const input = root.querySelector<HTMLInputElement>('input[type="file"]')!;
     expect(input.accept).toContain('.json');
   });
@@ -259,7 +285,7 @@ describe('ImportPage', () => {
     await fixture.whenStable();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Фото в цій дошці');
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Одне з фото');
     });
     expect(root.textContent).not.toContain('місце в браузері');
     expect(navigate).not.toHaveBeenCalled();

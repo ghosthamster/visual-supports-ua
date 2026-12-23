@@ -1,7 +1,7 @@
 // The tests below corrupt single fields of a valid payload, so they work on loosely typed JSON.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Board } from '../models';
+import type { Board, Story } from '../models';
 import {
   MAX_FILE_CHARS,
   MAX_INFLATED_BYTES,
@@ -11,6 +11,7 @@ import {
   SHARE_APP,
   buildImportUrl,
   buildSharePayload,
+  buildStorySharePayload,
   decodeLinkParam,
   decodeShareFile,
   encodeLinkParam,
@@ -18,10 +19,12 @@ import {
   linkParamOf,
   parseArasaacId,
   shareErrorMessage,
+  validateReceivedShare,
   validateSharePayload,
   type SharePayload,
   type SharedSymbol,
 } from './board-share';
+import { boardShare } from '../testing/share-fixtures';
 
 const PHOTO_DATA = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
 
@@ -227,7 +230,7 @@ describe('file round trip', () => {
     });
     for (const original of [schedule, choice, token]) {
       const { payload } = buildSharePayload(original, library, { includePhotos: false });
-      const decoded = decodeShareFile(encodeShareFile(payload));
+      const decoded = boardShare(decodeShareFile(encodeShareFile(payload)));
       expect(decoded).toEqual(payload);
       expect(decoded.board.type).toBe(original.type);
       expect(decoded.board.style).toEqual(original.style);
@@ -662,5 +665,81 @@ describe('validateSharePayload', () => {
     const payload: Partial<SharePayload> = raw();
     delete payload.version;
     expect(() => validateSharePayload(payload)).toThrow(ShareError);
+  });
+});
+
+describe('shared stories', () => {
+  const story: Story = {
+    id: 'local-story',
+    title: 'Я мию руки',
+    pages: [
+      { symbolIds: [wash.id, photo.id], text: 'Я мию руки.' },
+      { symbolIds: [], text: '' },
+    ],
+    style: { fontSize: 'L', letterCase: 'asTyped' },
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const rawStory = (): any =>
+    JSON.parse(
+      JSON.stringify(buildStorySharePayload(story, library, { includePhotos: true }).payload),
+    );
+
+  it('uses a version that copies of the app from before stories answer with «newer version»', () => {
+    const payload = rawStory();
+    expect(payload.version).toBe(2);
+    // What those copies run.
+    expect(() => validateSharePayload(payload)).toThrow(/новішою версією/);
+  });
+
+  it('keeps boards on version 1, so those copies still open them', () => {
+    expect(raw().version).toBe(1);
+  });
+
+  it('round-trips through a file and a link', async () => {
+    expect(decodeShareFile(encodeShareFile(rawStory()))).toEqual(rawStory());
+    const { payload } = buildStorySharePayload(story, library, {
+      includePhotos: false,
+      compact: true,
+    });
+    expect(await decodeLinkParam(await encodeLinkParam(payload))).toEqual(payload);
+  });
+
+  it('never takes photos from a link', async () => {
+    await expectCode(decodeLinkParam(await encodeLinkParam(rawStory())), 'corrupt');
+  });
+
+  it('rejects anything malformed and copies nothing unknown', () => {
+    const cases: ((value: any) => void)[] = [
+      (v) => (v.story = null),
+      (v) => (v.story.title = '  '),
+      (v) => (v.story.title = 'х'.repeat(201)),
+      (v) => (v.story.pages = []),
+      (v) => (v.story.pages = Array(21).fill({ symbolIds: [], text: '' })),
+      (v) => (v.story.pages[0].symbolIds = ['arasaac:999']),
+      (v) => (v.story.pages[0].symbolIds = [wash.id, wash.id, wash.id]),
+      (v) => (v.story.pages[0].text = 5),
+      (v) => (v.story.pages[0].text = 'х'.repeat(1001)),
+      (v) => (v.story.style.fontSize = 'XXL'),
+      (v) => (v.story.style.letterCase = 'x'),
+      (v) => (v.symbols[0].id = 'javascript:1'),
+      (v) => (v.symbols[1].imageBase64 = 'data:image/svg+xml;base64,AAAA'),
+      (v) => v.symbols.push(v.symbols[0]),
+    ];
+    for (const [i, corrupt] of cases.entries()) {
+      const bad = rawStory();
+      corrupt(bad);
+      expect(() => validateReceivedShare(bad), `case ${i}`).toThrow(ShareError);
+    }
+    const extra = rawStory();
+    extra.story.pages[0].recordingId = 'r1';
+    extra.story.childProfileId = 'c1';
+    extra.symbols[0].imageUrl = 'https://example.com/x.png';
+    expect(validateReceivedShare(extra)).toEqual(rawStory());
+  });
+
+  it('tells the sender when a text is too long to be received', () => {
+    const long = { ...story, pages: [{ symbolIds: [], text: 'х'.repeat(1001) }] };
+    expect(() => buildStorySharePayload(long, [], { includePhotos: false })).toThrow(ShareError);
   });
 });
