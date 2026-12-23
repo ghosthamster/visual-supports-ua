@@ -64,7 +64,20 @@
               {{ words().link }}
               <input #linkField type="text" readonly [value]="l.url" (focus)="linkField.select()" />
             </label>
-            <button type="button" class="primary" (click)="copy()">Скопіювати посилання</button>
+            @if (copyFailed()) {
+              <p #copyProblem role="alert">
+                Не вдалося скопіювати автоматично. Посилання вище виділено: скопіюйте його вручну.
+              </p>
+            }
+            <!-- The name stays the same: the status below is the one announcement. -->
+            <button
+              type="button"
+              class="primary"
+              aria-label="Скопіювати посилання"
+              (click)="copy()"
+            >
+              {{ copied() ? 'Скопійовано ✓' : 'Скопіювати посилання' }}
+            </button>
           }
         }
         @if (canShare) {

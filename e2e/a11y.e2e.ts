@@ -343,6 +343,9 @@ for (const theme of THEMES) {
       await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('пити');
       await expect(picker.locator('[data-tile^="search:"]').first()).toBeVisible();
       await expectNoSeriousViolations(page);
+      await picker.getByText('Вигляд людей').click();
+      await expect(picker.getByLabel('Колір шкіри')).toBeVisible();
+      await expectNoSeriousViolations(page);
     });
 
     test('running visual timer', async ({ page }) => {

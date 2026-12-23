@@ -28,6 +28,20 @@ section,
 .preview:has(app-week-board) {
   min-width: 50rem;
 }
+/* About sheets of paper: of no use before the board is saved. */
+.preview ::ng-deep .print-fit-hint {
+  display: none;
+}
+/* A phone shows the whole board smaller, so its cards keep their width and their words. */
+@media (max-width: 40rem) {
+  .preview {
+    padding: var(--space-2, 8px);
+  }
+  /* A week keeps its own width and scrolls sideways, so smaller text would gain nothing. */
+  .preview:not(:has(app-week-board)) app-board-view {
+    zoom: 0.7;
+  }
+}
 .credit {
   color: var(--muted);
 }

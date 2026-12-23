@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
@@ -22,6 +23,9 @@ import type { TalkBoard } from '../../core/talk-board';
 import { ShareError } from '../../core/share/board-share';
 
 let nextId = 0;
+
+/** How long the copy button says that the link was copied. */
+const COPIED_MS = 4000;
 
 /** The words that differ between the kinds of things to share. */
 const BOARD_WORDS = {
@@ -124,6 +128,7 @@ export class ShareDialog {
 
   protected readonly id = `share-${nextId++}`;
   protected readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly copyProblem = viewChild<ElementRef<HTMLElement>>('copyProblem');
   private readonly linkField = viewChild<ElementRef<HTMLInputElement>>('linkField');
 
   // Link building, downloads and clipboard writes can finish after another open.
@@ -135,11 +140,21 @@ export class ShareDialog {
   protected readonly status = signal('');
   protected readonly error = signal('');
   protected readonly busy = signal(false);
+  /** The copy button itself says «Скопійовано»: on a phone the status line is below the fold. */
+  protected readonly copied = signal(false);
+  /** Said beside the button, for the same reason. */
+  protected readonly copyFailed = signal(false);
+  private copiedTimer?: ReturnType<typeof setTimeout>;
   protected readonly canShare = typeof navigator !== 'undefined' && !!navigator.share;
   protected readonly photos = signal(0);
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.copiedTimer));
+  }
+
   open(): void {
     this.session++;
+    this.showCopied(false);
     this.busy.set(false);
     this.withPhotos.set(false);
     this.photos.set(0);
@@ -216,15 +231,30 @@ export class ShareDialog {
     this.error.set('');
     try {
       await navigator.clipboard.writeText(link.url);
-      if (session === this.session) this.status.set('Посилання скопійовано.');
+      if (session !== this.session) return;
+      this.showCopied(true);
+      this.status.set('Посилання скопійовано.');
     } catch {
       if (session !== this.session) return;
+      this.showCopied(false);
       // No clipboard access (an insecure page, or a denied permission): let them copy by hand.
       const field = this.linkField()?.nativeElement;
       field?.focus();
       field?.select();
-      this.status.set('Не вдалося скопіювати автоматично. Посилання виділено: натисніть Ctrl+C.');
+      this.status.set('');
+      this.copyFailed.set(true);
+      afterNextRender(
+        () => this.copyProblem()?.nativeElement.scrollIntoView?.({ block: 'nearest' }),
+        { injector: this.injector },
+      );
     }
+  }
+
+  private showCopied(copied: boolean): void {
+    clearTimeout(this.copiedTimer);
+    this.copied.set(copied);
+    this.copyFailed.set(false);
+    if (copied) this.copiedTimer = setTimeout(() => this.copied.set(false), COPIED_MS);
   }
 
   protected async shareNatively(): Promise<void> {

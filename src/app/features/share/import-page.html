@@ -21,6 +21,7 @@
     @if (photoCount() > 0) {
       <p>У цій дошці є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
     }
+    <ng-container *ngTemplateOutlet="saveRow" />
     <p class="sr-only">Картки: {{ summary() }}.</p>
     <div class="preview-window">
       <div class="preview" inert aria-hidden="true">
@@ -32,7 +33,6 @@
         />
       </div>
     </div>
-    <ng-container *ngTemplateOutlet="saveRow" />
   </section>
 } @else if (story(); as story) {
   <section class="received" aria-labelledby="received-title">
@@ -44,6 +44,7 @@
     @if (photoCount() > 0) {
       <p>У цій історії є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
     }
+    <ng-container *ngTemplateOutlet="saveRow" />
     <ol class="story-pages">
       @for (page of story.pages; track $index) {
         <li class="story-page">
@@ -58,7 +59,6 @@
         </li>
       }
     </ol>
-    <ng-container *ngTemplateOutlet="saveRow" />
   </section>
 } @else if (talkBoard(); as board) {
   <section class="received" aria-labelledby="received-title">
@@ -70,6 +70,7 @@
     @if (photoCount() > 0) {
       <p>У цій дошці є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
     }
+    <ng-container *ngTemplateOutlet="saveRow" />
     <ul class="talk-cells">
       @for (cell of board.cells; track $index) {
         @if (cell) {
@@ -82,7 +83,6 @@
         }
       }
     </ul>
-    <ng-container *ngTemplateOutlet="saveRow" />
   </section>
 } @else if (scale(); as scale) {
   <section class="received" aria-labelledby="received-title">
@@ -94,6 +94,7 @@
     @if (photoCount() > 0) {
       <p>На цій шкалі є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
     }
+    <ng-container *ngTemplateOutlet="saveRow" />
     <ol class="scale-levels">
       @for (level of scale.levels; track level.number) {
         <li class="scale-level" [style.border-left-color]="level.color">
@@ -112,7 +113,6 @@
         </li>
       }
     </ol>
-    <ng-container *ngTemplateOutlet="saveRow" />
   </section>
 } @else if (keyring(); as set) {
   <section class="received" aria-labelledby="received-title">
@@ -124,6 +124,7 @@
     @if (photoCount() > 0) {
       <p>На цих картках є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
     }
+    <ng-container *ngTemplateOutlet="saveRow" />
     <ul class="talk-cells">
       @for (card of set.cards; track $index) {
         <li class="story-page">
@@ -134,7 +135,6 @@
         </li>
       }
     </ul>
-    <ng-container *ngTemplateOutlet="saveRow" />
   </section>
 } @else if (!loading()) {
   <section class="pick" aria-labelledby="pick-title">
@@ -158,10 +158,15 @@
   </section>
 }
 
+@if (payload()) {
+  <small class="credit">{{ attribution }}</small>
+}
+
 @if (dragging()) {
   <div class="drop" aria-hidden="true">Відпустіть файл тут, щоб відкрити</div>
 }
 
+<!-- Above the preview, so a long board does not push the buttons off a phone screen. -->
 <ng-template #saveRow>
   @if (saveError()) {
     <p role="alert">{{ saveError() }}</p>
@@ -172,5 +177,4 @@
     </button>
     <a [routerLink]="section()">Не зберігати</a>
   </div>
-  <small class="credit">{{ attribution }}</small>
 </ng-template>
