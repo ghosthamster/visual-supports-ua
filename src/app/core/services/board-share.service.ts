@@ -133,9 +133,12 @@ export class BoardShareService {
     return payload;
   }
 
-  /** How many different personal photos the board or story uses. */
-  countPhotos(item: Shareable): number {
-    return usedSymbolIds(item).filter(isPhotoId).length;
+  /**
+   * How many different personal photos could be sent. Only stored ones count: a communication board
+   * may name a photo this device never had (one that did not travel, or was missing in a backup).
+   */
+  countPhotos(item: Shareable): Promise<number> {
+    return this.db.symbols.where(':id').anyOf(usedSymbolIds(item).filter(isPhotoId)).count();
   }
 
   async buildFile(item: Shareable, includePhotos: boolean): Promise<ShareFile> {
@@ -219,6 +222,7 @@ export class BoardShareService {
         text: page.text,
       })),
       style: { ...shared.style },
+      ...(shared.autoRead ? { autoRead: true } : {}),
       createdAt: now,
       updatedAt: now,
     };

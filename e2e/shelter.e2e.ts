@@ -356,7 +356,8 @@ test.describe('the shelter pack', () => {
     await page.goto('/kid/setup');
     await expect(page.locator('.selected-item .item-title')).toHaveText(['Укриття']);
     await launchKidScreen(page, 1);
-    await page.getByRole('button', { name: 'Укриття' }).click();
+    // A quick double tap opens the pack, not whatever tile then lies under the finger.
+    await page.getByRole('button', { name: 'Укриття' }).dblclick();
     await expect(page).toHaveURL(/\/kid\?group=shelter$/);
     await expect(page.locator('.kid-tile')).toHaveCount(5);
     await expect(page.getByRole('heading', { level: 1, name: 'Укриття' })).toBeFocused();
@@ -377,6 +378,8 @@ test.describe('the shelter pack', () => {
     expect(wideBack.y + wideBack.height).toBeLessThanOrEqual(wideFirst.y);
 
     // Every item returns to the pack, also after a reload.
+    await page.waitForTimeout(600);
+    await expect(page).toHaveURL(/\/kid\?group=shelter$/);
     for (let i = 0; i < 5; i++) {
       await page.locator('.kid-tile').nth(i).click();
       await expect(page).toHaveURL(/from=kid&group=shelter$/);
@@ -393,6 +396,7 @@ test.describe('the shelter pack', () => {
     await expect(page.getByRole('button', { name: 'Укриття' })).toBeFocused();
 
     // The adult gate works from inside the pack too.
+    await page.waitForTimeout(600); // Taps right after the tiles change are ignored.
     await page.getByRole('button', { name: 'Укриття' }).click();
     await expect(page.locator('.kid-tile')).toHaveCount(5);
     await exitAsAdult(page);

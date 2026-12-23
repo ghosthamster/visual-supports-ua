@@ -70,6 +70,10 @@ export class ImportPage {
     if (this.story()) return '/stories';
     return this.talkBoard() ? '/talk' : '/';
   });
+  protected readonly heading = computed(() => {
+    if (this.story()) return 'Отримана історія';
+    return this.payload() ? 'Отримана дошка' : 'Відкрити надіслане';
+  });
   protected readonly typeName = computed(
     () => templates.find((entry) => entry.type === this.preview()?.type)?.title ?? '',
   );

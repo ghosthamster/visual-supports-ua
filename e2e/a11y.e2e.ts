@@ -70,7 +70,7 @@ for (const theme of THEMES) {
       ['kid home setup', '/kid/setup', 'Дитячий екран'],
       ['settings', '/settings', 'Налаштування'],
       ['about', '/about', 'Про проєкт'],
-      ['import: pick a file', '/import', 'Отримана дошка'],
+      ['import: pick a file', '/import', 'Відкрити надіслане'],
     ];
     for (const [name, url, heading] of pages) {
       test(name, async ({ page }) => {
@@ -318,7 +318,8 @@ for (const theme of [...THEMES, 'contrast']) {
     await page.getByRole('button', { name: 'Додати укриття' }).click();
     await expectNoSeriousViolations(page);
     await page.getByRole('button', { name: 'Відкрити дитячий екран' }).click();
-    await page.getByRole('button', { name: 'Укриття' }).click();
+    await expect(page).toHaveURL(/\/kid$/);
+    await page.locator('.kid-tile').click();
     await expect(page.locator('.kid-tile')).toHaveCount(5);
     await expectNoSeriousViolations(page);
   });
