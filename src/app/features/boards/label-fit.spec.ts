@@ -57,6 +57,12 @@ describe('fitLabel', () => {
     expect(two.pt).toBeGreaterThanOrEqual(7);
   });
 
+  it('breaks after a slash between words, as the browser does', () => {
+    const narrow = box({ widthMm: 40, maxPt: 13 });
+    expect(fitLabel('допоможіть/зачекайте', narrow)).toEqual({ pt: 13, lines: 2, fits: true });
+    expect(fitLabel('12/2', box({ widthMm: 8, maxPt: 13 })).lines).toBe(1);
+  });
+
   it('says so when no size is enough, and stays readable', () => {
     expect(fitLabel('я'.repeat(60), box())).toEqual({ pt: 9, lines: 3, fits: false });
     expect(fitLabel('слово '.repeat(40), box({ maxPt: 8 }))).toMatchObject({ pt: 8, fits: false });
