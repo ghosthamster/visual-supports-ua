@@ -516,3 +516,45 @@ test('keyring cards travel by link and by file, and open in the editor', async (
   await expect(colleague.locator('.talk-cells li')).toHaveCount(cards);
   await colleague.context().close();
 });
+
+for (const editor of [
+  { path: '/talk', start: '.topics button', title: 'Назва дошки', link: 'дошку' },
+  { path: '/scales', start: '.template-card', title: 'Назва шкали', link: 'шкалу' },
+  { path: '/keyrings', start: '.preset-card', title: 'Назва набору', link: 'набір' },
+  { path: '/stories', start: '.template-tile', title: 'Назва історії', link: 'історію' },
+]) {
+  test(`the editor in ${editor.path} shares what is on the screen`, async ({ page, browser }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(editor.path);
+    await page.locator(editor.start).first().click();
+    const title = page.getByLabel(editor.title);
+    await title.fill('Для колеги');
+    const share = page.getByRole('button', { name: 'Поділитися' });
+    await share.click();
+    const link = await page.getByLabel(`Посилання на ${editor.link}`).inputValue();
+    await page.keyboard.press('Escape');
+    await expect(share).toBeFocused();
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+
+    const colleague = await otherTeacher(browser);
+    await colleague.goto(link);
+    await expect(colleague.getByText('Для колеги').first()).toBeVisible();
+    await colleague.context().close();
+  });
+}
+
+test('a scale or a card without words cannot be shared until it has them', async ({ page }) => {
+  for (const [path, start, field] of [
+    ['/scales', '.template-card', 'Назва шкали'],
+    ['/keyrings', '.preset-card', 'Назва набору'],
+  ]) {
+    await page.goto(path);
+    await page.locator(start).first().click();
+    const share = page.getByRole('button', { name: 'Поділитися' });
+    await page.getByLabel(field).fill('');
+    await expect(share).toBeDisabled();
+    await page.getByLabel(field).fill('Знову є назва');
+    await expect(share).toBeEnabled();
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+  }
+});

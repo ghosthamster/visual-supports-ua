@@ -50,6 +50,7 @@
     >
       Дублювати
     </button>
+    <button type="button" class="vs-btn vs-btn--quiet" (click)="share.open()">Поділитися</button>
     <a class="vs-btn vs-btn--secondary" [routerLink]="['/stories', story.id, 'print']">Друк</a>
     <a class="vs-btn read-btn" [routerLink]="['/stories', story.id, 'read']">
       <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -58,6 +59,8 @@
       Читати
     </a>
   </div>
+
+  <app-share-dialog #share [story]="story" />
 
   @if (session.status() === 'conflict') {
     <div class="conflict" role="alert">
@@ -153,8 +156,7 @@
     <summary>Як записати голос?</summary>
     <p>
       Запис триває до {{ maxRecordingSeconds }} с. Він зберігається на цьому пристрої та входить до
-      резервної копії, якщо ви зберігаєте її із записами. У посилання для обміну запис не
-      потрапляє.
+      резервної копії, якщо ви зберігаєте її із записами. У посилання для обміну запис не потрапляє.
     </p>
   </details>
 

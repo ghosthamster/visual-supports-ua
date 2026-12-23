@@ -1,9 +1,11 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   input,
   signal,
   viewChild,
@@ -100,6 +102,7 @@ const KEYRING_WORDS: typeof BOARD_WORDS = {
 })
 export class ShareDialog {
   private readonly service = inject(BoardShareService);
+  private readonly injector = inject(Injector);
   /** Give one of the five. */
   readonly board = input<Board>();
   readonly story = input<Story>();
@@ -146,8 +149,16 @@ export class ShareDialog {
     this.error.set('');
     this.isOpen.set(true);
     this.dialog().nativeElement.showModal();
-    void this.lookForPhotos(this.session);
-    void this.prepareLink(this.session);
+    // The tap on «Поділитися» can also be what ends an edit in a text field: the changed item
+    // arrives with the next render, and the link must carry it.
+    const session = this.session;
+    afterNextRender(
+      () => {
+        void this.lookForPhotos(session);
+        void this.prepareLink(session);
+      },
+      { injector: this.injector },
+    );
   }
 
   protected close(): void {

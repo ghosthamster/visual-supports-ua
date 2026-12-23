@@ -34,6 +34,7 @@ import {
   setPageText,
 } from './story-pages';
 import { StorySession } from './story-session';
+import { ShareDialog } from '../share/share-dialog';
 
 interface PickTarget {
   pageIndex: number;
@@ -42,7 +43,7 @@ interface PickTarget {
 
 @Component({
   selector: 'app-story-editor-page',
-  imports: [RouterLink, StoryLoadState, SymbolPicker, VoiceRecorder],
+  imports: [RouterLink, StoryLoadState, ShareDialog, SymbolPicker, VoiceRecorder],
   providers: [StorySession],
   templateUrl: './story-editor-page.html',
   styleUrl: './story-editor-page.scss',
