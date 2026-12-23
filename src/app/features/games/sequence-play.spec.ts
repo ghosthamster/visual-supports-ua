@@ -595,4 +595,28 @@ describe('SequencePlay', () => {
       }
     });
   });
+
+  it('accepts free steps in any order, step by step and with «Перевірити»', () => {
+    const order = [0, 3, 1, 2, 4];
+    for (const errorless of [true, false]) {
+      cues.again.mockClear();
+      const { card, slots, click, text, button } = start({ errorless, ids: ['pack-backpack'] });
+      order.forEach((step, slot) => {
+        click(card(step));
+        click(slots()[slot]);
+      });
+      if (!errorless) click(button('Перевірити')!);
+      expect(text()).toContain('Готово!');
+      expect(cues.again).not.toHaveBeenCalled();
+      expect(slots()[1].getAttribute('aria-label')).toContain('покласти пенал');
+    }
+  });
+
+  it('still returns a free step from a place outside its group', () => {
+    const { card, slots, click, text } = start({ ids: ['pack-backpack'] });
+    click(card(1));
+    click(slots()[4]);
+    expect(slots()[4].getAttribute('aria-label')).toBe('Місце 5, порожнє');
+    expect(text()).toContain('Спробуй ще раз');
+  });
 });

@@ -19,7 +19,7 @@ import {
   shuffled,
   shuffleSequence,
 } from './generator';
-import { findBuiltinSequence } from './sequences';
+import { findBuiltinSequence, freeOrderNotes, isRightOrder } from './sequences';
 import {
   cleanLabel,
   layoutTracing,
@@ -36,6 +36,8 @@ export interface SequenceCard {
   step: number;
   symbol: SymbolRecord;
   label: string;
+  /** Steps of one group are interchangeable; a teacher's own steps have none. */
+  group?: string;
 }
 
 export type Sheet =
@@ -57,6 +59,8 @@ export type Sheet =
       kind: 'sequence-key';
       cards: SequenceCard[];
       size: SequencingSize;
+      /** Which steps may change places, in plain words. */
+      notes: string[];
     }
   | {
       kind: 'connect';
@@ -301,7 +305,8 @@ function sequencing(config: ActivityConfig, symbols: Map<string, SymbolRecord>):
     }
     ordered = preset.steps.flatMap((item, index) => {
       const symbol = resolve('word:' + item.word);
-      return symbol ? [{ step: index + 1, symbol, label: item.label || symbol.labelUk }] : [];
+      if (!symbol) return [];
+      return [{ step: index + 1, symbol, label: item.label || symbol.labelUk, group: item.group }];
     });
   } else {
     ordered = customSteps.flatMap((item) => {
@@ -316,10 +321,12 @@ function sequencing(config: ActivityConfig, symbols: Map<string, SymbolRecord>):
       hint: 'Додайте щонайменше ' + SEQUENCING_MIN_STEPS + ' кроки, щоб скласти послідовність.',
     };
   }
-  const cards = shuffleSequence(ordered, config.options.sequence.seed);
+  const cards = shuffleSequence(ordered, config.options.sequence.seed, (order) =>
+    isRightOrder(ordered, order),
+  );
   const pages: Sheet[] = [{ kind: 'sequence', cards, steps: ordered.length, cardNumbers, size }];
   if (answerKey) {
-    pages.push({ kind: 'sequence-key', cards: ordered, size });
+    pages.push({ kind: 'sequence-key', cards: ordered, size, notes: freeOrderNotes(ordered) });
   }
   return { pages };
 }
