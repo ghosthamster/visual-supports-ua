@@ -82,6 +82,7 @@ async function mockMedia(page: Page, mic: Mic = 'ok') {
         }
         start() {
           this.state = 'recording';
+          Reflect.set(window, '__recorder', this);
         }
         stop() {
           this.state = 'inactive';
@@ -95,6 +96,11 @@ async function mockMedia(page: Page, mic: Mic = 'ok') {
     { wav: WAV_BASE64, mode: mic },
   );
   return { spoken, played };
+}
+
+/** A call or an unplugged microphone: the recorder stops although nobody asked it to. */
+async function loseMicrophone(page: Page): Promise<void> {
+  await page.evaluate(() => Reflect.get(window, '__recorder').stop());
 }
 
 /** How many microphone tracks the page has released so far. */
@@ -520,4 +526,52 @@ test('the start-up sweep removes an old unused clip only when no other tab is op
   const third = await context.newPage();
   await third.goto('/');
   await expect.poll(() => recordingCount(third)).toBe(0);
+});
+
+test('scale: an interrupted re-recording leaves the good one until the teacher chooses', async ({
+  page,
+}) => {
+  await mockMedia(page);
+  await page.goto('/scales');
+  await page.getByRole('button', { name: /^Мій голос/ }).click();
+  await page.waitForURL(/\/scales\/[^/]+$/);
+  const level = page.getByRole('group', { name: /Власний голос: рівень 2/ });
+  const clips = () =>
+    page.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const open = indexedDB.open('visual-supports-ua');
+          open.onsuccess = () => {
+            const keys = open.result.transaction('recordings').objectStore('recordings');
+            keys.getAllKeys().onsuccess = (event) => {
+              open.result.close();
+              resolve((event.target as IDBRequest).result);
+            };
+          };
+        }),
+    );
+  await level.getByRole('button', { name: /Записати голос/ }).click();
+  await level.getByRole('button', { name: 'Зупинити запис' }).click();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  const good = await clips();
+  expect(good).toHaveLength(1);
+
+  await level.getByRole('button', { name: 'Перезаписати' }).click();
+  await expect(level.getByRole('timer')).toBeVisible();
+  await loseMicrophone(page);
+  await expect(level.getByRole('alert')).toContainText('Попередній запис лишився без змін');
+  await expect(level.getByRole('button', { name: 'Прослухати уривок' })).toBeFocused();
+  expect(await clips()).toEqual(good);
+  await level.getByRole('button', { name: 'Залишити попередній запис' }).click();
+  await expect(level.getByRole('button', { name: 'Прослухати' })).toBeFocused();
+  expect(await clips()).toEqual(good);
+
+  // Taken on purpose, the fragment replaces the clip, and the old one leaves no orphan.
+  await level.getByRole('button', { name: 'Перезаписати' }).click();
+  await expect(level.getByRole('timer')).toBeVisible();
+  await loseMicrophone(page);
+  await level.getByRole('button', { name: 'Використати уривок' }).click();
+  await expect(level.getByRole('button', { name: 'Перезаписати' })).toBeVisible();
+  await expect.poll(async () => (await clips()).length).toBe(1);
+  expect(await clips()).not.toEqual(good);
 });

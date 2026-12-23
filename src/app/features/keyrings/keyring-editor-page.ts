@@ -28,7 +28,8 @@ import {
   MAX_KEYRING_CARDS,
   MAX_KEYRING_LABEL_LENGTH,
   MAX_KEYRING_TITLE_LENGTH,
-  validKeyringSet,
+  storableKeyringSet,
+  type StoredKeyringTexts,
 } from '../../core/keyring';
 import type { LabelPosition, LetterCase, SymbolRecord } from '../../core/models';
 import { KeyringRepository } from '../../core/services/keyring-repository';
@@ -37,6 +38,7 @@ import { SymbolPicker } from '../symbols/symbol-picker';
 import { symbolImageUrls } from './keyring-images';
 import { KEYRING_SIZE_LABEL, keyringGrid, keyringPageCount } from './keyring-layout';
 import { saveErrorMessage } from '../../core/storage-errors';
+import { SaveProblem } from '../saving/save-problem';
 import { ShareDialog } from '../share/share-dialog';
 
 const AUTOSAVE_DEBOUNCE_MS = 250;
@@ -57,7 +59,7 @@ export const KEYRING_SIDES_LABEL: Readonly<Record<KeyringSides, string>> = {
 
 @Component({
   selector: 'app-keyring-editor-page',
-  imports: [NgTemplateOutlet, RouterLink, ShareDialog, SymbolPicker],
+  imports: [NgTemplateOutlet, RouterLink, SaveProblem, ShareDialog, SymbolPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './keyring-editor-page.html',
   styleUrl: './keyring-editor-page.scss',
@@ -105,12 +107,15 @@ export class KeyringEditorPage {
   /** The last removed card and its place, for «Повернути». */
   protected readonly removed = signal<{ index: number; card: KeyringCard } | null>(null);
 
+  private readonly stored = signal<StoredKeyringTexts>({ title: '', labels: new Map() });
+
+  /** The first empty field that is held back, while everything else is saved. */
   protected readonly validationMessage = computed(() => {
     const current = this.set();
     if (!current) return '';
-    if (!current.title.trim()) return 'Введіть назву набору, щоб зберегти зміни.';
+    if (!current.title.trim()) return 'Введіть назву набору.';
     const empty = current.cards.findIndex((card) => !card.label.trim());
-    return empty >= 0 ? `Введіть підпис для картки ${empty + 1}, щоб зберегти зміни.` : '';
+    return empty >= 0 ? `Введіть підпис для картки ${empty + 1}.` : '';
   });
 
   protected readonly summary = computed(() => {
@@ -120,6 +125,14 @@ export class KeyringEditorPage {
     const pages = keyringPageCount(current.cards.length, current.size, current.sides);
     const perPage = `${grid.perPage} на аркуші A4`;
     return pages ? `${perPage}, усього друкованих сторінок: ${pages}.` : `${perPage}.`;
+  });
+
+  /** What the storage holds instead of the empty title. */
+  protected readonly titleNote = computed(() => {
+    const title = this.set()?.title;
+    return title === undefined || title.trim()
+      ? ''
+      : `Порожню назву не збережено. Поки що лишається «${this.stored().title}».`;
   });
 
   constructor() {
@@ -275,6 +288,19 @@ export class KeyringEditorPage {
     this.focus(`#card-label-${index}`);
   }
 
+  /** What happens to a card with an empty label: said beside its field. */
+  protected labelNote(card: KeyringCard): string {
+    if (card.label.trim()) return '';
+    const label = this.stored().labels.get(card.id);
+    return label
+      ? `Порожній підпис не збережено. Поки що лишається «${label}».`
+      : 'Без підпису картку не збережено. Введіть підпис.';
+  }
+
+  protected goToEmptyField(): void {
+    this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }
+
   protected retrySave(): void {
     this.flushNow();
   }
@@ -282,11 +308,15 @@ export class KeyringEditorPage {
   async canLeave(): Promise<boolean> {
     if (this.debounceTimer !== null) this.flushNow();
     await this.saving;
-    return this.status() === 'saved' || confirm('Зміни не збережено. Вийти без збереження?');
+    if (this.status() !== 'saved') return confirm('Зміни не збережено. Вийти без збереження?');
+    const held = this.validationMessage();
+    return !held || confirm(`Збережено не все. ${held} Вийти без цього?`);
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {
-    if (this.debounceTimer !== null || this.status() !== 'saved') event.preventDefault();
+    if (this.debounceTimer !== null || this.status() !== 'saved' || this.validationMessage()) {
+      event.preventDefault();
+    }
   }
 
   private async load(id: string): Promise<void> {
@@ -298,6 +328,7 @@ export class KeyringEditorPage {
     this.error.set('');
     this.notice.set('');
     this.set.set(undefined);
+    this.stored.set({ title: '', labels: new Map() });
     this.removed.set(null);
     this.records.set(new Map());
     try {
@@ -310,6 +341,7 @@ export class KeyringEditorPage {
       const pictures = await this.repo.pictures(found);
       if (gen !== this.generation) return;
       this.records.set(pictures);
+      this.rememberTexts(found);
       this.set.set(found);
     } catch {
       if (gen === this.generation) this.error.set('Не вдалося відкрити набір.');
@@ -354,12 +386,7 @@ export class KeyringEditorPage {
   }
 
   private scheduleFlush(): void {
-    const current = this.set();
-    if (!current) return;
-    if (!validKeyringSet(current)) {
-      this.status.set('failed');
-      return;
-    }
+    if (!this.set()) return;
     this.saving ??= this.flush();
   }
 
@@ -372,17 +399,15 @@ export class KeyringEditorPage {
       while (true) {
         const snapshot = this.set();
         if (!snapshot || gen !== this.generation) return;
-        if (!validKeyringSet(snapshot)) {
-          this.status.set('failed');
-          return;
-        }
-        const saved = await this.repo.save(snapshot);
+        const sent = storableKeyringSet(snapshot, this.stored());
+        const saved = await this.repo.save(sent);
         if (gen !== this.generation) return;
+        this.rememberTexts(saved);
         const settled = this.set() === snapshot;
         // Keep the user's draft untouched (it may be mid-edit); adopt only the new revision,
         // plus pictures the repository found missing.
         const dropped = new Set(
-          snapshot.cards.flatMap((card, i) =>
+          sent.cards.flatMap((card, i) =>
             card.symbolId && !saved.cards[i]?.symbolId ? [card.symbolId] : [],
           ),
         );
@@ -412,6 +437,13 @@ export class KeyringEditorPage {
     } finally {
       if (gen === this.generation) this.saving = undefined;
     }
+  }
+
+  private rememberTexts(saved: KeyringSet): void {
+    this.stored.update(({ labels }) => ({
+      title: saved.title,
+      labels: new Map([...labels, ...saved.cards.map((card) => [card.id, card.label] as const)]),
+    }));
   }
 
   private clearDebounce(): void {

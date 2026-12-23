@@ -207,4 +207,75 @@ describe('VoiceRecorderService', () => {
     expect(await result).toBeUndefined();
     expect(service.error()).toBe('');
   });
+
+  describe('when the microphone goes away', () => {
+    interface Track {
+      stop: () => void;
+      readyState: string;
+      muted: boolean;
+      onended?: (() => void) | null;
+      onmute?: (() => void) | null;
+    }
+    let track: Track;
+
+    beforeEach(() => {
+      track = { stop: () => tracksStopped++, readyState: 'live', muted: false };
+      getUserMedia.mockResolvedValue({ getTracks: () => [track] });
+    });
+
+    async function start() {
+      const service = TestBed.inject(VoiceRecorderService);
+      const result = service.record();
+      await vi.advanceTimersByTimeAsync(1000);
+      return { service, result };
+    }
+
+    it('marks the clip when the recorder stops on its own', async () => {
+      const { service, result } = await start();
+      FakeRecorder.instances[0].stop();
+      expect(await result).toMatchObject({ interrupted: true });
+      expect(service.state()).toBe('idle');
+      expect(tracksStopped).toBe(1);
+    });
+
+    it('stops and marks the clip when the track ends or is muted by the system', async () => {
+      for (const event of ['onended', 'onmute'] as const) {
+        const { service, result } = await start();
+        track[event]?.();
+        expect(await result).toMatchObject({ interrupted: true });
+        expect(service.state()).toBe('idle');
+      }
+    });
+
+    it('is not fooled by a tap on Stop that comes just after the microphone was lost', async () => {
+      const { service, result } = await start();
+      track.readyState = 'ended';
+      service.stop();
+      expect(await result).toMatchObject({ interrupted: true });
+    });
+
+    it('does not mark a clip ended by the teacher or by the time limit', async () => {
+      const first = await start();
+      first.service.stop();
+      expect((await first.result)?.interrupted).toBeUndefined();
+      const second = await start();
+      await vi.advanceTimersByTimeAsync(MAX_RECORDING_MS);
+      expect((await second.result)?.interrupted).toBeUndefined();
+    });
+
+    it('marks a clip whose page was frozen past the time limit', async () => {
+      const { result } = await start();
+      vi.setSystemTime(Date.now() + 60_000);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await result).toMatchObject({ interrupted: true });
+    });
+
+    it('says that nothing was recorded when the interrupted clip is empty', async () => {
+      FakeRecorder.produce = () => new Blob([], { type: 'audio/webm' });
+      const { service, result } = await start();
+      FakeRecorder.instances[0].stop();
+      expect(await result).toBeUndefined();
+      expect(service.error()).toContain('перервався');
+    });
+  });
 });

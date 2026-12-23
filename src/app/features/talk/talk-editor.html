@@ -62,7 +62,8 @@
           <input
             #title
             class="vs-control"
-            [value]="current.title"
+            [value]="titleEdit()?.text ?? current.title"
+            (input)="typeTitle(title.value)"
             (change)="rename(title)"
             (keydown.enter)="title.blur()"
             maxlength="60"

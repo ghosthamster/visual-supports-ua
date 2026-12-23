@@ -439,3 +439,53 @@ test('a removed card can be put back in its place, and a double click only remov
   await expect(page.locator('.card-row')).toHaveCount(10);
   expect(await labels()).toEqual(before);
 });
+
+test('an empty label holds back only itself, and a lost tab keeps the other edits', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await createFromPreset(page);
+  const label = (n: number) => page.getByLabel(`Підпис картки ${n}`, { exact: true });
+  await label(10).click();
+  await page.evaluate(() => {
+    // The worst place for a message that sticks to the bottom: the field is right there.
+    const field = document.activeElement!;
+    scrollBy(0, field.getBoundingClientRect().bottom - (innerHeight - 100));
+  });
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Delete');
+  await expect(page.locator('app-save-problem')).toBeVisible();
+  const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  await expect
+    .poll(async () => {
+      const [field, bar] = [await box('#card-label-9'), await box('app-save-problem')];
+      return field.y + field.height <= bar.y;
+    })
+    .toBe(true);
+  const [input, note] = [await box('#card-label-9'), await box('#card-label-error-9')];
+  expect(note.y - (input.y + input.height)).toBeLessThan(20);
+  for (let n = 1; n <= 9; n++) await label(n).fill(`Нове ${n}`);
+
+  // Far from the top of the page, the teacher still sees that something is not saved.
+  const problem = page.locator('app-save-problem');
+  await expect(problem.getByRole('alert')).toContainText('підпис для картки 10');
+  await expect(problem).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.save-status')).toHaveText('Збережено не все');
+  await expect(label(10)).toHaveAttribute('aria-invalid', 'true');
+  await expect(label(10)).toHaveAccessibleDescription(/Порожній підпис не збережено/);
+  expect(await horizontalOverflow(page)).toBe(0);
+  await problem.getByRole('button', { name: 'До поля' }).click();
+  await expect(label(10)).toBeFocused();
+  await expect(label(10)).toBeInViewport({ ratio: 1 });
+
+  // The phone throws the tab away: nothing can be asked or saved at that moment.
+  const url = page.url();
+  const context = page.context();
+  await page.close();
+  const again = await context.newPage();
+  await again.goto(url);
+  const kept = again.getByLabel(/^Підпис картки/);
+  await expect(kept).toHaveCount(10);
+  for (let n = 1; n <= 9; n++) await expect(kept.nth(n - 1)).toHaveValue(`Нове ${n}`);
+  await expect(kept.nth(9)).not.toHaveValue('');
+});

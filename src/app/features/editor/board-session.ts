@@ -122,9 +122,16 @@ export class BoardSession {
     return !!item.symbolId && this.pictures().get(item.symbolId) === null;
   }
 
-  /** Ask the browser to confirm closing the tab while edits or taps are still unsaved. */
+  /**
+   * Ask the browser to confirm closing the tab while edits are still waiting or being written.
+   * Show asks only after a write has failed: a tap is written at once, with nothing to wait for,
+   * and a child must not meet a browser prompt in the moment that takes.
+   */
   guardUnload(event: BeforeUnloadEvent): void {
-    if (this.status() === 'failed' || this.status() === 'conflict') {
+    const unsaved = this.reloadOnConflict
+      ? this.status() === 'failed' || this.status() === 'conflict'
+      : this.status() !== 'saved' || this.pending.length > 0;
+    if (unsaved) {
       event.preventDefault();
       event.returnValue = true;
     }

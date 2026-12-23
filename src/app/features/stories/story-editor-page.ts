@@ -19,7 +19,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { LetterCase, Story, StoryFontSize, SymbolRecord } from '../../core/models';
 import { MAX_RECORDING_MS, recordingIdsOf } from '../../core/recording';
 import { StoryRepository } from '../../core/services/story-repository';
-import { VoiceRecorder } from '../recording/voice-recorder';
+import { FRAGMENT_QUESTION, VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { StoryLoadState } from './story-load-state';
 import {
@@ -139,12 +139,18 @@ export class StoryEditorPage {
     }
   }
 
-  canLeave(): Promise<boolean> {
-    return this.saveWithRecordings(true);
+  private hasFragment(): boolean {
+    return this.recorders().some((recorder) => !!recorder.fragment());
+  }
+
+  async canLeave(): Promise<boolean> {
+    if (!(await this.saveWithRecordings(true))) return false;
+    // Checked last: a recording that was just stopped can turn out to be interrupted.
+    return !this.hasFragment() || confirm(FRAGMENT_QUESTION);
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {
-    if (this.pendingStores().length) event.preventDefault();
+    if (this.pendingStores().length || this.hasFragment()) event.preventDefault();
     this.session.guardUnload(event);
   }
 
