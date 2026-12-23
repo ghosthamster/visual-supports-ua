@@ -64,6 +64,21 @@ export class KeyringsListPage {
     return this.create(buildKeyringPreset(preset));
   }
 
+  protected async duplicate(set: KeyringSet): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.status.set('');
+    try {
+      await this.repo.duplicate(set.id);
+      announceText(this.status, `Копію набору «${set.title}» створено.`);
+    } catch (error) {
+      this.error.set(saveErrorMessage(error, 'Не вдалося створити копію набору.'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   /**
    * `dialog` is the confirm dialog: it stays open (its button disabled) until the delete is done,
    * so a double click on «Видалити» cannot reach the link lying under it.

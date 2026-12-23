@@ -257,6 +257,12 @@ const SECTIONS: Section[] = [
         .click();
     },
     urls: (id) => [`/talk/${id}`, `/talk/${id}/show`],
+    duplicate: async (page, id) => {
+      await page
+        .locator('.saved', { has: page.locator(`a[href="/talk/${id}"]`) })
+        .getByRole('button', { name: /^Дублювати дошку/ })
+        .click();
+    },
   },
   {
     kind: 'scale',
@@ -278,6 +284,12 @@ const SECTIONS: Section[] = [
         .click();
     },
     urls: (id) => [`/scales/${id}`, `/scales/${id}/show`, `/scales/${id}/print`],
+    duplicate: async (page, id) => {
+      await page
+        .locator('.saved-card', { has: page.locator(`a[href="/scales/${id}"]`) })
+        .getByRole('button', { name: /^Дублювати шкалу/ })
+        .click();
+    },
   },
   {
     kind: 'passport',
@@ -326,6 +338,12 @@ const SECTIONS: Section[] = [
         .click();
     },
     urls: (id) => [`/keyrings/${id}`, `/keyrings/${id}/show`, `/keyrings/${id}/print`],
+    duplicate: async (page, id) => {
+      await page
+        .locator('.saved-card', { has: page.locator(`a[href="/keyrings/${id}"]`) })
+        .getByRole('button', { name: /^Дублювати набір/ })
+        .click();
+    },
   },
 ];
 

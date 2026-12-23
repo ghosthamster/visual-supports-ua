@@ -20,3 +20,15 @@ export function requiredLabel(text: string): string {
   if (!label) throw new Error('Введіть підпис.');
   return label;
 }
+
+const COPY_SUFFIX = ' (копія)';
+
+/** The title of a copy: one «(копія)», however often it was copied, within the editor's limit. */
+export function copyTitle(title: string, maxLength: number): string {
+  const base = title
+    .trimEnd()
+    .replace(/(?:\s+\(копія\))+$/, '')
+    .slice(0, maxLength - COPY_SUFFIX.length)
+    .trimEnd();
+  return base + COPY_SUFFIX;
+}

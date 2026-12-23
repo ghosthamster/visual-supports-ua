@@ -92,6 +92,15 @@
           <button
             type="button"
             class="vs-btn vs-btn--quiet"
+            [disabled]="busy()"
+            [attr.aria-label]="'Дублювати шкалу «' + scale.title + '»'"
+            (click)="duplicate(scale)"
+          >
+            Дублювати
+          </button>
+          <button
+            type="button"
+            class="vs-btn vs-btn--quiet"
             [attr.aria-label]="'Поділитися шкалою «' + scale.title + '»'"
             (click)="share.open()"
           >

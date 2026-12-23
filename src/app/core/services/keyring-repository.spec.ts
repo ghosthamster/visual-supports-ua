@@ -33,6 +33,18 @@ describe('KeyringRepository', () => {
     await db.delete();
   });
 
+  it('duplicates a set as a valid new one, also with the longest title', async () => {
+    const { id } = await repo.create({
+      title: 'н'.repeat(60),
+      cards: [{ symbolId: null, label: 'Стоп' }],
+    });
+    const copy = await repo.duplicate(id);
+    expect(validKeyringSet(copy)).toBe(true);
+    expect(copy.id).not.toBe(id);
+    expect(copy.cards.map((card) => card.label)).toEqual(['Стоп']);
+    expect(await repo.get(copy.id)).toEqual(copy);
+  });
+
   it('creates an empty set with defaults and gives every card its own id', async () => {
     const empty = await repo.create();
     expect(empty).toMatchObject({ ...KEYRING_SET_DEFAULTS, title: 'Новий набір', cards: [] });

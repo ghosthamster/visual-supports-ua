@@ -4,11 +4,12 @@ import {
   KEYRING_SET_DEFAULTS,
   type KeyringCard,
   type KeyringSet,
+  MAX_KEYRING_TITLE_LENGTH,
   validKeyringSet,
 } from '../keyring';
 import type { SymbolRecord } from '../models';
 import { APP_DB } from './app-db';
-import { newId } from './record-utils';
+import { copyTitle, newId } from './record-utils';
 
 export interface CreateKeyringSetOptions {
   title?: string;
@@ -108,6 +109,25 @@ export class KeyringRepository {
       if (!validKeyringSet(normalized)) throw new Error(invalidMessage);
       await keyringSets.put(normalized);
       return normalized;
+    });
+  }
+
+  /** A copy with the same content. */
+  duplicate(id: string): Promise<KeyringSet> {
+    const { keyringSets } = this.db;
+    return this.db.transaction('rw', keyringSets, async () => {
+      const set = await keyringSets.get(id);
+      if (!set) throw new Error('Набір вже видалено.');
+      const now = Date.now();
+      const copy: KeyringSet = {
+        ...set,
+        id: newId(),
+        title: copyTitle(set.title, MAX_KEYRING_TITLE_LENGTH),
+        createdAt: now,
+        updatedAt: now,
+      };
+      await keyringSets.add(copy);
+      return copy;
     });
   }
 
