@@ -8,30 +8,22 @@
           Зберігаємо…
         }
         @case ('saved') {
-          ✓ Збережено
+          {{ validationMessage() ? 'Збережено не все' : '✓ Збережено' }}
         }
         @case ('failed') {
-          @if (!validationMessage()) {
-            <button type="button" class="vs-btn vs-btn--secondary" (click)="retrySave()">
-              Зберегти ще раз
-            </button>
-          }
+          Не збережено
         }
       }
     </span>
   }
 </div>
 
-@if (error()) {
+@if (error() && !set()) {
   <p class="error-banner" role="alert">{{ error() }}</p>
 }
 
 @if (notice()) {
   <p class="error-banner" role="status">{{ notice() }}</p>
-}
-
-@if (validationMessage()) {
-  <p class="error-banner" role="alert">{{ validationMessage() }}</p>
 }
 
 @if (loading()) {
@@ -59,19 +51,26 @@
   <app-share-dialog #share [keyring]="current" />
 
   <section class="settings-panel vs-card" aria-label="Налаштування набору">
-    <label class="field field--title">
-      <span>Назва набору</span>
-      <input
-        #titleInput
-        type="text"
-        class="vs-control"
-        [attr.maxlength]="maxTitleLength"
-        [value]="current.title"
-        (input)="onTitleInput(titleInput.value)"
-        (change)="onTitleCommit(titleInput)"
-        (keydown.enter)="titleInput.blur()"
-      />
-    </label>
+    <div class="field--title">
+      <label class="field">
+        <span>Назва набору</span>
+        <input
+          #titleInput
+          type="text"
+          class="vs-control"
+          [attr.maxlength]="maxTitleLength"
+          [value]="current.title"
+          [attr.aria-invalid]="titleNote() ? 'true' : null"
+          [attr.aria-describedby]="titleNote() ? 'title-error' : null"
+          (input)="onTitleInput(titleInput.value)"
+          (change)="onTitleCommit(titleInput)"
+          (keydown.enter)="titleInput.blur()"
+        />
+      </label>
+      @if (titleNote(); as note) {
+        <p class="field-error" id="title-error">{{ note }}</p>
+      }
+    </div>
 
     <label class="field">
       <span>Розмір картки</span>
@@ -234,10 +233,15 @@
                 class="vs-control"
                 [attr.maxlength]="maxLabelLength"
                 [value]="card.label"
+                [attr.aria-invalid]="labelNote(card) ? 'true' : null"
+                [attr.aria-describedby]="labelNote(card) ? 'card-label-error-' + i : null"
                 (input)="onCardLabel(i, labelInput.value)"
                 (blur)="onCardBlur(i, labelInput)"
               />
             </label>
+            @if (labelNote(card); as note) {
+              <p class="field-error" [id]="'card-label-error-' + i">{{ note }}</p>
+            }
 
             <div class="card-actions" role="group" [attr.aria-label]="'Дії з карткою ' + (i + 1)">
               <button
@@ -303,4 +307,18 @@
   <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
 
   <app-symbol-picker (picked)="onPicked($event)" />
+
+  @if (status() === 'failed') {
+    <app-save-problem
+      [message]="error() || 'Зміни не збережено.'"
+      action="Зберегти ще раз"
+      (act)="retrySave()"
+    />
+  } @else if (validationMessage(); as message) {
+    <app-save-problem
+      [message]="'Збережено не все. ' + message"
+      action="До поля"
+      (act)="goToEmptyField()"
+    />
+  }
 }

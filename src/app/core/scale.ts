@@ -180,3 +180,26 @@ export function validScale(scale: Scale): boolean {
     scale.levels.every((level, index) => validScaleLevel(level, index + 1))
   );
 }
+
+/** The last stored texts of a scale. Labels of levels cut off since then stay. */
+export interface StoredScaleTexts {
+  readonly title: string;
+  /** By level number. */
+  readonly labels: ReadonlyMap<number, string>;
+}
+
+/**
+ * What can be stored of a draft with empty fields, so that one of them never holds back the other
+ * edits: an empty title or label keeps its last stored text.
+ */
+export function storableScale(draft: Scale, stored: StoredScaleTexts): Scale {
+  return {
+    ...draft,
+    title: draft.title.trim() ? draft.title : stored.title,
+    levels: draft.levels.map((level) =>
+      level.label.trim()
+        ? level
+        : { ...level, label: stored.labels.get(level.number) ?? `Рівень ${level.number}` },
+    ),
+  };
+}

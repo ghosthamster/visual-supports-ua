@@ -129,13 +129,13 @@ describe('StoryEditorPage teacher recordings', () => {
   });
 
   it('page tools and undo wait while a clip is being recorded or stored', () => {
-    recorders()[1].busy.set(true);
+    recorders()[1].working.set(true);
     harness.detectChanges();
     const disabled = (label: string) =>
       root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.disabled;
     expect(disabled('Перемістити сторінку 1 нижче')).toBe(true);
     expect(disabled('Видалити сторінку 2')).toBe(true);
-    recorders()[1].busy.set(false);
+    recorders()[1].working.set(false);
     harness.detectChanges();
     expect(disabled('Перемістити сторінку 1 нижче')).toBe(false);
   });
@@ -183,7 +183,7 @@ describe('StoryEditorPage teacher recordings', () => {
   });
 
   it('does not replace the page being recorded with a different page from another tab', async () => {
-    recorders()[1].busy.set(true);
+    recorders()[1].working.set(true);
     story = { ...story, updatedAt: 10, pages: [...story.pages].reverse() };
     await page.session.checkForChanges();
     harness.detectChanges();

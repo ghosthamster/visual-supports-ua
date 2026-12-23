@@ -95,6 +95,11 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - The start-up sweep of unused recordings runs only when this is the only open tab (Web Locks,
     `RecordingRepository.sweepOrphansAtStartup`). An editor that keeps clips only in memory must
     tell it with `protectClips`.
+  - An empty required field never blocks autosave: the keyring and scale editors store
+    `storableKeyringSet` / `storableScale` (the empty field keeps its last stored text) and say
+    «Збережено не все». A new editor does the same and guards leaving while a field is held back.
+  - `RecordedClip.interrupted` marks a recording the system cut short. `VoiceRecorder` stores it
+    only when the teacher chooses to.
   - Values stored inside `AppSettings` (for example `numberShapes`) are kept by
     `SettingsService.save`, so the general settings form never overwrites them.
 - **Storage failures:** show a save error with `saveErrorMessage(error, fallback)`

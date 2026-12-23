@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -241,5 +242,70 @@ describe('ScaleEditorPage', () => {
     const restored = repoStub.save.mock.calls.at(-1)![0] as Scale;
     expect(restored.levels[4].recordingId).toBe('old-clip');
     await db.delete();
+  });
+
+  describe('with an empty field', () => {
+    const type = (input: HTMLInputElement, value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const labelInputs = (root: HTMLElement) =>
+      Array.from(
+        root.querySelectorAll<HTMLInputElement>('.level-card label.field:first-child input'),
+      );
+
+    async function openStored() {
+      let stored = makeScale();
+      const repoStub = {
+        get: vi.fn(async () => stored),
+        pictures: vi.fn(async () => new Map()),
+        save: vi.fn(async (scale: Scale) => (stored = persist(scale, stored.updatedAt + 1))),
+      };
+      const harness = await open(repoStub);
+      const instance = harness.fixture.debugElement.query(By.directive(ScaleEditorPage))
+        .componentInstance as ScaleEditorPage;
+      return { harness, instance, root: harness.routeNativeElement!, stored: () => stored };
+    }
+
+    it('saves every other edit, keeps the last good text and says so beside the field', async () => {
+      const { harness, instance, root, stored } = await openStored();
+      type(labelInputs(root)[1], '');
+      type(labelInputs(root)[0], 'Шепіт');
+      type(root.querySelector<HTMLInputElement>('.field--title input')!, '');
+      await eventually(() => expect(stored().levels[0].label).toBe('Шепіт'));
+      await settle(harness);
+      expect(stored().title).toBe('Мій голос');
+      expect(stored().levels[1].label).toBe('Рівень 2');
+      expect(labelInputs(root)[1].value).toBe('');
+
+      const input = labelInputs(root)[1];
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      const note = root.querySelector('#' + input.getAttribute('aria-describedby'));
+      expect(note?.textContent).toContain('«Рівень 2»');
+      expect(root.querySelector('.save-status')?.textContent?.trim()).toBe('Збережено не все');
+      expect(root.querySelector('app-save-problem')?.textContent).toContain('Введіть назву шкали');
+
+      const unload = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(unload);
+      expect(unload.defaultPrevented).toBe(true);
+      const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      expect(await instance.canLeave()).toBe(false);
+      expect(ask).toHaveBeenCalledOnce();
+    });
+
+    it('still has the last good label of a level that was cut off empty and brought back', async () => {
+      const { harness, root, stored } = await openStored();
+      type(labelInputs(root)[4], '');
+      const select = root.querySelector<HTMLSelectElement>('select')!;
+      for (const count of ['3', '5']) {
+        select.value = count;
+        select.dispatchEvent(new Event('change'));
+        await settle(harness);
+      }
+      expect(labelInputs(root)[4].value).toBe('');
+      expect(stored().levels.map((level) => level.label)).toEqual(
+        [1, 2, 3, 4, 5].map((n) => `Рівень ${n}`),
+      );
+    });
   });
 });
