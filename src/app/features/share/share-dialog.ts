@@ -217,7 +217,7 @@ export class ShareDialog {
         `Файл «${file.fileName}» збережено. Надішліть його колезі: ${this.words().saved}` +
           // They were asked for, but the browser has lost or never had the picture itself.
           (this.withPhotos() && file.photoSlots
-            ? ` Не всі фото вдалося додати до файлу (бракує: ${file.photoSlots}): замість них будуть лише підписи.`
+            ? ` Деякі фото не вдалося додати до файлу: на їхніх місцях (${file.photoSlots}) будуть лише підписи.`
             : ''),
       );
     } catch (error) {

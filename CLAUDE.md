@@ -111,6 +111,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     on talk cells: those keep their label and recording and show as a label-only tile.
   - A file exported without recordings never deletes a local clip. A merge gives each incoming
     item a local clip by its words (never by position); a clip left unused waits for the sweep.
+  - One unreadable photo or recording never stops an export, a merge or a shared file. The backup
+    keeps such a photo's record without a picture, leaves the clip out with
+    `recordingsIncluded: false`, and the page says what to add again (`onUnreadable`).
   - The start-up sweep of unused recordings runs only when this is the only open tab (Web Locks,
     `RecordingRepository.sweepOrphansAtStartup`). An editor that keeps clips only in memory must
     tell it with `protectClips`.

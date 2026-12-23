@@ -452,6 +452,15 @@ describe('SymbolLibraryService', () => {
         expect((await library.get(symbol.id))?.imageVersion).not.toBe('lost');
       });
 
+      it('shows the new picture when another view brought one during the read', async () => {
+        const symbol = await library.save(pick);
+        library.acquireObjectUrl(symbol);
+        const fresh = library.replacementFor('blob:1');
+        library.acquireObjectUrl({ ...symbol, imageVersion: 'newer' });
+        expect(await fresh).toBe('blob:2');
+        expect(await library.replacementFor('blob:1')).toBe('blob:2');
+      });
+
       it('stays broken when the record is gone, and leaks no address', async () => {
         const symbol = await library.save(pick);
         library.acquireObjectUrl(symbol);

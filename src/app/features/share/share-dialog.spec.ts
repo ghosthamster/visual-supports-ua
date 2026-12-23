@@ -169,6 +169,31 @@ describe('ShareDialog', () => {
     await vi.waitFor(() => expect(build).toHaveBeenLastCalledWith(expect.anything(), true));
   });
 
+  it('says when a photo that was asked for could not be added to the file', async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:file');
+    const file = { blob: new Blob(), fileName: 'Дошка.vsboard.json' };
+    const build = vi.spyOn(service, 'buildFile').mockResolvedValue({ ...file, photoSlots: 1 });
+    await open();
+    const status = () => root.querySelector('[role=status]')?.textContent ?? '';
+    const download = async () => {
+      click('Завантажити файл');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(status()).toContain('збережено');
+    };
+    await download();
+    expect(status()).not.toContain('не вдалося додати');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('input[type=checkbox]')).not.toBeNull();
+    });
+    root.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    await download();
+    expect(build).toHaveBeenLastCalledWith(expect.anything(), true);
+    expect(status()).toContain('на їхніх місцях (1) будуть лише підписи');
+  });
+
   it('says why a file is too large and suggests dropping the photos only when they are in it', async () => {
     await open();
     const build = vi.spyOn(service, 'buildFile').mockRejectedValue(new ShareError('too-large'));
