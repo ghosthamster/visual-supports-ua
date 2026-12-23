@@ -34,6 +34,13 @@ export class ArasaacTimeoutError extends Error {
   }
 }
 
+/** ARASAAC has no picture at this address: asking again does not help. */
+export class PictureGoneError extends Error {
+  constructor() {
+    super('Не вдалося завантажити піктограму (404).');
+  }
+}
+
 export function rethrowAbort(error: unknown, signal?: AbortSignal): void {
   if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') {
     throw error;
@@ -110,7 +117,7 @@ export class ArasaacClient {
 
   async fetchImageBlob(url: string, signal?: AbortSignal): Promise<Blob> {
     const blob = await request(url, signal, (response) => response.blob());
-    if (!blob) throw new Error('Не вдалося завантажити піктограму (404).');
+    if (!blob) throw new PictureGoneError();
     if (!blob.type.startsWith('image/')) throw new Error('Завантажений файл не є зображенням.');
     return blob;
   }

@@ -17,6 +17,8 @@ export const APP_LOCAL_STORAGE_KEYS = {
   /** The installed app was left in a child session: a cold start opens `/kid` again. */
   kidSessionInstalled: 'vs-ua-kid-session-installed',
   timer: 'vs-ua-timer',
+  /** Picture addresses that no longer exist at ARASAAC, so they are not asked for at every start. */
+  picturesGone: 'vs-ua-pictures-gone',
   paper: 'vs.paper.v1',
   games: 'vs.games.v1',
   activities: 'vs.activities.v1',
