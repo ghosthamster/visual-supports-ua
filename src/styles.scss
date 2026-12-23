@@ -155,6 +155,19 @@ a.vs-btn {
   --vs-btn-fg: var(--color-on-danger);
 }
 
+/* Beside an empty board or story title: it is not saved. */
+.title-note {
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+/* The board's title field has a wide gap under it; the note belongs to the field. */
+app-board-editor-page .title-note {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+}
+
 /*
  * One card. A 1 px quiet border, a soft shadow at rest, a stronger one on hover. Clickable cards
  * take the stronger --color-card-border so their edge stays >= 3:1 in every theme.
