@@ -23,8 +23,7 @@ export const routes: Routes = [
       },
       {
         path: 'board/new/:type',
-        loadComponent: () =>
-          import('./features/editor/new-board-page').then((m) => m.NewBoardPage),
+        loadComponent: () => import('./features/editor/new-board-page').then((m) => m.NewBoardPage),
         data: { title: 'Нова дошка' },
       },
       {
@@ -53,7 +52,7 @@ export const routes: Routes = [
       {
         path: 'import',
         loadComponent: () => import('./features/share/import-page').then((m) => m.ImportPage),
-        data: { title: 'Отримана дошка' },
+        data: { title: 'Відкрити надіслане' },
       },
       {
         path: 'sets',
@@ -85,7 +84,8 @@ export const routes: Routes = [
       },
       {
         path: 'number-shapes',
-        loadChildren: () => import('./features/math/number-shapes.routes').then((m) => m.NUMBER_SHAPE_ROUTES),
+        loadChildren: () =>
+          import('./features/math/number-shapes.routes').then((m) => m.NUMBER_SHAPE_ROUTES),
         data: { title: 'Числові фігури' },
       },
       {
@@ -126,8 +126,7 @@ export const routes: Routes = [
       },
       {
         path: 'symbols',
-        loadComponent: () =>
-          import('./features/symbols/symbols-page').then((m) => m.SymbolsPage),
+        loadComponent: () => import('./features/symbols/symbols-page').then((m) => m.SymbolsPage),
         data: { title: 'Мої символи' },
       },
       {

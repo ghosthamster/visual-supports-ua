@@ -97,23 +97,34 @@ export class ShareDialog {
   protected readonly error = signal('');
   protected readonly busy = signal(false);
   protected readonly canShare = typeof navigator !== 'undefined' && !!navigator.share;
-  protected readonly photos = computed(() => this.service.countPhotos(this.item()));
+  protected readonly photos = signal(0);
 
   open(): void {
     this.session++;
     this.busy.set(false);
     this.withPhotos.set(false);
+    this.photos.set(0);
     this.link.set(null);
     this.linkFailed.set(false);
     this.status.set('');
     this.error.set('');
     this.isOpen.set(true);
     this.dialog().nativeElement.showModal();
+    void this.lookForPhotos(this.session);
     void this.prepareLink(this.session);
   }
 
   protected close(): void {
     this.dialog().nativeElement.close();
+  }
+
+  private async lookForPhotos(session: number): Promise<void> {
+    try {
+      const photos = await this.service.countPhotos(this.item());
+      if (session === this.session) this.photos.set(photos);
+    } catch {
+      // The photos cannot be read now, so they cannot be offered either.
+    }
   }
 
   private async prepareLink(session: number): Promise<void> {
@@ -210,6 +221,7 @@ export class ShareDialog {
   /** A ShareError says what is wrong; a photo-heavy file that is too large also gets a way out. */
   private failure(error: unknown, fallback: string): string {
     if (!(error instanceof ShareError)) return fallback;
+    if (error.code === 'text-too-long') return error.message;
     // ShareError messages are written for the person receiving a board; the sender needs their own.
     if (error.code !== 'too-large') return fallback;
     return this.withPhotos() && this.photos() > 0

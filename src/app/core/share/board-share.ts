@@ -78,6 +78,8 @@ export type ShareErrorCode =
   /** A board type this version does not know. */
   | 'type'
   | 'too-large'
+  /** The sender's text is longer than a receiver accepts. */
+  | 'text-too-long'
   | 'corrupt'
   /** The browser cannot read this link (no decompression support). */
   | 'unsupported'
@@ -89,6 +91,7 @@ const messages: Record<ShareErrorCode, string> = {
   version: 'Це створено новішою версією застосунку. Оновіть сторінку й спробуйте ще раз.',
   type: 'Цей тип дошки ще не підтримується у вашій версії застосунку.',
   'too-large': 'Файл або посилання завелике. Попросіть надіслати ще раз.',
+  'text-too-long': 'Задовгий текст. Скоротіть його й спробуйте ще раз.',
   corrupt: 'Дані пошкоджені або неповні. Попросіть надіслати ще раз.',
   unsupported: 'Цей браузер не вміє відкривати такі посилання. Попросіть надіслати файл.',
   image: 'Одне з фото пошкоджене, тому зберегти не вдалося. Попросіть надіслати файл ще раз.',
@@ -127,6 +130,7 @@ export interface SharedStory {
   title: string;
   pages: Omit<StoryPage, 'recordingId'>[];
   style: Story['style'];
+  autoRead?: true;
 }
 
 export interface StorySharePayload {
@@ -278,7 +282,7 @@ export function buildStorySharePayload(
 ): { payload: StorySharePayload; photoSlots: number } {
   // The receiver would refuse such a text; say so now, to the person who can shorten it.
   if (story.title.length > MAX_TEXT || story.pages.some((p) => p.text.length > MAX_STORY_TEXT)) {
-    fail('too-large');
+    fail('text-too-long');
   }
   const known = new Map(symbols.map((symbol) => [symbol.id, symbol]));
   const used = new Map<string, SharedSymbol>();
@@ -301,7 +305,12 @@ export function buildStorySharePayload(
     payload: {
       app: SHARE_APP,
       version: STORY_SHARE_VERSION,
-      story: { title: story.title, pages, style: { ...story.style } },
+      story: {
+        title: story.title,
+        pages,
+        style: { ...story.style },
+        ...(story.autoRead ? { autoRead: true as const } : {}),
+      },
       symbols: sharedSymbols(used.values(), compact),
     },
     photoSlots,
@@ -317,7 +326,7 @@ export function buildTalkSharePayload(
   const visible = board.cells.slice(0, grid(board.size).count);
   // The receiver would refuse such a text; say so now, to the person who can shorten it.
   if ([board.title, ...visible.map((cell) => cell?.label ?? '')].some((t) => t.length > MAX_TEXT)) {
-    fail('too-large');
+    fail('text-too-long');
   }
   const known = new Map(symbols.map((symbol) => [symbol.id, symbol]));
   const used = new Map<string, SharedSymbol>();
@@ -599,6 +608,7 @@ function validateStoryShare(raw: Obj, allowPhotos: boolean): StorySharePayload {
     return { symbolIds: ids, text: text(page['text'], MAX_STORY_TEXT) };
   });
   if (pages.length < MIN_STORY_PAGES) fail();
+  const autoRead = storyRaw['autoRead'] !== undefined && bool(storyRaw['autoRead']);
   const styleRaw = obj(storyRaw['style']);
   const font = optText(styleRaw['fontFamily'], MAX_FONT);
   const storyStyle: Story['style'] = {
@@ -609,7 +619,7 @@ function validateStoryShare(raw: Obj, allowPhotos: boolean): StorySharePayload {
   return {
     app: SHARE_APP,
     version: STORY_SHARE_VERSION,
-    story: { title, pages, style: storyStyle },
+    story: { title, pages, style: storyStyle, ...(autoRead ? { autoRead } : {}) },
     symbols: symbols.filter((entry) => usedIds.has(entry.id)),
   };
 }

@@ -724,6 +724,7 @@ describe('shared stories', () => {
       (v) => (v.story.pages[0].text = 'х'.repeat(1001)),
       (v) => (v.story.style.fontSize = 'XXL'),
       (v) => (v.story.style.letterCase = 'x'),
+      (v) => (v.story.autoRead = 'yes'),
       (v) => (v.symbols[0].id = 'javascript:1'),
       (v) => (v.symbols[1].imageBase64 = 'data:image/svg+xml;base64,AAAA'),
       (v) => v.symbols.push(v.symbols[0]),
@@ -742,7 +743,9 @@ describe('shared stories', () => {
 
   it('tells the sender when a text is too long to be received', () => {
     const long = { ...story, pages: [{ symbolIds: [], text: 'х'.repeat(1001) }] };
-    expect(() => buildStorySharePayload(long, [], { includePhotos: false })).toThrow(ShareError);
+    expect(() => buildStorySharePayload(long, [], { includePhotos: false })).toThrow(
+      /Задовгий текст/,
+    );
   });
 });
 

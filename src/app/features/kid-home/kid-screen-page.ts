@@ -41,6 +41,8 @@ export const ADULT_EXIT_HOLD_MS = 2000;
 const EXIT_HINT_HIDE_MS = 3000;
 const HOLD_PROGRESS_STEPS = 4;
 const HOLD_CLICK_GRACE_MS = 400;
+/** After the tiles change in place, the second tap of a quick double tap must not open one. */
+export const SWITCH_TAP_GRACE_MS = 500;
 
 /** Full-screen child-facing home screen (`/kid`): big calm tiles, no nav, adult exit gate. */
 @Component({
@@ -79,6 +81,7 @@ export class KidScreenPage {
   private completedViaHold = false;
   private completedViaHoldTimer: ReturnType<typeof setTimeout> | null = null;
   private pointerIsDown = false;
+  private switchedAt = 0;
 
   protected readonly isFullscreen = signal(false);
   protected readonly fullscreenSupported = signal(
@@ -162,6 +165,7 @@ export class KidScreenPage {
       const changed = shown !== undefined && shown !== inShelter;
       shown = inShelter;
       if (!changed) return;
+      this.switchedAt = Date.now();
       const target = inShelter ? '.kid-heading' : `[data-tile="${SHELTER_TILE.id}"]`;
       afterNextRender(
         () => this.stageRef()?.nativeElement.querySelector<HTMLElement>(target)?.focus(),
@@ -180,6 +184,7 @@ export class KidScreenPage {
   }
 
   protected openTile(tile: ResolvedKidTile): void {
+    if (Date.now() - this.switchedAt < SWITCH_TAP_GRACE_MS) return;
     void this.router.navigate(tile.route, { queryParams: tile.queryParams });
   }
 

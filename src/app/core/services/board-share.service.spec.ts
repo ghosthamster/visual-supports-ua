@@ -82,7 +82,7 @@ describe('BoardShareService', () => {
   });
 
   it('builds a file without photos by default and with them on request', async () => {
-    expect(service.countPhotos(board())).toBe(1);
+    expect(await service.countPhotos(board())).toBe(1);
     const plain = await service.buildFile(board(), false);
     expect(plain.fileName).toBe('Розклад «школа».vsboard.json');
     expect(plain.photoSlots).toBe(1);
@@ -344,6 +344,7 @@ describe('BoardShareService', () => {
           { symbolIds: [], text: 'Руки чисті.' },
         ],
         style: { fontSize: 'L', letterCase: 'asTyped', fontFamily: 'Andika' },
+        autoRead: true,
       });
     });
 
@@ -358,6 +359,7 @@ describe('BoardShareService', () => {
       expect(photoId).toMatch(/^photo:/);
       expect(photoId).not.toBe('photo:p1');
       expect((await db.symbols.get(photoId))?.labelUk).toBe('Мама');
+      expect(saved.autoRead).toBe(true);
       expect(saved).not.toHaveProperty('childProfileId');
     });
 
@@ -424,6 +426,8 @@ describe('BoardShareService', () => {
         undefined,
       ]);
       expect(await db.symbols.get(saved.cells[1]!.symbolId)).toBeUndefined();
+      // Sending it on must not offer photos that are not here.
+      expect(await service.countPhotos(saved)).toBe(0);
       expect(await db.talkBoards.get(saved.id)).toEqual(saved);
     });
 

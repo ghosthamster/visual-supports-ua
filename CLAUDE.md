@@ -24,13 +24,13 @@ commands, layout, conventions, traps, and the rules the owner set.
 npm ci
 npm start                       # http://localhost:4200
 npm run lint                    # ng lint (ESLint + Angular rules)
-npx ng test --watch=false       # Vitest unit tests (~1,600)
+npx ng test --watch=false       # Vitest unit tests (~2,200)
 npm run test:scripts            # node --test scripts/*.test.mjs (build scripts, audio, SEO)
 npm run build                   # see "Build pipeline" below
 npm run test:sw                 # two production builds: service-worker update A→B, offline
 npm run test:csp                # after a build: main pages under the built _headers, no CSP violations
 npx playwright test --project=chromium e2e/<spec>.e2e.ts --trace=off   # targeted e2e
-npm run e2e                     # full Playwright suite (~490 tests, ~4–8 min)
+npm run e2e                     # full Playwright suite (~720 tests, ~13 min on a CI machine; CI runs 4 shards)
 ```
 
 - Run the targeted e2e specs for the area you changed. The full suite is slow and writes large
