@@ -48,6 +48,9 @@ import {
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
 
+/** With more saved stories than this above them, the ready ones are out of sight on most screens. */
+const FEW_SAVED_STORIES = 3;
+
 /** How many ready stories are shown before «Усі готові». */
 const FEATURED_STORY_TEMPLATES = 6;
 
@@ -209,12 +212,12 @@ export class StoriesListPage {
       ? `Знайдено: ваших історій\u00a0—\u00a0${saved.length}, ${ready}`
       : `Знайдено: ${ready}`;
   });
-  /** A search found stories in both groups, and the saved ones push the ready ones down the page. */
+  /** A search found stories in both groups, and many saved ones push the ready ones down the page. */
   protected readonly readyBelow = computed(
     () =>
       this.savedFirst() &&
       !!this.query().trim() &&
-      !!this.visible()?.length &&
+      (this.visible()?.length ?? 0) > FEW_SAVED_STORIES &&
       !!this.readyInCategory().length,
   );
   protected readonly noReadyText = computed(() =>
