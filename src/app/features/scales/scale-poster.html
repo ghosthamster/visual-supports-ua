@@ -1,0 +1,39 @@
+<section class="poster">
+  <header class="poster-head">
+    <h2>{{ scale().title }}</h2>
+  </header>
+
+  <div
+    class="poster-levels"
+    [class.is-horizontal]="scale().orientation === 'horizontal'"
+    [style.--count]="scale().levels.length"
+  >
+    @for (level of scale().levels; track level.number) {
+      <article class="poster-level" [style.--level-color]="level.color">
+        <div
+          class="poster-num"
+          [style.background]="level.color"
+          [style.color]="badgeTextColor(level.color)"
+        >
+          {{ level.number }}
+        </div>
+
+        @if (level.symbolId && images().get(level.symbolId); as url) {
+          <div class="poster-pic">
+            <img crossorigin="anonymous" [src]="url" alt="" />
+          </div>
+        }
+
+        <div class="poster-copy">
+          <h3 class="poster-label">{{ level.label }}</h3>
+          @if (level.description) {
+            <p class="poster-desc">{{ level.description }}</p>
+          }
+          @if (level.strategy) {
+            <p class="poster-strategy"><strong>Що можна зробити:</strong> {{ level.strategy }}</p>
+          }
+        </div>
+      </article>
+    }
+  </div>
+</section>

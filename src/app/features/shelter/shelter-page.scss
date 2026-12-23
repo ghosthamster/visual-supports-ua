@@ -160,6 +160,9 @@ h2 {
 }
 
 .kid-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
   margin: var(--space-4) 0 0;
 }
 

@@ -5,6 +5,7 @@ import {
   input,
   ViewEncapsulation,
 } from '@angular/core';
+import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { grid, TalkBoard } from '../../core/talk-board';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { getFitzgeraldSpecForGroup } from '../card-sets/card-sets.data';
@@ -19,6 +20,7 @@ import { getFitzgeraldSpecForGroup } from '../card-sets/card-sets.data';
   template: `
     <app-print-sheet
       [format]="landscape() ? 'whiteboard' : 'a4'"
+      [attribution]="attribution()"
       [showCutMarks]="cuts()"
       [showVelcroDots]="false"
       [isLast]="true"
@@ -51,6 +53,7 @@ export class TalkPrint {
   readonly images = input.required<Map<string, string>>();
   readonly landscape = input(false);
   readonly cuts = input(false);
+  readonly attribution = input<string>(ARASAAC_ATTRIBUTION);
   protected readonly layout = computed(() => grid(this.board().size));
   protected readonly visible = computed(() => this.board().cells.slice(0, this.layout().count));
   protected readonly color = getFitzgeraldSpecForGroup;

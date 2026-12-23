@@ -73,7 +73,8 @@ export const routes: Routes = [
       },
       {
         path: 'shelter',
-        loadComponent: () => import('./features/shelter/shelter-page').then((m) => m.ShelterPage),
+        loadChildren: () =>
+          import('./features/shelter/shelter.routes').then((m) => m.SHELTER_ROUTES),
         data: { title: 'Укриття' },
       },
       {

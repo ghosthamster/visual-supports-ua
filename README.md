@@ -58,7 +58,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   that work in a shelter) and the stories «Коли звучить тривога» and «Ми в укритті»; any slot can
   instead point at something the teacher already has («Вибрати наявну…»). The hub has one big
   tile per item that opens its full-screen view, and «Змінити», «Друк» and «Вибрати іншу…» below
-  them. The pack is only pointers (`AppSettings.shelterPack`: ids, no backup schema
+  them. «Надрукувати весь набір» (`/shelter/print`) prints the ticked parts as one A4 job: the
+  schedule, the board, the scale poster and both stories. The pack is only pointers (`AppSettings.shelterPack`: ids, no backup schema
   bump; a restore keeps it, and an invalid one is dropped on import). The hub also stores what the
   pack needs to work offline: it fetches the images the starter records lack and the few voice
   clips needed by the pack's texts. It keeps these MP3 blobs in IndexedDB (`voiceClips`), so they

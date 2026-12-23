@@ -127,6 +127,9 @@
     </details>
 
     <p class="kid-row">
+      @if (readyCount()) {
+        <a class="vs-btn vs-btn--secondary" routerLink="/shelter/print">Надрукувати весь набір</a>
+      }
       <button
         type="button"
         class="vs-btn vs-btn--secondary"
