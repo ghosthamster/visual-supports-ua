@@ -144,8 +144,9 @@ button.
     (those cards become labelled empty slots); above ~8000 characters the
     dialog suggests the file. The host must serve `index.html` for unknown
     paths (SPA fallback) so that `/import` opens from a pasted link.
-  - Social stories travel the same way (`*.vsstory.json`, payload version 2),
-    without the teacher's recordings or the child profile.
+  - Social stories (`*.vsstory.json`, payload version 2) and communication
+    boards (version 3) travel the same way, without the teacher's recordings
+    or the child profile.
   - Everything received is validated strictly (`core/share/board-share.ts`).
 - Paper sizes for the plain sheet print format: A4, A5 (take-home cards) and
   A3 (classroom wall). The layout is worked out once in A4 and the sheet is

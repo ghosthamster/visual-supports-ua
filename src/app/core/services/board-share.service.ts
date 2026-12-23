@@ -13,6 +13,7 @@ import {
   buildImportUrl,
   buildSharePayload,
   buildStorySharePayload,
+  buildTalkSharePayload,
   decodeShareFile,
   encodeLinkParam,
   encodeShareFile,
@@ -25,7 +26,9 @@ import {
   type SharedSymbol,
   type SharePayload,
   type StorySharePayload,
+  type TalkSharePayload,
 } from '../share/board-share';
+import { grid, type TalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
 import { ArasaacClient, type ImageOptions } from './arasaac-client';
 import { newId } from './record-utils';
@@ -71,9 +74,10 @@ function fromDataUrl(data: string): Blob {
 }
 
 /** What «Поділитися» can send. */
-export type Shareable = Board | Story;
+export type Shareable = Board | Story | TalkBoard;
 
-export const isStory = (item: Shareable): item is Story => 'pages' in item;
+const isStory = (item: Shareable): item is Story => 'pages' in item;
+const isTalkBoard = (item: Shareable): item is TalkBoard => 'cells' in item;
 
 /** A safe, readable file name for the board or story. */
 export function shareFileName(title: string, story = false): string {
@@ -89,6 +93,10 @@ export function shareFileName(title: string, story = false): string {
 
 function usedSymbolIds(shared: Shareable): string[] {
   if (isStory(shared)) return [...new Set(shared.pages.flatMap((page) => page.symbolIds))];
+  if (isTalkBoard(shared)) {
+    const visible = shared.cells.slice(0, grid(shared.size).count);
+    return [...new Set(visible.flatMap((cell) => cell?.symbolId ?? []))];
+  }
   const board = shared;
   const ids = new Set<string>();
   for (const item of [...board.items, board.reward]) if (item?.symbolId) ids.add(item.symbolId);
@@ -153,9 +161,9 @@ export class BoardShareService {
     options: BuildOptions,
   ): Promise<{ payload: ReceivedShare; photoSlots: number }> {
     const symbols = await this.gather(item, options.includePhotos);
-    return isStory(item)
-      ? buildStorySharePayload(item, symbols, options)
-      : buildSharePayload(item, symbols, options);
+    if (isStory(item)) return buildStorySharePayload(item, symbols, options);
+    if (isTalkBoard(item)) return buildTalkSharePayload(item, symbols, options);
+    return buildSharePayload(item, symbols, options);
   }
 
   /** Reads and validates a file chosen or dropped by the teacher. */
@@ -218,6 +226,33 @@ export class BoardShareService {
       this.db.stories.add(story),
     );
     return story;
+  }
+
+  /** Saves a received communication board as a new one, by the same rules as {@link importBoard}. */
+  async importTalkBoard(payload: TalkSharePayload): Promise<TalkBoard> {
+    const now = Date.now();
+    const { talkBoard: shared } = payload;
+    const mapId = freshPhotoIds(payload.symbols);
+    const board: TalkBoard = {
+      ...shared,
+      id: newId(),
+      title: shared.title.trim(),
+      cells: shared.cells.map(
+        (cell) =>
+          cell && {
+            ...cell,
+            // A stored cell always names a picture. One that did not travel gets an id that nothing
+            // has, which every view shows as a tile with the word alone (as after a restore).
+            symbolId: cell.symbolId ? mapId(cell.symbolId) : 'photo:' + newId(),
+          },
+      ),
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.store(payload.symbols, mapId, now, this.db.talkBoards, () =>
+      this.db.talkBoards.add(board),
+    );
+    return board;
   }
 
   /** Stores the received item together with the pictures this device lacks, or nothing at all. */

@@ -14,11 +14,12 @@ import {
   type Shareable,
   type ShareLink,
 } from '../../core/services/board-share.service';
+import type { TalkBoard } from '../../core/talk-board';
 import { ShareError } from '../../core/share/board-share';
 
 let nextId = 0;
 
-/** The words that differ between a board and a story. */
+/** The words that differ between the kinds of things to share. */
 const BOARD_WORDS = {
   title: 'Поділитися дошкою',
   name: 'Дошка',
@@ -48,7 +49,17 @@ const STORY_WORDS: typeof BOARD_WORDS = {
   shorten: 'Скоротіть текст або приберіть частину сторінок і спробуйте ще раз.',
 };
 
-/** «Поділитися»: a file and a link for one board or story. Open it with `open()`. */
+const TALK_WORDS: typeof BOARD_WORDS = {
+  ...BOARD_WORDS,
+  noPhotosInFile: 'Фото в нього не потраплять: у цих клітинках залишаться слова.',
+  noPhotosInLink: (count: number) =>
+    `Фото у посилання не додаються (${count}): у цих клітинках залишаться слова.`,
+  saved: 'на сторінці «Дошки спілкування» є кнопка «Відкрити надіслану».',
+  open: 'Колега відкриє його кнопкою «Відкрити надіслану» на сторінці «Дошки спілкування».',
+  shorten: 'Скоротіть підписи й спробуйте ще раз.',
+};
+
+/** «Поділитися»: a file and a link for one board, story or communication board. Open it with `open()`. */
 @Component({
   selector: 'app-share-dialog',
   templateUrl: './share-dialog.html',
@@ -57,16 +68,20 @@ const STORY_WORDS: typeof BOARD_WORDS = {
 })
 export class ShareDialog {
   private readonly service = inject(BoardShareService);
-  /** Give one of the two. */
+  /** Give one of the three. */
   readonly board = input<Board>();
   readonly story = input<Story>();
+  readonly talkBoard = input<TalkBoard>();
   private readonly item = computed<Shareable>(() => {
-    const item = this.story() ?? this.board();
-    if (!item) throw new Error('ShareDialog needs a board or a story.');
+    const item = this.story() ?? this.talkBoard() ?? this.board();
+    if (!item) throw new Error('ShareDialog needs something to share.');
     return item;
   });
   protected readonly title = computed(() => this.item().title);
-  protected readonly words = computed(() => (this.story() ? STORY_WORDS : BOARD_WORDS));
+  protected readonly words = computed(() => {
+    if (this.story()) return STORY_WORDS;
+    return this.talkBoard() ? TALK_WORDS : BOARD_WORDS;
+  });
 
   protected readonly id = `share-${nextId++}`;
   protected readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');

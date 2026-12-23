@@ -1,5 +1,5 @@
 /**
- * Sharing one board or social story without a server: a small JSON document (a file) or the same document,
+ * Sharing one board, social story or communication board without a server: a small JSON document (a file) or the same document,
  * compressed and base64url-encoded, in a link. Everything in this module is pure and treats
  * incoming data as untrusted: nothing is copied from the input except validated fields.
  *
@@ -27,6 +27,7 @@ import {
   type StoryPage,
 } from '../models';
 
+import { FITZGERALD_GROUPS, grid, GRID_SIZES, type TalkBoard, type TalkCell } from '../talk-board';
 import { MAX_WEEK_CARDS, parseDays } from '../week';
 
 export const SHARE_APP = 'visual-supports-ua-board';
@@ -36,6 +37,8 @@ export const SHARE_VERSION = 1;
  * version 1, so they say «made by a newer version, refresh the page» instead of «damaged».
  */
 export const STORY_SHARE_VERSION = 2;
+/** Communication boards, for the same reason: copies that know only stories say «newer». */
+export const TALK_SHARE_VERSION = 3;
 
 /** A link longer than this is unreliable in messengers and e-mail: suggest the file instead. */
 export const MAX_LINK_LENGTH = 8000;
@@ -133,8 +136,36 @@ export interface StorySharePayload {
   symbols: SharedSymbol[];
 }
 
+/**
+ * A communication board without ids, dates or voice recordings, and without the cells its size
+ * hides: the sender cannot see those, so they must not travel unnoticed. A cell without a picture
+ * keeps its word.
+ */
+export interface SharedTalkBoard {
+  title: string;
+  size: TalkBoard['size'];
+  cells: (SharedTalkCell | null)[];
+  sound: boolean;
+  sentence: boolean;
+}
+export interface SharedTalkCell {
+  symbolId: string | null;
+  label: string;
+  group?: TalkCell['group'];
+}
+
+export interface TalkSharePayload {
+  app: typeof SHARE_APP;
+  version: typeof TALK_SHARE_VERSION;
+  talkBoard: SharedTalkBoard;
+  symbols: SharedSymbol[];
+}
+
 /** What a file or a link can bring. */
-export type ReceivedShare = SharePayload | StorySharePayload;
+export type ReceivedShare = SharePayload | StorySharePayload | TalkSharePayload;
+
+export const isTalkShare = (payload: ReceivedShare): payload is TalkSharePayload =>
+  'talkBoard' in payload;
 
 export const isStoryShare = (payload: ReceivedShare): payload is StorySharePayload =>
   'story' in payload;
@@ -271,6 +302,45 @@ export function buildStorySharePayload(
       app: SHARE_APP,
       version: STORY_SHARE_VERSION,
       story: { title: story.title, pages, style: { ...story.style } },
+      symbols: sharedSymbols(used.values(), compact),
+    },
+    photoSlots,
+  };
+}
+
+/** Prepares a communication board for sharing, like {@link buildSharePayload} does a board. */
+export function buildTalkSharePayload(
+  board: TalkBoard,
+  symbols: readonly SharedSymbol[],
+  { includePhotos, compact = false }: BuildOptions,
+): { payload: TalkSharePayload; photoSlots: number } {
+  const visible = board.cells.slice(0, grid(board.size).count);
+  // The receiver would refuse such a text; say so now, to the person who can shorten it.
+  if ([board.title, ...visible.map((cell) => cell?.label ?? '')].some((t) => t.length > MAX_TEXT)) {
+    fail('too-large');
+  }
+  const known = new Map(symbols.map((symbol) => [symbol.id, symbol]));
+  const used = new Map<string, SharedSymbol>();
+  let photoSlots = 0;
+  const cells = visible.map((cell): SharedTalkCell | null => {
+    if (!cell) return null;
+    const out: SharedTalkCell = { symbolId: null, label: cell.label };
+    if (cell.group) out.group = cell.group;
+    const symbol = known.get(cell.symbolId);
+    if (symbol?.source === 'photo' && !(includePhotos && symbol.imageBase64)) {
+      photoSlots++;
+    } else if (symbol) {
+      out.symbolId = symbol.id;
+      used.set(symbol.id, symbol);
+    }
+    return out;
+  });
+  const { title, size, sound, sentence } = board;
+  return {
+    payload: {
+      app: SHARE_APP,
+      version: TALK_SHARE_VERSION,
+      talkBoard: { title, size, cells, sound, sentence },
       symbols: sharedSymbols(used.values(), compact),
     },
     photoSlots,
@@ -544,15 +614,54 @@ function validateStoryShare(raw: Obj, allowPhotos: boolean): StorySharePayload {
   };
 }
 
-/** A board or a story, strictly validated; throws {@link ShareError}. */
+function validateTalkShare(raw: Obj, allowPhotos: boolean): TalkSharePayload {
+  const boardRaw = obj(raw['talkBoard']);
+  const size = oneOf(boardRaw['size'], GRID_SIZES);
+  const { count } = grid(size);
+  const symbols = list(raw['symbols'], count).map((entry) => symbol(entry, allowPhotos));
+  const symbolIds = new Set(symbols.map((entry) => entry.id));
+  if (symbolIds.size !== symbols.length) fail();
+  const title = text(boardRaw['title']);
+  if (!title.trim()) fail();
+  const usedIds = new Set<string>();
+  const cells = list(boardRaw['cells'], count).map((entry): SharedTalkCell | null => {
+    if (entry === null) return null;
+    const cell = obj(entry);
+    const id = cell['symbolId'];
+    if (id !== null && (typeof id !== 'string' || !symbolIds.has(id))) fail();
+    const label = text(cell['label']);
+    if (!label.trim()) fail();
+    const out: SharedTalkCell = { symbolId: id as string | null, label };
+    if (out.symbolId) usedIds.add(out.symbolId);
+    const group = optOneOf(cell['group'], FITZGERALD_GROUPS);
+    if (group) out.group = group;
+    return out;
+  });
+  if (cells.length !== count) fail();
+  return {
+    app: SHARE_APP,
+    version: TALK_SHARE_VERSION,
+    talkBoard: {
+      title,
+      size,
+      cells,
+      sound: bool(boardRaw['sound']),
+      sentence: bool(boardRaw['sentence']),
+    },
+    symbols: symbols.filter((entry) => usedIds.has(entry.id)),
+  };
+}
+
+/** A board, a story or a communication board, strictly validated; throws {@link ShareError}. */
 export function validateReceivedShare(
   input: unknown,
   { allowPhotos = true }: ValidateOptions = {},
 ): ReceivedShare {
   if (typeof input === 'object' && input !== null && !Array.isArray(input)) {
     const raw = input as Obj;
-    if (raw['app'] === SHARE_APP && raw['version'] === STORY_SHARE_VERSION) {
-      return validateStoryShare(raw, allowPhotos);
+    if (raw['app'] === SHARE_APP) {
+      if (raw['version'] === STORY_SHARE_VERSION) return validateStoryShare(raw, allowPhotos);
+      if (raw['version'] === TALK_SHARE_VERSION) return validateTalkShare(raw, allowPhotos);
     }
   }
   return validateSharePayload(input, { allowPhotos });

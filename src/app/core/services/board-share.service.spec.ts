@@ -6,10 +6,12 @@ import {
   decodeLinkParam,
   decodeShareFile,
   isStoryShare,
+  isTalkShare,
   linkParamOf,
   ShareError,
   type SharePayload,
 } from '../share/board-share';
+import { validTalkBoard, type TalkBoard } from '../talk-board';
 import { ArasaacClient } from './arasaac-client';
 import { BoardShareService, shareFileName } from './board-share.service';
 import { setupTestDb } from './test-db';
@@ -366,6 +368,71 @@ describe('BoardShareService', () => {
       expect(isStoryShare(payload) && payload.story.pages).toHaveLength(2);
       expect(JSON.stringify(payload)).not.toContain('photo:');
       expect(link.photoSlots).toBe(1);
+    });
+  });
+
+  describe('communication boards', () => {
+    const talk: TalkBoard = {
+      id: 't1',
+      title: 'Урок',
+      size: '2×2',
+      cells: [
+        { symbolId: 'arasaac:2248', label: 'мити', group: 'actions', recordingId: 'my-voice' },
+        { symbolId: 'photo:p1', label: 'мама' },
+        { symbolId: 'gone', label: 'малювати' },
+        null,
+        // Hidden by the size: the sender does not see it.
+        { symbolId: 'arasaac:6061:black:red', label: 'прихована' },
+        null,
+      ],
+      sound: true,
+      sentence: false,
+      createdAt: 1,
+      updatedAt: 2,
+    };
+
+    async function received(file: Blob) {
+      const payload = await service.readFile(file);
+      if (!isTalkShare(payload)) throw new Error('Expected a communication board');
+      return payload;
+    }
+
+    it('sends the visible words, without photos, voice, hidden cells or local ids', async () => {
+      const file = await service.buildFile(talk, false);
+      expect(file.photoSlots).toBe(1);
+      const text = await file.blob.text();
+      for (const secret of ['my-voice', 't1', 'photo:', 'прихована', '6061']) {
+        expect(text).not.toContain(secret);
+      }
+      expect((await received(file.blob)).talkBoard.cells).toEqual([
+        { symbolId: 'arasaac:2248', label: 'мити', group: 'actions' },
+        { symbolId: null, label: 'мама' },
+        { symbolId: null, label: 'малювати' },
+        null,
+      ]);
+    });
+
+    it('saves a valid new board; a word whose picture did not travel stays', async () => {
+      const file = await service.buildFile(talk, false);
+      const saved = await service.importTalkBoard(await received(file.blob));
+      expect(validTalkBoard(saved)).toBe(true);
+      expect(saved.id).not.toBe('t1');
+      expect(saved.cells.map((cell) => cell?.label)).toEqual([
+        'мити',
+        'мама',
+        'малювати',
+        undefined,
+      ]);
+      expect(await db.symbols.get(saved.cells[1]!.symbolId)).toBeUndefined();
+      expect(await db.talkBoards.get(saved.id)).toEqual(saved);
+    });
+
+    it('brings photos in a file on request, under fresh ids', async () => {
+      const file = await service.buildFile(talk, true);
+      const saved = await service.importTalkBoard(await received(file.blob));
+      const id = saved.cells[1]!.symbolId;
+      expect(id).not.toBe('photo:p1');
+      expect((await db.symbols.get(id))?.labelUk).toBe('Мама');
     });
   });
 });

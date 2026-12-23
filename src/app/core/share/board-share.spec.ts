@@ -12,6 +12,7 @@ import {
   buildImportUrl,
   buildSharePayload,
   buildStorySharePayload,
+  buildTalkSharePayload,
   decodeLinkParam,
   decodeShareFile,
   encodeLinkParam,
@@ -24,6 +25,7 @@ import {
   type SharePayload,
   type SharedSymbol,
 } from './board-share';
+import type { TalkBoard } from '../talk-board';
 import { boardShare } from '../testing/share-fixtures';
 
 const PHOTO_DATA = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
@@ -741,5 +743,60 @@ describe('shared stories', () => {
   it('tells the sender when a text is too long to be received', () => {
     const long = { ...story, pages: [{ symbolIds: [], text: 'х'.repeat(1001) }] };
     expect(() => buildStorySharePayload(long, [], { includePhotos: false })).toThrow(ShareError);
+  });
+});
+
+describe('shared communication boards', () => {
+  const talk: TalkBoard = {
+    id: 'local-talk',
+    title: 'Урок',
+    size: '2×2',
+    cells: [
+      { symbolId: wash.id, label: 'мити', group: 'actions' },
+      { symbolId: photo.id, label: 'мама' },
+      null,
+      null,
+    ],
+    sound: true,
+    sentence: true,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const rawTalk = (): any =>
+    JSON.parse(
+      JSON.stringify(buildTalkSharePayload(talk, library, { includePhotos: true }).payload),
+    );
+
+  it('round-trips through a file and a link, with its own version', async () => {
+    expect(rawTalk().version).toBe(3);
+    expect(decodeShareFile(encodeShareFile(rawTalk()))).toEqual(rawTalk());
+    const { payload } = buildTalkSharePayload(talk, library, { includePhotos: false });
+    expect(await decodeLinkParam(await encodeLinkParam(payload))).toEqual(payload);
+    await expectCode(decodeLinkParam(await encodeLinkParam(rawTalk())), 'corrupt');
+  });
+
+  it('rejects anything malformed and copies nothing unknown', () => {
+    const cases: ((value: any) => void)[] = [
+      (v) => (v.talkBoard = []),
+      (v) => (v.talkBoard.title = ''),
+      (v) => (v.talkBoard.size = '9×9'),
+      (v) => v.talkBoard.cells.pop(),
+      (v) => v.talkBoard.cells.push(null),
+      (v) => (v.talkBoard.cells[0].label = ' '),
+      (v) => (v.talkBoard.cells[0].group = 'x'),
+      (v) => (v.talkBoard.cells[0].symbolId = 'arasaac:999'),
+      (v) => delete v.talkBoard.cells[0].symbolId,
+      (v) => (v.talkBoard.sound = 1),
+      (v) => delete v.talkBoard.sentence,
+    ];
+    for (const [i, corrupt] of cases.entries()) {
+      const bad = rawTalk();
+      corrupt(bad);
+      expect(() => validateReceivedShare(bad), `case ${i}`).toThrow(ShareError);
+    }
+    const extra = rawTalk();
+    extra.talkBoard.cells[0].recordingId = 'r1';
+    extra.talkBoard.id = 'x';
+    expect(validateReceivedShare(extra)).toEqual(rawTalk());
   });
 });

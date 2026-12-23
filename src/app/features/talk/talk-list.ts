@@ -7,13 +7,14 @@ import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-f
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { TalkBoard } from '../../core/talk-board';
+import { ShareDialog } from '../share/share-dialog';
 import { SymbolImage } from '../symbols/symbol-image';
 import { starter, Topic, TOPICS } from './topics';
 import { savedFirst } from '../../core/saved-first';
 
 @Component({
   selector: 'app-talk-list',
-  imports: [NgTemplateOutlet, RouterLink, SymbolImage],
+  imports: [NgTemplateOutlet, RouterLink, ShareDialog, SymbolImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './talk.scss',
   template: `
@@ -29,6 +30,7 @@ import { savedFirst } from '../../core/saved-first';
         <button type="button" class="vs-btn" [disabled]="busy()" (click)="create()">
           + Порожня дошка
         </button>
+        <a class="vs-btn vs-btn--quiet" routerLink="/import">Відкрити надіслану</a>
       </div>
     </header>
     @if (loadFailed()) {
@@ -96,6 +98,14 @@ import { savedFirst } from '../../core/saved-first';
             </a>
             <button
               type="button"
+              class="vs-btn vs-btn--quiet"
+              [attr.aria-label]="'Поділитися дошкою «' + board.title + '»'"
+              (click)="share.open()"
+            >
+              Поділитися
+            </button>
+            <button
+              type="button"
               class="vs-btn vs-btn--quiet vs-btn--danger"
               [attr.aria-label]="'Видалити «' + board.title + '»'"
               (click)="confirm.showModal()"
@@ -103,6 +113,7 @@ import { savedFirst } from '../../core/saved-first';
               Видалити
             </button>
           </div>
+          <app-share-dialog #share [talkBoard]="board" />
           <dialog
             #confirm
             class="confirm-dialog"

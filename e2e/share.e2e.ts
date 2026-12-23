@@ -405,3 +405,42 @@ test.describe('sharing a social story', () => {
     await colleague.context().close();
   });
 });
+
+test('a communication board travels by link and by file, and can be used at once', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/talk');
+  await page.getByRole('button', { name: 'Урок' }).click();
+  await page.waitForURL(/\/talk\/[^/]+$/);
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  await page.goto('/talk');
+  await page.getByRole('button', { name: 'Поділитися дошкою «Урок»' }).click();
+  const link = await page.getByLabel('Посилання на дошку').inputValue();
+  expect(link.length).toBeLessThan(8000);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Завантажити файл' }).click();
+  const path = (await (await download).path())!;
+
+  const colleague = await otherTeacher(browser);
+  await colleague.setViewportSize({ width: 320, height: 640 });
+  await colleague.goto(link);
+  await expect(colleague.getByRole('heading', { name: '«Урок»' })).toBeVisible();
+  const words = await colleague.locator('.talk-cells li').count();
+  expect(words).toBeGreaterThan(4);
+  expect(await horizontalOverflow(colleague)).toBeLessThanOrEqual(0);
+  await colleague.getByRole('button', { name: 'Зберегти собі' }).click();
+  await colleague.waitForURL(/\/talk\/[^/]+$/);
+  await expect(colleague.getByLabel('Назва дошки')).toHaveValue('Урок');
+
+  await colleague.goto('/talk');
+  expect(await horizontalOverflow(colleague)).toBeLessThanOrEqual(0);
+  await colleague.getByRole('link', { name: 'Відкрити надіслану' }).click();
+  await colleague.locator('input[type="file"]').setInputFiles(path);
+  await expect(colleague.locator('.talk-cells li')).toHaveCount(words);
+  await colleague.getByRole('button', { name: 'Зберегти собі' }).click();
+  await colleague.waitForURL(/\/talk\/[^/]+$/);
+  await colleague.goto('/talk');
+  await expect(colleague.getByRole('link', { name: /^Урок · / })).toHaveCount(2);
+  await colleague.context().close();
+});

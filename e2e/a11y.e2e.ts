@@ -214,6 +214,20 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('share dialog and the received communication board', async ({ page }) => {
+      await page.goto('/talk');
+      await page.getByRole('button', { name: 'Урок' }).click();
+      await expect(page.getByText('✓ Збережено')).toBeVisible();
+      await page.goto('/talk');
+      await page.getByRole('button', { name: 'Поділитися дошкою «Урок»' }).click();
+      const link = await page.getByLabel('Посилання на дошку').inputValue();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+      await page.goto(link);
+      await expect(page.locator('.talk-cells li').first()).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test('import: unreadable link', async ({ page }) => {
       await page.goto('/import#b=zне-посилання');
       await expect(page.getByRole('alert')).toBeVisible();
