@@ -22,6 +22,7 @@ import { shareErrorMessage } from '../../core/share/board-share';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { hasShelterPack, type ShelterPack } from '../../core/shelter-pack';
+import { ReadyStoriesLink } from '../stories/ready-stories-link';
 import { BoardCard } from './board-card';
 import {
   BOARD_TYPE_BADGE,
@@ -47,6 +48,7 @@ export const BOARDS_TIMEOUT_MS = LIVE_QUERY_TIMEOUT_MS;
   imports: [
     BoardCard,
     NgTemplateOutlet,
+    ReadyStoriesLink,
     RouterLink,
     TemplateIllustration,
     TemplateTile,

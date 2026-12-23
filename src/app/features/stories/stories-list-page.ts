@@ -1,15 +1,26 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  effect,
+  ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NavigationStart, Router, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationStart,
+  type ParamMap,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import { interval, map } from 'rxjs';
 import { liveQuerySignal } from '../../core/live-query-signal';
 import type { Story } from '../../core/models';
@@ -17,19 +28,46 @@ import { ArasaacClient } from '../../core/services/arasaac-client';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { StoryRepository } from '../../core/services/story-repository';
+import { FilterChips } from '../library/filter-chips';
 import { StoryCard } from './story-card';
 import { pageCountLabel } from './story-pages';
+import {
+  inCategory,
+  MAX_QUERY_LENGTH,
+  searchReadyStories,
+  searchSavedStories,
+  type StoryCategoryFilter,
+} from './story-search';
 import { StoryTemplateService } from './story-template.service';
-import { STORY_TEMPLATES, storyTemplatePinnedId, type StoryTemplate } from './story-templates';
+import {
+  STORY_CATEGORIES,
+  STORY_TEMPLATES,
+  storyTemplatePinnedId,
+  type StoryTemplate,
+} from './story-templates';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
 
 /** How many ready stories are shown before «Усі готові». */
 const FEATURED_STORY_TEMPLATES = 6;
 
+/**
+ * The address follows the typing after a pause: Safari refuses more than 100 history changes in
+ * 30 seconds.
+ */
+const SAVE_FILTER_DELAY_MS = 300;
+
+/** Marks this page's own address updates, so they are not read back over newer typing. */
+const FILTER_NAVIGATION = 'story-filter';
+
+function categoryFrom(params: ParamMap): StoryCategoryFilter {
+  const id = params.get('category');
+  return STORY_CATEGORIES.find((category) => category.id === id)?.id ?? 'all';
+}
+
 @Component({
   selector: 'app-stories-list-page',
-  imports: [NgTemplateOutlet, RouterLink, StoryCard],
+  imports: [FilterChips, NgTemplateOutlet, RouterLink, StoryCard],
   templateUrl: './stories-list-page.html',
   styleUrls: ['../library/controls.scss', './stories-list-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,16 +78,41 @@ export class StoriesListPage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly templateService = inject(StoryTemplateService);
   private readonly arasaac = inject(ArasaacClient);
+  private readonly route = inject(ActivatedRoute);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly searchInput = viewChild.required<ElementRef<HTMLInputElement>>('search');
   private navigationGeneration = 0;
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  protected readonly maxQueryLength = MAX_QUERY_LENGTH;
+  /** The search and the category live in the address, so a story's preview can lead back to them. */
+  protected readonly query = signal(this.route.snapshot.queryParamMap.get('q') ?? '');
+  protected readonly category = signal(categoryFrom(this.route.snapshot.queryParamMap));
 
   constructor() {
     // A message left over from an earlier visit must not be announced again, and a delete
     // started on another page must not announce here.
     this.removalStatus.claim(this.destroyRef);
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
-      if (event instanceof NavigationStart) {
+      if (event instanceof NavigationStart && !this.isFilterNavigation()) {
+        clearTimeout(this.saveTimer);
         this.navigationGeneration++;
       }
+    });
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      if (this.isFilterNavigation()) return;
+      this.query.set(params.get('q') ?? '');
+      this.category.set(categoryFrom(params));
+    });
+    this.destroyRef.onDestroy(() => clearTimeout(this.saveTimer));
+    // Deleting the last story a search finds hides the heading that would get the focus.
+    let before = { query: '', count: 0 };
+    effect(() => {
+      const now = { query: this.query(), count: this.savedMatches()?.length ?? 0 };
+      const deleted = before.count > 0 && !now.count && before.query === now.query;
+      before = now;
+      if (deleted && this.nothingFound()) this.focusAfterRender('#nothing-found', true);
     });
   }
 
@@ -60,6 +123,8 @@ export class StoriesListPage {
       this.arasaac.imageUrl(storyTemplatePinnedId(word)!, { resolution: 300 }),
     ),
   }));
+
+  private readonly tiles = new Map(this.readyTemplates.map((tile) => [tile.template.id, tile]));
 
   private readonly storiesQuery = liveQuerySignal<Story[]>(this.repo.stories, { fallback: [] });
   protected readonly loadFailed = this.storiesQuery.failed;
@@ -72,13 +137,34 @@ export class StoriesListPage {
     computation: (stories, previous) =>
       previous?.source === undefined ? stories?.length === 0 : previous.value,
   });
-  protected readonly shownTemplates = computed(() =>
+  protected readonly filtering = computed(() => !!this.query().trim() || this.category() !== 'all');
+  /** The ready stories the search finds, in every category. */
+  protected readonly readyMatches = computed(() =>
+    searchReadyStories(this.query()).map((template) => this.tiles.get(template.id)!),
+  );
+  private readonly readyInCategory = computed(() =>
+    this.readyMatches().filter(({ template }) => inCategory(template, this.category())),
+  );
+  /**
+   * The counts follow the search. Sections without a match are left out, so that on a phone the
+   * stories found are not pushed below rows of empty chips.
+   */
+  protected readonly chips = computed(() =>
+    [{ id: 'all' as const, title: 'Усі' }, ...STORY_CATEGORIES]
+      .map(({ id, title }) => ({
+        id,
+        title,
+        count: this.readyMatches().filter(({ template }) => inCategory(template, id)).length,
+      }))
+      .filter(({ id, count }) => count || id === 'all' || id === this.category()),
+  );
+  protected readonly shownTemplates = computed(() => {
     // Collapse only where the «Усі готові» toggle is shown (saved stories first). Read
     // allTemplates first: the linked signal must see every load, including an empty one.
-    !this.allTemplates() && this.savedFirst()
-      ? this.readyTemplates.slice(0, FEATURED_STORY_TEMPLATES)
-      : this.readyTemplates,
-  );
+    const collapsed = !this.allTemplates() && this.savedFirst();
+    if (this.filtering()) return this.readyInCategory();
+    return collapsed ? this.readyTemplates.slice(0, FEATURED_STORY_TEMPLATES) : this.readyTemplates;
+  });
   private readonly profilesQuery = liveQuerySignal(inject(ChildProfileRepository).profiles, {
     fallback: [],
   });
@@ -90,7 +176,6 @@ export class StoriesListPage {
   protected readonly selected = computed(() =>
     this.names().has(this.profileId()) ? this.profileId() : '',
   );
-  protected readonly query = signal('');
   protected readonly creating = signal(false);
   protected readonly error = signal('');
   /** Announced to screen readers after a story is deleted (set by the story card). */
@@ -100,15 +185,98 @@ export class StoriesListPage {
     initialValue: Date.now(),
   });
 
-  protected readonly visible = computed(() => {
-    const term = this.query().trim().toLocaleLowerCase('uk');
-    const profile = this.selected();
-    return this.stories()?.filter(
-      (story) =>
-        (!profile || story.childProfileId === profile) &&
-        story.title.toLocaleLowerCase('uk').includes(term),
-    );
+  private readonly savedMatches = computed(() => {
+    const stories = this.stories();
+    return stories && searchSavedStories(stories, this.query());
   });
+  protected readonly visible = computed(() => {
+    const profile = this.selected();
+    return this.savedMatches()?.filter((story) => !profile || story.childProfileId === profile);
+  });
+
+  /** Neither the teacher's stories (of any profile) nor the ready ones (of any category) match. */
+  protected readonly nothingFound = computed(
+    () => !this.readyMatches().length && !this.loadFailed() && this.savedMatches()?.length === 0,
+  );
+  protected readonly foundText = computed(() => {
+    if (!this.filtering()) return '';
+    if (this.nothingFound()) return 'Нічого не знайдено';
+    const category = STORY_CATEGORIES.find(({ id }) => id === this.category());
+    const ready = `${category ? `готових у розділі «${category.title}»` : 'готових'}\u00a0—\u00a0${this.readyInCategory().length}`;
+    // The category narrows the ready stories only, so without a search only they are counted.
+    const saved = this.query().trim() && !this.loadFailed() ? this.visible() : undefined;
+    return saved
+      ? `Знайдено: ваших історій\u00a0—\u00a0${saved.length}, ${ready}`
+      : `Знайдено: ${ready}`;
+  });
+  protected readonly noReadyText = computed(() =>
+    this.readyMatches().length
+      ? 'У цьому розділі збігів немає.'
+      : 'Серед готових історій збігів немає.',
+  );
+  protected readonly filterParams = computed(() => ({
+    q: this.query().trim() || null,
+    category: this.category() === 'all' ? null : this.category(),
+  }));
+
+  protected setQuery(query: string): void {
+    this.query.set(query);
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.saveFilter(), SAVE_FILTER_DELAY_MS);
+  }
+
+  protected setCategory(category: StoryCategoryFilter): void {
+    this.category.set(category);
+    this.saveFilter();
+  }
+
+  /** The buttons that call these disappear, so the focus moves on. */
+  protected clearQuery(): void {
+    this.query.set('');
+    this.saveFilter();
+    this.searchInput().nativeElement.focus();
+  }
+
+  protected showAllCategories(): void {
+    this.setCategory('all');
+    // Not the search field: on a phone its keyboard would cover the stories just shown.
+    this.focusAfterRender('app-filter-chips [aria-pressed="true"]');
+  }
+
+  protected showAllProfiles(): void {
+    this.profileId.set('');
+    this.searchInput().nativeElement.focus();
+  }
+
+  /** Puts the filter in the address without adding a step to «Назад» or scrolling the page. */
+  protected saveFilter(): void {
+    clearTimeout(this.saveTimer);
+    // A navigation of its own would cancel the one that opens a new story or another page.
+    if (this.creating() || (this.router.currentNavigation() && !this.isFilterNavigation())) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: this.filterParams(),
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+      scroll: 'manual',
+      info: FILTER_NAVIGATION,
+    });
+  }
+
+  private focusAfterRender(selector: string, onlyIfLost = false): void {
+    afterNextRender(
+      () => {
+        const active = document.activeElement;
+        if (onlyIfLost && active && active !== document.body) return;
+        this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private isFilterNavigation(): boolean {
+    return this.router.currentNavigation()?.extras.info === FILTER_NAVIGATION;
+  }
 
   protected hide(event: Event): void {
     (event.target as HTMLElement).hidden = true;

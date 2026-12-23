@@ -109,9 +109,36 @@ small {
   grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
 }
 
+.finder {
+  display: grid;
+  gap: var(--space-2, 8px);
+}
+
 .search {
+  width: min(100%, 24rem);
+}
+
+.field {
   position: relative;
-  width: min(100%, 21rem);
+}
+
+.found {
+  margin: 0;
+}
+
+/* An empty live region stays in the page (it must exist before its text does) but takes no gap. */
+.found:empty {
+  position: absolute;
+}
+
+.none {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2, 8px);
+}
+
+section[hidden] {
+  display: none;
 }
 
 .search input::placeholder {
