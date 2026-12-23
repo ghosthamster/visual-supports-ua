@@ -100,6 +100,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - A symbol record may hold only a picture's address. `PictureBackfill` finds such records (at
     start, when one is stored, when online again) and stores the image in the background, so a
     `create()` never has to fetch.
+  - Never store a Blob that was read from the database, not even through `update()` or `modify()` on
+    its record: in Safari that can lose its file for good. Store a copy (`core/in-memory.ts`), and
+    change a symbol only through `SymbolLibraryService`. It also reads a picture again when its
+    `<img>` reports an error, so a view needs no code for that.
   - An import prunes picture ids that neither the file nor (on merge) this device has, except
     on talk cells: those keep their label and recording and show as a label-only tile.
   - A file exported without recordings never deletes a local clip. A merge gives each incoming

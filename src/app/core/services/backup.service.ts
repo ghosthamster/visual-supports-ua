@@ -29,6 +29,7 @@ import {
   resolveKidTiles,
 } from '../../features/kid-home/kid-home-config';
 import { KidHomeStore } from '../../features/kid-home/kid-home-store';
+import { inMemory } from '../in-memory';
 import { normalizeNumberShapeSettings } from '../number-shapes';
 import { normalizeShelterPack } from '../shelter-pack';
 import {
@@ -794,10 +795,14 @@ export class BackupService {
     }
     const backupSymbols: BackupFile['symbols'] = [];
     for (const { imageBlob, ...symbol } of symbols) {
-      backupSymbols.push({
-        ...symbol,
-        imageBase64: imageBlob ? binaries.add(await encodeImage(imageBlob)) : undefined,
-      });
+      const image =
+        imageBlob &&
+        (await encodeImage(imageBlob).catch((error) => {
+          // A pictogram whose file is gone (see inMemory) can be downloaded again; a photo cannot.
+          if (symbol.imageUrl) return undefined;
+          throw error;
+        }));
+      backupSymbols.push({ ...symbol, imageBase64: image ? binaries.add(image) : undefined });
     }
     const exportedAt = new Date().toISOString();
     const build = (carried: BackupRecording[], omitted: boolean): Blob => {
@@ -951,7 +956,17 @@ export class BackupService {
         reserved.add(incoming.id);
         remap.set(original, incoming.id);
       }
-      merged.push(mergeSymbol(incoming, existing));
+      const next = mergeSymbol(incoming, existing);
+      if (existing?.imageBlob && next.imageBlob === existing.imageBlob) {
+        try {
+          next.imageBlob = await Dexie.waitFor(inMemory(existing.imageBlob));
+        } catch {
+          // Its file is gone (see inMemory): keep the address, and the picture is downloaded again.
+          delete next.imageBlob;
+          delete next.imageVersion;
+        }
+      }
+      merged.push(next);
     }
     await this.db.symbols.bulkPut(merged);
     return remap;

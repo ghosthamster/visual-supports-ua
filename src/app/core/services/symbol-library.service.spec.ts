@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { MockInstance } from 'vitest';
 import { setupTestDb } from './test-db';
 import type { AppDb } from '../db';
 import { ARASAAC_ATTRIBUTION } from '../models';
@@ -42,6 +43,7 @@ describe('SymbolLibraryService', () => {
   });
   afterEach(async () => {
     library.ngOnDestroy();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     await db.delete();
   });
@@ -358,6 +360,107 @@ describe('SymbolLibraryService', () => {
     expect(revokeObjectURL.mock.calls).toEqual([['blob:1']]);
     library.ngOnDestroy();
     expect(revokeObjectURL.mock.calls).toEqual([['blob:1'], ['blob:2']]);
+  });
+
+  describe('pictures that Safari keeps as files', () => {
+    const lost = () =>
+      Object.assign(new Blob(['png'], { type: 'image/png' }), {
+        arrayBuffer: () => Promise.reject(new DOMException('gone', 'NotFoundError')),
+      });
+
+    it('never stores a Blob again that was read from the database', async () => {
+      const { id } = await library.save(pick);
+      const read = vi.spyOn(db.symbols, 'get');
+      const put = vi.spyOn(db.symbols, 'put');
+      await library.rename(id, 'водичка');
+      await library.toggleFavourite(id);
+      await library.touch(id);
+      await library.save(pick);
+      const records = await Promise.all(read.mock.results.map(({ value }) => value));
+      const blobs = new Set(records.map((record) => record.imageBlob));
+      expect(put).toHaveBeenCalledTimes(4);
+      for (const [record] of put.mock.calls) {
+        expect(await record.imageBlob?.text()).toBe('png');
+        expect(blobs.has(record.imageBlob)).toBe(false);
+      }
+      expect(await library.get(id)).toMatchObject({ labelUk: 'водичка', favourite: true });
+      expect(request).toHaveBeenCalledOnce();
+    });
+
+    it('leaves only the address of a pictogram whose file is gone, and downloads it on reuse', async () => {
+      const symbol = await library.save(pick);
+      const record = (await library.get(symbol.id))!;
+      vi.spyOn(db.symbols, 'get').mockResolvedValueOnce({ ...record, imageBlob: lost() });
+      await library.rename(symbol.id, 'водичка');
+      const renamed = await library.get(symbol.id);
+      expect(renamed).toMatchObject({ labelUk: 'водичка', imageUrl: pick.imageUrl });
+      expect(renamed?.imageBlob).toBeUndefined();
+
+      vi.spyOn(db.symbols, 'get').mockResolvedValueOnce({ ...record, imageBlob: lost() });
+      expect(await (await library.save(pick)).imageBlob?.text()).toBe('png');
+      expect(request).toHaveBeenCalledTimes(2);
+    });
+
+    it('refuses to change a photo that cannot be read, and leaves its record alone', async () => {
+      const { imageUrl, ...pictogram } = await library.save(pick);
+      expect(imageUrl).toBeTruthy();
+      const photo = { ...pictogram, id: 'photo:1', source: 'photo' as const };
+      await db.symbols.add(photo);
+      vi.spyOn(db.symbols, 'get').mockResolvedValueOnce({ ...photo, imageBlob: lost() });
+      await expect(library.rename(photo.id, 'Тато')).rejects.toThrow(
+        'Не вдалося прочитати це фото',
+      );
+      expect((await library.get(photo.id))?.labelUk).toBe('вода');
+    });
+
+    describe('an image that did not load', () => {
+      let revokeObjectURL: MockInstance<typeof URL.revokeObjectURL>;
+      beforeEach(() => {
+        let count = 0;
+        vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:' + ++count);
+        revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockReturnValue();
+      });
+
+      it('is read again once, for every view that shows it', async () => {
+        const symbol = await library.save(pick);
+        library.acquireObjectUrl(symbol);
+        library.acquireObjectUrl(symbol);
+        const [first, second] = [
+          library.replacementFor('blob:1'),
+          library.replacementFor('blob:1'),
+        ];
+        expect(await first).toBe('blob:2');
+        // A second view reports the same address a moment later, or after the replacement.
+        expect(await (second ?? library.replacementFor('blob:1'))).toBe('blob:2');
+        expect(revokeObjectURL.mock.calls).toEqual([['blob:1']]);
+        expect(library.replacementFor('blob:2')).toBeUndefined();
+        expect(library.replacementFor('blob:other')).toBeUndefined();
+        expect(library.acquireObjectUrl(symbol)).toBe('blob:2');
+        for (let views = 0; views < 3; views++) library.releaseObjectUrl(symbol.id);
+        expect(revokeObjectURL.mock.calls).toEqual([['blob:1'], ['blob:2']]);
+        expect(request).toHaveBeenCalledOnce();
+      });
+
+      it('is downloaded and stored again when its file is gone', async () => {
+        const symbol = await library.save(pick);
+        await db.symbols.update(symbol.id, { imageVersion: 'lost' });
+        library.acquireObjectUrl({ ...symbol, imageVersion: 'lost' });
+        const get = vi.spyOn(db.symbols, 'get').mockResolvedValue({ ...symbol, imageBlob: lost() });
+        expect(await library.replacementFor('blob:1')).toBe('blob:2');
+        get.mockRestore();
+        expect(request).toHaveBeenCalledTimes(2);
+        expect((await library.get(symbol.id))?.imageVersion).not.toBe('lost');
+      });
+
+      it('stays broken when the record is gone, and leaks no address', async () => {
+        const symbol = await library.save(pick);
+        library.acquireObjectUrl(symbol);
+        await db.symbols.delete(symbol.id);
+        expect(await library.replacementFor('blob:1')).toBeUndefined();
+        library.releaseObjectUrl(symbol.id);
+        expect(revokeObjectURL.mock.calls).toEqual([['blob:1']]);
+      });
+    });
   });
 
   describe('ensureImage', () => {
