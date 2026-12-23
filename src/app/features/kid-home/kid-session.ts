@@ -1,4 +1,5 @@
-import { APP_SESSION_STORAGE_KEYS } from '../../core/app-storage';
+import { APP_LOCAL_STORAGE_KEYS, APP_SESSION_STORAGE_KEYS } from '../../core/app-storage';
+import { INSTALLED_APP } from '../../core/installed-app';
 import { inject, Injectable, signal } from '@angular/core';
 import {
   type ActivatedRouteSnapshot,
@@ -12,6 +13,7 @@ import {
 } from '@angular/router';
 
 export const KID_SESSION_STORAGE_KEY = APP_SESSION_STORAGE_KEYS.kidSession;
+export const KID_SESSION_INSTALLED_KEY = APP_LOCAL_STORAGE_KEYS.kidSessionInstalled;
 
 /** `/kid?group=shelter` shows the shelter pack's items instead of the chosen tiles. */
 export const KID_GROUP_PARAM = 'group';
@@ -37,6 +39,14 @@ function safeSessionStorage(): Storage | null {
   }
 }
 
+function safeLocalStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
 /** `true`/`false` when storage answered, `null` when it is missing or blocked. */
 function readStoredSession(storage: Pick<Storage, 'getItem'> | null): boolean | null {
   if (!storage) return null;
@@ -55,6 +65,10 @@ function readStoredSession(storage: Pick<Storage, 'getItem'> | null): boolean | 
  * `sessionStorage` is the source of truth shared by every document the tab has shown. A page
  * restored from the back/forward cache keeps its old in-memory signal, so call
  * {@link syncFromStorage} whenever a page may have been resurrected (see `KidLock`).
+ *
+ * The installed app also keeps the session in `localStorage`: the system may close the app at any
+ * moment, which empties `sessionStorage`, and its icon must then open the child screen again, not
+ * the adult pages. Ordinary browser tabs neither write nor read that copy.
  */
 @Injectable({ providedIn: 'root' })
 export class KidSession {
@@ -62,9 +76,17 @@ export class KidSession {
   /** Set once a write failed: storage cannot be trusted, so memory stays authoritative. */
   private memoryOnly = false;
   readonly active = this._active.asReadonly();
+  private readonly installed = inject(INSTALLED_APP);
+
+  constructor() {
+    // A cold start of the installed app. It becomes this window's own session at once, so
+    // the guard and KidLock treat it like any other, whatever address was opened.
+    if (!this._active() && this.installed && this.leftInSession()) this.start();
+  }
 
   start(): void {
     this._active.set(true);
+    this.keepForRelaunch(true);
     try {
       safeSessionStorage()?.setItem(KID_SESSION_STORAGE_KEY, '1');
     } catch {
@@ -75,11 +97,35 @@ export class KidSession {
 
   end(): void {
     this._active.set(false);
+    this.keepForRelaunch(false);
     try {
       safeSessionStorage()?.removeItem(KID_SESSION_STORAGE_KEY);
     } catch {
       // Ignore blocked storage; in-memory state is already cleared.
       this.memoryOnly = true;
+    }
+  }
+
+  /**
+   * Whether a relaunch of the installed app should open the child screen again. The child screen
+   * says no while it has nothing to show, so an adult is not met by an empty locked screen.
+   */
+  keepForRelaunch(keep: boolean): void {
+    try {
+      if (!keep) safeLocalStorage()?.removeItem(KID_SESSION_INSTALLED_KEY);
+      else if (this.installed && this._active()) {
+        safeLocalStorage()?.setItem(KID_SESSION_INSTALLED_KEY, '1');
+      }
+    } catch {
+      // Blocked or full storage: the lock then lasts as long as the window does.
+    }
+  }
+
+  private leftInSession(): boolean {
+    try {
+      return safeLocalStorage()?.getItem(KID_SESSION_INSTALLED_KEY) === '1';
+    } catch {
+      return false;
     }
   }
 

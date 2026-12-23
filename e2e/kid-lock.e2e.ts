@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, mockArasaac, test } from './fixtures';
 import {
   addAllTiles,
   exitAsAdult,
@@ -300,9 +300,9 @@ test.describe('kid session lock: reload, welcome and timer', () => {
 
     await page.goto('/');
     await page.waitForURL(/\/kid$/);
-    await expect(page.getByRole('heading', { name: /Візуальні підтримки українською/ })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole('heading', { name: /Візуальні підтримки українською/ }),
+    ).toHaveCount(0);
     await expect(page.locator('header.app-header')).toHaveCount(0);
 
     await page.reload();
@@ -334,5 +334,60 @@ test.describe('kid session lock: reload, welcome and timer', () => {
     await expect(page.locator('.kid-tile')).toHaveCount(1);
     await expectNoAdultShell(page);
     expect(await sessionFlag(page)).toBe('1');
+  });
+});
+
+test.describe('kid session lock: the installed app', () => {
+  /** The next page of the context runs as the app opened from its icon. */
+  async function relaunch(page: Page, installed: boolean): Promise<Page> {
+    const next = await page.context().newPage();
+    await mockArasaac(next);
+    if (installed) {
+      await next.addInitScript(() =>
+        Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true }),
+      );
+    }
+    await page.close();
+    return next;
+  }
+
+  test('a relaunch opens the locked child screen until an adult exits', async ({ page }) => {
+    let app = await relaunch(page, true);
+    await app.goto('/kid/setup');
+    await app.getByRole('button', { name: /Додати таймер · 5 хв/ }).click();
+    await launchKidScreen(app, 1);
+    // A timer is running when the system closes the app.
+    await app.getByRole('button', { name: 'Таймер · 5 хв' }).click();
+    await expect(app.getByRole('timer')).toBeVisible();
+
+    for (const url of ['/', '/settings', '/shelter']) {
+      app = await relaunch(app, true);
+      await app.goto(url);
+      await expect(app).toHaveURL(/\/kid$/);
+      await expect(app.locator('.kid-tile')).toHaveCount(1);
+      await expectNoAdultShell(app);
+    }
+    // The timer tile works again (from its start).
+    await app.getByRole('button', { name: 'Таймер · 5 хв' }).click();
+    await expect(app.getByRole('timer')).toBeVisible();
+    await app.keyboard.press('Escape');
+    await app.waitForURL(/\/kid$/);
+
+    await exitAsAdult(app);
+    app = await relaunch(app, true);
+    await app.goto('/');
+    await expect(app.locator('header.app-header')).toBeVisible();
+    await expect(app).toHaveURL(/\/$/);
+  });
+
+  test('a new browser tab is not locked by a session elsewhere', async ({ page }) => {
+    let app = await relaunch(page, true);
+    await app.goto('/kid/setup');
+    await app.getByRole('button', { name: /Додати таймер · 5 хв/ }).click();
+    await launchKidScreen(app, 1);
+    app = await relaunch(app, false);
+    await app.goto('/settings');
+    await expect(app.locator('header.app-header')).toBeVisible();
+    await expect(app).toHaveURL(/\/settings$/);
   });
 });

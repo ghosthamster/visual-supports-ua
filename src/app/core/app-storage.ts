@@ -14,6 +14,8 @@ export const APP_LOCAL_STORAGE_KEYS = {
   /** Marks the dictionary voice files as downloaded for offline use. */
   voiceOffline: 'vs-ua-voice-offline',
   kidHome: 'vs-ua-kid-home',
+  /** The installed app was left in a child session: a cold start opens `/kid` again. */
+  kidSessionInstalled: 'vs-ua-kid-session-installed',
   timer: 'vs-ua-timer',
   paper: 'vs.paper.v1',
   games: 'vs.games.v1',
