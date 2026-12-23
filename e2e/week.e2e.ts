@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, horizontalOverflow, test } from './fixtures';
+import { damagedLabels, expect, horizontalOverflow, test } from './fixtures';
 import { launchKidScreen } from './kid-helpers';
 
 async function checkAccessibility(page: Page) {
@@ -203,6 +203,66 @@ test('print wraps labels and drops the note row when there are no notes', async 
   // …and the longer ones really use the second line instead of an ellipsis on the first.
   expect(lines.some((label) => label.rows === 2)).toBe(true);
 });
+
+for (const [days, counts] of [
+  [5, [1, 2, 3, 4]],
+  [5, [5, 6, 7, 8]],
+  [7, [1, 2, 3, 4]],
+  [7, [5, 6, 7, 8]],
+] as const) {
+  test(`print keeps every word whole: ${days} days, ${counts.join('/')} lessons`, async ({
+    page,
+  }) => {
+    const labels = [
+      'мені потрібна перерва',
+      'образотворче мистецтво',
+      'Кімната відпочинку',
+      'Я досліджую світ',
+      'фізкультхвилинка',
+      'ПОВІТРЯНА ТРИВОГА',
+      'ПРИРОДОЗНАВСТВО',
+      'РІЗНОКОЛЬОРОВИЙ',
+      'вода',
+    ];
+    await openWeekPrint(page, () => undefined);
+    for (const count of counts) {
+      await page.evaluate(
+        ({ days, count, labels }) =>
+          new Promise<void>((resolve, reject) => {
+            const open = indexedDB.open('visual-supports-ua');
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const tx = open.result.transaction('boards', 'readwrite');
+              const boards = tx.objectStore('boards');
+              const id = location.pathname.split('/')[2];
+              const read = boards.get(id);
+              read.onsuccess = () => {
+                const board = read.result;
+                board.days = Array.from({ length: days }, () => ({ count, note: 'Взяти воду' }));
+                board.items = Array.from({ length: days * count }, (_, i) => ({
+                  ...board.items[0],
+                  label: labels[(i + Math.floor(i / count)) % labels.length],
+                }));
+                boards.put(board);
+              };
+              tx.oncomplete = () => {
+                open.result.close();
+                resolve();
+              };
+              tx.onerror = () => reject(tx.error);
+            };
+          }),
+        { days, count, labels },
+      );
+      await page.reload();
+      await expect(page.locator('.week-card span')).toHaveCount(days * count);
+      await page.emulateMedia({ media: 'print' });
+      expect(await damagedLabels(page, '.week-card span'), `${count} lessons`).toEqual([]);
+      expect(await sheetFits(page)).toBe(true);
+      await page.emulateMedia({ media: 'screen' });
+    }
+  });
+}
 
 test('high-contrast week prints thick solid black borders', async ({ page }) => {
   await openWeekPrint(page, (data) => {

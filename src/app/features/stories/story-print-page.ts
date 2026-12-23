@@ -11,6 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { SettingsService } from '../../core/services/settings.service';
+import { PrintHint } from '../boards/print-hint/print-hint';
 import { StoryLoadState } from './story-load-state';
 import { STORY_PAGES_PER_SHEET, type StoryPagesPerSheet } from './story-pages';
 import { StorySession } from './story-session';
@@ -18,7 +19,7 @@ import { StorySheets } from './story-sheets';
 
 @Component({
   selector: 'app-story-print-page',
-  imports: [RouterLink, StoryLoadState, StorySheets],
+  imports: [PrintHint, RouterLink, StoryLoadState, StorySheets],
   providers: [StorySession],
   templateUrl: './story-print-page.html',
   styleUrl: './story-print-page.scss',

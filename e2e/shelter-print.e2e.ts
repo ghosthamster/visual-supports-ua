@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, horizontalOverflow, test } from './fixtures';
+import { damagedLabels, expect, horizontalOverflow, test } from './fixtures';
 
 /** The size of every page of a Chromium PDF, in order: 'portrait' or 'landscape'. */
 function pdfPages(pdf: Buffer): string[] {
@@ -32,6 +32,7 @@ test.describe('the shelter pack in one print job', () => {
     await openPrint(page);
     await expect(page.locator('app-board-print-pages .print-sheet').first()).toBeVisible();
     await expect(page.locator('app-talk-print .print-sheet')).toBeVisible();
+    expect(await damagedLabels(page, 'app-talk-print .paper-cell span')).toEqual([]);
     await expect(page.locator('app-scale-poster .poster-level')).toHaveCount(5);
     await expect(page.locator('app-story-sheets')).toHaveCount(2);
     await expect(page.getByRole('alert')).toHaveCount(0);

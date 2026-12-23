@@ -29,6 +29,7 @@
     <button type="button" class="vs-btn" [disabled]="attribution() === undefined" (click)="print()">
       Друкувати
     </button>
+    <app-print-hint />
   </div>
 
   <h1 class="sr-only no-print">Друк шкали «{{ current.title }}»</h1>

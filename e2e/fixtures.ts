@@ -142,6 +142,37 @@ export async function horizontalOverflow(page: Page): Promise<number> {
   );
 }
 
+/**
+ * Printed labels that lost something: a word broken over two lines, or a line outside its box.
+ * Returns each with what is wrong, so a failure names them.
+ */
+export async function damagedLabels(page: Page, selector: string): Promise<string[]> {
+  await page.evaluate(() => document.fonts.ready);
+  return page.locator(selector).evaluateAll((labels) =>
+    labels.flatMap((label) => {
+      const node = label.firstChild as Text;
+      const range = document.createRange();
+      const broken = [...node.data.matchAll(/\S+/g)].some((word) => {
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+        return new Set(rects.map((rect) => Math.round(rect.top))).size !== 1;
+      });
+      // An inline label has no box of its own: measure the cell it stands in.
+      const box = getComputedStyle(label).display === 'inline' ? label.parentElement! : label;
+      // Tight line heights let the font's own box stick out a little; a cut line is far more.
+      const spare = parseFloat(getComputedStyle(label).fontSize) / 3;
+      const problems = [
+        broken && 'broken word',
+        box.scrollHeight > box.clientHeight + spare &&
+          `height ${box.scrollHeight} > ${box.clientHeight}`,
+        box.scrollWidth > box.clientWidth + 1 && `width ${box.scrollWidth} > ${box.clientWidth}`,
+      ].filter(Boolean);
+      return problems.length ? [`${node.data}: ${problems.join(', ')}`] : [];
+    }),
+  );
+}
+
 /** The words under `target` that are split between two lines (a hyphen or space may end a line). */
 export async function brokenWords(target: Locator): Promise<string[]> {
   return target.evaluateAll((roots) => {
