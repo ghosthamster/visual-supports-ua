@@ -71,6 +71,7 @@ export class KeyringsListPage {
     this.status.set('');
     try {
       await this.repo.duplicate(set.id);
+      swallowClicksBriefly(); // The second click of a double click must not make another copy.
       announceText(this.status, `Копію набору «${set.title}» створено.`);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію набору.'));

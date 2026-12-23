@@ -169,9 +169,14 @@ export class PassportEditorPage {
     const item = this.data.passport()?.sections[meta.id][index];
     if (!item) return;
     this.changeItems(meta.id, (items) => items.filter((_, i) => i !== index), false);
-    // An empty item is nothing to bring back.
+    // An empty item is nothing to bring back; it must not take the place of a filled one either.
     const filled = !!item.text.trim() || !!item.symbolId;
-    this.removed.set(filled ? { section: meta.id, index, item } : null);
+    if (filled) this.removed.set({ section: meta.id, index, item });
+    else {
+      this.removed.update((last) =>
+        last?.section === meta.id && index < last.index ? { ...last, index: last.index - 1 } : last,
+      );
+    }
     this.announcement.set(
       `Пункт ${index + 1} розділу «${meta.title}» видалено.${filled ? ' Його можна повернути.' : ''}`,
     );

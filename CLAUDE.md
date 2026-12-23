@@ -52,7 +52,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 | `public/audio/`               | Pre-generated MP3s (`uk/`) plus `manifest.json`                                                                        |
 | `scripts/`                    | Build steps and generators. Each has a `*.test.mjs`.                                                                   |
 | `e2e/`                        | Playwright specs, including `a11y.e2e.ts` (axe in day/night/contrast themes)                                           |
-| `.github/workflows/ci.yml`    | build, pwa (service worker, CSP), 4 e2e shards and webkit, then deploy (newest main only, `wrangler deploy`)           |
+| `.github/workflows/ci.yml`    | build, pwa (service worker, CSP), 4 e2e shards and webkit, then deploy (never over a newer live version)               |
 
 ## Conventions
 
@@ -104,6 +104,12 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 - **Backup import is untrusted input.** Symbol images must be JPEG/PNG/WebP with matching magic
   bytes, colours must be hex and image URLs exact ARASAAC hosts (`core/safe-values.ts`). Test
   images need a real signature: use `core/testing/image-fixtures.ts`.
+- **Sharing** (`core/share/board-share.ts`, `features/share/`): one envelope for every kind, with a
+  format version per kind: boards 1, stories 2, communication boards 3, scales 4, keyring sets 5.
+  - A new kind gets the next version, so an older app says «оновіть» instead of failing oddly.
+  - Received files and links are untrusted: rebuild every field, never spread the input.
+  - Recordings are never shared, and photos only in a file, when the teacher ticks the box.
+  - Child passports have no sharing on purpose: they hold a child's personal details.
 - **Vocabulary is lazy.** Never statically import `src/app/data/vocabulary-uk.ts` from eager or
   shared code.
   - Built-in datasets use the slim pin index (`vocabulary-pins.ts`, from
@@ -163,6 +169,10 @@ pages, sequence captions, preset labels, prompts.
 - **Async content above an anchor breaks jump links.** A panel that renders late above `#backup`
   pushed the heading out of view (`e2e/welcome-about.e2e.ts`). Place late-loading panels below
   jump targets, or reserve their height.
+- **`locator.evaluateAll` does not wait.** It finds the elements and reads them in two steps, so a
+  list that is still rendering gives a mixed answer. Use `await expect.poll(read).toEqual(…)`.
+- WebKit test contexts behave like Safari's private windows, which cannot store Blobs. Keep the
+  persistent profile from `e2e/fixtures.ts`.
 - **Semantic conflicts between PRs.** Two PRs can each be green and still break `main` together.
   This happened when the keyrings PR read dictionary aliases just as the lazy-vocabulary PR
   removed them. If anything has merged since a PR branch was last tested, merge `origin/main` into
@@ -175,6 +185,9 @@ pages, sequence captions, preset labels, prompts.
 - **Use branches and PRs**, never commit directly to `main`.
   - Squash merge with `gh pr merge N --squash --match-head-commit <sha>`.
   - Delete the branch afterwards.
+  - GitHub turns PRs based on other PR branches into a stack, and `gh pr merge` refuses those.
+    `PUT /repos/…/pulls/N/merge-async` on the top PR merges the whole stack. Never delete a branch
+    before the merge is confirmed: that closes every PR above it.
 - **Reviews:** code written by one AI provider is reviewed by a different one before it merges.
   The reviewer may push fixes. Verify the result yourself: read the diff and run the checks.
 - **No trademarked product names** anywhere: UI, code, file or branch names, commits, PR titles or

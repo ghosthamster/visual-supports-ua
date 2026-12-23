@@ -38,6 +38,7 @@
         <a [routerLink]="['/stories', s.id, 'read']">Читати</a>
         <a [routerLink]="['/stories', s.id, 'print']">Друк</a>
         <button
+          #menuButton
           type="button"
           class="quiet"
           [attr.aria-expanded]="more()"
@@ -49,7 +50,7 @@
       </div>
       @if (more()) {
         <div class="more">
-          <button type="button" class="quiet" [disabled]="busy()" (click)="act('duplicate')">Дублювати</button>
+          <button type="button" class="quiet" [attr.aria-disabled]="busy()" (click)="act('duplicate')">Дублювати</button>
           <button type="button" class="quiet" (click)="share.open()">Поділитися</button>
           <button type="button" class="quiet" (click)="editing.set(true); error.set('')">Перейменувати</button>
           <button type="button" class="quiet remove" (click)="confirm.showModal()">Видалити</button>

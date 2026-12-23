@@ -38,6 +38,7 @@ import { grid, type TalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
 import { ArasaacClient, type ImageOptions } from './arasaac-client';
 import { newId } from './record-utils';
+import { bytesMatchImageType } from '../safe-values';
 
 export interface ShareLink {
   url: string;
@@ -76,6 +77,8 @@ function fromDataUrl(data: string): Blob {
     throw new ShareError('image');
   }
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  // A file that only claims to be a picture would be stored broken, and a later restore drops it.
+  if (!bytesMatchImageType(match[1], bytes)) throw new ShareError('image');
   return new Blob([bytes], { type: match[1] });
 }
 

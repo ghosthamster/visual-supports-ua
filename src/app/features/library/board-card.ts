@@ -1,9 +1,12 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
+  Injector,
   input,
   signal,
   viewChild,
@@ -67,6 +70,9 @@ export class BoardCard {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
 
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
   private readonly title = viewChild<ElementRef<HTMLInputElement>>('title');
 
   constructor() {
@@ -111,8 +117,13 @@ export class BoardCard {
           deleted = true;
           this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner);
         }
+        if (action === 'duplicate') {
+          swallowClicksBriefly(); // The menu closes under the pointer.
+          this.status.announce(`Копію дошки «${boardTitle}» створено.`, statusOwner);
+        }
       }
       this.more.set(false);
+      if (!deleted) this.focusMenuButton();
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося зберегти зміни. Спробуйте ще раз.'));
     } finally {
@@ -124,5 +135,16 @@ export class BoardCard {
         restoreFocus?.();
       }
     }
+  }
+
+  /** The menu or the rename form has closed with the focused control in it. */
+  private focusMenuButton(): void {
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(
+      () => {
+        if (document.activeElement === document.body) this.menuButton()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }

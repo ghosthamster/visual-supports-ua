@@ -234,11 +234,14 @@ describe('BoardShareService', () => {
     expect((await db.symbols.where('source').equals('photo').toArray()).length).toBe(2);
   });
 
-  it('fails with a decoding error, not a storage one, for a broken photo', async () => {
+  it.each([
+    ['broken base64', 'data:image/jpeg;base64,A'],
+    ['text that only claims to be a picture', 'data:image/png;base64,aGVsbG8gdGhlcmUh'],
+  ])('fails with a decoding error, not a storage one, for %s', async (_, image) => {
     const payload = boardShare(
       decodeShareFile(await (await service.buildFile(board(), true)).blob.text()),
     );
-    payload.symbols.find((s) => s.source === 'photo')!.imageBase64 = 'data:image/jpeg;base64,A';
+    payload.symbols.find((s) => s.source === 'photo')!.imageBase64 = image;
     const boards = await db.boards.count();
     const symbols = await db.symbols.count();
     await expect(service.importBoard(payload)).rejects.toMatchObject({ code: 'image' });

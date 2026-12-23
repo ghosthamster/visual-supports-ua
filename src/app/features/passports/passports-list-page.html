@@ -104,7 +104,7 @@
         <button
           type="button"
           class="vs-btn vs-btn--quiet"
-          [disabled]="busy()"
+          [attr.aria-disabled]="busy()"
           [attr.aria-label]="'Дублювати паспорт «' + card.label + '»'"
           (click)="duplicate(card.passport)"
         >
