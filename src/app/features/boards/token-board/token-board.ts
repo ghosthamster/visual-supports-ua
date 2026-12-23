@@ -21,6 +21,7 @@ import {
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
+import { boardPaper, paperScale } from '../print-layout';
 import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
 
@@ -78,6 +79,8 @@ export class TokenBoard implements OnDestroy {
   protected readonly showCutoutsSection = computed(
     () => this.mode() === 'print' && this.printSection() !== 'board',
   );
+
+  protected readonly printScale = computed(() => paperScale(boardPaper(this.board())));
 
   protected readonly headerText = computed(() => this.board().header?.trim() || 'Я працюю на…');
 

@@ -91,6 +91,11 @@ export interface BoardStyle {
   printFormat?: PrintFormat;
   /** Sheet size for the A4-format print (not workbook or whiteboard); absent means A4. */
   paperSize?: PaperSize;
+  /**
+   * A4-format print only. First-then: cards as large as the sheet allows (absent means yes).
+   * Schedule: every step on one sheet, in rows (absent means no).
+   */
+  fitSheet?: boolean;
   /** workbook only: copies of the strip per sheet; absent means as many as fit. */
   printCopies?: number;
   /** whiteboard only: print the whole board or each card on its own A4. */

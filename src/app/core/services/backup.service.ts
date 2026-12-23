@@ -265,6 +265,7 @@ function validBoard(board: Board): boolean {
     optionalString(board.style.tokenShape) &&
     (board.style.printFormat === undefined || PRINT_FORMATS.includes(board.style.printFormat)) &&
     (board.style.paperSize === undefined || PAPER_SIZES.includes(board.style.paperSize)) &&
+    (board.style.fitSheet === undefined || typeof board.style.fitSheet === 'boolean') &&
     (board.style.printCardMode === undefined ||
       PRINT_CARD_MODES.includes(board.style.printCardMode)) &&
     (board.style.printCopies === undefined ||

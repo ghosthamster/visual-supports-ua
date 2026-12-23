@@ -7,9 +7,11 @@ export interface LabelBox {
   /** Used for every label that fits at this size. */
   readonly maxPt: number;
   /** Lines to use while the text can still shrink. A third one is added only below `comfortPt`. */
-  readonly lines: 2 | 3;
+  readonly lines: 1 | 2 | 3;
   /** Never more lines than this, where a third one would take the picture's room. */
-  readonly maxLines?: 2 | 3;
+  readonly maxLines?: 1 | 2 | 3;
+  /** The smallest size to try, when not 7 pt. */
+  readonly minPt?: number;
 }
 
 export interface LabelFit {
@@ -116,6 +118,11 @@ function lineCount(text: string, font: BoardFontName, widthEms: number): number 
   return lines;
 }
 
+/** Lines a label takes at one size, or Infinity when a word is wider than the box. */
+export function labelLines(text: string, font: BoardFontName, widthMm: number, pt: number): number {
+  return lineCount(text, font, (widthMm * PT_PER_MM) / pt);
+}
+
 /**
  * The largest font size at which a label prints whole: every word on one line, no line cut off.
  * It shrinks to a comfortable size first, then takes a third line, and only then goes smaller.
@@ -123,7 +130,8 @@ function lineCount(text: string, font: BoardFontName, widthEms: number): number 
 export function fitLabel(text: string, box: LabelBox): LabelFit {
   const widthPt = box.widthMm * PT_PER_MM;
   const maxLines = box.maxLines ?? MAX_LINES;
-  const comfortPt = Math.min(COMFORT_PT, box.maxPt);
+  const floorPt = box.minPt ?? FLOOR_PT;
+  const comfortPt = Math.max(Math.min(COMFORT_PT, box.maxPt), box.minPt ?? 0);
   const largest = (from: number, to: number, maxLines: number): LabelFit | undefined => {
     for (let pt = from; pt >= to; pt -= STEP_PT) {
       const lines = lineCount(text, box.font, widthPt / pt);
@@ -133,6 +141,6 @@ export function fitLabel(text: string, box: LabelBox): LabelFit {
   };
   return (
     largest(box.maxPt, comfortPt, box.lines) ??
-    largest(box.maxPt, FLOOR_PT, maxLines) ?? { pt: comfortPt, lines: maxLines, fits: false }
+    largest(box.maxPt, floorPt, maxLines) ?? { pt: comfortPt, lines: maxLines, fits: false }
   );
 }

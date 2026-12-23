@@ -2,12 +2,13 @@
   class="first-then-board"
   [class.mode-print]="mode() === 'print'"
   [class.mode-show]="mode() === 'show'"
+  [class.fills-sheet]="fillMm() !== null"
   [style.--board-raw-color]="canvasColor()"
   [style.font-family]="fontStack()"
   [attr.aria-label]="board().title || 'Дошка Спочатку — Потім'"
 >
   @if (board().header?.trim()) {
-    <h2 class="board-header">{{ board().header }}</h2>
+    <h2 class="board-header" [style.font-size.pt]="headerPt()">{{ board().header }}</h2>
   }
 
   <div class="steps-row" [class.steps-3]="steps().length >= 3" [attr.inert]="showCelebration() ? '' : null">
@@ -23,6 +24,8 @@
           [labelPosition]="style().labelPosition"
           [letterCase]="style().letterCase"
           [size]="cardSize()"
+          [printScale]="printLayout().scale"
+          [printMm]="fillMm()"
           [heading]="step.heading"
           [stepColor]="step.color"
           [done]="step.item.done"

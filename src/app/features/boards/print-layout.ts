@@ -1,4 +1,6 @@
 import { Board, PaperSize, SymbolSize } from '../../core/models';
+import { normalizeFontName } from './board-ui.types';
+import { fitLabel, labelLines, type LabelFit } from './label-fit';
 import { formatPages, FormatPageSpec } from './print-formats';
 
 /** Physical sheet sizes in portrait, in mm. */
@@ -46,10 +48,10 @@ export function paperScale(paper: PaperSize): number {
   return Math.floor(Math.min(byWidth, byHeight) * 1000) / 1000;
 }
 
-/** Printed width of a symbol card in mm on the board's paper (S/M/L/XL, scaled). */
+/** Printed width of a symbol card in mm on the board's paper. */
 export function printedSymbolMm(board: Board): number {
-  const size = computeBoardPrintLayout(board).effectiveSize;
-  return Math.round(SIZE_PRINT_MM[size] * paperScale(boardPaper(board)) * 10) / 10;
+  const { cardMm, effectiveSize, scale } = computeBoardPrintLayout(board);
+  return Math.round((cardMm ?? SIZE_PRINT_MM[effectiveSize]) * scale * 10) / 10;
 }
 
 const SIZE_ORDER: readonly SymbolSize[] = ['S', 'M', 'L', 'XL'];
@@ -102,7 +104,7 @@ export type BoardPrintPageSpec =
   | {
       key: string;
       board: Board;
-      kind: 'week' | 'firstThen' | 'choice' | 'token-board' | 'token-cutouts';
+      kind: 'week' | 'firstThen' | 'choice' | 'token' | 'token-board' | 'token-cutouts';
     }
   | {
       key: string;
@@ -120,8 +122,12 @@ export interface BoardPrintLayout {
   requestedSize: SymbolSize;
   effectiveSize: SymbolSize;
   wasScaledDown: boolean;
+  /** Card width in A4 mm when it is not one of the S/M/L/XL sizes. */
+  cardMm?: number;
   /** Number of columns used in print for grid-based layouts (choice / horizontal schedule). */
   columns: number;
+  /** A schedule put on one sheet at the teacher's choice: numbered rows, whatever its direction. */
+  oneSheet?: boolean;
   /** Whether print layout reflows items into multiple rows compared to screen single-row layout. */
   wasReflowed: boolean;
   /** Ukrainian teacher-facing hint shown in edit mode when print layout adjusts size or rows. */
@@ -150,7 +156,50 @@ function hasAnyHeading(board: Board): boolean {
   return board.items.some((item) => Boolean(item.heading?.trim()));
 }
 
+/** Inner height of a first-then board on one sheet, with room to spare for a longer attribution. */
+const FIRST_THEN_HEIGHT_MM = 240;
+/** The arrow between stacked cards, with the gaps around it (first-then-board.scss). */
+const FIRST_THEN_ARROW_MM = 14;
+const HEADER_GAP_MM = 4;
+const HEADER_MAX_PT = 18;
+const HEADER_LINE_MM_PER_PT = (1.2 * 25.4) / 72;
+
+/** The line above a first-then board, sized to fit whole. */
+export function firstThenHeader(board: Board): LabelFit | null {
+  const header = board.header?.trim();
+  if (!header) return null;
+  return fitLabel(header, {
+    widthMm: PRINT_BOARD_INNER_WIDTH_MM,
+    font: normalizeFontName(board.style.fontFamily),
+    maxPt: HEADER_MAX_PT,
+    lines: 2,
+  });
+}
+
+/** First-then cards one above the other, as large as the portrait sheet allows. */
+function computeFilledFirstThen(board: Board): SheetLayout {
+  const count = Math.max(board.items.length, 1);
+  const header = firstThenHeader(board);
+  const headerMm = header ? header.lines * header.pt * HEADER_LINE_MM_PER_PT + HEADER_GAP_MM : 0;
+  const cardsMm = FIRST_THEN_HEIGHT_MM - headerMm - (count - 1) * FIRST_THEN_ARROW_MM;
+  // The heading above the square card takes 15 % of its width plus 1 mm.
+  const cardMm = Math.floor(Math.min(cardsMm / count - 1, PRINT_BOARD_INNER_WIDTH_MM) / 1.15);
+  const { symbolSize } = board.style;
+  const realMm = Math.round(cardMm * paperScale(boardPaper(board)));
+  return {
+    requestedSize: symbolSize,
+    effectiveSize: symbolSize,
+    wasScaledDown: false,
+    cardMm,
+    columns: 1,
+    wasReflowed: true,
+    hintUk: `Для друку картки займають увесь аркуш (по ${realMm} мм)`,
+    pages: [{ key: `${board.id}:0`, board, kind: 'firstThen' }],
+  };
+}
+
 function computeFirstThenLayout(board: Board): SheetLayout {
+  if (board.style.fitSheet !== false) return computeFilledFirstThen(board);
   const requestedSize = board.style.symbolSize;
   const count = Math.max(board.items.length, 1);
   // Each arrow is 6mm + 2mm gap on each side = 10mm between cards.
@@ -221,7 +270,74 @@ function computeChoiceLayout(board: Board): SheetLayout {
   };
 }
 
+const SCHEDULE_COLUMN_GAP_MM = 6;
+/** The «Готово» pocket under a schedule printed in rows. */
+const SCHEDULE_POCKET_MM = 32;
+
+/** Grid of numbered steps in rows: how many fit across, and the height of one row. */
+function scheduleGrid(board: Board, size: SymbolSize): { columns: number; rowHeightMm: number } {
+  const cardMm = SIZE_PRINT_MM[size];
+  const fitting = Math.floor(
+    (PRINT_BOARD_INNER_WIDTH_MM + SCHEDULE_COLUMN_GAP_MM) / (cardMm + SCHEDULE_COLUMN_GAP_MM),
+  );
+  const cardHeightMm = cardMm + (hasAnyHeading(board) ? HEADING_EXTRA_MM[size] : 0);
+  return {
+    columns: Math.min(Math.max(board.items.length, 1), Math.max(1, fitting)),
+    // Step badge (~6mm) + gap (1.5mm) + card + row divider and gap (6mm).
+    rowHeightMm: 7.5 + cardHeightMm + 6,
+  };
+}
+
+/** Every step on one sheet, in rows, with the largest cards up to the board's own size. */
+function computeOneSheetSchedule(board: Board): SheetLayout | null {
+  const requestedSize = board.style.symbolSize;
+  const count = board.items.length;
+  const showPocket = Boolean(board.style.showDoneColumn);
+  const heightMm = PRINT_BOARD_ITEMS_HEIGHT_MM - (showPocket ? SCHEDULE_POCKET_MM : 0);
+  const effectiveSize = largestFittingSize(requestedSize, (size) => {
+    const { columns, rowHeightMm } = scheduleGrid(board, size);
+    return Math.ceil(count / columns) * rowHeightMm <= heightMm;
+  });
+  const { columns, rowHeightMm } = scheduleGrid(board, effectiveSize);
+  if (Math.ceil(count / columns) * rowHeightMm > heightMm) return null;
+  const wasScaledDown = effectiveSize !== requestedSize;
+  return {
+    requestedSize,
+    effectiveSize,
+    wasScaledDown,
+    oneSheet: true,
+    columns,
+    wasReflowed: true,
+    hintUk:
+      'Для друку всі кроки розміщено рядами на одному аркуші' +
+      (wasScaledDown ? `, картки зменшено до ${effectiveSize}` : ''),
+    pages: [
+      {
+        key: `${board.id}:fit`,
+        board,
+        kind: 'schedule',
+        columns,
+        slice: { start: 0, end: count, pageIndex: 0, pageCount: 1, showPocket },
+      },
+    ],
+  };
+}
+
+/** The one-sheet layout of a schedule that otherwise takes several sheets; null when no use. */
+export function oneSheetSchedule(board: Board): BoardPrintLayout | null {
+  if (board.type !== 'schedule') return null;
+  const own = { ...board, style: { ...board.style, fitSheet: false } };
+  if (computeBoardPrintLayout(own).pages.length < 2) return null;
+  const layout = computeOneSheetSchedule(board);
+  const paper = boardPaper(board);
+  return layout && { ...layout, paper, scale: paperScale(paper) };
+}
+
 function computeScheduleLayout(board: Board, paper: string): SheetLayout {
+  if (board.style.fitSheet) {
+    const oneSheet = oneSheetSchedule(board);
+    if (oneSheet) return oneSheet;
+  }
   const requestedSize = board.style.symbolSize;
   const orientation = board.style.orientation ?? 'vertical';
   const showDoneColumn = Boolean(board.style.showDoneColumn);
@@ -277,17 +393,9 @@ function computeScheduleLayout(board: Board, paper: string): SheetLayout {
   }
 
   // Horizontal schedule: reflow into rows that fit PRINT_BOARD_INNER_WIDTH_MM and paginate cleanly.
-  const colGapMm = 6;
-  const maxColsForWidth = Math.max(
-    1,
-    Math.floor((PRINT_BOARD_INNER_WIDTH_MM + colGapMm) / (cardMm + colGapMm)),
-  );
-  const columns = Math.min(Math.max(count, 1), maxColsForWidth);
+  const { columns, rowHeightMm } = scheduleGrid(board, requestedSize);
   const wasReflowed = count > columns;
-
-  // Each horizontal row includes step badge (~6mm) + gap (1.5mm) + card height + row divider/gap (6mm).
-  const rowHeightMm = 7.5 + cardHeightMm + 6;
-  const pocketHeightMm = showDoneColumn ? 32 : 0;
+  const pocketHeightMm = showDoneColumn ? SCHEDULE_POCKET_MM : 0;
   const fullPageRows = Math.max(1, Math.floor(PRINT_BOARD_ITEMS_HEIGHT_MM / rowHeightMm));
   const lastPageRows = Math.max(
     1,
@@ -351,6 +459,39 @@ function computeScheduleLayout(board: Board, paper: string): SheetLayout {
   };
 }
 
+/** Height in mm that a token board and its pieces may take together on one sheet. */
+const TOKEN_SHEET_HEIGHT_MM = 255;
+/** The heading of a token board: `--text-xl`. */
+const TOKEN_HEADER_PT = 20.25;
+/** Label sizes on A4, the same as in symbol-card.scss. */
+const LABEL_PRINT_PT: Record<SymbolSize, number> = { S: 8.5, M: 10.5, L: 13, XL: 15 };
+
+/**
+ * Whether the board and its pieces fit on one sheet at their full size. Ten tokens with
+ * an XL reward, or a smaller one with a very long label, do not: both the reward and the pieces
+ * keep their size, because teachers reuse them.
+ */
+function tokensFitOneSheet(board: Board): boolean {
+  const { symbolSize, fontFamily, labelPosition, tokenCount } = board.style;
+  const count = tokenCount || board.items.length || 5;
+  const font = normalizeFontName(fontFamily);
+  const lines = (text: string, widthMm: number, pt: number) =>
+    Math.min(labelLines(text, font, widthMm, pt), 5);
+  const headerMm = 10.2 * lines(board.header?.trim() || 'Я працюю на…', 172, TOKEN_HEADER_PT);
+  // The picture's own word is not known here, so two lines are kept for it.
+  const word = board.reward?.label?.trim().toLocaleUpperCase('uk-UA');
+  const labelPt = LABEL_PRINT_PT[symbolSize];
+  const wordLines = word ? lines(word, SIZE_PRINT_MM[symbolSize] - 6, labelPt) : 2;
+  const labelMm = labelPosition === 'none' ? 0 : (wordLines * labelPt * 1.15 * 25.4) / 72;
+  const rewardMm = SIZE_PRINT_MM[symbolSize] + labelMm + 2;
+  const rows = Math.ceil(count / 5);
+  const slotsMm = count === 3 ? 32 : rows * 32 - 4;
+  const piecesMm = 10 + rows * 34 - 3;
+  // Frame and padding, and the gaps between the parts.
+  const spaceMm = 12 + 3 + 5 + 4;
+  return headerMm + rewardMm + slotsMm + piecesMm + spaceMm <= TOKEN_SHEET_HEIGHT_MM;
+}
+
 function computeTokenLayout(board: Board): SheetLayout {
   const requestedSize = board.style.symbolSize;
   return {
@@ -360,10 +501,12 @@ function computeTokenLayout(board: Board): SheetLayout {
     columns: 5,
     wasReflowed: false,
     hintUk: null,
-    pages: [
-      { key: `${board.id}:board`, board, kind: 'token-board' },
-      { key: `${board.id}:cutouts`, board, kind: 'token-cutouts' },
-    ],
+    pages: tokensFitOneSheet(board)
+      ? [{ key: `${board.id}:token`, board, kind: 'token' }]
+      : [
+          { key: `${board.id}:board`, board, kind: 'token-board' },
+          { key: `${board.id}:cutouts`, board, kind: 'token-cutouts' },
+        ],
   };
 }
 
@@ -397,7 +540,11 @@ function computeSheetLayout(board: Board): SheetLayout {
  */
 export function computeBoardPrintLayout(board: Board): BoardPrintLayout {
   const paper = boardPaper(board);
-  return { ...computeSheetLayout(board), paper, scale: paperScale(paper) };
+  const layout = computeSheetLayout(board);
+  const { printFormat } = board.style;
+  // The hints are about the plain sheet. The strip and «Для дошки» have their own layouts.
+  if (printFormat && printFormat !== 'a4') layout.hintUk = null;
+  return { ...layout, paper, scale: paperScale(paper) };
 }
 
 export function buildBoardsPrintPages(boards: readonly Board[]): BoardPrintPageSpec[] {

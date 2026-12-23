@@ -30,6 +30,7 @@
           class="vs-btn vs-btn--secondary print-action-btn"
           [disabled]="enabledCount() === 0"
           [attr.aria-label]="'Друкувати набір «' + current.titleUk + '»'"
+          aria-describedby="print-hint"
           (click)="triggerPrint()"
         >
           <svg

@@ -13,6 +13,7 @@ import {
   boardPaper,
   buildBoardsPrintPages,
   computeBoardPrintLayout,
+  oneSheetSchedule,
   PAPER_PAGE_MM,
   paperScale,
   PRINT_PAGE_MARGIN_MM,
@@ -49,8 +50,31 @@ function makeBoard(
   };
 }
 
+/** A first-then board printed at its own card size. */
+const exactFirstThen: typeof makeBoard = (type, count, size, style = {}) =>
+  makeBoard(type, count, size, { fitSheet: false, ...style });
+
 describe('computeBoardPrintLayout', () => {
-  it('scales down 3-step FirstThen L/XL to M with a Ukrainian hint, keeps 2-step XL as XL', () => {
+  it('fills the sheet with first-then cards, whatever size the board has', () => {
+    const two = computeBoardPrintLayout(makeBoard('firstThen', 2, 'M'));
+    expect(two.cardMm).toBeGreaterThan(90);
+    expect(computeBoardPrintLayout(makeBoard('firstThen', 2, 'S')).cardMm).toBe(two.cardMm);
+    const three = computeBoardPrintLayout(makeBoard('firstThen', 3, 'M'));
+    expect(three.cardMm).toBeGreaterThan(55);
+    expect(three.hintUk).toContain(`${three.cardMm} мм`);
+    const header = { ...makeBoard('firstThen', 2, 'M'), header: 'Після обіду' };
+    expect(computeBoardPrintLayout(header).cardMm).toBeLessThan(two.cardMm!);
+  });
+
+  it('gives no plain-sheet hint for the strip and «Для дошки»', () => {
+    for (const printFormat of ['workbook', 'whiteboard'] as const) {
+      const board = makeBoard('firstThen', 2, 'M', { printFormat });
+      expect(computeBoardPrintLayout(board).hintUk).toBeNull();
+    }
+  });
+
+  it('keeps the chosen first-then size when the sheet is not filled', () => {
+    const makeBoard = exactFirstThen;
     const twoXl = computeBoardPrintLayout(makeBoard('firstThen', 2, 'XL'));
     expect(twoXl.effectiveSize).toBe('XL');
     expect(twoXl.wasScaledDown).toBe(false);
@@ -109,19 +133,53 @@ describe('computeBoardPrintLayout', () => {
     expect(horiz10Xl.pages[horiz10Xl.pages.length - 1]).toBe(pocketPages[0]);
   });
 
-  it('splits TokenBoard into 2 explicit sheets (board + cutouts) and starts each board on a new sheet', () => {
+  it('prints a token board and its pieces on one sheet while they fit at full size', () => {
+    const kinds = (count: number, size: SymbolSize, header?: string) =>
+      computeBoardPrintLayout({ ...makeBoard('token', count, size), header }).pages.map(
+        (page) => page.kind,
+      );
+    for (const size of ['S', 'M', 'L', 'XL'] as const) expect(kinds(5, size)).toEqual(['token']);
+    expect(kinds(10, 'L')).toEqual(['token']);
+    expect(kinds(10, 'XL')).toEqual(['token-board', 'token-cutouts']);
+    expect(kinds(10, 'L', 'Дуже довга назва дошки '.repeat(8))).toHaveLength(2);
+  });
+
+  it('starts each board on a new sheet', () => {
     const boards = [
       makeBoard('firstThen', 2, 'L'),
       makeBoard('token', 5, 'M'),
       makeBoard('choice', 4, 'L'),
     ];
     const pages = buildBoardsPrintPages(boards);
-    expect(pages.map((p) => p.kind)).toEqual([
-      'firstThen',
-      'token-board',
-      'token-cutouts',
-      'choice',
-    ]);
+    expect(pages.map((p) => p.kind)).toEqual(['firstThen', 'token', 'choice']);
+  });
+});
+
+describe('a schedule on one sheet', () => {
+  it('is offered only for schedules that take more', () => {
+    expect(oneSheetSchedule(makeBoard('schedule', 4, 'M'))).toBeNull();
+    expect(oneSheetSchedule(makeBoard('choice', 4, 'M'))).toBeNull();
+    expect(oneSheetSchedule(makeBoard('schedule', 5, 'M'))).toMatchObject({
+      effectiveSize: 'M',
+      columns: 3,
+    });
+  });
+
+  it('changes nothing until the teacher asks, and fits every schedule the editor allows', () => {
+    for (const size of ['S', 'M', 'L', 'XL'] as const) {
+      for (const orientation of ['vertical', 'horizontal'] as const) {
+        for (let count = 3; count <= 10; count++) {
+          const board = makeBoard('schedule', count, size, { orientation, showDoneColumn: true });
+          board.items[0].heading = 'Ранок';
+          const own = computeBoardPrintLayout(board);
+          expect(own.oneSheet).toBeUndefined();
+          board.style.fitSheet = true;
+          expect(computeBoardPrintLayout(board).pages).toHaveLength(1);
+          if (own.pages.length === 1)
+            expect(computeBoardPrintLayout(board).pages).toEqual(own.pages);
+        }
+      }
+    }
   });
 });
 
@@ -250,7 +308,7 @@ describe('paper sizes', () => {
   });
 
   it('scales symbol cards with the paper', () => {
-    const base = makeBoard('firstThen', 2, 'M');
+    const base = exactFirstThen('firstThen', 2, 'M');
     expect(printedSymbolMm(base)).toBe(48);
     expect(printedSymbolMm({ ...base, style: { ...base.style, paperSize: 'a5' } })).toBe(32.3);
     expect(printedSymbolMm({ ...base, style: { ...base.style, paperSize: 'a3' } })).toBe(69.5);

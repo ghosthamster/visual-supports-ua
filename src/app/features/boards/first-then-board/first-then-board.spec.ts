@@ -83,9 +83,27 @@ describe('FirstThenBoard', () => {
     expect(onToggle).toHaveBeenCalledWith(0);
   });
 
+  it('prints cards over the whole sheet, and says so in edit mode', () => {
+    const fixture = TestBed.createComponent(FirstThenBoard);
+    fixture.componentRef.setInput('board', makeFirstThenBoard(2));
+    fixture.componentRef.setInput('mode', 'edit');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.fills-sheet')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.print-fit-hint').textContent).toContain(
+      'займають увесь аркуш',
+    );
+
+    fixture.componentRef.setInput('mode', 'print');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.fills-sheet')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('app-symbol-card.sized-print')).toHaveLength(2);
+  });
+
   it('shows print scale-down hint in edit mode for 3 L/XL cards and renders M in print mode', () => {
     const fixture = TestBed.createComponent(FirstThenBoard);
-    fixture.componentRef.setInput('board', makeFirstThenBoard(3)); // symbolSize: 'L'
+    const board = makeFirstThenBoard(3); // symbolSize: 'L'
+    board.style.fitSheet = false;
+    fixture.componentRef.setInput('board', board);
     fixture.componentRef.setInput('mode', 'edit');
     fixture.detectChanges();
 
@@ -171,7 +189,9 @@ describe('FirstThenBoard', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.celebration-overlay')).toBeNull();
-    const resetBtn = fixture.nativeElement.querySelector('.board-finished-btn') as HTMLButtonElement;
+    const resetBtn = fixture.nativeElement.querySelector(
+      '.board-finished-btn',
+    ) as HTMLButtonElement;
     expect(resetBtn).toBeTruthy();
     resetBtn.click();
     expect(onResetAll).toHaveBeenCalledTimes(1);

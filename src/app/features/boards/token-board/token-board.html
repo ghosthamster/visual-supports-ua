@@ -21,6 +21,7 @@
             [labelPosition]="style().labelPosition"
             [letterCase]="style().letterCase"
             [size]="style().symbolSize"
+            [printScale]="printScale()"
             [stepColor]="board().reward?.color ?? '#d97b29'"
             [done]="false"
             [empty]="rewardIsEmpty()"
@@ -136,6 +137,7 @@
     <section
       class="token-cutout-sheet mode-print"
       [class.is-standalone]="printSection() === 'cutouts'"
+      [class.is-below-board]="printSection() === 'all'"
       aria-label="Аркуш жетонів для вирізання"
     >
       <header class="cutout-header">

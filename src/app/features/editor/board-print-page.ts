@@ -24,7 +24,9 @@ import {
   boardPaper,
   PAPER_LABEL,
   PAPER_PAGE_MM,
+  oneSheetSchedule,
   paperScale,
+  type BoardPrintLayout,
   printableCards,
   workbookMaxCopies,
   STRIP_HEIGHT_MM,
@@ -63,6 +65,7 @@ import { BoardSession } from './board-session';
           type="button"
           class="vs-btn"
           [disabled]="attribution() === undefined"
+          aria-describedby="print-hint"
           (click)="print()"
         >
           Друкувати
@@ -102,6 +105,29 @@ import { BoardSession } from './board-session';
               </select>
             </label>
             <small>{{ paperNote() }}</small>
+            @if (board.type === 'firstThen') {
+              <label>
+                <input
+                  type="checkbox"
+                  #fill
+                  [checked]="board.style.fitSheet !== false"
+                  (change)="update({ fitSheet: fill.checked })"
+                />
+                Картки на весь аркуш
+              </label>
+            } @else if (oneSheet(); as layout) {
+              <label>
+                <input
+                  type="checkbox"
+                  #fit
+                  [checked]="board.style.fitSheet"
+                  aria-describedby="one-sheet-note"
+                  (change)="update({ fitSheet: fit.checked })"
+                />
+                Усі кроки на одному аркуші
+              </label>
+              <small id="one-sheet-note">{{ oneSheetNote(layout) }}</small>
+            }
           }
           @switch (board.style.printFormat) {
             @case ('workbook') {
@@ -221,6 +247,12 @@ export class BoardPrintPage {
       ? `${PAPER_LABEL[paper]}: ${widthMm} × ${heightMm} мм`
       : `${PAPER_LABEL[paper]}: ${widthMm} × ${heightMm} мм, картки ${percent}% від A4`;
   });
+  /** Offered only where it saves paper. */
+  protected readonly oneSheet = computed(() => oneSheetSchedule(this.session.preview()!));
+  protected oneSheetNote({ columns, wasScaledDown, effectiveSize }: BoardPrintLayout): string {
+    const cards = wasScaledDown ? `картки зменшаться до ${effectiveSize}` : 'картки того ж розміру';
+    return `Рядами по ${columns}, ${cards}`;
+  }
   protected readonly attribution = signal<string | undefined>(undefined);
   protected readonly cutMarks = signal(true);
   protected readonly velcro = signal(true);

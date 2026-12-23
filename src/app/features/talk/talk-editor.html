@@ -44,7 +44,7 @@
           </select>
         </label>
         <label><input type="checkbox" [(ngModel)]="cuts" />Лінії розрізу</label>
-        <button class="vs-btn" (click)="print()">Друкувати</button>
+        <button class="vs-btn" aria-describedby="print-hint" (click)="print()">Друкувати</button>
         <app-print-hint [orientation]="landscape() ? 'landscape' : 'portrait'" />
       </div>
     } @else {

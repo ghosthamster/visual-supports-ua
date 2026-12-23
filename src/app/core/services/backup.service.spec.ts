@@ -380,6 +380,7 @@ describe('BackupService', () => {
     custom.style.printCardMode = 'cards2';
     custom.style.printCopies = 2;
     custom.style.paperSize = 'a3';
+    custom.style.fitSheet = false;
     const saved = await boards.save(custom);
     const file = await backups.exportBackup();
     await backups.clearAll();
@@ -393,6 +394,7 @@ describe('BackupService', () => {
     { printFormat: 'a3' },
     { printCardMode: 'cards4' },
     { paperSize: 'a0' },
+    { fitSheet: 'yes' },
     { printCopies: 0 },
     { printCopies: 1.5 },
   ])('rejects invalid print preferences %o', async (patch) => {

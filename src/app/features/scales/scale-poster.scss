@@ -23,7 +23,7 @@
 
   h2 {
     margin: 0;
-    font-size: 20pt;
+    font-size: var(--title-font);
     font-weight: var(--weight-extrabold);
     line-height: 1.15;
     color: #000000;
@@ -74,10 +74,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 13mm;
-  height: 13mm;
+  width: 15mm;
+  height: 15mm;
   border-radius: 2.5mm;
-  font-size: 18pt;
+  font-size: 22pt;
   font-weight: var(--weight-extrabold);
   flex-shrink: 0;
   print-color-adjust: exact;
@@ -87,8 +87,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24mm;
-  height: 24mm;
+  width: var(--picture);
+  height: var(--picture);
   flex-shrink: 0;
   background: #ffffff;
 
@@ -98,11 +98,6 @@
     object-fit: contain;
     display: block;
   }
-}
-
-.poster-levels.is-horizontal .poster-pic {
-  width: 22mm;
-  height: 22mm;
 }
 
 .poster-copy {
@@ -116,7 +111,7 @@
 
 .poster-label {
   margin: 0;
-  font-size: 14pt;
+  font-size: var(--label-font);
   font-weight: var(--weight-extrabold);
   line-height: 1.15;
   color: #000000;
@@ -124,14 +119,14 @@
 
 .poster-desc {
   margin: 0;
-  font-size: 10.5pt;
+  font-size: var(--body-font);
   line-height: 1.25;
   color: #1c242b;
 }
 
 .poster-strategy {
   margin: 0;
-  font-size: 10pt;
+  font-size: var(--body-font);
   line-height: 1.25;
   color: #000000;
 }

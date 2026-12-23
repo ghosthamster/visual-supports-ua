@@ -351,6 +351,17 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('print preview of a long schedule on one sheet', async ({ page }) => {
+      await page.goto('/templates');
+      await page.locator('.template-tile').filter({ hasText: 'Ранкова рутина' }).click();
+      await page.waitForURL(/\/board\/[^/]+\/edit$/);
+      await expect(page.getByText('✓ Збережено')).toBeVisible();
+      await page.goto(new URL(page.url()).pathname.replace('/edit', '/print'));
+      await page.getByRole('checkbox', { name: 'Усі кроки на одному аркуші' }).check();
+      await expect(page.locator('app-print-sheet')).toHaveCount(1);
+      await expectNoSeriousViolations(page);
+    });
+
     test('symbol picker with search results', async ({ page }) => {
       await openEditorWithCards(page);
       await page.getByRole('button', { name: /^Картка 1\b/ }).click();

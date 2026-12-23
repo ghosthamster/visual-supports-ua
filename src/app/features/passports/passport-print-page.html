@@ -21,6 +21,7 @@
       type="button"
       class="vs-btn"
       [disabled]="attribution() === undefined || printing() || overflowing().length > 0"
+      aria-describedby="print-hint"
       (click)="print()"
     >
       {{ printing() ? 'Готуємо до друку…' : 'Друкувати' }}

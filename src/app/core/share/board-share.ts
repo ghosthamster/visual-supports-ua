@@ -651,6 +651,7 @@ function style(value: unknown, symbolIds: ReadonlySet<string>): BoardStyle {
   if (printFormat) out.printFormat = printFormat;
   const paperSize = optOneOf(raw['paperSize'], PAPER_SIZES);
   if (paperSize) out.paperSize = paperSize;
+  if (raw['fitSheet'] !== undefined) out.fitSheet = bool(raw['fitSheet']);
   const cardMode = optOneOf(raw['printCardMode'], PRINT_CARD_MODES);
   if (cardMode) out.printCardMode = cardMode;
   if (raw['printCopies'] !== undefined) out.printCopies = positiveInt(raw['printCopies'], 50);

@@ -19,14 +19,19 @@ app-board-print-page {
     justify-content: flex-start;
     gap: var(--space-3) var(--space-5);
   }
+  /* A long option must not make its row wider than the phone. */
   select {
+    min-width: 0;
     max-width: 100%;
   }
   label {
+    min-width: 0;
+    max-width: 100%;
     min-height: var(--touch-target-min);
     cursor: pointer;
   }
   input {
+    flex: none;
     width: var(--space-6);
     height: var(--space-6);
     accent-color: var(--color-primary);

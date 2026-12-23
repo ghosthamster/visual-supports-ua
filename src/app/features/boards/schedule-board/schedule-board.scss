@@ -72,8 +72,6 @@
   .mode-print & { font-size: 13pt; }
 }
 
-.page-badge { font-size: 9pt; font-weight: 700; color: var(--color-text-muted); }
-
 .progress-badge {
   padding: 0.35rem 0.9rem;
   border-radius: var(--radius-pill, 999px);
@@ -211,7 +209,7 @@
   .mode-show & { width: clamp(2.25rem, 4.2vh, 4.25rem); height: clamp(2.25rem, 4.2vh, 4.25rem); font-size: clamp(1.1rem, 2.4vh, 2.4rem); }
   .mode-show .is-current & { background: var(--color-primary, #1b6b63); color: var(--color-on-primary, #ffffff); }
   .mode-show .is-done-step & { background: var(--color-success, #236b3b); color: var(--color-on-success, #ffffff); }
-  .mode-print & { width: 6mm; height: 6mm; font-size: 8.5pt; }
+  .mode-print & { width: 6mm; height: 6mm; font-size: var(--step-font); }
 }
 
 .done-slot {

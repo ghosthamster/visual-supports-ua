@@ -23,7 +23,7 @@ import {
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
-import { computeBoardPrintLayout } from '../print-layout';
+import { computeBoardPrintLayout, firstThenHeader } from '../print-layout';
 import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
 
@@ -77,6 +77,14 @@ export class FirstThenBoard implements OnDestroy {
   protected readonly printLayout = computed(() => computeBoardPrintLayout(this.board()));
   protected readonly cardSize = computed(() =>
     this.mode() === 'print' ? this.printLayout().effectiveSize : this.style().symbolSize,
+  );
+
+  /** Printed over the whole sheet: card width in mm, and the size of the line above. */
+  protected readonly fillMm = computed(() =>
+    this.mode() === 'print' ? (this.printLayout().cardMm ?? null) : null,
+  );
+  protected readonly headerPt = computed(() =>
+    this.fillMm() === null ? null : (firstThenHeader(this.board())?.pt ?? null),
   );
 
   protected readonly steps = computed<FirstThenStep[]>(() => {

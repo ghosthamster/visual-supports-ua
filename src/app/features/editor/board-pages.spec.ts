@@ -518,6 +518,8 @@ describe('Board routes', () => {
 
   it('prints settings attribution on both token sheets and applies the print toggles', async () => {
     board.type = 'token';
+    // Too big for one sheet.
+    Object.assign(board.style, { tokenCount: 10, symbolSize: 'XL' });
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     await harness.navigateByUrl('/board/a/print');
     await settle();

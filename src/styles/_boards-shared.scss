@@ -49,7 +49,7 @@ $contrast-card: ":is([data-theme='contrast'] app-symbol-card, app-symbol-card[da
 }
 
 // Keep physical dimensions independent of the UI font and border weight.
-app-print-format-sheet app-symbol-card.mode-print.sized-print {
+:is(app-print-format-sheet, app-first-then-board) app-symbol-card.mode-print.sized-print {
   .symbol-card {
     height: var(--card-size);
     &:has(.card-heading) {
@@ -85,6 +85,97 @@ app-print-format-sheet app-symbol-card.mode-print.sized-print {
     width: min(3.5mm, calc(var(--card-size) * 0.08));
     height: min(3.5mm, calc(var(--card-size) * 0.08));
   }
+}
+
+/* A long heading takes the picture's room instead of being cut. Font sizes come from the card. */
+app-first-then-board app-symbol-card.mode-print.sized-print {
+  .card-label {
+    font-size: var(--card-font);
+  }
+  .card-heading {
+    font-size: var(--heading-font);
+    height: auto;
+    min-height: calc(var(--card-size) * 0.15 + 1mm);
+  }
+}
+
+/* Paper smaller than A4 (small-paper-label.ts): bigger text in a card of the same size. The label
+   uses the side padding, and the picture and the heading's own padding give up the height. */
+@each $size, $label, $heading in (s 8.5pt 8pt, m 10.5pt 9.5pt, l 13pt 12pt, xl 15pt 14pt) {
+  app-symbol-card.mode-print.size-#{$size} {
+    --a4-card-font: #{$label};
+    --a4-heading-font: #{$heading};
+  }
+}
+
+app-symbol-card.has-small-paper-label .card-body {
+  /* 0.45em at the default text size. In mm, a bigger interface text leaves the label its room. */
+  padding: 2.4mm;
+}
+
+/* The fastener dot stays in the corner, below the letters of the wider label. */
+app-symbol-card.has-small-paper-label .velcro-dot--corner {
+  right: 0.5mm;
+  bottom: 0.5mm;
+  width: 2.6mm;
+  height: 2.6mm;
+}
+
+app-symbol-card.has-small-paper-label .symbol-card:not(.is-label-only) {
+  .card-body {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+
+    &:has(.card-label--above) {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    /* An invisible copy of the A4 card (a square picture and the label at its A4 size): the card
+       is exactly as tall as it is without the bigger label. */
+    &::before {
+      content: attr(data-label);
+      grid-area: 1 / 1 / 3 / 2;
+      visibility: hidden;
+      padding-top: calc(100% + 7px);
+      font-size: var(--a4-card-font);
+      font-weight: var(--weight-bold, 700);
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .card-label {
+    grid-area: 2 / 1;
+    width: calc(100% + 2.4mm);
+    margin-inline: -1.2mm;
+  }
+
+  .card-media {
+    grid-area: 1 / 1;
+    height: 100%;
+  }
+
+  .card-label--above {
+    grid-row: 1;
+
+    + .card-media {
+      grid-row: 2;
+    }
+  }
+
+  .card-image {
+    position: absolute;
+    inset: 1mm;
+    width: calc(100% - 2mm);
+    height: calc(100% - 2mm);
+  }
+}
+
+app-symbol-card.has-small-paper-heading .card-heading {
+  padding: 0 0.2em;
+  height: calc(var(--a4-heading-font) * 1.9);
+  line-height: calc(var(--a4-heading-font) * 1.9);
+  white-space: nowrap;
 }
 
 /* Shared print chrome across board components */
@@ -140,6 +231,17 @@ app-print-format-sheet app-symbol-card.mode-print.sized-print {
 }
 
 app-schedule-board {
+  /* Step numbers and the sheet number, still readable when the sheet is scaled down to A5. */
+  .mode-print {
+    --step-font: max(8.5pt, calc(8pt / var(--paper-scale, 1)));
+  }
+
+  .page-badge {
+    color: var(--color-text-muted);
+    font-size: max(9pt, calc(8pt / var(--paper-scale, 1)));
+    font-weight: 700;
+  }
+
   .column-headers {
     display: grid;
     grid-template-columns: 2.2rem auto 1fr;
@@ -156,7 +258,7 @@ app-schedule-board {
     grid-template-columns: 7mm auto 1fr;
     gap: 3mm;
     margin-bottom: 2mm;
-    font-size: 9pt;
+    font-size: max(9pt, calc(8pt / var(--paper-scale, 1)));
   }
 
   .col-label {
@@ -316,7 +418,14 @@ app-schedule-board {
   box-shadow: none;
 }
 #{$contrast-board}
-  :is(.step-arrow, .now-next-arrow, .done-badge, .done-pocket-title, .col-label--done, .page-badge) {
+  :is(
+    .step-arrow,
+    .now-next-arrow,
+    .done-badge,
+    .done-pocket-title,
+    .col-label--done,
+    .page-badge
+  ) {
   color: #ffea00;
 }
 #{$contrast-board} .choice-confirmation {
@@ -330,7 +439,15 @@ app-schedule-board {
   border-color: #ffea00;
 }
 #{$contrast-board}
-  :is(.progress-badge, .step-index, .done-slot, .done-pocket, .token-progress, .token-slot, .now-next-empty) {
+  :is(
+    .progress-badge,
+    .step-index,
+    .done-slot,
+    .done-pocket,
+    .token-progress,
+    .token-slot,
+    .now-next-empty
+  ) {
   background: #000000;
   color: #ffea00;
   border-color: #ffea00;
@@ -383,7 +500,7 @@ app-schedule-board {
   border: 5px solid #000000;
   color: #000000;
 }
-#{$contrast-board} .token-cutout-sheet.is-standalone {
+#{$contrast-board} .token-cutout-sheet:is(.is-standalone, .is-below-board) {
   border: none;
 }
 #{$contrast-board}
@@ -420,7 +537,9 @@ app-schedule-board {
   background: #ffffff;
   border: 2px solid #000000;
 }
-#{$contrast-board} :is(.mode-print, .token-cutout-sheet) :is(.token-svg--star path, .token-svg .smiley-bg) {
+#{$contrast-board}
+  :is(.mode-print, .token-cutout-sheet)
+  :is(.token-svg--star path, .token-svg .smiley-bg) {
   fill: #ffffff;
   stroke: #000000;
   stroke-width: 4;
