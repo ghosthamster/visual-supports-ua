@@ -12,7 +12,16 @@ export default defineConfig({
     locale: 'uk-UA',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // iPads run WebKit: what children and teachers do on them is checked there too. Printing is not
+    // (only Chromium makes PDFs).
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+      testMatch: /(core-flows|kid-home|recording|scales|shelter|talk)\.e2e\.ts$/,
+    },
+  ],
   webServer: {
     // Use this run's server even when another checkout is testing at the same time.
     command: 'npx ng serve --port 0',

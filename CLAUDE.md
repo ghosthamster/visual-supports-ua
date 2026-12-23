@@ -30,7 +30,8 @@ npm run build                   # see "Build pipeline" below
 npm run test:sw                 # two production builds: service-worker update A→B, offline
 npm run test:csp                # after a build: main pages under the built _headers, no CSP violations
 npx playwright test --project=chromium e2e/<spec>.e2e.ts --trace=off   # targeted e2e
-npm run e2e                     # full Playwright suite (~720 tests, ~13 min on a CI machine; CI runs 4 shards)
+npm run e2e                     # full suite (~720 tests, ~13 min on a CI machine; CI runs 4 shards)
+npm run e2e:webkit              # child screen, recordings, main flows as on an iPad; needs `npx playwright install --with-deps webkit`
 ```
 
 - Run the targeted e2e specs for the area you changed. The full suite is slow and writes large
@@ -51,7 +52,7 @@ npm run e2e                     # full Playwright suite (~720 tests, ~13 min on 
 | `public/audio/`               | Pre-generated MP3s (`uk/`) plus `manifest.json`                                                                        |
 | `scripts/`                    | Build steps and generators. Each has a `*.test.mjs`.                                                                   |
 | `e2e/`                        | Playwright specs, including `a11y.e2e.ts` (axe in day/night/contrast themes)                                           |
-| `.github/workflows/ci.yml`    | build, pwa (service worker, CSP) and 4 e2e shard jobs, then deploy (main only, `wrangler deploy`)                      |
+| `.github/workflows/ci.yml`    | build, pwa (service worker, CSP), 4 e2e shards and webkit, then deploy (newest main only, `wrangler deploy`)           |
 
 ## Conventions
 

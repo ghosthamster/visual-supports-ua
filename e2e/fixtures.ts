@@ -86,6 +86,18 @@ export async function mockArasaac(page: Page): Promise<void> {
 }
 
 export const test = base.extend<{ arasaac: void }>({
+  // A WebKit test context is a private window, where Safari stores no pictures or recordings. Use a
+  // profile on disk, as on a teacher's iPad.
+  context: async ({ browserName, context, playwright, contextOptions, baseURL }, use, testInfo) => {
+    if (browserName !== 'webkit') return use(context);
+    const { locale, viewport, userAgent, deviceScaleFactor } = testInfo.project.use;
+    const profile = await playwright.webkit.launchPersistentContext(
+      testInfo.outputPath('webkit-profile'),
+      { ...contextOptions, baseURL, locale, viewport, userAgent, deviceScaleFactor },
+    );
+    await use(profile);
+    await profile.close();
+  },
   arasaac: [
     async ({ page }, use) => {
       const leaked: string[] = [];
