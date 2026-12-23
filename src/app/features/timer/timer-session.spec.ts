@@ -5,6 +5,7 @@ const state = {
   timer: { totalMs: 60_000, elapsedMs: 5_000, runningSince: 1_000 },
   digits: true,
   sound: false,
+  look: { color: 'green' as const, then: { arasaacId: 5, label: 'гуляти' } },
 };
 
 describe('timer kept for a reload', () => {
@@ -28,6 +29,7 @@ describe('timer kept for a reload', () => {
       'null',
       '{"owner":"a"}',
       JSON.stringify({ owner: 'a', timer: { totalMs: 'x', elapsedMs: 0, runningSince: null } }),
+      JSON.stringify({ owner: 'a', timer: { totalMs: 1e300, elapsedMs: 0, runningSince: null } }),
       JSON.stringify({ owner: 'a', timer: { totalMs: 5, elapsedMs: 0, runningSince: 'x' } }),
     ]) {
       sessionStorage.setItem(TIMER_RUN_STORAGE_KEY, bad);

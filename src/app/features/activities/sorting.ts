@@ -77,6 +77,14 @@ const KNOWN_NAMES: [string, KnownColumn][] = [
     name,
     { topics: [id], categories: TOPIC_CATEGORIES[id] ?? [] },
   ]),
+  // Drums, scooters and rockets are toys too.
+  [
+    'Іграшки',
+    {
+      topics: ['topic:toys', 'topic:transport', 'topic:instruments'],
+      categories: TOPIC_CATEGORIES['topic:toys'],
+    },
+  ],
   ['Їжа', food],
   ['Їжа та напої', food],
   ['Продукти', food],

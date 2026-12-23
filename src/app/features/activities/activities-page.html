@@ -686,7 +686,7 @@
               <button type="button" class="vs-btn" (click)="retryPictures()">
                 Спробувати ще раз
               </button>
-              @if (sortsTopics()) {
+              @if (canSwap()) {
                 <button type="button" class="vs-btn vs-btn--secondary" (click)="swapPictures()">
                   Узяти інші малюнки
                 </button>

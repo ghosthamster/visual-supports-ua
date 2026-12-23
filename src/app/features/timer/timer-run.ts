@@ -101,6 +101,7 @@ export class TimerRun implements OnInit {
         timer: this.state(),
         digits: this.digitsShown(),
         sound: this.sound.enabled(),
+        look: { color: this.settings().color, then: this.settings().then },
       }),
     );
     const intervalId = setInterval(() => this.tick(), TIMER_TICK_MS);

@@ -1,5 +1,6 @@
 import { APP_SESSION_STORAGE_KEYS } from '../../core/app-storage';
 import type { TimerState } from './timer-clock';
+import { MAX_SECONDS, parseTimerSettings, type TimerSettings } from './timer-settings';
 
 export const TIMER_RUN_STORAGE_KEY = APP_SESSION_STORAGE_KEYS.timerRun;
 
@@ -8,6 +9,8 @@ export interface TimerRunState {
   readonly timer: TimerState;
   readonly digits: boolean;
   readonly sound: boolean;
+  /** Another tab may have changed the stored settings meanwhile. */
+  readonly look: Pick<TimerSettings, 'color' | 'then'>;
 }
 
 function storage(): Storage | null {
@@ -31,7 +34,9 @@ export function loadTimerRun(owner: string, now = Date.now()): TimerRunState | n
     if (value?.owner !== owner) return null;
     const { totalMs, elapsedMs, runningSince } = value.timer;
     if (!isTime(totalMs) || !totalMs || !isTime(elapsedMs)) return null;
+    if (totalMs > MAX_SECONDS * 1000) return null;
     if (runningSince !== null && !isTime(runningSince)) return null;
+    const { color, then } = parseTimerSettings(value.look);
     return {
       timer: {
         totalMs,
@@ -41,6 +46,7 @@ export function loadTimerRun(owner: string, now = Date.now()): TimerRunState | n
       },
       digits: value.digits === true,
       sound: value.sound === true,
+      look: { color, then },
     };
   } catch {
     return null;

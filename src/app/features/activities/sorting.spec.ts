@@ -105,6 +105,11 @@ describe('sorting by own categories', () => {
     expect(misfits([photo], ['Їжа', 'Іграшки'])).toEqual([]);
   });
 
+  it('lets drums, bicycles and scooters be toys', () => {
+    const toys = pictures(['барабан', 'велосипед', 'самокат', 'ракета']);
+    expect(misfits(toys, ['Їжа', 'Іграшки'])).toEqual([]);
+  });
+
   it('accepts each topic under its own name', () => {
     for (const { name, labels } of GAME_TOPICS) {
       expect(misfits(pictures([...labels]), [name]), name).toEqual([]);

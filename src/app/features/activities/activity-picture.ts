@@ -1,12 +1,10 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   ElementRef,
   inject,
-  Injector,
   input,
   signal,
   untracked,
@@ -14,7 +12,7 @@ import {
 import { SymbolRecord } from '../../core/models';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { SymbolCard } from '../boards/symbol-card/symbol-card';
-import { pictureDeadline, PictureState, SheetPicture } from './picture-state';
+import { pictureDeadline, PictureState, retryAddress, SheetPicture } from './picture-state';
 
 @Component({
   selector: 'app-activity-picture',
@@ -73,11 +71,10 @@ export class ActivityPicture implements SheetPicture {
   readonly label = input('');
   readonly cardMm = input<number>();
   private readonly library = inject(SymbolLibraryService);
-  private readonly injector = inject(Injector);
   readonly imageState = signal<PictureState>('loading');
   private readonly url = signal('');
-  private readonly reloading = signal(false);
-  protected readonly src = computed(() => (this.reloading() ? '' : this.url()));
+  private readonly attempt = signal(0);
+  protected readonly src = computed(() => retryAddress(this.url(), this.attempt()));
 
   constructor() {
     // Eager image loading includes off-screen sheets when the print dialog opens.
@@ -85,7 +82,10 @@ export class ActivityPicture implements SheetPicture {
       const record = this.symbol();
       const url = this.library.acquireObjectUrl(record);
       if (!url) this.imageState.set('failed');
-      else if (url !== untracked(this.url)) this.imageState.set('loading');
+      else if (url !== untracked(this.url)) {
+        this.imageState.set('loading');
+        this.attempt.set(0);
+      }
       this.url.set(url);
       if (record.imageBlob) cleanup(() => this.library.releaseObjectUrl(record.id));
     });
@@ -98,10 +98,8 @@ export class ActivityPicture implements SheetPicture {
 
   /** Asks for a missing picture again. A record without any image stays missing. */
   retry() {
-    if (this.imageState() !== 'failed' || !this.url()) return;
+    if (this.imageState() !== 'failed' || !/^https?:/.test(this.url())) return;
     this.imageState.set('loading');
-    // The same address loads again only in a new image element.
-    this.reloading.set(true);
-    afterNextRender(() => this.reloading.set(false), { injector: this.injector });
+    this.attempt.update((n) => n + 1);
   }
 }

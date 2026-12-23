@@ -1098,6 +1098,30 @@ test('missing pictures: waits for slow ones, but not for ever', async ({ page })
   await expect(print).toBeEnabled();
 });
 
+for (const kind of ['Знайди пару', 'Розмальовка']) {
+  test(`missing pictures: «${kind}» asks again when a request never got an answer`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    let hang = true;
+    // Never answered: the browser keeps these requests open.
+    await page.route('https://*.arasaac.org/**', (route) =>
+      hang ? new Promise<void>(() => undefined) : route.fallback(),
+    );
+    await page.goto('/activities');
+    await page.getByRole('button', { name: kind, exact: true }).click();
+    await expect(page.locator('.preview h2').first()).toContainText('Завантажуємо малюнки…');
+    await page.clock.runFor(10_000);
+    await page.clock.runFor(10_000);
+    const hint = page.locator('.hint.missing');
+    await expect(hint).toBeVisible();
+    hang = false;
+    await hint.getByRole('button', { name: 'Спробувати ще раз' }).click();
+    await expect(hint).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Друкувати', exact: true })).toBeEnabled();
+  });
+}
+
 test('missing pictures: words can stand in when the teacher says so', async ({ page }) => {
   const printed = await watchPrint(page);
   await page.route('https://*.arasaac.org/**', (route) => route.abort());

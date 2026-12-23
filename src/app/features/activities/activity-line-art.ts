@@ -13,7 +13,7 @@ import { SymbolRecord } from '../../core/models';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { lineArtUrl } from './colouring';
 import { LineArtStatus } from './line-art-status';
-import { pictureDeadline, PictureState, SheetPicture } from './picture-state';
+import { pictureDeadline, PictureState, retryAddress, SheetPicture } from './picture-state';
 
 /**
  * A pictogram as black-and-white line art, for colouring in. ARASAAC serves the outline
@@ -68,7 +68,11 @@ export class ActivityLineArt implements SheetPicture {
   /** Set when the outline could not be loaded for this picture. */
   protected readonly failed = signal(false);
   private readonly saved = signal('');
-  private readonly outline = computed(() => lineArtUrl(this.symbol()));
+  private readonly attempt = signal(0);
+  private readonly outline = computed(() => {
+    const url = lineArtUrl(this.symbol());
+    return url && retryAddress(url, this.attempt());
+  });
   protected readonly fallback = computed(() => this.failed() || !this.outline());
   protected readonly src = computed(() => (this.fallback() ? this.saved() : this.outline()));
 
@@ -80,6 +84,10 @@ export class ActivityLineArt implements SheetPicture {
       // «Спробувати ще раз» asks every picture to load its outline again.
       this.status?.retries();
       const shown = untracked(this.src);
+      // Only the outlines that did not come are asked for again.
+      if (untracked(() => this.failed() || this.imageState() === 'failed')) {
+        this.attempt.update((n) => n + 1);
+      }
       this.failed.set(false);
       this.saved.set(this.library.acquireObjectUrl(record));
       const next = untracked(this.src);

@@ -12,6 +12,15 @@ export interface SheetPicture {
 }
 
 /**
+ * The address for one more try. A request that never got an answer is still pending, and the
+ * browser would join it again under the same address. Files on this device have nothing to retry.
+ */
+export function retryAddress(url: string, attempt: number): string {
+  if (!attempt || !/^https?:/.test(url)) return url;
+  return url + (url.includes('?') ? '&' : '?') + 'retry=' + attempt;
+}
+
+/**
  * Calls `late` when `address` has been loading for as long as the app waits for ARASAAC, so a
  * request without an answer cannot hold up the worksheet for ever. Call in a constructor.
  */

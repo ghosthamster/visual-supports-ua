@@ -194,6 +194,7 @@ export class TimerPage {
   }
 
   private launch(persist: boolean, saved: TimerRunState | null = null): void {
+    if (saved) this.settings.update((current) => ({ ...current, ...saved.look }));
     const active = this.runSettings();
     this.owner = this.currentOwner();
     this.resume.set(saved);

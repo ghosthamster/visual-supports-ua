@@ -83,7 +83,8 @@ export class ActivitiesPage {
   /** The words alone still make a worksheet, so the teacher may print without some pictures. */
   protected readonly worksWithoutPictures = computed(() => {
     const { kind } = this.config();
-    return kind === 'trace' || (this.wordsCanStandIn() && this.options().labels);
+    if (kind !== 'trace' && !(this.wordsCanStandIn() && this.options().labels)) return false;
+    return this.missing().every(({ labelUk }) => labelUk.trim());
   });
   private readonly wordsCanStandIn = computed(() =>
     ['sort', 'lotto', 'sequence'].includes(this.config().kind),
@@ -104,13 +105,27 @@ export class ActivitiesPage {
     if (this.worksWithoutPictures()) {
       return `${again} або ${swap}. Можна й надрукувати без них: слова на аркуші залишаться.`;
     }
-    const words = this.wordsCanStandIn()
-      ? ' Якщо ввімкнути «Підписи під малюнками», завдання можна надрукувати зі словами.'
-      : '';
+    const words =
+      this.wordsCanStandIn() && !this.options().labels
+        ? ' Якщо ввімкнути «Підписи під малюнками», завдання можна надрукувати зі словами.'
+        : '';
     return `Без малюнків це завдання не виконати. ${again} або ${swap}.${words}`;
   });
   /** Topic pictures swapped out because they did not load. Forgotten when the page is left. */
   private readonly swapped = signal<ReadonlySet<string>>(new Set());
+  private readonly swappedNext = computed(
+    () => new Set([...this.swapped(), ...this.missing().map(({ id }) => id)]),
+  );
+  /** False when the topics have no other pictures left: the same ones would come back. */
+  protected readonly canSwap = computed(() => {
+    if (!this.sortsTopics() || !this.missing().length) return false;
+    const next = this.swappedNext();
+    const { pages } = worksheets(this.config(), this.symbols(), this.settings()?.letterCase, next);
+    const shown = pages.flatMap((page) =>
+      page.kind === 'sort' ? [...page.cards, ...page.categories.map(({ image }) => image)] : [],
+    );
+    return !shown.some((picture) => picture && next.has(picture.id));
+  });
   private readonly picker = viewChild.required(SymbolPicker);
   private readonly storage = this.getStorage();
   private pickTarget: 'pictures' | 'sequence' | number = 'pictures';
@@ -234,6 +249,8 @@ export class ActivitiesPage {
   }
 
   protected update(changes: Partial<ActivityConfig>) {
+    // A message about the pictures of one worksheet says nothing about another.
+    if (changes.kind || changes.sorting) this.notice.set('');
     this.config.update((config) => ({ ...config, ...changes }));
     const current = this.config();
     if (current.kind !== 'same' && this.options().count < minimum(current)) {
@@ -428,7 +445,7 @@ export class ActivitiesPage {
   }
 
   protected swapPictures() {
-    this.swapped.update((ids) => new Set([...ids, ...this.missing().map(({ id }) => id)]));
+    this.swapped.set(this.swappedNext());
     this.focusPreview();
   }
 
