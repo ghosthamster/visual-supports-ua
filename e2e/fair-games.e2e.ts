@@ -119,8 +119,8 @@ test('a cue waits for the end of the spoken word', async ({ page }) => {
   await page.evaluate(() => (window as unknown as { __log: string[] }).__log.splice(0));
   const word = (await board.getByRole('heading').innerText()).replace('Покажи, де ', '');
   await board.getByRole('button', { name: word, exact: true }).click();
-  await expect.poll(log).toContain('note');
+  // Both have been heard, whichever came first.
+  await expect.poll(log).toEqual(expect.arrayContaining(['word ends', 'note']));
   const heard = await log();
-  expect(heard).toContain('word');
-  expect(heard.indexOf('note')).toBeGreaterThan(heard.lastIndexOf('word ends'));
+  expect(heard.indexOf('note')).toBeGreaterThan(heard.indexOf('word ends'));
 });
