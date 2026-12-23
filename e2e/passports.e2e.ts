@@ -373,12 +373,12 @@ test('a removed item can be put back in its place', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   await restore.press('Enter');
-  expect(await texts()).toEqual(before);
+  await expect.poll(texts).toEqual(before);
   await expect(likes.locator('.picture-slot img')).toHaveCount(pictures);
   await expect(likes.locator('[id^="item-"]').first()).toBeFocused();
   await expect(restore).toHaveCount(0);
   await expect(page.getByText('✓ Збережено')).toBeVisible();
   await page.reload();
   await expect(likes.locator('li.item')).toHaveCount(before.length);
-  expect(await texts()).toEqual(before);
+  await expect.poll(texts).toEqual(before);
 });
