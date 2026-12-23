@@ -66,6 +66,13 @@ describe('computeBoardPrintLayout', () => {
     expect(computeBoardPrintLayout(header).cardMm).toBeLessThan(two.cardMm!);
   });
 
+  it('gives no plain-sheet hint for the strip and «Для дошки»', () => {
+    for (const printFormat of ['workbook', 'whiteboard'] as const) {
+      const board = makeBoard('firstThen', 2, 'M', { printFormat });
+      expect(computeBoardPrintLayout(board).hintUk).toBeNull();
+    }
+  });
+
   it('keeps the chosen first-then size when the sheet is not filled', () => {
     const makeBoard = exactFirstThen;
     const twoXl = computeBoardPrintLayout(makeBoard('firstThen', 2, 'XL'));

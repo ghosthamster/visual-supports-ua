@@ -53,10 +53,39 @@ test('A5 labels are 9 pt or more and whole, on cards of the same size', async ({
 });
 
 test('on the smallest A5 cards labels grow as far as the words allow', async ({ page }) => {
+  test.slow(); // Opens 10 print pages.
   const style = { symbolSize: 'S', paperSize: 'a5' } as const;
+  const labelsS = ['спілкування', 'конструктор', 'послухати музику', 'мити руки'];
+  const contrast = { ...style, highContrast: true };
+  const words: PrintedBoard[] = [
+    { id: 'plain', type: 'choice', count: 4, labels: labelsS, style },
+    { id: 'contrast', type: 'choice', count: 4, labels: labelsS, style: contrast },
+    {
+      id: 'contrast-andika',
+      type: 'choice',
+      count: 3,
+      labels: LONG_LABELS,
+      style: { ...contrast, fontFamily: 'Andika' },
+    },
+    {
+      id: 'contrast-m',
+      type: 'choice',
+      count: 2,
+      labels: ['перевдягнутися', 'фізкультура'],
+      style: { ...contrast, symbolSize: 'M' },
+    },
+  ];
   await storePrintedBoards(page, [
     { id: 's', type: 'choice', count: 4, labels: ['вода', ...LONG_LABELS], style },
+    ...words,
   ]);
+  for (const { id } of words) {
+    for (const textSize of [100, 150]) {
+      await openPrinted(page, id);
+      await page.addStyleTag({ content: `html { font-size: ${textSize}% !important; }` });
+      expect(await damagedLabels(page, '.card-label'), `${id} ${textSize}%`).toEqual([]);
+    }
+  }
   await openPrinted(page, 's');
   const labels = await printedBoxes(page, '.card-label');
   expect(labels[0].pt).toBe(9);
@@ -96,7 +125,25 @@ test('first-then boards fill the sheet and cut nothing', async ({ page }) => {
     { id: 'a5', type: 'firstThen', count: 3, labels: LONG_LABELS, style: { paperSize: 'a5' } },
     { id: 'a3', type: 'firstThen', count: 2, style: { paperSize: 'a3' } },
   ];
-  await storePrintedBoards(page, boards);
+  const veryLong: PrintedBoard = {
+    id: 'very-long',
+    type: 'firstThen',
+    count: 3,
+    header,
+    labels: ['йти до шкільної бібліотеки разом із вчителькою по нову книжку'],
+    style: { highContrast: true, fontFamily: 'Andika', paperSize: 'a5' },
+  };
+  await storePrintedBoards(page, [...boards, veryLong]);
+  await openPrinted(page, 'very-long');
+  // As on the smaller cards before: 7 pt, and still a picture above the words.
+  for (const { pt } of await printedBoxes(page, '.card-label'))
+    expect(pt).toBeGreaterThanOrEqual(7);
+  for (const picture of await printedBoxes(page, '.card-media')) {
+    expect(picture.heightMm).toBeGreaterThan(12);
+  }
+  expect(await damagedLabels(page, '.card-label, .board-header')).toEqual([]);
+  expect(await pdfPageCount(page)).toBe(1);
+
   for (const { id } of boards) {
     await openPrinted(page, id);
     const [fill] = await sheetFill(page);

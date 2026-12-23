@@ -467,8 +467,9 @@ const TOKEN_HEADER_PT = 20.25;
 const LABEL_PRINT_PT: Record<SymbolSize, number> = { S: 8.5, M: 10.5, L: 13, XL: 15 };
 
 /**
- * Whether the board and its pieces fit on one sheet at their full size. Only ten tokens with an XL
- * reward do not: both the reward and the pieces keep their size, because teachers reuse them.
+ * Whether the board and its pieces fit on one sheet at their full size. Ten tokens with
+ * an XL reward, or a smaller one with a very long label, do not: both the reward and the pieces
+ * keep their size, because teachers reuse them.
  */
 function tokensFitOneSheet(board: Board): boolean {
   const { symbolSize, fontFamily, labelPosition, tokenCount } = board.style;
@@ -539,7 +540,11 @@ function computeSheetLayout(board: Board): SheetLayout {
  */
 export function computeBoardPrintLayout(board: Board): BoardPrintLayout {
   const paper = boardPaper(board);
-  return { ...computeSheetLayout(board), paper, scale: paperScale(paper) };
+  const layout = computeSheetLayout(board);
+  const { printFormat } = board.style;
+  // The hints are about the plain sheet. The strip and «Для дошки» have their own layouts.
+  if (printFormat && printFormat !== 'a4') layout.hintUk = null;
+  return { ...layout, paper, scale: paperScale(paper) };
 }
 
 export function buildBoardsPrintPages(boards: readonly Board[]): BoardPrintPageSpec[] {

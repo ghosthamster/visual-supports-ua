@@ -108,6 +108,19 @@ app-first-then-board app-symbol-card.mode-print.sized-print {
   }
 }
 
+app-symbol-card.has-small-paper-label .card-body {
+  /* 0.45em at the default text size. In mm, a bigger interface text leaves the label its room. */
+  padding: 2.4mm;
+}
+
+/* The fastener dot stays in the corner, below the letters of the wider label. */
+app-symbol-card.has-small-paper-label .velcro-dot--corner {
+  right: 0.5mm;
+  bottom: 0.5mm;
+  width: 2.6mm;
+  height: 2.6mm;
+}
+
 app-symbol-card.has-small-paper-label .symbol-card:not(.is-label-only) {
   .card-body {
     display: grid;

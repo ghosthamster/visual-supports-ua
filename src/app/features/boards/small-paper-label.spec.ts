@@ -1,4 +1,4 @@
-import { smallPaperLabel, type CardText } from './small-paper-label';
+import { filledCardText, smallPaperLabel, type CardText } from './small-paper-label';
 
 const card = (patch: Partial<CardText>): CardText => ({
   size: 'M',
@@ -46,5 +46,23 @@ describe('smallPaperLabel', () => {
       labelPt: undefined,
       headingPt: undefined,
     });
+  });
+});
+
+describe('filledCardText', () => {
+  const text = (cardMm: number, scale: number, label: string) =>
+    filledCardText({ cardMm, scale, label, heading: '', font: 'Nunito', labelOnly: false });
+
+  it('takes a third line rather than smaller letters than on an ordinary card', () => {
+    const label = 'погратися з друзями на майданчику';
+    expect(text(60, 1, label).labelPt).toBeGreaterThan(12);
+    expect(text(97, 1, label).labelPt).toBeGreaterThan(18);
+  });
+
+  it('leaves the picture its room under a very long label', () => {
+    const label = 'йти до шкільної бібліотеки разом із вчителькою по нову книжку';
+    expect(text(92, 1, label).labelPt).toBeGreaterThanOrEqual(15);
+    // 10.5 pt is the label of the M card that this board used before.
+    expect(text(55, 0.673, label).labelPt).toBeGreaterThanOrEqual(10.5);
   });
 });

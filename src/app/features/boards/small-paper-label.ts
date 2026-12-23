@@ -1,6 +1,6 @@
 import type { SymbolSize } from '../../core/models';
 import type { BoardFontName } from './board-ui.types';
-import { fitLabel, type LabelBox } from './label-fit';
+import { fitLabel, labelLines, type LabelBox } from './label-fit';
 
 /** Font sizes of a printed card, in pt on A4: the sheet is then scaled to its paper. */
 export interface CardLabelSizes {
@@ -30,7 +30,7 @@ const SMALL_LABEL_PT: Record<SymbolSize, number> = { S: 9, M: 10, L: 11, XL: 12 
 const READABLE_PT = 9;
 const LABEL_ONLY_FACTOR = 1.4;
 /** Border and padding on both sides of a label on A4 (thick high-contrast border included). */
-const CARD_SIDES_MM = 6;
+const CARD_SIDES_MM = 7.2;
 /** The bigger label runs this much into the side padding (see `.has-small-paper-label` in _boards-shared.scss). */
 const LABEL_OUTDENT_MM = 2.4;
 const HEADING_SIDES_MM = 4;
@@ -83,26 +83,51 @@ export function smallPaperLabel(card: CardText): CardLabelSizes {
   return { labelPt, headingPt };
 }
 
+/** Heights of a label in parts of the card: the first leaves a big picture, the second a fair one. */
+const LABEL_HEIGHTS = { roomy: 0.35, most: 0.5, withoutPicture: 0.85 };
+const LABEL_LINE_HEIGHT = 1.15;
+
 /** Label and heading of a card printed at a free size (`printMm`), in pt of A4: whole words. */
 export function filledCardText(card: Omit<CardText, 'size'>): CardLabelSizes {
-  const { cardMm, font, scale, labelOnly } = card;
-  const fit = (text: string, a4Pt: number, sidesMm: number) =>
-    text
-      ? fitLabel(text, {
-          widthMm: (cardMm - sidesMm) * scale,
-          font,
-          maxPt: Math.max(READABLE_PT, a4Pt * scale),
-          lines: 2,
-        }).pt / scale
-      : undefined;
-  const ptPerMm = 72 / 25.4;
-  return {
+  const { cardMm, font, scale, labelOnly, label, heading } = card;
+  const cardPt = (cardMm * 72) / 25.4;
+  // The largest S-XL card that is not bigger: text never gets smaller than on that one.
+  const size = cardMm >= 80 ? 'XL' : cardMm >= 64 ? 'L' : cardMm >= 48 ? 'M' : 'S';
+
+  let labelPt: number | undefined;
+  if (label) {
+    const factor = labelOnly ? LABEL_ONLY_FACTOR : 1;
     // Padding is 5 % of the card on each side, and the fastener dot keeps 3 mm more.
-    labelPt: fit(
-      card.label,
-      cardMm * 0.085 * ptPerMm * (labelOnly ? LABEL_ONLY_FACTOR : 1),
-      cardMm * 0.1 + 6 + BORDERS_MM,
-    ),
-    headingPt: fit(card.heading, cardMm * 0.07 * ptPerMm, HEADING_SIDES_MM),
-  };
+    const widthMm = cardMm * 0.9 - 6 - BORDERS_MM;
+    const minPt = A4_LABEL_PT[size] * factor;
+    const readablePt = Math.max(READABLE_PT / scale, minPt);
+    const largest = (fromPt: number, toPt: number, part: number): number | undefined => {
+      for (let pt = fromPt; pt >= toPt; pt -= 0.5) {
+        const lines = labelLines(label, font, widthMm, pt);
+        if (lines * pt * LABEL_LINE_HEIGHT <= cardPt * part) return pt;
+      }
+      return undefined;
+    };
+    const maxPt = Math.max(readablePt, cardPt * 0.085 * factor);
+    const { roomy, most, withoutPicture } = LABEL_HEIGHTS;
+    labelPt =
+      largest(maxPt, readablePt, labelOnly ? withoutPicture : roomy) ??
+      largest(readablePt, minPt, labelOnly ? withoutPicture : most) ??
+      // A very long word or text: smaller, down to 7 pt on paper, rather than broken or cut.
+      largest(minPt, Math.min(minPt, 7 / scale), labelOnly ? withoutPicture : most) ??
+      Math.min(minPt, 7 / scale);
+  }
+
+  let headingPt: number | undefined;
+  if (heading) {
+    const box: LabelBox = {
+      widthMm: (cardMm - HEADING_SIDES_MM) * scale,
+      font,
+      maxPt: Math.max(READABLE_PT, cardPt * 0.07 * scale),
+      lines: 2,
+    };
+    const whole = fitLabel(heading, { ...box, minPt: A4_HEADING_PT[size] * scale });
+    headingPt = (whole.fits ? whole : fitLabel(heading, box)).pt / scale;
+  }
+  return { labelPt, headingPt };
 }
