@@ -39,15 +39,12 @@ import {
   firstTalkSymbolId,
   type KidTileConfig,
   type KidTileKind,
+  SHELTER_TILE,
+  shelterKidTile,
 } from '../kid-home/kid-home-config';
 import { KidHomeStore } from '../kid-home/kid-home-store';
 import { KidTileVisual } from '../kid-home/kid-tile-visual';
-import {
-  freeKidTiles,
-  planKidTiles,
-  SHELTER_KID_DEFAULT_SLOTS,
-  shelterKidTile,
-} from './shelter-kid';
+import { freeKidTiles, planKidTiles, SHELTER_KID_DEFAULT_SLOTS } from './shelter-kid';
 import { ShelterPackBuilder } from './shelter-pack-builder';
 import { ShelterReadiness } from './shelter-readiness.service';
 import { shelterStatusText } from './shelter-readiness';
@@ -289,6 +286,18 @@ export class ShelterPage {
     this.kidChoices().filter((view) => this.kidPicked().has(view.slot) && !this.kidHas(view)),
   );
 
+  /** «Увесь набір однією плиткою»: one tile that opens every ready item. */
+  protected readonly kidWhole = signal(false);
+  protected readonly kidHasWhole = computed(() =>
+    this.kidStore.tiles().some((tile) => tile.id === SHELTER_TILE.id),
+  );
+  /** Every ticked tile that is not on the child screen yet. */
+  protected readonly kidWantedTiles = computed<KidTileConfig[]>(() => [
+    ...(this.kidWhole() && !this.kidHasWhole() ? [SHELTER_TILE] : []),
+    ...this.kidWanted().map((view) => shelterKidTile(view.slot, view.id)),
+  ]);
+  protected readonly kidNoRoom = computed(() => this.kidWantedTiles().length >= this.kidFree());
+
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** A slot that just got its item: its tile link takes the focus once it is on the page. */
@@ -422,6 +431,7 @@ export class ShelterPage {
       .slice(0, free)
       .map((view) => view.slot);
     this.kidPicked.set(new Set(ticked));
+    this.kidWhole.set(false);
     this.kidDialog()?.nativeElement.showModal();
   }
 
@@ -435,14 +445,11 @@ export class ShelterPage {
   /** A box that is not ticked cannot be ticked once the free places are used up. */
   protected kidDisabled(view: ShelterSlotView): boolean {
     if (this.kidHas(view)) return true;
-    return !this.kidPicked().has(view.slot) && this.kidWanted().length >= this.kidFree();
+    return !this.kidPicked().has(view.slot) && this.kidNoRoom();
   }
 
   protected addToKidScreen(): void {
-    const wanted: KidTileConfig[] = this.kidWanted().map((view) =>
-      shelterKidTile(view.slot, view.id),
-    );
-    const plan = planKidTiles(this.kidStore.tiles(), wanted);
+    const plan = planKidTiles(this.kidStore.tiles(), this.kidWantedTiles());
     if (plan.added.length) {
       // Saved first: when the browser refuses, the screen keeps its old tiles and this stays retryable.
       if (!this.kidStore.saveTiles(plan.tiles)) {

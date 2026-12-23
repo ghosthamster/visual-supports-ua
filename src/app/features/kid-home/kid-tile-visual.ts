@@ -31,6 +31,24 @@ import type { KidTileKind } from './kid-home-config';
             </g>
           </svg>
         }
+        @case ('shelter') {
+          <svg
+            class="tile-svg tile-svg--shelter"
+            viewBox="0 0 120 120"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M14 58 60 18l46 40" />
+            <path d="M26 50v50h68V50" />
+            <circle cx="60" cy="58" r="8" fill="currentColor" stroke="none" />
+            <path d="M44 88v-4a16 16 0 0 1 32 0v4Z" fill="currentColor" stroke="none" />
+          </svg>
+        }
         @case ('timer') {
           <svg
             class="tile-svg tile-svg--timer"

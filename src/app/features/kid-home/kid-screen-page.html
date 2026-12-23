@@ -104,16 +104,43 @@
     </div>
   </div>
 
+  @if (inShelter()) {
+    <button type="button" class="kid-back no-print" (click)="leaveShelter()">
+      <svg
+        viewBox="0 0 24 24"
+        width="24"
+        height="24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M19 12H5M12 19l-7-7 7-7" />
+      </svg>
+      Назад
+    </button>
+  }
+
   <div class="kid-content">
     <div class="kid-stage">
       @if (!loaded()) {
         <h1 class="sr-only">Дитячий екран</h1>
         <p class="kid-status" role="status">Відкриваю дитячий екран…</p>
       } @else if (tiles().length) {
-        <h1 class="sr-only">Дитячий екран</h1>
+        <h1 class="sr-only kid-heading" tabindex="-1">
+          {{ inShelter() ? 'Укриття' : 'Дитячий екран' }}
+        </h1>
         <div class="kid-grid" [attr.data-count]="tiles().length">
           @for (tile of tiles(); track tile.id) {
-            <button type="button" class="kid-tile" (click)="openTile(tile)">
+            <button
+              type="button"
+              class="kid-tile"
+              [attr.data-tile]="tile.id"
+              (click)="openTile(tile)"
+            >
               <span class="kid-tile__picture" aria-hidden="true">
                 <app-kid-tile-visual [kind]="tile.kind" [symbolId]="tile.symbolId" />
               </span>

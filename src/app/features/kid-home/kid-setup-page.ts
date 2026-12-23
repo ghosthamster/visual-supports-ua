@@ -17,8 +17,10 @@ import type { Scale } from '../../core/scale';
 import { BoardRepository } from '../../core/services/board-repository';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { ScaleRepository } from '../../core/services/scale-repository';
+import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { StoryRepository } from '../../core/services/story-repository';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
+import type { ShelterPack } from '../../core/shelter-pack';
 import type { TalkBoard } from '../../core/talk-board';
 import { pageCountLabel } from '../stories/story-pages';
 import { PRESET_MINUTES } from '../timer/timer-settings';
@@ -40,6 +42,8 @@ import {
   moveKidTile,
   removeKidTile,
   resolveKidTiles,
+  resolveShelterTiles,
+  SHELTER_TILE,
   shortTimerDuration,
 } from './kid-home-config';
 import { KidHomeStore } from './kid-home-store';
@@ -66,6 +70,8 @@ export class KidSetupPage {
   private readonly scaleRepo = inject(ScaleRepository);
   private readonly profileRepo = inject(ChildProfileRepository);
 
+  private readonly packs = inject(ShelterPackService);
+
   protected readonly maxTiles = MAX_KID_TILES;
   protected readonly timerPresets = PRESET_MINUTES;
   protected readonly timerMinutes = signal<number>(5);
@@ -73,9 +79,14 @@ export class KidSetupPage {
   protected readonly storiesFailed = signal(false);
   protected readonly talkFailed = signal(false);
   protected readonly scalesFailed = signal(false);
+  protected readonly packFailed = signal(false);
   protected readonly loadFailed = computed(
     () =>
-      this.boardsFailed() || this.storiesFailed() || this.talkFailed() || this.scalesFailed(),
+      this.boardsFailed() ||
+      this.storiesFailed() ||
+      this.talkFailed() ||
+      this.scalesFailed() ||
+      this.packFailed(),
   );
   protected readonly saveFailed = this.store.saveFailed;
   protected readonly announcement = signal('');
@@ -115,6 +126,14 @@ export class KidSetupPage {
       }),
     ),
   );
+  private readonly pack = toSignal<ShelterPack | undefined>(
+    from(this.packs.pack).pipe(
+      catchError(() => {
+        this.packFailed.set(true);
+        return of({} as ShelterPack);
+      }),
+    ),
+  );
   protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
     from(this.profileRepo.profiles).pipe(catchError(() => of([] as ChildProfile[]))),
     { initialValue: [] },
@@ -125,8 +144,19 @@ export class KidSetupPage {
       this.boards() !== undefined &&
       this.stories() !== undefined &&
       this.talkBoards() !== undefined &&
-      this.scales() !== undefined,
+      this.scales() !== undefined &&
+      this.pack() !== undefined,
   );
+
+  private readonly sources = computed(() => ({
+    boards: this.boards() ?? [],
+    stories: this.stories() ?? [],
+    talkBoards: this.talkBoards() ?? [],
+    scales: this.scales() ?? [],
+    shelterPack: this.pack(),
+  }));
+  /** What the «Укриття» tile would open: the pack's items that still exist. */
+  protected readonly shelterItems = computed(() => resolveShelterTiles(this.sources()));
 
   protected readonly profileNames = computed(
     () => new Map(this.profiles().map((profile) => [profile.id, profile.displayName])),
@@ -157,6 +187,8 @@ export class KidSetupPage {
           return this.talkFailed() || talkIds.has(tile.talkBoardId);
         case 'scale':
           return this.scalesFailed() || scaleIds.has(tile.scaleId);
+        case 'shelter':
+          return this.loadFailed() || this.shelterItems().length > 0;
         case 'games':
         case 'timer':
           return true;
@@ -165,12 +197,7 @@ export class KidSetupPage {
   });
 
   protected readonly selectedTiles = computed(() =>
-    resolveKidTiles(this.config().tiles, {
-      boards: this.boards() ?? [],
-      stories: this.stories() ?? [],
-      talkBoards: this.talkBoards() ?? [],
-      scales: this.scales() ?? [],
-    }),
+    resolveKidTiles(this.config().tiles, this.sources()),
   );
 
   protected readonly unresolvedCount = computed(() =>
@@ -264,6 +291,10 @@ export class KidSetupPage {
 
   protected toggleGames(): void {
     this.toggleTile(GAMES_TILE, 'Ігри');
+  }
+
+  protected toggleShelter(): void {
+    this.toggleTile(SHELTER_TILE, 'Укриття');
   }
 
   protected addTimer(): void {

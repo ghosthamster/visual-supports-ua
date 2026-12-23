@@ -19,7 +19,7 @@ import {
 } from '../../core/services/board-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { openingDay, resetProgress } from '../../core/week';
-import { KidSession } from '../kid-home/kid-session';
+import { KidSession, kidReturnQuery } from '../kid-home/kid-session';
 
 export const RELOAD_ON_CONFLICT = new InjectionToken<boolean>('RELOAD_ON_CONFLICT');
 
@@ -59,7 +59,10 @@ export class BoardSession {
 
   goBack(): void {
     if (this.fromKid()) {
-      void this.router.navigate(['/kid'], { replaceUrl: true });
+      void this.router.navigate(['/kid'], {
+        queryParams: kidReturnQuery(this.route.snapshot.queryParamMap),
+        replaceUrl: true,
+      });
       return;
     }
     if (this.fromShelter()) {

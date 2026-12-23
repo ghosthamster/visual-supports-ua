@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, horizontalOverflow, test } from './fixtures';
+import { exitAsAdult, expectNoAdultShell, launchKidScreen } from './kid-helpers';
 
 const KID_HOME_KEY = 'vs-ua-kid-home';
 
@@ -337,6 +338,70 @@ test.describe('the shelter pack', () => {
     expect(tiles).toEqual(['board', 'talk']);
     await page.goto('/kid/setup');
     await expect(page.locator('.selected-item')).toHaveCount(2);
+  });
+
+  test('one tile opens the whole pack on the child screen, and every item leads back to it', async ({
+    page,
+  }) => {
+    test.slow();
+    await createPack(page);
+    await page.getByRole('button', { name: 'Додати на дитячий екран' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Додати на дитячий екран' });
+    await dialog.getByRole('checkbox', { name: /^Розклад:/ }).uncheck();
+    await dialog.getByRole('checkbox', { name: /^Дошка спілкування:/ }).uncheck();
+    await dialog.getByRole('checkbox', { name: /^Увесь набір/ }).check();
+    await dialog.getByRole('button', { name: 'Додати', exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.goto('/kid/setup');
+    await expect(page.locator('.selected-item .item-title')).toHaveText(['Укриття']);
+    await launchKidScreen(page, 1);
+    await page.getByRole('button', { name: 'Укриття' }).click();
+    await expect(page).toHaveURL(/\/kid\?group=shelter$/);
+    await expect(page.locator('.kid-tile')).toHaveCount(5);
+    await expect(page.getByRole('heading', { level: 1, name: 'Укриття' })).toBeFocused();
+    await expectNoAdultShell(page);
+
+    // A phone: nothing scrolls sideways, and «Назад» covers neither a tile nor the adult exit.
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    const back = (await page.locator('.kid-back').boundingBox())!;
+    const exit = (await page.locator('.kid-exit-btn').boundingBox())!;
+    const first = (await page.locator('.kid-tile').first().boundingBox())!;
+    expect(back.height).toBeGreaterThanOrEqual(44);
+    expect(back.x + back.width).toBeLessThan(exit.x);
+    expect(back.y + back.height).toBeLessThanOrEqual(first.y);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const wideBack = (await page.locator('.kid-back').boundingBox())!;
+    const wideFirst = (await page.locator('.kid-tile').first().boundingBox())!;
+    expect(wideBack.y + wideBack.height).toBeLessThanOrEqual(wideFirst.y);
+
+    // Every item returns to the pack, also after a reload.
+    for (let i = 0; i < 5; i++) {
+      await page.locator('.kid-tile').nth(i).click();
+      await expect(page).toHaveURL(/from=kid&group=shelter$/);
+      if (i === 0) await page.reload();
+      await expect(page.getByRole('dialog').first()).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page).toHaveURL(/\/kid\?group=shelter$/);
+      await expect(page.locator('.kid-tile')).toHaveCount(5);
+    }
+
+    await page.getByRole('button', { name: 'Назад' }).click();
+    await expect(page).toHaveURL(/\/kid$/);
+    await expect(page.locator('.kid-tile')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Укриття' })).toBeFocused();
+
+    // The adult gate works from inside the pack too.
+    await page.getByRole('button', { name: 'Укриття' }).click();
+    await expect(page.locator('.kid-tile')).toHaveCount(5);
+    await exitAsAdult(page);
+
+    // Without the tile, the address alone opens nothing.
+    await page.getByRole('button', { name: 'Прибрати укриття' }).click();
+    await expect(page.locator('.selected-item')).toHaveCount(0);
+    await page.goto('/kid?group=shelter');
+    await expect(page.getByRole('heading', { name: /ще не налаштовано/ })).toBeVisible();
   });
 
   test('the child screen never loses a tile to make room', async ({ page }) => {

@@ -16,7 +16,9 @@ import {
   parseKidHomeConfig,
   removeKidTile,
   resolveKidTiles,
+  resolveShelterTiles,
   saveKidHomeConfig,
+  SHELTER_TILE,
   shortTimerDuration,
   tryLoadKidHomeConfig,
 } from './kid-home-config';
@@ -335,7 +337,9 @@ describe('kid-home-config', () => {
         createdAt: 1,
         updatedAt: 1,
       };
-      const parsed = parseKidHomeConfig({ tiles: [createScaleTile('sc1'), createScaleTile('gone')] });
+      const parsed = parseKidHomeConfig({
+        tiles: [createScaleTile('sc1'), createScaleTile('gone')],
+      });
       expect(parsed.tiles).toEqual([createScaleTile('sc1'), createScaleTile('gone')]);
 
       const resolved = resolveKidTiles(parsed.tiles, {
@@ -357,5 +361,48 @@ describe('kid-home-config', () => {
         },
       ]);
     });
+  });
+});
+
+describe('the «Укриття» tile', () => {
+  const sources = {
+    boards: [makeBoard()],
+    stories: [makeStory()],
+    talkBoards: [],
+    scales: [],
+  };
+
+  it('is stored and read back like any other tile, once', () => {
+    expect(parseKidHomeConfig({ tiles: [{ kind: 'shelter' }, { kind: 'shelter' }] })).toEqual({
+      tiles: [SHELTER_TILE],
+    });
+  });
+
+  it('opens the pack group on the child screen', () => {
+    const [tile] = resolveKidTiles([SHELTER_TILE], { ...sources, shelterPack: { boardId: 'b1' } });
+    expect(tile).toMatchObject({
+      id: 'shelter',
+      label: 'Укриття',
+      route: ['/kid'],
+      queryParams: { group: 'shelter' },
+    });
+  });
+
+  it('is left out when the pack has nothing to open', () => {
+    expect(resolveKidTiles([SHELTER_TILE], sources)).toEqual([]);
+    expect(
+      resolveKidTiles([SHELTER_TILE], { ...sources, shelterPack: { boardId: 'deleted' } }),
+    ).toEqual([]);
+  });
+
+  it('lists the items that still exist, each once, and brings the child back to the group', () => {
+    const tiles = resolveShelterTiles({
+      ...sources,
+      shelterPack: { boardId: 'b1', talkBoardId: 'deleted', storyIds: ['s1', 's1'] },
+    });
+    expect(tiles.map((tile) => tile.id)).toEqual(['board:b1', 'story:s1']);
+    for (const tile of tiles) {
+      expect(tile.queryParams).toEqual({ from: 'kid', group: 'shelter' });
+    }
   });
 });
