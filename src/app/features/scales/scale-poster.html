@@ -1,4 +1,10 @@
-<section class="poster">
+<section
+  class="poster"
+  [style.--title-font.pt]="fit().titlePt"
+  [style.--label-font.pt]="fit().labelPt"
+  [style.--body-font.pt]="fit().bodyPt"
+  [style.--picture.mm]="fit().pictureMm"
+>
   <header class="poster-head">
     <h2>{{ scale().title }}</h2>
   </header>
@@ -30,7 +36,7 @@
             <p class="poster-desc">{{ level.description }}</p>
           }
           @if (level.strategy) {
-            <p class="poster-strategy"><strong>Що можна зробити:</strong> {{ level.strategy }}</p>
+            <p class="poster-strategy"><strong>{{ strategyPrefix }}</strong> {{ level.strategy }}</p>
           }
         </div>
       </article>

@@ -248,3 +248,69 @@ for (const [width, textSize] of [
     expect(overflow).toEqual({});
   });
 }
+
+const LONG_LEVEL = {
+  label: 'Дуже голосно, як на стадіоні під час гри',
+  description:
+    'Голос такий сильний, що його чути в сусідніх класах, у коридорі та надворі біля школи, і всім навколо стає незручно.',
+  strategy:
+    'Зупиняюся, роблю три глибокі вдихи, показую картку «Перерва» і йду з дорослим у тихе місце, доки голос знову не стане спокійним. Потім повертаюся до класу.',
+};
+
+for (const orientation of ['vertical', 'horizontal'] as const) {
+  test(`a ${orientation} scale poster is big, whole and on one sheet`, async ({ page }) => {
+    await page.goto('/scales');
+    await page.getByRole('button', { name: /^Мій голос/ }).click();
+    await page.waitForURL(/\/scales\/[^/]+$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    const path = new URL(page.url()).pathname;
+    for (const long of [false, true]) {
+      await page.evaluate(
+        ([id, orientation, level]) =>
+          new Promise<void>((resolve, reject) => {
+            const open = indexedDB.open('visual-supports-ua');
+            open.onsuccess = () => {
+              const tx = open.result.transaction('scales', 'readwrite');
+              const store = tx.objectStore('scales');
+              const read = store.get(id as string);
+              read.onsuccess = () => {
+                const scale = read.result;
+                const levels = scale.levels.map((old: object) => ({
+                  ...old,
+                  ...(level as object),
+                }));
+                store.put({ ...scale, orientation, levels });
+              };
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error);
+            };
+          }),
+        [path.split('/').pop()!, orientation, long ? LONG_LEVEL : {}] as const,
+      );
+      await page.emulateMedia({ media: 'screen' });
+      await page.goto(`${path}/print`);
+      await expect(page.locator('.poster-level')).toHaveCount(5);
+      await page.evaluate(() => document.fonts.ready);
+      await page.emulateMedia({ media: 'print' });
+      const labels = await printedBoxes(page, '.poster-label');
+      const texts = await printedBoxes(page, '.poster-desc, .poster-strategy');
+      if (!long) {
+        const vertical = orientation === 'vertical';
+        for (const { pt } of labels) expect(pt).toBeGreaterThanOrEqual(vertical ? 20 : 14.5);
+        for (const { pt } of texts) expect(pt).toBeGreaterThanOrEqual(vertical ? 14 : 12);
+        expect(await damagedLabels(page, '.poster-label, .poster-desc')).toEqual([]);
+      } else {
+        // Never smaller than before the poster grew.
+        for (const { pt } of labels) expect(pt).toBeGreaterThanOrEqual(14);
+        for (const { pt } of texts) expect(pt).toBeGreaterThanOrEqual(10);
+      }
+      const cut = await page
+        .locator('.poster-level')
+        .evaluateAll((levels) =>
+          levels.map((level) => level.scrollHeight - level.clientHeight).filter((px) => px > 1),
+        );
+      expect(cut, `long: ${long}`).toEqual([]);
+      expect(await pdfPageCount(page)).toBe(1);
+    }
+  });
+}
