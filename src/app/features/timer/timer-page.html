@@ -188,6 +188,6 @@
 
 @if (running()) {
   <app-show-board title="Таймер" [soundToggle]="false" (exit)="stop()">
-    <app-timer-run [settings]="runSettings()" />
+    <app-timer-run [settings]="runSettings()" [resume]="resume()" (runChange)="remember($event)" />
   </app-show-board>
 }

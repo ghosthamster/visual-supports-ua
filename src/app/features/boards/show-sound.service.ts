@@ -53,6 +53,11 @@ export class ShowSoundService implements OnDestroy {
     this.ensureContext();
   }
 
+  /** Whether the browser plays sound right now, without waiting for somebody to touch the page. */
+  ready(): boolean {
+    return this.audioCtx?.state === 'running';
+  }
+
   /** Soft, slow rising chime (twice) for the end of a visual timer. */
   playTimerChime(): void {
     if (!this.enabled()) {

@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { launchKidScreen } from './kid-helpers';
 
 test.describe('visual timer', () => {
   test('opens from «Більше → Дитині», runs a 1-minute timer with page.clock to «Готово!»', async ({
@@ -81,6 +82,72 @@ test.describe('visual timer', () => {
     );
     await expect(page.getByRole('radio', { name: 'Синій' })).toBeChecked();
     await expect(page.locator('.picked strong')).toHaveText('обід');
+  });
+
+  test('a reload goes on from the real end time; a paused timer stays paused', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-03-02T09:00:00Z') });
+    await page.goto('/timer');
+    await page.getByRole('button', { name: '2 хв', exact: true }).click();
+    await page.getByLabel('Показувати цифри').check();
+    await page.getByRole('button', { name: 'Запустити таймер' }).click();
+    const dialog = page.getByRole('dialog', { name: /Таймер/ });
+    const digits = dialog.locator('.digits');
+    await expect(digits).toHaveText('02:00');
+    await page.clock.fastForward(60_000);
+    await expect(digits).toHaveText(/^(01:00|00:5\d)$/);
+    await page.reload();
+    await expect(digits).toHaveText(/^(01:00|00:[45]\d)$/);
+    await page.clock.fastForward(20_000);
+    await expect(digits).toHaveText(/^(00:40|00:[23]\d)$/);
+
+    await dialog.getByRole('button', { name: 'Пауза' }).click();
+    const paused = (await digits.textContent())!;
+    await page.clock.fastForward(30_000);
+    await page.reload();
+    await expect(dialog.locator('.paused-badge')).toBeVisible();
+    await expect(digits).toHaveText(paused);
+
+    // It ends while the page is away: the end is shown, and leaving it clears the timer.
+    await dialog.getByRole('button', { name: 'Продовжити' }).click();
+    await page.goto('about:blank');
+    await page.clock.setSystemTime(new Date('2026-03-02T09:30:00Z'));
+    await page.goto('/timer');
+    await expect(dialog.getByText('Готово!', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Запустити таймер' })).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test('child timers go on after a reload, and two of them never mix', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-03-02T09:00:00Z') });
+    await page.goto('/kid/setup');
+    for (const minutes of ['1', '2']) {
+      await page.getByRole('button', { name: minutes + ' хв', exact: true }).click();
+      await page.getByRole('button', { name: `Додати таймер · ${minutes} хв` }).click();
+    }
+    await launchKidScreen(page, 2);
+    const timer = page.getByRole('timer');
+    await page.getByRole('button', { name: 'Таймер · 2 хв' }).click();
+    await expect(timer).toBeVisible();
+    await page.clock.runFor(30_000);
+    await page.reload();
+    await expect(timer).toHaveAccessibleName(/Залишилось 1 хвилина [12]?\d секунд/);
+
+    // The other tile, and the same tile again, start from their beginning.
+    for (const [minutes, name] of [
+      ['1', /Залишилось (1 хвилина|5\d секунд)/],
+      ['2', /Залишилось (2 хвилини|1 хвилина 5\d секунд)/],
+    ] as const) {
+      await page.keyboard.press('Escape');
+      await page.waitForURL(/\/kid$/);
+      await page.getByRole('button', { name: `Таймер · ${minutes} хв` }).click();
+      await expect(timer).toHaveAccessibleName(name);
+    }
+    // Another length by address does not take over the running timer.
+    await page.goto('/timer?from=kid&duration=60');
+    await expect(timer).toHaveAccessibleName(/Залишилось (1 хвилина$|5\d секунд)/);
   });
 
   const VIEWPORTS = [

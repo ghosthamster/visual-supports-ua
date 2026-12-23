@@ -3,9 +3,11 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   OnInit,
+  output,
   signal,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
@@ -26,6 +28,7 @@ import {
   wedgePath,
 } from './timer-clock';
 import { pictogramUrl, type TimerSettings } from './timer-settings';
+import type { TimerRunState } from './timer-session';
 import { ScreenWakeLock } from './wake-lock.service';
 
 /** How often the display refreshes. The time itself comes from timestamps, not from ticks. */
@@ -46,12 +49,17 @@ const WEDGE_RADIUS = 86;
     '[attr.data-color]': 'settings().color',
     '(document:visibilitychange)': 'tick()',
     '(window:pageshow)': 'tick()',
+    '(document:pointerup)': 'unlockSound()',
     '(document:keydown)': 'onKeydown($event)',
     '(document:keyup)': 'onKeyup($event)',
   },
 })
 export class TimerRun implements OnInit {
   readonly settings = input.required<TimerSettings>();
+  /** The timer to go on with after a reload; without it a new one starts. */
+  readonly resume = input<TimerRunState | null>(null);
+  /** Everything a reload needs, after each change (never on a mere tick). */
+  readonly runChange = output<TimerRunState>();
 
   private readonly document = inject(DOCUMENT);
   private readonly wakeLock = inject(ScreenWakeLock);
@@ -84,7 +92,17 @@ export class TimerRun implements OnInit {
     return then ? pictogramUrl(then.arasaacId) : '';
   });
 
+  /** After a reload most browsers allow sound only once somebody touches the page. */
+  private soundLocked = false;
+
   constructor() {
+    effect(() =>
+      this.runChange.emit({
+        timer: this.state(),
+        digits: this.digitsShown(),
+        sound: this.sound.enabled(),
+      }),
+    );
     const intervalId = setInterval(() => this.tick(), TIMER_TICK_MS);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(intervalId);
@@ -96,12 +114,30 @@ export class TimerRun implements OnInit {
   /** Inputs are set by now, so the timer starts the moment the view appears. */
   ngOnInit(): void {
     const now = Date.now();
-    const total = this.settings().durationSec * 1000;
-    this.state.set(startTimer(total, now));
+    const saved = this.resume();
+    const state = saved?.timer ?? startTimer(this.settings().durationSec * 1000, now);
+    this.state.set(state);
     this.now.set(now);
-    this.digitsShown.set(this.settings().showDigits);
-    this.warned = total <= MINUTE_MS;
-    void this.wakeLock.acquire();
+    this.digitsShown.set(saved?.digits ?? this.settings().showDigits);
+    this.warned = remainingMs(state, now) <= MINUTE_MS;
+    this.soundLocked = saved !== null;
+    if (remainingMs(state, now) <= 0) {
+      // It ended while the page was away: show the end, but no sound this late.
+      this.chimed = true;
+      this.state.set(pauseTimer(state, now));
+      this.announceEnd();
+    } else if (isRunning(state)) {
+      void this.wakeLock.acquire();
+    }
+    // Some browsers allow sound at once.
+    if (saved && !this.done() && this.sound.enabled()) this.sound.unlock();
+  }
+
+  /** The first touch after a reload lets the end chime play when its time comes. */
+  protected unlockSound(): void {
+    if (!this.soundLocked) return;
+    this.soundLocked = false;
+    if (this.sound.enabled()) this.sound.unlock();
   }
 
   /** Re-reads the clock. Also runs when the tab becomes visible again after being in the background. */
@@ -178,6 +214,7 @@ export class TimerRun implements OnInit {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
+    this.unlockSound();
     if (!this.isPauseKey(event)) return;
     event.preventDefault();
     if (!event.repeat) this.togglePause();
@@ -205,10 +242,15 @@ export class TimerRun implements OnInit {
     void this.wakeLock.release();
     if (this.chimed) return;
     this.chimed = true;
+    this.announceEnd();
+    // A chime started now would wait for the first touch and sound long after the end.
+    if (!this.soundLocked || this.sound.ready()) this.sound.playTimerChime();
+  }
+
+  private announceEnd(): void {
     const then = this.settings().then;
     this.announcement.set(
       then ? `Час вийшов. Готово! Далі: ${then.label}.` : 'Час вийшов. Готово!',
     );
-    this.sound.playTimerChime();
   }
 }
