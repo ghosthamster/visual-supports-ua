@@ -66,6 +66,10 @@ describe('AppTitleStrategy', () => {
     // Each built-in card set is a public page of its own; an unknown one belongs to the list.
     await router.navigateByUrl('/sets/emotions');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/sets/emotions');
+    await router.navigateByUrl('/stories/ready/haircut');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/stories/ready/haircut');
+    await router.navigateByUrl('/stories/ready/no-such-story');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/stories');
     await router.navigateByUrl('/sets/no-such-set');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/sets');
 

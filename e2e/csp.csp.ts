@@ -334,6 +334,7 @@ test('public pages are served with their own title, and the app starts on them',
     ['/stories', 'Соціальні історії для дітей з аутизмом'],
     ['/sets', 'Набори карток для друку українською'],
     ['/sets/emotions', 'Картки «Емоції» для друку'],
+    ['/stories/ready/haircut', 'Соціальна історія «Я йду до перукаря»'],
   ]) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(200);

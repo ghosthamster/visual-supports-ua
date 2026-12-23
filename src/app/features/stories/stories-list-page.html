@@ -49,29 +49,37 @@
     <h2 id="ready-stories">Готові шаблони</h2>
     <div class="templates" id="story-templates">
       @for (item of shownTemplates(); track item.template.id) {
-        <button
-          type="button"
-          class="template-tile vs-card vs-card--interactive"
-          [disabled]="creating()"
-          (click)="createFromTemplate(item.template)"
-        >
-          <span class="pictures">
-            @for (src of item.pictures; track $index) {
-              <img
-                crossorigin="anonymous"
-                [src]="src"
-                alt=""
-                loading="lazy"
-                (error)="hide($event)"
-              />
-            }
-          </span>
-          <span class="copy">
-            <strong>{{ item.template.title }}</strong>
-            <small>{{ item.template.summary }}</small>
-            <span class="badge">{{ item.badge }}</span>
-          </span>
-        </button>
+        <div class="template">
+          <button
+            type="button"
+            class="template-tile vs-card vs-card--interactive"
+            [disabled]="creating()"
+            (click)="createFromTemplate(item.template)"
+          >
+            <span class="pictures">
+              @for (src of item.pictures; track $index) {
+                <img
+                  crossorigin="anonymous"
+                  [src]="src"
+                  alt=""
+                  loading="lazy"
+                  (error)="hide($event)"
+                />
+              }
+            </span>
+            <span class="copy">
+              <strong>{{ item.template.title }}</strong>
+              <small>{{ item.template.summary }}</small>
+              <span class="badge">{{ item.badge }}</span>
+            </span>
+          </button>
+          <a
+            class="preview-link"
+            [routerLink]="['/stories/ready', item.template.id]"
+            [attr.aria-label]="'Переглянути історію «' + item.template.title + '»'"
+            >Переглянути</a
+          >
+        </div>
       }
     </div>
     @if (savedFirst()) {

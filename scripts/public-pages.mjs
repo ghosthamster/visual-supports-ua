@@ -9,7 +9,7 @@
 // starts exactly as before. The service worker does not cache these files: it answers with
 // index.html, which the app then titles itself.
 //
-// Titles: src/app/core/section-titles.json (the app uses them too) and the card-set list.
+// Titles: src/app/core/section-titles.json (the app uses them too), card sets and ready stories.
 // Descriptions: scripts/section-descriptions.json. Runs after preload-chunks (it copies the final
 // inline scripts, so the CSP hashes stay valid) and before immutable-headers (see package.json).
 //
@@ -42,9 +42,20 @@ export function listWithin(start, words, max = MAX_DESCRIPTION) {
   return text;
 }
 
-async function cardSets() {
+/** Cuts a text at a word so that it fits, ending with «…» when it was cut. */
+export function shorten(text, max = MAX_DESCRIPTION) {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max).replace(/[\s,.:;—–-]*\s\S*$/, '')}…`;
+}
+
+/** The built-in card sets and ready stories, straight from the app's own source files. */
+async function builtIns() {
   const { outputFiles } = await build({
-    entryPoints: [join(root, 'src/app/features/card-sets/card-sets.data.ts')],
+    stdin: {
+      contents:
+        "export * from './card-sets/card-sets.data'; export * from './stories/story-templates';",
+      resolveDir: join(root, 'src/app/features'),
+    },
     bundle: true,
     write: false,
     format: 'esm',
@@ -63,8 +74,14 @@ export async function publicPages() {
     if (!descriptions[section]) throw new Error(`section-descriptions.json has no "${section}"`);
     return { path: `/${section}`, title, description: descriptions[section] };
   });
-  const { CARD_SETS_PRESETS, cardSetPageTitle, formatCardCountUk } = await cardSets();
-  const parent = sections.find((page) => page.path === '/sets');
+  const {
+    CARD_SETS_PRESETS,
+    cardSetPageTitle,
+    formatCardCountUk,
+    STORY_TEMPLATES,
+    storyTemplatePageTitle,
+  } = await builtIns();
+  const section = (path) => sections.find((page) => page.path === path);
   const sets = CARD_SETS_PRESETS.map((preset) => ({
     path: `/sets/${preset.id}`,
     title: cardSetPageTitle(preset),
@@ -73,9 +90,18 @@ export async function publicPages() {
       preset.labels,
     ),
     items: preset.labels,
-    parent,
+    parent: section('/sets'),
   }));
-  return [...sections, ...sets];
+  const stories = STORY_TEMPLATES.map((template) => ({
+    path: `/stories/ready/${template.id}`,
+    title: storyTemplatePageTitle(template),
+    description: shorten(
+      `${template.summary}. ${template.pages.map((page) => page.text).join(' ')}`,
+    ),
+    items: template.pages.map((page) => page.text),
+    parent: section('/stories'),
+  }));
+  return [...sections, ...sets, ...stories];
 }
 
 const link = (page) => `<li><a href="${page.path}">${escapeHtml(page.title)}</a></li>`;
@@ -167,7 +193,9 @@ export async function run(dir = DEFAULT_OUTPUT_DIR) {
   const pages = await publicPages();
   const sections = pages.filter((page) => !page.parent);
   for (const page of pages) {
-    const links = page.path === '/sets' || page.parent ? pages.filter((p) => p.parent) : sections;
+    // A list page and the pages under it point to that list's pages; the others to the sections.
+    const children = pages.filter((other) => other.parent === (page.parent ?? page));
+    const links = children.length ? children : sections;
     const file = join(dir, `${page.path}.html`);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(
