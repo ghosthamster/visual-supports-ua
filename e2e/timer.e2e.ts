@@ -102,6 +102,8 @@ test.describe('visual timer', () => {
     await expect(digits).toHaveText(/^(00:40|00:[23]\d)$/);
 
     await dialog.getByRole('button', { name: 'Пауза' }).click();
+    // The click returns before the page is drawn again and the run is stored.
+    await expect(dialog.locator('.paused-badge')).toBeVisible();
     const paused = (await digits.textContent())!;
     await page.clock.fastForward(30_000);
     await page.reload();
@@ -110,6 +112,7 @@ test.describe('visual timer', () => {
 
     // It ends while the page is away: the end is shown, and leaving it clears the timer.
     await dialog.getByRole('button', { name: 'Продовжити' }).click();
+    await expect(dialog.locator('.paused-badge')).toBeHidden();
     await page.goto('about:blank');
     await page.clock.setSystemTime(new Date('2026-03-02T09:30:00Z'));
     await page.goto('/timer');
