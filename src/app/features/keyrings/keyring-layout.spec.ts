@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  KEYRING_FONTS,
   KEYRING_SIZES,
   type KeyringCard,
+  type KeyringFont,
   type KeyringHoleCorner,
   type KeyringSides,
   type KeyringSize,
 } from '../../core/keyring';
+import { labelLines } from '../boards/label-fit';
 import {
   A4_HEIGHT_MM,
   A4_WIDTH_MM,
@@ -15,6 +18,7 @@ import {
   holeCornerFor,
   KEYRING_HOLE_DIAMETER_MM,
   KEYRING_HOLE_INSET_MM,
+  KEYRING_PADDING_MM,
   KEYRING_PAGE_MARGIN_MM,
   KEYRING_SIZE_MM,
   keyringCutLines,
@@ -273,17 +277,78 @@ describe('the hole mark', () => {
 });
 
 describe('keyringLabelPt', () => {
+  const pt = (
+    size: KeyringSize,
+    role: 'front' | 'back' | 'only',
+    label: string,
+    font: KeyringFont = 'Nunito',
+  ) => keyringLabelPt(size, role, label, font);
+  const innerMm = (size: KeyringSize) => KEYRING_SIZE_MM[size].widthMm - 2 * KEYRING_PADDING_MM;
+  /** The sizes before labels could wrap: they depended on the length alone. */
+  const oldPt = (size: KeyringSize, role: 'front' | 'back', label: string) => {
+    const base = { front: { S: 9, M: 11, L: 13 }, back: { S: 18, M: 24, L: 30 } }[role][size];
+    const { length } = label;
+    const factor = length <= 12 ? 1 : length <= 20 ? 0.8 : length <= 30 ? 0.65 : 0.55;
+    return Math.round(base * factor * 2) / 2;
+  };
+  const labels = [
+    'Так',
+    'Я хочу додому',
+    'Тихіше, будь ласка',
+    'Мені потрібна перерва',
+    'Найулюбленіший конструктор',
+    'Допоможіть мені застебнути куртку',
+    'Можна мені ще трохи часу, будь ласка',
+    'Хочу побути на самоті у спокійному кутку',
+  ];
+  const cases = labels.flatMap((label) => [label, label.toUpperCase(), label.toLowerCase()]);
+
   it('is larger on the back than on the front, and larger on bigger cards', () => {
-    expect(keyringLabelPt('M', 'back', 'Так')).toBeGreaterThan(keyringLabelPt('M', 'front', 'Так'));
-    expect(keyringLabelPt('L', 'front', 'Так')).toBeGreaterThan(keyringLabelPt('S', 'front', 'Так'));
-    expect(keyringLabelPt('M', 'only', 'Так')).toBe(keyringLabelPt('M', 'back', 'Так'));
+    expect(pt('M', 'back', 'Так')).toBeGreaterThan(pt('M', 'front', 'Так'));
+    expect(pt('L', 'front', 'Так')).toBeGreaterThan(pt('S', 'front', 'Так'));
+    expect(pt('M', 'only', 'Так')).toBe(pt('M', 'back', 'Так'));
   });
 
-  it('shrinks long labels, never to nothing', () => {
-    const sizes = ['Так', 'Мені потрібна перерва', 'Мені потрібна перерва, будь ласка', 'я'.repeat(40)].map(
-      (label) => keyringLabelPt('M', 'back', label),
-    );
-    expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
-    expect(sizes.at(-1)).toBeGreaterThanOrEqual(10);
+  it('keeps the size of short labels', () => {
+    for (const label of ['Так', 'Допоможіть', 'ДОПОМОЖІТЬ']) {
+      expect(KEYRING_SIZES.map((size) => pt(size, 'front', label))).toEqual([9, 11, 13]);
+    }
+    expect(KEYRING_SIZES.map((size) => pt(size, 'back', 'Так'))).toEqual([18, 24, 30]);
+  });
+
+  it.each(KEYRING_FONTS)('prints long labels under a picture on two larger lines in %s', (font) => {
+    for (const size of KEYRING_SIZES) {
+      for (const label of cases) {
+        const now = pt(size, 'front', label, font);
+        expect(now, `${size} ${label}`).toBe(pt(size, 'front', 'Так'));
+        expect(now, `${size} ${label}`).toBeGreaterThanOrEqual(oldPt(size, 'front', label));
+        expect(labelLines(label, font, innerMm(size), now)).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
+  it.each(KEYRING_FONTS)('makes a back smaller only to keep a word whole in %s', (font) => {
+    for (const size of KEYRING_SIZES) {
+      for (const label of cases) {
+        const now = pt(size, 'back', label, font);
+        const old = oldPt(size, 'back', label);
+        expect(labelLines(label, font, innerMm(size), now)).toBeLessThanOrEqual(3);
+        if (now !== old) {
+          expect(now, `${size} ${label}`).toBeLessThan(old);
+          expect(labelLines(label, font, innerMm(size), now + 0.5), label).toBe(Infinity);
+        }
+      }
+    }
+  });
+
+  it('shrinks a very long word instead of breaking it', () => {
+    const word = 'Електроенцефалографіст'.toUpperCase();
+    for (const role of ['front', 'back'] as const) {
+      const now = pt('S', role, word);
+      expect(labelLines(word, 'Nunito', innerMm('S'), now)).toBe(1);
+      expect(now).toBeGreaterThanOrEqual(7);
+    }
+    // No size fits this one: it is broken, but readable.
+    expect(pt('S', 'front', 'Щ'.repeat(40))).toBe(9);
   });
 });
