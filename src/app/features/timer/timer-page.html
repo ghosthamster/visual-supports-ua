@@ -5,179 +5,182 @@
   </header>
 
   <form class="setup" (submit)="$event.preventDefault(); start()">
-  <fieldset class="group">
-    <legend>Скільки часу?</legend>
-    <div class="presets">
-      @for (m of presets; track m) {
-        <button
-          type="button"
-          class="choice"
-          [attr.aria-pressed]="isPreset(m)"
-          (click)="setPreset(m)"
-        >
-          {{ m }} хв
-        </button>
-      }
-    </div>
-
-    <div class="custom" role="group" aria-label="Свій час">
-      <div class="stepper" role="group" aria-label="Хвилини">
-        <button
-          type="button"
-          class="choice step"
-          aria-label="Менше хвилин"
-          [disabled]="!canRemoveMinute()"
-          (click)="step(-60)"
-        >
-          −
-        </button>
-        <output class="value" aria-live="off">{{ minutes() }} <small>хв</small></output>
-        <button
-          type="button"
-          class="choice step"
-          aria-label="Більше хвилин"
-          [disabled]="!canAddMinute()"
-          (click)="step(60)"
-        >
-          +
-        </button>
-      </div>
-      <div class="stepper" role="group" aria-label="Секунди">
-        <button
-          type="button"
-          class="choice step"
-          aria-label="Менше секунд"
-          [disabled]="!canRemoveSeconds()"
-          (click)="step(-5)"
-        >
-          −
-        </button>
-        <output class="value" aria-live="off">{{ seconds() }} <small>с</small></output>
-        <button
-          type="button"
-          class="choice step"
-          aria-label="Більше секунд"
-          [disabled]="!canAddSeconds()"
-          (click)="step(5)"
-        >
-          +
-        </button>
-      </div>
-    </div>
-    <p class="total" role="status">Тривалість: {{ durationText() }}</p>
-  </fieldset>
-
-  <fieldset class="group">
-    <legend>Колір диска</legend>
-    <div class="colors">
-      @for (c of colors; track c.id) {
-        <label class="color" [attr.data-color]="c.id">
-          <input
-            type="radio"
-            name="timer-color"
-            [value]="c.id"
-            [checked]="settings().color === c.id"
-            (change)="setColor(c.id)"
-          />
-          <span class="swatch" aria-hidden="true"></span>
-          <span class="color-name">{{ c.label }}</span>
-        </label>
-      }
-    </div>
-  </fieldset>
-
-  <fieldset class="group">
-    <legend>Що потім? <small>(необов’язково)</small></legend>
-    @if (settings().then; as then) {
-      <div class="picked">
-        <img
-          crossorigin="anonymous"
-          [src]="fullImage(then.arasaacId)"
-          alt=""
-          width="72"
-          height="72"
-          decoding="async"
-        />
-        <strong>{{ then.label }}</strong>
-        <button type="button" class="choice" (click)="clearThen()">Прибрати</button>
-      </div>
-    }
-    <label class="search">
-      <span>Пошук картинки</span>
-      <input
-        #search
-        type="search"
-        placeholder="Наприклад: обід, прогулянка"
-        autocomplete="off"
-        [value]="query()"
-        (input)="onSearch(search.value)"
-      />
-    </label>
-    @if (loadingOptions()) {
-      <p class="empty" role="status">
-        @if (dictionaryFailed()) {
-          Не вдалося завантажити словник.
-          <button type="button" class="choice" (click)="onSearch(query())">
-            Спробувати ще раз
+    <fieldset class="group">
+      <legend>Скільки часу?</legend>
+      <div class="presets">
+        @for (m of presets; track m) {
+          <button
+            type="button"
+            class="choice"
+            [attr.aria-pressed]="isPreset(m)"
+            (click)="setPreset(m)"
+          >
+            {{ m }} хв
           </button>
-        } @else {
-          Завантажуємо словник…
         }
-      </p>
-    } @else if (options().length) {
-      <ul class="options" [attr.aria-label]="searching() ? 'Знайдені картинки' : 'Часті варіанти'">
-        @for (option of options(); track option.arasaacId) {
-          <li>
-            <button
-              type="button"
-              class="option"
-              [attr.aria-pressed]="isThen(option)"
-              (click)="setThen(option)"
-            >
-              <span class="thumb">
-                <img
-                  crossorigin="anonymous"
-                  [src]="thumb(option.arasaacId)"
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                />
-              </span>
-              <span>{{ option.label }}</span>
-            </button>
-          </li>
-        }
-      </ul>
-    } @else {
-      <p class="empty" role="status">Нічого не знайдено. Спробуйте інше слово.</p>
-    }
-  </fieldset>
+      </div>
 
-  <fieldset class="group">
-    <legend>Показ</legend>
-    <label class="check">
-      <input
-        type="checkbox"
-        [checked]="settings().showDigits"
-        (change)="setShowDigits($any($event.target).checked)"
-      />
-      <span>
-        Показувати цифри (хв:сек)
-        <small>Багатьом дітям цифри заважають, тому за замовчуванням їх приховано.</small>
-      </span>
-    </label>
-    <label class="check">
-      <input
-        type="checkbox"
-        [checked]="settings().sound"
-        (change)="setSound($any($event.target).checked)"
-      />
-      <span>
-        М’який звук наприкінці
-        <small>Тихий дзвіночок, коли час вийшов.</small>
-      </span>
-    </label>
-  </fieldset>
+      <div class="custom" role="group" aria-label="Свій час">
+        <div class="stepper" role="group" aria-label="Хвилини">
+          <button
+            type="button"
+            class="choice step"
+            aria-label="Менше хвилин"
+            [disabled]="!canRemoveMinute()"
+            (click)="step(-60)"
+          >
+            −
+          </button>
+          <output class="value" aria-live="off">{{ minutes() }} <small>хв</small></output>
+          <button
+            type="button"
+            class="choice step"
+            aria-label="Більше хвилин"
+            [disabled]="!canAddMinute()"
+            (click)="step(60)"
+          >
+            +
+          </button>
+        </div>
+        <div class="stepper" role="group" aria-label="Секунди">
+          <button
+            type="button"
+            class="choice step"
+            aria-label="Менше секунд"
+            [disabled]="!canRemoveSeconds()"
+            (click)="step(-5)"
+          >
+            −
+          </button>
+          <output class="value" aria-live="off">{{ seconds() }} <small>с</small></output>
+          <button
+            type="button"
+            class="choice step"
+            aria-label="Більше секунд"
+            [disabled]="!canAddSeconds()"
+            (click)="step(5)"
+          >
+            +
+          </button>
+        </div>
+      </div>
+      <p class="total" role="status">Тривалість: {{ durationText() }}</p>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Колір диска</legend>
+      <div class="colors">
+        @for (c of colors; track c.id) {
+          <label class="color" [attr.data-color]="c.id">
+            <input
+              type="radio"
+              name="timer-color"
+              [value]="c.id"
+              [checked]="settings().color === c.id"
+              (change)="setColor(c.id)"
+            />
+            <span class="swatch" aria-hidden="true"></span>
+            <span class="color-name">{{ c.label }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Що потім? <small>(необов’язково)</small></legend>
+      @if (settings().then; as then) {
+        <div class="picked">
+          <img
+            crossorigin="anonymous"
+            [src]="fullImage(then.arasaacId)"
+            alt=""
+            width="72"
+            height="72"
+            decoding="async"
+          />
+          <strong>{{ then.label }}</strong>
+          <button type="button" class="choice" (click)="clearThen()">Прибрати</button>
+        </div>
+      }
+      <label class="search">
+        <span>Пошук картинки</span>
+        <input
+          #search
+          type="search"
+          placeholder="Наприклад: обід, прогулянка"
+          autocomplete="off"
+          [value]="query()"
+          (input)="onSearch(search.value)"
+        />
+      </label>
+      @if (loadingOptions()) {
+        <p class="empty" role="status">
+          @if (dictionaryFailed()) {
+            Не вдалося завантажити словник.
+            <button type="button" class="choice" (click)="onSearch(query())">
+              Спробувати ще раз
+            </button>
+          } @else {
+            Завантажуємо словник…
+          }
+        </p>
+      } @else if (options().length) {
+        <ul
+          class="options"
+          [attr.aria-label]="searching() ? 'Знайдені картинки' : 'Часті варіанти'"
+        >
+          @for (option of options(); track option.arasaacId) {
+            <li>
+              <button
+                type="button"
+                class="option"
+                [attr.aria-pressed]="isThen(option)"
+                (click)="setThen(option)"
+              >
+                <span class="thumb">
+                  <img
+                    crossorigin="anonymous"
+                    [src]="thumb(option.arasaacId)"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </span>
+                <span>{{ option.label }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty" role="status">Нічого не знайдено. Спробуйте інше слово.</p>
+      }
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Показ</legend>
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="settings().showDigits"
+          (change)="setShowDigits($any($event.target).checked)"
+        />
+        <span>
+          Показувати цифри (хв:сек)
+          <small>Багатьом дітям цифри заважають, тому за замовчуванням їх приховано.</small>
+        </span>
+      </label>
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="settings().sound"
+          (change)="setSound($any($event.target).checked)"
+        />
+        <span>
+          М’який звук наприкінці
+          <small>Тихий дзвіночок, коли час вийшов.</small>
+        </span>
+      </label>
+    </fieldset>
 
     <button type="submit" class="start vs-btn">Запустити таймер</button>
   </form>

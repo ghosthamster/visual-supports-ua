@@ -19,7 +19,9 @@ describe('TimerPage', () => {
 
   const byText = (selector: string, text: string | RegExp) =>
     Array.from(root.querySelectorAll<HTMLElement>(selector)).find((el) =>
-      typeof text === 'string' ? el.textContent!.trim() === text : text.test(el.textContent!.trim()),
+      typeof text === 'string'
+        ? el.textContent!.trim() === text
+        : text.test(el.textContent!.trim()),
     )!;
   const flush = async () => {
     fixture.detectChanges();
@@ -31,7 +33,9 @@ describe('TimerPage', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
-    TestBed.configureTestingModule({ providers: [{ provide: ScreenWakeLock, useValue: wakeLock }] });
+    TestBed.configureTestingModule({
+      providers: [{ provide: ScreenWakeLock, useValue: wakeLock }],
+    });
   });
 
   afterEach(() => {
@@ -42,7 +46,9 @@ describe('TimerPage', () => {
 
   it('offers the six presets and marks the chosen one', async () => {
     create();
-    const presets = Array.from(root.querySelectorAll('.presets button'), (b) => b.textContent!.trim());
+    const presets = Array.from(root.querySelectorAll('.presets button'), (b) =>
+      b.textContent!.trim(),
+    );
     expect(presets).toEqual(['1 хв', '2 хв', '3 хв', '5 хв', '10 хв', '15 хв']);
     expect(byText('.presets button', '5 хв').getAttribute('aria-pressed')).toBe('true');
     byText('.presets button', '10 хв').click();
