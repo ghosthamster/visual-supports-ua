@@ -12,8 +12,8 @@
       @if (game() === 'show') {
         <button type="button" class="vs-btn vs-btn--secondary" (click)="repeat()">Повторити</button>
       }
-      @if ((game() === 'show' || config().speech) && unavailable()) {
-        <small role="status">без звуку</small>
+      @if (silentNote(); as note) {
+        <small role="status">{{ note }}</small>
       }
     </header>
     @if (round().bins; as bins) {

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, horizontalOverflow, test } from './fixtures';
 
 /** A short silent mono 8-bit WAV, so Chromium really decodes and plays it. */
 function silentWav(): Buffer {
@@ -196,4 +196,57 @@ test('a failed manifest is retried when the next show mode opens', async ({ page
   await page.getByRole('button', { name: 'Показати дитині' }).click();
   await show.getByRole('button', { name: 'я', exact: true }).click();
   await expect.poll(() => played[0]).toMatch(/^blob:/);
+});
+
+test.describe('a device without a Ukrainian voice', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test('names only the words that nothing can say, and follows files that do not load', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'speechSynthesis', { value: undefined });
+    });
+    let words: Record<string, string> = {};
+    let broken = false;
+    await page.route('**/audio/manifest.json', (route) => route.fulfill({ json: words }));
+    await page.route('**/audio/uk/*.mp3', (route) =>
+      broken ? route.abort() : route.fulfill({ body: silentWav(), contentType: 'audio/wav' }),
+    );
+    await page.goto('/talk');
+    await page.getByRole('button', { name: 'Базові слова' }).click();
+    await expect(page.getByLabel('Назва дошки')).toBeVisible();
+    const labels = (
+      await page
+        .getByRole('button', { name: /^Клітинка \d+, / })
+        .evaluateAll((cells) => cells.map((cell) => cell.getAttribute('aria-label')!))
+    ).map((name) => name.replace(/^Клітинка \d+, /, ''));
+    const note = page.getByRole('dialog').getByText(/Без звуку/);
+    const reopen = async (files: string[]) => {
+      words = Object.fromEntries(files.map((label, i) => [label.toLowerCase(), `file${i}.mp3`]));
+      await page.reload();
+      const manifest = page.waitForResponse('**/audio/manifest.json');
+      await page.getByRole('button', { name: 'Показати дитині' }).click();
+      await manifest;
+    };
+
+    await reopen(labels.slice(2));
+    await expect(note).toHaveText(`Без звуку: «${labels[0]}», «${labels[1]}»`);
+    await expect.poll(() => horizontalOverflow(page)).toBe(0);
+
+    await reopen([]);
+    await expect(note).toHaveText(new RegExp(`Без звуку: ${labels.length} підпис`));
+
+    // Every word has its file: nothing to warn about, until one cannot be loaded.
+    broken = true;
+    await reopen(labels);
+    const show = page.getByRole('dialog');
+    await expect(show.getByRole('button', { name: labels[0], exact: true })).toBeVisible();
+    await expect(note).toHaveCount(0);
+    await show.getByRole('button', { name: labels[0], exact: true }).click();
+    await expect(note).toHaveText(`Без звуку: «${labels[0]}»`);
+    broken = false;
+    await show.getByRole('button', { name: labels[0], exact: true }).click();
+    await expect(note).toHaveCount(0);
+  });
 });

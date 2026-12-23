@@ -9,6 +9,7 @@ import {
   passportLabel,
   type PassportItem,
 } from '../../core/passport';
+import { silentWordsNote } from '../../core/silent-words';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
 import { PassportData } from './passport-data';
@@ -29,7 +30,6 @@ export class PassportViewPage {
 
   protected readonly identityTitle = PASSPORT_IDENTITY_TITLE;
   protected readonly identityColor = PASSPORT_IDENTITY_COLOR;
-  protected readonly unavailable = this.speech.unavailable;
   /** Index of the item that was read last, to mark it. */
   protected readonly speaking = signal<string | null>(null);
 
@@ -41,12 +41,24 @@ export class PassportViewPage {
     return PASSPORT_SECTIONS.flatMap((meta) => {
       const items = passport.sections[meta.id].flatMap((item, index) => {
         const text = passportItemText(item, labels);
-        return text
-          ? [{ key: `${meta.id}-${index}`, item, text, label: this.labelOf(item) }]
-          : [];
+        return text ? [{ key: `${meta.id}-${index}`, item, text, label: this.labelOf(item) }] : [];
       });
       return items.length ? [{ meta, items }] : [];
     });
+  });
+  private readonly nameText = computed(() => {
+    const passport = this.data.passport();
+    if (!passport?.name.trim()) return '';
+    const age = passport.age.trim();
+    return `Мене звати ${passport.name.trim()}.${age ? ' ' + age + '.' : ''}`;
+  });
+  /** What has a 🔊 button here but nothing can say: no voice file and no device voice. */
+  protected readonly silentNote = computed(() => {
+    const items = this.sections().flatMap(({ items }) => items.map((item) => item.text));
+    return silentWordsNote(
+      [...this.speech.silent([this.nameText()]).map(() => 'ім’я'), ...this.speech.silent(items)],
+      ['пункт', 'пункти', 'пунктів'],
+    );
   });
   protected readonly label = computed(() => {
     const passport = this.data.passport();
@@ -75,10 +87,7 @@ export class PassportViewPage {
   }
 
   protected readName(): void {
-    const passport = this.data.passport();
-    if (!passport?.name.trim()) return;
-    const age = passport.age.trim();
-    this.speak(`Мене звати ${passport.name.trim()}.${age ? ' ' + age + '.' : ''}`, 'name');
+    this.speak(this.nameText(), 'name');
   }
 
   protected labelOf(item: PassportItem): string {

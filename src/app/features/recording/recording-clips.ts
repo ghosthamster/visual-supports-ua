@@ -42,6 +42,11 @@ export class RecordingClips {
     return this.clips()?.has(id) === false;
   }
 
+  /** True when there is a clip to play, or one may still load. */
+  has(id: string | undefined): boolean {
+    return !!id && !this.missing(id);
+  }
+
   get(id: string | undefined): Blob | Promise<Blob | undefined> | undefined {
     if (!id) return undefined;
     const clips = this.clips();

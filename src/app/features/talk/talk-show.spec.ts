@@ -26,12 +26,17 @@ const board: TalkBoard = {
 describe('TalkShow sentence', () => {
   afterEach(() => vi.restoreAllMocks());
 
+  const silentWords = signal<string[]>([]);
+
   async function setup() {
+    silentWords.set([]);
     const speech = {
       speak: vi.fn<(request: string | SpeechRequest) => void>(),
       stop: vi.fn(),
       setEnabled: vi.fn(),
-      unavailable: signal(false),
+      silent: vi.fn((texts: readonly string[]) =>
+        texts.filter((text) => silentWords().includes(text)),
+      ),
     };
     const clip = new Blob(['mine']);
     TestBed.configureTestingModule({
@@ -100,6 +105,19 @@ describe('TalkShow sentence', () => {
     fixture.detectChanges();
     expect(speech.stop).toHaveBeenCalledTimes(2);
     expect(root.querySelector('output')?.textContent?.trim()).toBe('');
+  });
+
+  it('names only the words that have neither a recording nor a voice', async () => {
+    const { root, fixture } = await setup();
+    const note = () => root.querySelector('.strip [role="status"]')?.textContent?.trim();
+    expect(note()).toBeUndefined();
+    // «я» has the teacher's recording, whatever the device can do.
+    silentWords.set(['я', 'пити']);
+    fixture.detectChanges();
+    expect(note()).toBe('Без звуку: «пити»');
+    fixture.componentRef.setInput('board', { ...board, sound: false });
+    fixture.detectChanges();
+    expect(note()).toBeUndefined();
   });
 
   it('shows each word with its picture, and the plain text for a screen reader', async () => {

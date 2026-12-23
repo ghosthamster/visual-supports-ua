@@ -17,6 +17,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
+import { silentWordsNote } from '../../core/silent-words';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { nextSequenceSeed } from '../activities/generator';
 import { ShowBoard } from '../boards/show-board/show-board';
@@ -42,7 +43,6 @@ export class SequencePlay {
   readonly sequences = input.required<SequenceSource[]>();
   readonly exit = output<void>();
   private readonly speech = inject(UkSpeechService);
-  protected readonly unavailable = this.speech.unavailable;
   protected readonly cues = inject(FeedbackSoundService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
@@ -70,6 +70,12 @@ export class SequencePlay {
       this.seed(),
     );
   });
+  /** Captions that nothing can say: no voice file and no device voice. */
+  protected readonly silentNote = computed(() =>
+    this.config().speech
+      ? silentWordsNote(this.speech.silent(this.round().steps.map((step) => step.label)))
+      : '',
+  );
   protected readonly several = computed(() => this.sequences().length > 1);
   protected readonly columns = computed(() => this.round().steps.length);
   // Phones show three cards a row, or two when four steps would otherwise leave one alone.

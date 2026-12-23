@@ -57,6 +57,11 @@ export class NumberShapePlay {
   );
   protected readonly step = signal(0);
   protected readonly current = computed(() => this.tasks()[this.step()]);
+  /** Nothing can read this task aloud: its text has no voice file and the device has no voice. */
+  protected readonly silent = computed(() => {
+    const task = this.current();
+    return !!task && this.voice.silent([this.prompt(task)]).length > 0;
+  });
   protected readonly choice = signal<number | NumberShapeSign | null>(null);
   protected readonly correct = computed(() => this.current()?.answer === this.choice());
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
@@ -104,6 +109,10 @@ export class NumberShapePlay {
   }
 
   protected read(t: NumberShapeTask) {
+    this.voice.speak(this.prompt(t));
+  }
+
+  private prompt(t: NumberShapeTask): string {
     const prompts = {
       number: 'Яке число? Полічи отвори.',
       find: 'Знайди фігуру для числа ' + t.a,
@@ -112,6 +121,6 @@ export class NumberShapePlay {
       compare: 'Порівняй числа ' + t.a + ' і ' + t.b,
       compose: 'Склади число ' + t.target + '. Скільки треба додати до ' + t.a + '?',
     };
-    this.voice.speak(prompts[t.kind]);
+    return prompts[t.kind];
   }
 }

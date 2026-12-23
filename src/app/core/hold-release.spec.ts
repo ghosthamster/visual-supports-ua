@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { ignoreHoldRelease } from './hold-release';
 
 describe('ignoreHoldRelease', () => {
   let button: HTMLButtonElement;
-  let clicks: ReturnType<typeof vi.fn>;
+  let clicks: Mock<() => void>;
   const pointer = (type: string, isPrimary = true) =>
     button.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary }));
   const click = (detail = 1) =>
@@ -12,7 +12,7 @@ describe('ignoreHoldRelease', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     button = document.body.appendChild(document.createElement('button'));
-    clicks = vi.fn();
+    clicks = vi.fn<() => void>();
     button.addEventListener('click', clicks);
   });
   afterEach(() => {

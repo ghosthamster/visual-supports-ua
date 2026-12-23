@@ -18,10 +18,16 @@ describe('NumberShapePlay', () => {
     stop: vi.fn(),
     toggle: vi.fn(() => enabled.update((value) => !value)),
   };
-  const voice = { speak: vi.fn(), stop: vi.fn(), unavailable: signal(false) };
+  const mute = signal(false);
+  const voice = {
+    speak: vi.fn(),
+    stop: vi.fn(),
+    silent: (texts: string[]) => (mute() ? texts : []),
+  };
 
   beforeEach(() => {
     enabled.set(true);
+    mute.set(false);
     [cues.right, cues.again, cues.done, cues.sample, cues.toggle].forEach((cue) => cue.mockClear());
     TestBed.configureTestingModule({
       imports: [NumberShapePlay],
@@ -54,6 +60,14 @@ describe('NumberShapePlay', () => {
   const number: NumberShapeTask = { kind: 'number', a: 3, answer: 3 };
   const find: NumberShapeTask = { kind: 'find', a: 4, answer: 4 };
   const compare: NumberShapeTask = { kind: 'compare', a: 2, b: 5, answer: 'lt' };
+
+  it('says so when nothing can read the task aloud', () => {
+    const { root, fixture } = start([number]);
+    expect(root.textContent).not.toContain('без звуку');
+    mute.set(true);
+    fixture.detectChanges();
+    expect(root.querySelector('p[role="status"]')?.textContent).toContain('Це завдання без звуку');
+  });
 
   it('marks a wrong number, keeps it until the next tap, and plays the soft try cue', () => {
     const { click, byText, root } = start([number]);
