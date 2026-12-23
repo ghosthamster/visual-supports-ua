@@ -939,7 +939,10 @@ export class BackupService {
           existing.source === incoming.source &&
           (!incoming.imageBlob ||
             !existing.imageBlob ||
-            (await Dexie.waitFor(sameBytes(existing.imageBlob, incoming.imageBlob))))
+            // The local file is unreadable (see inMemory): same id and size, so the backup restores it.
+            (await Dexie.waitFor(
+              sameBytes(existing.imageBlob, incoming.imageBlob).catch(() => true),
+            )))
         )
           break;
         do {
@@ -961,7 +964,9 @@ export class BackupService {
         try {
           next.imageBlob = await Dexie.waitFor(inMemory(existing.imageBlob));
         } catch {
-          // Its file is gone (see inMemory): keep the address, and the picture is downloaded again.
+          // Unreadable (see inMemory). A photo has no other copy, so its record stays as it is.
+          if (!next.imageUrl) continue;
+          // A pictogram keeps its address and is downloaded again.
           delete next.imageBlob;
           delete next.imageVersion;
         }

@@ -551,6 +551,46 @@ describe('BackupService', () => {
     expect(await merged?.imageBlob?.text()).toBe('cached');
   });
 
+  it('leaves the record of an unreadable local photo alone, and keeps the address of a pictogram', async () => {
+    const lost = new Blob(['cached'], { type: 'image/png' });
+    lost.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotFoundError'));
+    const pictogram: SymbolRecord = {
+      ...photo,
+      id: 'arasaac:2349',
+      source: 'arasaac',
+      sourceId: '2349',
+      imageUrl: 'https://static.arasaac.org/pictograms/2349/2349_500.png',
+    };
+    const stored = [photo, pictogram].map((symbol) => ({
+      ...symbol,
+      lastUsedAt: 1,
+      imageBlob: lost,
+      imageVersion: 'cached',
+    }));
+    await db.symbols.bulkAdd(stored);
+    vi.spyOn(db.symbols, 'bulkGet').mockResolvedValueOnce(stored);
+    const file = new Blob([JSON.stringify({ ...empty, symbols: [photo, pictogram] })]);
+    await backups.importBackup(file, 'merge');
+    vi.restoreAllMocks();
+    const [keptPhoto, keptPictogram] = await db.symbols.bulkGet([photo.id, pictogram.id]);
+    expect(keptPhoto).toMatchObject({ lastUsedAt: 1, imageVersion: 'cached' });
+    expect(await keptPhoto?.imageBlob?.text()).toBe('cached');
+    expect(keptPictogram).toMatchObject({ lastUsedAt: 500, imageUrl: pictogram.imageUrl });
+    expect(keptPictogram?.imageBlob).toBeUndefined();
+  });
+
+  it('restores an unreadable local photo from the backup', async () => {
+    const bytes = await imageBlob('image/jpeg').arrayBuffer();
+    const lost = new Blob([bytes], { type: 'image/jpeg' });
+    lost.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotFoundError'));
+    vi.spyOn(db.symbols, 'bulkGet').mockResolvedValueOnce([{ ...photo, imageBlob: lost }]);
+    const imageBase64 = `data:image/jpeg;base64,${btoa(String.fromCharCode(...new Uint8Array(bytes)))}`;
+    const file = new Blob([JSON.stringify({ ...empty, symbols: [{ ...photo, imageBase64 }] })]);
+    await backups.importBackup(file, 'merge');
+    expect(await db.symbols.toCollection().primaryKeys()).toEqual([photo.id]);
+    expect(await (await db.symbols.get(photo.id))?.imageBlob?.arrayBuffer()).toEqual(bytes);
+  });
+
   it('keeps a local rename while taking newer imported usage, favourite and image', async () => {
     await db.symbols.add({ ...photo, labelUk: 'дім', favourite: false, lastUsedAt: 499 });
     const incoming = { ...photo, imageBase64: 'data:image/jpeg;base64,/9j/4AAQ' };
