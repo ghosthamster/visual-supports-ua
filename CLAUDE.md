@@ -80,6 +80,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - tell the teacher to choose «Фактичний розмір» / 100% with `<app-print-hint>`, and name it on the print
     button with `aria-describedby="print-hint"`;
   - size a label with `fitLabel` (`features/boards/label-fit.ts`), so no word is cut or broken;
+  - a keyring label under a picture takes up to two lines before it gets smaller (`keyringLabelPt`);
   - keep content away from the paper edge.
 - **Stored data:**
   - Dexie schema is at **v8**. Add a new table with a new `version()`.
@@ -227,7 +228,6 @@ pages, sequence captions, preset labels, prompts.
 ## Open questions for the owner
 
 - Licence, final hosting and final name.
-- Keyring cards: long labels print small (about 7 pt). Should they wrap onto two lines?
 - Number shapes: the default colours were sampled from the owner's photo and still need their
   check. Whether the plate shapes or colours are protected designs is a legal question, not a
   technical one.

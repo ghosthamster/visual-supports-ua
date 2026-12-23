@@ -81,7 +81,7 @@
   box-sizing: border-box;
   flex: none;
   width: 100%;
-  padding: 2.5mm;
+  padding: var(--padding);
 
   &.panel--band-top {
     padding-top: var(--hole-band);
@@ -131,8 +131,9 @@
   font-weight: 800;
   line-height: 1.12;
   color: #000000;
+  text-wrap: balance;
+  /* `keyringLabelPt` keeps words whole. Only a word too long at any size is broken. */
   overflow-wrap: anywhere;
-  hyphens: auto;
 }
 
 .label--big {

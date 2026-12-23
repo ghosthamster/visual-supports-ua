@@ -1,9 +1,11 @@
 import type {
   KeyringCard,
+  KeyringFont,
   KeyringHoleCorner,
   KeyringSides,
   KeyringSize,
 } from '../../core/keyring';
+import { fitLabel } from '../boards/label-fit';
 
 /**
  * Print geometry of «Картки на брелок». Everything is in millimetres on an A4 portrait sheet
@@ -32,6 +34,8 @@ export const KEYRING_SIZE_LABEL: Readonly<Record<KeyringSize, string>> = {
 /** Diameter of the punched hole mark and its distance from the card edges. */
 export const KEYRING_HOLE_DIAMETER_MM = 6;
 export const KEYRING_HOLE_INSET_MM = 3;
+/** Free edge around the picture and label (`.panel` in keyring-print.scss). */
+export const KEYRING_PADDING_MM = 2.5;
 /** Radius of the rounded corners (when switched on). */
 export const KEYRING_CORNER_RADIUS_MM = 4;
 /** How far the cut lines stick out past the cards, so they work as crop marks. */
@@ -144,7 +148,13 @@ export function paginateKeyrings(
     const side: KeyringPageSide = sides === 'fold' ? 'fold' : 'front';
     pages.push({ index: pages.length, side, sheet, sheetCount, placements: place(side) });
     if (sides === 'duplex') {
-      pages.push({ index: pages.length, side: 'back', sheet, sheetCount, placements: place('back') });
+      pages.push({
+        index: pages.length,
+        side: 'back',
+        sheet,
+        sheetCount,
+        placements: place('back'),
+      });
     }
   }
   return pages;
@@ -166,10 +176,12 @@ export function keyringPageCount(
  */
 export function backHoleCorner(corner: KeyringHoleCorner, sides: KeyringSides): KeyringHoleCorner {
   if (corner === 'none' || sides === 'single') return corner;
-  const mirrored: Record<Exclude<KeyringHoleCorner, 'none'>, Exclude<KeyringHoleCorner, 'none'>> =
-    sides === 'duplex'
-      ? { tl: 'tr', tr: 'tl', bl: 'br', br: 'bl' }
-      : { tl: 'bl', bl: 'tl', tr: 'br', br: 'tr' };
+  const mirrored: Record<
+    Exclude<KeyringHoleCorner, 'none'>,
+    Exclude<KeyringHoleCorner, 'none'>
+  > = sides === 'duplex'
+    ? { tl: 'tr', tr: 'tl', bl: 'br', br: 'bl' }
+    : { tl: 'bl', bl: 'tl', tr: 'br', br: 'tr' };
   return mirrored[corner];
 }
 
@@ -211,7 +223,10 @@ export function keyringCutLines(grid: KeyringGrid): {
   horizontal: number[];
   fold: number[];
 } {
-  const vertical = Array.from({ length: grid.cols + 1 }, (_, i) => grid.leftMm + i * grid.cardWidthMm);
+  const vertical = Array.from(
+    { length: grid.cols + 1 },
+    (_, i) => grid.leftMm + i * grid.cardWidthMm,
+  );
   const horizontal = Array.from(
     { length: grid.rows + 1 },
     (_, i) => grid.topMm + i * grid.cardHeightMm,
@@ -225,16 +240,30 @@ export function keyringCutLines(grid: KeyringGrid): {
 
 const FRONT_LABEL_PT: Record<KeyringSize, number> = { S: 9, M: 11, L: 13 };
 const BACK_LABEL_PT: Record<KeyringSize, number> = { S: 18, M: 24, L: 30 };
+/** Only for a very long word, which would otherwise be broken in the middle. */
+const SMALLEST_LABEL_PT = 5;
 
-/** Label size in points; long labels get smaller so they still fit the card. */
+/**
+ * Label size in points; `label` is the text as printed (in its letter case). Under a picture a
+ * label keeps the full size on up to two lines and shrinks only when they are not enough. A label
+ * that is the whole card gets smaller with its length. No word is broken.
+ */
 export function keyringLabelPt(
   size: KeyringSize,
   role: 'front' | 'back' | 'only',
   label: string,
+  font: KeyringFont,
 ): number {
-  // A card without a picture is all label: use the large size of the back.
-  const base = role === 'front' ? FRONT_LABEL_PT[size] : BACK_LABEL_PT[size];
-  const length = label.trim().length;
-  const factor = length <= 12 ? 1 : length <= 20 ? 0.8 : length <= 30 ? 0.65 : 0.55;
-  return Math.round(base * factor * 2) / 2;
+  const text = label.trim();
+  const front = role === 'front';
+  const factor = text.length <= 12 ? 1 : text.length <= 20 ? 0.8 : text.length <= 30 ? 0.65 : 0.55;
+  return fitLabel(text, {
+    widthMm: KEYRING_SIZE_MM[size].widthMm - 2 * KEYRING_PADDING_MM,
+    font,
+    // A card without a picture is all label: use the large size of the back.
+    maxPt: front ? FRONT_LABEL_PT[size] : Math.round(BACK_LABEL_PT[size] * factor * 2) / 2,
+    minPt: SMALLEST_LABEL_PT,
+    lines: front ? 2 : 3,
+    maxLines: front ? 2 : 3,
+  }).pt;
 }
