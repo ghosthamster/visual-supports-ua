@@ -108,3 +108,26 @@ export function validKeyringSet(set: KeyringSet): boolean {
     new Set(set.cards.map((card) => card.id)).size === set.cards.length
   );
 }
+
+/** The last stored texts of a set. Labels of cards removed since then stay, for «Повернути». */
+export interface StoredKeyringTexts {
+  readonly title: string;
+  readonly labels: ReadonlyMap<string, string>;
+}
+
+/**
+ * What can be stored of a draft with empty fields, so that one of them never holds back the other
+ * edits: an empty title or label keeps its last stored text, and a card that never had a label is
+ * left out until it gets one.
+ */
+export function storableKeyringSet(draft: KeyringSet, stored: StoredKeyringTexts): KeyringSet {
+  return {
+    ...draft,
+    title: draft.title.trim() ? draft.title : stored.title,
+    cards: draft.cards.flatMap((card) => {
+      if (card.label.trim()) return [card];
+      const label = stored.labels.get(card.id);
+      return label ? [{ ...card, label }] : [];
+    }),
+  };
+}

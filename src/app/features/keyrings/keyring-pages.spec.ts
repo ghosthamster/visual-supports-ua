@@ -117,11 +117,18 @@ describe('keyring pages', () => {
       root.querySelector<HTMLButtonElement>('.vs-btn')!.click();
       await settle(harness, 50);
       const [set] = await repo.list();
-      expect(set).toMatchObject({ labelPosition: 'above', letterCase: 'upper', fontFamily: 'Andika' });
+      expect(set).toMatchObject({
+        labelPosition: 'above',
+        letterCase: 'upper',
+        fontFamily: 'Andika',
+      });
     });
 
     it('lists saved sets and deletes one after confirmation', async () => {
-      const set = await repo.create({ title: 'Мій набір', cards: [{ symbolId: null, label: 'Так' }] });
+      const set = await repo.create({
+        title: 'Мій набір',
+        cards: [{ symbolId: null, label: 'Так' }],
+      });
       const { harness, root } = await open('/keyrings', KeyringsListPage);
       expect(root.querySelector('.saved-title')?.textContent).toContain('Мій набір');
       expect(root.querySelector('.saved-meta')?.textContent).toContain('1 картка');
@@ -202,7 +209,9 @@ describe('keyring pages', () => {
       button('Перемістити картку 1 пізніше').click();
       await settle(harness, 30);
       expect(labels(root)).toEqual(['Стоп', 'Пити', 'Так']);
-      expect(root.querySelector('p.sr-only')?.textContent).toContain('«Пити» переміщено на місце 2');
+      expect(root.querySelector('p.sr-only')?.textContent).toContain(
+        '«Пити» переміщено на місце 2',
+      );
       expect((await repo.get(created.id))?.cards.map((c) => c.label)).toEqual([
         'Стоп',
         'Пити',
@@ -219,9 +228,9 @@ describe('keyring pages', () => {
     it('saves every print option', async () => {
       const { harness, root, created } = await openEditor();
       const select = (label: string) =>
-        Array.from(root.querySelectorAll('label.field')).find((l) =>
-          l.querySelector('span')?.textContent?.trim().startsWith(label),
-        )!.querySelector('select')!;
+        Array.from(root.querySelectorAll('label.field'))
+          .find((l) => l.querySelector('span')?.textContent?.trim().startsWith(label))!
+          .querySelector('select')!;
       const choose = async (label: string, value: string) => {
         const el = select(label);
         el.value = value;
@@ -291,7 +300,9 @@ describe('keyring pages', () => {
 
     it('replaces the picture of an existing card', async () => {
       const { harness, root, created } = await openEditor();
-      root.querySelector<HTMLButtonElement>('button[aria-label="Обрати малюнок картки 3"]')!.click();
+      root
+        .querySelector<HTMLButtonElement>('button[aria-label="Обрати малюнок картки 3"]')!
+        .click();
       await db.symbols.add(picture('arasaac:9', 'так'));
       harness.fixture.debugElement
         .query(By.directive(SymbolPicker))
@@ -319,6 +330,120 @@ describe('keyring pages', () => {
       label.dispatchEvent(new Event('input'));
       await settle(harness, 350);
       expect(root.querySelector('[role="alert"]')?.textContent).toContain('підпис для картки 1');
+    });
+
+    describe('with an empty field', () => {
+      const cardInputs = (root: HTMLElement) =>
+        Array.from(root.querySelectorAll<HTMLInputElement>('.card-row input'));
+      const type = (input: HTMLInputElement, value: string) => {
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+      };
+      const button = (root: HTMLElement, name: string) =>
+        root.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+      const storedLabels = async (id: string) =>
+        (await repo.get(id))?.cards.map((card) => card.label);
+
+      it('saves every other edit and keeps the last label of the empty one', async () => {
+        const { harness, root, created } = await openEditor();
+        type(cardInputs(root)[2], '');
+        type(cardInputs(root)[0], 'Хочу пити');
+        type(cardInputs(root)[1], 'Зупинись');
+        await settle(harness, 350);
+        expect(await storedLabels(created.id)).toEqual(['Хочу пити', 'Зупинись', 'Так']);
+        // The draft on screen is what the teacher left there.
+        expect(labels(root)).toEqual(['Хочу пити', 'Зупинись', '']);
+
+        // The title is held back in the same way, and later options still go through.
+        type(root.querySelector<HTMLInputElement>('input[type="text"]')!, ' ');
+        const size = root.querySelector('select')!;
+        size.value = 'L';
+        size.dispatchEvent(new Event('change'));
+        await settle(harness, 350);
+        expect(await repo.get(created.id)).toMatchObject({ title: 'Прохання', size: 'L' });
+
+        type(cardInputs(root)[2], 'Авжеж');
+        await settle(harness, 350);
+        expect(await storedLabels(created.id)).toEqual(['Хочу пити', 'Зупинись', 'Авжеж']);
+      });
+
+      it('never says that all is saved, and explains it beside the field', async () => {
+        const { harness, root, instance } = await openEditor();
+        const input = cardInputs(root)[1];
+        expect(input.getAttribute('aria-invalid')).toBeNull();
+        type(input, '');
+        await settle(harness, 350);
+        expect(root.querySelector('.save-status')?.textContent?.trim()).toBe('Збережено не все');
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        const note = root.querySelector('#' + input.getAttribute('aria-describedby'));
+        expect(note?.textContent).toContain('«Стоп»');
+
+        const bar = root.querySelector('app-save-problem')!;
+        expect(bar.textContent).toContain('картки 2');
+        bar.querySelector('button')!.click();
+        expect(document.activeElement).toBe(input);
+
+        const unload = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(unload);
+        expect(unload.defaultPrevented).toBe(true);
+        const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        expect(await instance.canLeave()).toBe(false);
+        expect(ask).toHaveBeenCalledOnce();
+
+        type(input, 'Стоп!');
+        await settle(harness, 350);
+        expect(root.querySelector('app-save-problem')).toBeNull();
+        expect(input.getAttribute('aria-describedby')).toBeNull();
+        expect(root.querySelector('.save-status')?.textContent).toContain('✓ Збережено');
+        expect(await instance.canLeave()).toBe(true);
+        expect(ask).toHaveBeenCalledOnce();
+      });
+
+      it('leaves out a new card that never had a label until it gets one', async () => {
+        const { harness, root, created } = await openEditor();
+        await db.symbols.add(picture('arasaac:3', ''));
+        root.querySelector<HTMLButtonElement>('.cards-head button')!.click();
+        harness.fixture.debugElement
+          .query(By.directive(SymbolPicker))
+          .componentInstance.picked.emit(picture('arasaac:3', ''));
+        await settle(harness, 30);
+        button(root, 'Перемістити картку 4 раніше').click();
+        await settle(harness, 30);
+        type(cardInputs(root)[0], 'Хочу пити');
+        await settle(harness, 350);
+        expect(await storedLabels(created.id)).toEqual(['Хочу пити', 'Стоп', 'Так']);
+        expect(root.querySelector('.field-error')?.textContent).toContain('картку не збережено');
+        // The missing-picture check must not mix up the cards after the one left out.
+        expect(root.textContent).not.toContain('Піктограму не знайдено');
+
+        type(cardInputs(root)[2], 'вода');
+        await settle(harness, 350);
+        expect((await repo.get(created.id))?.cards[2]).toMatchObject({
+          symbolId: 'arasaac:3',
+          label: 'вода',
+        });
+        expect(await storedLabels(created.id)).toEqual(['Хочу пити', 'Стоп', 'вода', 'Так']);
+      });
+
+      it('follows the card when it is moved, and lets it be deleted and put back', async () => {
+        const { harness, root, created } = await openEditor();
+        type(cardInputs(root)[0], '');
+        await settle(harness, 350);
+        button(root, 'Перемістити картку 1 пізніше').click();
+        await settle(harness, 30);
+        expect(await storedLabels(created.id)).toEqual(['Стоп', 'Пити', 'Так']);
+        expect(labels(root)).toEqual(['Стоп', '', 'Так']);
+
+        root.querySelectorAll<HTMLButtonElement>('.card-row .vs-btn--danger')[1].click();
+        await settle(harness, 400);
+        expect(await storedLabels(created.id)).toEqual(['Стоп', 'Так']);
+        expect(root.querySelector('app-save-problem')).toBeNull();
+
+        root.querySelector<HTMLButtonElement>('.undo-row button')!.click();
+        await settle(harness, 30);
+        expect(labels(root)).toEqual(['Стоп', '', 'Так']);
+        expect(await storedLabels(created.id)).toEqual(['Стоп', 'Пити', 'Так']);
+      });
     });
 
     it('reports a set that does not exist', async () => {
@@ -415,7 +540,9 @@ describe('keyring pages', () => {
     });
 
     it('rounds the corners only when asked', () => {
-      expect(render({ rounded: true }, 1).querySelector('.card')?.classList).toContain('is-rounded');
+      expect(render({ rounded: true }, 1).querySelector('.card')?.classList).toContain(
+        'is-rounded',
+      );
       expect(render({ rounded: false }, 1).querySelector('.card')?.classList).not.toContain(
         'is-rounded',
       );
@@ -423,7 +550,9 @@ describe('keyring pages', () => {
 
     it('applies the label position, letter case and font', () => {
       const below = render({ labelPosition: 'below', letterCase: 'upper' }, 1);
-      const parts = Array.from(below.querySelectorAll('.panel-content > *')).map((e) => e.className);
+      const parts = Array.from(below.querySelectorAll('.panel-content > *')).map(
+        (e) => e.className,
+      );
       expect(parts).toEqual(['picture', 'label']);
       expect(below.querySelector('img')?.alt).toBe('');
       expect(below.querySelector('.label')?.textContent).toBe('КАРТКА 1');
@@ -435,7 +564,10 @@ describe('keyring pages', () => {
       const none = render({ labelPosition: 'none' }, 1);
       expect(none.querySelector('.label')).toBeNull();
       expect(none.querySelector('img')?.alt).toBe('Картка 1');
-      expect(render({ fontFamily: 'Andika' }, 1).querySelector<HTMLElement>('.keyring-sheets')!.style.fontFamily).toContain('Andika');
+      expect(
+        render({ fontFamily: 'Andika' }, 1).querySelector<HTMLElement>('.keyring-sheets')!.style
+          .fontFamily,
+      ).toContain('Andika');
     });
 
     it('prints a card without a picture as a large label, even without a label position', () => {
@@ -553,7 +685,10 @@ describe('keyring pages', () => {
     });
 
     it('explains folding for folded cards', async () => {
-      const set = await repo.create({ title: 'Прохання', cards: [{ symbolId: null, label: 'Так' }] });
+      const set = await repo.create({
+        title: 'Прохання',
+        cards: [{ symbolId: null, label: 'Так' }],
+      });
       await repo.save({ ...set, sides: 'fold' });
       const { root } = await open(`/keyrings/${set.id}/print`, KeyringPrintPage);
       expect(root.textContent).toContain('зігніть кожну картку');
@@ -576,7 +711,9 @@ describe('keyring pages', () => {
 
   describe('show mode', () => {
     it('reads a card label aloud when it is tapped', async () => {
-      const speak = vi.spyOn(UkSpeechService.prototype, 'speak').mockImplementation(() => undefined);
+      const speak = vi
+        .spyOn(UkSpeechService.prototype, 'speak')
+        .mockImplementation(() => undefined);
       const set = await repo.create({
         title: 'Прохання',
         cards: [

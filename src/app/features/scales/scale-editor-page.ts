@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   signal,
   viewChild,
@@ -23,23 +24,25 @@ import {
   type ScaleLevel,
   type ScaleLevelCount,
   type ScaleOrientation,
-  validScale,
+  storableScale,
+  type StoredScaleTexts,
 } from '../../core/scale';
 import { recordingIdsOf } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
-import { VoiceRecorder } from '../recording/voice-recorder';
+import { FRAGMENT_QUESTION, VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { saveErrorMessage } from '../../core/storage-errors';
+import { SaveProblem } from '../saving/save-problem';
 import { ShareDialog } from '../share/share-dialog';
 
 const AUTOSAVE_DEBOUNCE_MS = 250;
 
 @Component({
   selector: 'app-scale-editor-page',
-  imports: [RouterLink, ShareDialog, SymbolPicker, VoiceRecorder],
+  imports: [RouterLink, SaveProblem, ShareDialog, SymbolPicker, VoiceRecorder],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scale-editor-page.html',
   styleUrl: './scale-editor-page.scss',
@@ -51,10 +54,15 @@ export class ScaleEditorPage {
   private readonly library = inject(SymbolLibraryService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly picker = viewChild(SymbolPicker);
   private readonly recorders = viewChildren(VoiceRecorder);
   protected readonly pendingStores = computed(() =>
     this.recorders().flatMap((recorder) => recorder.pendingStore() ?? []),
+  );
+  /** An interrupted recording waits for the teacher's choice: it is not stored anywhere yet. */
+  protected readonly hasFragment = computed(() =>
+    this.recorders().some((recorder) => !!recorder.fragment()),
   );
 
   private generation = 0;
@@ -88,15 +96,26 @@ export class ScaleEditorPage {
     return first === last ? `${first}` : `${first}–${last}`;
   });
 
+  private readonly stored = signal<StoredScaleTexts>({ title: '', labels: new Map() });
+
+  /** The first empty field that is held back, while everything else is saved. */
   protected readonly validationMessage = computed(() => {
     const current = this.scale();
     if (!current) return '';
-    if (!current.title.trim()) return 'Введіть назву шкали, щоб зберегти зміни.';
+    if (!current.title.trim()) return 'Введіть назву шкали.';
     const emptyLevel = current.levels.find((level) => !level.label.trim());
     if (emptyLevel) {
-      return `Введіть підпис для рівня ${emptyLevel.number}, щоб зберегти зміни.`;
+      return `Введіть підпис для рівня ${emptyLevel.number}.`;
     }
     return '';
+  });
+
+  /** What the storage holds instead of the empty title. */
+  protected readonly titleNote = computed(() => {
+    const title = this.scale()?.title;
+    return title === undefined || title.trim()
+      ? ''
+      : `Порожню назву не збережено. Поки що лишається «${this.stored().title}».`;
   });
 
   constructor() {
@@ -215,6 +234,16 @@ export class ScaleEditorPage {
     this.updateLevel(index, { symbolId: null }, false);
   }
 
+  /** What the storage holds instead of a level's empty label: said beside its field. */
+  protected labelNote(level: ScaleLevel): string {
+    const label = this.stored().labels.get(level.number) ?? `Рівень ${level.number}`;
+    return level.label.trim() ? '' : `Порожній підпис не збережено. Поки що лишається «${label}».`;
+  }
+
+  protected goToEmptyField(): void {
+    this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }
+
   protected retrySave(): void {
     this.flushNow();
   }
@@ -226,11 +255,20 @@ export class ScaleEditorPage {
       this.flushNow();
     }
     await this.saving;
-    return this.status() === 'saved' || confirm('Зміни не збережено. Вийти без збереження?');
+    if (this.status() !== 'saved') return confirm('Зміни не збережено. Вийти без збереження?');
+    if (this.hasFragment() && !confirm(FRAGMENT_QUESTION)) return false;
+    const held = this.validationMessage();
+    return !held || confirm(`Збережено не все. ${held} Вийти без цього?`);
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {
-    if (this.pendingStores().length || this.debounceTimer !== null || this.status() !== 'saved') {
+    if (
+      this.pendingStores().length ||
+      this.hasFragment() ||
+      this.debounceTimer !== null ||
+      this.status() !== 'saved' ||
+      this.validationMessage()
+    ) {
       event.preventDefault();
     }
   }
@@ -266,6 +304,7 @@ export class ScaleEditorPage {
     this.loading.set(true);
     this.error.set('');
     this.scale.set(undefined);
+    this.stored.set({ title: '', labels: new Map() });
     this.records.set(new Map());
     this.setSpareLevels([]);
     this.notice.set('');
@@ -279,6 +318,7 @@ export class ScaleEditorPage {
       const pictures = await this.repo.pictures(found);
       if (gen !== this.generation) return;
       this.records.set(pictures);
+      this.rememberTexts(found);
       this.scale.set(found);
       this.status.set('saved');
     } catch {
@@ -334,12 +374,7 @@ export class ScaleEditorPage {
   }
 
   private scheduleFlush(): void {
-    const current = this.scale();
-    if (!current) return;
-    if (!validScale(current)) {
-      this.status.set('failed');
-      return;
-    }
+    if (!this.scale()) return;
     this.saving ??= this.flush();
   }
 
@@ -353,24 +388,22 @@ export class ScaleEditorPage {
         if (this.pendingStores().length) await Promise.all(this.pendingStores());
         const snapshot = this.scale();
         if (!snapshot || gen !== this.generation) return;
-        if (!validScale(snapshot)) {
-          this.status.set('failed');
-          return;
-        }
-        const saved = await this.repo.save(snapshot, {
+        const sent = storableScale(snapshot, this.stored());
+        const saved = await this.repo.save(sent, {
           keepRecordings: recordingIdsOf(this.spareLevels()),
         });
         if (gen !== this.generation) return;
+        this.rememberTexts(saved);
         const settled = this.scale() === snapshot;
         // Keep the user's draft untouched (it may be mid-edit); adopt only the new revision,
         // plus missing pictures and recordings dropped by the repository.
         const dropped = new Set(
-          snapshot.levels.flatMap((level, i) =>
+          sent.levels.flatMap((level, i) =>
             level.symbolId && !saved.levels[i]?.symbolId ? [level.symbolId] : [],
           ),
         );
         const droppedClips = new Set(
-          snapshot.levels.flatMap((level, i) =>
+          sent.levels.flatMap((level, i) =>
             level.recordingId && !saved.levels[i]?.recordingId ? [level.recordingId] : [],
           ),
         );
@@ -409,6 +442,16 @@ export class ScaleEditorPage {
         this.saving = undefined;
       }
     }
+  }
+
+  private rememberTexts(saved: Scale): void {
+    this.stored.update(({ labels }) => ({
+      title: saved.title,
+      labels: new Map([
+        ...labels,
+        ...saved.levels.map((level) => [level.number, level.label] as const),
+      ]),
+    }));
   }
 
   private clearDebounce(): void {

@@ -37,6 +37,8 @@ import { TalkPrint } from './talk-print';
 import { TalkShow } from './talk-show';
 import { ShareDialog } from '../share/share-dialog';
 
+const TITLE_DEBOUNCE_MS = 400;
+
 interface Question {
   title: string;
   text: string;
@@ -116,6 +118,7 @@ export class TalkEditor {
     void this.load(route.paramMap.get('id')!, route.queryParamMap.get('print') === '1');
     this.destroy.onDestroy(() => {
       this.settle(false);
+      clearTimeout(this.titleTimer);
       // Wait for a save that is still running, so a recording it stores is not deleted under it.
       void (this.saving ?? Promise.resolve()).then(() =>
         this.recordings.deleteUnreferenced(this.made),
@@ -306,9 +309,31 @@ export class TalkEditor {
     if (!dialog.open) this.settle(false);
   }
 
+  /** The title field while it is being edited, and the title to go back to if it is left empty. */
+  protected readonly titleEdit = signal<{ text: string; before: string } | null>(null);
+  private titleTimer?: ReturnType<typeof setTimeout>;
+
+  protected typeTitle(text: string) {
+    this.titleEdit.update((edit) => ({ text, before: edit?.before ?? this.board()!.title }));
+    this.status.set('saving');
+    clearTimeout(this.titleTimer);
+    this.titleTimer = setTimeout(() => this.saveTitle(), TITLE_DEBOUNCE_MS);
+  }
+
+  private saveTitle() {
+    clearTimeout(this.titleTimer);
+    this.titleTimer = undefined;
+    const edit = this.titleEdit();
+    if (edit) this.update({ title: edit.text.trim() || edit.before });
+  }
+
   protected rename(input: HTMLInputElement) {
-    input.value = input.value.trim() || this.board()!.title;
-    if (input.value !== this.board()!.title) this.update({ title: input.value });
+    const waiting = this.titleTimer !== undefined;
+    clearTimeout(this.titleTimer);
+    this.titleTimer = undefined;
+    input.value = input.value.trim() || (this.titleEdit()?.before ?? this.board()!.title);
+    this.titleEdit.set(null);
+    if (waiting || input.value !== this.board()!.title) this.update({ title: input.value });
   }
 
   protected update(change: Partial<TalkBoard>) {
@@ -328,7 +353,7 @@ export class TalkEditor {
           await this.forgetDeletedPictures();
           if (this.board() === snapshot) {
             this.board.set(saved);
-            this.status.set('saved');
+            this.status.set(this.titleTimer === undefined ? 'saved' : 'saving');
             return;
           }
         }
@@ -370,6 +395,8 @@ export class TalkEditor {
     const waited = new Set<Promise<void>>();
     const fresh = () => this.pendingStores().filter((store) => !waited.has(store));
     for (;;) {
+      // The browser's Back button leaves without a `change` event.
+      if (this.titleTimer !== undefined) this.saveTitle();
       const stores = fresh();
       if (stores.length) {
         for (const store of stores) waited.add(store);
@@ -377,7 +404,16 @@ export class TalkEditor {
         continue;
       }
       await this.saving;
-      if (!fresh().length && !this.saving) break;
+      if (!fresh().length && !this.saving && this.titleTimer === undefined) break;
+    }
+    if (this.recorder()?.fragment()) {
+      const leave = await this.ask({
+        title: 'Вийти без уривка?',
+        text: 'Уривок перерваного запису ще не збережено, і він зникне.',
+        accept: 'Вийти',
+        cancel: 'Залишитись',
+      });
+      if (!leave) return false;
     }
     return (
       this.status() === 'saved' ||
@@ -391,7 +427,9 @@ export class TalkEditor {
   }
 
   protected guardUnload(event: BeforeUnloadEvent) {
-    if (this.pendingStores().length || this.status() !== 'saved') event.preventDefault();
+    if (this.pendingStores().length || this.recorder()?.fragment() || this.status() !== 'saved') {
+      event.preventDefault();
+    }
   }
 
   protected async print() {

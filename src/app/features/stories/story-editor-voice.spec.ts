@@ -129,13 +129,13 @@ describe('StoryEditorPage teacher recordings', () => {
   });
 
   it('page tools and undo wait while a clip is being recorded or stored', () => {
-    recorders()[1].busy.set(true);
+    recorders()[1].working.set(true);
     harness.detectChanges();
     const disabled = (label: string) =>
       root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.disabled;
     expect(disabled('Перемістити сторінку 1 нижче')).toBe(true);
     expect(disabled('Видалити сторінку 2')).toBe(true);
-    recorders()[1].busy.set(false);
+    recorders()[1].working.set(false);
     harness.detectChanges();
     expect(disabled('Перемістити сторінку 1 нижче')).toBe(false);
   });
@@ -183,13 +183,29 @@ describe('StoryEditorPage teacher recordings', () => {
   });
 
   it('does not replace the page being recorded with a different page from another tab', async () => {
-    recorders()[1].busy.set(true);
+    recorders()[1].working.set(true);
     story = { ...story, updatedAt: 10, pages: [...story.pages].reverse() };
     await page.session.checkForChanges();
     harness.detectChanges();
     expect(page.session.status()).toBe('conflict');
     expect(root.querySelector<HTMLButtonElement>('.conflict button')!.disabled).toBe(true);
     expect(page.session.story()?.pages[1].text).toBe('Друга сторінка.');
+  });
+
+  it('asks before a fragment of an interrupted recording is lost', async () => {
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    expect(await page.canLeave()).toBe(true);
+    expect(ask).not.toHaveBeenCalled();
+
+    recorders()[1].fragment.set({ blob: new Blob(['a']), durationMs: 900, interrupted: true });
+    harness.detectChanges();
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(await page.canLeave()).toBe(false);
+    expect(ask).toHaveBeenCalledOnce();
+    ask.mockReturnValue(true);
+    expect(await page.canLeave()).toBe(true);
   });
 
   it('asks before closing the tab while a clip is being stored', () => {

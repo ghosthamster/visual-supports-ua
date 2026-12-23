@@ -76,6 +76,7 @@ h2 {
 
 .field--title {
   flex: 2 1 18rem;
+  min-width: 0;
 }
 
 .field .vs-control {
@@ -83,6 +84,28 @@ h2 {
   min-width: 0;
   max-width: 100%;
   font-weight: var(--weight-regular);
+}
+
+/* In a column the basis above would be a height, and push the error away from its field. */
+.level-fields > .field {
+  flex: none;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: var(--weight-bold);
+}
+
+.field--title .field-error {
+  margin-top: var(--space-1);
+}
+
+/* Keep a focused control clear of the save message that sticks to the bottom of the screen. */
+.vs-control,
+.vs-btn,
+.symbol-slot {
+  scroll-margin-bottom: 11rem;
 }
 
 .checkbox-field {

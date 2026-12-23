@@ -530,3 +530,22 @@ test('the saved-board row keeps its actions inside the page at phone width', asy
   ).toBeVisible();
   expect(await horizontalOverflow(page)).toBe(0);
 });
+
+test('talk: a new title is stored without leaving the field', async ({ page }) => {
+  await page.goto('/talk');
+  await page.getByRole('button', { name: 'Урок' }).click();
+  const title = page.getByLabel('Назва дошки');
+  await title.fill('');
+  await title.pressSequentially('Мій новий клас', { delay: 20 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Мій новий клас' })).toBeVisible();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue('Мій новий клас');
+  await page.reload();
+  await expect(title).toHaveValue('Мій новий клас');
+
+  // The browser's Back button takes no focus from the field, so there is no `change` event.
+  await title.fill('Четвертий клас');
+  await page.goBack();
+  await expect(page.locator('.saved', { hasText: 'Четвертий клас' })).toBeVisible();
+});

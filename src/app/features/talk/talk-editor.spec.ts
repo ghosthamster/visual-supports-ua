@@ -53,6 +53,7 @@ describe('TalkEditor cell dialog', () => {
           useValue: {
             get: vi.fn(async () => board),
             pictures: vi.fn(async () => new Map()),
+            missingPictures: vi.fn(async () => new Set()),
             save,
           },
         },
@@ -168,6 +169,71 @@ describe('TalkEditor cell dialog', () => {
     expect(label()).toBeNull();
   });
 
+  describe('the title', () => {
+    const later = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+    async function titleSetup() {
+      const opened = await setup();
+      const input = opened.root.querySelector<HTMLInputElement>('label.title input')!;
+      const type = (value: string) => {
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+      };
+      const status = () => opened.root.querySelector('[role=status]')?.textContent?.trim();
+      return { ...opened, input, type, status };
+    }
+
+    it('is unsaved from the first keystroke and saves without leaving the field', async () => {
+      const { save, input, type, status, settle } = await titleSetup();
+      type('Наш клас ');
+      await settle();
+      expect(status()).toBe('Зберігаємо…');
+      const unload = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(unload);
+      expect(unload.defaultPrevented).toBe(true);
+      await vi.waitFor(() => expect(save).toHaveBeenCalledOnce(), { timeout: 3000 });
+      await settle();
+      expect(save.mock.calls[0][0].title).toBe('Наш клас');
+      expect(status()).toBe('✓ Збережено');
+      // The space before the next word is still there.
+      expect(input.value).toBe('Наш клас ');
+    });
+
+    it('is stored before the editor is left with the keyboard still in the field', async () => {
+      const { editor, save, type } = await titleSetup();
+      type('Наш клас');
+      expect(await editor.canLeave()).toBe(true);
+      expect(save.mock.calls.at(-1)![0].title).toBe('Наш клас');
+    });
+
+    it('is not called saved when another edit is stored first', async () => {
+      const { editor, save, type, status, settle } = await titleSetup();
+      type('Наш клас');
+      (editor as unknown as { update(change: object): void }).update({ sound: true });
+      await nextTask();
+      await settle();
+      expect(save).toHaveBeenCalledOnce();
+      expect(status()).toBe('Зберігаємо…');
+      await later(700);
+      await settle();
+      expect(save.mock.calls.at(-1)![0]).toMatchObject({ title: 'Наш клас', sound: true });
+      expect(status()).toBe('✓ Збережено');
+    });
+
+    it('goes back to the title from before when it is left empty', async () => {
+      const { save, input, type, settle } = await titleSetup();
+      type('У');
+      await later(700);
+      type('');
+      await later(700);
+      await settle();
+      expect(input.value).toBe('');
+      input.dispatchEvent(new Event('change'));
+      await settle();
+      expect(input.value).toBe('Урок');
+      expect(save.mock.calls.at(-1)![0].title).toBe('Урок');
+    });
+  });
+
   describe('leaving', () => {
     it('waits for a recording that is still being stored before it lets the editor go', async () => {
       const { editor, recorder, settle } = await setup();
@@ -186,6 +252,25 @@ describe('TalkEditor cell dialog', () => {
       await settle();
       await nextTask();
       expect(answer).toBe(true);
+    });
+
+    it('asks before a fragment of an interrupted recording is lost', async () => {
+      const { editor, root, recorder, settle } = await setup();
+      recorder().fragment.set({ blob: new Blob(['a']), durationMs: 900, interrupted: true });
+      await settle();
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+
+      let answer: boolean | undefined;
+      void editor.canLeave().then((leave: boolean) => (answer = leave));
+      await nextTask();
+      await settle();
+      const confirm = root.querySelector<HTMLDialogElement>('dialog.confirm-dialog')!;
+      expect(confirm.textContent).toContain('Вийти без уривка?');
+      button(confirm, 'Залишитись').click();
+      await nextTask();
+      expect(answer).toBe(false);
     });
 
     it('asks in the styled dialog when changes are unsaved, and honours both answers', async () => {

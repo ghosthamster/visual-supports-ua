@@ -6,6 +6,8 @@ export type RecorderState = 'idle' | 'starting' | 'recording' | 'stopping';
 export interface RecordedClip {
   blob: Blob;
   durationMs: number;
+  /** The recording ended by itself (a call, an unplugged microphone): this is only its start. */
+  interrupted?: true;
 }
 
 /** Candidates in order of preference; Safari only does mp4, Chrome and Firefox webm/ogg. */
@@ -31,6 +33,9 @@ export function recorderErrorMessage(error: unknown): string {
   return 'Не вдалося записати звук. Спробуйте ще раз.';
 }
 
+/** A timer this late means the page itself was frozen (an iPad with the app in the background). */
+const FROZEN_MS = 2000;
+
 /**
  * Records one short clip from the microphone. Provide per component: it releases the microphone
  * and the timer when destroyed.
@@ -43,6 +48,8 @@ export class VoiceRecorderService implements OnDestroy {
   private timer?: ReturnType<typeof setInterval>;
   private startedAt = 0;
   private resolve?: (clip: RecordedClip | undefined) => void;
+  /** The teacher or the time limit ended this recording while the microphone was still working. */
+  private complete = false;
   /** Bumped by every `record()` and `cancel()`, so a stale microphone request can tell. */
   private session = 0;
 
@@ -59,6 +66,12 @@ export class VoiceRecorderService implements OnDestroy {
   /**
    * Starts recording; the promise resolves with the clip after `stop()` or after the time limit,
    * or with undefined when it failed or was cancelled (see `error`).
+   *
+   * A clip that ended any other way is marked `interrupted`: the recorder stopped by itself, or
+   * the system ended or muted the microphone. Mute counts because iOS mutes the track for a call
+   * or another app instead of ending it, and the rest would be silence. A hidden page does not
+   * count: on a computer the teacher may read the text from another window while recording, and
+   * where hiding does take the microphone away the track is muted or ended as well.
    */
   async record(): Promise<RecordedClip | undefined> {
     this.error.set('');
@@ -97,6 +110,12 @@ export class VoiceRecorderService implements OnDestroy {
         recorder.onstop = () => {
           if (this.recorder === recorder) this.finish(chunks);
         };
+        this.complete = false;
+        for (const track of stream.getTracks()) {
+          track.onended = track.onmute = () => {
+            if (this.recorder === recorder && this.state() === 'recording') this.stopRecorder();
+          };
+        }
         this.startedAt = Date.now();
         this.elapsedMs.set(0);
         recorder.start();
@@ -104,7 +123,8 @@ export class VoiceRecorderService implements OnDestroy {
         this.timer = setInterval(() => {
           const elapsed = Date.now() - this.startedAt;
           this.elapsedMs.set(Math.min(elapsed, MAX_RECORDING_MS));
-          if (elapsed >= MAX_RECORDING_MS) this.stop();
+          if (elapsed >= MAX_RECORDING_MS + FROZEN_MS) this.stopRecorder();
+          else if (elapsed >= MAX_RECORDING_MS) this.stop();
         }, 100);
       });
     } catch (error) {
@@ -117,6 +137,15 @@ export class VoiceRecorderService implements OnDestroy {
 
   /** Ends the recording; `record()` then resolves with the clip. */
   stop(): void {
+    if (!this.recorder || this.recorder.state === 'inactive') return;
+    // The event that says the microphone is gone may still be on its way.
+    this.complete = !this.stream
+      ?.getTracks()
+      .some((track) => track.readyState === 'ended' || track.muted);
+    this.stopRecorder();
+  }
+
+  private stopRecorder(): void {
     const recorder = this.recorder;
     if (recorder && recorder.state !== 'inactive') {
       try {
@@ -154,10 +183,16 @@ export class VoiceRecorderService implements OnDestroy {
     this.release();
     if (message) this.error.set(message);
     if (!chunks || !blob.size || !isAudioMimeType(type)) {
-      if (chunks) this.error.set('Запис порожній. Перевірте мікрофон і спробуйте ще раз.');
+      if (chunks) {
+        this.error.set(
+          this.complete
+            ? 'Запис порожній. Перевірте мікрофон і спробуйте ще раз.'
+            : 'Запис перервався, нічого не записано. Перевірте мікрофон і спробуйте ще раз.',
+        );
+      }
       resolve(undefined);
     } else {
-      resolve({ blob, durationMs });
+      resolve({ blob, durationMs, ...(this.complete ? {} : { interrupted: true as const }) });
     }
   }
 

@@ -822,20 +822,47 @@ describe('Board routes', () => {
       expect(board.title).toBe('Швидко');
     });
 
-    it('guards closing the tab only while saving has failed', async () => {
+    it('guards closing the tab from the first keystroke until the edit is stored', async () => {
       await edit();
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      const saved = new Event('beforeunload', { cancelable: true });
-      window.dispatchEvent(saved);
-      expect(saved.defaultPrevented).toBe(false);
+      const guarded = () => {
+        const unload = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(unload);
+        return unload.defaultPrevented;
+      };
+      expect(guarded()).toBe(false);
+      let finish!: () => void;
+      repo.save.mockImplementationOnce(async (changed) => {
+        await new Promise<void>((resolve) => (finish = resolve));
+        return (board = { ...changed, updatedAt: board.updatedAt + 1 });
+      });
+      type('.board-title', 'Щойно введено');
+      expect(guarded()).toBe(true); // waiting for a pause in typing
+      await vi.advanceTimersByTimeAsync(500);
+      expect(repo.save).toHaveBeenCalledOnce();
+      expect(guarded()).toBe(true); // being written
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(guarded()).toBe(false);
+
       repo.save.mockRejectedValueOnce(new Error('storage unavailable'));
       type('.board-title', 'Не збережеться');
       await vi.advanceTimersByTimeAsync(500);
       harness.detectChanges();
       expect(el('.status').textContent).toContain('Не вдалося зберегти');
-      const failed = new Event('beforeunload', { cancelable: true });
-      window.dispatchEvent(failed);
-      expect(failed.defaultPrevented).toBe(true);
+      expect(guarded()).toBe(true);
+    });
+
+    it('does not ask a child about a tap that is still being stored', async () => {
+      await harness.navigateByUrl('/board/a/show');
+      await settle();
+      repo.setDone.mockReturnValueOnce(new Promise(() => undefined));
+      el('button.symbol-card').click();
+      await settle();
+      expect(repo.setDone).toHaveBeenCalledOnce();
+      const unload = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(unload);
+      expect(unload.defaultPrevented).toBe(false);
     });
   });
 

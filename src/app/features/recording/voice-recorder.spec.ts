@@ -207,4 +207,112 @@ describe('VoiceRecorder', () => {
     await tick(MAX_RECORDING_MS + 300);
     expect(root.contains(document.activeElement)).toBe(true);
   });
+
+  describe('an interrupted recording', () => {
+    const removed = vi.fn();
+    beforeEach(() => {
+      removed.mockClear();
+      fixture.componentInstance.removed.subscribe(removed);
+      fixture.componentRef.setInput('recordingId', 'old');
+      fixture.detectChanges();
+    });
+
+    /** The recorder stops by itself, as when a call takes the microphone. */
+    async function interrupt(start = 'Перезаписати') {
+      const recorders: FakeRecorder[] = [];
+      vi.stubGlobal(
+        'MediaRecorder',
+        class extends FakeRecorder {
+          constructor() {
+            super();
+            recorders.push(this);
+          }
+        },
+      );
+      button(start)!.click();
+      await tick(1200);
+      recorders.at(-1)!.stop();
+      await tick();
+    }
+
+    it('keeps the old clip and stores nothing until the teacher chooses', async () => {
+      await interrupt();
+      expect(add).not.toHaveBeenCalled();
+      expect(recorded).toEqual([]);
+      expect(root.querySelector('[role=alert]')?.textContent).toContain('Запис перервався');
+      expect(root.querySelector('[role=alert]')?.textContent).toContain('Попередній запис');
+      expect(fixture.componentInstance.busy()).toBe(true);
+      expect(fixture.componentInstance.pendingStore()).toBeUndefined();
+      expect(document.activeElement).toBe(button('Прослухати уривок'));
+
+      button('Залишити попередній запис')!.click();
+      await tick();
+      expect(add).not.toHaveBeenCalled();
+      expect(removed).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.busy()).toBe(false);
+      expect(button('Прослухати')).toBeDefined();
+      expect(root.querySelector('[role=alert]')).toBeNull();
+    });
+
+    it('hands the fragment over when the teacher takes it', async () => {
+      await interrupt();
+      button('Використати уривок')!.click();
+      await tick();
+      expect(add).toHaveBeenCalledOnce();
+      expect(recorded).toEqual(['clip-1']);
+      expect(fixture.componentInstance.busy()).toBe(false);
+      expect(button('Використати уривок')).toBeUndefined();
+    });
+
+    it('keeps the fragment when storing it fails or a new attempt is cancelled', async () => {
+      await interrupt();
+      add.mockRejectedValueOnce(new Error('Запис закороткий. Запишіть довше.'));
+      button('Використати уривок')!.click();
+      await tick();
+      expect(root.textContent).toContain('Запис закороткий');
+      button('Записати ще раз')!.click();
+      await tick();
+      button('Скасувати')!.click();
+      await tick();
+      expect(button('Використати уривок')).toBeDefined();
+      expect(recorded).toEqual([]);
+    });
+
+    it('keeps the fragment when a complete new recording cannot be stored', async () => {
+      await interrupt();
+      add.mockRejectedValueOnce(new Error('Запис закороткий. Запишіть довше.'));
+      button('Записати ще раз')!.click();
+      await tick();
+      button('Зупинити запис')!.click();
+      await tick();
+      expect(root.textContent).toContain('Запис закороткий');
+      expect(button('Використати уривок')).toBeDefined();
+      expect(recorded).toEqual([]);
+    });
+
+    it('replaces the fragment by a complete new recording', async () => {
+      await interrupt();
+      button('Записати ще раз')!.click();
+      await tick();
+      button('Зупинити запис')!.click();
+      await tick();
+      expect(add).toHaveBeenCalledOnce();
+      expect(recorded).toEqual(['clip-1']);
+      expect(button('Використати уривок')).toBeUndefined();
+    });
+
+    it('asks about a first recording too, and drops the fragment for another page', async () => {
+      fixture.componentRef.setInput('recordingId', undefined);
+      fixture.componentRef.setInput('drafts', new Map());
+      fixture.detectChanges();
+      await interrupt('Записати голос');
+      expect(root.querySelector('[role=alert]')?.textContent).not.toContain('Попередній запис');
+      expect(button('Відкинути уривок')).toBeDefined();
+      fixture.componentRef.setInput('drafts', new Map());
+      await tick();
+      expect(button('Використати уривок')).toBeUndefined();
+      expect(fixture.componentInstance.busy()).toBe(false);
+      expect(add).not.toHaveBeenCalled();
+    });
+  });
 });

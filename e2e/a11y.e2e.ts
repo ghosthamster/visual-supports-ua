@@ -123,6 +123,54 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('an editor with an empty field', async ({ page }) => {
+      for (const [path, card, field] of [
+        ['/keyrings', '.preset-card', 'Підпис картки 1'],
+        ['/scales', '.template-card', 'Підпис рівня 1'],
+      ]) {
+        await page.goto(path);
+        await page.locator(card).first().click();
+        await page.getByLabel(field, { exact: true }).fill('');
+        await expect(page.locator('app-save-problem')).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expectNoSeriousViolations(page);
+      }
+    });
+
+    test('an interrupted recording', async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => undefined }] }) },
+        });
+        Object.defineProperty(window, 'MediaRecorder', {
+          value: class {
+            state = 'inactive';
+            mimeType = 'audio/wav';
+            ondataavailable?: (event: { data: Blob }) => void;
+            onstop?: () => void;
+            start() {
+              this.state = 'recording';
+              setTimeout(() => {
+                this.state = 'inactive';
+                this.ondataavailable?.({ data: new Blob(['voice']) });
+                this.onstop?.();
+              }, 200);
+            }
+          },
+        });
+      });
+      await page.goto('/scales');
+      await page.locator('.template-card').first().click();
+      await page
+        .getByRole('button', { name: /^Записати голос/ })
+        .first()
+        .click();
+      await expect(page.getByRole('button', { name: 'Прослухати уривок' })).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    });
+
     test('talk editor, cell dialog, child view and print preview', async ({ page }) => {
       await page.goto('/talk');
       await page.getByRole('button', { name: 'Урок' }).click();
@@ -281,6 +329,9 @@ for (const theme of THEMES) {
       const picker = page.getByRole('dialog', { name: 'Вибір символу' });
       await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('пити');
       await expect(picker.locator('[data-tile^="search:"]').first()).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await picker.getByText('Вигляд людей').click();
+      await expect(picker.getByLabel('Колір шкіри')).toBeVisible();
       await expectNoSeriousViolations(page);
     });
 

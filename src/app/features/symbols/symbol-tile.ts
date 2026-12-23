@@ -50,7 +50,11 @@ import { SymbolImage } from './symbol-image';
     .pic {
       display: block;
       width: 100%;
-      aspect-ratio: 1;
+      aspect-ratio: var(--symbol-tile-ratio, 1);
+      /* The ratio decides the height, not the picture inside. */
+      min-height: 0;
+      max-height: var(--symbol-tile-picture-max, none);
+      overflow: hidden;
       border-radius: var(--radius-md, 12px);
       background: var(--color-pictogram-bg, #fff);
     }
@@ -62,7 +66,7 @@ import { SymbolImage } from './symbol-image';
     }
     .cap {
       font-family: var(--font-board, Nunito, sans-serif);
-      font-size: var(--text-lg, 1.25rem);
+      font-size: var(--symbol-tile-font, var(--text-lg, 1.25rem));
       font-weight: 800;
       line-height: 1.2;
       overflow-wrap: anywhere;

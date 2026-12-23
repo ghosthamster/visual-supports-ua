@@ -103,3 +103,28 @@ test.describe('board editor: «Ще дії» on a phone', () => {
     await expect(settings).toHaveCSS('position', 'sticky');
   });
 });
+
+test('closing the tab right after typing asks first, and staying keeps the edit', async ({
+  page,
+}) => {
+  await openEditor(page);
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => {
+    asked.push(dialog.type());
+    void dialog.dismiss();
+  });
+  const title = page.getByLabel('Назва дошки');
+  await title.fill('Щойно введено');
+  await page.evaluate(() => location.reload());
+  await expect.poll(() => asked).toEqual(['beforeunload']);
+  await expect(page.locator('.editor-bar .status')).toContainText('✓ Збережено');
+
+  // Once it is stored nothing is asked.
+  page.once('dialog', (dialog) => {
+    asked.push(dialog.type());
+    void dialog.accept();
+  });
+  await page.reload();
+  await expect(title).toHaveValue('Щойно введено');
+  expect(asked).toHaveLength(1);
+});
