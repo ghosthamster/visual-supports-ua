@@ -30,6 +30,9 @@ describe('cards that may not meet in «Покажи…»', () => {
     ['людина', 'кухар'],
     ['погода', 'дощ'],
     ['йти', 'крокувати'],
+    ['куртка', 'одягати куртку'],
+    ['троянда', 'трояндовий кущ'],
+    ['ковзани', 'кататися на ковзанах'],
   ])('keeps «%s» away from «%s», both ways round', (a, b) => {
     expect(cardsConflict(a, b)).toBe(true);
     expect(cardsConflict(b, a)).toBe(true);
