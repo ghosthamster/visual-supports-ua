@@ -137,6 +137,25 @@ for (const theme of THEMES) {
       }
     });
 
+    test('story search: matches, an empty category, nothing found, a board search', async ({
+      page,
+    }) => {
+      for (const [url, text] of [
+        ['/stories?q=лікар&category=health', 'Знайдено:'],
+        ['/stories?q=ліфт&category=feelings', 'У цьому розділі збігів немає.'],
+        ['/stories?q=qwertyuiop', 'Спробуйте інше слово'],
+      ]) {
+        await page.goto(url);
+        await expect(page.getByText(text)).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expectNoSeriousViolations(page);
+      }
+      await page.goto('/templates');
+      await page.getByRole('searchbox').fill('перукаря');
+      await expect(page.getByRole('link', { name: /готову історію/ })).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test('an interrupted recording', async ({ page }) => {
       await page.addInitScript(() => {
         Object.defineProperty(navigator, 'mediaDevices', {

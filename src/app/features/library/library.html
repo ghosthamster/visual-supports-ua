@@ -197,6 +197,9 @@
     } @else {
       <p role="status">Завантажуємо дошки…</p>
     }
+    @if (query().trim() && visible()?.length === 0) {
+      <app-ready-stories-link [query]="query()" />
+    }
     <p class="open-file">
       <button type="button" class="quiet" (click)="chooser.click()">Відкрити файл дошки</button>
       <input

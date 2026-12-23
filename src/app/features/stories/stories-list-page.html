@@ -36,6 +36,47 @@
      first saved item arrives; only the saved section moves in front of it. -->
 <!-- Outside the moving sections, so the live region exists before any message. -->
 <p class="status-note" role="status">{{ status() }}</p>
+<div class="finder" role="search">
+  <label class="search">
+    Пошук історій
+    <span class="field">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15 15 6 6" stroke-linecap="round" />
+      </svg>
+      <input
+        #search
+        type="search"
+        placeholder="Наприклад: лікар"
+        autocomplete="off"
+        [value]="query()"
+        (input)="setQuery(search.value)"
+        (change)="saveFilter()"
+      />
+    </span>
+  </label>
+  <p class="found" role="status">{{ foundText() }}</p>
+</div>
+@if (nothingFound()) {
+  <div class="empty">
+    <h2>Нічого не знайдено</h2>
+    <p>
+      {{
+        stories()?.length
+          ? 'Немає ні серед ваших історій, ні серед готових.'
+          : 'Серед готових історій такої немає.'
+      }}
+      Спробуйте інше слово або створіть власну історію.
+    </p>
+    <button type="button" (click)="clearQuery()">Очистити пошук</button>
+  </div>
+}
 @if (savedFirst()) {
   <ng-container *ngTemplateOutlet="savedSection" />
 }
@@ -45,8 +86,14 @@
 }
 
 <ng-template #readySection>
-  <section aria-labelledby="ready-stories">
+  <section [hidden]="nothingFound()" aria-labelledby="ready-stories">
     <h2 id="ready-stories">Готові шаблони</h2>
+    <app-filter-chips
+      label="Розділ готових історій"
+      [chips]="chips()"
+      [value]="category()"
+      (valueChange)="setCategory($event)"
+    />
     <div class="templates" id="story-templates">
       @for (item of shownTemplates(); track item.template.id) {
         <div class="template">
@@ -76,13 +123,24 @@
           <a
             class="preview-link"
             [routerLink]="['/stories/ready', item.template.id]"
+            [queryParams]="filterParams()"
             [attr.aria-label]="'Переглянути історію «' + item.template.title + '»'"
             >Переглянути</a
           >
         </div>
       }
     </div>
-    @if (savedFirst()) {
+    @if (!shownTemplates().length) {
+      <div class="none">
+        <p>{{ noReadyText() }}</p>
+        @if (readyMatches().length) {
+          <button type="button" (click)="showAllCategories()">
+            Показати в усіх розділах ({{ readyMatches().length }})
+          </button>
+        }
+      </div>
+    }
+    @if (savedFirst() && !filtering()) {
       <button
         type="button"
         class="gallery-link quiet"
@@ -97,30 +155,8 @@
 </ng-template>
 
 <ng-template #savedSection>
-  <section aria-labelledby="saved-stories">
-    <div class="row between">
-      <h2 id="saved-stories">Збережені історії</h2>
-      <label class="search">
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          aria-hidden="true"
-        >
-          <circle cx="10" cy="10" r="7" />
-          <path d="m15 15 6 6" stroke-linecap="round" />
-        </svg>
-        <input
-          #search
-          type="search"
-          placeholder="Пошук за назвою"
-          aria-label="Пошук за назвою"
-          [value]="query()"
-          (input)="query.set(search.value)"
-        />
-      </label>
-    </div>
+  <section [hidden]="nothingFound()" aria-labelledby="saved-stories">
+    <h2 id="saved-stories">Збережені історії</h2>
     @if (loadFailed()) {
       <p role="alert">
         Не вдалося відкрити збережені історії. Можливо, браузер блокує сховище (приватний режим) або
@@ -138,10 +174,22 @@
           }
         </div>
       } @else if (stories()?.length) {
-        <div class="empty">
-          <h3>Історій не знайдено</h3>
-          <button type="button" (click)="query.set(''); profileId.set('')">Скинути фільтри</button>
+        <div class="none">
+          <p>
+            {{
+              selected()
+                ? 'У профілі «' +
+                  names().get(selected()) +
+                  (query().trim() ? '» таких історій немає.' : '» ще немає історій.')
+                : 'Серед ваших історій збігів немає.'
+            }}
+          </p>
+          @if (selected()) {
+            <button type="button" (click)="showAllProfiles()">Показати всі профілі</button>
+          }
         </div>
+      } @else if (query().trim()) {
+        <p>У вас ще немає збережених історій.</p>
       } @else {
         <div class="empty">
           <svg

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { inflateSync } from 'node:zlib';
 import { STORY_TEMPLATES } from '../src/app/features/stories/story-templates';
 import { expect, horizontalOverflow, test } from './fixtures';
@@ -514,4 +515,141 @@ test('a ready story can be read before making a copy of it', async ({ page }) =>
 
   await page.goto('/stories/ready/no-such-story');
   await expect(page.getByRole('heading', { name: 'Історію не знайдено' })).toBeVisible();
+});
+
+test.describe('finding a story on a phone', () => {
+  test.use({ viewport: { width: 390, height: 780 } });
+
+  const search = (page: Page) => page.getByRole('searchbox', { name: 'Пошук історій' });
+  const tiles = (page: Page) => page.locator('.template-tile');
+
+  test('search and category survive a preview, by link, by «Назад» and by reload', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    await search(page).fill('лікар');
+    await expect(tiles(page).first()).toContainText('Я йду до лікаря');
+    // Sections without a match do not push the results down.
+    await expect(page.locator('.chip')).toHaveText([/Усі/, /Здоров’я/, /Дім і родина/]);
+    await expect(page.getByText('У вас ще немає збережених історій')).toBeVisible();
+    const chip = page.getByRole('button', { name: /^Дім і родина/ });
+    await page.getByRole('button', { name: /^Здоров’я/ }).click();
+    const count = await tiles(page).count();
+    await expect(
+      page.getByRole('status').filter({ hasText: new RegExp(`«Здоров’я»\\s—\\s${count}$`) }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/category=health/);
+
+    const canonical = page.locator('link[rel="canonical"]');
+    await expect(canonical).toHaveAttribute('href', /\/stories$/);
+    const restored = async () => {
+      await expect(search(page)).toHaveValue('лікар');
+      await expect(page.getByRole('button', { name: /^Здоров’я/ })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(chip).toHaveAttribute('aria-pressed', 'false');
+      await expect(tiles(page)).toHaveCount(count);
+    };
+    const preview = page.getByRole('link', { name: 'Переглянути історію «Я йду до лікаря»' });
+    await preview.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Я йду до лікаря' })).toBeVisible();
+    await expect(canonical).toHaveAttribute('href', /\/stories\/ready\/doctor$/);
+    await page.getByRole('link', { name: '← Усі історії' }).click();
+    await restored();
+
+    await preview.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Я йду до лікаря' })).toBeVisible();
+    await page.goBack();
+    await restored();
+    await page.reload();
+    await restored();
+  });
+
+  test('typing by keyboard keeps the focus and the scroll, and one step back leaves the page', async ({
+    page,
+  }) => {
+    await page.goto('/about');
+    await page.goto('/stories');
+    await search(page).focus();
+    await page.keyboard.type('школа', { delay: 120 });
+    await expect(page).toHaveURL(/q=/);
+    await expect(search(page)).toBeFocused();
+    await expect(search(page)).toHaveValue('школа');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: /^Усі/ })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const top = await page.evaluate(() => {
+      window.scrollBy(0, 150);
+      return window.scrollY;
+    });
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/category=school/);
+    await expect(page.getByRole('button', { name: /^Школа/ })).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(top);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/about$/);
+  });
+
+  test('the teacher’s own stories stay first, and nothing found in either is said once', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Я йду до лікаря/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    await page.goto('/stories');
+    await expect(page.locator('app-story-card')).toHaveCount(1);
+    await search(page).fill('лікарі');
+    await expect(page.locator('app-story-card')).toHaveCount(1);
+    await expect(page.locator('section > h2')).toHaveText(['Збережені історії', 'Готові шаблони']);
+    await expect(page.getByText(/ваших історій\s—\s1, готових\s—\s\d+/)).toBeVisible();
+
+    await search(page).fill('qwertyuiop');
+    await expect(page.getByRole('heading', { name: 'Нічого не знайдено' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Збережені історії' })).toBeHidden();
+    await page.getByRole('button', { name: 'Очистити пошук' }).click();
+    await expect(search(page)).toBeFocused();
+    await expect(page.locator('app-story-card')).toHaveCount(1);
+  });
+
+  test('search, chips and messages fit narrow screens and enlarged text', async ({ page }) => {
+    for (const url of [
+      '/stories?q=лікар',
+      '/stories?q=ліфт&category=feelings',
+      '/stories?q=qwertyuiop',
+    ]) {
+      await page.goto(url);
+      await expect(search(page)).toBeVisible();
+      for (const size of [16, 24]) {
+        await page.addStyleTag({ content: `html { font-size: ${size}px !important; }` });
+        for (const width of [320, 390]) {
+          await page.setViewportSize({ width, height: 780 });
+          expect(await horizontalOverflow(page), `${url} ${size}px ${width}`).toBe(0);
+          const cut = await page
+            .locator('main :is(a, button, input)')
+            .evaluateAll((all) =>
+              all
+                .filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+                .map((el) => el.textContent?.trim()),
+            );
+          expect(cut, `${url} ${size}px ${width}`).toEqual([]);
+        }
+      }
+    }
+  });
+
+  test('a board search that finds nothing leads to the ready stories', async ({ page }) => {
+    for (const [url, name] of [
+      ['/', 'Пошук за назвою'],
+      ['/templates', 'Пошук готових дошок'],
+    ]) {
+      await page.goto(url);
+      await page.getByRole('searchbox', { name }).fill('перукаря');
+      await page.getByRole('link', { name: 'Знайдено 1 готову історію' }).click();
+      await expect(search(page)).toHaveValue('перукаря');
+      await expect(tiles(page)).toHaveCount(1);
+    }
+  });
 });
