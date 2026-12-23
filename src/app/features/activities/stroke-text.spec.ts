@@ -83,6 +83,13 @@ describe('written text', () => {
     expect(write('’').starts).toEqual([]);
   });
 
+  it('keeps the two dots of ї closer to each other than to those of the next letter', () => {
+    for (const text of ['її', 'ЇЇ']) {
+      const [first, second, next] = write(text).dots.map(({ x }) => x);
+      expect(next - second, text).toBeGreaterThan((second - first) * 1.25);
+    }
+  });
+
   it('writes a word with an unknown character in the font and keeps the others', () => {
     const written = write('мама Anna-1');
     expect(written.fontWords.map(({ text }) => text)).toEqual(['Anna-1']);
