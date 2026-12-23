@@ -62,8 +62,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 - **Adding a section:**
   1. a lazy route;
   2. a nav entry (usually under «Більше»);
-  3. `CANONICAL_SECTIONS` in `src/app/core/app-title-strategy.ts`;
-  4. `public/sitemap.xml` (`scripts/seo.test.mjs` keeps 3 and 4 equal);
+  3. a title in `src/app/core/section-titles.json`: say what a teacher would search for;
+  4. a description in `scripts/section-descriptions.json` (170 characters at most). The build makes
+     the page's HTML and its sitemap entry from 3 and 4;
   5. an e2e spec;
   6. axe checks in `e2e/a11y.e2e.ts`;
   7. a README entry.
@@ -125,12 +126,16 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 3. `preload-chunks.mjs` adds per-route `modulepreload` hints. It follows **static imports only**
    (so lazy chunks stay lazy) and re-hashes `index.html` in `ngsw.json`. If that hash is wrong,
    service-worker updates break; `npm run test:sw` checks it.
-4. `csp-headers.mjs` adds the sha256 hashes of `index.html`'s inline scripts to `script-src` in
+4. `public-pages.mjs` writes one HTML file per section and built-in card set (`stories.html`,
+   `sets/emotions.html`) with its own title, description, canonical link and no-JavaScript text, and
+   `sitemap.xml`. Without it search engines and link previews see the home page at every address.
+   It expects exactly one of each tag in `index.html`, else the build fails.
+5. `csp-headers.mjs` adds the sha256 hashes of `index.html`'s inline scripts to `script-src` in
    the built `_headers`, so a new inline script needs no policy edit. An inline event handler
    (`onload=…`) fails the build, because hashes cannot allow it. A new external origin (images,
    fetch, audio) must be added to the policy in `public/_headers`; `npm run test:csp` checks the
    main pages against the built policy.
-5. `immutable-headers.mjs` writes Cloudflare `_headers`. Cloudflare allows at most **100 rules**,
+6. `immutable-headers.mjs` writes Cloudflare `_headers`. Cloudflare allows at most **100 rules**,
    and the build is at about 94. Lazy sections should share one chunk per section, not one chunk
    per page.
 

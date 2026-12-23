@@ -3,7 +3,7 @@ import { Title } from '@angular/platform-browser';
 import { provideRouter, Router, TitleStrategy } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import { routes } from '../app.routes';
-import { APP_TITLE, AppTitleStrategy } from './app-title-strategy';
+import { APP_TITLE, AppTitleStrategy, HOME_TITLE } from './app-title-strategy';
 
 describe('AppTitleStrategy', () => {
   it('sets the document title from route title and data.title across navigations', async () => {
@@ -18,7 +18,15 @@ describe('AppTitleStrategy', () => {
     expect(title.getTitle()).toBe(`Про проєкт — ${APP_TITLE}`);
 
     await router.navigateByUrl('/');
-    expect(title.getTitle()).toBe(`Мої дошки — ${APP_TITLE}`);
+    expect(title.getTitle()).toBe(HOME_TITLE);
+
+    // A public section has a title for search results; pages below it keep their own.
+    await router.navigateByUrl('/stories?x=1');
+    expect(title.getTitle()).toBe(`Соціальні історії для дітей з аутизмом — ${APP_TITLE}`);
+    await router.navigateByUrl('/stories/abc/print');
+    expect(title.getTitle()).toBe(`Друк історії — ${APP_TITLE}`);
+    await router.navigateByUrl('/sets/emotions');
+    expect(title.getTitle()).toBe(`Картки «Емоції» для друку — ${APP_TITLE}`);
   });
 
   it('points the canonical link at the current section, and at the home page for private routes', async () => {
@@ -54,6 +62,12 @@ describe('AppTitleStrategy', () => {
     expect(ogUrl.content).toBe('https://visualhelp.party/keyrings');
     await router.navigateByUrl('/keyrings/abc/print');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/keyrings');
+
+    // Each built-in card set is a public page of its own; an unknown one belongs to the list.
+    await router.navigateByUrl('/sets/emotions');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/sets/emotions');
+    await router.navigateByUrl('/sets/no-such-set');
+    expect(link.getAttribute('href')).toBe('https://visualhelp.party/sets');
 
     await router.navigateByUrl('/board/abc/edit');
     expect(link.getAttribute('href')).toBe('https://visualhelp.party/');
