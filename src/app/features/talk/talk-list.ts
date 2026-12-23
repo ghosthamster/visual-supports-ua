@@ -1,11 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { from } from 'rxjs';
 import { announceText } from '../../core/announce';
+import { liveQuerySignal } from '../../core/live-query-signal';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
+import { saveErrorMessage } from '../../core/storage-errors';
 import { TalkBoard } from '../../core/talk-board';
 import { SymbolImage } from '../symbols/symbol-image';
 import { starter, Topic, TOPICS } from './topics';
@@ -31,6 +31,13 @@ import { savedFirst } from '../../core/saved-first';
         </button>
       </div>
     </header>
+    @if (loadFailed()) {
+      <p role="alert">
+        Не вдалося відкрити збережені дошки. Можливо, браузер блокує сховище (приватний режим) або
+        інша вкладка із цим застосунком не дає його оновити. Закрийте інші вкладки й оновіть
+        сторінку.
+      </p>
+    }
     @if (error()) {
       <p role="alert">{{ error() }}</p>
     }
@@ -139,21 +146,14 @@ export class TalkList {
     ...topic,
     picture: starter(topic).pictures[topic.preview],
   }));
-  protected readonly boards = signal<TalkBoard[] | undefined>(undefined);
+  private readonly boardsQuery = liveQuerySignal<TalkBoard[]>(this.repo.boards);
+  protected readonly boards = this.boardsQuery.value;
+  protected readonly loadFailed = this.boardsQuery.failed;
   /** Saved items come first once there are some; see savedFirst. */
   protected readonly savedFirst = savedFirst(this.boards);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly status = signal('');
-
-  constructor() {
-    from(this.repo.boards)
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (boards) => this.boards.set(boards),
-        error: () => this.error.set('Не вдалося завантажити дошки.'),
-      });
-  }
 
   protected async create(topic?: Topic) {
     if (this.busy()) return;
@@ -163,8 +163,13 @@ export class TalkList {
       const preset = topic && starter(topic);
       const board = await this.repo.create(topic?.title, preset?.cells, preset?.pictures);
       await this.router.navigate(['/talk', board.id]);
-    } catch {
-      this.error.set('Не вдалося створити дошку. Перевірте, чи є вільне місце на пристрої.');
+    } catch (error) {
+      this.error.set(
+        saveErrorMessage(
+          error,
+          'Не вдалося створити дошку. Перевірте, чи є вільне місце на пристрої.',
+        ),
+      );
     } finally {
       this.busy.set(false);
     }
@@ -185,8 +190,8 @@ export class TalkList {
       await this.repo.delete(board.id);
       deleted = true;
       announceText(this.status, `Дошку «${board.title}» видалено.`);
-    } catch {
-      this.error.set('Не вдалося видалити дошку.');
+    } catch (error) {
+      this.error.set(saveErrorMessage(error, 'Не вдалося видалити дошку.'));
     } finally {
       this.busy.set(false);
       dialog.close();
