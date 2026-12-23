@@ -55,6 +55,7 @@
         type="search"
         placeholder="Наприклад: лікар"
         autocomplete="off"
+        [attr.maxlength]="maxQueryLength"
         [value]="query()"
         (input)="setQuery(search.value)"
         (change)="saveFilter()"
@@ -65,7 +66,7 @@
 </div>
 @if (nothingFound()) {
   <div class="empty">
-    <h2>Нічого не знайдено</h2>
+    <h2 id="nothing-found" tabindex="-1">Нічого не знайдено</h2>
     <p>
       {{
         stories()?.length

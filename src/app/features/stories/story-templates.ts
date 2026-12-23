@@ -39,7 +39,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Я йду до перукаря',
     summary: 'Підготовка до стрижки крок за кроком',
     categories: ['routines', 'outings'],
-    keywords: ['стрижка', 'перукарня', 'волосся'],
+    keywords: ['стрижка', 'перукарня', 'волосся', 'постригтися', 'підстригтися'],
     preview: ['розчесатися', 'ножиці', 'навушники', 'готово'],
     pages: [
       {
@@ -69,7 +69,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Коли звучить тривога',
     summary: 'Зрозумілі кроки переходу до укриття',
     categories: ['safety'],
-    keywords: ['сирена', 'укриття', 'бомбосховище'],
+    keywords: ['сирена', 'укриття', 'бомбосховище', 'страх'],
     preview: ['повітряна тривога', 'навушники', 'укриття', 'книга'],
     pages: [
       {
@@ -133,7 +133,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Я мию руки',
     summary: 'Послідовність миття рук перед їжею та після прогулянки',
     categories: ['routines'],
-    keywords: ['мило', 'гігієна'],
+    keywords: ['мило', 'гігієна', 'мити', 'помити'],
     preview: ['мити руки', 'кран', 'мило', 'рушник'],
     pages: [
       {
@@ -573,7 +573,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'У гостях у бабусі й дідуся',
     summary: 'Поїздка в гості, привітання та спокійний відпочинок',
     categories: ['home', 'outings'],
-    keywords: ['гості', 'родина'],
+    keywords: ['гості', 'родина', 'сім’я'],
     preview: ['бабуся', 'дідусь', 'привіт', 'чай'],
     pages: [
       {
@@ -845,7 +845,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Купання і миття голови',
     summary: 'Тепла вода, шампунь і м’який рушник',
     categories: ['routines'],
-    keywords: ['ванна', 'душ', 'гігієна'],
+    keywords: ['ванна', 'душ', 'гігієна', 'купатися', 'помити', 'мити'],
     preview: ['прийняти ванну', 'шампунь', 'помити голову', 'рушник'],
     pages: [
       {
@@ -879,7 +879,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Я чищу зуби',
     summary: 'Простий порядок чищення зубів вранці та ввечері',
     categories: ['routines'],
-    keywords: ['щітка', 'паста', 'гігієна'],
+    keywords: ['щітка', 'паста', 'гігієна', 'чистити', 'почистити'],
     preview: ['зубна щітка', 'видавлювати пасту', 'чистити зуби', 'полоскати'],
     pages: [
       {
@@ -1151,7 +1151,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'День фотографій',
     summary: 'Як проходить фотографування у школі чи садочку',
     categories: ['school'],
-    keywords: ['фото', 'фотограф'],
+    keywords: ['фото', 'фотограф', 'дитячий садок'],
     preview: ['фотограф', 'фотографувати', 'усміхатися', 'фото'],
     pages: [
       {
@@ -1185,7 +1185,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Коли хтось плаче',
     summary: 'Чому люди плачуть і як спокійно проявити турботу',
     categories: ['feelings'],
-    keywords: ['сльози', 'сум', 'плач'],
+    keywords: ['сльози', 'сум', 'плач', 'плакати'],
     preview: ['плакати', 'турбота', 'серветка', 'заспокоїтися'],
     pages: [
       {
@@ -1491,7 +1491,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Я підстригаю нігті',
     summary: 'Як спокійно підстригти нігті разом із дорослим',
     categories: ['routines'],
-    keywords: ['ножиці', 'гігієна'],
+    keywords: ['ножиці', 'гігієна', 'стригти', 'постригти'],
     preview: ['підстригти нігті', 'ножиці для нігтів', 'пилка для нігтів', 'готово'],
     pages: [
       {
@@ -1525,7 +1525,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Я одягаюся і взуваюся',
     summary: 'Послідовність одягання: одяг, взуття, шнурки й куртка',
     categories: ['routines'],
-    keywords: ['вдягання', 'одяг', 'взуття'],
+    keywords: ['вдягання', 'одяг', 'взуття', 'одягатися', 'вдягатися', 'взуватися'],
     preview: ['одягнутися', "зав'язати шнурки", 'одягати куртку', 'готово'],
     pages: [
       {
@@ -1729,7 +1729,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Новий брат чи сестра',
     summary: 'Що змінюється вдома, коли з’являється немовля, і що лишається таким самим',
     categories: ['home'],
-    keywords: ['малюк', 'немовля', 'родина'],
+    keywords: ['малюк', 'немовля', 'родина', 'братик', 'сестричка', 'сім’я'],
     preview: ['немовля', 'мама і тато', 'обійми мене', 'брат'],
     pages: [
       {
@@ -1831,7 +1831,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Коли я злюся',
     summary: 'Що я відчуваю, коли злюся, і що допомагає мені заспокоїтися',
     categories: ['feelings'],
-    keywords: ['злість', 'гнів'],
+    keywords: ['злість', 'гнів', 'злий', 'сердитий', 'істерика'],
     preview: ['злитися', 'кулак', 'подихати', 'подушка'],
     pages: [
       {
@@ -1898,8 +1898,8 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     id: 'parents-at-work',
     title: 'Коли батьки йдуть на роботу',
     summary: 'Як ми прощаємося вранці й зустрічаємося ввечері',
-    categories: ['home', 'routines'],
-    keywords: ['прощання', 'розлука', 'мама', 'тато'],
+    categories: ['home', 'routines', 'feelings'],
+    keywords: ['прощання', 'розлука', 'мама', 'тато', 'сім’я'],
     preview: ['мама і тато', 'прощатися', 'вчитель', 'вечір'],
     pages: [
       {

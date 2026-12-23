@@ -653,3 +653,32 @@ test.describe('finding a story on a phone', () => {
     }
   });
 });
+
+test('typing in the search while a new story opens does not cancel its editor', async ({
+  page,
+}) => {
+  await page.goto('/stories');
+  const search = page.getByRole('searchbox', { name: 'Пошук історій' });
+  await expect(search).toBeVisible();
+  // The editor's code arrives slowly, so the search is still on the screen meanwhile.
+  await page.route('**/*.js', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await page.getByRole('button', { name: /Нова історія/ }).click();
+  await search.pressSequentially('лік');
+  await page.waitForURL(/\/stories\/[^/?]+\/edit$/);
+});
+
+test('deleting the only story a search finds moves the focus to the message', async ({ page }) => {
+  await page.goto('/stories');
+  await page.getByRole('button', { name: /Нова історія/ }).click();
+  await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+  await page.locator('.story-title').fill('Унікум');
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  await page.goto('/stories?q=унікум');
+  await page.getByRole('button', { name: /^Інші дії для/ }).click();
+  await page.getByRole('button', { name: 'Видалити', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити' }).click();
+  await expect(page.getByRole('heading', { name: 'Нічого не знайдено' })).toBeFocused();
+});

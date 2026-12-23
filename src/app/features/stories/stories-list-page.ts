@@ -1,11 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
   viewChild,
@@ -30,6 +33,7 @@ import { StoryCard } from './story-card';
 import { pageCountLabel } from './story-pages';
 import {
   inCategory,
+  MAX_QUERY_LENGTH,
   searchReadyStories,
   searchSavedStories,
   type StoryCategoryFilter,
@@ -75,10 +79,13 @@ export class StoriesListPage {
   private readonly templateService = inject(StoryTemplateService);
   private readonly arasaac = inject(ArasaacClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly searchInput = viewChild.required<ElementRef<HTMLInputElement>>('search');
   private navigationGeneration = 0;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
 
+  protected readonly maxQueryLength = MAX_QUERY_LENGTH;
   /** The search and the category live in the address, so a story's preview can lead back to them. */
   protected readonly query = signal(this.route.snapshot.queryParamMap.get('q') ?? '');
   protected readonly category = signal(categoryFrom(this.route.snapshot.queryParamMap));
@@ -99,6 +106,14 @@ export class StoriesListPage {
       this.category.set(categoryFrom(params));
     });
     this.destroyRef.onDestroy(() => clearTimeout(this.saveTimer));
+    // Deleting the last story a search finds hides the heading that would get the focus.
+    let before = { query: '', count: 0 };
+    effect(() => {
+      const now = { query: this.query(), count: this.savedMatches()?.length ?? 0 };
+      const deleted = before.count > 0 && !now.count && before.query === now.query;
+      before = now;
+      if (deleted && this.nothingFound()) this.focusAfterRender('#nothing-found', true);
+    });
   }
 
   protected readonly readyTemplates = STORY_TEMPLATES.map((template) => ({
@@ -215,7 +230,7 @@ export class StoriesListPage {
     this.saveFilter();
   }
 
-  /** The buttons that call these disappear, so the focus goes to the search. */
+  /** The buttons that call these disappear, so the focus moves on. */
   protected clearQuery(): void {
     this.query.set('');
     this.saveFilter();
@@ -224,7 +239,8 @@ export class StoriesListPage {
 
   protected showAllCategories(): void {
     this.setCategory('all');
-    this.searchInput().nativeElement.focus();
+    // Not the search field: on a phone its keyboard would cover the stories just shown.
+    this.focusAfterRender('app-filter-chips [aria-pressed="true"]');
   }
 
   protected showAllProfiles(): void {
@@ -235,6 +251,8 @@ export class StoriesListPage {
   /** Puts the filter in the address without adding a step to «Назад» or scrolling the page. */
   protected saveFilter(): void {
     clearTimeout(this.saveTimer);
+    // A navigation of its own would cancel the one that opens a new story or another page.
+    if (this.creating() || (this.router.currentNavigation() && !this.isFilterNavigation())) return;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: this.filterParams(),
@@ -243,6 +261,17 @@ export class StoriesListPage {
       scroll: 'manual',
       info: FILTER_NAVIGATION,
     });
+  }
+
+  private focusAfterRender(selector: string, onlyIfLost = false): void {
+    afterNextRender(
+      () => {
+        const active = document.activeElement;
+        if (onlyIfLost && active && active !== document.body) return;
+        this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private isFilterNavigation(): boolean {

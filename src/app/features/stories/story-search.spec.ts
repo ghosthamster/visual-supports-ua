@@ -33,6 +33,56 @@ describe('story search', () => {
     }
   });
 
+  it('puts the story a teacher means first', () => {
+    for (const [query, id] of [
+      ['кров', 'blood-test'],
+      ['переїзд', 'moving-house'],
+      ['обійми', 'personal-space'],
+      ['поїзд', 'riding-train'],
+      ['перерва', 'recess'],
+      ['тривога', 'air-raid'],
+      ['страх', 'air-raid'],
+      ['купатися', 'bath-washing-hair'],
+      ['вдягатися', 'getting-dressed'],
+      ['постригтися', 'haircut'],
+      ['почистити зуби', 'brushing-teeth'],
+      ['помити руки', 'wash-hands'],
+      ['стригти нігті', 'nail-cutting'],
+      ['плакати', 'someone-crying'],
+      ['злий', 'feeling-angry'],
+      ['сестричка', 'new-sibling'],
+      ['братик', 'new-sibling'],
+      ['іграшок', 'sharing-toys'],
+      ['ліфтом', 'elevator'],
+      ['до лікаря', 'doctor'],
+      ['зубний лікар', 'dentist'],
+      ['магазину', 'going-to-shop'],
+      ['щепленн', 'vaccination'],
+      ['немає світла', 'power-outage'],
+      ['дитячий садок', 'photo-day'],
+      ['перший раз у школу', 'first-day-school'],
+      ['день народження', 'friends-birthday'],
+      ['чекати черги', 'waiting-turn'],
+    ]) {
+      expect(ids(query)[0], query).toBe(id);
+    }
+    expect(ids('сім’я')).toHaveLength(3);
+  });
+
+  it('does not take a word with a similar beginning for the same one', () => {
+    expect(ids('кров')).not.toContain('haircut');
+    expect(ids('світлофор')).toEqual([]);
+    expect(ids('страх')).not.toContain('cafeteria');
+    expect(ids('перерва').length).toBeLessThan(10);
+  });
+
+  it('finds the stories of a section by its name, after closer matches', () => {
+    expect(ids('поведінка')).toHaveLength(
+      STORY_TEMPLATES.filter((t) => inCategory(t, 'feelings')).length,
+    );
+    expect(ids('здоров’я').length).toBeGreaterThanOrEqual(8);
+  });
+
   it('needs every typed word', () => {
     expect(ids('йду до лікаря')[0]).toBe('doctor');
     expect(ids('лікар космос')).toEqual([]);
