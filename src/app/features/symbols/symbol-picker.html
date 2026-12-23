@@ -12,7 +12,7 @@
         type="button"
         class="btn"
         aria-label="Закрити вікно вибору символу"
-        [disabled]="busy()"
+        [disabled]="locked()"
         (click)="close()"
       >
         Закрити ✕
@@ -61,7 +61,7 @@
             <p class="privacy">Фото зберігається лише на цьому пристрої</p>
           }
           <div class="actions">
-            <button type="button" class="btn" [disabled]="busy()" (click)="back()">Назад</button>
+            <button type="button" class="btn" [disabled]="locked()" (click)="back()">Назад</button>
             <button
               type="submit"
               class="btn primary"

@@ -222,7 +222,7 @@ describe('SymbolPicker', () => {
     library.save.mockResolvedValue(saved);
     type('#picker-label', '  питво ');
     await submitConfirm();
-    expect(library.save).toHaveBeenCalledWith(unnamed, 'питво');
+    expect(library.save).toHaveBeenCalledWith(unnamed, 'питво', expect.any(AbortSignal));
     expect(picked).toEqual([saved]);
     expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(false);
   });
@@ -327,9 +327,47 @@ describe('SymbolPicker', () => {
       return save;
     }
 
-    it('locks Back, Close and Escape while saving and shows «Зберігаю…»', async () => {
-      await startSlowSave();
+    it.each([
+      ['Escape', () => dialogEl().dispatchEvent(new Event('cancel', { cancelable: true }))],
+      ['Back', () => el.querySelector<HTMLButtonElement>('.actions .btn')!.click()],
+    ])('%s cancels a slow download and returns to the results', async (_name, leave) => {
+      const save = await startSlowSave();
       expect(text('button[type=submit]')).toBe('Зберігаю…');
+      const signal = library.save.mock.lastCall![2] as AbortSignal;
+      expect(signal.aborted).toBe(false);
+      leave();
+      await settle();
+      expect(signal.aborted).toBe(true);
+      expect(dialogEl().hasAttribute('open')).toBe(true);
+      expect(el.querySelectorAll('app-symbol-tile')).toHaveLength(1);
+
+      // The cancelled save says nothing, and the next one works.
+      save.reject(new DOMException('cancelled', 'AbortError'));
+      await settle();
+      expect(el.querySelector('[role=alert]')).toBeNull();
+      library.save.mockResolvedValue(record({ favourite: false }));
+      await chooseFirstTile();
+      await submitConfirm();
+      expect(picked).toHaveLength(1);
+    });
+
+    it('closes during a slow download', async () => {
+      const save = await startSlowSave();
+      el.querySelector<HTMLButtonElement>('.top .btn')!.click();
+      await settle();
+      expect(dialogEl().hasAttribute('open')).toBe(false);
+      save.resolve(record());
+      await settle();
+      expect(picked).toEqual([]);
+    });
+
+    it('locks Back, Close and Escape while a photo is being written', async () => {
+      tabButton(3).click();
+      await settle();
+      await uploadFile(new File(['x'], 'a.png', { type: 'image/png' }));
+      type('#picker-label', 'дім');
+      photos.add.mockReturnValue(deferred<SymbolRecord>().promise);
+      await submitConfirm();
       const buttons = [...el.querySelectorAll<HTMLButtonElement>('.top .btn, .actions .btn')];
       expect(buttons.every((button) => button.disabled)).toBe(true);
       const cancel = new Event('cancel', { cancelable: true });

@@ -20,6 +20,20 @@ const API = 'https://api.arasaac.org/v1/pictograms';
 const cacheLimit = 100;
 const connectionError = 'Немає з’єднання з ARASAAC.';
 
+/** How long one request, its body included, may take before the app stops waiting. */
+export const ARASAAC_TIMEOUT_MS = 9_000;
+
+/**
+ * ARASAAC did not answer in time. A caller with more requests to make should drop them (see
+ * `lookup` in the symbol search and the templates' shared `network` controller): each would only
+ * wait as long again.
+ */
+export class ArasaacTimeoutError extends Error {
+  constructor() {
+    super('ARASAAC не відповідає. Перевірте інтернет і спробуйте ще раз.');
+  }
+}
+
 export function rethrowAbort(error: unknown, signal?: AbortSignal): void {
   if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') {
     throw error;
@@ -32,13 +46,27 @@ async function request<T>(
   signal: AbortSignal | undefined,
   read: (response: Response) => Promise<T>,
 ): Promise<T | undefined> {
+  // One signal for «cancelled» and «too long»: Safari 16 lacks `AbortSignal.any` and `.timeout`.
+  const controller = new AbortController();
+  const cancel = () => controller.abort(signal?.reason);
+  if (signal?.aborted) cancel();
+  signal?.addEventListener('abort', cancel);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, ARASAAC_TIMEOUT_MS);
   try {
-    const response = await fetch(url, { signal });
+    const response = await fetch(url, { signal: controller.signal });
     if (response.status === 404) return undefined;
     // A connection can also fail while reading the response body.
     if (response.ok) return await read(response);
   } catch (error) {
+    if (timedOut && !signal?.aborted) throw new ArasaacTimeoutError();
     rethrowAbort(error, signal);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
   }
   throw new Error(connectionError);
 }

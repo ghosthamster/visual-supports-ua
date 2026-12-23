@@ -99,6 +99,11 @@ export class SymbolPicker implements OnDestroy {
   protected readonly label = signal('');
   protected readonly favourite = signal(false);
   protected readonly busy = signal(false);
+  /**
+   * The dialog cannot be left while a photo or a rename is being written: that takes a moment and
+   * cannot be undone. Downloading a pictogram can take long, so leaving it cancels the download.
+   */
+  protected readonly locked = computed(() => this.busy() && this.pending()?.kind !== 'pick');
   protected readonly error = signal('');
   /** True while a chosen photo is being checked, before the confirm step. */
   protected readonly checking = signal(false);
@@ -118,6 +123,8 @@ export class SymbolPicker implements OnDestroy {
 
   private timer: ReturnType<typeof setTimeout> | undefined;
   private controller: AbortController | undefined;
+  /** The save in progress; aborted when the teacher leaves it. */
+  private saving: AbortController | undefined;
   private opener: HTMLElement | null = null;
   private loadToken = 0;
   /** True from open() until the matching close has been handled. */
@@ -160,8 +167,8 @@ export class SymbolPicker implements OnDestroy {
   }
 
   /**
-   * Closes the dialog and drops anything still in flight. The buttons in the dialog are disabled
-   * while a save runs; calling this directly abandons that save's result (it is not emitted).
+   * Closes the dialog and drops anything still in flight: a download is cancelled, and the result
+   * of any other save is abandoned (it is not emitted).
    */
   close(): void {
     const dialog = this.dialog().nativeElement;
@@ -173,15 +180,16 @@ export class SymbolPicker implements OnDestroy {
     this.session++;
     this.selection++;
     this.cancelSearch();
+    this.cancelSave();
     this.revokePreview();
   }
 
   // --- dialog events ---------------------------------------------------------------------
 
   protected onCancel(event: Event): void {
-    // Escape steps back from the confirm step first, and only then closes the dialog. A save
-    // cannot be cancelled, so Escape does nothing until it is done.
-    if (this.busy()) {
+    // Escape steps back from the confirm step first (that cancels a download), and only then closes
+    // the dialog.
+    if (this.locked()) {
       event.preventDefault();
     } else if (this.pending()) {
       event.preventDefault();
@@ -431,7 +439,8 @@ export class SymbolPicker implements OnDestroy {
   }
 
   protected back(): void {
-    if (this.busy()) return;
+    if (this.locked()) return;
+    this.cancelSave();
     this.selection++;
     this.revokePreview();
     this.pending.set(null);
@@ -463,45 +472,53 @@ export class SymbolPicker implements OnDestroy {
       return;
     }
     // Everything the save needs is read now: the form may be reset before the awaits finish.
-    const session = this.session;
+    const save = new AbortController();
+    this.saving = save;
     const wantFavourite = this.favourite();
     this.busy.set(true);
     this.error.set('');
     try {
       let record: SymbolRecord;
       if (pending.kind === 'pick') {
-        record = await this.library.save(pending.pick, label);
+        record = await this.library.save(pending.pick, label, save.signal);
       } else if (pending.kind === 'photo') {
         record = await this.photos.add(pending.file, label);
       } else {
         record = { ...pending.record, labelUk: label, lastUsedAt: Date.now() };
         if (label !== pending.record.labelUk) {
           await this.library.rename(record.id, label);
-          if (session !== this.session) return;
+          if (save.signal.aborted) return;
         }
         await this.library.touch(record.id);
       }
-      if (session !== this.session) return;
+      if (save.signal.aborted) return;
       if (wantFavourite !== !!record.favourite) {
         await this.library.toggleFavourite(record.id);
-        if (session !== this.session) return;
+        if (save.signal.aborted) return;
         record = { ...record, favourite: wantFavourite };
       }
       this.picked.emit(record);
       this.close();
     } catch (error) {
-      if (session === this.session) this.error.set(messageOf(error));
+      if (!save.signal.aborted) this.error.set(messageOf(error));
     } finally {
-      if (session === this.session) this.busy.set(false);
+      if (!save.signal.aborted) this.busy.set(false);
     }
   }
 
   // --- helpers ---------------------------------------------------------------------------
 
+  private cancelSave(): void {
+    this.saving?.abort();
+    this.saving = undefined;
+    this.busy.set(false);
+  }
+
   private reset(): void {
     this.session++;
     this.selection++;
     this.cancelSearch();
+    this.cancelSave();
     this.revokePreview();
     this.loadToken++;
     this.chosenKey = null;
@@ -515,7 +532,6 @@ export class SymbolPicker implements OnDestroy {
     this.pending.set(null);
     this.label.set('');
     this.favourite.set(false);
-    this.busy.set(false);
     this.error.set('');
   }
 

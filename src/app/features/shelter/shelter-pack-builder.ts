@@ -52,9 +52,11 @@ export class ShelterPackBuilder {
   createAll(): Promise<ShelterBuildResult> {
     return this.exclusive(async () => {
       const result = new Outcome();
+      // The slots are made one after another: a stalled network must not be waited for in each.
+      const network = new AbortController();
       for (const slot of SHELTER_SLOTS) {
         if (shelterSlotId(await this.pack.read(), slot)) continue;
-        await result.attempt(slot, () => this.make(slot, false));
+        await result.attempt(slot, () => this.make(slot, false, network));
       }
       return result.done();
     });
@@ -101,19 +103,26 @@ export class ShelterPackBuilder {
   }
 
   /** True when this call made the slot's item; false when the slot was filled meanwhile. */
-  private async make(slot: ShelterSlot, replaceMissing: boolean): Promise<boolean> {
+  private async make(
+    slot: ShelterSlot,
+    replaceMissing: boolean,
+    network?: AbortController,
+  ): Promise<boolean> {
     // Anything that needs the network happens here, before the transaction starts.
-    const create = await this.prepare(slot);
+    const create = await this.prepare(slot, network);
     return !!(await this.pack.fillSlot(slot, create, { replaceMissing }));
   }
 
   /** Gets everything ready; the returned step only writes to the database. */
-  private async prepare(slot: ShelterSlot): Promise<() => Promise<{ id: string }>> {
+  private async prepare(
+    slot: ShelterSlot,
+    network?: AbortController,
+  ): Promise<() => Promise<{ id: string }>> {
     switch (slot) {
       case 'board': {
         const template = FEATURED_TEMPLATES.find((t) => t.id === SHELTER_BOARD_TEMPLATE_ID);
         if (!template) throw new Error('Немає шаблону розкладу для укриття.');
-        return this.boards.prepare(template);
+        return this.boards.prepare(template, { network });
       }
       case 'talk': {
         const topic = TOPICS.find((t) => t.title === SHELTER_TALK_TOPIC_TITLE);
@@ -139,7 +148,7 @@ export class ShelterPackBuilder {
         ]);
         const template = STORY_TEMPLATES.find((t) => t.id === templateId);
         if (!template) throw new Error('Немає соціальної історії для укриття.');
-        return this.injector.get(StoryTemplateService).prepare(template);
+        return this.injector.get(StoryTemplateService).prepare(template, { network });
       }
     }
   }

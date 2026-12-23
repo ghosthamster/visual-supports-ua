@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ARASAAC_TIMEOUT_MS } from './arasaac-client';
 import { SymbolSearchService } from './symbol-search.service';
 import { VOCABULARY_LOADER } from './vocabulary.service';
 
@@ -35,6 +36,26 @@ describe('SymbolSearchService', () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('waits for a stalled ARASAAC once, not for every lookup of the search', async () => {
+    vi.useFakeTimers();
+    try {
+      request.mockImplementation(
+        (_url, init) =>
+          new Promise((_, reject) =>
+            init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason)),
+          ),
+      );
+      const search = service.search('вода');
+      await vi.advanceTimersByTimeAsync(ARASAAC_TIMEOUT_MS);
+      const { results, partial } = await search;
+      expect(partial).toBe(true);
+      expect(results.map((r) => r.arasaacId)).toContain(1);
+      expect(request).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ranks pins, native and mapped hits, caps translations and skips raw Cyrillic English search', async () => {
@@ -203,8 +224,9 @@ describe('SymbolSearchService', () => {
   it('passes cancellation to fetch and skips the remaining stages', async () => {
     const controller = new AbortController();
     request.mockImplementationOnce(async (_url, options) => {
-      expect(options?.signal).toBe(controller.signal);
+      expect(options?.signal?.aborted).toBe(false);
       controller.abort();
+      expect(options?.signal?.aborted).toBe(true);
       return Response.json([]);
     });
     await expect(service.search('вода', controller.signal)).rejects.toMatchObject({

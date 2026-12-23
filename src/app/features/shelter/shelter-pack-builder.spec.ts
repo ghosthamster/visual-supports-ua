@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../../core/db';
-import { ArasaacClient } from '../../core/services/arasaac-client';
+import { ArasaacClient, ArasaacTimeoutError } from '../../core/services/arasaac-client';
 import { BoardRepository } from '../../core/services/board-repository';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
@@ -72,6 +72,20 @@ describe('ShelterPackBuilder', () => {
       expect(airRaid?.title).toBe('Коли звучить тривога');
       expect(inShelter?.title).toBe('Ми в укритті');
       expect(stored!.storyIds).toHaveLength(2);
+    });
+
+    it('asks a stalled ARASAAC only for the first slot, and still makes every slot', async () => {
+      const signals: AbortSignal[] = [];
+      fetchImageBlob.mockImplementation(async (_url: string, signal: AbortSignal) => {
+        if (!signal.aborted) signals.push(signal);
+        signal.throwIfAborted();
+        throw new ArasaacTimeoutError();
+      });
+      const result = await builder.createAll();
+      expect(result.failed).toEqual([]);
+      // Every request that really went out belongs to the schedule: at most one per step.
+      const board = await db.boards.get((await pack.read())!.boardId!);
+      expect(signals.length).toBeLessThanOrEqual(board!.items.length);
     });
 
     it('gives the scale its own title and steps, not the ones of «Моя тривога»', async () => {
