@@ -230,14 +230,15 @@ p {
   display: flex;
   flex-direction: column;
 
-  &[data-style='dotted'] .copy {
+  // Characters without pen strokes are written in the font, as hollow letters.
+  &[data-style='dotted'] text {
     fill: #ececec;
     stroke-width: 0.4;
     stroke-linecap: round;
     stroke-dasharray: 0 1.2;
   }
 
-  &[data-style='outline'] .copy {
+  &[data-style='outline'] text {
     fill: none;
     stroke-width: 0.25;
   }
@@ -269,30 +270,54 @@ p {
     stroke-linecap: butt;
   }
 
-  .top {
-    stroke: #8a8a8a;
-    stroke-width: 0.25;
-  }
-
+  // Solid and pale, so that no ruling is taken for a dash to trace.
+  .top,
   .middle {
-    stroke: #8a8a8a;
-    stroke-width: 0.25;
-    stroke-dasharray: 1.6 1.6;
+    stroke: #a6a6a6;
+    stroke-width: 0.2;
   }
 
   .base {
-    stroke: #333;
-    stroke-width: 0.4;
+    stroke: #7a7a7a;
+    stroke-width: 0.3;
   }
 
-  .model {
+  path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .solid,
+  .edge,
+  .start {
+    stroke: #000;
     fill: #000;
   }
 
-  // The copies are hollow letters to be traced with a pencil.
-  .copy {
+  .dashes {
+    stroke: #444;
+    fill: #444;
+  }
+
+  .inside {
+    stroke: #fff;
+    fill: #fff;
+  }
+
+  .dot,
+  .start {
+    stroke: none;
+  }
+
+  text {
     stroke: #000;
     stroke-linejoin: round;
+  }
+
+  .model text {
+    fill: #000;
+    stroke: none;
   }
 }
 

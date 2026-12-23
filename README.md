@@ -96,7 +96,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   «Лото», «Сортування», «Знайди такий самий», «Розмальовка», «Пиши по пунктиру», and
   «Послідовність» (with **17 built-in 3–6 step sequences** and a custom sequence builder).
   «Сортування» fills its columns and cards from 2–3 ready topics, or takes the teacher's own. A
-  sheet waits for its pictures and names any that did not load.
+  sheet waits for its pictures and names any that did not load. «Пиши по пунктиру» draws one dashed
+  line along each pen stroke (`stroke-letters.ts`), with capitals of about 15 mm and never below 9.
 - **Card sets (`/sets`, «Набори карток»):** **59 ready-made printable card sets** with S/M/L
   sizes, borders coloured by word type (Fitzgerald key), and cut/key-ring guides.
 - **Classroom & child tools:** visual timer (`/timer`, goes on after a reload), child-facing home screen (`/kid`,

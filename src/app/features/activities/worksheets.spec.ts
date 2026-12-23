@@ -279,8 +279,11 @@ describe('tracing worksheets', () => {
     kind: 'trace',
     tracing: { ...defaults.tracing, ...tracing },
   });
+  /** The lines with a model: the copy of a long word stands on a line of its own below it. */
   const rowsOf = (result: ReturnType<typeof worksheets>) =>
-    result.pages.flatMap((page) => (page.kind === 'trace' ? page.rows : []));
+    result.pages.flatMap((page) =>
+      page.kind === 'trace' ? page.rows.filter((row) => row.model) : [],
+    );
 
   it('makes a sheet from the typed words', () => {
     const result = worksheets(config({ text: 'мама\nтато', picture: false }), symbols);
@@ -328,9 +331,7 @@ describe('tracing worksheets', () => {
 
   it('explains what is missing instead of printing an empty sheet', () => {
     expect(worksheets(config({ text: '?! abc' }), symbols).hint).toContain('слово');
-    expect(worksheets(config({ text: 'перекваліфікаційнийцентр' }), symbols).hint).toContain(
-      'не вміщується',
-    );
+    expect(worksheets(config({ text: 'щ'.repeat(24) }), symbols).hint).toContain('не вміщується');
   });
 
   it('reports entries that are too long instead of cutting them, and notes omitted words', () => {
