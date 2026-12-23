@@ -8,7 +8,7 @@
           Зберігаємо…
         }
         @case ('saved') {
-          {{ validationMessage() ? 'Збережено не все' : '✓ Збережено' }}
+          {{ validationMessage() || hasFragment() ? 'Збережено не все' : '✓ Збережено' }}
         }
         @case ('failed') {
           Не збережено
@@ -76,7 +76,7 @@
       <span>Кількість рівнів</span>
       <select
         #countSelect
-        [disabled]="pendingStores().length > 0"
+        [disabled]="pendingStores().length > 0 || hasFragment()"
         class="vs-control"
         [value]="current.levelCount"
         (change)="onLevelCountChange(countSelect.value)"

@@ -278,6 +278,18 @@ describe('VoiceRecorder', () => {
       expect(recorded).toEqual([]);
     });
 
+    it('keeps the fragment when a complete new recording cannot be stored', async () => {
+      await interrupt();
+      add.mockRejectedValueOnce(new Error('Запис закороткий. Запишіть довше.'));
+      button('Записати ще раз')!.click();
+      await tick();
+      button('Зупинити запис')!.click();
+      await tick();
+      expect(root.textContent).toContain('Запис закороткий');
+      expect(button('Використати уривок')).toBeDefined();
+      expect(recorded).toEqual([]);
+    });
+
     it('replaces the fragment by a complete new recording', async () => {
       await interrupt();
       button('Записати ще раз')!.click();

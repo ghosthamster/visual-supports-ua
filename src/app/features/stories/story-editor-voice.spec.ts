@@ -192,6 +192,22 @@ describe('StoryEditorPage teacher recordings', () => {
     expect(page.session.story()?.pages[1].text).toBe('Друга сторінка.');
   });
 
+  it('asks before a fragment of an interrupted recording is lost', async () => {
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    expect(await page.canLeave()).toBe(true);
+    expect(ask).not.toHaveBeenCalled();
+
+    recorders()[1].fragment.set({ blob: new Blob(['a']), durationMs: 900, interrupted: true });
+    harness.detectChanges();
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(await page.canLeave()).toBe(false);
+    expect(ask).toHaveBeenCalledOnce();
+    ask.mockReturnValue(true);
+    expect(await page.canLeave()).toBe(true);
+  });
+
   it('asks before closing the tab while a clip is being stored', () => {
     vi.spyOn(recorders()[1], 'pendingStore').mockImplementation(
       () => new Promise<void>(() => undefined),

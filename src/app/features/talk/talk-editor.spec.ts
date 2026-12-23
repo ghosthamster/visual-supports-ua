@@ -254,6 +254,25 @@ describe('TalkEditor cell dialog', () => {
       expect(answer).toBe(true);
     });
 
+    it('asks before a fragment of an interrupted recording is lost', async () => {
+      const { editor, root, recorder, settle } = await setup();
+      recorder().fragment.set({ blob: new Blob(['a']), durationMs: 900, interrupted: true });
+      await settle();
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+
+      let answer: boolean | undefined;
+      void editor.canLeave().then((leave: boolean) => (answer = leave));
+      await nextTask();
+      await settle();
+      const confirm = root.querySelector<HTMLDialogElement>('dialog.confirm-dialog')!;
+      expect(confirm.textContent).toContain('Вийти без уривка?');
+      button(confirm, 'Залишитись').click();
+      await nextTask();
+      expect(answer).toBe(false);
+    });
+
     it('asks in the styled dialog when changes are unsaved, and honours both answers', async () => {
       const { editor, root, save, settle } = await setup();
       save.mockRejectedValue(new Error('disk full'));

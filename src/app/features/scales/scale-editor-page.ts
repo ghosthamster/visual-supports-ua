@@ -32,7 +32,7 @@ import { RecordingRepository } from '../../core/services/recording-repository';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
-import { VoiceRecorder } from '../recording/voice-recorder';
+import { FRAGMENT_QUESTION, VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { SaveProblem } from '../saving/save-problem';
@@ -59,6 +59,10 @@ export class ScaleEditorPage {
   private readonly recorders = viewChildren(VoiceRecorder);
   protected readonly pendingStores = computed(() =>
     this.recorders().flatMap((recorder) => recorder.pendingStore() ?? []),
+  );
+  /** An interrupted recording waits for the teacher's choice: it is not stored anywhere yet. */
+  protected readonly hasFragment = computed(() =>
+    this.recorders().some((recorder) => !!recorder.fragment()),
   );
 
   private generation = 0;
@@ -252,6 +256,7 @@ export class ScaleEditorPage {
     }
     await this.saving;
     if (this.status() !== 'saved') return confirm('Зміни не збережено. Вийти без збереження?');
+    if (this.hasFragment() && !confirm(FRAGMENT_QUESTION)) return false;
     const held = this.validationMessage();
     return !held || confirm(`Збережено не все. ${held} Вийти без цього?`);
   }
@@ -259,6 +264,7 @@ export class ScaleEditorPage {
   protected guardUnload(event: BeforeUnloadEvent): void {
     if (
       this.pendingStores().length ||
+      this.hasFragment() ||
       this.debounceTimer !== null ||
       this.status() !== 'saved' ||
       this.validationMessage()

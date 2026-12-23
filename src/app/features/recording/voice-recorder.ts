@@ -26,6 +26,10 @@ import { saveErrorMessage } from '../../core/storage-errors';
 /** The screen reader is told when this many seconds are left. */
 const WARN_SECONDS_LEFT = 3;
 
+/** Asked before leaving an editor while an interrupted recording waits for a decision. */
+export const FRAGMENT_QUESTION =
+  'Уривок перерваного запису ще не збережено, і він зникне. Вийти без нього?';
+
 /**
  * Record, play back, re-record and delete a teacher's own voice for one card or level. The clip
  * is stored right away; the owner decides what happens to replaced, removed or unsaved clips.
@@ -205,7 +209,7 @@ export class VoiceRecorder implements OnChanges, OnDestroy {
   /** Asking for the microphone, recording or storing. */
   readonly working = signal(false);
   /** What an interrupted recording left. It is not stored until the teacher chooses to use it. */
-  protected readonly fragment = signal<RecordedClip | undefined>(undefined);
+  readonly fragment = signal<RecordedClip | undefined>(undefined);
   /** Also while the teacher decides about a fragment: the controls must keep their card or page. */
   readonly busy = computed(() => this.working() || !!this.fragment());
   private capture?: Promise<void>;
@@ -303,9 +307,9 @@ export class VoiceRecorder implements OnChanges, OnDestroy {
     this.capture = this.work(async (generation) => {
       const clip = await this.recorder.record();
       if (!clip || generation !== this.recordGeneration) return;
-      // A fragment from before is kept until there is something better.
-      this.fragment.set(clip.interrupted ? clip : undefined);
-      if (!clip.interrupted) await this.store(clip, generation);
+      // A fragment from before is kept until something better is stored.
+      if (clip.interrupted) this.fragment.set(clip);
+      else await this.store(clip, generation);
     });
   }
 

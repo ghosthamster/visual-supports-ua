@@ -400,6 +400,15 @@ export class TalkEditor {
       await this.saving;
       if (!fresh().length && !this.saving && this.titleTimer === undefined) break;
     }
+    if (this.recorder()?.fragment()) {
+      const leave = await this.ask({
+        title: 'Вийти без уривка?',
+        text: 'Уривок перерваного запису ще не збережено, і він зникне.',
+        accept: 'Вийти',
+        cancel: 'Залишитись',
+      });
+      if (!leave) return false;
+    }
     return (
       this.status() === 'saved' ||
       this.ask({
@@ -412,7 +421,9 @@ export class TalkEditor {
   }
 
   protected guardUnload(event: BeforeUnloadEvent) {
-    if (this.pendingStores().length || this.status() !== 'saved') event.preventDefault();
+    if (this.pendingStores().length || this.recorder()?.fragment() || this.status() !== 'saved') {
+      event.preventDefault();
+    }
   }
 
   protected async print() {

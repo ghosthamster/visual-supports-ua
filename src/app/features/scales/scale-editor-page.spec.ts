@@ -9,6 +9,7 @@ import { RecordingRepository } from '../../core/services/recording-repository';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { setupTestDb } from '../../core/services/test-db';
 import { audioBlob } from '../../core/testing/seed';
+import { VoiceRecorder } from '../recording/voice-recorder';
 import { ScaleEditorPage } from './scale-editor-page';
 
 function makeScale(overrides: Partial<Scale> = {}): Scale {
@@ -98,6 +99,35 @@ describe('ScaleEditorPage', () => {
     await settle(harness);
     expect(label.value).toBe('Тихий голос');
     expect(saves.at(-1)?.levels[0].label).toBe('Тихий голос');
+  });
+
+  it('asks before a fragment of an interrupted recording is lost, and keeps its level', async () => {
+    const harness = await open({
+      get: vi.fn(async () => makeScale()),
+      pictures: vi.fn(async () => new Map()),
+      save: vi.fn(async (scale: Scale) => persist(scale, 101)),
+    });
+    const root = harness.routeNativeElement!;
+    const page = harness.routeDebugElement!.componentInstance as ScaleEditorPage;
+    const recorder = harness.fixture.debugElement.queryAll(By.directive(VoiceRecorder))[4]
+      .componentInstance as VoiceRecorder;
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    expect(root.textContent).toContain('✓ Збережено');
+
+    recorder.fragment.set({ blob: new Blob(['a']), durationMs: 900, interrupted: true });
+    await settle(harness);
+    expect(root.textContent).not.toContain('✓ Збережено');
+    expect(root.textContent).toContain('Збережено не все');
+    expect(root.querySelector<HTMLSelectElement>('.settings-panel select')!.disabled).toBe(true);
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(await page.canLeave()).toBe(false);
+    expect(ask).toHaveBeenCalledOnce();
+
+    recorder.fragment.set(undefined);
+    expect(await page.canLeave()).toBe(true);
+    expect(ask).toHaveBeenCalledOnce();
   });
 
   it('does not overwrite the draft with the trimmed repository result while a save is in flight', async () => {
