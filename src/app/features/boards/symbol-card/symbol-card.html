@@ -83,7 +83,7 @@
       <span class="card-heading">{{ formattedHeading() }}</span>
     }
 
-    <span class="card-body" [attr.data-label]="smallLabel()?.labelPt ? formattedLabel() : null">
+    <span class="card-body" [attr.data-label]="textSizes()?.labelPt ? formattedLabel() : null">
       @if (!isEmpty() && labelPosition() === 'above' && formattedLabel()) {
         <span class="card-label card-label--above" lang="uk">{{ formattedLabel() }}</span>
       }

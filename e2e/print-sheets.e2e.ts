@@ -1,5 +1,12 @@
+import type { Page } from '@playwright/test';
 import { damagedLabels, expect, test } from './fixtures';
-import { openPrinted, printedBoxes, storePrintedBoards, type PrintedBoard } from './print-boards';
+import {
+  openPrinted,
+  pdfPageCount,
+  printedBoxes,
+  storePrintedBoards,
+  type PrintedBoard,
+} from './print-boards';
 
 const LONG_LABELS = ['образотворче мистецтво', 'взяти з собою теплу ковдру', 'температура'];
 
@@ -56,4 +63,62 @@ test('on the smallest A5 cards labels grow as far as the words allow', async ({ 
   // 5.7 pt is the A4 size (8.5 pt) scaled to A5.
   for (const label of labels) expect(label.pt, label.text).toBeGreaterThan(5.9);
   expect(await damagedLabels(page, '.card-label')).toEqual([]);
+});
+
+/** The part of each sheet's height (without the footer) that its content takes: 1 is all of it. */
+function sheetFill(page: Page): Promise<number[]> {
+  return page.locator('.sheet-body').evaluateAll((bodies) =>
+    bodies.map((body) => {
+      const box = body.getBoundingClientRect();
+      const ends = [...body.querySelectorAll('section')].map(
+        (section) => section.getBoundingClientRect().bottom,
+      );
+      return (Math.max(...ends) - box.top) / box.height;
+    }),
+  );
+}
+
+test('first-then boards fill the sheet and cut nothing', async ({ page }) => {
+  test.slow(); // Opens 7 print pages.
+  const header = 'Дуже довга назва дошки для занять у нашому класі сьогодні';
+  const boards: PrintedBoard[] = [
+    { id: 'two', type: 'firstThen', count: 2 },
+    { id: 'three', type: 'firstThen', count: 3, header: 'Наш день' },
+    { id: 'long', type: 'firstThen', count: 3, header, labels: LONG_LABELS, headings: true },
+    {
+      id: 'contrast',
+      type: 'firstThen',
+      count: 2,
+      header,
+      labels: LONG_LABELS,
+      style: { highContrast: true, fontFamily: 'Andika', labelPosition: 'above' },
+    },
+    { id: 'a5', type: 'firstThen', count: 3, labels: LONG_LABELS, style: { paperSize: 'a5' } },
+    { id: 'a3', type: 'firstThen', count: 2, style: { paperSize: 'a3' } },
+  ];
+  await storePrintedBoards(page, boards);
+  for (const { id } of boards) {
+    await openPrinted(page, id);
+    const [fill] = await sheetFill(page);
+    expect(fill, id).toBeGreaterThan(0.85);
+    expect(fill, id).toBeLessThanOrEqual(1);
+    expect(await damagedLabels(page, '.card-label, .card-heading, .board-header'), id).toEqual([]);
+    const small = (await printedBoxes(page, '.card-label, .card-heading')).filter((l) => l.pt < 9);
+    expect(small, id).toEqual([]);
+    expect(await pdfPageCount(page), id).toBe(1);
+  }
+
+  // The teacher can go back to the board's own card size, and the choice stays.
+  await page.emulateMedia({ media: 'screen' });
+  await page.goto('/board/two/print');
+  const fillSheet = page.getByLabel('Картки на весь аркуш');
+  await expect(fillSheet).toBeChecked();
+  await fillSheet.uncheck();
+  await expect(page.locator('.fills-sheet')).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      await openPrinted(page, 'two');
+      return (await printedBoxes(page, 'app-symbol-card')).map((card) => card.widthMm);
+    })
+    .toEqual([48, 48]);
 });

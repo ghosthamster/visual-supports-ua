@@ -102,6 +102,17 @@ import { BoardSession } from './board-session';
               </select>
             </label>
             <small>{{ paperNote() }}</small>
+            @if (board.type === 'firstThen') {
+              <label>
+                <input
+                  type="checkbox"
+                  #fill
+                  [checked]="board.style.fitSheet !== false"
+                  (change)="update({ fitSheet: fill.checked })"
+                />
+                Картки на весь аркуш
+              </label>
+            }
           }
           @switch (board.style.printFormat) {
             @case ('workbook') {

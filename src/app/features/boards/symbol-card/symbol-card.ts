@@ -18,7 +18,7 @@ import {
   SYMBOL_SIZES,
 } from '../board-ui.types';
 import { pickReadableTextColor } from '../color-contrast';
-import { smallPaperLabel } from '../small-paper-label';
+import { filledCardText, smallPaperLabel } from '../small-paper-label';
 
 @Component({
   selector: 'app-symbol-card',
@@ -38,10 +38,10 @@ import { smallPaperLabel } from '../small-paper-label';
     '[style.font-family]': 'resolvedFontFamily()',
     '[class.sized-print]': 'printMm() !== null',
     '[style.--card-size]': 'printSizeCss()',
-    '[class.has-small-paper-label]': '!!smallLabel()?.labelPt',
-    '[class.has-small-paper-heading]': '!!smallLabel()?.headingPt',
-    '[style.--card-font.pt]': 'smallLabel()?.labelPt',
-    '[style.--heading-font.pt]': 'smallLabel()?.headingPt',
+    '[class.has-small-paper-label]': 'printMm() === null && !!textSizes()?.labelPt',
+    '[class.has-small-paper-heading]': 'printMm() === null && !!textSizes()?.headingPt',
+    '[style.--card-font.pt]': 'textSizes()?.labelPt',
+    '[style.--heading-font.pt]': 'textSizes()?.headingPt',
   },
 })
 export class SymbolCard implements OnDestroy {
@@ -71,9 +71,10 @@ export class SymbolCard implements OnDestroy {
   readonly printMm = input<number | null>(null);
   /**
    * Print only: how much the sheet is scaled for its paper (see `paperScale`). Below 1 the label
-   * and heading are made bigger again, inside the same card.
+   * and heading are made bigger again, inside the same card. With `printMm` they are sized so that
+   * whole words fit; null keeps the sizes of the workbook and whiteboard formats.
    */
-  readonly printScale = input<number>(1);
+  readonly printScale = input<number | null>(null);
   /** Explicit empty-slot override (e.g. `!item.symbolId`). Falls back to imageUrl/label check. */
   readonly empty = input<boolean | null>(null);
   /**
@@ -154,19 +155,20 @@ export class SymbolCard implements OnDestroy {
     formatLabelCase(this.heading().trim(), this.letterCase()),
   );
 
-  protected readonly smallLabel = computed(() => {
+  protected readonly textSizes = computed(() => {
     const scale = this.printScale();
-    if (this.mode() !== 'print' || scale >= 1 || this.printMm() !== null) return null;
+    const printMm = this.printMm();
+    if (this.mode() !== 'print' || scale === null || (scale >= 1 && printMm === null)) return null;
     const size = this.size();
-    return smallPaperLabel({
-      size,
-      cardMm: SYMBOL_SIZES.find((spec) => spec.size === size)!.printMm,
+    const card = {
+      cardMm: printMm ?? SYMBOL_SIZES.find((spec) => spec.size === size)!.printMm,
       font: normalizeFontName(this.fontFamily()),
       label: this.isEmpty() || this.labelPosition() === 'none' ? '' : this.formattedLabel(),
       heading: this.formattedHeading(),
       labelOnly: !this.showsPicture(),
       scale,
-    });
+    };
+    return printMm === null ? smallPaperLabel({ ...card, size }) : filledCardText(card);
   });
 
   protected readonly computedAriaLabel = computed(() => {

@@ -215,6 +215,7 @@ describe('file round trip', () => {
         showMode: 'nowNext',
         printFormat: 'a4',
         paperSize: 'a3',
+        fitSheet: true,
       },
     });
     const choice = board({
@@ -426,6 +427,7 @@ describe('validateSharePayload', () => {
       (p) => (p.board.style.boardColor = 'url(javascript:alert(1))'),
       (p) => (p.board.style.highContrast = 'yes'),
       (p) => (p.board.style.paperSize = 'a0'),
+      (p) => (p.board.style.fitSheet = 'yes'),
       (p) => (p.board.style.printFormat = 'poster'),
       (p) => (p.board.style.printCopies = 0),
       (p) => (p.board.style.fontFamily = 'x'.repeat(101)),

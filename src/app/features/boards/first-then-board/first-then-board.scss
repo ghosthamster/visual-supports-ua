@@ -157,6 +157,23 @@
   }
 }
 
+/* The cards stand one above the other, as on a phone held upright, and fill the sheet. */
+.first-then-board.fills-sheet {
+  .board-header {
+    line-height: 1.2;
+  }
+
+  .steps-row {
+    flex-direction: column;
+  }
+
+  .step-arrow {
+    width: 10mm;
+    height: 10mm;
+    transform: rotate(90deg);
+  }
+}
+
 @media print {
   .first-then-board {
     --board-tint-strength: 100%;

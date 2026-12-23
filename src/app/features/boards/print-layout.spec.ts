@@ -49,8 +49,24 @@ function makeBoard(
   };
 }
 
+/** A first-then board printed at its own card size. */
+const exactFirstThen: typeof makeBoard = (type, count, size, style = {}) =>
+  makeBoard(type, count, size, { fitSheet: false, ...style });
+
 describe('computeBoardPrintLayout', () => {
-  it('scales down 3-step FirstThen L/XL to M with a Ukrainian hint, keeps 2-step XL as XL', () => {
+  it('fills the sheet with first-then cards, whatever size the board has', () => {
+    const two = computeBoardPrintLayout(makeBoard('firstThen', 2, 'M'));
+    expect(two.cardMm).toBeGreaterThan(90);
+    expect(computeBoardPrintLayout(makeBoard('firstThen', 2, 'S')).cardMm).toBe(two.cardMm);
+    const three = computeBoardPrintLayout(makeBoard('firstThen', 3, 'M'));
+    expect(three.cardMm).toBeGreaterThan(55);
+    expect(three.hintUk).toContain(`${three.cardMm} мм`);
+    const header = { ...makeBoard('firstThen', 2, 'M'), header: 'Після обіду' };
+    expect(computeBoardPrintLayout(header).cardMm).toBeLessThan(two.cardMm!);
+  });
+
+  it('keeps the chosen first-then size when the sheet is not filled', () => {
+    const makeBoard = exactFirstThen;
     const twoXl = computeBoardPrintLayout(makeBoard('firstThen', 2, 'XL'));
     expect(twoXl.effectiveSize).toBe('XL');
     expect(twoXl.wasScaledDown).toBe(false);
@@ -250,7 +266,7 @@ describe('paper sizes', () => {
   });
 
   it('scales symbol cards with the paper', () => {
-    const base = makeBoard('firstThen', 2, 'M');
+    const base = exactFirstThen('firstThen', 2, 'M');
     expect(printedSymbolMm(base)).toBe(48);
     expect(printedSymbolMm({ ...base, style: { ...base.style, paperSize: 'a5' } })).toBe(32.3);
     expect(printedSymbolMm({ ...base, style: { ...base.style, paperSize: 'a3' } })).toBe(69.5);

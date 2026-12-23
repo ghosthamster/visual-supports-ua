@@ -49,7 +49,7 @@ $contrast-card: ":is([data-theme='contrast'] app-symbol-card, app-symbol-card[da
 }
 
 // Keep physical dimensions independent of the UI font and border weight.
-app-print-format-sheet app-symbol-card.mode-print.sized-print {
+:is(app-print-format-sheet, app-first-then-board) app-symbol-card.mode-print.sized-print {
   .symbol-card {
     height: var(--card-size);
     &:has(.card-heading) {
@@ -84,6 +84,18 @@ app-print-format-sheet app-symbol-card.mode-print.sized-print {
     right: 0.5mm;
     width: min(3.5mm, calc(var(--card-size) * 0.08));
     height: min(3.5mm, calc(var(--card-size) * 0.08));
+  }
+}
+
+/* A long heading takes the picture's room instead of being cut. Font sizes come from the card. */
+app-first-then-board app-symbol-card.mode-print.sized-print {
+  .card-label {
+    font-size: var(--card-font);
+  }
+  .card-heading {
+    font-size: var(--heading-font);
+    height: auto;
+    min-height: calc(var(--card-size) * 0.15 + 1mm);
   }
 }
 
@@ -475,7 +487,7 @@ app-schedule-board {
   border: 5px solid #000000;
   color: #000000;
 }
-#{$contrast-board} .token-cutout-sheet.is-standalone {
+#{$contrast-board} .token-cutout-sheet:is(.is-standalone, .is-below-board) {
   border: none;
 }
 #{$contrast-board}

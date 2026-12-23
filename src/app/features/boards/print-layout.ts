@@ -1,4 +1,6 @@
 import { Board, PaperSize, SymbolSize } from '../../core/models';
+import { normalizeFontName } from './board-ui.types';
+import { fitLabel, type LabelFit } from './label-fit';
 import { formatPages, FormatPageSpec } from './print-formats';
 
 /** Physical sheet sizes in portrait, in mm. */
@@ -46,10 +48,10 @@ export function paperScale(paper: PaperSize): number {
   return Math.floor(Math.min(byWidth, byHeight) * 1000) / 1000;
 }
 
-/** Printed width of a symbol card in mm on the board's paper (S/M/L/XL, scaled). */
+/** Printed width of a symbol card in mm on the board's paper. */
 export function printedSymbolMm(board: Board): number {
-  const size = computeBoardPrintLayout(board).effectiveSize;
-  return Math.round(SIZE_PRINT_MM[size] * paperScale(boardPaper(board)) * 10) / 10;
+  const { cardMm, effectiveSize, scale } = computeBoardPrintLayout(board);
+  return Math.round((cardMm ?? SIZE_PRINT_MM[effectiveSize]) * scale * 10) / 10;
 }
 
 const SIZE_ORDER: readonly SymbolSize[] = ['S', 'M', 'L', 'XL'];
@@ -120,6 +122,8 @@ export interface BoardPrintLayout {
   requestedSize: SymbolSize;
   effectiveSize: SymbolSize;
   wasScaledDown: boolean;
+  /** Card width in A4 mm when it is not one of the S/M/L/XL sizes. */
+  cardMm?: number;
   /** Number of columns used in print for grid-based layouts (choice / horizontal schedule). */
   columns: number;
   /** Whether print layout reflows items into multiple rows compared to screen single-row layout. */
@@ -150,7 +154,50 @@ function hasAnyHeading(board: Board): boolean {
   return board.items.some((item) => Boolean(item.heading?.trim()));
 }
 
+/** Inner height of a first-then board on one sheet, with room to spare for a longer attribution. */
+const FIRST_THEN_HEIGHT_MM = 240;
+/** The arrow between stacked cards, with the gaps around it (first-then-board.scss). */
+const FIRST_THEN_ARROW_MM = 14;
+const HEADER_GAP_MM = 4;
+const HEADER_MAX_PT = 18;
+const HEADER_LINE_MM_PER_PT = (1.2 * 25.4) / 72;
+
+/** The line above a first-then board, sized to fit whole. */
+export function firstThenHeader(board: Board): LabelFit | null {
+  const header = board.header?.trim();
+  if (!header) return null;
+  return fitLabel(header, {
+    widthMm: PRINT_BOARD_INNER_WIDTH_MM,
+    font: normalizeFontName(board.style.fontFamily),
+    maxPt: HEADER_MAX_PT,
+    lines: 2,
+  });
+}
+
+/** First-then cards one above the other, as large as the portrait sheet allows. */
+function computeFilledFirstThen(board: Board): SheetLayout {
+  const count = Math.max(board.items.length, 1);
+  const header = firstThenHeader(board);
+  const headerMm = header ? header.lines * header.pt * HEADER_LINE_MM_PER_PT + HEADER_GAP_MM : 0;
+  const cardsMm = FIRST_THEN_HEIGHT_MM - headerMm - (count - 1) * FIRST_THEN_ARROW_MM;
+  // The heading above the square card takes 15 % of its width plus 1 mm.
+  const cardMm = Math.floor(Math.min(cardsMm / count - 1, PRINT_BOARD_INNER_WIDTH_MM) / 1.15);
+  const { symbolSize } = board.style;
+  const realMm = Math.round(cardMm * paperScale(boardPaper(board)));
+  return {
+    requestedSize: symbolSize,
+    effectiveSize: symbolSize,
+    wasScaledDown: false,
+    cardMm,
+    columns: 1,
+    wasReflowed: true,
+    hintUk: `Для друку картки займають увесь аркуш (по ${realMm} мм)`,
+    pages: [{ key: `${board.id}:0`, board, kind: 'firstThen' }],
+  };
+}
+
 function computeFirstThenLayout(board: Board): SheetLayout {
+  if (board.style.fitSheet !== false) return computeFilledFirstThen(board);
   const requestedSize = board.style.symbolSize;
   const count = Math.max(board.items.length, 1);
   // Each arrow is 6mm + 2mm gap on each side = 10mm between cards.
