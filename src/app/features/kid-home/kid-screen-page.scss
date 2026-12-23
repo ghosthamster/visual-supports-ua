@@ -97,6 +97,11 @@
   position: relative;
   display: flex;
   align-items: center;
+
+  /* On a phone the hint lines up with the whole toolbar: a button further left has no room for it. */
+  @media (max-width: 640px) {
+    position: static;
+  }
 }
 
 .btn-icon {
@@ -134,7 +139,9 @@
   box-shadow: var(--shadow-md);
   font-size: 0.88rem;
   font-weight: var(--weight-bold);
-  white-space: nowrap;
+  width: max-content;
+  /* Wraps instead of starting off-screen: the toolbar keeps the same gap on the right. */
+  max-width: calc(100vw - 2 * clamp(0.5rem, 1.4vmin, 1.25rem));
   pointer-events: none;
   opacity: 0;
   transform: translateY(-4px);

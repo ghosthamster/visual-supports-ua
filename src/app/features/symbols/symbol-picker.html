@@ -117,26 +117,29 @@
               (input)="onQueryInput($event)"
             />
           </form>
-          <div class="looks">
-            <label>
-              Колір шкіри
-              <select (change)="onSkin($event)">
-                <option value="" [selected]="!skin()">Стандартний</option>
-                @for (o of skinOptions; track o.value) {
-                  <option [value]="o.value" [selected]="skin() === o.value">{{ o.label }}</option>
-                }
-              </select>
-            </label>
-            <label>
-              Колір волосся
-              <select (change)="onHair($event)">
-                <option value="" [selected]="!hair()">Стандартний</option>
-                @for (o of hairOptions; track o.value) {
-                  <option [value]="o.value" [selected]="hair() === o.value">{{ o.label }}</option>
-                }
-              </select>
-            </label>
-          </div>
+          <details class="looks">
+            <summary>Вигляд людей</summary>
+            <div class="looks-fields">
+              <label>
+                Колір шкіри
+                <select (change)="onSkin($event)">
+                  <option value="" [selected]="!skin()">Стандартний</option>
+                  @for (o of skinOptions; track o.value) {
+                    <option [value]="o.value" [selected]="skin() === o.value">{{ o.label }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                Колір волосся
+                <select (change)="onHair($event)">
+                  <option value="" [selected]="!hair()">Стандартний</option>
+                  @for (o of hairOptions; track o.value) {
+                    <option [value]="o.value" [selected]="hair() === o.value">{{ o.label }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+          </details>
 
           @if (partial()) {
             <p class="notice" role="status">

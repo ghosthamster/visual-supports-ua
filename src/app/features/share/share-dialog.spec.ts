@@ -175,7 +175,9 @@ describe('ShareDialog', () => {
     click('Завантажити файл');
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Дошка завелика для файлу');
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+        'Дошка завелика для файлу',
+      );
     });
     expect(root.textContent).not.toContain('без фото');
     root.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
@@ -207,6 +209,10 @@ describe('ShareDialog', () => {
         'Посилання скопійовано',
       );
     });
+    // The button says it too, under the same accessible name, so it is announced once.
+    const button = root.querySelector('button[aria-label="Скопіювати посилання"]');
+    expect(button?.textContent?.trim()).toBe('Скопійовано ✓');
+    expect(button?.closest('[role="status"], [aria-live]')).toBeNull();
   });
 
   it('lets them copy by hand when the browser refuses', async () => {

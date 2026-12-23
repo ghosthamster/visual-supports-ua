@@ -39,16 +39,21 @@ form {
 .actions {
   margin-top: auto;
   padding-top: 6px;
-  display: grid;
-  grid-template-columns: 1fr 1fr var(--touch-target-min, 56px);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+/* Equal shares of the row, but never narrower than the word inside. */
+.actions a {
+  flex: 1 1 var(--touch-target-min, 56px);
+  min-width: min-content;
+  padding-inline: var(--space-1);
 }
 /* «Відкрити» takes the first row; «Показати», «Друк» and the ••• menu follow, ••• last. */
 .actions .secondary {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
 }
-.actions button,
-.actions a {
-  min-width: var(--touch-target-min, 56px);
-  padding-inline: var(--space-2);
+.actions button {
+  flex: 0 0 var(--touch-target-min, 56px);
+  padding-inline: var(--space-1);
 }
