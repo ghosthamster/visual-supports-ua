@@ -1,42 +1,89 @@
 @use '../games/feedback-marks';
 
-:host {
-  display: block;
-  max-width: 46rem;
-  margin: auto;
+.stage {
+  display: grid;
+  grid-template: auto minmax(0, 26rem) auto / minmax(0, 1fr);
+  align-content: center;
+  gap: var(--space-3);
+  width: min(100%, 46rem);
+  height: 100%;
+  // Only a screen much smaller than a phone has to scroll.
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-family: var(--font-board);
   text-align: center;
 }
-.toolbar,
+header,
 .feedback,
 .choices {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
 }
-.toolbar {
-  justify-content: space-between;
+header {
+  // The corner controls lie at the right edge.
+  padding-inline: 10rem;
+  min-height: 3rem;
 }
 h1 {
   position: relative;
-  margin: var(--space-3) 0;
+  margin: 0;
+  padding-inline: 6px;
   font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  // The stage would clip a ring drawn around the title.
+  outline-offset: -3px;
+}
+small {
+  flex-basis: 100%;
+  line-height: 1.1;
+}
+p {
+  margin: 0;
+}
+.problem {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-height: 7rem;
+}
+app-number-shape-problem {
+  width: 100%;
+  box-sizing: border-box;
+}
+.side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
 }
 .feedback {
-  min-height: calc(var(--touch-target-min) + var(--space-5));
+  // Holds «Далі» from the start, so nothing moves after an answer.
+  min-height: calc(var(--touch-target-min) + 2px);
   font-weight: 800;
-  p {
-    margin: 0;
-  }
 }
 .vs-btn {
   padding: 0 var(--space-3);
+  min-width: 44px;
+  min-height: 44px;
 }
 .tile {
   background: #fff;
   padding: var(--space-2);
   min-width: 5rem;
+}
+.pieces {
+  --cell: 36px;
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(5, auto);
+  .tile {
+    padding: 6px;
+    min-width: 0;
+    width: calc(2 * var(--cell) + 16px);
+    height: 100%;
+  }
 }
 .choices button {
   position: relative;
@@ -54,36 +101,112 @@ h1 {
   opacity: 1;
 }
 @include feedback-marks.marks;
-.numbers .badge {
-  top: 2px;
-  right: 2px;
-  font-size: var(--text-sm);
-}
 .numbers {
   display: grid;
   width: 100%;
   gap: var(--space-2);
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(44px, 1fr));
   button {
+    min-height: 3.5rem;
     font-size: var(--text-xl);
     padding: 0;
   }
-}
-@media (max-width: 40rem) {
-  .numbers button {
-    // Keep the corner badge above the two-digit answers on narrow screens.
-    padding-block-start: calc(2px + 1.6 * var(--text-sm));
+  .badge {
+    top: 2px;
+    right: 2px;
+    font-size: var(--text-sm);
   }
 }
-@media (max-width: 30rem) {
-  .numbers {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+.finished {
+  grid-template-rows: repeat(3, auto);
+  align-content: center;
+  justify-items: center;
+}
+@media (max-width: 640px) {
+  header {
+    padding: 0;
   }
-  .toolbar {
-    justify-content: center;
+}
+@media (max-width: 640px), (max-height: 500px) {
+  .stage {
     gap: var(--space-1);
-    button {
-      padding: 0 var(--space-2);
+  }
+  header {
+    min-height: 44px;
+  }
+  h1 {
+    font-size: var(--text-xl);
+  }
+  small {
+    // Beside the button, so the note takes no row of its own.
+    flex: 0 1 6.5rem;
+    font-size: var(--text-sm);
+  }
+  .feedback {
+    min-height: 44px;
+    .vs-btn {
+      min-height: 44px;
+      padding-block: 0;
     }
+  }
+  .side {
+    gap: var(--space-1);
+  }
+  .choices {
+    gap: 6px;
+  }
+  .pieces {
+    --cell: 20px;
+    gap: 4px;
+  }
+  .numbers {
+    gap: 6px;
+    button {
+      min-height: 44px;
+      font-size: 1.15rem;
+      // Keep the corner badge above the two-digit answers on narrow buttons.
+      padding-block-start: 20px;
+      line-height: 1;
+    }
+    .number-value {
+      display: block;
+      // The font's own line box is taller than the digits and would make the stage scroll.
+      overflow: clip;
+    }
+    .badge {
+      top: 0;
+      right: 0;
+      font-size: 0.65rem;
+    }
+  }
+}
+@media (max-width: 640px) {
+  .numbers {
+    grid-template-columns: repeat(6, minmax(44px, 1fr));
+  }
+}
+// A phone held sideways: the task on the left, the answers beside it, below the corner controls.
+@media (max-height: 500px) and (orientation: landscape) {
+  .stage:not(.finished) {
+    grid-template: auto minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-3);
+    width: 100%;
+    header {
+      grid-column: 1 / -1;
+      padding: 0 10rem 0 0;
+    }
+    .problem {
+      grid-area: 2 / 1;
+    }
+    .side {
+      grid-area: 2 / 2;
+      align-content: center;
+    }
+  }
+  .pieces {
+    --cell: 17px;
+  }
+  .numbers {
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
   }
 }

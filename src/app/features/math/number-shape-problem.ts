@@ -76,23 +76,16 @@ import type { NumberShapeTask } from './number-shape-tasks';
       border-radius: 0.3em;
       color: transparent;
     }
+    /* On screen the plates grow with the room the page gives: five squares high at most, and two
+       plates, two signs and the answer box wide. */
     :host(.online) {
+      --cell: min(60px, (100cqh - 1.25rem) / 5, (100cqw - 1.25rem) / 8.6);
       background: white;
       border-radius: var(--radius-lg);
-      padding: 16px 0;
-      font-size: 36px;
+      padding: 0.5rem;
+      font-size: calc(0.85 * var(--cell));
       .box {
         color: #475569;
-      }
-    }
-    @media screen and (max-width: 430px) {
-      :host(.online) {
-        zoom: 0.8;
-      }
-    }
-    @media screen and (max-width: 350px) {
-      :host(.online) {
-        zoom: 0.65;
       }
     }
   `,
@@ -103,7 +96,8 @@ export class NumberShapeProblem {
   /** Numbers on the plates, except in «Яке число?», where the number is the answer. */
   readonly labels = input(false);
   readonly realMm = input(0);
+  /** Shown to a child: the parent must be a size container (`container-type: size`). */
   readonly online = input(false);
-  protected readonly unit = computed(() => (this.online() ? 42 : 8));
-  protected readonly units = computed(() => (this.online() ? 'px' : 'mm'));
+  protected readonly unit = computed(() => (this.online() ? 1 : 8));
+  protected readonly units = computed(() => (this.online() ? 'cell' : 'mm'));
 }

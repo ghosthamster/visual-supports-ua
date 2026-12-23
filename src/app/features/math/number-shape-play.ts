@@ -20,6 +20,7 @@ import {
 } from '../../core/number-shapes';
 import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
+import { ShowBoard } from '../boards/show-board/show-board';
 import { FeedbackBurst } from '../games/feedback-burst';
 import { OneSound } from '../games/one-sound';
 import { NumberShapePieceView, NumberShapeSignView } from './number-shape-graphics';
@@ -34,6 +35,7 @@ import { TASK_TITLES, type NumberShapeTask } from './number-shape-tasks';
     NumberShapeProblem,
     NumberShapePieceView,
     NumberShapeSignView,
+    ShowBoard,
   ],
   providers: [UkSpeechService],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,7 +68,7 @@ export class NumberShapePlay {
   constructor() {
     afterRenderEffect(() => {
       this.step();
-      (this.nextButton() ?? this.heading()).nativeElement.focus();
+      (this.nextButton() ?? this.heading()).nativeElement.focus({ preventScroll: true });
     });
   }
 
@@ -92,9 +94,9 @@ export class NumberShapePlay {
     this.step.set(0);
   }
 
-  protected toggleCues() {
-    this.cues.toggle();
-    if (this.cues.enabled()) this.sounds.sample();
+  protected setCues(on: boolean) {
+    this.cues.setEnabled(on);
+    if (on) this.sounds.sample();
   }
 
   /** Spoken after the button's own name, so the name still starts with its visible text. */

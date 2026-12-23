@@ -1,105 +1,111 @@
 @let t = current();
-<div class="toolbar">
-  <button class="vs-btn vs-btn--secondary" (click)="exit.emit()">До завдань</button>
-  @if (t) {
-    <span id="progress">{{ step() + 1 }} із {{ tasks().length }}</span>
-    <button class="vs-btn vs-btn--secondary" (click)="read(t)">Озвучити</button>
-  }
-  <button
-    type="button"
-    class="vs-btn vs-btn--secondary"
-    [attr.aria-pressed]="cues.enabled()"
-    (click)="toggleCues()"
-  >
-    <span aria-hidden="true">{{ cues.enabled() ? '🔊' : '🔇' }}</span> Звук
-  </button>
-</div>
-<h1 tabindex="-1" #heading [attr.aria-describedby]="t ? 'progress' : null">
-  {{ t ? titles[t.kind] : 'Готово!' }}
-  @if (!t) {
-    <app-feedback-burst [big]="true" />
-  }
-</h1>
-@if (t) {
-  @if (voice.unavailable()) {
-    <p role="status">Український голос недоступний.</p>
-  }
-  <app-number-shape-problem
-    [online]="true"
-    [task]="t"
-    [colors]="settings().colors"
-    [labels]="labels()"
-  />
-  <div class="feedback">
-    <p aria-live="polite" aria-atomic="true">
-      @if (choice() !== null) {
-        {{ correct() ? 'Правильно!' : 'Спробуй ще раз.' }}
-      }
-    </p>
-    @if (correct()) {
-      <button class="vs-btn" #nextButton (click)="next()">
-        {{ step() + 1 === tasks().length ? 'Завершити' : 'Далі' }}
-      </button>
-    }
-  </div>
-  <div class="choices" role="group" aria-label="Вибери відповідь">
-    @if (t.kind === 'compare') {
-      @for (sign of signs; track sign) {
-        <button
-          class="vs-btn vs-btn--secondary tile"
-          [disabled]="correct()"
-          [class.missed]="choice() === sign && !correct()"
-          [class.right]="choice() === sign && correct()"
-          [attr.aria-label]="names[sign] + verdict(sign)"
-          (click)="choose(sign)"
-        >
-          <app-number-shape-sign [sign]="sign" [size]="68" units="px" [decorative]="true" />
-          <ng-container *ngTemplateOutlet="mark; context: { $implicit: sign }" />
-        </button>
-      }
-    } @else if (t.kind === 'find') {
-      @for (n of pieces(); track n) {
-        <button
-          class="vs-btn vs-btn--secondary tile"
-          [disabled]="correct()"
-          [class.missed]="choice() === n && !correct()"
-          [class.right]="choice() === n && correct()"
-          [attr.aria-label]="'Фігура ' + n + verdict(n)"
-          (click)="choose(n)"
-        >
-          <app-number-shape-piece
-            [value]="n"
-            [color]="settings().colors[n - 1]"
-            [unit]="23"
-            units="px"
-            [label]="labels()"
-            [decorative]="true"
-          />
-          <ng-container *ngTemplateOutlet="mark; context: { $implicit: n }" />
-        </button>
-      }
-    } @else {
-      <div class="numbers">
-        @for (n of numbers; track n) {
-          <button
-            class="vs-btn vs-btn--secondary"
-            [disabled]="correct()"
-            [class.missed]="choice() === n && !correct()"
-            [class.right]="choice() === n && correct()"
-            [attr.aria-label]="verdict(n) ? n + verdict(n) : null"
-            (click)="choose(n)"
-          >
-            <span class="number-value">{{ n }}</span>
-            <ng-container *ngTemplateOutlet="mark; context: { $implicit: n }" />
-          </button>
+<app-show-board
+  title="Числові фігури"
+  [cuesEnabled]="cues.enabled()"
+  (cuesEnabledChange)="setCues($event)"
+  (exit)="exit.emit()"
+>
+  <div class="stage" [class.finished]="!t">
+    <header>
+      <h1 tabindex="-1" #heading [attr.aria-describedby]="t ? 'progress' : null">
+        {{ t ? titles[t.kind] : 'Готово!' }}
+        @if (!t) {
+          <app-feedback-burst [big]="true" />
         }
+      </h1>
+      @if (t) {
+        <span id="progress">{{ step() + 1 }} із {{ tasks().length }}</span>
+        <button type="button" class="vs-btn vs-btn--secondary" (click)="read(t)">Озвучити</button>
+        @if (voice.unavailable()) {
+          <small role="status">Український голос недоступний.</small>
+        }
+      }
+    </header>
+    @if (t) {
+      <div class="problem">
+        <app-number-shape-problem
+          [online]="true"
+          [task]="t"
+          [colors]="settings().colors"
+          [labels]="labels()"
+        />
       </div>
+      <div class="side">
+        <div class="feedback">
+          <p aria-live="polite" aria-atomic="true">
+            @if (choice() !== null) {
+              {{ correct() ? 'Правильно!' : 'Спробуй ще раз.' }}
+            }
+          </p>
+          @if (correct()) {
+            <button type="button" class="vs-btn" #nextButton (click)="next()">
+              {{ step() + 1 === tasks().length ? 'Завершити' : 'Далі' }}
+            </button>
+          }
+        </div>
+        <div class="choices" role="group" aria-label="Вибери відповідь">
+          @if (t.kind === 'compare') {
+            @for (sign of signs; track sign) {
+              <button
+                class="vs-btn vs-btn--secondary tile"
+                [disabled]="correct()"
+                [class.missed]="choice() === sign && !correct()"
+                [class.right]="choice() === sign && correct()"
+                [attr.aria-label]="names[sign] + verdict(sign)"
+                (click)="choose(sign)"
+              >
+                <app-number-shape-sign [sign]="sign" [size]="64" units="px" [decorative]="true" />
+                <ng-container *ngTemplateOutlet="mark; context: { $implicit: sign }" />
+              </button>
+            }
+          } @else if (t.kind === 'find') {
+            <div class="pieces">
+              @for (n of pieces(); track n) {
+                <button
+                  class="vs-btn vs-btn--secondary tile"
+                  [disabled]="correct()"
+                  [class.missed]="choice() === n && !correct()"
+                  [class.right]="choice() === n && correct()"
+                  [attr.aria-label]="'Фігура ' + n + verdict(n)"
+                  (click)="choose(n)"
+                >
+                  <app-number-shape-piece
+                    [value]="n"
+                    [color]="settings().colors[n - 1]"
+                    [unit]="1"
+                    units="cell"
+                    [label]="labels()"
+                    [decorative]="true"
+                  />
+                  <ng-container *ngTemplateOutlet="mark; context: { $implicit: n }" />
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="numbers">
+              @for (n of numbers; track n) {
+                <button
+                  class="vs-btn vs-btn--secondary"
+                  [disabled]="correct()"
+                  [class.missed]="choice() === n && !correct()"
+                  [class.right]="choice() === n && correct()"
+                  [attr.aria-label]="verdict(n) ? n + verdict(n) : null"
+                  (click)="choose(n)"
+                >
+                  <span class="number-value">{{ n }}</span>
+                  <ng-container *ngTemplateOutlet="mark; context: { $implicit: n }" />
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    } @else {
+      <p>Усі завдання виконані.</p>
+      <button type="button" class="vs-btn" (click)="restart()">Ще раз</button>
     }
   </div>
-} @else {
-  <p>Усі завдання виконані.</p>
-  <button class="vs-btn" (click)="restart()">Ще раз</button>
-}
+</app-show-board>
 
 <ng-template #mark let-value>
   @if (choice() === value) {

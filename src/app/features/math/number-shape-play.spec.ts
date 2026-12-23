@@ -17,7 +17,7 @@ describe('NumberShapePlay', () => {
     sample: vi.fn(),
     stop: vi.fn(),
     prime: vi.fn(),
-    toggle: vi.fn(() => enabled.update((value) => !value)),
+    setEnabled: vi.fn((value: boolean) => enabled.set(value)),
   };
   const voice = {
     speak: vi.fn(),
@@ -28,7 +28,9 @@ describe('NumberShapePlay', () => {
 
   beforeEach(() => {
     enabled.set(true);
-    [cues.right, cues.again, cues.done, cues.sample, cues.toggle].forEach((cue) => cue.mockClear());
+    [cues.right, cues.again, cues.done, cues.sample, cues.setEnabled].forEach((cue) =>
+      cue.mockClear(),
+    );
     TestBed.configureTestingModule({
       imports: [NumberShapePlay],
       providers: [{ provide: FeedbackSoundService, useValue: cues }],
@@ -131,12 +133,12 @@ describe('NumberShapePlay', () => {
 
   it('has a sound button with a pressed state; it plays a sample when switched on', () => {
     const { click, root } = start([number]);
-    const toggle = Array.from(root.querySelectorAll('.toolbar button')).find((b) =>
-      b.textContent!.includes('Звук'),
+    const toggle = Array.from(root.querySelectorAll('button')).find((b) =>
+      /Звук/.test(b.getAttribute('aria-label') ?? b.textContent!),
     ) as HTMLButtonElement;
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     click(toggle);
-    expect(cues.toggle).toHaveBeenCalledTimes(1);
+    expect(cues.setEnabled).toHaveBeenCalledTimes(1);
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(cues.sample).not.toHaveBeenCalled();
     click(toggle);

@@ -472,7 +472,7 @@ for (const theme of [...THEMES, 'contrast']) {
     await page.getByRole('button', { name: 'Грати онлайн' }).click();
     await expect(page.getByRole('group', { name: 'Вибери відповідь' })).toBeVisible();
     await expectNoSeriousViolations(page);
-    await page.getByRole('button', { name: 'До завдань' }).click();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Фігури для вирізання' }).click();
     await expect(page.locator('.cutouts').first()).toBeVisible();
     await expectNoSeriousViolations(page);

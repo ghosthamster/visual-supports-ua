@@ -1072,7 +1072,10 @@ test('sounds: a soft cue for right, for «try again» and for done; one switch f
   );
   await page.goto('/number-shapes');
   await page.getByRole('button', { name: 'Грати онлайн' }).click();
-  await expect(page.getByRole('button', { name: 'Звук' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Звукові сигнали' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
 });
 
 test('sounds: a right place in a sequence plays the rising pair', async ({ page }) => {

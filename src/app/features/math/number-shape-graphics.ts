@@ -100,7 +100,8 @@ export class NumberShapePieceView {
   readonly color = input('#cccccc');
   /** Side of one square, in `units`. */
   readonly unit = input(8);
-  readonly units = input<'mm' | 'px' | 'rem'>('mm');
+  /** `cell`: the screen's CSS variable `--cell` holds the length of one unit. */
+  readonly units = input<'mm' | 'px' | 'rem' | 'cell'>('mm');
   readonly orientation = input<NumberShapeOrientation>('vertical');
   /**
    * `solid`: a coloured plate. `cut`: coloured with a black cut line and dashed holes (cut-outs).
@@ -120,12 +121,8 @@ export class NumberShapePieceView {
     const { width, height } = this.geometry();
     return `0 0 ${width * U} ${height * U}`;
   });
-  protected readonly cssWidth = computed(
-    () => `${this.geometry().width * this.unit()}${this.units()}`,
-  );
-  protected readonly cssHeight = computed(
-    () => `${this.geometry().height * this.unit()}${this.units()}`,
-  );
+  protected readonly cssWidth = computed(() => this.length(this.geometry().width));
+  protected readonly cssHeight = computed(() => this.length(this.geometry().height));
   protected readonly outline = computed(() =>
     roundedPolygonPath(
       this.geometry().outline.map(([x, y]) => [x * U, y * U] as [number, number]),
@@ -144,6 +141,11 @@ export class NumberShapePieceView {
     const { cx, cy } = this.holes()[this.value() - 1];
     return { x: cx, y: cy };
   });
+
+  private length(squares: number): string {
+    const size = squares * this.unit();
+    return this.units() === 'cell' ? `calc(${size} * var(--cell))` : `${size}${this.units()}`;
+  }
 }
 
 /**
