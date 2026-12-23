@@ -3,7 +3,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14" />
     </svg>
-    Голос офлайн
+    Голос без інтернету
   </h2>
   <p>
     Коли ви вперше слухаєте слово зі словника, застосунок зберігає його озвучення на пристрої. Щоб
@@ -51,7 +51,7 @@
           <button
             #action
             type="button"
-              [disabled]="!canStart()"
+            [disabled]="!canStart()"
             [attr.aria-describedby]="controlled() ? null : 'offline-voice-hint'"
             (click)="retry()"
           >
@@ -71,7 +71,7 @@
           <button
             #action
             type="button"
-              [disabled]="!canStart()"
+            [disabled]="!canStart()"
             [attr.aria-describedby]="controlled() ? null : 'offline-voice-hint'"
             (click)="start()"
           >

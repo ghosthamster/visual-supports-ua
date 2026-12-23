@@ -67,7 +67,7 @@ export class Settings {
     { id: 'defaults', title: 'Нові дошки' },
     { id: 'profiles', title: 'Профілі дітей' },
     { id: 'voice', title: 'Голос' },
-    { id: 'offline-voice', title: 'Голос офлайн' },
+    { id: 'offline-voice', title: 'Голос без інтернету' },
     { id: 'backup', title: 'Резервна копія' },
     { id: 'number-shapes', title: 'Набір числових фігур' },
   ] as const;

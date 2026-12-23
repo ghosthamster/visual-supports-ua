@@ -124,7 +124,7 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
   MP3 filename. Production playback loads it from a lazy app chunk available offline. The
   Settings dictionary download still uses the manifest endpoint.
 - **Offline caching:** `ngsw-config.json` has a lazy `audio` asset group, so a clip is stored the
-  first time it is played online. Settings → «Голос офлайн» can fetch all of them on request
+  first time it is played online. Settings → «Голос без інтернету» can fetch all of them on request
   (`VoiceDownloadService`: plain `fetch` through the service worker, 4 at a time, stoppable, failed
   files can be retried). Stop aborts the page's fetches. The worker can finish requests it has
   already started. A localStorage marker holds the count and hash of the distinct filenames.

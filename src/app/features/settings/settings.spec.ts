@@ -123,7 +123,7 @@ describe('Settings', () => {
     await click('Резервна копія', root.querySelector<HTMLElement>('.jump')!);
     expect(scroll).toHaveBeenCalled();
     // One shortcut for every panel below the form, including the offline voice panel.
-    for (const title of ['Нові дошки', 'Профілі дітей', 'Голос', 'Голос офлайн']) {
+    for (const title of ['Нові дошки', 'Профілі дітей', 'Голос', 'Голос без інтернету']) {
       expect(button(root.querySelector<HTMLElement>('.jump')!, title)).toBeTruthy();
     }
   });
@@ -206,7 +206,7 @@ describe('Settings', () => {
       expect(text).toContain('Записів голосу — 3');
       expect(text).toContain('45');
       expect(text).toContain('МБ');
-      expect(text).toContain('Експортувати без записів голосу');
+      expect(text).toContain('Зберегти копію без записів голосу');
       expect(text).toContain('Скасувати');
     });
 
@@ -219,7 +219,7 @@ describe('Settings', () => {
       choice.dispatchEvent(new Event('close'));
       await fixture.whenStable();
       expect(dialog().textContent).toContain('Записів голосу — 5');
-      await click('Експортувати без записів голосу', dialog());
+      await click('Зберегти копію без записів голосу', dialog());
       expect(backup.exportBackup).toHaveBeenCalledWith(
         expect.objectContaining({ recordings: 'omit' }),
       );
@@ -234,7 +234,7 @@ describe('Settings', () => {
 
     it('exports without recordings on request and says so', async () => {
       await click('Зберегти резервну копію');
-      await click('Експортувати без записів голосу', dialog());
+      await click('Зберегти копію без записів голосу', dialog());
       expect(backup.exportBackup).toHaveBeenCalledWith(
         expect.objectContaining({ recordings: 'omit' }),
       );
@@ -249,7 +249,7 @@ describe('Settings', () => {
       );
       await click('Зберегти резервну копію');
       expect(dialog().textContent).toContain('Файл перевищує 250 МБ.');
-      await click('Експортувати без записів голосу', dialog());
+      await click('Зберегти копію без записів голосу', dialog());
       expect(backup.exportBackup).toHaveBeenLastCalledWith(
         expect.objectContaining({ recordings: 'omit' }),
       );

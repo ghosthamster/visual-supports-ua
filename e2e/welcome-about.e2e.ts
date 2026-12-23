@@ -246,7 +246,7 @@ test.describe('first-visit welcome and /about', () => {
       const perks = hero.getByRole('list', { name: 'Коротко про застосунок' });
       await expect(perks).toContainText('Безкоштовно');
       await expect(perks).toContainText('Без реєстрації');
-      await expect(perks).toContainText('Працює офлайн');
+      await expect(perks).toContainText('Працює без інтернету');
       // The board types are not repeated in the banner: the «Створити» tiles follow right below.
       await expect(hero.getByRole('list', { name: 'Що можна створити' })).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready);
@@ -332,11 +332,11 @@ test('settings: the jump list covers every panel and the credit text lives on th
     'Нові дошки',
     'Профілі дітей',
     'Голос',
-    'Голос офлайн',
+    'Голос без інтернету',
     'Резервна копія',
     'Набір числових фігур',
   ]);
-  await jump.getByRole('button', { name: 'Голос офлайн' }).click();
+  await jump.getByRole('button', { name: 'Голос без інтернету' }).click();
   await expect(page.locator('#offline-voice')).toBeFocused();
 
   // The credit text is no longer inside the form; a link leads to it on the about page.
