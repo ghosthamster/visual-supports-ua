@@ -99,6 +99,10 @@ for (const width of [320, 360]) {
       await expect(picker.getByLabel('Колір волосся')).toBeVisible();
       await page.keyboard.press('Tab');
       await expect(skin).toBeFocused();
+      // Closed again, it still says that a colour was chosen.
+      await skin.selectOption({ index: 1 });
+      await picker.getByText('Вигляд людей').click();
+      await expect(picker.locator('summary')).toHaveText('Вигляд людей: змінено');
     });
 
     test('share dialog: the copy button itself says that the link was copied', async ({ page }) => {
@@ -120,6 +124,22 @@ for (const width of [320, 360]) {
       expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
       expect(await horizontalOverflow(page)).toBe(0);
       await expect(copy).toHaveText('Скопіювати посилання', { timeout: 8000 });
+    });
+
+    test('share dialog: a refused copy is explained beside the button', async ({ page }) => {
+      await page.addInitScript(() => {
+        navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
+      });
+      await newBoard(page);
+      await page.goto('/');
+      const card = page.locator('app-board-card').first();
+      await card.getByRole('button', { name: /Інші дії/ }).click();
+      await card.getByRole('button', { name: 'Поділитися' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Поділитися дошкою' });
+      await dialog.getByRole('button', { name: 'Скопіювати посилання' }).click();
+      await expect(dialog.getByRole('alert')).toContainText('скопіюйте його вручну');
+      await expectInsideViewport(page, dialog.getByRole('alert'));
+      await expect(dialog.getByRole('textbox')).toBeFocused();
     });
 
     test('received board: save at once, whole words and no note about paper', async ({ page }) => {
@@ -219,6 +239,27 @@ for (const width of [320, 360]) {
         expect(await horizontalOverflow(page)).toBe(0);
       });
     }
+
+    test('enlarged text: ready stories and the child screen setup are not cut off', async ({
+      page,
+    }) => {
+      for (const size of [20, 24]) {
+        for (const url of ['/stories', '/kid/setup']) {
+          await page.goto(url);
+          await page.addStyleTag({ content: `html { font-size: ${size}px !important; }` });
+          const buttons = page.locator('main :is(a, button)');
+          await expect(buttons.first()).toBeVisible();
+          // Text wider than its button is cut off by the tile or pushes the page sideways.
+          const cut = await buttons.evaluateAll((all) =>
+            all
+              .filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+              .map((el) => el.textContent?.trim()),
+          );
+          expect(cut, `${url} at ${size}px`).toEqual([]);
+          expect(await horizontalOverflow(page), `${url} at ${size}px`).toBe(0);
+        }
+      }
+    });
 
     test('exit hints of the show mode and the child screen stay on the screen', async ({
       page,

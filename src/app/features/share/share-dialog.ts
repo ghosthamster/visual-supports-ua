@@ -128,6 +128,7 @@ export class ShareDialog {
 
   protected readonly id = `share-${nextId++}`;
   protected readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly copyProblem = viewChild<ElementRef<HTMLElement>>('copyProblem');
   private readonly linkField = viewChild<ElementRef<HTMLInputElement>>('linkField');
 
   // Link building, downloads and clipboard writes can finish after another open.
@@ -141,6 +142,8 @@ export class ShareDialog {
   protected readonly busy = signal(false);
   /** The copy button itself says «Скопійовано»: on a phone the status line is below the fold. */
   protected readonly copied = signal(false);
+  /** Said beside the button, for the same reason. */
+  protected readonly copyFailed = signal(false);
   private copiedTimer?: ReturnType<typeof setTimeout>;
   protected readonly canShare = typeof navigator !== 'undefined' && !!navigator.share;
   protected readonly photos = signal(0);
@@ -238,13 +241,19 @@ export class ShareDialog {
       const field = this.linkField()?.nativeElement;
       field?.focus();
       field?.select();
-      this.status.set('Не вдалося скопіювати автоматично. Посилання виділено: натисніть Ctrl+C.');
+      this.status.set('');
+      this.copyFailed.set(true);
+      afterNextRender(
+        () => this.copyProblem()?.nativeElement.scrollIntoView?.({ block: 'nearest' }),
+        { injector: this.injector },
+      );
     }
   }
 
   private showCopied(copied: boolean): void {
     clearTimeout(this.copiedTimer);
     this.copied.set(copied);
+    this.copyFailed.set(false);
     if (copied) this.copiedTimer = setTimeout(() => this.copied.set(false), COPIED_MS);
   }
 

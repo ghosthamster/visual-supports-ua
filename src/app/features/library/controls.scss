@@ -99,8 +99,6 @@ select {
   font-weight: 700;
   cursor: pointer;
   text-decoration: none;
-  /* Whole words: only a word longer than the whole button may break. */
-  overflow-wrap: break-word;
 }
 :where(button) {
   border-color: var(--color-border-strong, #849392);

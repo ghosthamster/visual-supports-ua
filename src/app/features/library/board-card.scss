@@ -47,6 +47,8 @@ form {
 .actions a {
   flex: 1 1 var(--touch-target-min, 56px);
   min-width: min-content;
+  /* Unlike the inherited `anywhere`, this counts whole words in that width. */
+  overflow-wrap: break-word;
   padding-inline: var(--space-1);
 }
 /* «Відкрити» takes the first row; «Показати», «Друк» and the ••• menu follow, ••• last. */

@@ -37,7 +37,8 @@ section,
   .preview {
     padding: var(--space-2, 8px);
   }
-  .preview app-board-view {
+  /* A week keeps its own width and scrolls sideways, so smaller text would gain nothing. */
+  .preview:not(:has(app-week-board)) app-board-view {
     zoom: 0.7;
   }
 }
