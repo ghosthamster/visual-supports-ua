@@ -34,6 +34,7 @@ import { SymbolImage } from '../symbols/symbol-image';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { TalkPrint } from './talk-print';
 import { TalkShow } from './talk-show';
+import { ShareDialog } from '../share/share-dialog';
 
 interface Question {
   title: string;
@@ -48,6 +49,7 @@ interface Question {
     FormsModule,
     RouterLink,
     SymbolCard,
+    ShareDialog,
     SymbolPicker,
     SymbolImage,
     TalkPrint,

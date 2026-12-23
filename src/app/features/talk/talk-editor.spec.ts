@@ -63,7 +63,7 @@ describe('TalkEditor cell dialog', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
     const root = harness.routeNativeElement!;
-    const dialog = root.querySelector('dialog')!;
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-labelledby="cell-title"]')!;
     const cells = () => root.querySelectorAll<HTMLButtonElement>('.cell app-symbol-card button');
     const label = () => dialog.querySelector<HTMLInputElement>('input.vs-control');
     const cancel = () => button(dialog, 'Скасувати');

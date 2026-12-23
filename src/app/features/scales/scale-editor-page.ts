@@ -33,12 +33,13 @@ import { pickReadableTextColor } from '../boards/color-contrast';
 import { VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { saveErrorMessage } from '../../core/storage-errors';
+import { ShareDialog } from '../share/share-dialog';
 
 const AUTOSAVE_DEBOUNCE_MS = 250;
 
 @Component({
   selector: 'app-scale-editor-page',
-  imports: [RouterLink, SymbolPicker, VoiceRecorder],
+  imports: [RouterLink, ShareDialog, SymbolPicker, VoiceRecorder],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scale-editor-page.html',
   styleUrl: './scale-editor-page.scss',

@@ -48,10 +48,14 @@
           <h1>{{ current.title }}</h1>
         </div>
         <div class="page-head__actions">
+          <button type="button" class="vs-btn vs-btn--quiet" (click)="share.open()">
+            Поділитися
+          </button>
           <button class="vs-btn vs-btn--secondary" (click)="openPreview()">Друк на A4</button>
           <button class="vs-btn" (click)="showing.set(true)">Показати дитині</button>
         </div>
       </header>
+      <app-share-dialog #share [talkBoard]="current" />
       <div class="row panel vs-card">
         <label class="title"
           >Назва дошки

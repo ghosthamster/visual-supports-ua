@@ -42,12 +42,21 @@
       <h1>{{ current.title.trim() || 'Набір без назви' }}</h1>
     </div>
     <div class="page-head__actions header-actions">
+      <button
+        type="button"
+        class="vs-btn vs-btn--quiet"
+        [disabled]="!!validationMessage()"
+        (click)="share.open()"
+      >
+        Поділитися
+      </button>
       <a class="vs-btn vs-btn--secondary" [routerLink]="['/keyrings', current.id, 'print']">
         Друк на A4
       </a>
       <a class="vs-btn" [routerLink]="['/keyrings', current.id, 'show']">Показати дитині</a>
     </div>
   </header>
+  <app-share-dialog #share [keyring]="current" />
 
   <section class="settings-panel vs-card" aria-label="Налаштування набору">
     <label class="field field--title">

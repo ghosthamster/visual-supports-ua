@@ -37,6 +37,7 @@ import { SymbolPicker } from '../symbols/symbol-picker';
 import { symbolImageUrls } from './keyring-images';
 import { KEYRING_SIZE_LABEL, keyringGrid, keyringPageCount } from './keyring-layout';
 import { saveErrorMessage } from '../../core/storage-errors';
+import { ShareDialog } from '../share/share-dialog';
 
 const AUTOSAVE_DEBOUNCE_MS = 250;
 
@@ -56,7 +57,7 @@ export const KEYRING_SIDES_LABEL: Readonly<Record<KeyringSides, string>> = {
 
 @Component({
   selector: 'app-keyring-editor-page',
-  imports: [NgTemplateOutlet, RouterLink, SymbolPicker],
+  imports: [NgTemplateOutlet, RouterLink, ShareDialog, SymbolPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './keyring-editor-page.html',
   styleUrl: './keyring-editor-page.scss',
