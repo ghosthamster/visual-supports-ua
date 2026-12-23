@@ -184,8 +184,17 @@ export class KidScreenPage {
   }
 
   protected openTile(tile: ResolvedKidTile): void {
-    if (Date.now() - this.switchedAt < SWITCH_TAP_GRACE_MS) return;
+    if (this.justSwitched()) return;
     void this.router.navigate(tile.route, { queryParams: tile.queryParams });
+  }
+
+  /** The ignored second tap must not take the focus off the heading (or tile) it moved to. */
+  protected keepFocusAfterSwitch(event: MouseEvent): void {
+    if (this.justSwitched()) event.preventDefault();
+  }
+
+  private justSwitched(): boolean {
+    return Date.now() - this.switchedAt < SWITCH_TAP_GRACE_MS;
   }
 
   /** «Назад» on the pack's screen: the chosen tiles again. */

@@ -5,6 +5,7 @@ import { clearPassportSymbol, passportUsesSymbol } from '../passport';
 import { recordingIdsOf } from '../recording';
 import { clearScaleSymbol, scaleUsesSymbol } from '../scale';
 import { clearTalkBoardSymbol, talkBoardUsesSymbol } from '../talk-board';
+import { storageErrorKind } from '../storage-errors';
 import { APP_DB } from './app-db';
 import { ArasaacClient } from './arasaac-client';
 import { boardUsesSymbol, clearBoardSymbol } from './board-repository';
@@ -111,30 +112,37 @@ export class SymbolLibraryService implements OnDestroy {
     const imageVersion = cachedBlob && cached?.imageVersion ? cached.imageVersion : newId();
 
     // Fetch outside the transaction, then retain edits made during the download.
-    return this.db.transaction('rw', this.db.symbols, async () => {
-      const existing = await this.get(id);
-      const savedLabel =
-        labelUk === undefined ? requiredLabel(existing?.labelUk ?? pick.labelUk) : label;
-      const record: SymbolRecord = {
-        ...existing,
-        id,
-        source: 'arasaac',
-        sourceId,
-        labelUk: savedLabel,
-        keywords: [
-          ...new Set(
-            [savedLabel, pick.labelUk.trim(), ...(existing?.keywords ?? [])].filter(Boolean),
-          ),
-        ],
-        imageUrl: pick.imageUrl,
-        imageBlob,
-        imageVersion,
-        attribution: ARASAAC_ATTRIBUTION,
-        lastUsedAt: Date.now(),
-      };
-      await this.db.symbols.put(record);
-      return record;
-    });
+    const store = (image: Pick<SymbolRecord, 'imageBlob' | 'imageVersion'>) =>
+      this.db.transaction('rw', this.db.symbols, async () => {
+        const existing = await this.get(id);
+        const savedLabel =
+          labelUk === undefined ? requiredLabel(existing?.labelUk ?? pick.labelUk) : label;
+        const record: SymbolRecord = {
+          ...existing,
+          id,
+          source: 'arasaac',
+          sourceId,
+          labelUk: savedLabel,
+          keywords: [
+            ...new Set(
+              [savedLabel, pick.labelUk.trim(), ...(existing?.keywords ?? [])].filter(Boolean),
+            ),
+          ],
+          imageUrl: pick.imageUrl,
+          ...image,
+          attribution: ARASAAC_ATTRIBUTION,
+          lastUsedAt: Date.now(),
+        };
+        await this.db.symbols.put(record);
+        return record;
+      });
+    try {
+      return await store({ imageBlob, imageVersion });
+    } catch (error) {
+      if (storageErrorKind(error) !== 'no-files') throw error;
+      // Safari in private browsing cannot store pictures. The address alone still shows it online.
+      return store({ imageBlob: undefined, imageVersion: undefined });
+    }
   }
 
   async get(id: string): Promise<SymbolRecord | undefined> {
