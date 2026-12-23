@@ -195,6 +195,9 @@
         let first = $first;
         let last = $last
       ) {
+        @if (removed()?.index === i) {
+          <ng-container *ngTemplateOutlet="undoRow" />
+        }
         <li class="card-row">
           <button
             [id]="'card-picture-' + i"
@@ -270,7 +273,22 @@
           </div>
         </li>
       }
+      @if ((removed()?.index ?? -1) >= current.cards.length) {
+        <ng-container *ngTemplateOutlet="undoRow" />
+      }
     </ol>
+    <ng-template #undoRow>
+      <li class="undo-row">
+        <button
+          type="button"
+          class="vs-btn vs-btn--secondary"
+          [disabled]="current.cards.length >= maxCards"
+          (click)="restore($event)"
+        >
+          Повернути картку «{{ removed()?.card?.label }}»
+        </button>
+      </li>
+    </ng-template>
   </section>
 
   <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>

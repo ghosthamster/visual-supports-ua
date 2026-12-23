@@ -1,4 +1,5 @@
 import { RowDeleteGuard } from '../../core/removal-focus';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -55,7 +56,7 @@ export const KEYRING_SIDES_LABEL: Readonly<Record<KeyringSides, string>> = {
 
 @Component({
   selector: 'app-keyring-editor-page',
-  imports: [RouterLink, SymbolPicker],
+  imports: [NgTemplateOutlet, RouterLink, SymbolPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './keyring-editor-page.html',
   styleUrl: './keyring-editor-page.scss',
@@ -100,6 +101,8 @@ export class KeyringEditorPage {
   /** Index of the card whose picture is being replaced; null while adding a new card. */
   private pickingIndex: number | null = null;
   protected readonly announcement = signal('');
+  /** The last removed card and its place, for «Повернути». */
+  protected readonly removed = signal<{ index: number; card: KeyringCard } | null>(null);
 
   protected readonly validationMessage = computed(() => {
     const current = this.set();
@@ -251,9 +254,24 @@ export class KeyringEditorPage {
     const card = current?.cards[index];
     if (!current || !card) return;
     this.update({ cards: current.cards.filter((_, i) => i !== index) }, false);
-    this.announcement.set(`Картку «${card.label}» прибрано.`);
+    this.removed.set({ index, card });
+    this.announcement.set(`Картку «${card.label}» прибрано. Її можна повернути.`);
     const next = Math.min(index, current.cards.length - 2);
     this.focus(next < 0 ? '#add-card' : `#card-label-${next}`);
+  }
+
+  /** Puts the last removed card back. The second click of a double «Видалити» does not count. */
+  protected restore(event: Event): void {
+    const current = this.set();
+    const removed = this.removed();
+    if (!current || !removed || current.cards.length >= MAX_KEYRING_CARDS) return;
+    if (!this.rowDeleteGuard.allow(event)) return;
+    const index = Math.min(removed.index, current.cards.length);
+    this.removed.set(null);
+    const { cards } = current;
+    this.update({ cards: [...cards.slice(0, index), removed.card, ...cards.slice(index)] }, false);
+    this.announcement.set(`Картку «${removed.card.label}» повернуто.`);
+    this.focus(`#card-label-${index}`);
   }
 
   protected retrySave(): void {
@@ -279,6 +297,7 @@ export class KeyringEditorPage {
     this.error.set('');
     this.notice.set('');
     this.set.set(undefined);
+    this.removed.set(null);
     this.records.set(new Map());
     try {
       const found = await this.repo.get(id);

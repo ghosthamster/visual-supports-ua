@@ -405,3 +405,37 @@ for (const theme of ['day', 'night', 'contrast'] as const) {
     expect(await horizontalOverflow(page), 'print @ 320px').toBe(0);
   });
 }
+
+test('a removed card can be put back in its place, and a double click only removes', async ({
+  page,
+}) => {
+  await createFromPreset(page);
+  const labels = () =>
+    page
+      .locator('.card-row input')
+      .evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value));
+  await expect(page.locator('.card-row')).toHaveCount(10);
+  const before = await labels();
+  const restore = page.getByRole('button', { name: /^Повернути картку/ });
+
+  await page.getByRole('button', { name: /^Видалити картку 3:/ }).dblclick();
+  await expect(page.locator('.card-row')).toHaveCount(9);
+  await expect(restore).toHaveText(`Повернути картку «${before[2]}»`);
+  await page.waitForTimeout(400); // The rest of the double click is over.
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await restore.click();
+  await expect(page.getByLabel('Підпис картки 3')).toBeFocused();
+  expect(await labels()).toEqual(before);
+  await expect(restore).toHaveCount(0);
+
+  // The last card, and by keyboard.
+  await page.getByRole('button', { name: /^Видалити картку 10:/ }).press('Enter');
+  await expect(page.locator('.card-row')).toHaveCount(9);
+  await restore.press('Enter');
+  await expect(page.getByLabel('Підпис картки 10')).toBeFocused();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.card-row')).toHaveCount(10);
+  expect(await labels()).toEqual(before);
+});
