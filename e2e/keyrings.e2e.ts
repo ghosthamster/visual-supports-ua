@@ -402,7 +402,8 @@ for (const theme of ['day', 'night', 'contrast'] as const) {
     await expect(page.locator('.sheet')).toHaveCount(2);
     await expectNoSeriousViolations(page);
     await page.setViewportSize({ width: 320, height: 760 });
-    expect(await horizontalOverflow(page), 'print @ 320px').toBe(0);
+    // The preview follows the screen with the next frame.
+    await expect.poll(() => horizontalOverflow(page), { message: 'print @ 320px' }).toBe(0);
   });
 }
 

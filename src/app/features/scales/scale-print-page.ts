@@ -19,6 +19,7 @@ import { pickReadableTextColor } from '../boards/color-contrast';
 import { PrintHint } from '../boards/print-hint/print-hint';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { ScalePoster } from './scale-poster';
+import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
 
 export type ScalePrintMode = 'poster' | 'cards2';
 
@@ -51,6 +52,7 @@ export class ScalePrintPage {
   protected readonly cardCopies = [0, 1] as const;
 
   constructor() {
+    fitPaperToScreen();
     inject(SettingsService)
       .load()
       .then((settings) => this.attribution.set(settings.attributionText))

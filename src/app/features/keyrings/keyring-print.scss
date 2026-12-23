@@ -11,8 +11,8 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  --paper-width: 210mm;
-  width: var(--paper-width);
+  --paper-mm: 210;
+  width: calc(var(--paper-mm) * 1mm);
   margin-inline: auto;
   color: #000000;
 }
@@ -170,7 +170,7 @@
 
 @media screen {
   .keyring-sheets {
-    zoom: min(1, calc((100vw - 40px) / var(--paper-width)));
+    zoom: min(1, calc(var(--screen-mm, 297) / var(--paper-mm)));
   }
 }
 

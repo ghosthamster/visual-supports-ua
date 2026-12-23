@@ -49,7 +49,8 @@ for (const [name, open, paper] of SCREENS) {
     );
     await page.setViewportSize({ width: 320, height: 700 });
     await expect(hint).toBeVisible();
-    expect(await horizontalOverflow(page)).toBe(0);
+    // The preview follows the screen with the next frame.
+    await expect.poll(() => horizontalOverflow(page)).toBe(0);
     await page.emulateMedia({ media: 'print' });
     await expect(hint).toBeHidden();
   });

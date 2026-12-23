@@ -20,6 +20,7 @@ import {
   type KeyringPage,
   paginateKeyrings,
 } from './keyring-layout';
+import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
 
 /** One printed side of a card: its content and the hole mark, in the frame of the sheet. */
 interface Panel {
@@ -56,6 +57,10 @@ export class KeyringPrint {
   protected readonly holeBand = KEYRING_HOLE_BAND_MM;
   protected readonly padding = KEYRING_PADDING_MM;
   protected readonly radius = KEYRING_CORNER_RADIUS_MM;
+
+  constructor() {
+    fitPaperToScreen();
+  }
 
   protected panels(page: KeyringPage, card: KeyringCard): Panel[] {
     const { sides, holeCorner, size } = this.set();

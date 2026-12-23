@@ -16,6 +16,7 @@ import { StoryLoadState } from './story-load-state';
 import { STORY_PAGES_PER_SHEET, type StoryPagesPerSheet } from './story-pages';
 import { StorySession } from './story-session';
 import { StorySheets } from './story-sheets';
+import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
 
 @Component({
   selector: 'app-story-print-page',
@@ -39,6 +40,7 @@ export class StoryPrintPage {
   protected readonly totalPages = computed(() => this.session.story()?.pages.length ?? 0);
 
   constructor() {
+    fitPaperToScreen();
     inject(SettingsService)
       .load()
       .then((settings) => this.attribution.set(settings.attributionText))
