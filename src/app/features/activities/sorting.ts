@@ -14,24 +14,22 @@ export interface SortColumn {
 /**
  * Columns, their example pictures and the cards for 2–3 of the checked topics, which share no
  * picture. The cards are spread evenly over the columns and never repeat an example. `skip` holds
- * the ids of pictures the teacher has swapped out. Undefined when too few pictures are left.
+ * the ids of pictures the teacher has swapped out; a topic with too few others uses them again.
  */
 export function topicSorting(
   topicIds: readonly string[],
   count: number,
   seed: number,
   skip: ReadonlySet<string>,
-): { categories: SortColumn[]; cards: SymbolRecord[] } | undefined {
+): { categories: SortColumn[]; cards: SymbolRecord[] } {
+  const perColumn = Math.ceil(count / topicIds.length);
   const groups = topicIds.map((id, index) => {
     const topic = GAME_TOPICS.find((item) => item.id === id)!;
-    const pictures = topic.labels.flatMap((label) => {
-      const picture = vocabularyPicture('word:' + label);
-      return picture && !skip.has(picture.id) ? [picture] : [];
-    });
+    const all = topic.labels.flatMap((label) => vocabularyPicture('word:' + label) ?? []);
+    const left = all.filter((picture) => !skip.has(picture.id));
+    const pictures = left.length > perColumn ? left : all;
     return { name: topic.name, pictures: shuffled(pictures, seed + index) };
   });
-  const perColumn = Math.ceil(count / groups.length);
-  if (groups.some(({ pictures }) => pictures.length <= perColumn)) return undefined;
   const cards = Array.from(
     { length: count },
     (_, i) => groups[i % groups.length].pictures[Math.floor(i / groups.length)],

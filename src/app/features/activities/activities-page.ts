@@ -4,6 +4,7 @@ import {
   computed,
   DOCUMENT,
   effect,
+  ElementRef,
   inject,
   signal,
   viewChild,
@@ -50,6 +51,9 @@ import { BUILTIN_SEQUENCES, findBuiltinSequence } from './sequences';
 import { clampRows, MAX_WORD_LENGTH, MAX_WORDS, rowChoices } from './tracing';
 import { minimum, usablePictures, worksheets } from './worksheets';
 
+/** How many missing pictures the message names; the rest are counted. */
+const NAMED_PICTURES = 6;
+
 @Component({
   selector: 'app-activities-page',
   imports: [FormsModule, PrintHint, SymbolImage, SymbolPicker, ActivitySheets],
@@ -61,9 +65,52 @@ export class ActivitiesPage {
   private readonly document = inject(DOCUMENT);
   private readonly library = inject(SymbolLibraryService);
   private readonly sheets = viewChild(ActivitySheets);
+  private readonly previewTitle = viewChild<ElementRef<HTMLElement>>('previewTitle');
   protected readonly printHint = computed(() =>
-    this.config().kind === 'connect' ? this.sheets()?.connectPrintHint() : '',
+    this.config().kind === 'connect' && this.sheets()?.wordTooLong()
+      ? 'Підпис не вміщується в рядку. Скоротіть його в бібліотеці або виберіть інший малюнок.'
+      : '',
   );
+  protected readonly loadingPictures = computed(() => this.sheets()?.loading() ?? false);
+  protected readonly missing = computed(() => this.sheets()?.missing() ?? []);
+  protected readonly canPrint = computed(
+    () =>
+      this.result().pages.length > 0 &&
+      !this.printHint() &&
+      !this.loadingPictures() &&
+      !this.missing().length,
+  );
+  /** The words alone still make a worksheet, so the teacher may print without some pictures. */
+  protected readonly worksWithoutPictures = computed(() => {
+    const { kind } = this.config();
+    return kind === 'trace' || (this.wordsCanStandIn() && this.options().labels);
+  });
+  private readonly wordsCanStandIn = computed(() =>
+    ['sort', 'lotto', 'sequence'].includes(this.config().kind),
+  );
+  protected readonly missingText = computed(() => {
+    const names = this.missing().map(({ labelUk }) => '«' + (labelUk || 'без підпису') + '»');
+    const more = names.length - NAMED_PICTURES;
+    const list = names.slice(0, NAMED_PICTURES).join(', ') + (more > 0 ? ' та ще ' + more : '');
+    return (names.length === 1 ? 'Не завантажився малюнок ' : 'Не завантажилися малюнки: ') + list;
+  });
+  protected readonly missingAdvice = computed(() => {
+    const { kind, sequencing } = this.config();
+    const again = 'Перевірте інтернет і спробуйте ще раз';
+    const swap =
+      kind === 'sequence' && sequencing.source === 'preset'
+        ? 'замініть малюнок: для цього натисніть «Редагувати як власну»'
+        : 'виберіть інші малюнки';
+    if (this.worksWithoutPictures()) {
+      return `${again} або ${swap}. Можна й надрукувати без них: слова на аркуші залишаться.`;
+    }
+    const words = this.wordsCanStandIn()
+      ? ' Якщо ввімкнути «Підписи під малюнками», завдання можна надрукувати зі словами.'
+      : '';
+    return `Без малюнків це завдання не виконати. ${again} або ${swap}.${words}`;
+  });
+  /** Topic pictures swapped out because they did not load. Forgotten when the page is left. */
+  private readonly swapped = signal<ReadonlySet<string>>(new Set());
   private readonly picker = viewChild.required(SymbolPicker);
   private readonly storage = this.getStorage();
   private pickTarget: 'pictures' | 'sequence' | number = 'pictures';
@@ -118,7 +165,7 @@ export class ActivitiesPage {
     return seq.source === 'preset' ? this.presetSteps().length : seq.customSteps.length;
   });
   protected readonly result = computed(() =>
-    worksheets(this.config(), this.symbols(), this.settings()?.letterCase),
+    worksheets(this.config(), this.symbols(), this.settings()?.letterCase, this.swapped()),
   );
 
   constructor() {
@@ -370,7 +417,23 @@ export class ActivitiesPage {
     });
   }
 
-  protected print() {
-    if (this.result().pages.length && !this.printHint()) this.document.defaultView?.print();
+  protected print(withoutPictures = false) {
+    const allowed = withoutPictures ? this.worksWithoutPictures() : this.canPrint();
+    if (allowed) this.document.defaultView?.print();
+  }
+
+  protected retryPictures() {
+    this.sheets()?.retry();
+    this.focusPreview();
+  }
+
+  protected swapPictures() {
+    this.swapped.update((ids) => new Set([...ids, ...this.missing().map(({ id }) => id)]));
+    this.focusPreview();
+  }
+
+  /** The button that was pressed goes away with its message. */
+  private focusPreview() {
+    this.previewTitle()?.nativeElement.focus();
   }
 }

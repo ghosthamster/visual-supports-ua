@@ -109,10 +109,12 @@ export function worksheets(
   config: ActivityConfig,
   symbols: Map<string, SymbolRecord>,
   appCase: LetterCase = 'asTyped',
+  /** Ids of topic pictures the teacher has swapped out. */
+  skip: ReadonlySet<string> = new Set(),
 ): Worksheets {
   if (config.kind === 'trace') return tracing(config, symbols, appCase);
   if (config.kind === 'sequence') return sequencing(config, symbols);
-  if (config.kind === 'sort' && config.sorting.source === 'topics') return topics(config);
+  if (config.kind === 'sort' && config.sorting.source === 'topics') return topics(config, skip);
   const pool = usablePictures(config, symbols);
   const required = minimum(config);
   if (pool.length < required) {
@@ -245,17 +247,11 @@ function build(
   }
 }
 
-function topics(config: ActivityConfig): Worksheets {
+function topics(config: ActivityConfig, skip: ReadonlySet<string>): Worksheets {
   const { count, seed } = config.options.sort;
-  const sheet = topicSorting(
-    config.sorting.topics.slice(0, config.columns),
-    Math.max(count, config.columns),
-    seed,
-    new Set(),
-  );
-  return sheet
-    ? { pages: [{ kind: 'sort', ...sheet }] }
-    : { pages: [], hint: 'У темі замало малюнків. Виберіть іншу тему або менше карток.' };
+  const ids = config.sorting.topics.slice(0, config.columns);
+  const sheet = topicSorting(ids, Math.max(count, config.columns), seed, skip);
+  return { pages: [{ kind: 'sort', ...sheet }] };
 }
 
 function tracing(

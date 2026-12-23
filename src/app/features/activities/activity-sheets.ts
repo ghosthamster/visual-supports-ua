@@ -11,7 +11,7 @@ import {
   signal,
   viewChildren,
 } from '@angular/core';
-import { AppSettings, ARASAAC_ATTRIBUTION } from '../../core/models';
+import { AppSettings, ARASAAC_ATTRIBUTION, SymbolRecord } from '../../core/models';
 import { formatLabelCase, resolveBoardFontStack } from '../boards/board-ui.types';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { Options } from './activity-config';
@@ -54,15 +54,20 @@ export class ActivitySheets {
 
   private readonly pictures = viewChildren(ActivityPicture);
   private readonly wordOverflow = signal(false);
-  readonly connectPrintHint = computed(() => {
-    if (this.wordOverflow()) {
-      return 'Підпис не вміщується в рядку. Скоротіть його в бібліотеці або виберіть інший малюнок.';
+  private readonly outlines = viewChildren(ActivityLineArt);
+  private readonly allPictures = computed(() => [...this.pictures(), ...this.outlines()]);
+  /** A word of the connect sheet does not fit its row. Says nothing about other sheets. */
+  readonly wordTooLong = this.wordOverflow.asReadonly();
+  readonly loading = computed(() =>
+    this.allPictures().some((picture) => picture.imageState() === 'loading'),
+  );
+  /** Pictures that could not be loaded, each once. */
+  readonly missing = computed(() => {
+    const records = new Map<string, SymbolRecord>();
+    for (const { imageState, symbol } of this.allPictures()) {
+      if (imageState() === 'failed') records.set(symbol().id, symbol());
     }
-    const states = this.pictures().map((picture) => picture.imageState());
-    if (states.includes('failed')) {
-      return 'Не вдалося завантажити всі малюнки. Оновіть сторінку або замініть відсутні малюнки.';
-    }
-    return states.includes('loading') ? 'Завантажуємо малюнки…' : '';
+    return [...records.values()];
   });
 
   constructor() {
@@ -94,6 +99,12 @@ export class ActivitySheets {
       observer.observe(this.host.nativeElement);
       this.destroy.onDestroy(() => observer.disconnect());
     });
+  }
+
+  /** Loads the missing pictures again. */
+  retry() {
+    this.pictures().forEach((picture) => picture.retry());
+    if (this.outlines().length) this.lineArt.retry();
   }
 
   protected format(text: string) {

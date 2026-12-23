@@ -251,6 +251,15 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('activities: message about missing pictures', async ({ page }) => {
+      await page.route('https://*.arasaac.org/**', (route) => route.abort());
+      await page.goto('/activities');
+      await page.getByRole('button', { name: 'Сортування', exact: true }).click();
+      await expect(page.locator('.hint.missing')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    });
+
     test('activities: connect with the answer key', async ({ page }) => {
       await page.goto('/activities');
       await page.getByRole('button', { name: 'З’єднай лінією', exact: true }).click();

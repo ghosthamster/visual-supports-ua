@@ -33,7 +33,7 @@ describe('sorting by ready topics', () => {
       for (const size of [2, 3]) {
         const ids = Array.from({ length: size }, (_, k) => topicIds[(i + k) % topicIds.length]);
         for (let count = size; count <= 8; count++) {
-          const { categories, cards } = topicSorting(ids, count, i + count, none)!;
+          const { categories, cards } = topicSorting(ids, count, i + count, none);
           expect(cards).toHaveLength(count);
           const words = (list: { labelUk: string }[]) => new Set(list.map((p) => p.labelUk));
           expect(words([...cards, ...categories.map(({ image }) => image!)]).size).toBe(
@@ -53,15 +53,16 @@ describe('sorting by ready topics', () => {
 
   it('replays by seed, changes with it, and leaves out swapped pictures', () => {
     const ids = ['topic:mammals', 'topic:toys'];
-    const first = topicSorting(ids, 6, 1, none)!;
+    const first = topicSorting(ids, 6, 1, none);
     expect(topicSorting(ids, 6, 1, none)).toEqual(first);
     expect(topicSorting(ids, 6, 2, none)).not.toEqual(first);
     const gone = new Set([first.cards[0].id, first.categories[0].image!.id]);
-    const next = topicSorting(ids, 6, 1, gone)!;
+    const next = topicSorting(ids, 6, 1, gone);
     const shown = [...next.cards, ...next.categories.map(({ image }) => image!)];
     expect(shown.some(({ id }) => gone.has(id))).toBe(false);
     const all = pictures([...topicNamed('Іграшки').labels]).map(({ id }) => id);
-    expect(topicSorting(ids, 6, 1, new Set(all))).toBeUndefined();
+    // With every toy swapped out, the topic starts over instead of leaving no worksheet.
+    expect(topicSorting(ids, 6, 1, new Set(all)).cards).toHaveLength(6);
   });
 
   it('does not depend on the pictures chosen for other worksheets', () => {

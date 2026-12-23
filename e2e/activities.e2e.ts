@@ -1024,10 +1024,126 @@ test('connect: failed pictures block printing until removed', async ({ page }) =
   const url = await page.locator('.connect-picture img').first().getAttribute('src');
   await page.route(url!, (route) => route.abort());
   await page.reload();
-  await expect(page.locator('.hint')).toContainText('Не вдалося завантажити');
+  await expect(page.locator('.hint')).toContainText('Не завантажився малюнок «яблуко»');
   await expect(print).toBeDisabled();
   await page.locator('.pictures .thumb').first().click();
   await expect(print).toBeEnabled();
+});
+
+/** Counts calls of the print dialog. */
+async function watchPrint(page: Page) {
+  await page.addInitScript(() => {
+    const win = window as unknown as { printed: number };
+    win.printed = 0;
+    window.print = () => win.printed++;
+  });
+  return () => page.evaluate(() => (window as unknown as { printed: number }).printed);
+}
+
+for (const kind of [
+  'Знайди пару',
+  'Лото',
+  'Сортування',
+  'Знайди такий самий',
+  'Розмальовка',
+  'Пиши по пунктиру',
+  'Послідовність',
+  'З’єднай лінією',
+]) {
+  test(`missing pictures: «${kind}» names them, does not print, and tries again`, async ({
+    page,
+  }) => {
+    let blocked = true;
+    await page.route('https://*.arasaac.org/**', (route) =>
+      blocked ? route.abort() : route.fallback(),
+    );
+    await page.goto('/activities');
+    await page.getByRole('button', { name: kind, exact: true }).click();
+    if (kind.startsWith('Пиши')) {
+      await page.getByLabel('Що писати').selectOption({ label: 'Підписи малюнків зі списку' });
+    }
+    const print = page.getByRole('button', { name: 'Друкувати', exact: true });
+    const hint = page.locator('.hint.missing');
+    await expect(hint).toContainText(/Не завантажилися малюнки: «.+»/);
+    await expect(print).toBeDisabled();
+    await expect(print).toHaveAccessibleDescription(/Не завантажилися малюнки/);
+    blocked = false;
+    await hint.getByRole('button', { name: 'Спробувати ще раз' }).click();
+    await expect(hint).toHaveCount(0);
+    await expect(print).toBeEnabled();
+    await expect(page.locator('.preview h2').first()).toBeFocused();
+    await imagesLoaded(page, '.worksheet img');
+  });
+}
+
+test('missing pictures: waits for slow ones, but not for ever', async ({ page }) => {
+  await page.clock.install();
+  const waiting: (() => void)[] = [];
+  let hang = true;
+  await page.route('https://static.arasaac.org/**', async (route) => {
+    if (hang) await new Promise<void>((resolve) => waiting.push(resolve));
+    return route.fallback();
+  });
+  await page.goto('/activities');
+  const print = page.getByRole('button', { name: 'Друкувати', exact: true });
+  await expect(page.locator('.preview h2').first()).toContainText('Завантажуємо малюнки…');
+  await expect(print).toBeDisabled();
+  await page.clock.runFor(10_000);
+  await expect(page.locator('.hint.missing')).toContainText('Без малюнків це завдання не виконати');
+  await expect(page.locator('.preview h2').first()).not.toContainText('Завантажуємо');
+  // They arrive after all.
+  hang = false;
+  waiting.forEach((resolve) => resolve());
+  await expect(page.locator('.hint.missing')).toHaveCount(0);
+  await expect(print).toBeEnabled();
+});
+
+test('missing pictures: words can stand in when the teacher says so', async ({ page }) => {
+  const printed = await watchPrint(page);
+  await page.route('https://*.arasaac.org/**', (route) => route.abort());
+  await page.goto('/activities');
+  const anyway = page.getByRole('button', { name: 'Друкувати без цих малюнків' });
+  // Matching equal pictures makes no sense without them.
+  await expect(page.locator('.hint.missing')).toContainText('не виконати');
+  await expect(anyway).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Послідовність', exact: true }).click();
+  await expect(anyway).toBeVisible();
+  await page.getByLabel('Підписи під малюнками').uncheck();
+  await expect(anyway).toHaveCount(0);
+  await expect(page.locator('.hint.missing')).toContainText('Підписи під малюнками');
+  await page.getByLabel('Підписи під малюнками').check();
+  expect(await printed()).toBe(0);
+  await anyway.click();
+  expect(await printed()).toBe(1);
+  // No broken-image icons on the printed cards.
+  await expect(page.locator('.sequence-card img').first()).toHaveCSS('visibility', 'hidden');
+});
+
+test('missing pictures: sorting takes others from the same topics', async ({ page }) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Сортування', exact: true }).click();
+  const url = await page.locator('.strip img').first().getAttribute('src');
+  const gone = await page.locator('.strip .cut span').first().textContent();
+  await page.route(url!, (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('.hint.missing')).toContainText('Не завантажився малюнок «' + gone);
+  await page.getByRole('button', { name: 'Узяти інші малюнки' }).click();
+  await expect(page.getByRole('button', { name: 'Друкувати', exact: true })).toBeEnabled();
+  await expect(page.locator('.strip .cut')).toHaveCount(6);
+  expect(await page.locator('.strip .cut span').allTextContents()).not.toContain(gone);
+});
+
+test('missing pictures: the message fits narrow screens', async ({ page }) => {
+  await page.route('https://*.arasaac.org/**', (route) => route.abort());
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Сортування', exact: true }).click();
+  await page.getByLabel('Кількість карток').selectOption({ label: '8' });
+  await expect(page.getByRole('button', { name: 'Друкувати без цих малюнків' })).toBeVisible();
+  for (const width of [320, 390, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  }
 });
 
 test('connect: prevent printing a custom label across adjacent rows', async ({ page }) => {

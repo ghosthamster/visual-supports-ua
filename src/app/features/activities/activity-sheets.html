@@ -58,7 +58,7 @@
     <feComposite in="art" in2="box" operator="in" />
   </filter>
 </svg>
-@if (lineArt.count(); as fallbacks) {
+@if (missing().length ? 0 : lineArt.count(); as fallbacks) {
   <p class="outline-note no-print" role="status">
     Контурну версію не вдалося завантажити для малюнків: {{ fallbacks }}. Замість неї показано
     спрощений контур кольорового малюнка. Перевірте з’єднання з інтернетом.
