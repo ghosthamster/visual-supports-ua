@@ -1,24 +1,26 @@
 import { describe, expect, it } from 'vitest';
+import type { TracingSize } from './activity-config';
 import {
   BODY_HEIGHT,
+  CAP_HEIGHT,
   cleanLabel,
   clampRows,
-  fitRow,
-  FONT_SIZE,
+  COMFORTABLE_CAP,
+  fitLines,
   layoutTracing,
   MAX_WORD_LENGTH,
   MAX_WORDS,
   maxRows,
   METRICS,
-  MIN_FONT,
+  MIN_CAP,
   parseWords,
   rowChoices,
   rowHeightFor,
   ruling,
   stripWidth,
+  textWidth,
   TRACING_ADVANCES,
   tracingText,
-  wordWidthEm,
 } from './tracing';
 
 describe('typed words', () => {
@@ -88,95 +90,100 @@ describe('typed words', () => {
 });
 
 describe('word width', () => {
-  it('knows the measured width of the hyphen, the apostrophe, the digits and the space', () => {
+  it('knows the font width of the characters that a foreign word may hold', () => {
     // Taken with getBBox from Andika 400 (e2e/activities.e2e.ts checks the whole table).
     expect(TRACING_ADVANCES.get('-')).toBe(420);
     expect(TRACING_ADVANCES.get('’')).toBe(266);
-    expect(TRACING_ADVANCES.get(' ')).toBe(269);
     for (const digit of '0123456789') expect(TRACING_ADVANCES.get(digit)).toBe(586);
-    expect(wordWidthEm('01-02-2026')).toBeGreaterThan(8 * 0.586 + 2 * 0.42);
-    expect(wordWidthEm('01-02-2026')).toBeLessThan(6.2);
   });
 
   it('grows with every letter and is wider in capitals', () => {
-    expect(wordWidthEm('')).toBe(0);
-    expect(wordWidthEm('мама')).toBeGreaterThan(wordWidthEm('ма'));
-    expect(wordWidthEm('МАМА')).toBeGreaterThan(wordWidthEm('мама'));
-  });
-
-  it('knows every letter of the Ukrainian alphabet, in both cases', () => {
-    const alphabet = 'абвгґдеєжзиіїйклмнопрстуфхцчшщьюя';
-    for (const text of [alphabet, alphabet.toLocaleUpperCase('uk-UA')]) {
-      for (const ch of text) {
-        // An unknown character costs the most: no real letter should need that much.
-        expect(wordWidthEm(ch)).toBeLessThan(wordWidthEm('ё'));
-      }
-    }
+    expect(textWidth('')).toBe(0);
+    expect(textWidth('мама')).toBeGreaterThan(textWidth('ма'));
+    expect(textWidth('МАМА')).toBeGreaterThan(textWidth('мама'));
+    expect(textWidth('Anna')).toBeGreaterThan(textWidth('An'));
   });
 });
 
-describe('fitting a word on a ruled line', () => {
-  const width = 140;
+describe('fitting a word on ruled lines', () => {
+  const room = (size: TracingSize, width: number, copies = 3, rows = 5) => ({
+    maxCap: CAP_HEIGHT[size],
+    comfortable: COMFORTABLE_CAP[size],
+    width,
+    copies,
+    rows,
+  });
 
-  it('lays out the model and all copies without overlap inside the line', () => {
-    for (const text of ['мама', 'їжак', 'щука', 'ЩУКА', 'ґанок', 'будинок']) {
-      for (const copies of [2, 3, 4]) {
-        const fit = fitRow(text, 16, width, copies);
-        expect(fit, text).toBeDefined();
-        const { font, slots } = fit!;
-        const wordWidth = wordWidthEm(text) * font;
-        expect(slots).toHaveLength(fit!.copies + 1);
-        expect(font).toBeLessThanOrEqual(16);
-        expect(font).toBeGreaterThanOrEqual(MIN_FONT);
-        expect(slots[0]).toBe(0);
-        for (let i = 1; i < slots.length; i++) {
-          expect(slots[i] - slots[i - 1], text).toBeGreaterThanOrEqual(wordWidth + 5.9);
+  it('keeps the words of a line apart, inside it and never below 9 mm', () => {
+    const texts = ['а', 'мама', 'щука', 'ЩУКА', 'будинок', '01-02-2026', 'перевзуватися1', 'Anna'];
+    for (const text of texts) {
+      for (const size of ['large', 'medium'] as const) {
+        for (const width of [stripWidth(true) - 2, stripWidth(false) - 2]) {
+          for (const copies of [2, 3, 4]) {
+            const lines = fitLines(text, room(size, width, copies))!;
+            expect(lines, text).toBeDefined();
+            expect(lines[0].fit.model).toBe(true);
+            expect(lines.reduce((sum, line) => sum + line.fit.copies, 0)).toBeGreaterThan(0);
+            for (const { fit } of lines) {
+              const word = textWidth(text) * fit.cap;
+              expect(fit.cap).toBeGreaterThanOrEqual(MIN_CAP);
+              expect(fit.cap).toBeLessThanOrEqual(CAP_HEIGHT[size]);
+              expect(fit.slots).toHaveLength(fit.copies + (fit.model ? 1 : 0));
+              expect(fit.slots[0]).toBe(0);
+              for (let i = 1; i < fit.slots.length; i++) {
+                expect(fit.slots[i] - fit.slots[i - 1] - word, text).toBeGreaterThanOrEqual(5.9);
+              }
+              expect(fit.slots.at(-1)! + word, text).toBeLessThanOrEqual(width + 1e-9);
+            }
+          }
         }
-        expect(slots[slots.length - 1] + wordWidth, text).toBeLessThanOrEqual(width + 1e-9);
       }
     }
   });
 
-  it('keeps the full size for a short word and shrinks a long one', () => {
-    expect(fitRow('ох', 16, width, 3)).toMatchObject({ font: 16, copies: 3 });
-    const long = fitRow('перевзутися', 16, width, 3)!;
-    expect(long.font).toBeLessThan(16);
-  });
-
-  it('drops copies before the letters get too small, and gives up on very long words', () => {
-    const fit = fitRow('прогулянка', 16, 100, 4)!;
-    expect(fit.copies).toBeLessThan(4);
-    expect(fit.font).toBeGreaterThanOrEqual(MIN_FONT);
-    expect(fitRow('перекваліфікація', 16, 60, 2)).toBeUndefined();
-    expect(fitRow('', 16, width, 3)).toBeUndefined();
-  });
-});
-
-describe('digits and hyphens', () => {
-  it('keep the model and its copies apart and inside the line', () => {
-    for (const text of ['01-02-2026', '2026', '10-11-12', 'синьо-жовтий', '1234567890']) {
-      for (const copies of [2, 3, 4]) {
-        const fit = fitRow(text, 16, 138, copies)!;
-        expect(fit, text).toBeDefined();
-        const wordWidth = wordWidthEm(text) * fit.font;
-        expect(fit.slots[fit.slots.length - 1] + wordWidth, text).toBeLessThanOrEqual(138 + 1e-9);
-        for (let i = 1; i < fit.slots.length; i++) {
-          expect(fit.slots[i] - fit.slots[i - 1] - wordWidth, text).toBeGreaterThanOrEqual(5.9);
-        }
+  it('gives up copies before size: large capitals stay at about 15 mm', () => {
+    const [short] = fitLines('кіт', room('large', 178))!;
+    expect(short.fit).toMatchObject({ cap: 16, copies: 3, model: true });
+    for (const text of ['мама', 'яблуко', 'щітка', 'їжак', 'ґудзик', 'об’єкт', 'джміль']) {
+      for (const { fit } of fitLines(text, room('large', 141, 4))!) {
+        expect(fit.cap, text).toBeGreaterThanOrEqual(14.5);
       }
+    }
+  });
+
+  it('puts the copy of a long word on a line of its own, under the model', () => {
+    const lines = fitLines('перевзуватися1', room('large', 178))!;
+    expect(lines.map(({ text }) => text)).toEqual(['перевзуватися1', 'перевзуватися1']);
+    expect(lines.map(({ fit }) => fit.model)).toEqual([true, false]);
+    expect(lines.map(({ fit }) => fit.copies)).toEqual([0, 1]);
+    expect(lines[0].fit.cap).toBeGreaterThanOrEqual(14.5);
+  });
+
+  it('makes letters smaller only as a last resort, and gives up below 9 mm', () => {
+    const [line] = fitLines('ш'.repeat(15), room('large', 178))!;
+    expect(line.fit.cap).toBeLessThan(14.5);
+    expect(line.fit.cap).toBeGreaterThanOrEqual(MIN_CAP);
+    expect(fitLines('ш'.repeat(24), room('large', 178))).toBeUndefined();
+    expect(fitLines('', room('large', 178))).toBeUndefined();
+  });
+
+  it('never takes more lines than a sheet has', () => {
+    const phrase = 'мені потрібна велика перерва';
+    for (const rows of [3, 4, 5, 8]) {
+      expect(fitLines(phrase, room('large', 178, 3, rows))!.length).toBeLessThanOrEqual(rows);
     }
   });
 });
 
 describe('ruling', () => {
   it('keeps accents, ascenders and descenders inside the row', () => {
-    for (const font of [6.5, 11, 16]) {
-      const pitch = rowHeightFor(font) + 3;
-      const { baseline, middle, top } = ruling(font, pitch);
-      expect(baseline - METRICS.accent * font).toBeGreaterThanOrEqual(0);
-      expect(baseline + METRICS.descender * font).toBeLessThanOrEqual(pitch);
-      expect(middle).toBeCloseTo(baseline - METRICS.x * font);
-      expect(top).toBeCloseTo(baseline - METRICS.top * font);
+    for (const cap of [9, 10.5, 16]) {
+      const pitch = rowHeightFor(cap) + 3;
+      const { baseline, middle, top } = ruling(cap, pitch);
+      expect(baseline - METRICS.accent * cap).toBeGreaterThanOrEqual(0);
+      expect(baseline + METRICS.descender * cap).toBeLessThanOrEqual(pitch);
+      expect(middle).toBeCloseTo(baseline - METRICS.x * cap);
+      expect(top).toBeCloseTo(baseline - cap);
       expect(top).toBeLessThan(middle);
       expect(middle).toBeLessThan(baseline);
     }
@@ -184,7 +191,7 @@ describe('ruling', () => {
 
   it('offers only row counts that fit the page for the letter size', () => {
     for (const size of ['large', 'medium'] as const) {
-      expect(maxRows(size) * rowHeightFor(FONT_SIZE[size])).toBeLessThanOrEqual(BODY_HEIGHT);
+      expect(maxRows(size) * rowHeightFor(CAP_HEIGHT[size])).toBeLessThanOrEqual(BODY_HEIGHT);
       expect(rowChoices(size).every((rows) => rows <= maxRows(size))).toBe(true);
     }
     expect(maxRows('medium')).toBeGreaterThan(maxRows('large'));
@@ -223,11 +230,10 @@ describe('tracing layout', () => {
       expect(page.pitch * options.rows).toBeCloseTo(BODY_HEIGHT);
       for (const row of page.rows) {
         expect(row.slots[0]).toBeGreaterThanOrEqual(1);
-        expect(row.copies).toBe(3);
-        expect(row.baseline + METRICS.descender * row.font).toBeLessThanOrEqual(page.pitch);
+        expect(row.copies).toBeGreaterThanOrEqual(2);
+        expect(row.baseline + METRICS.descender * row.cap).toBeLessThanOrEqual(page.pitch);
       }
     }
-    expect(layout.shortened).toBe(0);
   });
 
   it('keeps the picture column only when pictures are shown and some word has one', () => {
@@ -248,7 +254,7 @@ describe('tracing layout', () => {
   it('never asks for more lines than the letter size allows', () => {
     const layout = layoutTracing([entry('мама')], { ...options, rows: 12 });
     if ('hint' in layout) throw new Error(layout.hint);
-    expect(layout.pages[0].pitch).toBeGreaterThanOrEqual(rowHeightFor(FONT_SIZE.large));
+    expect(layout.pages[0].pitch).toBeGreaterThanOrEqual(rowHeightFor(CAP_HEIGHT.large));
   });
 
   it('counts the words that got fewer copies, and names a word that cannot fit', () => {
@@ -290,34 +296,41 @@ describe('tracing layout', () => {
     const phrase = 'мені потрібна перерва';
     const layout = layoutTracing([entry('мама'), entry(phrase, 'p'), entry('тато')], {
       ...options,
-      rows: 3,
+      rows: 4,
     });
     if ('hint' in layout) throw new Error(layout.hint);
     const lines = layout.pages.flatMap((page) => page.rows);
     expect(lines.map((line) => line.text).join('|')).toMatch(/^мама\|.+\|тато$/u);
     const wrapped = lines.filter((line) => !['мама', 'тато'].includes(line.text));
     expect(wrapped.length).toBeGreaterThan(1);
-    expect(wrapped.map((line) => line.text).join(' ')).toBe(phrase);
+    const solid = wrapped.filter((line) => line.model);
+    expect(solid.map((line) => line.text).join(' ')).toBe(phrase);
     // The picture stands beside the first line only.
     expect(wrapped.map((line) => line.picture)).toEqual([
       'p',
       ...wrapped.slice(1).map(() => undefined),
     ]);
-    for (const line of wrapped) expect(line.font).toBeGreaterThanOrEqual(MIN_FONT);
-    // Three lines per sheet: the phrase does not start on a sheet that has no room for all of it.
+    for (const line of wrapped) expect(line.cap).toBeGreaterThanOrEqual(MIN_CAP);
+    // Four lines per sheet: the phrase does not start on a sheet that has no room for all of it.
     for (const page of layout.pages) {
-      expect(page.rows.length).toBeLessThanOrEqual(3);
+      expect(page.rows.length).toBeLessThanOrEqual(4);
       const texts = page.rows.map((row) => row.text);
       expect(texts.includes(wrapped[0].text)).toBe(wrapped.every((w) => texts.includes(w.text)));
     }
   });
 
-  it('wraps rather than dropping copies when that keeps more copies', () => {
-    const phrase = 'мені потрібна перерва';
-    const layout = layoutTracing([entry(phrase)], { ...options, showPicture: false, copies: 4 });
+  it('suggests more lines per sheet when that is what a phrase needs', () => {
+    const phrase = 'щщщщщщщщщщщщ ' + 'щщщщщщщщщщщ';
+    const at = (rows: number) => layoutTracing([entry(phrase)], { ...options, rows });
+    expect(at(3)).toHaveProperty('hint', expect.stringContaining('більше рядків на аркуші'));
+    expect(at(4)).toHaveProperty('pages');
+  });
+
+  it('writes every word, also one with a character it has no strokes for', () => {
+    const layout = layoutTracing([entry('їжак Anna')], options);
     if ('hint' in layout) throw new Error(layout.hint);
-    const lines = layout.pages[0].rows;
-    expect(lines.length).toBeGreaterThan(1);
-    expect(lines.every((line) => line.copies >= 2)).toBe(true);
+    const written = layout.pages[0].rows.map((row) => row.written);
+    expect(written.flatMap((row) => row.fontWords.map((word) => word.text))).toContain('Anna');
+    expect(written.some((row) => row.strokes.length > 0)).toBe(true);
   });
 });

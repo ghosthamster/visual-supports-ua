@@ -101,7 +101,9 @@
           @case ('trace') {
             <p>
               {{
-                page.style === 'outline' ? 'Обведи слово по контуру.' : 'Обведи слово по пунктиру.'
+                page.style === 'outline'
+                  ? 'Веди олівець усередині літер.'
+                  : 'Обведи слово по пунктиру. Починай кожну літеру від крапки.'
               }}
             </p>
           }
@@ -223,21 +225,9 @@
                   [style.width.mm]="page.width"
                   [style.height.mm]="page.pitch"
                   [attr.data-baseline]="row.baseline"
-                  [attr.data-font]="row.font"
+                  [attr.data-cap]="row.cap"
                   [attr.data-copies]="row.copies"
                 >
-                  @for (x of row.slots; track $index) {
-                    <text
-                      [class.model]="$first"
-                      [class.copy]="!$first"
-                      [attr.x]="x"
-                      [attr.y]="row.baseline"
-                      [attr.font-size]="row.font"
-                      [attr.letter-spacing]="row.font * letterSpacing"
-                      [textContent]="row.text"
-                    ></text>
-                  }
-                  <!-- The ruling goes over the letters, as in a school exercise book. -->
                   <line
                     class="top"
                     x1="0"
@@ -259,6 +249,53 @@
                     [attr.y1]="row.baseline"
                     [attr.y2]="row.baseline"
                   />
+                  @for (x of row.slots; track $index) {
+                    @let model = row.model && $first;
+                    <g
+                      [class.model]="model"
+                      [class.copy]="!model"
+                      [attr.transform]="'translate(' + x + ' ' + row.baseline + ')'"
+                    >
+                      <!-- A corridor is a thick line with a white one on top. -->
+                      @for (pen of pens(page.style, model, row.cap); track $index) {
+                        <g [attr.class]="pen.name" [attr.stroke-width]="pen.width">
+                          @for (stroke of row.written.strokes; track $index) {
+                            <path
+                              [attr.d]="stroke.d"
+                              [attr.stroke-dasharray]="pen.name === 'dashes' ? stroke.dash : null"
+                            />
+                          }
+                          @for (dot of row.written.dots; track $index) {
+                            <circle
+                              class="dot"
+                              [attr.cx]="dot.x"
+                              [attr.cy]="dot.y"
+                              [attr.r]="pen.dot"
+                            />
+                          }
+                        </g>
+                      }
+                      @if (!model && page.style === 'dotted') {
+                        @for (start of row.written.starts; track $index) {
+                          <circle
+                            class="start"
+                            [attr.cx]="start.x"
+                            [attr.cy]="start.y"
+                            [attr.r]="row.cap * 0.055"
+                          />
+                        }
+                      }
+                      @for (word of row.written.fontWords; track $index) {
+                        <text
+                          y="0"
+                          [attr.x]="word.x"
+                          [attr.font-size]="fontSizeFor(row.cap)"
+                          [attr.letter-spacing]="fontSizeFor(row.cap) * letterSpacing"
+                          [textContent]="word.text"
+                        ></text>
+                      }
+                    </g>
+                  }
                 </svg>
               </div>
             }

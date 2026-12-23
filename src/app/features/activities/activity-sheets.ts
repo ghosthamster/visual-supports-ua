@@ -14,16 +14,23 @@ import {
 import { AppSettings, ARASAAC_ATTRIBUTION, SymbolRecord } from '../../core/models';
 import { formatLabelCase, resolveBoardFontStack } from '../boards/board-ui.types';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
-import { Options } from './activity-config';
+import { Options, TracingStyle } from './activity-config';
 import { ActivityLineArt } from './activity-line-art';
 import { ActivityPicture } from './activity-picture';
 import { LineArtStatus } from './line-art-status';
-import { LETTER_SPACING } from './tracing';
+import { fontSizeFor, LETTER_SPACING } from './tracing';
 import { Sheet } from './worksheets';
 
 const CONNECT_WIDTH_MM = 72;
 const CONNECT_HEIGHT_MM = 204;
 const CONNECT_DOT_MM = 3;
+
+interface Pen {
+  name: 'solid' | 'dashes' | 'edge' | 'inside';
+  width: number;
+  /** Radius of the dots of і, ї and of punctuation. */
+  dot: number;
+}
 
 @Component({
   selector: 'app-activity-sheets',
@@ -43,6 +50,7 @@ export class ActivitySheets {
   );
   protected readonly font = computed(() => resolveBoardFontStack(this.settings()?.fontFamily));
   protected readonly letterSpacing = LETTER_SPACING;
+  protected readonly fontSizeFor = fontSizeFor;
   protected readonly lineArt = inject(LineArtStatus);
   protected readonly scale = signal(1);
   // Geometry of the line area of the connect sheet, in mm (the same as in the stylesheet).
@@ -130,6 +138,17 @@ export class ActivitySheets {
         })
         .join('; ')
     );
+  }
+
+  /** The lines that draw one word of the tracing sheet, from the bottom one up, in mm. */
+  protected pens(style: TracingStyle, model: boolean, cap: number): Pen[] {
+    if (model) return [{ name: 'solid', width: cap * 0.09, dot: cap * 0.06 }];
+    if (style === 'dotted') return [{ name: 'dashes', width: cap * 0.05, dot: cap * 0.04 }];
+    const width = cap * 0.17;
+    return [
+      { name: 'edge', width, dot: width / 2 },
+      { name: 'inside', width: width - 0.6, dot: width / 2 - 0.3 },
+    ];
   }
 
   protected range(count: number) {

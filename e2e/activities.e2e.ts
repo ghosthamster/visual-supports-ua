@@ -505,33 +505,42 @@ test('photos cannot be coloured in: they are skipped, with a hint', async ({ pag
 /** Every letter of every row, with its tails and accents, must lie inside its ruled row. */
 async function checkInk(page: Page) {
   const problems = await page.evaluate(async () => {
-    await document.fonts.load('400 100px Andika', 'абвгґдеєжзиіїйклмнопрстуфхцчшщьюя');
-    const context = document.createElement('canvas').getContext('2d')!;
-    context.font = '400 100px Andika';
+    await document.fonts.ready;
     const found: string[] = [];
     for (const svg of document.querySelectorAll<SVGSVGElement>('.trace-row svg')) {
       const [, , width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number);
+      const word = svg.getAttribute('aria-label');
+      const cap = Number(svg.dataset['cap']);
+      if (cap < 9) found.push(`${word}: capitals ${cap} mm`);
       const baseline = Number(svg.dataset['baseline']);
-      const font = Number(svg.dataset['font']);
-      for (const text of svg.querySelectorAll('text')) {
-        const word = text.textContent!;
-        const ink = context.measureText(word);
-        const unit = font / 100;
-        const left = Number(text.getAttribute('x'));
-        const right =
-          left + ink.width * unit + Number(text.getAttribute('letter-spacing')) * [...word].length;
-        const top = baseline - ink.actualBoundingBoxAscent * unit;
-        const bottom = baseline + ink.actualBoundingBoxDescent * unit;
-        if (top < 0 || bottom > height || left < 0 || right > width) {
+      let previous = 0;
+      for (const slot of svg.querySelectorAll<SVGGElement>('.model, .copy')) {
+        const x = slot.transform.baseVal.consolidate()!.matrix.e;
+        // The line is up to 0.17 of the capital height thick.
+        const pen = slot.classList.contains('model') ? cap * 0.045 : cap * 0.085;
+        const box = slot.getBBox();
+        const left = x + box.x - pen;
+        const right = x + box.x + box.width + pen;
+        const top = baseline + box.y - pen;
+        const bottom = baseline + box.y + box.height + pen;
+        if (top < 0 || bottom > height || left < previous || right > width) {
           found.push(
             `${word}: ${top.toFixed(1)}..${bottom.toFixed(1)} of ${height.toFixed(1)}, ${left.toFixed(1)}..${right.toFixed(1)} of ${width.toFixed(1)}`,
           );
         }
+        previous = right;
       }
     }
     return found;
   });
   expect(problems).toEqual([]);
+}
+
+/** The words of the solid models, line by line. */
+function modelTexts(page: Page) {
+  return page
+    .locator('.trace-row svg:has(.model)')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')!));
 }
 
 const WORDS = 'мама\nґанок\nп’ять\nїжак\nщука\nбудинок\nцибуля\nЮрій\nвдячний\nдощ\nєнот';
@@ -549,26 +558,33 @@ test('tracing: typed words on school ruling, copies, options, saved settings and
   await expect(page.locator('.trace-row app-activity-picture')).toHaveCount(0);
   await expect(page.locator('.worksheet h2').first()).toHaveText('Пиши по пунктиру');
   const row = rows.first();
-  // One solid model, then three copies, on a three-line ruling.
-  await expect(row.locator('text.model')).toHaveCount(1);
-  await expect(row.locator('text.copy')).toHaveCount(3);
-  await expect(row.locator('text')).toHaveText(['мама', 'мама', 'мама', 'мама']);
+  const word = (index: number) => rows.nth(index).getByRole('img').last();
+  // One solid model, then two copies, on a three-line ruling.
+  await expect(row.locator('.model')).toHaveCount(1);
+  await expect(row.locator('.copy')).toHaveCount(2);
+  await expect(word(0)).toHaveAccessibleName('мама');
   await expect(row.locator('line.top, line.middle, line.base')).toHaveCount(3);
-  await expect(page.locator('.trace-row').nth(1).locator('text.model')).toHaveText('ґанок');
-  await expect(page.locator('.trace-row').nth(2).locator('text.model')).toHaveText('п’ять');
-  // Dotted copies by default; the model is solid.
-  await expect(row.locator('text.copy').first()).not.toHaveCSS('stroke-dasharray', 'none');
-  await expect(row.locator('text.model')).toHaveCSS('fill', 'rgb(0, 0, 0)');
+  await expect(word(1)).toHaveAccessibleName('ґанок');
+  await expect(word(2)).toHaveAccessibleName('п’ять');
+  // One dashed line per stroke, with a dot at the start of every letter; the model is solid.
+  await expect(row.locator('.copy path').first()).not.toHaveCSS('stroke-dasharray', 'none');
+  await expect(row.locator('.copy path').first()).toHaveCSS('fill', 'none');
+  await expect(row.locator('.copy').first().locator('.start')).toHaveCount(4);
+  await expect(row.locator('.model path').first()).toHaveCSS('stroke-dasharray', 'none');
+  await expect(row.locator('.model .start')).toHaveCount(0);
 
-  await page.getByLabel('Копій для обведення').selectOption({ label: '2' });
-  await expect(row.locator('text.copy')).toHaveCount(2);
+  // «мама» has room for two copies in large letters and for three in medium ones.
   await page.getByLabel('Копій для обведення').selectOption({ label: '4' });
-  await expect(page.locator('.trace-row').nth(0).locator('text.copy')).toHaveCount(4);
-  await page.getByLabel('Копій для обведення').selectOption({ label: '3' });
+  await expect(row.locator('.copy')).toHaveCount(2);
+  await expect(page.locator('.hint')).toContainText('копій менше');
+  await page.getByLabel('Розмір літер').selectOption({ label: 'Середні' });
+  await expect(row.locator('.copy')).toHaveCount(3);
+  await page.getByLabel('Розмір літер').selectOption({ label: 'Великі' });
+  await page.getByLabel('Копій для обведення').selectOption({ label: '2' });
 
   await page.getByLabel('Вигляд копій').selectOption({ label: 'Суцільний контур' });
-  await expect(row.locator('text.copy').first()).toHaveCSS('stroke-dasharray', 'none');
-  await expect(row.locator('text.copy').first()).toHaveCSS('fill', 'none');
+  await expect(row.locator('.copy path').first()).toHaveCSS('stroke-dasharray', 'none');
+  await expect(row.locator('.copy .start')).toHaveCount(0);
   await page.getByLabel('Вигляд копій').selectOption({ label: 'Пунктир' });
 
   // Letter size and lines per sheet depend on each other.
@@ -587,12 +603,12 @@ test('tracing: typed words on school ruling, copies, options, saved settings and
 
   // Letter case: the worksheet's own choice, or the app setting.
   await page.getByLabel('Великі чи малі літери').selectOption({ label: 'ВЕЛИКІ літери' });
-  await expect(row.locator('text.model')).toHaveText('МАМА');
-  await expect(page.locator('.trace-row').nth(7).locator('text.model')).toHaveText('ЮРІЙ');
+  await expect(word(0)).toHaveAccessibleName('МАМА');
+  expect(await modelTexts(page)).toContain('ЮРІЙ');
   await page.getByLabel('Великі чи малі літери').selectOption({ label: 'малі літери' });
-  await expect(page.locator('.trace-row').nth(7).locator('text.model')).toHaveText('юрій');
+  await expect(word(7)).toHaveAccessibleName('юрій');
   await page.getByLabel('Великі чи малі літери').selectOption({ label: 'Як у налаштуваннях' });
-  await expect(page.locator('.trace-row').nth(7).locator('text.model')).toHaveText('Юрій');
+  await expect(word(7)).toHaveAccessibleName('Юрій');
 
   await page.reload();
   await expect(page.getByLabel(/^Слова/)).toHaveValue(WORDS);
@@ -600,9 +616,9 @@ test('tracing: typed words on school ruling, copies, options, saved settings and
   await expect(page.getByLabel('Показувати малюнок')).not.toBeChecked();
   await expect(page.locator('.print-sheet')).toHaveCount(2);
 
-  const preview = await page.locator('.trace-row text.model').allTextContents();
+  const preview = await modelTexts(page);
   await checkSheets(page, 2);
-  expect(await page.locator('.trace-row text.model').allTextContents()).toEqual(preview);
+  expect(await modelTexts(page)).toEqual(preview);
   await checkInk(page);
 });
 
@@ -627,7 +643,7 @@ test('tracing keeps every letter inside the ruled line at both sizes', async ({ 
     }
   }
   await page.getByLabel('Великі чи малі літери').selectOption({ label: 'Як у налаштуваннях' });
-  await checkSheets(page, 3);
+  await checkSheets(page, 4);
   await checkInk(page);
 });
 
@@ -643,19 +659,21 @@ test('tracing writes the labels of the chosen pictures next to the pictures', as
   await page.getByLabel('Що писати').selectOption('pictures');
   await page.getByLabel('Кількість малюнків').selectOption({ label: '6' });
   await page.getByLabel('Рядків на аркуші').selectOption({ label: '3' });
-  await expect(page.locator('.trace-row')).toHaveCount(6);
-  await expect(page.locator('.print-sheet')).toHaveCount(2);
+  // Six labels; the copy of a long one takes a line of its own.
+  await expect(page.locator('.trace-row .model')).toHaveCount(6);
+  await expect(page.locator('.trace-row')).toHaveCount(7);
+  await expect(page.locator('.print-sheet')).toHaveCount(3);
   await expect(page.locator('.trace-row app-activity-picture')).toHaveCount(6);
   // The app letter case (upper) is the default.
-  const models = await page.locator('.trace-row text.model').allTextContents();
+  const models = await modelTexts(page);
   expect(models.every((word) => word === word.toLocaleUpperCase('uk-UA'))).toBe(true);
   await imagesLoaded(page, '.trace-row img');
-  await checkSheets(page, 2);
+  await checkSheets(page, 3);
   await checkInk(page);
   await page.emulateMedia({ media: 'screen' });
   await page.getByLabel('Показувати малюнок').uncheck();
   await expect(page.locator('.trace-row app-activity-picture')).toHaveCount(0);
-  await expect(page.locator('.trace-row')).toHaveCount(6);
+  await expect(page.locator('.trace-row .model')).toHaveCount(6);
 });
 
 test('tracing: a typed word that matches a picture label shows that picture', async ({ page }) => {
@@ -663,7 +681,7 @@ test('tracing: a typed word that matches a picture label shows that picture', as
   const label = (await page.locator('.thumb span:not(.cross)').first().innerText()).trim();
   await page.getByLabel(/^Слова/).fill(label + '\nмама');
   // A long label may take two lines; its picture stands beside the first one.
-  await expect(page.locator('.trace-row').last().locator('text.model')).toHaveText('мама');
+  await expect(page.locator('.trace-row').last().getByRole('img')).toHaveAccessibleName('мама');
   await expect(page.locator('.trace-row app-activity-picture')).toHaveCount(1);
   await expect(page.locator('.trace-row').first().locator('app-activity-picture')).toHaveCount(1);
   await imagesLoaded(page, '.trace-row img');
@@ -691,15 +709,15 @@ test('tracing explains what is missing, and offers fewer copies for long words',
     .getByLabel(/^Слова/)
     .fill(Array.from({ length: 14 }, (_, i) => 'а'.repeat(i + 1)).join('\n'));
   await expect(page.locator('.hint')).toContainText('перших 12 слів, ще 2');
-  await expect(page.locator('.trace-row')).toHaveCount(12);
+  await expect(page.locator('.trace-row .model')).toHaveCount(12);
   await expect(print).toBeEnabled();
   await page.getByLabel(/^Слова/).fill('мама\nперевзутися');
   await page.getByLabel('Копій для обведення').selectOption({ label: '4' });
   await expect(page.locator('.hint')).toContainText('копій менше');
-  await expect(page.locator('.trace-row').nth(0).locator('text.copy')).toHaveCount(4);
-  expect(
-    Number(await page.locator('.trace-row').nth(1).locator('svg').getAttribute('data-copies')),
-  ).toBeLessThan(4);
+  await expect(page.locator('.trace-row').nth(0).locator('.copy')).toHaveCount(1);
+  // The copy of a long word stands under its model.
+  await expect(page.locator('.trace-row').nth(1).locator('.model, .copy')).toHaveClass('model');
+  await expect(page.locator('.trace-row').nth(2).locator('.model, .copy')).toHaveClass('copy');
   await expect(print).toBeEnabled();
   await checkSheets(page, 1);
   await checkInk(page);
@@ -741,7 +759,7 @@ test('tracing: dates and numbers with hyphens stay inside the line', async ({ pa
   await page.getByLabel(/^Слова/).fill('01-02-2026\n1234567890\n12-12-12\n2026');
   await page.getByLabel('Копій для обведення').selectOption({ label: '4' });
   await page.getByLabel('Показувати малюнок').uncheck();
-  await expect(page.locator('.trace-row')).toHaveCount(4);
+  await expect(page.locator('.trace-row .model')).toHaveCount(4);
   await checkInk(page);
   await page.getByLabel('Показувати малюнок').check();
   await checkInk(page);
@@ -759,7 +777,7 @@ test('tracing: long labels of a card set are wrapped, in capitals too', async ({
     await page.getByLabel('Великі чи малі літери').selectOption({ label: letterCase });
     await expect(print).toBeEnabled();
     await expect(page.locator('.hint').filter({ hasText: 'не вміщується' })).toHaveCount(0);
-    const texts = await page.locator('.trace-row text.model').allTextContents();
+    const texts = await modelTexts(page);
     expect(texts.join(' ').toLocaleLowerCase('uk-UA')).toContain('мені потрібна перерва');
     // The phrase is on more than one line, and its picture only beside the first.
     expect(texts.length).toBeGreaterThan(12);
@@ -770,11 +788,15 @@ test('tracing: long labels of a card set are wrapped, in capitals too', async ({
   await checkInk(page);
 });
 
-test('tracing: the instruction says «по контуру» for solid outlines', async ({ page }) => {
+test('tracing: the instruction fits the look of the copies', async ({ page }) => {
   await start(page, 'Пиши по пунктиру');
-  await expect(page.locator('.worksheet header p').first()).toHaveText('Обведи слово по пунктиру.');
+  await expect(page.locator('.worksheet header p').first()).toHaveText(
+    'Обведи слово по пунктиру. Починай кожну літеру від крапки.',
+  );
   await page.getByLabel('Вигляд копій').selectOption({ label: 'Суцільний контур' });
-  await expect(page.locator('.worksheet header p').first()).toHaveText('Обведи слово по контуру.');
+  await expect(page.locator('.worksheet header p').first()).toHaveText(
+    'Веди олівець усередині літер.',
+  );
   await expect(page.getByText('До 12 слів, кожне — до 24 символів')).toBeVisible();
 });
 

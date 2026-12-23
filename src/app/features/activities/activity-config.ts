@@ -53,7 +53,7 @@ export const COLOURING_LABELS: readonly { id: ColouringLabel; title: string }[] 
 ];
 
 export type TracingSize = 'large' | 'medium';
-/** `dotted`: dotted contour on a pale fill. `outline`: thin solid contour of hollow letters. */
+/** `dotted`: a dashed line along each stroke. `outline`: hollow letters, to write inside them. */
 export type TracingStyle = 'dotted' | 'outline';
 /** `app` follows the letter-case setting of the app. */
 export type TracingCase = 'app' | 'upper' | 'lower';
@@ -186,7 +186,7 @@ const initial: ActivityConfig = {
   tracing: {
     source: 'text',
     text: 'мама, тато, баба, дід, кіт',
-    copies: 3,
+    copies: 2,
     size: 'large',
     style: 'dotted',
     rows: 5,

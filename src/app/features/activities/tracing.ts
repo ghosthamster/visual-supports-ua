@@ -1,7 +1,11 @@
 import type { LetterCase } from '../../core/models';
 import type { TracingCase, TracingSize } from './activity-config';
+import { writeText, writtenWidth, WrittenText } from './stroke-text';
 
-/** Measurements of the Andika 400 letters, in 1/1000 em (taken from the bundled font). */
+/**
+ * Measurements of the Andika 400 letters, in 1/1000 em (taken from the bundled font). A word with a
+ * character that has no strokes (a Latin letter, …) is written in it.
+ */
 const LOWER = 'абвгґдеєжзиіїйклмнопрстуфхцчшщьюя';
 const LOWER_WIDTHS = [
   562, 562, 540, 486, 474, 613, 535, 505, 754, 513, 598, 276, 276, 598, 527, 574, 710, 596, 557,
@@ -37,21 +41,20 @@ const ADVANCE = TRACING_ADVANCES;
 /** Wide enough for any letter that is not in the table (Russian letters, …). */
 const UNKNOWN_ADVANCE = 1100;
 
-export const TRACING_FONT = "'Andika', system-ui, sans-serif";
-export const TRACING_WEIGHT = 400;
-
-/** Vertical metrics of Andika 400, in em, measured from the baseline. */
+/** Vertical metrics, in parts of the capital height, measured from the writing line. */
 export const METRICS = {
   /** Height of the small letters (х, о). */
-  x: 0.5,
-  /** Ascender of б, д and capitals; the top ruling line. */
-  top: 0.75,
-  /** Highest ink: the breve of Й and the dots of Ї. */
-  accent: 0.97,
-  /** Lowest ink: the tails of р, у, д, щ, ц. */
-  descender: 0.25,
+  x: 0.6,
+  /** Highest ink: the breve of Й. */
+  accent: 1.28,
+  /** Lowest ink: the tails of р, ф, у. */
+  descender: 0.35,
 };
-/** Extra space between letters, in em, so that a dotted contour never touches the next one. */
+/** Capital height of the font that writes characters without strokes, in em. */
+const FONT_CAP = 0.75;
+/** Font size for capitals of the given height. */
+export const fontSizeFor = (cap: number) => cap / FONT_CAP;
+/** Extra space between the letters of the font, in em. */
 export const LETTER_SPACING = 0.04;
 
 // Millimetres inside the 180 × 248 mm worksheet.
@@ -60,12 +63,18 @@ export const PAGE_WIDTH = 180;
 export const BODY_HEIGHT = 222;
 export const PICTURE_WIDTH = 34;
 export const PICTURE_GAP = 3;
-/** Smallest letters that are still comfortable to trace. */
-export const MIN_FONT = 6.5;
-export const FONT_SIZE: Record<TracingSize, number> = { large: 16, medium: 11 };
+/** Height of the capital letters, in mm: as large as they get, … */
+export const CAP_HEIGHT: Record<TracingSize, number> = { large: 16, medium: 10.5 };
+/** … small enough to give up copies, or a second ruled line, before going any lower, … */
+export const COMFORTABLE_CAP: Record<TracingSize, number> = { large: 14.5, medium: 10 };
+/** … and the smallest a child can trace. */
+export const MIN_CAP = 9;
 const MIN_GAP = 6;
 const MAX_GAP = 14;
-/** Room for the stroke and for tiny differences between this table and the real glyphs. */
+/** Length of a dash and of a gap between the middles of its round ends, in capital heights. */
+const DASH = 0.095;
+const DASH_GAP = 0.115;
+/** Room for tiny differences between the width table and the real font. */
 const SAFETY = 1.04;
 
 export const MAX_WORDS = 12;
@@ -74,16 +83,19 @@ export const MAX_WORD_LENGTH = 24;
 const MAX_LINES_PER_ENTRY = 3;
 export const ROW_CHOICES = [3, 4, 5, 6, 7, 8, 10, 12] as const;
 
+/** Air above the accents and below the tails, in parts of the capital height. */
+const ROW_AIR = 0.09;
+
 /** A row is as high as the letters with their accents and tails, plus a little air. */
-export function rowHeightFor(font: number) {
-  return (METRICS.accent + METRICS.descender + 0.17) * font;
+export function rowHeightFor(cap: number) {
+  return (METRICS.accent + METRICS.descender + ROW_AIR) * cap;
 }
 
 /** Most ruled lines that fit under the heading when the letters have the given size. */
 export function maxRows(size: TracingSize) {
   return Math.min(
     ROW_CHOICES[ROW_CHOICES.length - 1],
-    Math.floor(BODY_HEIGHT / rowHeightFor(FONT_SIZE[size])),
+    Math.floor(BODY_HEIGHT / rowHeightFor(CAP_HEIGHT[size])),
   );
 }
 
@@ -152,61 +164,48 @@ export function tracingText(word: string, choice: TracingCase, app: LetterCase):
   return word;
 }
 
-/** Width of a word in em, including the letter spacing and a safety margin. */
-export function wordWidthEm(text: string) {
+/** Width of a word written in the font, in parts of the capital height. */
+function fontWidth(word: string) {
   let units = 0;
   let letters = 0;
-  for (const ch of text) {
+  for (const ch of word) {
     units += ADVANCE.get(ch) ?? UNKNOWN_ADVANCE;
     letters++;
   }
-  return (units / 1000 + letters * LETTER_SPACING) * SAFETY;
+  return ((units / 1000 + letters * LETTER_SPACING) * SAFETY) / FONT_CAP;
+}
+
+/** Width of a text in parts of the capital height. */
+export function textWidth(text: string) {
+  return writtenWidth(text, fontWidth);
 }
 
 export interface TraceFit {
-  font: number;
+  /** Height of the capital letters, in mm. */
+  cap: number;
+  /** Copies to trace on this line. */
   copies: number;
-  /** Left edge of each word on the line: the solid model first, then the copies. */
+  /** The first word on the line is the solid model. */
+  model: boolean;
+  /** Left edge of each word on the line. */
   slots: number[];
 }
 
-/**
- * Fits the model and its copies on one line of the given width. The letters are as large as
- * allowed. A long word gets fewer copies (down to one) so that the letters stay at a size that
- * is comfortable to trace; `undefined` means that even one copy does not fit.
- */
-export function fitRow(
-  text: string,
-  maxFont: number,
-  width: number,
-  copies: number,
-): TraceFit | undefined {
-  const em = wordWidthEm(text);
-  if (!em) return undefined;
-  for (let n = copies; n >= 1; n--) {
-    const font = Math.min(maxFont, (width - n * MIN_GAP) / ((1 + n) * em));
-    if (font < MIN_FONT) continue;
-    // Spread the leftover room between the words, but not so far that they look unrelated.
-    const wordWidth = em * font;
-    const gap = Math.min(MAX_GAP, (width - (1 + n) * wordWidth) / n);
-    return {
-      font,
-      copies: n,
-      slots: Array.from({ length: n + 1 }, (_, i) => i * (wordWidth + gap)),
-    };
-  }
-  return undefined;
+/** Largest capitals with which `words` equal words of the given width share a line. */
+function capFor(em: number, words: number, width: number) {
+  return (width - (words - 1) * MIN_GAP) / (words * em);
+}
+
+/** Spreads words of the given width over the line, but not so far that they look unrelated. */
+function spread(wordWidth: number, words: number, width: number): number[] {
+  const gap = words > 1 ? Math.min(MAX_GAP, (width - words * wordWidth) / (words - 1)) : 0;
+  return Array.from({ length: words }, (_, i) => i * (wordWidth + gap));
 }
 
 /** Ruling for letters of the given size on a row of the given height, in mm. */
-export function ruling(font: number, pitch: number) {
-  const box = rowHeightFor(font);
-  const baseline = (pitch - box) / 2 + (METRICS.accent + 0.085) * font;
-  return {
-    baseline,
-    middle: baseline - METRICS.x * font,
-    top: baseline - METRICS.top * font,
-  };
+export function ruling(cap: number, pitch: number) {
+  const baseline = (pitch - rowHeightFor(cap)) / 2 + (METRICS.accent + ROW_AIR / 2) * cap;
+  return { baseline, middle: baseline - METRICS.x * cap, top: baseline - cap };
 }
 
 export interface TraceEntry<P> {
@@ -218,6 +217,7 @@ export interface TraceRow<P> extends TraceEntry<P>, TraceFit {
   baseline: number;
   middle: number;
   top: number;
+  written: WrittenText;
 }
 
 export interface TracePage<P> {
@@ -246,54 +246,83 @@ function splits(words: string[], parts: number): string[][][] {
   return found;
 }
 
+/** One way to put an entry on ruled lines. */
+interface Plan {
+  parts: string[];
+  /** Words on a line: the model and its copies, or 1 when the copy stands below the model. */
+  words: number;
+  cap: number;
+  /** Ruled lines it takes. */
+  lines: number;
+  copies: number;
+}
+
+/** How the space is shared out: letter size, width of the line, copies wanted, lines per sheet. */
+interface Room {
+  maxCap: number;
+  comfortable: number;
+  width: number;
+  copies: number;
+  rows: number;
+}
+
 /**
- * The ruled lines of one entry. A phrase that does not fit on one line, or fits only with fewer
- * copies, is wrapped onto two or three lines at the spaces, as evenly as possible; the lines of
- * a phrase stay together on the sheet. `undefined` means that it does not fit even so.
+ * The ruled lines of one entry; they stay together on a sheet. Letters of a comfortable size come
+ * first: a long word gets fewer copies, then its copy moves to a line of its own below the model,
+ * and a phrase is cut into two or three parts at the spaces. Only when none of that helps do the
+ * letters get smaller, down to `MIN_CAP`. `undefined` means that it does not fit even so.
  */
-function fitLines(
-  text: string,
-  maxFont: number,
-  width: number,
-  copies: number,
-): TraceLine[] | undefined {
-  const whole = fitRow(text, maxFont, width, copies);
-  if (whole && whole.copies === copies) return [{ text, fit: whole }];
+export function fitLines(text: string, room: Room): TraceLine[] | undefined {
+  const { maxCap, comfortable, width, copies, rows } = room;
   const words = text.split(' ');
-  let best: TraceLine[] | undefined = whole && [{ text, fit: whole }];
-  let bestCopies = whole?.copies ?? 0;
-  for (let parts = 2; parts <= Math.min(MAX_LINES_PER_ENTRY, words.length); parts++) {
-    let found: TraceLine[] | undefined;
-    let foundCopies = 0;
-    let narrowest = Infinity;
-    for (const split of splits(words, parts)) {
-      const lines = split.map((group) => group.join(' '));
-      const widest = Math.max(...lines.map(wordWidthEm));
-      if (widest >= narrowest) continue;
-      const fits = lines.map((line) => fitRow(line, maxFont, width, copies));
-      if (fits.some((fit) => !fit)) continue;
-      narrowest = widest;
-      foundCopies = Math.min(...fits.map((fit) => fit!.copies));
-      found = lines.map((line, i) => ({ text: line, fit: fits[i]! }));
-    }
-    // Wrapping costs ruled lines, so it has to win something: copies, or any fit at all.
-    if (found && foundCopies > bestCopies) {
-      best = found;
-      bestCopies = foundCopies;
-      // Two copies are enough practice: a further line is not worth the room it takes.
-      if (bestCopies >= Math.min(copies, 2)) break;
+  const plans: Plan[] = [];
+  for (let count = 1; count <= Math.min(MAX_LINES_PER_ENTRY, words.length); count++) {
+    const widest = (parts: string[]) => Math.max(...parts.map(textWidth));
+    // The most even way to cut the phrase into this many parts.
+    const parts = splits(words, count)
+      .map((split) => split.map((group) => group.join(' ')))
+      .reduce((best, next) => (widest(next) < widest(best) ? next : best));
+    const em = widest(parts);
+    if (!em) return undefined;
+    for (let n = copies; n >= 0; n--) {
+      const cap = Math.min(maxCap, capFor(em, n + 1, width));
+      const lines = n ? count : 2 * count;
+      if (cap >= MIN_CAP && lines <= rows) {
+        plans.push({ parts, words: n + 1, cap, lines, copies: Math.max(n, 1) });
+      }
     }
   }
-  return best;
+  // Two copies are enough practice: further ones are not worth another ruled line.
+  const enough = (plan: Plan) => Math.min(plan.copies, 2);
+  const large = plans.filter((plan) => plan.cap >= comfortable);
+  const best = large.length
+    ? large.sort((a, b) => enough(b) - enough(a) || a.lines - b.lines || b.copies - a.copies)[0]
+    : plans.sort((a, b) => b.cap - a.cap || a.lines - b.lines)[0];
+  return best?.parts.flatMap((part): TraceLine[] => {
+    const { cap } = best;
+    const slots = spread(textWidth(part) * cap, best.words, width);
+    if (best.words > 1)
+      return [{ text: part, fit: { cap, copies: best.copies, model: true, slots } }];
+    return [
+      { text: part, fit: { cap, copies: 0, model: true, slots } },
+      { text: part, fit: { cap, copies: 1, model: false, slots } },
+    ];
+  });
 }
 
 function join(items: string[]) {
   return items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' або ' + items.at(-1);
 }
 
-/** What to try when even one copy of a text does not fit on the line. */
-function tooLongHint(text: string, source: 'text' | 'pictures', pictureColumn: boolean) {
+/** What to try when a text does not fit on the line even with the smallest letters. */
+function tooLongHint(
+  text: string,
+  source: 'text' | 'pictures',
+  pictureColumn: boolean,
+  moreRowsHelp: boolean,
+) {
   const tips: string[] = [];
+  if (moreRowsHelp) tips.push('виберіть більше рядків на аркуші');
   if (pictureColumn) tips.push('вимкніть «Показувати малюнок»');
   tips.push(source === 'pictures' ? 'приберіть цей малюнок зі списку' : 'скоротіть слово');
   if (text !== text.toLocaleLowerCase('uk-UA')) tips.push('виберіть малі літери');
@@ -301,15 +330,17 @@ function tooLongHint(text: string, source: 'text' | 'pictures', pictureColumn: b
   return (
     (source === 'pictures' ? 'Підпис «' : 'Слово «') +
     text +
-    '» не вміщується в рядок навіть з однією копією. Спробуйте: ' +
+    '» не вміщується в рядок: літери стали б нижчими за ' +
+    MIN_CAP +
+    ' мм, а такі важко обводити. Спробуйте: ' +
     join(tips) +
     '.'
   );
 }
 
 /**
- * Lays the words out on the ruled sheets: one word per line, `rows` lines per sheet. A phrase
- * that is too long for a line takes two or three. A picture column appears only when the pictures
+ * Lays the words out on the ruled sheets: one word per line, `rows` lines per sheet. A
+ * long word or phrase takes more. A picture column appears only when the pictures
  * are shown and at least one word has one.
  */
 export function layoutTracing<P>(
@@ -328,13 +359,21 @@ export function layoutTracing<P>(
   const pictureColumn = options.showPicture && entries.some((entry) => entry.picture);
   const width = stripWidth(pictureColumn) - 2;
   const pitch = BODY_HEIGHT / rows;
-  const maxFont = Math.min(FONT_SIZE[options.size], pitch / rowHeightFor(1));
+  const room: Room = {
+    maxCap: CAP_HEIGHT[options.size],
+    comfortable: COMFORTABLE_CAP[options.size],
+    width,
+    copies: options.copies,
+    rows,
+  };
   const groups: TraceRow<P>[][] = [];
   let shortened = 0;
   for (const entry of entries) {
-    const lines = fitLines(entry.text, maxFont, width, options.copies);
+    const lines = fitLines(entry.text, room);
     if (!lines) {
-      return { hint: tooLongHint(entry.text, options.source ?? 'text', pictureColumn) };
+      const moreRowsHelp = !!fitLines(entry.text, { ...room, rows: maxRows(options.size) });
+      const source = options.source ?? 'text';
+      return { hint: tooLongHint(entry.text, source, pictureColumn, moreRowsHelp) };
     }
     if (lines.some(({ fit }) => fit.copies < options.copies)) shortened++;
     groups.push(
@@ -345,7 +384,8 @@ export function layoutTracing<P>(
         ...fit,
         // The strip is two millimetres narrower than the sheet: one on each side for the stroke.
         slots: fit.slots.map((x) => x + 1),
-        ...ruling(fit.font, pitch),
+        ...ruling(fit.cap, pitch),
+        written: writeText(text, fit.cap, DASH * fit.cap, DASH_GAP * fit.cap, fontWidth),
       })),
     );
   }

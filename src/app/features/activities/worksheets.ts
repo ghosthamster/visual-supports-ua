@@ -311,7 +311,7 @@ function tracing(
   const layout = layoutTracing(entries, { size, rows, copies, showPicture: picture, source });
   if ('hint' in layout) return { pages: [], hint: layout.hint };
   if (layout.shortened) {
-    notes.push('Для довгих слів копій менше, ніж вибрано: інакше вони не помістилися б у рядок.');
+    notes.push('Для довших слів копій менше, ніж вибрано, щоб літери лишалися великими.');
   }
   return {
     pages: layout.pages.map((page) => ({ kind: 'trace', style, ...page })),
