@@ -67,6 +67,9 @@ export class NumberShapePage {
     seed: Date.now(),
   });
   protected readonly labels = signal(false);
+  /** Answers offered in the game; 0 shows every one. */
+  protected readonly choices = signal(0);
+  protected readonly choiceCounts = [2, 3, 4];
   protected readonly answers = signal(false);
   protected readonly actual = signal(false);
   protected readonly unfilled = signal(false);

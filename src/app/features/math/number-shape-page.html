@@ -4,6 +4,7 @@
     [settings]="set()"
     [max]="options().max"
     [labels]="labels()"
+    [choices]="choices()"
     (exit)="playing.set(false)"
   />
 } @else {
@@ -177,6 +178,15 @@
               </select>
             </label>
           </div>
+          <label
+            >Скільки відповідей на вибір у грі
+            <select class="vs-control" [(ngModel)]="choices">
+              <option [ngValue]="0">Усі</option>
+              @for (count of choiceCounts; track count) {
+                <option [ngValue]="count">{{ count }}</option>
+              }
+            </select>
+          </label>
           <div>
             <label class="check"
               ><input type="checkbox" [(ngModel)]="labels" />Показати числа на фігурах</label

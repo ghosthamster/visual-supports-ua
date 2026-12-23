@@ -49,9 +49,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   types: name the number, find the shape, addition, subtraction, comparison and number bonds. The
   generator is seeded and never asks for more pieces than the teacher owns, either per task or
   across the whole sheet. Tasks print as A4 worksheets with an answer key, or play online one at a
-  time. Real-size cut-out sheets (colour or outline) print the set. Colours, counts and square
-  size are set in «Набір числових фігур» (`/settings`), stored in `AppSettings.numberShapes` and
-  included in backups.
+  time, with every answer to choose from or only 2–4 near ones. Real-size cut-out sheets (colour or
+  outline) print the set. Colours, counts and square size are set in «Набір числових фігур»
+  (`/settings`), stored in `AppSettings.numberShapes` and included in backups.
 - **Shelter pack (`/shelter`, «Укриття»):** the teacher's own copies of the shelter supports in
   one place, for the seconds of an air-raid alert. «Створити набір» makes a schedule («Укриття під
   час тривоги»), a communication board («Укриття»), a feelings scale («Як я почуваюся», with steps

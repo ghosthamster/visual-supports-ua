@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, expectInsideViewport, horizontalOverflow, test } from './fixtures';
 
 test('generate tasks and print at actual size with a separate answer key', async ({ page }) => {
   await page.goto('/number-shapes');
@@ -254,3 +254,65 @@ for (const [width, height] of [
     }
   });
 }
+
+for (const [width, height] of [
+  [320, 640],
+  [390, 844],
+  [740, 360],
+  [820, 1180],
+  [1280, 800],
+]) {
+  test(`a beginner chooses from two near answers, numbers up to 5, ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/number-shapes');
+    await page.getByRole('combobox', { name: 'Числа' }).selectOption({ label: '1–5' });
+    const few = page.getByLabel('Скільки відповідей на вибір у грі');
+    await expect(few.locator('option:checked')).toHaveText('Усі');
+    await few.selectOption({ label: '2' });
+    expect(await horizontalOverflow(page)).toBe(0);
+    for (const kind of ['number', 'find']) {
+      await page.getByLabel('Тип завдання').selectOption(kind);
+      await page.getByRole('button', { name: 'Грати онлайн' }).click();
+      const answers = page.getByRole('group', { name: 'Вибери відповідь' }).getByRole('button');
+      const plate = page.locator('app-number-shape-problem svg');
+      await expect(answers).toHaveCount(2);
+      const right = await plate.evaluate((svg) => svg.querySelectorAll('circle').length);
+      expect(right).toBeLessThanOrEqual(5);
+      const offered = (
+        await answers.evaluateAll((all) =>
+          all.map((button) => (button.ariaLabel ?? button.textContent!).replace(/\D/g, '')),
+        )
+      ).map(Number);
+      expect(offered).toContain(right);
+      expect(offered[1] - offered[0]).toBe(1);
+      for (const answer of await answers.all()) {
+        await expectInsideViewport(page, answer);
+        expect((await answer.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      if (kind === 'number') {
+        await expect(plate).toHaveAccessibleName('Фігура з отворами, полічи їх');
+      }
+      await answers.nth(offered[0] === right ? 1 : 0).click();
+      await expect(page.getByText('Спробуй ще раз.')).toBeVisible();
+      if (process.env['SHOTS']) {
+        await page.screenshot({ path: `${process.env['SHOTS']}/num-${kind}-${width}.png` });
+      }
+      await answers.nth(offered.indexOf(right)).click();
+      await expect(page.getByText('Правильно!')).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+  });
+}
+
+test('four plates to choose from fit the narrowest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/number-shapes');
+  await page.getByLabel('Тип завдання').selectOption('find');
+  await page.getByLabel('Скільки відповідей на вибір у грі').selectOption({ label: '4' });
+  await page.getByRole('button', { name: 'Грати онлайн' }).click();
+  const plates = page.locator('.pieces button');
+  await expect(plates).toHaveCount(4);
+  for (const plate of await plates.all()) await expectInsideViewport(page, plate);
+});

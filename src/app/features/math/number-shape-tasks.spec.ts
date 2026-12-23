@@ -1,6 +1,7 @@
 import { defaultNumberShapeSettings, type NumberShapeSettings } from '../../core/number-shapes';
 import {
   generateTasks,
+  nearAnswers,
   TASK_KINDS,
   type NumberShapeTask,
   type TaskOptions,
@@ -101,6 +102,25 @@ describe('Number shape tasks', () => {
     expect(generateTasks({ ...compare, simultaneous: true }, set)).toEqual([]);
     set.signs = { lt: 0, eq: 0, gt: 0 };
     expect(generateTasks(compare, set)).toEqual([]);
+  });
+
+  it('offers a few answers next to the right one, which is not always in the same place', () => {
+    const values = Array.from({ length: 21 }, (_, n) => n);
+    const seeds = Array.from({ length: 30 }, (_, seed) => seed);
+    for (const count of [2, 3, 4]) {
+      const places = new Set<number>();
+      for (const seed of seeds) {
+        const answers = nearAnswers(values, 7, count, seed);
+        expect(answers).toHaveLength(count);
+        expect(answers.at(-1)! - answers[0]).toBe(count - 1);
+        places.add(answers.indexOf(7));
+      }
+      expect(places.size).toBe(count);
+      expect(nearAnswers(values, 0, count, 1)[0]).toBe(0);
+      expect(nearAnswers(values, 20, count, 1).at(-1)).toBe(20);
+    }
+    expect(nearAnswers(values, 7, 0, 1)).toEqual(values);
+    expect(nearAnswers([2, 5], 5, 3, 1)).toEqual([2, 5]);
   });
 
   it('recovers from a greedy dead end with just enough plates for six sums', () => {
