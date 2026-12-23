@@ -4,12 +4,25 @@ import {
   type ActivatedRouteSnapshot,
   type CanActivateFn,
   type CanMatchFn,
+  type ParamMap,
+  type Params,
   RedirectCommand,
   Router,
   type UrlSegment,
 } from '@angular/router';
 
 export const KID_SESSION_STORAGE_KEY = APP_SESSION_STORAGE_KEYS.kidSession;
+
+/** `/kid?group=shelter` shows the shelter pack's items instead of the chosen tiles. */
+export const KID_GROUP_PARAM = 'group';
+export const KID_SHELTER_GROUP = 'shelter';
+
+/** Query for returning to `/kid` from an item: back to the group it was opened from, if any. */
+export function kidReturnQuery(params: ParamMap): Params {
+  return params.get(KID_GROUP_PARAM) === KID_SHELTER_GROUP
+    ? { [KID_GROUP_PARAM]: KID_SHELTER_GROUP }
+    : {};
+}
 
 export interface KidRouteData {
   readonly kidAllowed?: boolean;

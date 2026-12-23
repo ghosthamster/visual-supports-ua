@@ -200,7 +200,10 @@ describe('StoryReaderPage read-aloud', () => {
       stop.mockClear();
       root.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
       expect(stop).toHaveBeenCalledBefore(navigate);
-      expect(navigate).toHaveBeenCalledWith(['/kid'], { replaceUrl: true });
+      expect(navigate).toHaveBeenCalledWith(['/kid'], {
+        queryParams: {},
+        replaceUrl: true,
+      });
       expect(session.active()).toBe(true);
     } finally {
       session.end();

@@ -14,7 +14,7 @@ import type { SymbolRecord } from '../../core/models';
 import type { Scale } from '../../core/scale';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
-import { KidSession } from '../kid-home/kid-session';
+import { KidSession, kidReturnQuery } from '../kid-home/kid-session';
 import { ScaleShow } from './scale-show';
 
 /** Standalone full-screen child view for a self-regulation scale (`/scales/:id/show`). */
@@ -137,7 +137,10 @@ export class ScaleShowPage {
 
   protected goBack(): void {
     if (this.fromKid()) {
-      void this.router.navigate(['/kid'], { replaceUrl: true });
+      void this.router.navigate(['/kid'], {
+        queryParams: kidReturnQuery(this.route.snapshot.queryParamMap),
+        replaceUrl: true,
+      });
       return;
     }
     if (this.fromShelter()) {

@@ -1,13 +1,20 @@
 import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
 import type { Board, BoardType, Story } from '../../core/models';
 import type { Scale } from '../../core/scale';
+import {
+  SHELTER_SLOTS,
+  type ShelterPack,
+  type ShelterSlot,
+  shelterSlotId,
+} from '../../core/shelter-pack';
 import { grid, type TalkBoard } from '../../core/talk-board';
 import { clampSeconds } from '../timer/timer-settings';
+import { KID_GROUP_PARAM, KID_SHELTER_GROUP } from './kid-session';
 
 export const KID_HOME_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.kidHome;
 export const MAX_KID_TILES = 6;
 
-export type KidTileKind = 'board' | 'story' | 'talk' | 'scale' | 'timer' | 'games';
+export type KidTileKind = 'board' | 'story' | 'talk' | 'scale' | 'timer' | 'games' | 'shelter';
 
 export interface KidBoardTile {
   readonly id: string;
@@ -41,8 +48,17 @@ export interface KidTimerTile {
 
 export const GAMES_TILE = { id: 'games', kind: 'games' } as const;
 
+/** The whole «Укриття» pack behind one tile: it opens the pack's items on the child screen. */
+export const SHELTER_TILE = { id: 'shelter', kind: 'shelter' } as const;
+
 export type KidTileConfig =
-  typeof GAMES_TILE | KidBoardTile | KidStoryTile | KidTalkTile | KidScaleTile | KidTimerTile;
+  | typeof GAMES_TILE
+  | typeof SHELTER_TILE
+  | KidBoardTile
+  | KidStoryTile
+  | KidTalkTile
+  | KidScaleTile
+  | KidTimerTile;
 
 export interface KidHomeConfig {
   readonly tiles: readonly KidTileConfig[];
@@ -53,6 +69,7 @@ export interface KidTileSources {
   readonly stories: readonly Story[];
   readonly talkBoards: readonly TalkBoard[];
   readonly scales?: readonly Scale[];
+  readonly shelterPack?: ShelterPack;
 }
 
 export interface ResolvedKidTile {
@@ -97,6 +114,21 @@ export function createScaleTile(scaleId: string): KidScaleTile {
 export function createTimerTile(durationSec: number): KidTimerTile {
   const clamped = clampSeconds(durationSec);
   return { id: `timer:${clamped}`, kind: 'timer', durationSec: clamped };
+}
+
+/** The child-screen tile for an item of the shelter pack. */
+export function shelterKidTile(slot: ShelterSlot, id: string): KidTileConfig {
+  switch (slot) {
+    case 'board':
+      return createBoardTile(id);
+    case 'talk':
+      return createTalkTile(id);
+    case 'scale':
+      return createScaleTile(id);
+    case 'story0':
+    case 'story1':
+      return createStoryTile(id);
+  }
 }
 
 export function shortTimerDuration(seconds: number): string {
@@ -163,6 +195,8 @@ function parseTile(raw: unknown): KidTileConfig | null {
     }
     case 'games':
       return GAMES_TILE;
+    case 'shelter':
+      return SHELTER_TILE;
     case 'timer': {
       const duration = value['durationSec'];
       if (typeof duration !== 'number' || !Number.isFinite(duration)) return null;
@@ -350,6 +384,19 @@ export function resolveKidTiles(
           queryParams: { from: 'kid' },
         });
         break;
+      case 'shelter':
+        // A pack with nothing in it (or everything deleted) would open an empty screen.
+        if (!resolveShelterTiles(sources).length) break;
+        resolved.push({
+          config,
+          ...SHELTER_TILE,
+          label: 'Укриття',
+          subtitle: 'Увесь набір для укриття',
+          symbolId: null,
+          route: ['/kid'],
+          queryParams: { [KID_GROUP_PARAM]: KID_SHELTER_GROUP },
+        });
+        break;
       case 'timer': {
         const duration = shortTimerDuration(config.durationSec);
         resolved.push({
@@ -368,6 +415,24 @@ export function resolveKidTiles(
   }
 
   return resolved;
+}
+
+/**
+ * The pack's items as tiles for the screen behind {@link SHELTER_TILE}: the ones that still exist,
+ * in the hub's order, each once. They carry the group, so leaving an item returns to that screen.
+ */
+export function resolveShelterTiles(sources: KidTileSources): ResolvedKidTile[] {
+  const configs = new Map<string, KidTileConfig>();
+  for (const slot of SHELTER_SLOTS) {
+    const id = shelterSlotId(sources.shelterPack, slot);
+    if (!id) continue;
+    const tile = shelterKidTile(slot, id);
+    configs.set(tile.id, tile);
+  }
+  return resolveKidTiles([...configs.values()], sources).map((tile) => ({
+    ...tile,
+    queryParams: { ...tile.queryParams, [KID_GROUP_PARAM]: KID_SHELTER_GROUP },
+  }));
 }
 
 function safeStorage(): Storage | null {

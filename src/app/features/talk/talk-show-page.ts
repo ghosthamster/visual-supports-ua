@@ -15,7 +15,7 @@ import { SymbolLibraryService } from '../../core/services/symbol-library.service
 import { storageErrorMessage } from '../../core/storage-errors';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import type { TalkBoard } from '../../core/talk-board';
-import { KidSession } from '../kid-home/kid-session';
+import { KidSession, kidReturnQuery } from '../kid-home/kid-session';
 import { TalkShow } from './talk-show';
 
 /** Standalone full-screen child view for a communication board (`/talk/:id/show`). */
@@ -139,7 +139,10 @@ export class TalkShowPage {
 
   protected goBack(): void {
     if (this.fromKid()) {
-      void this.router.navigate(['/kid'], { replaceUrl: true });
+      void this.router.navigate(['/kid'], {
+        queryParams: kidReturnQuery(this.route.snapshot.queryParamMap),
+        replaceUrl: true,
+      });
       return;
     }
     if (this.fromShelter()) {
