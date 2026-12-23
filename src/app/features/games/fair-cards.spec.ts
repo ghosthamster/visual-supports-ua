@@ -59,6 +59,7 @@ describe('cards that may not meet in «Покажи…»', () => {
   });
 
   it('never asks about two right cards, in any ready set or category, over many rounds', () => {
+    const unfair: string[] = [];
     const asked = (labels: readonly string[], seeds: number, where: string) => {
       const source = pool(labels);
       for (const count of [2, 3, 4, 5, 6]) {
@@ -69,14 +70,13 @@ describe('cards that may not meet in «Покажи…»', () => {
         }
         for (let seed = 0; seed < seeds; seed++) {
           const { cards, answer } = receptiveRound(source, count, seed * 7919 + count);
-          expect(cards).toHaveLength(count);
           const right = cards.filter(
             (card, i) => i === answer || cardsConflict(card.labelUk, cards[answer!].labelUk),
           );
-          expect(
-            right.map((card) => card.labelUk),
-            `${where}, seed ${seed}`,
-          ).toHaveLength(1);
+          // Thousands of rounds: one plain comparison each.
+          if (right.length !== 1 || cards.length !== count) {
+            unfair.push(`${where}, seed ${seed}: ${right.map((card) => card.labelUk).join(', ')}`);
+          }
         }
       }
     };
@@ -91,7 +91,8 @@ describe('cards that may not meet in «Покажи…»', () => {
         );
       }
     }
-  });
+    expect(unfair).toEqual([]);
+  }, 20_000);
 
   it('refuses a set in which every word has a second right picture', () => {
     const juices = pool(['сік', 'яблучний сік']);
