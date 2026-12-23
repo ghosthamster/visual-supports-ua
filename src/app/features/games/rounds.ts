@@ -1,6 +1,7 @@
 import type { SymbolRecord } from '../../core/models';
 import { shuffled, shuffleSequence } from '../activities/generator';
 import { isRightOrder } from '../activities/sequences';
+import { cardsConflict } from './fair-cards';
 
 export interface Pool {
   name: string;
@@ -86,11 +87,29 @@ export function sortRound(pools: readonly Pool[], seed: number): Round {
   };
 }
 
+/** The cards that may lie next to the asked one: none of them is a second right answer. */
+function fairOthers(cards: readonly SymbolRecord[], asked: SymbolRecord) {
+  return cards.filter((card) => card !== asked && !cardsConflict(card.labelUk, asked.labelUk));
+}
+
+/** Whether «Покажи…» can deal `count` cards with exactly one right answer. */
+export function canAskFrom(pool: Pool, count: number): boolean {
+  const { pictures } = distinctPools([pool])[0];
+  return pictures.some((asked) => fairOthers(pictures, asked).length >= count - 1);
+}
+
 export function receptiveRound(pool: Pool, count: number, seed: number): Round {
-  if (count < 2 || count > 6) throw new RangeError('Потрібно від 2 до 6 малюнків');
-  const chosen = sample(distinctPools([pool])[0], count, seed);
-  const cards = shuffled(chosen, seed + 1);
-  return { cards, answer: cards.indexOf(chosen[0]) };
+  if (!Number.isInteger(count) || count < 2 || count > 6) {
+    throw new RangeError('Потрібно від 2 до 6 малюнків');
+  }
+  const pictures = shuffled(distinctPools([pool])[0].pictures, seed);
+  for (const asked of pictures) {
+    const others = fairOthers(pictures, asked).slice(0, count - 1);
+    if (others.length < count - 1) continue;
+    const cards = shuffled([asked, ...others], seed + 1);
+    return { cards, answer: cards.indexOf(asked) };
+  }
+  throw new RangeError('Недостатньо різних малюнків');
 }
 
 export const SEQUENCE_MIN_STEPS = 3;

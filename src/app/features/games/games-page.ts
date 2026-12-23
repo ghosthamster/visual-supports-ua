@@ -35,7 +35,7 @@ import {
 import { GamePictures } from './game-pictures';
 import { GamePlay } from './game-play';
 import { GAME_TOPICS } from './game-topics';
-import { distinctPools } from './rounds';
+import { canAskFrom, distinctPools } from './rounds';
 import { SequencePlay } from './sequence-play';
 
 @Component({
@@ -123,7 +123,12 @@ export class GamesPage {
     }
     const pools = this.pools();
     const index = pools.findIndex((pool, i) => pool.pictures.length < this.minimum()[i]);
-    if (index < 0) return '';
+    if (index < 0) {
+      return this.game().id !== 'show' || canAskFrom(pools[0], this.minimum()[0])
+        ? ''
+        : 'У цьому наборі до одного слова підходить кілька малюнків, як-от «сік» і «яблучний сік». ' +
+            'Зменште кількість малюнків або додайте інші.';
+    }
     const grouped = pools.length > 1;
     return (
       (grouped ? 'Для «' + pools[index].name + '» потрібно' : 'Потрібно') +
