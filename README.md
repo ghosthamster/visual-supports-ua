@@ -166,7 +166,7 @@ The app is hosted on Cloudflare (Workers static assets, free plan):
 https://visualhelp.party
 
 - Every push to `main` deploys automatically: the `deploy` job in `.github/workflows/ci.yml`
-  runs after the unit and e2e jobs pass, builds the app and runs `wrangler deploy`.
+  runs after the unit, PWA and e2e jobs pass, builds the app and runs `wrangler deploy`.
 - Config lives in `wrangler.jsonc`. `not_found_handling: single-page-application` serves
   `index.html` for client-side routes such as `/board/<id>/show` and `/import`.
 - `/import` reads a shared board, social story or communication board from the fragment (`#b=…`, never sent to the server) or the query

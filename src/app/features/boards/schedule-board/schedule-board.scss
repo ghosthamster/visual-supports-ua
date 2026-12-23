@@ -13,7 +13,7 @@
   border-radius: var(--radius-lg, 22px);
   border: var(--border-width-card, 2px) solid var(--color-border, rgb(28 36 48 / 12%));
   @include board-theme.board-canvas-surface(#edf7f1);
-  color: var(--color-text, #1c2430);
+  color: var(--color-text);
 
   &.mode-show {
     flex: 1 1 auto;
@@ -35,7 +35,7 @@
     --card-media-basis: 0px;
     padding: 4.5mm;
     border-radius: 4mm;
-    border: 0.6mm solid var(--color-card-border, #2b3a4a);
+    border: 0.6mm solid var(--color-card-border);
   }
 }
 
@@ -72,7 +72,7 @@
   .mode-print & { font-size: 13pt; }
 }
 
-.page-badge { font-size: 9pt; font-weight: 700; color: var(--color-text-muted, #4c5a6b); }
+.page-badge { font-size: 9pt; font-weight: 700; color: var(--color-text-muted); }
 
 .progress-badge {
   padding: 0.35rem 0.9rem;
