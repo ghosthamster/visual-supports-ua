@@ -73,6 +73,7 @@ test.describe('visual timer', () => {
     // Esc exits back to teacher setup, and saved settings survive reload.
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    await expect.poll(() => page.evaluate(() => history.state?.fullScreenView)).toBeFalsy();
 
     await page.reload();
     await expect(page.getByRole('button', { name: '1 хв', exact: true })).toHaveAttribute(

@@ -67,6 +67,11 @@ export class GamePlay implements OnInit {
     const n = this.round().cards.length;
     return n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4;
   });
+  /** On a phone held sideways: one row, and two for the pairs. */
+  protected readonly wideColumns = computed(() => {
+    const n = this.round().cards.length;
+    return this.game() === 'pairs' ? n / 2 : n;
+  });
   protected readonly opened = signal<number[]>([]);
   protected readonly matched = signal<number[]>([]);
   protected readonly position = signal(0);
