@@ -736,7 +736,7 @@ test('sequencing: choose built-in sequence, shuffle, toggle options, answer key 
   const cardOrder = () =>
     page
       .locator('.sequence-card')
-      .evaluateAll((cards) => cards.map((card) => Number(card.getAttribute('data-step'))));
+      .evaluateAll((cards) => cards.map((card) => Number(card.getAttribute('data-card'))));
   const firstOrder = await cardOrder();
   expect(firstOrder).not.toEqual([1, 2, 3, 4]);
   expect([...firstOrder].sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
@@ -794,6 +794,26 @@ test('sequencing: choose built-in sequence, shuffle, toggle options, answer key 
   // Also verify large size with 6 steps fits A4 without overflow.
   await page.getByLabel('Розмір карток').selectOption('large');
   await checkSheets(page, 2);
+});
+
+test('sequencing: every card has the same dashed cut line, on the answer key too', async ({
+  page,
+}) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Послідовність', exact: true }).click();
+  await page.getByLabel('Аркуш із відповідями').check();
+  await page.emulateMedia({ media: 'print' });
+  for (const selector of ['.sequence-card', '.sequence-answer']) {
+    await expect(page.locator(selector)).toHaveCount(4);
+    const lines = await page.locator(selector).evaluateAll((cards) =>
+      cards.map((card) => {
+        const { borderStyle, borderWidth, borderColor } = getComputedStyle(card);
+        return [borderStyle, borderWidth, borderColor].join(' ');
+      }),
+    );
+    expect(new Set(lines).size).toBe(1);
+    expect(lines[0]).toMatch(/^dashed /);
+  }
 });
 
 test('sequencing: teacher builds a custom sequence with the picture picker', async ({ page }) => {

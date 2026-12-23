@@ -457,9 +457,9 @@ p {
   justify-content: center;
 }
 
+// The same line as `.cut`: a border that differs between cards would tell the child their order.
 .sequence-answer {
-  border: 0.5mm solid #000;
-  border-radius: 2mm;
+  border: 0.35mm dashed;
   padding: 1.5mm;
 }
 
