@@ -1,6 +1,6 @@
 import { DestroyRef, DOCUMENT, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationSkipped, Router, Scroll } from '@angular/router';
+import { NavigationSkipped, NavigationStart, Router, Scroll } from '@angular/router';
 
 const MARK = 'fullScreenView';
 
@@ -19,8 +19,14 @@ export function backCloses(open: () => boolean, close: () => void): void {
   const win = inject(DOCUMENT).defaultView;
   if (!win) return;
   const { history } = win;
+  const router = inject(Router, { optional: true });
   // `history.back()` takes effect later, with a `popstate`.
   let returning = false;
+  // The router answers that `popstate` later still, in a timer.
+  let settling = false;
+  // A link followed just before or during that step, which would undo it.
+  let wanted: string | undefined;
+  let destroyed = false;
   const marked = (): boolean => !!(history.state as Record<string, unknown> | null)?.[MARK];
 
   const sync = (): void => {
@@ -30,13 +36,28 @@ export function backCloses(open: () => boolean, close: () => void): void {
       history.pushState({ ...(history.state as object | null), [MARK]: true }, '');
     } else {
       returning = true;
+      const navigation = router?.navigated ? router.currentNavigation() : null;
+      if (navigation?.trigger === 'imperative') wanted = navigation.extractedUrl.toString();
       history.back();
     }
   };
 
+  const stopListening = (): void => win.removeEventListener('popstate', onPopState);
   const onPopState = (): void => {
-    if (returning) returning = false;
-    else if (open() && !marked()) close();
+    if (returning) {
+      returning = false;
+      if (destroyed) stopListening();
+      settling = true;
+      // Set after the router's own timer, so it runs after it.
+      setTimeout(() => {
+        settling = false;
+        const url = wanted;
+        wanted = undefined;
+        // When the link's page is already shown, only `reload` makes the router put its address back.
+        if (url !== undefined) void router?.navigateByUrl(url, { onSameUrlNavigation: 'reload' });
+      });
+      if (wanted !== undefined) return;
+    } else if (open() && !marked()) close();
     sync();
   };
 
@@ -45,20 +66,28 @@ export function backCloses(open: () => boolean, close: () => void): void {
     untracked(sync);
   });
   win.addEventListener('popstate', onPopState);
-  inject(DestroyRef).onDestroy(() => win.removeEventListener('popstate', onPopState));
+  inject(DestroyRef).onDestroy(() => {
+    destroyed = true;
+    if (!returning) stopListening();
+  });
 
   // To the router such a step is a navigation to the same page, after which it scrolls to the top.
   // The adult is back at the button that opened the view: keep it on the screen.
-  inject(Router, { optional: true })
-    ?.events.pipe(takeUntilDestroyed())
-    .subscribe((event) => {
-      if (event instanceof Scroll && event.routerEvent instanceof NavigationSkipped && !open()) {
-        // The router's scroller hears of the event after this listener.
-        queueMicrotask(() => {
-          const { activeElement, body } = win.document;
-          if (activeElement === body) return;
-          activeElement?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
-        });
-      }
-    });
+  router?.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+    if (
+      (returning || settling) &&
+      event instanceof NavigationStart &&
+      event.navigationTrigger === 'imperative'
+    ) {
+      wanted = event.url;
+    }
+    if (event instanceof Scroll && event.routerEvent instanceof NavigationSkipped && !open()) {
+      // The router's scroller hears of the event after this listener.
+      queueMicrotask(() => {
+        const { activeElement, body } = win.document;
+        if (activeElement === body) return;
+        activeElement?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+      });
+    }
+  });
 }

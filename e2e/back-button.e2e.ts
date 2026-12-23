@@ -82,6 +82,27 @@ for (const { path, start, choose, kept } of VIEWS) {
   });
 }
 
+test('a link followed right after closing a game is not undone by the step back', async ({
+  page,
+}) => {
+  for (const delay of [0, 5, 20]) {
+    await page.goto('/number-shapes');
+    await page.getByRole('button', { name: 'Грати онлайн' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => history.state?.fullScreenView)).toBe(true);
+    await page.evaluate(async (ms) => {
+      document.querySelector('dialog[open]')!.dispatchEvent(new Event('cancel'));
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      document.querySelector<HTMLElement>('a[href="/sets"]')!.click();
+    }, delay);
+    await expect(page.locator('app-number-shape-page')).toHaveCount(0);
+    await expect(page).toHaveURL('/sets');
+    // Long enough for a late step back to show.
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL('/sets');
+  }
+});
+
 test('Back in a child session never opens the setup of a game or the timer', async ({ page }) => {
   await page.goto('/games');
   await expect(page.getByRole('button', { name: 'Почати гру' })).toBeEnabled();

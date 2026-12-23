@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { NavigationStart, Router } from '@angular/router';
+import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backCloses } from './back-closes';
 
@@ -90,4 +92,34 @@ describe('backCloses', () => {
     back();
     expect(close).not.toHaveBeenCalled();
   });
+
+  it.each(['before the step', 'before the step, page gone', 'before the router answers'])(
+    'keeps a link followed %s',
+    (when) => {
+      vi.useFakeTimers();
+      try {
+        const events = new Subject<unknown>();
+        const navigateByUrl = vi.fn(() => Promise.resolve(true));
+        TestBed.configureTestingModule({
+          providers: [{ provide: Router, useValue: { events, navigateByUrl, navigated: false } }],
+        });
+        const { set } = view();
+        set(true);
+        set(false);
+        if (when === 'before the router answers') back();
+        events.next(new NavigationStart(4, '/settings', 'imperative'));
+        if (when === 'before the step, page gone') TestBed.resetTestingModule();
+        if (when !== 'before the router answers') back();
+        vi.runAllTimers();
+        expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/settings', {
+          onSameUrlNavigation: 'reload',
+        });
+        pop();
+        vi.runAllTimers();
+        expect(navigateByUrl).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 });
