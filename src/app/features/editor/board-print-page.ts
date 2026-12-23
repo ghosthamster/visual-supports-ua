@@ -154,7 +154,6 @@ import { BoardSession } from './board-session';
               } @else if (!hasCards()) {
                 <small>Щоб друкувати картки окремо, додайте символи.</small>
               }
-              <small>A4, альбомна орієнтація</small>
             }
           }
           @if (session.status() === 'failed') {

@@ -8,6 +8,8 @@ export interface LabelBox {
   readonly maxPt: number;
   /** Lines to use while the text can still shrink. A third one is added only below `comfortPt`. */
   readonly lines: 2 | 3;
+  /** Never more lines than this, where a third one would take the picture's room. */
+  readonly maxLines?: 2 | 3;
 }
 
 export interface LabelFit {
@@ -120,6 +122,7 @@ function lineCount(text: string, font: BoardFontName, widthEms: number): number 
  */
 export function fitLabel(text: string, box: LabelBox): LabelFit {
   const widthPt = box.widthMm * PT_PER_MM;
+  const maxLines = box.maxLines ?? MAX_LINES;
   const comfortPt = Math.min(COMFORT_PT, box.maxPt);
   const largest = (from: number, to: number, maxLines: number): LabelFit | undefined => {
     for (let pt = from; pt >= to; pt -= STEP_PT) {
@@ -130,6 +133,6 @@ export function fitLabel(text: string, box: LabelBox): LabelFit {
   };
   return (
     largest(box.maxPt, comfortPt, box.lines) ??
-    largest(box.maxPt, FLOOR_PT, MAX_LINES) ?? { pt: comfortPt, lines: MAX_LINES, fits: false }
+    largest(box.maxPt, FLOOR_PT, maxLines) ?? { pt: comfortPt, lines: maxLines, fits: false }
   );
 }

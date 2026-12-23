@@ -48,6 +48,15 @@ describe('fitLabel', () => {
     expect(fitLabel('вода\u0301', narrow)).toEqual(fitLabel('вода', narrow));
   });
 
+  it('shrinks instead of taking a third line where that is not allowed', () => {
+    const label = 'ЖОВТО-БЛАКИТНИЙ ПРАПОР';
+    const dense = box({ widthMm: 28.2, maxPt: 8 });
+    expect(fitLabel(label, dense).lines).toBe(3);
+    const two = fitLabel(label, { ...dense, maxLines: 2 });
+    expect(two).toMatchObject({ lines: 2, fits: true });
+    expect(two.pt).toBeGreaterThanOrEqual(7);
+  });
+
   it('says so when no size is enough, and stays readable', () => {
     expect(fitLabel('я'.repeat(60), box())).toEqual({ pt: 9, lines: 3, fits: false });
     expect(fitLabel('слово '.repeat(40), box({ maxPt: 8 }))).toMatchObject({ pt: 8, fits: false });

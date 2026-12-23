@@ -10,14 +10,15 @@ import {
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
-import { fitLabel, type LabelFit } from '../label-fit';
+import { fitLabel, type LabelBox, type LabelFit } from '../label-fit';
 
 /**
  * Room for a label beside the velcro dot: the 268 mm sheet and its 1 mm gaps shared by the days, less
- * the day's border (1.3 mm in high contrast), the card's padding and the label's own.
+ * the day's border, the card's padding and the label's own.
  */
-function labelWidthMm(days: number): number {
-  return (268 - (days - 1)) / days - 2 * (1.3 + 1 + 3.2);
+function labelWidthMm(days: number, highContrast: boolean): number {
+  const border = highContrast ? 1.3 : 0.4;
+  return (268 - (days - 1)) / days - 2 * (border + 1 + 3.2);
 }
 
 @Component({
@@ -80,13 +81,18 @@ export class WeekPrint {
   protected fit(text: string): LabelFit {
     const rows = this.rows();
     const dense = rows >= 7;
-    const size = fitLabel(text, {
-      widthMm: labelWidthMm(this.columns().length),
-      font: normalizeFontName(this.board().style.fontFamily),
+    const style = this.board().style;
+    const box: LabelBox = {
+      widthMm: labelWidthMm(this.columns().length, style.highContrast),
+      font: normalizeFontName(style.fontFamily),
       maxPt: dense ? 8 : Math.min(13, 60 / rows),
       lines: rows === 3 ? 3 : 2,
-    });
-    // A text that is cut anyway must not also take the picture's room in a short row.
-    return dense && !size.fits ? { ...size, lines: 2 } : size;
+    };
+    if (!dense) return fitLabel(text, box);
+    // A short row: a third line takes the picture's room, so only a text that would be cut gets it.
+    const two = fitLabel(text, { ...box, maxLines: 2 });
+    if (two.fits) return two;
+    const three = fitLabel(text, box);
+    return three.fits ? three : two;
   }
 }
