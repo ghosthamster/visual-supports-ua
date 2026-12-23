@@ -1177,7 +1177,8 @@ export class BackupService {
     const take = incoming.length > 0 && (mode === 'replace' || !local.length);
     const next = take ? incoming : local;
     const ids = (tiles: readonly KidTileConfig[]) => tiles.map(({ id }) => id).join();
-    const saved = ids(next) === ids(this.kidHome.tiles()) || this.kidHome.setTiles(next);
+    // The file's tiles are always written: the same ones may so far be only in memory.
+    const saved = (!take && ids(next) === ids(this.kidHome.tiles())) || this.kidHome.setTiles(next);
     if (!incoming.length) return 'none';
     if (!take) return ids(incoming) === ids(local) ? 'none' : 'kept';
     return saved ? 'restored' : 'unsaved';

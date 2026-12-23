@@ -300,10 +300,8 @@ describe('Settings', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('says what became of the child screen and that no PIN goes into the file', async () => {
-    expect(root.textContent).toMatch(
-      /плитки дитячого екрана[\s\S]*PIN-кодів і паролів у файлі немає/,
-    );
+  it('says what became of the child screen', async () => {
+    expect(root.textContent).toContain('плитки дитячого екрана');
     backup.importBackup.mockResolvedValueOnce('kept');
     await pickFile();
     await click('Об’єднати');

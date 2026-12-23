@@ -97,7 +97,8 @@ export class KidSession {
 
   end(): void {
     this._active.set(false);
-    this.keepForRelaunch(false);
+    // A browser tab may share this storage with the installed app, whose session is not its own.
+    if (this.installed) this.keepForRelaunch(false);
     try {
       safeSessionStorage()?.removeItem(KID_SESSION_STORAGE_KEY);
     } catch {

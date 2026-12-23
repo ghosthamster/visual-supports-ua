@@ -6,14 +6,13 @@ export function runsInstalled(win: Window | null | undefined): boolean {
   // iPhone and iPad: a page added to the home screen.
   if ((win.navigator as Navigator & { standalone?: boolean }).standalone === true) return true;
   if (typeof win.matchMedia !== 'function') return false;
-  return ['standalone', 'fullscreen'].some(
-    (mode) => win.matchMedia(`(display-mode: ${mode})`)?.matches === true,
-  );
+  // Not `fullscreen`: a browser window opened with F11 may report that too.
+  return win.matchMedia('(display-mode: standalone)')?.matches === true;
 }
 
 /**
- * Read once, when the app starts. A later answer would be wrong: an ordinary tab also reports
- * `fullscreen` while one of its elements fills the screen (the child screen does that).
+ * Read once, when the app starts: the answer cannot change while it runs, but the installed app
+ * reports `fullscreen` instead while one of its elements fills the screen (the child screen does).
  */
 export const INSTALLED_APP = new InjectionToken<boolean>('INSTALLED_APP', {
   providedIn: 'root',

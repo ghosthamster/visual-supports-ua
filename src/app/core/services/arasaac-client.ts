@@ -41,6 +41,12 @@ export class PictureGoneError extends Error {
   }
 }
 
+/**
+ * ARASAAC answered, but not with what was asked for. Its API says 500 for a picture it does not
+ * have, so this may be about one picture and not about the connection.
+ */
+export class ArasaacAnswerError extends Error {}
+
 export function rethrowAbort(error: unknown, signal?: AbortSignal): void {
   if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') {
     throw error;
@@ -59,6 +65,7 @@ async function request<T>(
   if (signal?.aborted) cancel();
   signal?.addEventListener('abort', cancel);
   let timedOut = false;
+  let answered = false;
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
@@ -68,6 +75,7 @@ async function request<T>(
     if (response.status === 404) return undefined;
     // A connection can also fail while reading the response body.
     if (response.ok) return await read(response);
+    answered = true;
   } catch (error) {
     if (timedOut && !signal?.aborted) throw new ArasaacTimeoutError();
     rethrowAbort(error, signal);
@@ -75,7 +83,7 @@ async function request<T>(
     clearTimeout(timer);
     signal?.removeEventListener('abort', cancel);
   }
-  throw new Error(connectionError);
+  throw answered ? new ArasaacAnswerError(connectionError) : new Error(connectionError);
 }
 
 @Injectable({ providedIn: 'root' })
@@ -118,7 +126,9 @@ export class ArasaacClient {
   async fetchImageBlob(url: string, signal?: AbortSignal): Promise<Blob> {
     const blob = await request(url, signal, (response) => response.blob());
     if (!blob) throw new PictureGoneError();
-    if (!blob.type.startsWith('image/')) throw new Error('Завантажений файл не є зображенням.');
+    if (!blob.type.startsWith('image/')) {
+      throw new ArasaacAnswerError('Завантажений файл не є зображенням.');
+    }
     return blob;
   }
 }

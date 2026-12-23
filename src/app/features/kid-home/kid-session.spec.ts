@@ -4,6 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { INSTALLED_APP, runsInstalled } from '../../core/installed-app';
+import { KidLock } from './kid-lock';
 import {
   isKidShellRoute,
   KID_SESSION_INSTALLED_KEY,
@@ -136,7 +137,12 @@ describe('KidSession and kidSessionGuard', () => {
       expect(launch(false).active()).toBe(false);
       // A session of the installed app does not lock a tab of the same browser.
       launch(true).start();
-      expect(launch(false).active()).toBe(false);
+      const tab = launch(false);
+      expect(tab.active()).toBe(false);
+      // Nor does an adult exit in the tab end the app's own session.
+      tab.start();
+      tab.end();
+      expect(launch(true).active()).toBe(true);
     });
 
     it('forgets the session while the child screen has nothing to show', async () => {
@@ -156,6 +162,18 @@ describe('KidSession and kidSessionGuard', () => {
       expect(localStorage.getItem(KID_SESSION_INSTALLED_KEY)).toBe('1');
     });
 
+    it('does not reopen a child screen that could not be loaded', async () => {
+      const session = launch(true);
+      session.start();
+      const router = TestBed.inject(Router);
+      router.resetConfig([
+        { path: 'kid', loadComponent: () => Promise.reject(new Error('chunk')) },
+      ]);
+      TestBed.inject(KidLock).start();
+      await router.navigateByUrl('/kid').catch(() => undefined);
+      expect(launch(true).active()).toBe(false);
+    });
+
     it('recognises an installed app by its display mode or the iOS flag', () => {
       const win = (modes: string[], standalone?: boolean) =>
         ({
@@ -163,7 +181,8 @@ describe('KidSession and kidSessionGuard', () => {
           matchMedia: (query: string) => ({ matches: modes.some((mode) => query.includes(mode)) }),
         }) as unknown as Window;
       expect(runsInstalled(win(['standalone']))).toBe(true);
-      expect(runsInstalled(win(['fullscreen']))).toBe(true);
+      // A browser window made full screen is still a browser window.
+      expect(runsInstalled(win(['fullscreen']))).toBe(false);
       expect(runsInstalled(win([], true))).toBe(true);
       expect(runsInstalled(win(['browser'], false))).toBe(false);
       expect(runsInstalled(null)).toBe(false);

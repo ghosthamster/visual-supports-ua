@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { starter, TOPICS } from '../../features/talk/topics';
 import type { AppDb } from '../db';
 import { PNG_SIGNATURE } from '../testing/image-fixtures';
-import { ArasaacClient, ArasaacTimeoutError, PictureGoneError } from './arasaac-client';
+import {
+  ArasaacAnswerError,
+  ArasaacClient,
+  ArasaacTimeoutError,
+  PictureGoneError,
+} from './arasaac-client';
 import { BackupService } from './backup.service';
 import { PictureBackfill } from './picture-backfill';
 import { TalkBoardRepository } from './talk-board-repository';
@@ -109,6 +114,36 @@ describe('PictureBackfill', () => {
     fetchImageBlob.mockClear();
     // The next start has a new service and only what the browser stored.
     await TestBed.runInInjectionContext(() => new PictureBackfill()).run();
+    expect(fetchImageBlob).not.toHaveBeenCalled();
+  });
+
+  it('goes past pictures ARASAAC refuses, and does not ask for them at every start', async () => {
+    await createBoard();
+    const refused = (await db.symbols.limit(4).toArray()).map((s) => s.imageUrl);
+    fetchImageBlob.mockImplementation(async (url: string) => {
+      if (refused.includes(url)) throw new ArasaacAnswerError('500');
+      return new Blob(['x'], { type: 'image/png' });
+    });
+    await backfill().run();
+    expect(await blank()).toBe(4);
+    fetchImageBlob.mockClear();
+    const nextStart = () => TestBed.runInInjectionContext(() => new PictureBackfill()).run();
+    await nextStart();
+    expect(fetchImageBlob).not.toHaveBeenCalled();
+    // The trouble may have passed by the next day.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 25 * 60 * 60 * 1000);
+    await nextStart();
+    expect(fetchImageBlob).toHaveBeenCalledTimes(4);
+  });
+
+  it('loads nothing in the background while the device saves mobile data', async () => {
+    await createBoard();
+    vi.stubGlobal(
+      'navigator',
+      Object.assign(Object.create(navigator), { connection: { saveData: true } }),
+    );
+    await backfill().run();
+    vi.unstubAllGlobals();
     expect(fetchImageBlob).not.toHaveBeenCalled();
   });
 

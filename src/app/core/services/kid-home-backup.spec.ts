@@ -137,6 +137,8 @@ describe('the child screen in backups', () => {
     });
     expect(await backups.importBackup(asFile(file), 'merge')).toBe('unsaved');
     expect(ids()).toEqual(['games']);
+    // The same tiles again: they are on the screen, but still not stored.
+    expect(await backups.importBackup(asFile(file), 'replace')).toBe('unsaved');
   });
 
   it('never puts the running child session into the file', async () => {

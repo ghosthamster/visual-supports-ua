@@ -2,15 +2,20 @@ import { DestroyRef, DOCUMENT, inject, Injectable } from '@angular/core';
 import { APP_LOCAL_STORAGE_KEYS } from '../app-storage';
 import { storageErrorKind } from '../storage-errors';
 import { APP_DB } from './app-db';
-import { ArasaacTimeoutError, PictureGoneError } from './arasaac-client';
+import { ArasaacAnswerError, ArasaacTimeoutError, PictureGoneError } from './arasaac-client';
 import { SymbolLibraryService } from './symbol-library.service';
 
 const PICTURES_GONE_KEY = APP_LOCAL_STORAGE_KEYS.picturesGone;
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** An address that answered «no such picture» is asked again only after this long. */
-const GONE_FOR_MS = 30 * 24 * 60 * 60 * 1000;
+const GONE_FOR_MS = 30 * DAY_MS;
+/** The same after another useless answer, which may be a passing trouble at ARASAAC. */
+const REFUSED_FOR_MS = DAY_MS;
 const CONCURRENCY = 2;
 /** So many failures in a row mean the network, not the pictures. */
 const MAX_FAILURES_IN_A_ROW = 3;
+/** So many useless answers in a row mean that ARASAAC is out of order: do not ask for them all. */
+const MAX_REFUSALS_IN_A_ROW = 10;
 /** Lets a creation or a restore that stores many records finish first. */
 export const BACKFILL_SETTLE_MS = 500;
 
@@ -79,7 +84,10 @@ export class PictureBackfill {
   }
 
   private async pass(): Promise<void> {
-    if (this.stopped || this.document.defaultView?.navigator.onLine === false) return;
+    const navigator = this.document.defaultView?.navigator as
+      (Navigator & { connection?: { saveData?: boolean } }) | undefined;
+    // The teacher asked the device to save mobile data: pictures then load only when shown.
+    if (this.stopped || navigator?.onLine === false || navigator?.connection?.saveData) return;
     const gone = readGone();
     const queue: { id: string; url: string }[] = [];
     // Waits for a creation or restore that is still being written.
@@ -93,15 +101,20 @@ export class PictureBackfill {
       });
 
     let failures = 0;
+    let refusals = 0;
+    const skip = (url: string, ms: number) => writeGone(gone.set(url, Date.now() + ms));
     const worker = async () => {
       while (queue.length && !this.stopped) {
         const { id, url } = queue.shift()!;
         const { stored, error } = await this.library.storeImage(id);
-        if (stored) failures = 0;
+        if (stored) failures = refusals = 0;
         if (!error) continue;
         if (storageErrorKind(error)) this.stopped = true;
-        else if (error instanceof PictureGoneError) writeGone(gone.set(url, Date.now()));
-        else if (error instanceof ArasaacTimeoutError || ++failures >= MAX_FAILURES_IN_A_ROW) {
+        else if (error instanceof PictureGoneError) skip(url, GONE_FOR_MS);
+        else if (error instanceof ArasaacAnswerError) {
+          skip(url, REFUSED_FOR_MS);
+          if (++refusals >= MAX_REFUSALS_IN_A_ROW) queue.length = 0;
+        } else if (error instanceof ArasaacTimeoutError || ++failures >= MAX_FAILURES_IN_A_ROW) {
           queue.length = 0;
         }
       }
@@ -110,13 +123,14 @@ export class PictureBackfill {
   }
 }
 
+/** Addresses not to ask for, each with the time until which that holds. */
 function readGone(): Map<string, number> {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(PICTURES_GONE_KEY) ?? '{}');
-    const oldest = Date.now() - GONE_FOR_MS;
+    const now = Date.now();
     return new Map(
       Object.entries(stored ?? {}).filter(
-        (entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > oldest,
+        (entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > now,
       ),
     );
   } catch {
