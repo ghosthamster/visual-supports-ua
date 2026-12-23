@@ -7,6 +7,7 @@ import {
 } from '../src/app/features/games/game-config';
 import { GAME_TOPICS } from '../src/app/features/games/game-topics';
 import { expect, test } from './fixtures';
+import { storeSchedule } from './own-schedule';
 
 const THEME_STORAGE_KEY = 'vs-ua-theme';
 const THEMES = ['day', 'night'] as const;
@@ -120,6 +121,27 @@ for (const theme of THEMES) {
       }
       await board.getByRole('button', { name: 'Перевірити' }).click();
       await expect(board.locator('.slot.look').first()).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
+    test('games: Що спочатку? with a teacher’s schedule', async ({ page }) => {
+      await page.goto('/games');
+      await page.getByRole('button', { name: 'Що спочатку?', exact: true }).click();
+      await expect(page.getByRole('link', { name: 'Створити розклад' })).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await storeSchedule(page, 'dishes', 'Мию посуд', [
+        { label: 'Беру губку', photo: true },
+        { label: 'Мию тарілку', photo: true },
+        { label: 'Витираю' },
+      ]);
+      await page.reload();
+      await page.getByRole('group', { name: 'Мої розклади' }).getByRole('checkbox').check();
+      await expectNoSeriousViolations(page);
+      await page.getByRole('button', { name: 'Почати гру' }).click();
+      const board = page.getByRole('dialog');
+      await board.getByRole('button', { name: 'Витираю', exact: true }).click();
+      await board.locator('.slot').nth(2).click();
+      await expect(board.locator('.slot.filled')).toHaveCount(1);
       await expectNoSeriousViolations(page);
     });
 

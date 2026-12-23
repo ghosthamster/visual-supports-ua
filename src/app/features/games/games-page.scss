@@ -16,6 +16,7 @@ label,
 
 h1,
 h2,
+h3,
 p {
   margin: 0;
 }
@@ -26,6 +27,13 @@ h1 {
 h2 {
   font-size: var(--text-xl);
   line-height: var(--leading-tight);
+}
+h3 {
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+  & ~ & {
+    margin-top: var(--space-2);
+  }
 }
 p {
   color: var(--color-text-muted);
@@ -103,6 +111,15 @@ label {
 }
 .strip {
   flex-wrap: wrap;
+}
+.schedule {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  small {
+    color: var(--color-text-muted);
+    font-weight: var(--weight-regular);
+    white-space: nowrap;
+  }
 }
 .list {
   display: grid;

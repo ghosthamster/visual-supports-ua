@@ -80,9 +80,11 @@ export class SequencePlay {
   );
   protected readonly several = computed(() => this.sequences().length > 1);
   protected readonly columns = computed(() => this.round().steps.length);
+  /** Only a teacher's schedule can be this long: more cards a row, with smaller captions. */
+  protected readonly many = computed(() => this.columns() > 6);
   // Phones show three cards a row, or two when four steps would otherwise leave one alone.
   protected readonly phoneColumns = computed(() =>
-    this.columns() === 4 ? 2 : Math.min(this.columns(), 3),
+    this.many() ? 4 : this.columns() === 4 ? 2 : Math.min(this.columns(), 3),
   );
 
   /** Slot `i` holds the index of the step that lies there, or null. */

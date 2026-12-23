@@ -1,10 +1,12 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DOCUMENT,
   effect,
   inject,
+  Injector,
   signal,
   untracked,
   viewChild,
@@ -12,13 +14,16 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { backCloses } from '../../core/back-closes';
-import type { SymbolRecord } from '../../core/models';
+import { liveQuerySignal } from '../../core/live-query-signal';
+import type { Board, SymbolRecord } from '../../core/models';
+import { BoardRepository } from '../../core/services/board-repository';
 import { BUILTIN_SEQUENCES } from '../activities/sequences';
 import { KidSession } from '../kid-home/kid-session';
 import { SymbolImage } from '../symbols/symbol-image';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import {
   CATEGORIES,
+  chosenSchedules,
   GAMES,
   type GameConfig,
   type Group,
@@ -28,6 +33,7 @@ import {
   playableSequences,
   poolKeys,
   requiredCounts,
+  scheduleKeys,
   SETS,
   type SequenceSettings,
   sequenceKeys,
@@ -36,8 +42,12 @@ import {
 import { GamePictures } from './game-pictures';
 import { GamePlay } from './game-play';
 import { GAME_TOPICS } from './game-topics';
-import { canAskFrom, distinctPools } from './rounds';
+import { OWN_SEQUENCE_MAX_STEPS, ownStepCount, playableSchedules } from './own-sequences';
+import { canAskFrom, distinctPools, SEQUENCE_MIN_STEPS } from './rounds';
 import { SequencePlay } from './sequence-play';
+
+/** How many schedules the setup lists before «Показати всі». */
+const LISTED_SCHEDULES = 6;
 
 @Component({
   selector: 'app-games-page',
@@ -50,6 +60,7 @@ import { SequencePlay } from './sequence-play';
 export class GamesPage {
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
   private readonly picker = viewChild.required(SymbolPicker);
   private picking = 0;
   protected readonly kid = inject(KidSession).active;
@@ -61,13 +72,36 @@ export class GamesPage {
   protected readonly sets = SETS;
   protected readonly categories = CATEGORIES;
   protected readonly sequences = BUILTIN_SEQUENCES;
+  protected readonly stepRange = `від ${SEQUENCE_MIN_STEPS} до ${OWN_SEQUENCE_MAX_STEPS} кроків`;
+  private readonly boardsQuery = liveQuerySignal<Board[]>(inject(BoardRepository).boards, {
+    fallback: [],
+  });
+  protected readonly schedulesFailed = this.boardsQuery.failed;
+  private readonly boards = computed(() => this.boardsQuery.value() ?? []);
+  protected readonly schedulesReady = computed(
+    () => this.boardsQuery.value() !== undefined || this.schedulesFailed(),
+  );
+  private readonly schedules = computed(() => playableSchedules(this.boards()));
+  private readonly allSchedules = signal(false);
+  /** The latest schedules, and every ticked one, so a choice is never out of sight. */
+  protected readonly listedSchedules = computed(() => {
+    const { own } = this.config().sequence;
+    return this.schedules()
+      .filter(({ id }, i) => this.allSchedules() || i < LISTED_SCHEDULES || own.includes(id))
+      .map((board) => ({ id: board.id, title: board.title, steps: ownStepCount(board) }));
+  });
+  protected readonly unlistedSchedules = computed(
+    () => this.schedules().length - this.listedSchedules().length,
+  );
   protected readonly game = computed(() => GAMES.find((g) => g.id === this.config().game)!);
   protected readonly minimum = computed(() => requiredCounts(this.config()));
   protected readonly groups = computed(() => this.config().groups.slice(0, this.minimum().length));
   // Renaming a group, changing counts or toggling labels must not restart downloads.
   private readonly keys = computed(
     () =>
-      this.game().id === 'sequence' ? [sequenceKeys(this.config())] : this.groups().map(poolKeys),
+      this.game().id === 'sequence'
+        ? [scheduleKeys(this.config(), this.boards()), sequenceKeys(this.config())]
+        : this.groups().map(poolKeys),
     {
       equal: (a, b) =>
         a.length === b.length &&
@@ -84,11 +118,18 @@ export class GamesPage {
       })),
     );
   });
-  protected readonly loading = computed(() =>
-    this.keys()
-      .flat()
-      .some((key) => !this.images.records().has(key)),
+  protected readonly loading = computed(
+    () =>
+      this.ownPending() ||
+      this.keys()
+        .flat()
+        .some((key) => !this.images.records().has(key)),
   );
+  /** The ticked schedules go first, so the game waits for them even when others are ready. */
+  private readonly ownPending = computed(() => {
+    if (this.game().id !== 'sequence' || !this.config().sequence.own.length) return false;
+    return !this.schedulesReady() || this.keys()[0].some((key) => !this.images.records().has(key));
+  });
   protected readonly missing = computed(
     () =>
       !this.loading() &&
@@ -97,12 +138,17 @@ export class GamesPage {
         .some((key) => this.images.records().get(key) === null),
   );
   protected readonly playable = computed(() =>
-    playableSequences(this.config(), this.images.records()),
+    playableSequences(this.config(), this.images.records(), this.boards()),
   );
   private readonly groupError = computed(() => {
     const { sequence } = this.config();
     if (this.game().id === 'sequence') {
-      return !sequence.all && !sequence.ids.length ? 'Оберіть хоча б одну послідовність.' : '';
+      if (sequence.all || sequence.ids.length) return '';
+      if (!sequence.own.length) return 'Оберіть хоча б одну послідовність.';
+      if (!this.schedulesReady() || chosenSchedules(this.config(), this.boards()).length) return '';
+      return this.schedulesFailed()
+        ? 'Не вдалося відкрити збережені розклади. Оберіть готову послідовність.'
+        : `Обраний розклад видалено або в ньому вже не ${this.stepRange}. Оберіть інший.`;
     }
     const groups = this.groups();
     const topics = groups.filter((group) => group.source !== 'custom').map((group) => group.source);
@@ -117,7 +163,7 @@ export class GamesPage {
     if (this.groupError()) return this.groupError();
     if (this.game().id === 'sequence') {
       // Start as soon as one sequence is complete. Later ones join between rounds, never mid-turn.
-      if (this.playable().length) return '';
+      if (!this.ownPending() && this.playable().length) return '';
       return this.loading()
         ? 'Завантажую малюнки…'
         : 'Немає послідовностей з усіма малюнками. Спробуйте ще раз.';
@@ -192,15 +238,39 @@ export class GamesPage {
 
   protected allSequences(all: boolean) {
     // Switching to a list starts with everything ticked, so a teacher unticks what to leave out.
+    // With a schedule ticked it starts empty: one tap leaves only the teacher's own.
+    const own = chosenSchedules(this.config(), this.boards()).length;
     this.sequenceSettings({
       all,
-      ids: all ? [] : BUILTIN_SEQUENCES.map(({ id }) => id),
+      ids: all || own ? [] : BUILTIN_SEQUENCES.map(({ id }) => id),
     });
   }
 
   protected toggleSequence(id: string, on: boolean) {
     const ids = this.config().sequence.ids.filter((item) => item !== id);
     this.sequenceSettings({ ids: on ? [...ids, id] : ids });
+  }
+
+  protected toggleSchedule(id: string, on: boolean) {
+    // Forget schedules deleted since the last visit.
+    const known = new Set(this.boards().map((board) => board.id));
+    const own = this.config().sequence.own.filter((item) => item !== id && known.has(item));
+    this.sequenceSettings({ own: on ? [...own, id] : own });
+    // An unticked schedule from below the first ones must not vanish under the finger.
+    if (!on && this.schedules().findIndex((board) => board.id === id) >= LISTED_SCHEDULES) {
+      this.allSchedules.set(true);
+    }
+  }
+
+  protected showAllSchedules() {
+    const next = this.schedules().find(
+      ({ id }) => !this.listedSchedules().some((item) => item.id === id),
+    );
+    this.allSchedules.set(true);
+    // The button is gone: go on from the first schedule it showed.
+    afterNextRender(() => this.document.getElementById('schedule-' + next?.id)?.focus(), {
+      injector: this.injector,
+    });
   }
 
   protected group(index: number, changes: Partial<Group>) {

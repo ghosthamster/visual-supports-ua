@@ -34,7 +34,12 @@ describe('«Що спочатку?» settings', () => {
     expect(GAMES.map((game) => game.id)).toEqual(['pairs', 'odd', 'sort', 'show', 'sequence']);
     expect(GAMES[4].title).toBe('Що спочатку?');
     expect(DEFAULT_CONFIG.counts.sequence).toBe(0);
-    expect(DEFAULT_CONFIG.sequence).toEqual({ all: true, ids: [], errorless: true });
+    expect(DEFAULT_CONFIG.sequence).toEqual({
+      all: true,
+      ids: [],
+      own: [],
+      errorless: true,
+    });
     expect(requiredCounts(config())).toEqual([]);
   });
 
@@ -63,6 +68,7 @@ describe('«Що спочатку?» settings', () => {
     expect(restored.sequence).toEqual({
       all: false,
       ids: [first.id, third.id],
+      own: [],
       errorless: false,
     });
   });
@@ -77,6 +83,19 @@ describe('«Що спочатку?» settings', () => {
     ],
   ])('falls back to the defaults for %s', (_name, saved) => {
     expect(restore(saved)).toEqual(DEFAULT_CONFIG);
+  });
+
+  it('keeps ids of own schedules, and adds none to settings saved before they existed', () => {
+    expect(restore(config({ own: ['b', 'a', 'b'] })).sequence.own).toEqual(['b', 'a']);
+    const older = { all: true, ids: [], errorless: true };
+    expect(restore({ ...config(), sequence: older }).sequence.own).toEqual([]);
+    for (const [own, kept] of [
+      ['a', []],
+      [null, []],
+      [[1, null, { id: 'a' }, 'a'], ['a']],
+    ]) {
+      expect(restore({ ...config(), sequence: { ...older, own } }).sequence.own).toEqual(kept);
+    }
   });
 
   it('chooses all sequences in order, or only the ticked ones', () => {

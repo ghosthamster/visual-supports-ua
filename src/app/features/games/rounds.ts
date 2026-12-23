@@ -114,13 +114,16 @@ export function receptiveRound(pool: Pool, count: number, seed: number): Round {
 
 export const SEQUENCE_MIN_STEPS = 3;
 
-/** One step of a built-in sequence, with its picture already loaded. */
+/** One step of a sequence, with its picture already loaded. */
 export interface SequenceStepCard {
   /** Dictionary word: it has a voice file even when the caption is a longer phrase. */
   word: string;
   /** Caption shown under the picture and read aloud. */
   label: string;
-  symbol: SymbolRecord;
+  /** Absent only for a step of the teacher's own schedule that has no picture. */
+  symbol?: SymbolRecord;
+  /** Show the caption even when captions are off: the picture alone does not tell the step. */
+  captioned?: boolean;
   /** Steps of one group fit each other's places. */
   group?: string;
 }

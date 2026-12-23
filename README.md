@@ -86,6 +86,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Picture games (`/games`, «Ігри»):** **5 calm tablet games** — «Знайди пару», «Що зайве?»,
   «Розклади по групах», «Покажи…», and «Що спочатку?» — using **16 curated game topics**, card
   sets, dictionary categories, custom picks, or the built-in sequences.
+  «Що спочатку?» also plays the teacher's own schedules (3–8 filled steps, with their photos and
+  captions): the settings store only board ids, so a schedule that was deleted or no longer fits is
+  skipped.
   **Right and wrong are shown, not only said:** the tapped card, bin or place stays marked until the
   next tap — a green ✓ when right, a soft amber ↻ with a dashed edge for «try again» (never red) —
   with small star sparkles when motion is allowed (the marks never depend on motion), and short

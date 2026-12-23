@@ -58,6 +58,39 @@
     @if (game().id === 'sequence') {
       <section>
         <h2>Послідовності</h2>
+        <h3 id="own-schedules">Мої розклади</h3>
+        @if (listedSchedules().length) {
+          <div class="list" role="group" aria-labelledby="own-schedules">
+            @for (item of listedSchedules(); track item.id) {
+              <label class="check">
+                <input
+                  type="checkbox"
+                  [id]="'schedule-' + item.id"
+                  [ngModel]="config().sequence.own.includes(item.id)"
+                  (ngModelChange)="toggleSchedule(item.id, $event)"
+                />
+                <span class="schedule"
+                  >{{ item.title }} <small>кроків: {{ item.steps }}</small></span
+                >
+              </label>
+            }
+          </div>
+          @if (unlistedSchedules()) {
+            <button type="button" class="vs-btn vs-btn--secondary" (click)="showAllSchedules()">
+              Показати ще {{ unlistedSchedules() }}
+            </button>
+          }
+          <p>Тут видно розклади, де {{ stepRange }}. Обрані йдуть у грі першими.</p>
+        } @else if (schedulesFailed()) {
+          <p role="alert">Не вдалося відкрити збережені розклади.</p>
+        } @else if (schedulesReady()) {
+          <p>
+            Щоб грати зі своїми фото й підписами, складіть розклад, де {{ stepRange }}. Він
+            з’явиться тут.
+          </p>
+          <a class="vs-btn vs-btn--secondary" routerLink="/board/new/schedule">Створити розклад</a>
+        }
+        <h3>Готові</h3>
         <label class="check">
           <input
             type="checkbox"
