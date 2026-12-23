@@ -333,6 +333,14 @@
   [hidden]="kidRouteBlocked()"
   [attr.inert]="kidRouteBlocked() ? '' : null"
 >
+  @if (kidSetupTrip.active()) {
+    <nav class="no-print" aria-label="Повернення до дитячого екрана">
+      <p>
+        Ви готуєте дитячий екран.
+        <a class="vs-btn vs-btn--secondary" routerLink="/kid/setup">Повернутися й додати</a>
+      </p>
+    </nav>
+  }
   <router-outlet />
 </main>
 

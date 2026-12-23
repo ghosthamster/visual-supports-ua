@@ -99,7 +99,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   sizes, Fitzgerald colour borders, and cut/key-ring guides.
 - **Classroom & child tools:** visual timer (`/timer`), child-facing home screen (`/kid`,
   «Дитячий екран») with guarded exit that the installed app reopens after a relaunch (its tiles go
-  into backups, schema 10), custom symbols and photos (`/symbols`), 4 colour themes +
+  into backups, schema 10; an empty setup page offers games, the timer and ready boards and stories
+  to begin with), custom symbols and photos (`/symbols`), 4 colour themes +
   auto (`/themes`), and voice, profile, and backup settings (`/settings`).
 
 ## Voice files and read-aloud
