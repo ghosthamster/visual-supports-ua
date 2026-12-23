@@ -1841,3 +1841,12 @@ export function storyTemplatePinnedId(word: string): number | undefined {
 export function storyTemplateWords(template: StoryTemplate): string[] {
   return [...template.pages.flatMap((page) => [...page.words]), ...template.preview];
 }
+
+export function findStoryTemplate(id: string | null | undefined): StoryTemplate | undefined {
+  return STORY_TEMPLATES.find((template) => template.id === id);
+}
+
+/** The title of a ready story's own page in the browser tab, search results and link previews. */
+export function storyTemplatePageTitle(template: StoryTemplate): string {
+  return `Соціальна історія «${template.title}»`;
+}

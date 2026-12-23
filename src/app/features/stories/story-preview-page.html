@@ -1,0 +1,61 @@
+<a class="back-link" routerLink="/stories">← Усі історії</a>
+
+@if (template(); as story) {
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>{{ story.title }}</h1>
+      <p class="page-head__sub">{{ story.summary }}. Готова соціальна історія, {{ badge() }}.</p>
+    </div>
+    <div class="page-head__actions">
+      <button
+        type="button"
+        class="primary"
+        [attr.aria-disabled]="creating()"
+        aria-describedby="copy-hint"
+        (click)="create()"
+      >
+        {{ creating() ? 'Створюємо…' : 'Створити свою копію' }}
+      </button>
+    </div>
+  </header>
+  <p id="copy-hint" class="hint">
+    У своїй копії можна змінити текст і картинки, прочитати історію вголос або надрукувати її.
+  </p>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+
+  <ol class="pages" aria-label="Сторінки історії">
+    @for (page of pages(); track $index) {
+      <li class="vs-card">
+        <span class="pictures">
+          @for (picture of page.pictures; track picture.word) {
+            <img
+              crossorigin="anonymous"
+              [src]="picture.src"
+              [alt]="picture.word"
+              loading="lazy"
+              (error)="hide($event)"
+            />
+          }
+        </span>
+        <p>{{ page.text }}</p>
+      </li>
+    }
+  </ol>
+  <small class="credit">{{ attribution }}</small>
+} @else {
+  <h1>Історію не знайдено</h1>
+  <p>Можливо, адресу скопійовано не повністю.</p>
+}
+
+<section aria-labelledby="other-stories">
+  <h2 id="other-stories">Інші готові історії</h2>
+  <ul class="others">
+    @for (item of others(); track item.id) {
+      <li>
+        <a [routerLink]="['/stories/ready', item.id]">{{ item.title }}</a>
+      </li>
+    }
+  </ul>
+</section>

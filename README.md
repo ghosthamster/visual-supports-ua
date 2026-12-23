@@ -77,7 +77,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   topics**, sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
 - **Social stories (`/stories`, «Соціальні історії»):** step-by-step illustrated stories with
   **56 ready-made templates**, editor, reader with a «Прочитати сторінку» read-aloud button (optional
-  auto-read), and A4 printing.
+  auto-read), and A4 printing. Each ready story has a preview page (`/stories/ready/<id>`), which is
+  also what search engines index.
 - **Picture games (`/games`, «Ігри»):** **5 calm tablet games** — «Знайди пару», «Що зайве?»,
   «Розклади по групах», «Покажи…», and «Що спочатку?» — using **16 curated game topics**, card
   sets, dictionary categories, custom picks, or the built-in sequences.

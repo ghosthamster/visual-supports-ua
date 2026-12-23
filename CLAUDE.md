@@ -126,8 +126,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 3. `preload-chunks.mjs` adds per-route `modulepreload` hints. It follows **static imports only**
    (so lazy chunks stay lazy) and re-hashes `index.html` in `ngsw.json`. If that hash is wrong,
    service-worker updates break; `npm run test:sw` checks it.
-4. `public-pages.mjs` writes one HTML file per section and built-in card set (`stories.html`,
-   `sets/emotions.html`) with its own title, description, canonical link and no-JavaScript text, and
+4. `public-pages.mjs` writes one HTML file per section, built-in card set and ready story
+   (`stories.html`, `sets/emotions.html`, `stories/ready/haircut.html`) with its own title, description, canonical link and no-JavaScript text, and
    `sitemap.xml`. Without it search engines and link previews see the home page at every address.
    It expects exactly one of each tag in `index.html`, else the build fails.
 5. `csp-headers.mjs` adds the sha256 hashes of `index.html`'s inline scripts to `script-src` in

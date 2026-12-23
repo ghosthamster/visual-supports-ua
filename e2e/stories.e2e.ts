@@ -253,7 +253,12 @@ test.describe('social stories', () => {
     await expect(warning).toContainText('Оберіть менше сторінок на аркуші або скоротіть текст');
 
     // Pictures inside the overflowing print cell still preserve a visible minimum height.
-    const picBox = await page.locator('.booklet-page').first().locator('.booklet-pic').first().boundingBox();
+    const picBox = await page
+      .locator('.booklet-page')
+      .first()
+      .locator('.booklet-pic')
+      .first()
+      .boundingBox();
     expect(picBox).not.toBeNull();
     expect(picBox!.height).toBeGreaterThan(40);
 
@@ -455,22 +460,58 @@ test.describe('social stories', () => {
     await expect(cards.first()).toContainText('Коли звучить тривога');
 
     // Duplicate.
-    await cards.first().getByRole('button', { name: /Інші дії/ }).click();
+    await cards
+      .first()
+      .getByRole('button', { name: /Інші дії/ })
+      .click();
     await cards.first().getByRole('button', { name: 'Дублювати' }).click();
     await expect(cards).toHaveCount(2);
 
     // Rename the duplicated story.
-    await cards.first().getByRole('button', { name: /Інші дії/ }).click();
+    await cards
+      .first()
+      .getByRole('button', { name: /Інші дії/ })
+      .click();
     await cards.first().getByRole('button', { name: 'Перейменувати' }).click();
     await cards.first().getByLabel('Назва історії').fill('Наше укриття');
     await cards.first().getByRole('button', { name: 'Зберегти' }).click();
     await expect(cards.first()).toContainText('Наше укриття');
 
     // Delete the renamed story.
-    await cards.first().getByRole('button', { name: /Інші дії/ }).click();
+    await cards
+      .first()
+      .getByRole('button', { name: /Інші дії/ })
+      .click();
     await cards.first().getByRole('button', { name: 'Видалити' }).click();
     const confirm = page.getByRole('dialog', { name: 'Видалити історію' });
     await confirm.getByRole('button', { name: 'Видалити' }).click();
     await expect(cards).toHaveCount(1);
   });
+});
+
+test('a ready story can be read before making a copy of it', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/stories');
+  await page.getByRole('link', { name: 'Переглянути історію «Я йду до перукаря»' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Я йду до перукаря' })).toBeVisible();
+  const pages = page.getByRole('list', { name: 'Сторінки історії' }).getByRole('listitem');
+  await expect(pages).toHaveCount(5);
+  await expect(pages.first()).toContainText('Сьогодні я йду до перукаря.');
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+
+  // Another story opens in the same page, then a copy of it opens in the editor.
+  const next = page.getByRole('region', { name: 'Інші готові історії' }).getByRole('link').first();
+  const title = (await next.textContent())!.trim();
+  await next.click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  await page.getByRole('button', { name: 'Створити свою копію' }).dblclick();
+  await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+  await expect(page.getByLabel('Назва історії')).toHaveValue(title);
+  await page.goto('/stories');
+  await expect(page.locator('app-story-card')).toHaveCount(1);
+
+  await page.goto('/stories/ready/no-such-story');
+  await expect(page.getByRole('heading', { name: 'Історію не знайдено' })).toBeVisible();
 });

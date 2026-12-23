@@ -65,6 +65,7 @@ for (const theme of THEMES) {
       ['card sets', '/sets', 'Набори карток'],
       ['card set «Прохання»', '/sets/requests', 'Прохання'],
       ['social stories', '/stories', 'Соціальні історії'],
+      ['a ready story', '/stories/ready/haircut', 'Я йду до перукаря'],
       ['themes', '/themes', 'Порівняння тем оформлення'],
       ['timer', '/timer', 'Таймер'],
       ['kid home setup', '/kid/setup', 'Дитячий екран'],
