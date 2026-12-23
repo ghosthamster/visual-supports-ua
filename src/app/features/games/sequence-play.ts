@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   DOCUMENT,
   ElementRef,
   inject,
@@ -25,6 +24,7 @@ import { SymbolImage } from '../symbols/symbol-image';
 import { type CardDrag, dropTarget, startCardDrag } from './drop-target';
 import { FeedbackBurst } from './feedback-burst';
 import type { GameConfig } from './game-config';
+import { OneSound } from './one-sound';
 import { sequenceRound, type SequenceSource, type SequenceStepCard } from './rounds';
 
 export const SEQUENCE_TITLE = 'Що спочатку?';
@@ -45,6 +45,7 @@ export class SequencePlay {
   private readonly speech = inject(UkSpeechService);
   protected readonly unavailable = this.speech.unavailable;
   protected readonly cues = inject(FeedbackSoundService);
+  private readonly sounds = new OneSound();
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly slotButtons = viewChildren<ElementRef<HTMLButtonElement>>('slotButton');
@@ -107,10 +108,6 @@ export class SequencePlay {
     return 'Що спочатку? Натисни картку, потім місце';
   });
 
-  constructor() {
-    inject(DestroyRef).onDestroy(() => this.cues.stop());
-  }
-
   protected stepAt(slot: number): SequenceStepCard | undefined {
     const step = this.placed()[slot];
     return step === null ? undefined : this.round().steps[step];
@@ -147,8 +144,7 @@ export class SequencePlay {
   }
 
   private reset(id: string, seed: number) {
-    this.speech.stop();
-    this.cues.stop();
+    this.sounds.stop();
     this.currentId.set(id);
     this.seed.set(seed);
     this.selected.set(null);
@@ -226,7 +222,7 @@ export class SequencePlay {
       this.confirmed.set([]);
       this.burst.set(null);
       this.feedback.set('retry');
-      this.cues.again();
+      this.sounds.cue('again');
       this.announcement.set(
         'Спроба ' + ++this.attempts + '. ' + step.label + ': спробуй інше місце',
       );
@@ -241,7 +237,7 @@ export class SequencePlay {
     this.feedback.set('success');
     this.attempts = 0;
     if (this.full()) return this.complete(step.label);
-    this.cues.right();
+    this.sounds.cue('right');
     this.announcement.set(step.label + ' — чудово!');
     this.focusTray();
   }
@@ -278,7 +274,7 @@ export class SequencePlay {
     if (!wrong.length) return this.complete();
     this.marked.set(wrong.map((slot) => slot - 1));
     this.feedback.set('look');
-    this.cues.again();
+    this.sounds.cue('again');
     this.announcement.set(
       'Подивись ще раз: ' + (wrong.length > 1 ? 'місця ' : 'місце ') + wrong.join(', '),
     );
@@ -289,7 +285,7 @@ export class SequencePlay {
     this.finished.set(true);
     this.feedback.set('success');
     this.marked.set([]);
-    this.cues.done();
+    this.sounds.cue('done');
     this.announcement.set((last ? last + ' — ' : '') + 'Готово!');
     afterNextRender(() => this.advanceButton()?.nativeElement.focus(), { injector: this.injector });
   }
@@ -305,7 +301,7 @@ export class SequencePlay {
   /** Every built-in caption has its own voice file, so the child hears exactly what the card says. */
   private say({ label }: SequenceStepCard) {
     if (!this.config().speech) return;
-    this.speech.speak(label);
+    this.sounds.speak(label);
   }
 
   private focusSlot(slot: number) {
@@ -367,7 +363,7 @@ export class SequencePlay {
 
   protected setCues(on: boolean) {
     this.cues.setEnabled(on);
-    if (on) this.cues.sample();
+    if (on) this.sounds.sample();
   }
 
   /** Only the card's own wiggle ends it; the badge and the stars have animations of their own. */

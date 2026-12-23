@@ -16,9 +16,15 @@ describe('NumberShapePlay', () => {
     done: vi.fn(),
     sample: vi.fn(),
     stop: vi.fn(),
+    prime: vi.fn(),
     toggle: vi.fn(() => enabled.update((value) => !value)),
   };
-  const voice = { speak: vi.fn(), stop: vi.fn(), unavailable: signal(false) };
+  const voice = {
+    speak: vi.fn(),
+    stop: vi.fn(),
+    phase: signal('idle'),
+    unavailable: signal(false),
+  };
 
   beforeEach(() => {
     enabled.set(true);

@@ -105,6 +105,12 @@ export class UkSpeechService implements OnDestroy {
   /** The current request exhausted its recorded and dictionary audio sources. */
   readonly usingDevice = signal(false);
 
+  /**
+   * What the latest request is doing: `starting` while its sound is being found, `sounding` while it
+   * plays, `idle` once it ended, was stopped, or turned out to have no voice at all.
+   */
+  readonly phase = signal<'idle' | 'starting' | 'sounding'>('idle');
+
   /** Available Ukrainian voices, best first, without duplicates. */
   readonly ukVoices = signal<SpeechSynthesisVoice[]>([]);
 
@@ -156,6 +162,7 @@ export class UkSpeechService implements OnDestroy {
     const sequence = parts?.length ? parts : undefined;
     if (!this.enabled || (!text && !recording && !sequence)) return;
     this.stopPlayback();
+    this.phase.set('starting');
     this.unlockAudio();
     const recordings = sequence ? sequence.map((part) => part.recording) : [recording];
     // An immediate dictionary lookup can reuse the previous tap's pending request.
@@ -220,7 +227,8 @@ export class UkSpeechService implements OnDestroy {
   /** Recording, then the dictionary voice file, then the device voice; each falls back to the next. */
   private play(text: string, recording?: Blob, segments: readonly string[] = [text]): void {
     const next = () => this.playDictionary(text, segments);
-    if (recording && this.playClip(URL.createObjectURL(recording), true, next)) return;
+    const ended = () => this.phase.set('idle');
+    if (recording && this.playClip(URL.createObjectURL(recording), true, next, ended)) return;
     next();
   }
 
@@ -243,6 +251,8 @@ export class UkSpeechService implements OnDestroy {
       const advance = () => {
         if (nextClip) {
           this.gapTimer = setTimeout(() => void playAt(index + 1, nextClip), SEGMENT_GAP_MS);
+        } else {
+          this.phase.set('idle');
         }
       };
       const failed = () => {
@@ -266,7 +276,8 @@ export class UkSpeechService implements OnDestroy {
       if (tap !== this.tapId || index >= parts.length) return;
       const next = parts[index + 1];
       this.playPart(parts[index], next && !next.recording ? next.text : undefined, () => {
-        if (tap !== this.tapId || index + 1 >= parts.length) return;
+        if (tap !== this.tapId) return;
+        if (index + 1 >= parts.length) return this.phase.set('idle');
         this.gapTimer = setTimeout(() => run(index + 1), SEGMENT_GAP_MS);
       });
     };
@@ -392,7 +403,7 @@ export class UkSpeechService implements OnDestroy {
     this.usingDevice.set(true);
     if (!text || !this.synth || !this.win?.SpeechSynthesisUtterance) {
       this.unavailable.set(true);
-      done?.();
+      this.settle(done);
       return;
     }
     this.refreshVoices();
@@ -406,6 +417,12 @@ export class UkSpeechService implements OnDestroy {
     }
   }
 
+  /** The device is through with a text: the next part follows, or the request is over. */
+  private settle(done?: () => void): void {
+    if (done) done();
+    else this.phase.set('idle');
+  }
+
   stop(): void {
     this.abortFetch();
     this.stopPlayback();
@@ -413,6 +430,7 @@ export class UkSpeechService implements OnDestroy {
 
   private stopPlayback(): void {
     this.tapId++;
+    this.phase.set('idle');
     this.usingDevice.set(false);
     clearTimeout(this.gapTimer);
     this.gapTimer = undefined;
@@ -457,6 +475,7 @@ export class UkSpeechService implements OnDestroy {
       clip.onerror = fallBack;
       clip.src = url;
       const started = clip.play() as Promise<void> | undefined;
+      this.phase.set('sounding');
       started?.then(
         () => {
           if (this.clipId === id) this.unavailable.set(false);
@@ -502,11 +521,12 @@ export class UkSpeechService implements OnDestroy {
       this.refreshVoices();
       if (this.voice) return;
       if (Date.now() - this.pollStarted >= POLL_LIMIT_MS) {
+        const waiting = this.pending !== undefined;
         const done = this.pendingDone;
         this.pending = undefined;
         this.pendingDone = undefined;
         this.searching.set(false);
-        done?.();
+        if (waiting) this.settle(done);
         return;
       }
       this.pollTimer = setTimeout(tick, POLL_INTERVAL_MS);
@@ -536,7 +556,7 @@ export class UkSpeechService implements OnDestroy {
     done?: () => void,
   ): void {
     if (!voice || !this.synth || !this.win) {
-      done?.();
+      this.settle(done);
       return;
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -546,7 +566,7 @@ export class UkSpeechService implements OnDestroy {
     };
     const finish = () => {
       clearTimer();
-      done?.();
+      this.settle(done);
     };
     try {
       const message = new this.win.SpeechSynthesisUtterance(text);
@@ -565,7 +585,10 @@ export class UkSpeechService implements OnDestroy {
         this.utterance = undefined;
         clearTimer();
         const reason = (event as SpeechSynthesisErrorEvent | undefined)?.error;
-        if (reason === 'canceled' || reason === 'interrupted') return;
+        if (reason === 'canceled' || reason === 'interrupted') {
+          this.phase.set('idle');
+          return;
+        }
         if (mayRetry && isRemoteVoice(voice)) {
           // The online voice failed (probably no network): remember it and use a local one.
           this.settings.remoteFailed.set(true);
@@ -576,22 +599,26 @@ export class UkSpeechService implements OnDestroy {
           }
         }
         this.unavailable.set(true);
-        done?.();
+        this.settle(done);
       };
       if (done) {
         clearTimeout(this.deviceTimer);
-        timer = setTimeout(() => {
-          if (this.utterance !== message) return;
-          this.utterance = undefined;
-          this.deviceTimer = undefined;
-          // Unwedge engines that never report onend and keep slow voices from overlapping.
-          this.synth?.cancel?.();
-          done();
-        }, DEVICE_WORD_BASE_MS + text.length * DEVICE_WORD_PER_CHAR_MS);
+        timer = setTimeout(
+          () => {
+            if (this.utterance !== message) return;
+            this.utterance = undefined;
+            this.deviceTimer = undefined;
+            // Unwedge engines that never report onend and keep slow voices from overlapping.
+            this.synth?.cancel?.();
+            done();
+          },
+          DEVICE_WORD_BASE_MS + text.length * DEVICE_WORD_PER_CHAR_MS,
+        );
         this.deviceTimer = timer;
       }
       this.unavailable.set(false);
       this.synth.speak(message);
+      this.phase.set('sounding');
     } catch {
       this.utterance = undefined;
       this.unavailable.set(true);

@@ -96,6 +96,13 @@ export class FeedbackSoundService {
     this.play(RIGHT_CUE);
   }
 
+  /** Call it inside the tap when a cue will follow later: Safari starts audio only in a gesture. */
+  prime(): void {
+    if (!this.enabled()) return;
+    const ctx = this.ensureContext();
+    if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => undefined);
+  }
+
   stop(): void {
     this.cueId++;
     for (const [osc, gain] of this.active) {

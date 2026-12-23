@@ -17,6 +17,8 @@ const pools = [
 
 describe('GamePlay', () => {
   const speak = vi.fn();
+  const stop = vi.fn();
+  const phase = signal<'idle' | 'starting' | 'sounding'>('idle');
   const unavailable = signal(false);
   const enabled = signal(true);
   const cues = {
@@ -26,10 +28,13 @@ describe('GamePlay', () => {
     done: vi.fn(),
     sample: vi.fn(),
     stop: vi.fn(),
+    prime: vi.fn(),
     setEnabled: vi.fn((value: boolean) => enabled.set(value)),
   };
   beforeEach(() => {
     speak.mockReset();
+    stop.mockReset();
+    phase.set('idle');
     unavailable.set(false);
     enabled.set(true);
     [cues.right, cues.again, cues.done, cues.sample, cues.setEnabled].forEach((cue) =>
@@ -39,7 +44,9 @@ describe('GamePlay', () => {
       imports: [GamePlay],
       providers: [{ provide: FeedbackSoundService, useValue: cues }],
     }).overrideComponent(GamePlay, {
-      set: { providers: [{ provide: UkSpeechService, useValue: { speak, unavailable } }] },
+      set: {
+        providers: [{ provide: UkSpeechService, useValue: { speak, stop, phase, unavailable } }],
+      },
     });
   });
 
@@ -132,6 +139,25 @@ describe('GamePlay', () => {
     click(cards.find((card) => prompt.includes(card.textContent!.trim()))!);
     expect(speak).toHaveBeenCalledTimes(2);
     expect(root.textContent).toContain('Готово!');
+  });
+
+  it('plays the cue only after the spoken word, and cuts a prompt short for an answer', () => {
+    const { click, cards, fixture } = start('odd', true);
+    speak.mockImplementation(() => phase.set('sounding'));
+    click(cards.find((button) => /кубики|пазл/.test(button.textContent!))!);
+    expect(speak).toHaveBeenCalledOnce();
+    expect(cues.done).not.toHaveBeenCalled();
+    phase.set('idle');
+    fixture.detectChanges();
+    expect(cues.done).toHaveBeenCalledOnce();
+
+    stop.mockImplementation(() => phase.set('idle'));
+    const show = start('show');
+    expect(phase()).toBe('sounding');
+    cues.done.mockClear();
+    show.click(show.cards[show.fixture.componentInstance['round']().answer!]);
+    expect(stop).toHaveBeenCalled();
+    expect(cues.done).toHaveBeenCalledOnce();
   });
 
   it('names an action after a colon, on screen and aloud', () => {

@@ -16,6 +16,7 @@ const morning = BUILTIN_SEQUENCES.find((sequence) => sequence.id === 'morning')!
 describe('SequencePlay', () => {
   const speak = vi.fn();
   const stop = vi.fn();
+  const phase = signal<'idle' | 'starting' | 'sounding'>('idle');
   const unavailable = signal(false);
   const cues = {
     enabled: signal(true),
@@ -24,11 +25,13 @@ describe('SequencePlay', () => {
     done: vi.fn(),
     sample: vi.fn(),
     stop: vi.fn(),
+    prime: vi.fn(),
     setEnabled: vi.fn(),
   };
   beforeEach(() => {
     speak.mockReset();
     stop.mockReset();
+    phase.set('idle');
     unavailable.set(false);
     [cues.right, cues.again, cues.done, cues.sample, cues.setEnabled].forEach((cue) =>
       cue.mockClear(),
@@ -37,7 +40,9 @@ describe('SequencePlay', () => {
       imports: [SequencePlay],
       providers: [{ provide: FeedbackSoundService, useValue: cues }],
     }).overrideComponent(SequencePlay, {
-      set: { providers: [{ provide: UkSpeechService, useValue: { speak, stop, unavailable } }] },
+      set: {
+        providers: [{ provide: UkSpeechService, useValue: { speak, stop, phase, unavailable } }],
+      },
     });
   });
 
