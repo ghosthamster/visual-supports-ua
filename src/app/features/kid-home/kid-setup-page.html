@@ -37,6 +37,11 @@
 @if (freshItems().length) {
   <section class="panel vs-card" aria-labelledby="fresh-heading">
     <h2 id="fresh-heading">Щойно створено</h2>
+    @if (isFull()) {
+      <p class="limit-note">
+        На екрані вже {{ maxTiles }} плиток, це максимум. Щоб додати нову, приберіть одну нижче.
+      </p>
+    }
     <ul class="option-grid">
       @for (item of freshItems(); track item.tile.id) {
         <li class="option-card vs-tile">
@@ -78,13 +83,17 @@
         Виберіть готову, змініть її, якщо треба, і поверніться сюди: вона чекатиме вгорі сторінки.
       </p>
       <div class="start-links">
-        <a class="vs-btn" routerLink="/templates" (click)="trip.start()">Вибрати готову дошку</a>
-        <a class="vs-btn" routerLink="/stories" (click)="trip.start()">Вибрати готову історію</a>
+        <a class="vs-btn" routerLink="/templates" (click)="trip.start($event)"
+          >Вибрати готову дошку</a
+        >
+        <a class="vs-btn" routerLink="/stories" (click)="trip.start($event)"
+          >Вибрати готову історію</a
+        >
       </div>
       <p>Так само можна додати:</p>
       <div class="start-links start-links--more">
-        <a routerLink="/talk" class="inline-link" (click)="trip.start()">Дошку спілкування</a>
-        <a routerLink="/scales" class="inline-link" (click)="trip.start()">Шкалу</a>
+        <a routerLink="/talk" class="inline-link" (click)="trip.start($event)">Дошку спілкування</a>
+        <a routerLink="/scales" class="inline-link" (click)="trip.start($event)">Шкалу</a>
         <a routerLink="/shelter" class="inline-link">Набір для укриття</a>
       </div>
     </div>
@@ -156,24 +165,21 @@
       @if (starting()) {
         Поки нічого не додано.
       } @else {
-        Поки нічого не обрано. Додайте нижче дошки, соціальні історії, дошки спілкування, шкали, ігри
-        або таймер.
+        Поки нічого не обрано. Додайте нижче дошки, соціальні історії, дошки спілкування, шкали,
+        ігри або таймер.
       }
     </p>
   }
 </section>
 
-@if (!starting()) {
+@if (picking()) {
   <section class="panel vs-card" aria-labelledby="picker-heading">
     <div class="picker-head">
       <h2 id="picker-heading">Що додати на екран</h2>
       @if (profiles().length) {
         <label class="profile-filter">
           <span>Профіль дитини</span>
-          <select
-            [value]="selectedProfileId()"
-            (change)="profileId.set($any($event.target).value)"
-          >
+          <select [value]="selectedProfileId()" (change)="profileId.set($any($event.target).value)">
             <option value="">Усі профілі</option>
             @for (profile of profiles(); track profile.id) {
               <option [value]="profile.id">{{ profile.displayName }}</option>
@@ -227,7 +233,9 @@
               Для обраного профілю ще немає дошок.
             } @else {
               Збережених дошок ще немає.
-              <a routerLink="/" class="inline-link" (click)="trip.start()">Перейти до дошок</a>
+              <a routerLink="/" class="inline-link" (click)="trip.start($event)"
+                >Перейти до дошок</a
+              >
             }
           </p>
         }
@@ -276,7 +284,9 @@
               Для обраного профілю ще немає соціальних історій.
             } @else {
               Збережених історій ще немає.
-              <a routerLink="/stories" class="inline-link" (click)="trip.start()">Перейти до історій</a>
+              <a routerLink="/stories" class="inline-link" (click)="trip.start($event)"
+                >Перейти до історій</a
+              >
             }
           </p>
         }
@@ -317,7 +327,9 @@
         } @else {
           <p class="empty-note">
             Збережених дошок спілкування ще немає.
-            <a routerLink="/talk" class="inline-link" (click)="trip.start()">Перейти до спілкування</a>
+            <a routerLink="/talk" class="inline-link" (click)="trip.start($event)"
+              >Перейти до спілкування</a
+            >
           </p>
         }
       </div>
@@ -357,7 +369,9 @@
         } @else {
           <p class="empty-note">
             Збережених шкал ще немає.
-            <a routerLink="/scales" class="inline-link" (click)="trip.start()">Перейти до шкал</a>
+            <a routerLink="/scales" class="inline-link" (click)="trip.start($event)"
+              >Перейти до шкал</a
+            >
           </p>
         }
       </div>

@@ -187,6 +187,10 @@ export class KidSetupPage {
    * to begin instead of a list of empty groups. It stays while they add a game or a timer.
    */
   protected readonly starting = computed(() => this.openedEmpty && this.nothingSaved());
+  /** The full list. On an empty screen it waits until it is known that something is saved. */
+  protected readonly picking = computed(
+    () => !this.starting() && (!this.openedEmpty || this.loaded() || this.loadFailed()),
+  );
 
   protected readonly profileNames = computed(
     () => new Map(this.profiles().map((profile) => [profile.id, profile.displayName])),

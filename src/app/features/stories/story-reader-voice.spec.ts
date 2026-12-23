@@ -240,7 +240,7 @@ describe('StoryReaderPage read-aloud', () => {
     await next();
     harness.detectChanges();
     expect(root.querySelector('.read-aloud [role="status"]')?.textContent?.trim()).toBe(
-      'без звуку',
+      'Без звуку',
     );
     // The button stays usable, as on talk boards.
     expect(readButton()!.disabled).toBe(false);

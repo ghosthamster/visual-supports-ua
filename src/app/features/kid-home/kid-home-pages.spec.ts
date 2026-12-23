@@ -180,7 +180,9 @@ describe('Kid home pages and ?from=kid child modes', () => {
   it('a trip from the setup ends in any other section', async () => {
     const harness = await RouterTestingHarness.create();
     const trip = TestBed.inject(KidSetupTrip);
-    trip.start();
+    trip.start(new MouseEvent('click', { ctrlKey: true }));
+    expect(trip.finish()).toBeUndefined();
+    trip.start(new MouseEvent('click'));
     await harness.navigateByUrl('/templates');
     expect(trip.active()).toBe(true);
     await harness.navigateByUrl('/about');

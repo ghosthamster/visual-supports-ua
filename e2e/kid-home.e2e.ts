@@ -461,6 +461,27 @@ test.describe('a new user on a phone', () => {
     await expect(page.locator('.kid-tile')).toHaveCount(3);
   });
 
+  test('the way back stays while opening a received file, but not on a print page', async ({
+    page,
+  }) => {
+    await page.goto('/kid/setup');
+    await page.getByRole('link', { name: 'Вибрати готову історію' }).click();
+    const back = page.getByRole('link', { name: 'Повернутися й додати' });
+    await expect(back).toBeVisible();
+    await page.getByRole('link', { name: 'Відкрити надіслану' }).click();
+    await page.waitForURL(/\/import$/);
+    await expect(back).toBeVisible();
+    await page.goBack();
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await page.getByRole('link', { name: /Друк/ }).click();
+    await page.waitForURL(/\/print$/);
+    await expect(page.locator('.print-sheet, app-print-sheet').first()).toBeVisible();
+    await expect(back).toHaveCount(0);
+    await page.goBack();
+    await expect(back).toBeVisible();
+  });
+
   test('the way back disappears when the teacher goes elsewhere', async ({ page }) => {
     await page.goto('/kid/setup');
     await page.getByRole('link', { name: 'Вибрати готову дошку' }).click();
