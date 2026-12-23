@@ -10,6 +10,7 @@
   gap: 1.5rem;
   width: 100%;
   &.mode-show { flex: 1 1 auto; height: 100%; }
+  &.mode-print { gap: 4mm; }
 }
 
 .token-board {
@@ -200,6 +201,11 @@
   background: var(--color-surface, #ffffff);
   color: var(--color-text, #1c2430);
   &.is-standalone { border: none; padding: 2mm 0; }
+  &.is-below-board {
+    border: none;
+    padding: 0;
+    .cutout-header { margin-bottom: 3mm; padding-bottom: 1mm; line-height: 1.2; }
+  }
 }
 
 .cutout-header { display: flex; align-items: center; gap: 2.5mm; margin-bottom: 5mm; padding-bottom: 2.5mm; border-bottom: 0.4mm dashed var(--color-border-strong, #8c9baa); }

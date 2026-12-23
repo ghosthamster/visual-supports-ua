@@ -122,3 +122,40 @@ test('first-then boards fill the sheet and cut nothing', async ({ page }) => {
     })
     .toEqual([48, 48]);
 });
+
+test('a token board and its pieces share a sheet at their full size', async ({ page }) => {
+  test.slow(); // Opens 9 print pages.
+  const long = { labels: LONG_LABELS, header: 'Я працюю, щоб отримати свою улюблену нагороду' };
+  const boards: (PrintedBoard & { sheets: number })[] = [
+    { id: 'three', type: 'token', count: 3, sheets: 1 },
+    { id: 'five', type: 'token', count: 5, sheets: 1 },
+    { id: 'five-xl', type: 'token', count: 5, style: { symbolSize: 'XL' }, ...long, sheets: 1 },
+    {
+      id: 'ten-l',
+      type: 'token',
+      count: 10,
+      style: { symbolSize: 'L', highContrast: true },
+      labels: LONG_LABELS,
+      sheets: 1,
+    },
+    { id: 'five-a5', type: 'token', count: 5, style: { paperSize: 'a5' }, sheets: 1 },
+    // At full size these need 263 mm of the 258 mm on a sheet.
+    { id: 'ten-xl', type: 'token', count: 10, style: { symbolSize: 'XL' }, sheets: 2 },
+  ];
+  await storePrintedBoards(page, boards);
+  for (const { id, count, style, sheets } of boards) {
+    await openPrinted(page, id);
+    await expect(page.locator('.print-sheet'), id).toHaveCount(sheets);
+    for (const fill of await sheetFill(page)) expect(fill, id).toBeLessThanOrEqual(1);
+    const scale = style?.paperSize === 'a5' ? A5_SCALE : 1;
+    const pieces = await printedBoxes(page, '.cutout-token');
+    expect(pieces).toHaveLength(count);
+    for (const piece of pieces) expect(piece.widthMm, id).toBeCloseTo(25 * scale, 0);
+    const [slot] = await printedBoxes(page, '.token-slot');
+    expect(slot.widthMm, id).toBeCloseTo((count === 3 ? 32 : 28) * scale, 0);
+    expect(await damagedLabels(page, '.card-label, .reward-heading, .cutout-title'), id).toEqual(
+      [],
+    );
+    expect(await pdfPageCount(page), id).toBe(sheets);
+  }
+});

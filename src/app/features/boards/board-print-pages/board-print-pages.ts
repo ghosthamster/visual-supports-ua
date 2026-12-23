@@ -96,6 +96,15 @@ import { TokenBoard } from '../token-board/token-board';
               [printColumns]="page.columns"
             />
           }
+          @case ('token') {
+            <app-token-board
+              [board]="page.board"
+              [symbolImages]="symbolImages()"
+              [symbolLabels]="symbolLabels()"
+              mode="print"
+              printSection="all"
+            />
+          }
           @case ('token-board') {
             <app-token-board
               [board]="page.board"

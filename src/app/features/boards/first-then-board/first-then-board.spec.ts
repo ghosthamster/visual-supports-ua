@@ -189,7 +189,9 @@ describe('FirstThenBoard', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.celebration-overlay')).toBeNull();
-    const resetBtn = fixture.nativeElement.querySelector('.board-finished-btn') as HTMLButtonElement;
+    const resetBtn = fixture.nativeElement.querySelector(
+      '.board-finished-btn',
+    ) as HTMLButtonElement;
     expect(resetBtn).toBeTruthy();
     resetBtn.click();
     expect(onResetAll).toHaveBeenCalledTimes(1);

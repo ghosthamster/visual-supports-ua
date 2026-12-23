@@ -118,6 +118,11 @@ function lineCount(text: string, font: BoardFontName, widthEms: number): number 
   return lines;
 }
 
+/** Lines a label takes at one size, or Infinity when a word is wider than the box. */
+export function labelLines(text: string, font: BoardFontName, widthMm: number, pt: number): number {
+  return lineCount(text, font, (widthMm * PT_PER_MM) / pt);
+}
+
 /**
  * The largest font size at which a label prints whole: every word on one line, no line cut off.
  * It shrinks to a comfortable size first, then takes a third line, and only then goes smaller.

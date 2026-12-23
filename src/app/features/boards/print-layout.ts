@@ -1,6 +1,6 @@
 import { Board, PaperSize, SymbolSize } from '../../core/models';
 import { normalizeFontName } from './board-ui.types';
-import { fitLabel, type LabelFit } from './label-fit';
+import { fitLabel, labelLines, type LabelFit } from './label-fit';
 import { formatPages, FormatPageSpec } from './print-formats';
 
 /** Physical sheet sizes in portrait, in mm. */
@@ -104,7 +104,7 @@ export type BoardPrintPageSpec =
   | {
       key: string;
       board: Board;
-      kind: 'week' | 'firstThen' | 'choice' | 'token-board' | 'token-cutouts';
+      kind: 'week' | 'firstThen' | 'choice' | 'token' | 'token-board' | 'token-cutouts';
     }
   | {
       key: string;
@@ -398,6 +398,38 @@ function computeScheduleLayout(board: Board, paper: string): SheetLayout {
   };
 }
 
+/** Height in mm that a token board and its pieces may take together on one sheet. */
+const TOKEN_SHEET_HEIGHT_MM = 255;
+/** The heading of a token board: `--text-xl`. */
+const TOKEN_HEADER_PT = 20.25;
+/** Label sizes on A4, the same as in symbol-card.scss. */
+const LABEL_PRINT_PT: Record<SymbolSize, number> = { S: 8.5, M: 10.5, L: 13, XL: 15 };
+
+/**
+ * Whether the board and its pieces fit on one sheet at their full size. Only ten tokens with an XL
+ * reward do not: both the reward and the pieces keep their size, because teachers reuse them.
+ */
+function tokensFitOneSheet(board: Board): boolean {
+  const { symbolSize, fontFamily, labelPosition, tokenCount } = board.style;
+  const count = tokenCount || board.items.length || 5;
+  const font = normalizeFontName(fontFamily);
+  const lines = (text: string, widthMm: number, pt: number) =>
+    Math.min(labelLines(text, font, widthMm, pt), 5);
+  const headerMm = 10.2 * lines(board.header?.trim() || 'Я працюю на…', 172, TOKEN_HEADER_PT);
+  // The picture's own word is not known here, so two lines are kept for it.
+  const word = board.reward?.label?.trim().toLocaleUpperCase('uk-UA');
+  const labelPt = LABEL_PRINT_PT[symbolSize];
+  const wordLines = word ? lines(word, SIZE_PRINT_MM[symbolSize] - 6, labelPt) : 2;
+  const labelMm = labelPosition === 'none' ? 0 : (wordLines * labelPt * 1.15 * 25.4) / 72;
+  const rewardMm = SIZE_PRINT_MM[symbolSize] + labelMm + 2;
+  const rows = Math.ceil(count / 5);
+  const slotsMm = count === 3 ? 32 : rows * 32 - 4;
+  const piecesMm = 10 + rows * 34 - 3;
+  // Frame and padding, and the gaps between the parts.
+  const spaceMm = 12 + 3 + 5 + 4;
+  return headerMm + rewardMm + slotsMm + piecesMm + spaceMm <= TOKEN_SHEET_HEIGHT_MM;
+}
+
 function computeTokenLayout(board: Board): SheetLayout {
   const requestedSize = board.style.symbolSize;
   return {
@@ -407,10 +439,12 @@ function computeTokenLayout(board: Board): SheetLayout {
     columns: 5,
     wasReflowed: false,
     hintUk: null,
-    pages: [
-      { key: `${board.id}:board`, board, kind: 'token-board' },
-      { key: `${board.id}:cutouts`, board, kind: 'token-cutouts' },
-    ],
+    pages: tokensFitOneSheet(board)
+      ? [{ key: `${board.id}:token`, board, kind: 'token' }]
+      : [
+          { key: `${board.id}:board`, board, kind: 'token-board' },
+          { key: `${board.id}:cutouts`, board, kind: 'token-cutouts' },
+        ],
   };
 }
 

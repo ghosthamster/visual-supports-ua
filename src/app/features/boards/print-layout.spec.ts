@@ -125,19 +125,25 @@ describe('computeBoardPrintLayout', () => {
     expect(horiz10Xl.pages[horiz10Xl.pages.length - 1]).toBe(pocketPages[0]);
   });
 
-  it('splits TokenBoard into 2 explicit sheets (board + cutouts) and starts each board on a new sheet', () => {
+  it('prints a token board and its pieces on one sheet while they fit at full size', () => {
+    const kinds = (count: number, size: SymbolSize, header?: string) =>
+      computeBoardPrintLayout({ ...makeBoard('token', count, size), header }).pages.map(
+        (page) => page.kind,
+      );
+    for (const size of ['S', 'M', 'L', 'XL'] as const) expect(kinds(5, size)).toEqual(['token']);
+    expect(kinds(10, 'L')).toEqual(['token']);
+    expect(kinds(10, 'XL')).toEqual(['token-board', 'token-cutouts']);
+    expect(kinds(10, 'L', 'Дуже довга назва дошки '.repeat(8))).toHaveLength(2);
+  });
+
+  it('starts each board on a new sheet', () => {
     const boards = [
       makeBoard('firstThen', 2, 'L'),
       makeBoard('token', 5, 'M'),
       makeBoard('choice', 4, 'L'),
     ];
     const pages = buildBoardsPrintPages(boards);
-    expect(pages.map((p) => p.kind)).toEqual([
-      'firstThen',
-      'token-board',
-      'token-cutouts',
-      'choice',
-    ]);
+    expect(pages.map((p) => p.kind)).toEqual(['firstThen', 'token', 'choice']);
   });
 });
 
