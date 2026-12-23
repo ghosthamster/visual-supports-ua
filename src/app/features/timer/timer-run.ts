@@ -206,7 +206,9 @@ export class TimerRun implements OnInit {
     if (this.chimed) return;
     this.chimed = true;
     const then = this.settings().then;
-    this.announcement.set(then ? `Час вийшов. Готово! Далі: ${then.label}.` : 'Час вийшов. Готово!');
+    this.announcement.set(
+      then ? `Час вийшов. Готово! Далі: ${then.label}.` : 'Час вийшов. Готово!',
+    );
     this.sound.playTimerChime();
   }
 }

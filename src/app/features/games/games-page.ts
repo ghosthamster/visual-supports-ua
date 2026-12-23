@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { backCloses } from '../../core/back-closes';
 import type { SymbolRecord } from '../../core/models';
 import { BUILTIN_SEQUENCES } from '../activities/sequences';
 import { KidSession } from '../kid-home/kid-session';
@@ -143,6 +144,10 @@ export class GamesPage {
   );
 
   constructor() {
+    backCloses(
+      () => this.playing() && !this.kid(),
+      () => this.playing.set(false),
+    );
     effect(() => {
       const keys = this.keys();
       untracked(() => this.images.select(keys));
