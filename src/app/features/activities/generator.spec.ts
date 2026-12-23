@@ -5,6 +5,7 @@ import {
   lotto,
   lottoHandsCanDiffer,
   matchingPairs,
+  nextConnectSeed,
   nextSequenceSeed,
   nextShuffleSeed,
   shuffled,
@@ -143,6 +144,64 @@ describe('worksheet generator', () => {
       }
     }
     expect(positions.size).toBe(options);
+  });
+
+  /** The longest run of equal values. */
+  const longestRun = (values: readonly number[]) => {
+    let longest = 0;
+    let run = 0;
+    values.forEach((value, i) => {
+      run = value === values[i - 1] ? run + 1 : 1;
+      longest = Math.max(longest, run);
+    });
+    return longest;
+  };
+  const thousandSeeds = Array.from({ length: 1000 }, (_, i) => i);
+
+  it.each([4, 5])('spreads the answers evenly over %i columns, two running at most', (options) => {
+    const totals = Array<number>(options).fill(0);
+    for (const seed of thousandSeeds) {
+      for (const rows of [1, 3, 5, 6, 12]) {
+        const columns = findSame(pictures, rows, options, seed).map((row) =>
+          row.choices.indexOf(row.target),
+        );
+        expect(longestRun(columns)).toBeLessThanOrEqual(2);
+        const used = totals.map((_, column) => columns.filter((c) => c === column).length);
+        expect(Math.max(...used) - Math.min(...used)).toBeLessThanOrEqual(1);
+        // One row a sheet shows whether some column is preferred over many sheets.
+        if (rows === 1) totals[columns[0]]++;
+      }
+    }
+    const share = 1000 / options;
+    for (const total of totals) expect(Math.abs(total - share)).toBeLessThan(share * 0.25);
+  });
+
+  it('never puts the answers of three rows running in the same place when matching', () => {
+    for (const seed of thousandSeeds) {
+      for (let n = 3; n <= 8; n++) {
+        const ids = pictures.slice(0, n);
+        const pairs = matchingPairs(ids, seed);
+        const shifts = pairs.map(
+          ({ target }, i) => pairs.findIndex(({ match }) => match === target) - i,
+        );
+        expect(longestRun(shifts)).toBeLessThanOrEqual(2);
+        if (n > 6) continue;
+        const { answers } = connectLines(ids, seed);
+        expect(longestRun(answers.map((row, i) => row - i))).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
+  it('advances to a visibly different order of words', () => {
+    for (let n = 3; n <= 6; n++) {
+      const ids = pictures.slice(0, n);
+      let seed = 1;
+      for (let i = 0; i < 30; i++) {
+        const next = nextConnectSeed(n, seed);
+        expect(connectLines(ids, next).right).not.toEqual(connectLines(ids, seed).right);
+        seed = next;
+      }
+    }
   });
 
   it('can use a larger pool for distractors than for targets', () => {

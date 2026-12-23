@@ -43,7 +43,7 @@ import {
   vocabularyPicture,
 } from './activity-config';
 import { ActivitySheets } from './activity-sheets';
-import { nextSequenceSeed, nextShuffleSeed } from './generator';
+import { nextConnectSeed, nextSequenceSeed, nextShuffleSeed } from './generator';
 import { BUILTIN_SEQUENCES, findBuiltinSequence } from './sequences';
 import { clampRows, MAX_WORD_LENGTH, MAX_WORDS, rowChoices } from './tracing';
 import { minimum, usablePictures, worksheets } from './worksheets';
@@ -339,7 +339,7 @@ export class ActivitiesPage {
     }
     if (kind === 'connect') {
       // The same order of the same pictures would look like nothing happened.
-      this.configure({ seed: nextSequenceSeed(this.count(), seed) });
+      this.configure({ seed: nextConnectSeed(this.count(), seed) });
       return;
     }
     this.configure({
