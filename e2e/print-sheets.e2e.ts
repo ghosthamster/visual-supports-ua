@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { damagedLabels, expect, test } from './fixtures';
+import { damagedLabels, expect, horizontalOverflow, test } from './fixtures';
 import {
   openPrinted,
   pdfPageCount,
@@ -209,3 +209,42 @@ test('a schedule of 5 or more steps goes on one sheet when the teacher asks', as
   await expect(page.locator('.print-sheet')).toHaveCount(1);
   await expect(choice).toHaveCount(0);
 });
+
+for (const [width, textSize] of [
+  [320, 100],
+  [390, 100],
+  [320, 150],
+  [390, 150],
+]) {
+  test(`board print pages never scroll sideways at ${width}px, text ${textSize}%`, async ({
+    page,
+  }) => {
+    test.slow(); // Opens 6 print pages.
+    const style = { printFormat: 'whiteboard', printCardMode: 'cards1' } as const;
+    const boards: PrintedBoard[] = [
+      { id: 'first-then', type: 'firstThen', count: 2 },
+      { id: 'schedule', type: 'schedule', count: 6 },
+      { id: 'token', type: 'token', count: 10, style: { paperSize: 'a3' } },
+      { id: 'choice', type: 'choice', count: 4, style: { printFormat: 'workbook' } },
+      { id: 'landscape', type: 'schedule', count: 6, style },
+    ];
+    await storePrintedBoards(page, boards);
+    await page.setViewportSize({ width, height: 700 });
+    const overflow: Record<string, unknown> = {};
+    for (const { id } of boards) {
+      await page.goto(`/board/${id}/print`);
+      await expect(page.locator('.print-sheet').first()).toBeVisible();
+      await page.addStyleTag({ content: `html { font-size: ${textSize}% !important; }` });
+      const scroll = await horizontalOverflow(page);
+      const wide = await page
+        .locator('.print-tools *, .print-options *')
+        .evaluateAll((elements) =>
+          elements
+            .filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth)
+            .map((el) => el.tagName + el.textContent!.trim().slice(0, 20)),
+        );
+      if (scroll || wide.length) overflow[id] = { scroll, wide };
+    }
+    expect(overflow).toEqual({});
+  });
+}
