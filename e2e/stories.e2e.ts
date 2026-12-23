@@ -614,6 +614,46 @@ test.describe('finding a story on a phone', () => {
     await expect(page.locator('app-story-card')).toHaveCount(1);
   });
 
+  test('many saved stories found do not hide the ready ones: a button leads to them', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Я йду до лікаря/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    await page.goto('/stories');
+    const cards = page.locator('app-story-card');
+    for (const count of [2, 3, 4]) {
+      // The menu closes after each copy.
+      await cards
+        .first()
+        .getByRole('button', { name: /^Інші дії/ })
+        .click();
+      await page.getByRole('button', { name: 'Дублювати' }).click();
+      await expect(cards).toHaveCount(count);
+    }
+    const jump = page.getByRole('button', { name: 'До готових історій' });
+    await expect(jump).toHaveCount(0);
+    await search(page).fill('лікар');
+    await expect(jump).toBeInViewport();
+    expect(await horizontalOverflow(page)).toBe(0);
+    const heading = page.getByRole('heading', { name: 'Готові шаблони' });
+    await expect(heading).not.toBeInViewport();
+    await jump.press('Enter');
+    await expect(heading).toBeFocused();
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    // Not under the sticky header, and the next Tab goes on from there.
+    const header = (await page.locator('header.app-header').boundingBox())!;
+    expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: /^Усі/ })).toBeFocused();
+    // Only the saved stories match, or only the ready ones: nothing to jump to.
+    await search(page).fill('перукар');
+    await expect(tiles(page)).not.toHaveCount(0);
+    await expect(jump).toHaveCount(0);
+  });
+
   test('search, chips and messages fit narrow screens and enlarged text', async ({ page }) => {
     for (const url of [
       '/stories?q=лікар',

@@ -8,7 +8,7 @@ async function openShow(page: Page, group: string, title: string) {
   await page.locator('.template-tile').filter({ hasText: title }).click();
   await page.waitForURL(/\/board\/[^/]+\/edit$/);
   await expect(page.getByText('✓ Збережено')).toBeVisible();
-  await page.getByRole('link', { name: 'Показати дітям' }).click();
+  await page.getByRole('link', { name: 'Показати дитині' }).click();
   const dialog = page.getByRole('dialog', { name: /Режим показу/ });
   await expect(dialog).toBeVisible();
   return dialog;

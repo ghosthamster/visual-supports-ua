@@ -21,12 +21,13 @@ export class DictionaryAudioService {
   private readonly files = signal<Record<string, string>>({});
   private readonly aliases: ReadonlyMap<string, string> = new Map(SPEECH_ALIASES);
   private loading?: Promise<void>;
-  private loaded = false;
+  /** A signal: a page that tells which words have no voice waits until this is settled. */
+  private readonly state = signal<'idle' | 'loading' | 'ready' | 'failed'>('idle');
 
   constructor() {
     const win = this.doc.defaultView;
     const retry = () => {
-      if (!this.loaded) void this.load();
+      if (!this.ready) void this.load();
     };
     win?.addEventListener('online', retry);
     inject(DestroyRef).onDestroy(() => win?.removeEventListener('online', retry));
@@ -34,19 +35,20 @@ export class DictionaryAudioService {
 
   /** True once the manifest has loaded. */
   get ready(): boolean {
-    return this.loaded;
+    return this.state() === 'ready';
   }
 
   /** True while a load is in flight, so a tap may briefly wait for it. */
   get loadingNow(): boolean {
-    return !this.loaded && !!this.loading;
+    return this.state() === 'loading';
   }
 
   /** Starts loading unless it is done or under way; safe to call again. Never rejects. */
   load(): Promise<void> {
-    if (this.loaded) return Promise.resolve();
-    this.loading ??= this.fetchAll().then((ok) => {
-      this.loaded = ok;
+    if (this.loading) return this.loading;
+    this.state.set('loading');
+    this.loading = this.fetchAll().then((ok) => {
+      this.state.set(ok ? 'ready' : 'failed');
       // Forget a failure so the next call tries again.
       if (!ok) this.loading = undefined;
     });

@@ -116,6 +116,22 @@ describe('PassportViewPage', () => {
     expect(speak).toHaveBeenLastCalledWith('Навушники');
   });
 
+  it('tells which items have no sound here, and nothing when all of them can be read', async () => {
+    const created = await repo.create({
+      name: 'Марійка',
+      sections: { likes: [{ text: 'Гойдалка', symbolId: null }] },
+    });
+    const silent = vi
+      .spyOn(UkSpeechService.prototype, 'silent')
+      .mockImplementation((texts) => texts.filter((text) => text !== 'Гойдалка'));
+    await open(created.id);
+    expect(root.querySelector('.notice')?.textContent).toContain('Без звуку: «ім’я».');
+    silent.mockReturnValue([]);
+    const other = await repo.create({ name: 'Марійка' });
+    await open(other.id);
+    expect(root.querySelector('.notice')).toBeNull();
+  });
+
   it('stops speech on both a reused view and a normal route exit', async () => {
     const options = { sections: { likes: [{ text: 'Гойдалка', symbolId: null }] } };
     const first = await repo.create(options);

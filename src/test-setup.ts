@@ -1,6 +1,7 @@
 // Dexie reads the global indexedDB when it first loads, so install the fake before any spec
 // (or the services a spec imports) can pull Dexie in.
 import 'fake-indexeddb/auto';
+import { afterEach } from 'vitest';
 
 /**
  * Runs before any spec imports (so before Dexie loads).
@@ -34,3 +35,9 @@ if (dialog) {
     };
   }
 }
+
+// Specs share one window. A spec that finishes a press-and-hold and never lifts the finger leaves
+// `ignoreHoldRelease` waiting for it; the next press ends that wait, as it does on a real screen.
+afterEach(() => {
+  window.dispatchEvent(new PointerEvent('pointerdown', { isPrimary: true }));
+});

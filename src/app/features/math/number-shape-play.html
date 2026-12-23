@@ -21,8 +21,8 @@
   }
 </h1>
 @if (t) {
-  @if (voice.unavailable()) {
-    <p role="status">Український голос недоступний.</p>
+  @if (silent()) {
+    <p role="status">Це завдання без звуку: на пристрої немає українського голосу.</p>
   }
   <app-number-shape-problem
     [online]="true"

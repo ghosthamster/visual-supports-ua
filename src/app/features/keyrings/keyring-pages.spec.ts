@@ -239,7 +239,7 @@ describe('keyring pages', () => {
       };
       await choose('Розмір картки', 'L');
       await choose('Підпис', 'above');
-      await choose('Регістр літер', 'upper');
+      await choose('Великі чи малі літери', 'upper');
       await choose('Шрифт', 'Andika');
       await choose('Отвір для кільця', 'br');
       await choose('Двобічний друк / складання', 'duplex');

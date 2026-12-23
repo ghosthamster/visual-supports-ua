@@ -56,10 +56,7 @@ describe('TalkShowPage sound serialization', () => {
     };
 
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        { provide: TalkBoardRepository, useValue: repoStub },
-      ],
+      providers: [provideRouter(routes), { provide: TalkBoardRepository, useValue: repoStub }],
     });
 
     const harness = await RouterTestingHarness.create();

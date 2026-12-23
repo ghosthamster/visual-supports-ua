@@ -62,7 +62,14 @@
       />
     </span>
   </label>
-  <p class="found" role="status">{{ foundText() }}</p>
+  <div class="found-row">
+    <p class="found" role="status">{{ foundText() }}</p>
+    @if (readyBelow()) {
+      <button type="button" class="quiet to-ready" (click)="goToReady()">
+        До готових історій <span aria-hidden="true">↓</span>
+      </button>
+    }
+  </div>
 </div>
 @if (nothingFound()) {
   <div class="empty">
@@ -88,7 +95,7 @@
 
 <ng-template #readySection>
   <section [hidden]="nothingFound()" aria-labelledby="ready-stories">
-    <h2 id="ready-stories">Готові шаблони</h2>
+    <h2 id="ready-stories" tabindex="-1">Готові шаблони</h2>
     <app-filter-chips
       label="Розділ готових історій"
       [chips]="chips()"

@@ -122,13 +122,25 @@ small {
   position: relative;
 }
 
+.found-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3, 12px);
+}
+
+/* An empty live region stays in the page (it must exist before its text does) but takes no gap. */
+.found-row:has(> .found:empty) {
+  position: absolute;
+}
+
 .found {
   margin: 0;
 }
 
-/* An empty live region stays in the page (it must exist before its text does) but takes no gap. */
-.found:empty {
-  position: absolute;
+/* Clear of the sticky header. */
+#ready-stories {
+  scroll-margin-top: 5.5rem;
 }
 
 .none {

@@ -17,10 +17,8 @@
   </div>
 
   <h1>Про мене</h1>
-  @if (unavailable()) {
-    <p class="notice" role="status">
-      Для цієї мови на пристрої немає голосу, тому читання вголос може не звучати.
-    </p>
+  @if (silentNote(); as note) {
+    <p class="notice" role="status">На цьому пристрої немає українського голосу. {{ note }}.</p>
   }
 
   <section class="card" aria-labelledby="view-identity">

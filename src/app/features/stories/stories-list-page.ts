@@ -209,6 +209,14 @@ export class StoriesListPage {
       ? `Знайдено: ваших історій\u00a0—\u00a0${saved.length}, ${ready}`
       : `Знайдено: ${ready}`;
   });
+  /** A search found stories in both groups, and the saved ones push the ready ones down the page. */
+  protected readonly readyBelow = computed(
+    () =>
+      this.savedFirst() &&
+      !!this.query().trim() &&
+      !!this.visible()?.length &&
+      !!this.readyInCategory().length,
+  );
   protected readonly noReadyText = computed(() =>
     this.readyMatches().length
       ? 'У цьому розділі збігів немає.'
@@ -235,6 +243,13 @@ export class StoriesListPage {
     this.query.set('');
     this.saveFilter();
     this.searchInput().nativeElement.focus();
+  }
+
+  /** The heading gets the focus, so the next Tab is the first control of the ready stories. */
+  protected goToReady(): void {
+    const heading = this.host.nativeElement.querySelector<HTMLElement>('#ready-stories');
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView?.({ block: 'start' });
   }
 
   protected showAllCategories(): void {

@@ -223,7 +223,7 @@ describe('StoryReaderPage read-aloud', () => {
     const speech = harness.routeDebugElement!.injector.get(UkSpeechService);
     const dictionary = TestBed.inject(DictionaryAudioService);
     vi.spyOn(dictionary, 'urlFor').mockReturnValue('audio/uk/word.mp3');
-    speech.unavailable.set(true);
+    expect(speech.noDeviceVoice()).toBe(true);
     await next();
     expect(root.querySelector('.muted-note')).toBeNull();
     speech.usingDevice.set(true);
@@ -232,16 +232,15 @@ describe('StoryReaderPage read-aloud', () => {
     expect(speak).toHaveBeenCalledTimes(2);
   });
 
-  it('shows «без звуку» when speech is unavailable, but not on a page with a recording', async () => {
+  it('shows «без звуку» on a page that nothing can say, but not on a page with a recording', async () => {
     await open();
-    const speech = harness.routeDebugElement!.injector.get(UkSpeechService);
-    speech.unavailable.set(true);
+    await TestBed.inject(DictionaryAudioService).load();
     harness.detectChanges();
     expect(root.querySelector('.read-aloud [role="status"]')).toBeNull();
     await next();
     harness.detectChanges();
     expect(root.querySelector('.read-aloud [role="status"]')?.textContent?.trim()).toBe(
-      'без звуку',
+      'Без звуку',
     );
     // The button stays usable, as on talk boards.
     expect(readButton()!.disabled).toBe(false);

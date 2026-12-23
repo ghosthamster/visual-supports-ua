@@ -9,8 +9,8 @@
   <div class="stage">
     <header>
       <h1>{{ round().title }}</h1>
-      @if (config().speech && unavailable()) {
-        <small role="status">без звуку</small>
+      @if (silentNote(); as note) {
+        <small role="status">{{ note }}</small>
       }
     </header>
     <div

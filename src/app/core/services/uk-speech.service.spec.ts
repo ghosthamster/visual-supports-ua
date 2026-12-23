@@ -173,6 +173,40 @@ describe('UkSpeechService', () => {
     expect(service.usingDevice()).toBe(false);
   });
 
+  describe('silent', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('lists only texts without a voice file, once each, after the voices had time to load', () => {
+      voices = [];
+      vi.spyOn(TestBed.inject(DictionaryAudioService), 'urlFor').mockImplementation((text) =>
+        text === 'мама' ? 'audio/uk/aaa.mp3' : undefined,
+      );
+      const service = TestBed.inject(UkSpeechService);
+      const words = ['мама', 'Мурчик', '', 'мурчик '];
+      expect(service.silent(words)).toEqual([]);
+      vi.advanceTimersByTime(3500);
+      expect(service.silent(words)).toEqual(['Мурчик']);
+      // A new tap searches again; what is known stays on the screen.
+      service.speak('Мурчик');
+      expect(service.silent(words)).toEqual(['Мурчик']);
+    });
+
+    it('lists nothing when the device has a Ukrainian voice', () => {
+      expect(TestBed.inject(UkSpeechService).silent(['Мурчик'])).toEqual([]);
+    });
+
+    it('lists nothing while the voice files are still loading', () => {
+      vi.stubGlobal('speechSynthesis', undefined);
+      const files = TestBed.inject(DictionaryAudioService) as { loadingNow: boolean };
+      const service = TestBed.inject(UkSpeechService);
+      files.loadingNow = true;
+      expect(service.silent(['мама'])).toEqual([]);
+      files.loadingNow = false;
+      expect(service.silent(['мама'])).toEqual(['мама']);
+    });
+  });
+
   describe('late voices', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());

@@ -219,7 +219,7 @@ test('Now/Next keeps both captions inside the stage across screen sizes', async 
     await page.getByRole('dialog').getByRole('button', { name: 'Готово' }).click();
   }
   await expect(page.getByText('✓ Збережено')).toBeVisible();
-  await page.getByRole('link', { name: 'Показати дітям' }).click();
+  await page.getByRole('link', { name: 'Показати дитині' }).click();
   const stage = page.locator('.now-next-stage');
   const cards = stage.locator('.symbol-card');
   await expect(stage.locator('.card-label')).toHaveText(labels.slice(0, 2));

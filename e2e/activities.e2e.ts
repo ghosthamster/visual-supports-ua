@@ -188,7 +188,7 @@ test('uses the app letter case and opens the print dialog for the current worksh
   page,
 }) => {
   await page.goto('/settings');
-  await page.getByLabel('Регістр літер').selectOption('upper');
+  await page.getByLabel('Великі чи малі літери').selectOption('upper');
   await page.getByRole('button', { name: 'Зберегти налаштування' }).click();
   await expect(page.getByText('Налаштування збережено.')).toBeVisible();
   await page.getByRole('link', { name: 'Завдання' }).click();
@@ -529,12 +529,12 @@ test('tracing: typed words on school ruling, copies, options, saved settings and
   await expect(page.locator('.print-sheet')).toHaveCount(2);
 
   // Letter case: the worksheet's own choice, or the app setting.
-  await page.getByLabel('Регістр літер').selectOption({ label: 'ВЕЛИКІ літери' });
+  await page.getByLabel('Великі чи малі літери').selectOption({ label: 'ВЕЛИКІ літери' });
   await expect(row.locator('text.model')).toHaveText('МАМА');
   await expect(page.locator('.trace-row').nth(7).locator('text.model')).toHaveText('ЮРІЙ');
-  await page.getByLabel('Регістр літер').selectOption({ label: 'малі літери' });
+  await page.getByLabel('Великі чи малі літери').selectOption({ label: 'малі літери' });
   await expect(page.locator('.trace-row').nth(7).locator('text.model')).toHaveText('юрій');
-  await page.getByLabel('Регістр літер').selectOption({ label: 'Як у налаштуваннях' });
+  await page.getByLabel('Великі чи малі літери').selectOption({ label: 'Як у налаштуваннях' });
   await expect(page.locator('.trace-row').nth(7).locator('text.model')).toHaveText('Юрій');
 
   await page.reload();
@@ -564,19 +564,19 @@ test('tracing keeps every letter inside the ruled line at both sizes', async ({ 
     await page.getByLabel('Розмір літер').selectOption({ label: size });
     await page.getByLabel('Рядків на аркуші').selectOption({ label: rows });
     for (const letterCase of ['малі літери', 'ВЕЛИКІ літери']) {
-      await page.getByLabel('Регістр літер').selectOption({ label: letterCase });
+      await page.getByLabel('Великі чи малі літери').selectOption({ label: letterCase });
       await expect(page.locator('.trace-row').first()).toBeVisible();
       await checkInk(page);
     }
   }
-  await page.getByLabel('Регістр літер').selectOption({ label: 'Як у налаштуваннях' });
+  await page.getByLabel('Великі чи малі літери').selectOption({ label: 'Як у налаштуваннях' });
   await checkSheets(page, 3);
   await checkInk(page);
 });
 
 test('tracing writes the labels of the chosen pictures next to the pictures', async ({ page }) => {
   await page.goto('/settings');
-  await page.getByLabel('Регістр літер').selectOption('upper');
+  await page.getByLabel('Великі чи малі літери').selectOption('upper');
   await page.getByRole('button', { name: 'Зберегти налаштування' }).click();
   await expect(page.getByText('Налаштування збережено.')).toBeVisible();
   await page.getByRole('link', { name: 'Завдання' }).click();
@@ -699,7 +699,7 @@ test('tracing: long labels of a card set are wrapped, in capitals too', async ({
   await page.getByLabel('Кількість малюнків').selectOption({ label: '12' });
   const print = page.getByRole('button', { name: 'Друкувати' });
   for (const letterCase of ['малі літери', 'ВЕЛИКІ літери']) {
-    await page.getByLabel('Регістр літер').selectOption({ label: letterCase });
+    await page.getByLabel('Великі чи малі літери').selectOption({ label: letterCase });
     await expect(print).toBeEnabled();
     await expect(page.locator('.hint').filter({ hasText: 'не вміщується' })).toHaveCount(0);
     const texts = await page.locator('.trace-row text.model').allTextContents();
@@ -879,10 +879,10 @@ test('connect: pictures on the left, shuffled words on the right, dots, answer k
   ]);
 
   // Word case, and the saved answer-key page.
-  await page.getByLabel('Регістр літер').selectOption({ label: 'ВЕЛИКІ літери' });
+  await page.getByLabel('Великі чи малі літери').selectOption({ label: 'ВЕЛИКІ літери' });
   const upper = await words();
   expect(upper.every((word) => word === word.toLocaleUpperCase('uk-UA'))).toBe(true);
-  await page.getByLabel('Регістр літер').selectOption({ label: 'малі літери' });
+  await page.getByLabel('Великі чи малі літери').selectOption({ label: 'малі літери' });
   const lower = await words();
   expect(lower.every((word) => word === word.toLocaleLowerCase('uk-UA'))).toBe(true);
   await page.getByLabel('Аркуш із відповідями').check();
@@ -895,7 +895,7 @@ test('connect: pictures on the left, shuffled words on the right, dots, answer k
   );
   const saved = await words();
   await page.reload();
-  await expect(page.getByLabel('Регістр літер').locator('option:checked')).toHaveText(
+  await expect(page.getByLabel('Великі чи малі літери').locator('option:checked')).toHaveText(
     'малі літери',
   );
   await expect(page.getByLabel('Аркуш із відповідями')).toBeChecked();

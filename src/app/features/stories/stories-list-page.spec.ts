@@ -279,6 +279,24 @@ describe('StoriesListPage', () => {
       expect(page.cards()).toBe(1);
     });
 
+    it('leads to the ready stories only when a search finds saved ones above them', async () => {
+      const page = await open([own('a', 'Лікар Оля'), own('b', 'Наш сад')]);
+      const jump = () => page.root.querySelector<HTMLButtonElement>('.to-ready');
+      expect(jump()).toBeNull();
+      await page.type('лікаря');
+      jump()!.click();
+      expect(document.activeElement?.id).toBe('ready-stories');
+      // Nothing saved matches: the ready stories follow the message at once.
+      await page.type('школа');
+      expect(jump()).toBeNull();
+    });
+
+    it('has no button to the ready stories when they come first anyway', async () => {
+      const page = await open([]);
+      await page.type('лікаря');
+      expect(page.root.querySelector('.to-ready')).toBeNull();
+    });
+
     it('says so when neither group matches, and clearing brings all back', async () => {
       const page = await open([own('a', 'Наш сад')]);
       await page.type('qwertyuiop');
