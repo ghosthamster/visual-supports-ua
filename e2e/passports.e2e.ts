@@ -370,6 +370,13 @@ test('a removed item can be put back in its place', async ({ page }) => {
   await expect(likes.locator('li.item')).toHaveCount(before.length - 1);
   await expect(restore).toBeVisible();
   await expect(page.getByRole('button', { name: /^Повернути видалений пункт/ })).toHaveCount(1);
+  // Deleting an empty item afterwards must not lose the filled one.
+  await likes.getByRole('button', { name: /^Додати пункт/ }).click();
+  await expect(likes.locator('li.item')).toHaveCount(before.length);
+  await likes
+    .getByRole('button', { name: new RegExp(`^Видалити пункт ${before.length} `) })
+    .press('Enter');
+  await expect(likes.locator('li.item')).toHaveCount(before.length - 1);
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   await restore.press('Enter');

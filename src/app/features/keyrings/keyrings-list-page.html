@@ -92,7 +92,7 @@
           <button
             type="button"
             class="vs-btn vs-btn--quiet"
-            [disabled]="busy()"
+            [attr.aria-disabled]="busy()"
             [attr.aria-label]="'Дублювати набір «' + set.title + '»'"
             (click)="duplicate(set)"
           >

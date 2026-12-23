@@ -524,6 +524,20 @@ for (const section of SECTIONS) {
       });
     }
 
+    if (section.duplicate) {
+      test('keyboard focus stays in the list after «Дублювати»', async ({ page }) => {
+        const id = await section.create(page);
+        await page.goto(section.list);
+        const row = section.row(page, id);
+        await expect(row).toBeVisible();
+        const more = row.getByRole('button', { name: /^Інші дії/ });
+        if (await more.count()) await more.press('Enter');
+        await row.getByRole('button', { name: /^Дублювати/ }).press('Enter');
+        await expect.poll(() => count(page, section.store)).toBeGreaterThan(1);
+        await expect(page.locator('main :focus')).toHaveCount(1);
+      });
+    }
+
     test('the confirm dialog stays open while the deletion is pending', async ({ page }) => {
       const id = await section.create(page);
       await page.goto(section.list);

@@ -125,9 +125,12 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [build, pwa, e2e, webkit]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: read # For the check that a newer version is not live already.
     concurrency:
       group: deploy-production
-      cancel-in-progress: false
+      queue: max # By default a second waiting deploy cancels the first.
     environment:
       name: production
       url: https://visualhelp.party
@@ -139,18 +142,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # Runs of two quick merges can finish in the wrong order: an older one must not replace a newer.
-      - id: newest
-        run: |
-          git fetch --depth=1 origin main
-          # Newer commits that change only .md files start no run of their own, so they do not count.
-          if git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- . ':(exclude)*.md'; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::main has newer code; its own run deploys it."
-          fi
+      # Runs of two quick merges can finish in the wrong order: an older one must not replace a newer
+      # one that is already live. If the newer run failed, the older one still deploys.
+      - id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/newer-is-live.sh >> "$GITHUB_OUTPUT"
       - run: npx wrangler deploy
-        if: steps.newest.outputs.deploy == 'true'
+        if: steps.guard.outputs.newer == ''
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

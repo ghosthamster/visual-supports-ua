@@ -99,7 +99,7 @@ import { savedFirst } from '../../core/saved-first';
             <button
               type="button"
               class="vs-btn vs-btn--quiet"
-              [disabled]="busy()"
+              [attr.aria-disabled]="busy()"
               [attr.aria-label]="'Дублювати дошку «' + board.title + '»'"
               (click)="duplicate(board)"
             >
@@ -202,6 +202,7 @@ export class TalkList {
     this.status.set('');
     try {
       await this.repo.duplicate(board.id);
+      swallowClicksBriefly(); // The second click of a double click must not make another copy.
       announceText(this.status, `Копію дошки «${board.title}» створено.`);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію дошки.'));
