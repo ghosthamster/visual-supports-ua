@@ -1,4 +1,7 @@
 import { expect, test as base, type Page } from '@playwright/test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 
 /** 48×48 blue dot on white: stands in for every ARASAAC pictogram. */
@@ -86,6 +89,25 @@ export async function mockArasaac(page: Page): Promise<void> {
 }
 
 export const test = base.extend<{ arasaac: void }>({
+  // A WebKit test context is a private window, where Safari stores no pictures or recordings. Use a
+  // profile on disk, as on a teacher's iPad.
+  context: async ({ browserName, context, playwright, contextOptions, baseURL }, use, testInfo) => {
+    if (browserName !== 'webkit') return use(context);
+    const { locale, viewport, userAgent, deviceScaleFactor } = testInfo.project.use;
+    // Not `outputPath`: it holds the test title, and WebKit accepts only ASCII there.
+    const folder = await mkdtemp(join(tmpdir(), 'webkit-profile-'));
+    const profile = await playwright.webkit.launchPersistentContext(folder, {
+      ...contextOptions,
+      baseURL,
+      locale,
+      viewport,
+      userAgent,
+      deviceScaleFactor,
+    });
+    await use(profile);
+    await profile.close();
+    await rm(folder, { recursive: true, force: true });
+  },
   arasaac: [
     async ({ page }, use) => {
       const leaked: string[] = [];

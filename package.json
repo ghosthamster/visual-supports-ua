@@ -11,7 +11,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",
-    "e2e": "playwright test"
+    "e2e": "playwright test --project=chromium",
+    "e2e:webkit": "playwright test --project=webkit"
   },
   "private": true,
   "engines": {

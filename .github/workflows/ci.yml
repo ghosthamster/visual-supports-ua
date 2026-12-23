@@ -92,10 +92,38 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+  # iPads run WebKit: the child screen, recordings and the main flows are checked in it too.
+  webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-webkit-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps webkit
+        if: steps.browsers.outputs.cache-hit != 'true'
+      - run: npx playwright install-deps webkit
+        if: steps.browsers.outputs.cache-hit == 'true'
+      - run: npm run e2e:webkit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-webkit
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
   deploy:
-    # Every merge into main goes live once the unit, PWA and all e2e shard jobs pass on the merged code.
+    # Every merge into main goes live once the unit, PWA, WebKit and all e2e shard jobs pass on the merged code.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [build, pwa, e2e]
+    needs: [build, pwa, e2e, webkit]
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-production
@@ -111,7 +139,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Runs of two quick merges can finish in the wrong order: an older one must not replace a newer.
+      - id: newest
+        run: |
+          git fetch --depth=1 origin main
+          # Newer commits that change only .md files start no run of their own, so they do not count.
+          if git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- . ':(exclude)*.md'; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main has newer code; its own run deploys it."
+          fi
       - run: npx wrangler deploy
+        if: steps.newest.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
