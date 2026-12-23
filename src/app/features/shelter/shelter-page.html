@@ -237,6 +237,20 @@
   <h2>Додати на дитячий екран</h2>
   <fieldset class="kid-fieldset">
     <legend>Що показувати дитині</legend>
+    <label class="kid-check">
+      <input
+        type="checkbox"
+        [checked]="kidHasWhole() || kidWhole()"
+        [disabled]="kidHasWhole() || (!kidWhole() && kidNoRoom())"
+        (change)="kidWhole.set($any($event.target).checked)"
+      />
+      <span>
+        Увесь набір однією плиткою «Укриття»
+        @if (kidHasWhole()) {
+          <small>(уже на екрані)</small>
+        }
+      </span>
+    </label>
     @for (view of kidChoices(); track view.slot) {
       <label class="kid-check">
         <input
@@ -266,7 +280,7 @@
     <button
       type="button"
       class="vs-btn"
-      [disabled]="!kidWanted().length"
+      [disabled]="!kidWantedTiles().length"
       (click)="addToKidScreen()"
     >
       Додати

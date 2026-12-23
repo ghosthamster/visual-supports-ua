@@ -1,27 +1,5 @@
-import {
-  createBoardTile,
-  createScaleTile,
-  createStoryTile,
-  createTalkTile,
-  type KidTileConfig,
-  MAX_KID_TILES,
-} from '../kid-home/kid-home-config';
+import { type KidTileConfig, MAX_KID_TILES } from '../kid-home/kid-home-config';
 import type { ShelterSlot } from '../../core/shelter-pack';
-
-/** The child-screen tile for a slot's item. */
-export function shelterKidTile(slot: ShelterSlot, id: string): KidTileConfig {
-  switch (slot) {
-    case 'board':
-      return createBoardTile(id);
-    case 'talk':
-      return createTalkTile(id);
-    case 'scale':
-      return createScaleTile(id);
-    case 'story0':
-    case 'story1':
-      return createStoryTile(id);
-  }
-}
 
 /** Slots whose tile is added by default in the «Додати на дитячий екран» checklist. */
 export const SHELTER_KID_DEFAULT_SLOTS: readonly ShelterSlot[] = ['board', 'talk'];

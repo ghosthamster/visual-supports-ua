@@ -10,11 +10,13 @@ import { KeyringRepository } from '../core/services/keyring-repository';
 import { PassportRepository } from '../core/services/passport-repository';
 import { ScaleRepository } from '../core/services/scale-repository';
 import { StoryRepository } from '../core/services/story-repository';
+import { TalkBoardRepository } from '../core/services/talk-board-repository';
 import { KeyringsListPage } from './keyrings/keyrings-list-page';
 import { PassportsListPage } from './passports/passports-list-page';
 import { ScalesListPage } from './scales/scales-list-page';
 import { ProfilePanel } from './settings/profile-panel';
 import { StoriesListPage } from './stories/stories-list-page';
+import { TalkList } from './talk/talk-list';
 
 /**
  * When IndexedDB is unavailable (private mode, an upgrade another tab blocks) a Dexie live query
@@ -28,6 +30,7 @@ describe('list pages without a working database', () => {
     ['scales', ScalesListPage, 'Не вдалося відкрити збережені шкали'],
     ['keyrings', KeyringsListPage, 'Не вдалося відкрити збережені набори'],
     ['passports', PassportsListPage, 'Не вдалося відкрити збережені паспорти'],
+    ['talk boards', TalkList, 'Не вдалося відкрити збережені дошки'],
   ];
 
   function configure(page: string, source: () => unknown) {
@@ -37,6 +40,7 @@ describe('list pages without a working database', () => {
       scales: [ScaleRepository, { scales: source(), create: vi.fn() }],
       keyrings: [KeyringRepository, { sets: source(), create: vi.fn() }],
       passports: [PassportRepository, { passports: source(), create: vi.fn() }],
+      'talk boards': [TalkBoardRepository, { boards: source(), create: vi.fn() }],
     } as const;
     const [token, value] = stubs[page as keyof typeof stubs];
     TestBed.configureTestingModule({

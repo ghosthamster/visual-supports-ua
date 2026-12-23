@@ -301,6 +301,37 @@
     </div>
 
     <div class="picker-group">
+      <h3>Укриття</h3>
+      @if (shelterItems().length) {
+        @let shelterAdded = selectedIds().has('shelter');
+        <div class="option-card vs-tile" [class.is-added]="shelterAdded">
+          <span class="option-thumb" aria-hidden="true">
+            <app-kid-tile-visual kind="shelter" />
+          </span>
+          <div class="option-info">
+            <strong class="option-title">Увесь набір для укриття</strong>
+            <span class="option-meta">Одна плитка відкриває всі його частини</span>
+          </div>
+          <button
+            type="button"
+            class="pick-btn"
+            [class.is-on]="shelterAdded"
+            [attr.aria-pressed]="shelterAdded"
+            [disabled]="!shelterAdded && isFull()"
+            (click)="toggleShelter()"
+          >
+            {{ shelterAdded ? 'Прибрати укриття' : 'Додати укриття' }}
+          </button>
+        </div>
+      } @else {
+        <p class="empty-note">
+          Набору для укриття ще немає.
+          <a routerLink="/shelter" class="inline-link">Перейти до укриття</a>
+        </p>
+      }
+    </div>
+
+    <div class="picker-group">
       <h3>Ігри</h3>
       @let gamesAdded = selectedIds().has('games');
       <div class="option-card vs-tile" [class.is-added]="gamesAdded">
