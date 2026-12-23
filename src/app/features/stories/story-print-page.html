@@ -67,63 +67,14 @@
 
     @if (attribution() !== undefined) {
       <div class="sheets-preview">
-        @for (sheet of sheets(); track sheet.sheetNumber) {
-          <app-print-sheet
-            [attribution]="attribution()!"
-            [showCutMarks]="perSheet() > 1 && cutLines()"
-            [showVelcroDots]="false"
-            [matchPrintLayout]="true"
-            [isLast]="$last"
-          >
-            <div
-              class="story-sheet-grid"
-              [class.per-1]="perSheet() === 1"
-              [class.per-2]="perSheet() === 2"
-              [class.per-4]="perSheet() === 4"
-              [class.show-cuts]="perSheet() > 1 && cutLines()"
-            >
-              @for (cell of sheet.cells; track cell.pageNumber) {
-                @let pics = visibleSymbols(cell.page.symbolIds);
-                <section
-                  #bookletPage
-                  class="booklet-page"
-                  [attr.data-page]="cell.pageNumber"
-                  [class.is-overflowing]="overflowingSet().has(cell.pageNumber)"
-                >
-                  <header class="booklet-head">
-                    <span class="booklet-title">{{ story.title }}</span>
-                    <span class="booklet-num">{{ cell.pageNumber }} / {{ totalPages() }}</span>
-                  </header>
-
-                  @if (pics.length) {
-                    <div class="booklet-pictures" [class.is-pair]="pics.length === 2">
-                      @for (pic of pics; track pic.id + '-' + $index) {
-                        <div class="booklet-pic">
-                          <img
-                            crossorigin="anonymous"
-                            [src]="pic.src"
-                            [alt]="pic.alt"
-                            (load)="checkOverflow()"
-                          />
-                        </div>
-                      }
-                    </div>
-                  }
-
-                  <p
-                    class="booklet-text"
-                    [class.size-m]="story.style.fontSize === 'M'"
-                    [class.size-l]="story.style.fontSize === 'L'"
-                    [class.size-xl]="story.style.fontSize === 'XL'"
-                    [style.font-family]="story.style.fontFamily || null"
-                  >
-                    {{ textFor(cell.page.text) }}
-                  </p>
-                </section>
-              }
-            </div>
-          </app-print-sheet>
-        }
+        <app-story-sheets
+          [story]="story"
+          [images]="session.images()"
+          [labels]="session.labels()"
+          [perSheet]="perSheet()"
+          [cutLines]="cutLines()"
+          [attribution]="attribution()!"
+        />
       </div>
     }
   }

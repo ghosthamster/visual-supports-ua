@@ -280,6 +280,10 @@ for (const theme of [...THEMES, 'contrast']) {
     await page.getByRole('button', { name: 'Додати на дитячий екран' }).click();
     await expect(page.getByRole('dialog', { name: 'Додати на дитячий екран' })).toBeVisible();
     await expectNoSeriousViolations(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'Надрукувати весь набір' }).click();
+    await expect(page.locator('.print-sheet').first()).toBeVisible();
+    await expectNoSeriousViolations(page);
   });
 }
 

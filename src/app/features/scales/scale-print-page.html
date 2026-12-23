@@ -13,12 +13,7 @@
 
     <label class="option-control">
       <span>Формат друку</span>
-      <select
-        #modeSelect
-        class="vs-control"
-        [value]="mode()"
-        (change)="setMode(modeSelect.value)"
-      >
+      <select #modeSelect class="vs-control" [value]="mode()" (change)="setMode(modeSelect.value)">
         <option value="poster">Плакат A4 (1 на аркуші)</option>
         <option value="cards2">Картки для вирізання (2 на аркуші)</option>
       </select>
@@ -31,12 +26,7 @@
       </label>
     }
 
-    <button
-      type="button"
-      class="vs-btn"
-      [disabled]="attribution() === undefined"
-      (click)="print()"
-    >
+    <button type="button" class="vs-btn" [disabled]="attribution() === undefined" (click)="print()">
       Друкувати
     </button>
   </div>
@@ -54,47 +44,7 @@
         [isLast]="true"
       >
         @if (mode() === 'poster') {
-          <section class="poster">
-            <header class="poster-head">
-              <h2>{{ current.title }}</h2>
-            </header>
-
-            <div
-              class="poster-levels"
-              [class.is-horizontal]="current.orientation === 'horizontal'"
-              [style.--count]="current.levels.length"
-            >
-              @for (level of current.levels; track level.number) {
-                <article class="poster-level" [style.--level-color]="level.color">
-                  <div
-                    class="poster-num"
-                    [style.background]="level.color"
-                    [style.color]="badgeTextColor(level.color)"
-                  >
-                    {{ level.number }}
-                  </div>
-
-                  @if (level.symbolId && images().get(level.symbolId); as url) {
-                    <div class="poster-pic">
-                      <img crossorigin="anonymous" [src]="url" alt="" />
-                    </div>
-                  }
-
-                  <div class="poster-copy">
-                    <h3 class="poster-label">{{ level.label }}</h3>
-                    @if (level.description) {
-                      <p class="poster-desc">{{ level.description }}</p>
-                    }
-                    @if (level.strategy) {
-                      <p class="poster-strategy">
-                        <strong>Що можна зробити:</strong> {{ level.strategy }}
-                      </p>
-                    }
-                  </div>
-                </article>
-              }
-            </div>
-          </section>
+          <app-scale-poster [scale]="current" [images]="images()" />
         } @else {
           <div class="cards-grid" [class.show-cuts]="cutLines()">
             @for (copy of cardCopies; track copy) {
