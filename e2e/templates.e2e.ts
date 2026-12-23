@@ -72,7 +72,7 @@ test.describe('ready boards gallery', () => {
       ).toBeVisible();
     }
 
-    await page.getByRole('link', { name: 'Показати дітям' }).click();
+    await page.getByRole('link', { name: 'Показати дитині' }).click();
     await page.waitForURL(/\/board\/[^/]+\/show$/);
     const dialog = page.getByRole('dialog', { name: /Режим показу/ });
     await expect(dialog).toBeVisible();
@@ -172,7 +172,7 @@ test.describe('ready boards gallery', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await createFromGallery(page, 'Гігієна', 'Розчесатися');
     await page.getByRole('button', { name: 'По одному кроку' }).click();
-    await page.getByRole('link', { name: 'Показати дітям' }).click();
+    await page.getByRole('link', { name: 'Показати дитині' }).click();
     const slot = page.locator('.step-slot');
     await expect(slot).toBeVisible();
     await expect(slot).toHaveCSS('animation-name', 'none');
@@ -188,7 +188,7 @@ test.describe('ready boards gallery', () => {
       .getByRole('button', { name: 'По одному кроку' })
       .click();
     await page.keyboard.press('Escape');
-    await page.getByRole('link', { name: 'Показати дітям' }).click();
+    await page.getByRole('link', { name: 'Показати дитині' }).click();
     const dialog = page.getByRole('dialog', { name: /Режим показу/ });
     await expect(dialog.getByText('Крок 1 з 8')).toBeVisible();
     const next = dialog.getByRole('button', { name: 'Готово, далі' });
@@ -203,7 +203,7 @@ test.describe('ready boards gallery', () => {
   test('the view list stays on screen on a phone, with and without progress', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await createFromGallery(page, 'Гігієна', 'Мити руки крок за кроком');
-    await page.getByRole('link', { name: 'Показати дітям' }).click();
+    await page.getByRole('link', { name: 'Показати дитині' }).click();
     const dialog = page.getByRole('dialog', { name: /Режим показу/ });
     const switchButton = dialog.getByRole('button', { name: /^Вигляд розкладу/ });
     const panel = dialog.locator('.panel');
@@ -254,7 +254,7 @@ test.describe('ready boards gallery', () => {
   test('the progress badge does not run under the five toolbar buttons', async ({ page }) => {
     await page.setViewportSize({ width: 680, height: 800 });
     await createFromGallery(page, 'Гігієна', 'Мити руки крок за кроком');
-    await page.getByRole('link', { name: 'Показати дітям' }).click();
+    await page.getByRole('link', { name: 'Показати дитині' }).click();
     const dialog = page.getByRole('dialog', { name: /Режим показу/ });
     await dialog.locator('button.symbol-card').first().click();
     await expect(dialog.getByText('Готово: 1 / 7')).toBeVisible();
@@ -299,7 +299,7 @@ test.describe('ready boards gallery', () => {
 
     // The step view in show mode, on a step and on the finish screen.
     await createFromGallery(page, 'Гігієна', 'Розчесатися');
-    await page.getByRole('link', { name: 'Показати дітям' }).click();
+    await page.getByRole('link', { name: 'Показати дитині' }).click();
     const dialog = page.getByRole('dialog', { name: /Режим показу/ });
     await dialog.getByRole('button', { name: /^Вигляд розкладу/ }).click();
     await check();

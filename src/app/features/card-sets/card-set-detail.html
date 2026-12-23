@@ -94,8 +94,8 @@
         </fieldset>
 
         <fieldset class="control-group">
-          <legend class="control-label">Регістр літер</legend>
-          <div class="segmented" role="group" aria-label="Регістр літер">
+          <legend class="control-label">Великі чи малі літери</legend>
+          <div class="segmented" role="group" aria-label="Великі чи малі літери">
             @for (lc of letterCases; track lc.value) {
               <button
                 type="button"
@@ -131,8 +131,8 @@
       <div class="toggles-row">
         <div class="switch-card">
           <div class="switch-copy">
-            <span class="switch-title" id="fitzgerald-border-label">Кольорова рамка за категорією</span>
-            <span class="switch-hint">Ключ Фіцджеральда для швидкого пошуку очима</span>
+            <span class="switch-title" id="fitzgerald-border-label">Колір рамки за типом слова</span>
+            <span class="switch-hint">Допомагає швидко знайти слово очима (ключ Фіцджеральда)</span>
           </div>
           <button
             type="button"
@@ -167,7 +167,7 @@
       </div>
 
       @if (coloredBorder()) {
-        <div class="fitzgerald-legend" aria-label="Пояснення кольорів рамок за ключем Фіцджеральда">
+        <div class="fitzgerald-legend" aria-label="Пояснення кольорів рамок за типом слова">
           @for (spec of fitzgeraldKey; track spec.group) {
             <span class="legend-chip">
               <span

@@ -41,7 +41,7 @@ test('create, label, copy and show independent days', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('button', { name: 'Вівторок, 1 картка' })).toBeVisible();
   await checkAccessibility(page);
-  await page.getByRole('link', { name: 'Показати дітям' }).click();
+  await page.getByRole('link', { name: 'Показати дитині' }).click();
   await expect(page.locator('.day-nav')).toContainText('Понеділок');
   await expect(page.locator('.note')).toHaveText('Взяти пляшку');
   await checkAccessibility(page);
@@ -293,7 +293,7 @@ test('667×375 landscape phone keeps a whole card on screen under a long note', 
   // The sticky «Налаштування дошки» bar would cover the week on a short screen.
   await expect(page.locator('.week-editor .open-sheet')).toHaveCSS('position', 'static');
   await page.getByLabel(/Нотатка на день/).fill('ж'.repeat(60));
-  await page.getByRole('link', { name: 'Показати дітям' }).click();
+  await page.getByRole('link', { name: 'Показати дитині' }).click();
   await expect(page.locator('.day-nav')).toContainText('Понеділок');
   await expect(page.locator('.note')).toBeVisible();
   const whole = await page.evaluate(() => {
