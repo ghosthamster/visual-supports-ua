@@ -124,7 +124,7 @@
     </button>
   }
 
-  <div class="kid-content">
+  <div class="kid-content" (mousedown)="keepFocusAfterSwitch($event)">
     <div class="kid-stage">
       @if (!loaded()) {
         <h1 class="sr-only">Дитячий екран</h1>
