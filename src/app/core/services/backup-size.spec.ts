@@ -72,4 +72,31 @@ describe('serialized backup size', () => {
     await db.symbols.put(photo(2900));
     await expect(service.exportBackup()).rejects.toThrow('навіть без записів');
   });
+
+  it('writes exactly the JSON that serializing everything at once would give', async () => {
+    const id = await TestBed.inject(RecordingRepository).add(
+      new Blob(['OggS', new Uint8Array(1500)], { type: 'audio/ogg' }),
+      1000,
+    );
+    await TestBed.inject(TalkBoardRepository).create('Дошка', [
+      { symbolId: 'photo:1', label: 'а "лапки" \\ binary-0', recordingId: id },
+    ]);
+    // Sizes around a multiple of three bytes cover every base64 padding.
+    const sizes = [30, 31, 32];
+    await db.symbols.bulkAdd(
+      sizes.map((size, i) => ({ ...photo(size), id: `photo:${i}`, labelUk: `"binary-${i}"` })),
+    );
+    const text = await (await service.exportBackup()).text();
+    const backup = JSON.parse(text);
+    expect(JSON.stringify(backup)).toBe(text);
+    const encoded = await Promise.all(
+      (await db.symbols.toArray()).map(async ({ imageBlob: blob }) =>
+        btoa(String.fromCharCode(...new Uint8Array(await blob!.arrayBuffer()))),
+      ),
+    );
+    expect(backup.symbols.map((symbol: { imageBase64: string }) => symbol.imageBase64)).toEqual(
+      encoded.map((data) => `data:image/jpeg;base64,${data}`),
+    );
+    expect(backup.recordings[0].audioBase64).toMatch(/^data:audio\/ogg;base64,T2dnUw/);
+  });
 });
