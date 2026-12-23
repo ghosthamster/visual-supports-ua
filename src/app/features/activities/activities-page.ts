@@ -20,6 +20,7 @@ import {
 import { PrintHint } from '../boards/print-hint/print-hint';
 import { SymbolImage } from '../symbols/symbol-image';
 import { SymbolPicker } from '../symbols/symbol-picker';
+import { GAME_TOPICS } from '../games/game-topics';
 import {
   ActivityConfig,
   Category,
@@ -33,6 +34,7 @@ import {
   SEQUENCING_MAX_STEPS,
   SEQUENCING_MIN_STEPS,
   SequencingConfig,
+  SortingConfig,
   STARTER,
   STORAGE_KEY,
   TRACING_CASES,
@@ -74,6 +76,7 @@ export class ActivitiesPage {
   protected readonly tracingTextMax = TRACING_TEXT_MAX;
   protected readonly maxWords = MAX_WORDS;
   protected readonly maxWordLength = MAX_WORD_LENGTH;
+  protected readonly topics = GAME_TOPICS;
   protected readonly sequences = BUILTIN_SEQUENCES;
   protected readonly minSequenceSteps = SEQUENCING_MIN_STEPS;
   protected readonly maxSequenceSteps = SEQUENCING_MAX_STEPS;
@@ -87,8 +90,12 @@ export class ActivitiesPage {
   protected readonly type = computed(() => TYPES.find((t) => t.id === this.config().kind)!);
   protected readonly options = computed(() => this.config().options[this.config().kind]);
   /** How many of the chosen pictures this worksheet can use (photos have no line art). */
-  protected readonly available = computed(
-    () => usablePictures(this.config(), this.symbols()).length,
+  protected readonly available = computed(() =>
+    this.sortsTopics() ? this.type().max : usablePictures(this.config(), this.symbols()).length,
+  );
+  /** Sorting by ready topics brings its own columns and pictures. */
+  protected readonly sortsTopics = computed(
+    () => this.config().kind === 'sort' && this.config().sorting.source === 'topics',
   );
   protected readonly rowChoices = computed(() => rowChoices(this.config().tracing.size));
   protected readonly counts = computed(() => {
@@ -203,6 +210,19 @@ export class ActivitiesPage {
     // Bigger letters leave room for fewer ruled lines.
     tracing.rows = clampRows(tracing.rows, tracing.size);
     this.update({ tracing });
+  }
+
+  protected sorting(changes: Partial<SortingConfig>) {
+    this.update({ sorting: { ...this.config().sorting, ...changes } });
+  }
+
+  protected chooseTopic(index: number, id: string) {
+    const topics = [...this.config().sorting.topics];
+    // The unused third topic may be the chosen one: it takes the old topic, so all stay different.
+    const other = topics.indexOf(id);
+    if (other >= 0) topics[other] = topics[index];
+    topics[index] = id;
+    this.sorting({ topics });
   }
 
   protected connect(changes: Partial<ConnectConfig>) {
@@ -344,7 +364,7 @@ export class ActivitiesPage {
     }
     this.configure({
       seed:
-        kind === 'sort' || kind === 'pairs'
+        (kind === 'sort' && !this.sortsTopics()) || kind === 'pairs'
           ? nextShuffleSeed(pictures.slice(0, count), seed)
           : (seed + 1) >>> 0,
     });

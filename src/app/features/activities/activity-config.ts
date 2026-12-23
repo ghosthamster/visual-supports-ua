@@ -1,6 +1,7 @@
 import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
 import { ARASAAC_ATTRIBUTION, SymbolRecord } from '../../core/models';
 import { arasaacImageUrl, resolveVocabularyEntry } from '../card-sets/card-sets.data';
+import { GAME_TOPICS } from '../games/game-topics';
 import { BUILTIN_SEQUENCES } from './sequences';
 import { clampRows } from './tracing';
 
@@ -27,6 +28,13 @@ export interface Options {
 export interface Category {
   name: string;
   image: string | null;
+}
+
+export interface SortingConfig {
+  /** `topics`: columns and cards from the checked topics. `custom`: the teacher's own. */
+  source: 'topics' | 'custom';
+  /** Three different topic ids. The first `columns` of them are used. */
+  topics: string[];
 }
 
 export type ColouringLabel = 'none' | 'plain' | 'outline';
@@ -117,6 +125,7 @@ export interface ActivityConfig {
   boards: number;
   columns: number;
   categories: Category[];
+  sorting: SortingConfig;
   choices: number;
   colouring: ColouringConfig;
   tracing: TracingConfig;
@@ -171,6 +180,7 @@ const initial: ActivityConfig = {
   boards: 2,
   columns: 2,
   categories: ['Їжа', 'Іграшки', 'Одяг'].map((name) => ({ name, image: null })),
+  sorting: { source: 'topics', topics: ['topic:fruit', 'topic:toys', 'topic:clothes'] },
   choices: 4,
   colouring: { perPage: 2, label: 'plain' },
   tracing: {
@@ -253,6 +263,24 @@ function validConnect(value: ConnectConfig) {
   );
 }
 
+/** A topic can be retired later: it is replaced, and the rest of the settings stay. */
+function loadSorting(value: unknown, categories: unknown, pictures: unknown): SortingConfig {
+  const { source, topics } = isObject(value) ? value : {};
+  const stored = Array.isArray(topics) ? topics : [];
+  const known = GAME_TOPICS.map(({ id }) => id).filter((id) => stored.includes(id));
+  known.sort((a, b) => stored.indexOf(a) - stored.indexOf(b));
+  const spare = initial.sorting.topics.filter((id) => !known.includes(id));
+  // Settings saved before topics existed keep the columns and pictures the teacher chose.
+  const own =
+    JSON.stringify(categories) !== JSON.stringify(initial.categories) ||
+    (Array.isArray(pictures) && pictures.some((key) => !String(key).startsWith('word:')));
+  return {
+    source:
+      source === 'topics' || source === 'custom' ? source : own ? 'custom' : initial.sorting.source,
+    topics: [...known, ...spare].slice(0, 3),
+  };
+}
+
 export function loadConfig(storage: Storage | null): ActivityConfig {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
@@ -269,6 +297,7 @@ export function loadConfig(storage: Storage | null): ActivityConfig {
       sequencing: stored['sequencing'] === undefined ? initial.sequencing : stored['sequencing'],
       connect: stored['connect'] === undefined ? initial.connect : stored['connect'],
     } as ActivityConfig;
+    value.sorting = loadSorting(stored['sorting'], value.categories, value.pictures);
     if (
       validColouring(value.colouring) &&
       validTracing(value.tracing) &&

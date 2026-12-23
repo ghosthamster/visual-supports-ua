@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { TRACING_ADVANCES } from '../src/app/features/activities/tracing';
-import { COLOUR_PNG, expect, horizontalOverflow, test } from './fixtures';
+import { GAME_TOPICS } from '../src/app/features/games/game-topics';
+import { brokenWords, COLOUR_PNG, expect, horizontalOverflow, test } from './fixtures';
 
 async function start(page: Page, activity: string) {
   await page.goto('/activities');
@@ -99,7 +100,11 @@ test('lotto prints six different 4×4 boards and a sheet of calling cards', asyn
 test('sorting prints named categories with optional saved pictures and a cut strip', async ({
   page,
 }) => {
-  await start(page, 'Сортування');
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Сортування', exact: true }).click();
+  await page.getByLabel('Що сортувати').selectOption({ label: 'Мої категорії й малюнки' });
+  await page.getByLabel('Замінити малюнки набором').selectOption('school-day');
+  await page.getByRole('button', { name: 'Застосувати' }).click();
   await page.getByLabel('Кількість категорій').selectOption({ label: '3' });
   await page.getByLabel('Категорія 1', { exact: true }).fill('Напої');
   await page.getByRole('button', { name: 'Вибрати малюнок для категорії 1' }).click();
@@ -115,6 +120,58 @@ test('sorting prints named categories with optional saved pictures and a cut str
   await expect(page.locator('.strip .cut')).toHaveCount(6);
   await expect(page.locator('.crop-mark')).toHaveCount(4);
   await checkPrint(page, 1);
+});
+
+test('sorting: ready topics fill both the columns and the cards', async ({ page }) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Сортування', exact: true }).click();
+  await page.getByLabel('Кількість категорій').selectOption({ label: '3' });
+  await page.getByLabel('Кількість карток').selectOption({ label: '8' });
+  const names = ['Звірі (ссавці)', 'Музичні інструменти', 'Шкільне приладдя'];
+  for (const [i, label] of names.entries()) {
+    await page.getByLabel('Тема ' + (i + 1)).selectOption({ label });
+  }
+  await expect(page.locator('.column strong')).toHaveText(names);
+  await expect(page.locator('.strip .cut')).toHaveCount(8);
+  const labels = names.flatMap((name) => GAME_TOPICS.find((t) => t.name === name)!.labels);
+  for (const card of await page.locator('.strip .cut span').allTextContents()) {
+    expect(labels).toContain(card.toLocaleLowerCase('uk-UA'));
+  }
+  const saved = await order(page);
+  await page.reload();
+  await expect(page.locator('.column strong')).toHaveText(names);
+  expect(await order(page)).toEqual(saved);
+  expect(await brokenWords(page.locator('.categories'))).toEqual([]);
+  await checkPrint(page, 1);
+});
+
+test('sorting: animals under food and toys are named and not printed', async ({ page }) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Сортування', exact: true }).click();
+  await page.getByLabel('Що сортувати').selectOption({ label: 'Мої категорії й малюнки' });
+  const print = page.getByRole('button', { name: 'Друкувати' });
+  await expect(print).toBeEnabled();
+  await page.getByLabel('Замінити малюнки набором').selectOption({ label: 'Тварини' });
+  await page.getByRole('button', { name: 'Застосувати' }).click();
+  await expect(page.locator('.hint')).toContainText('не підходять до жодної категорії: кіт');
+  await expect(print).toBeDisabled();
+  await page.getByLabel('Категорія 2', { exact: true }).fill('Тварини');
+  await expect(page.locator('.print-sheet')).toHaveCount(1);
+  await expect(print).toBeEnabled();
+});
+
+test('sorting: settings stored before the topics open with the own columns', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('vs.activities.v1')) return;
+    const names = ['Напої', 'Солоне', 'Одяг'];
+    localStorage.setItem(
+      'vs.activities.v1',
+      JSON.stringify({ kind: 'sort', categories: names.map((name) => ({ name, image: null })) }),
+    );
+  });
+  await page.goto('/activities');
+  await expect(page.locator('.column strong')).toHaveText(['Напої', 'Солоне']);
+  await expect(page.getByLabel('Категорія 1', { exact: true })).toHaveValue('Напої');
 });
 
 test('find the same prints one target among five options in each row', async ({ page }) => {

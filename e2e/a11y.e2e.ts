@@ -222,6 +222,7 @@ for (const theme of THEMES) {
 
     for (const [name, button] of [
       ['colouring pages', 'Розмальовка'],
+      ['sorting worksheet', 'Сортування'],
       ['tracing worksheet', 'Пиши по пунктиру'],
       ['sequencing worksheet', 'Послідовність'],
       ['connect worksheet', 'З’єднай лінією'],
