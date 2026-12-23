@@ -165,6 +165,7 @@ describe('BackupService', () => {
         recordings: 0,
         passports: 0,
         recordingsOmitted: 0,
+        photosMissing: 0,
         kidTiles: 0,
       });
       await backups.importBackup(old, 'merge');
@@ -273,6 +274,7 @@ describe('BackupService', () => {
       recordings: 0,
       passports: 0,
       recordingsOmitted: 0,
+      photosMissing: 1,
       kidTiles: 0,
     });
     expect(await backups.localCounts()).toEqual({ ...counts, recordings: 0, passports: 0 });
@@ -449,6 +451,7 @@ describe('BackupService', () => {
       recordings: 0,
       passports: 0,
       recordingsOmitted: 0,
+      photosMissing: 1,
       kidTiles: 0,
     });
     await expect(backups.inspectBackup(new Blob(['{']))).rejects.toThrow('пошкоджено');
@@ -549,6 +552,118 @@ describe('BackupService', () => {
     const merged = await db.symbols.get(local.id);
     expect(merged).toMatchObject({ ...local, imageVersion: 'cached' });
     expect(await merged?.imageBlob?.text()).toBe('cached');
+  });
+
+  it('leaves the record of an unreadable local photo alone, and keeps the address of a pictogram', async () => {
+    const lost = new Blob(['cached'], { type: 'image/png' });
+    lost.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotFoundError'));
+    const pictogram: SymbolRecord = {
+      ...photo,
+      id: 'arasaac:2349',
+      source: 'arasaac',
+      sourceId: '2349',
+      imageUrl: 'https://static.arasaac.org/pictograms/2349/2349_500.png',
+    };
+    const stored = [photo, pictogram].map((symbol) => ({
+      ...symbol,
+      lastUsedAt: 1,
+      imageBlob: lost,
+      imageVersion: 'cached',
+    }));
+    await db.symbols.bulkAdd(stored);
+    vi.spyOn(db.symbols, 'bulkGet').mockResolvedValueOnce(stored);
+    const file = new Blob([JSON.stringify({ ...empty, symbols: [photo, pictogram] })]);
+    await backups.importBackup(file, 'merge');
+    vi.restoreAllMocks();
+    const [keptPhoto, keptPictogram] = await db.symbols.bulkGet([photo.id, pictogram.id]);
+    expect(keptPhoto).toMatchObject({ lastUsedAt: 1, imageVersion: 'cached' });
+    expect(await keptPhoto?.imageBlob?.text()).toBe('cached');
+    expect(keptPictogram).toMatchObject({ lastUsedAt: 500, imageUrl: pictogram.imageUrl });
+    expect(keptPictogram?.imageBlob).toBeUndefined();
+  });
+
+  it('restores an unreadable local photo from the backup', async () => {
+    const bytes = await imageBlob('image/jpeg').arrayBuffer();
+    const lost = new Blob([bytes], { type: 'image/jpeg' });
+    lost.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotFoundError'));
+    vi.spyOn(db.symbols, 'bulkGet').mockResolvedValueOnce([{ ...photo, imageBlob: lost }]);
+    const imageBase64 = `data:image/jpeg;base64,${btoa(String.fromCharCode(...new Uint8Array(bytes)))}`;
+    const file = new Blob([JSON.stringify({ ...empty, symbols: [{ ...photo, imageBase64 }] })]);
+    await backups.importBackup(file, 'merge');
+    expect(await db.symbols.toCollection().primaryKeys()).toEqual([photo.id]);
+    expect(await (await db.symbols.get(photo.id))?.imageBlob?.arrayBuffer()).toEqual(bytes);
+  });
+
+  describe('a photo that can no longer be read', () => {
+    const jpeg = imageBlob('image/jpeg', [1, 2, 3]);
+    const gone = () =>
+      Object.assign(new Blob([jpeg], { type: 'image/jpeg' }), {
+        arrayBuffer: () => Promise.reject(new DOMException('gone', 'NotFoundError')),
+      });
+    const good: SymbolRecord = { ...photo, id: 'photo:good', labelUk: 'школа' };
+
+    /** Exports a board with a lost photo beside a good one, as the browser would read them. */
+    async function exportWithLostPhoto(retried?: SymbolRecord) {
+      await db.symbols.bulkAdd([
+        { ...photo, imageBlob: jpeg, imageVersion: '1' },
+        { ...good, imageBlob: jpeg, imageVersion: '1' },
+      ]);
+      const created = await boards.create('firstThen');
+      const [first, then] = created.items;
+      created.items = [
+        { ...first, symbolId: photo.id },
+        { ...then, symbolId: good.id },
+      ];
+      const board = await boards.save(created);
+      const records = await db.symbols.toArray();
+      const lost = records.map((record) =>
+        record.id === photo.id ? { ...record, imageBlob: gone() } : record,
+      );
+      vi.spyOn(db.symbols, 'toArray').mockResolvedValueOnce(lost);
+      vi.spyOn(db.symbols, 'get').mockResolvedValueOnce(
+        retried ?? lost.find(({ id }) => id === photo.id),
+      );
+      const onUnreadable = vi.fn();
+      const file = await backups.exportBackup({ onUnreadable });
+      vi.restoreAllMocks();
+      return { board, file, onUnreadable };
+    }
+
+    it('does not stop the backup: its label stays in the file and the teacher is told', async () => {
+      const { file, onUnreadable } = await exportWithLostPhoto();
+      expect(onUnreadable.mock.calls).toEqual([[{ photos: ['фото'], recordings: 0 }]]);
+      const { symbols }: BackupFile = JSON.parse(await file.text());
+      const lost = symbols.find(({ id }) => id === photo.id);
+      expect(lost).toEqual(photo);
+      expect(symbols.find(({ id }) => id === good.id)?.imageBase64).toMatch(/^data:image\/jpeg/);
+      expect(await backups.inspectBackup(file)).toMatchObject({ symbols: 2, photosMissing: 1 });
+    });
+
+    it('is read once more, because another tab may have written it again meanwhile', async () => {
+      const { file, onUnreadable } = await exportWithLostPhoto({ ...photo, imageBlob: jpeg });
+      expect(onUnreadable).not.toHaveBeenCalled();
+      expect(await backups.inspectBackup(file)).toMatchObject({ photosMissing: 0 });
+    });
+
+    it('comes back from a full restore as a picture with only a label', async () => {
+      const { board, file } = await exportWithLostPhoto();
+      await backups.importBackup(file, 'replace');
+      expect(await boards.get(board.id)).toEqual(board);
+      expect(await db.symbols.get(photo.id)).toEqual(photo);
+      expect((await db.symbols.get(good.id))?.imageBlob?.size).toBe(jpeg.size);
+    });
+
+    it('merges into an empty device, and never replaces the picture where one still is', async () => {
+      const { board, file } = await exportWithLostPhoto();
+      await backups.importBackup(file, 'merge');
+      expect((await db.symbols.get(photo.id))?.imageBlob?.size).toBe(jpeg.size);
+      expect(await db.symbols.count()).toBe(2);
+
+      await backups.clearAll();
+      await backups.importBackup(file, 'merge');
+      expect(await boards.get(board.id)).toEqual(board);
+      expect(await db.symbols.get(photo.id)).toEqual(photo);
+    });
   });
 
   it('keeps a local rename while taking newer imported usage, favourite and image', async () => {
@@ -664,6 +779,7 @@ describe('BackupService', () => {
       recordings: 0,
       passports: 0,
       recordingsOmitted: 0,
+      photosMissing: 0,
       kidTiles: 0,
     });
     await backups.importBackup(v1, 'merge');

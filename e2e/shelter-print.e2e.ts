@@ -90,7 +90,7 @@ test.describe('the shelter pack in one print job', () => {
     test(`fits a ${width}px phone`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await openPrint(page);
-      expect(await horizontalOverflow(page)).toBe(0);
+      await expect.poll(() => horizontalOverflow(page)).toBe(0);
     });
   }
 });

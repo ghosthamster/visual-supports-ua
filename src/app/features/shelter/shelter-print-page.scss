@@ -75,17 +75,17 @@ fieldset {
   }
 
   .paper {
-    --paper-width: 210mm;
+    --paper-mm: 210;
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
-    width: var(--paper-width);
+    width: calc(var(--paper-mm) * 1mm);
     margin-inline: auto;
-    zoom: min(1, calc((100vw - var(--space-10)) / var(--paper-width)));
+    zoom: min(1, calc(var(--screen-mm, 297) / var(--paper-mm)));
   }
 
   .landscape .paper {
-    --paper-width: 297mm;
+    --paper-mm: 297;
   }
 }
 

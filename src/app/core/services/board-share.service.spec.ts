@@ -119,6 +119,29 @@ describe('BoardShareService', () => {
     expect(JSON.stringify(decoded)).not.toContain('base64');
   });
 
+  it('shares the rest when a photo can no longer be read', async () => {
+    const records = await db.symbols.toArray();
+    const lost = records.map((record) => ({
+      ...record,
+      ...(record.imageBlob && {
+        imageBlob: Object.assign(new Blob(['x'], { type: record.imageBlob.type }), {
+          arrayBuffer: () => Promise.reject(new DOMException('gone', 'NotFoundError')),
+        }),
+      }),
+    }));
+    const find = (id: string) => lost.find((record) => record.id === id);
+    vi.spyOn(db.symbols, 'bulkGet').mockImplementation(((ids: string[]) =>
+      Promise.resolve(ids.map(find))) as never);
+    vi.spyOn(db.symbols, 'get').mockImplementation(((id: string) =>
+      Promise.resolve(find(id))) as never);
+    const file = await service.buildFile(board(), true);
+    vi.restoreAllMocks();
+    expect(file.photoSlots).toBe(1);
+    const { board: shared } = boardShare(await service.readFile(file.blob));
+    expect(shared.items[0]).toMatchObject({ symbolId: 'arasaac:2248' });
+    expect(shared.items[1].symbolId).toBeNull();
+  });
+
   it('round-trips day boundaries, labels and notes with the usual file and link privacy rules', async () => {
     const days = [1, 0, 0, 1, 1].map((count) => ({ count, note: 'Школа' }));
     const original = board({ type: 'week', days });

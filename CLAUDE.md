@@ -72,7 +72,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - visible labels;
   - keyboard paths that work;
   - `aria-live` for status messages;
-  - focus moved sensibly after add, move or delete;
+  - focus moved sensibly after add, move or delete. Safari does not focus a clicked button;
+    `core/click-focus.ts` does, so a dialog can return the focus to `document.activeElement`;
   - layouts that work at 320–390 px wide with no horizontal scroll.
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
@@ -81,7 +82,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     button with `aria-describedby="print-hint"`;
   - size a label with `fitLabel` (`features/boards/label-fit.ts`), so no word is cut or broken;
   - a keyring label under a picture takes up to two lines before it gets smaller (`keyringLabelPt`);
-  - keep content away from the paper edge.
+  - keep content away from the paper edge;
+  - a preview shrinks to the screen with `fitPaperToScreen()` (`print-sheet/fit-paper.ts`) and unitless
+    `calc()`: older browsers cannot divide a length by a length.
 - **Stored data:**
   - Dexie schema is at **v8**. Add a new table with a new `version()`.
   - `voiceClips` stores re-downloadable shelter MP3 blobs by file name. Backups exclude it,
@@ -100,10 +103,17 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - A symbol record may hold only a picture's address. `PictureBackfill` finds such records (at
     start, when one is stored, when online again) and stores the image in the background, so a
     `create()` never has to fetch.
+  - Never store a Blob that was read from the database, not even through `update()` or `modify()` on
+    its record: in Safari that can lose its file for good. Store a copy (`core/in-memory.ts`), and
+    change a symbol only through `SymbolLibraryService`. It also reads a picture again when its
+    `<img>` reports an error, so a view needs no code for that.
   - An import prunes picture ids that neither the file nor (on merge) this device has, except
     on talk cells: those keep their label and recording and show as a label-only tile.
   - A file exported without recordings never deletes a local clip. A merge gives each incoming
     item a local clip by its words (never by position); a clip left unused waits for the sweep.
+  - One unreadable photo or recording never stops an export, a merge or a shared file. The backup
+    keeps such a photo's record without a picture, leaves the clip out with
+    `recordingsIncluded: false`, and the page says what to add again (`onUnreadable`).
   - The start-up sweep of unused recordings runs only when this is the only open tab (Web Locks,
     `RecordingRepository.sweepOrphansAtStartup`). An editor that keeps clips only in memory must
     tell it with `protectClips`.

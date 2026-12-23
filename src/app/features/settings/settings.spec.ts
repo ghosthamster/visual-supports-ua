@@ -220,7 +220,9 @@ describe('Settings', () => {
       await fixture.whenStable();
       expect(dialog().textContent).toContain('Записів голосу — 5');
       await click('Експортувати без записів голосу', dialog());
-      expect(backup.exportBackup).toHaveBeenCalledWith({ recordings: 'omit' });
+      expect(backup.exportBackup).toHaveBeenCalledWith(
+        expect.objectContaining({ recordings: 'omit' }),
+      );
       expect(root.textContent).toContain('без записів голосу (пропущено: 5)');
     });
 
@@ -233,7 +235,9 @@ describe('Settings', () => {
     it('exports without recordings on request and says so', async () => {
       await click('Зберегти резервну копію');
       await click('Експортувати без записів голосу', dialog());
-      expect(backup.exportBackup).toHaveBeenCalledWith({ recordings: 'omit' });
+      expect(backup.exportBackup).toHaveBeenCalledWith(
+        expect.objectContaining({ recordings: 'omit' }),
+      );
       expect(root.textContent).toContain('без записів голосу (пропущено: 3)');
     });
 
@@ -246,13 +250,17 @@ describe('Settings', () => {
       await click('Зберегти резервну копію');
       expect(dialog().textContent).toContain('Файл перевищує 250 МБ.');
       await click('Експортувати без записів голосу', dialog());
-      expect(backup.exportBackup).toHaveBeenLastCalledWith({ recordings: 'omit' });
+      expect(backup.exportBackup).toHaveBeenLastCalledWith(
+        expect.objectContaining({ recordings: 'omit' }),
+      );
     });
 
     it('a backup that fits is exported with the recordings, and the panel says so', async () => {
       backup.recordingExportInfo.mockResolvedValue({ count: 2, bytes: 5000, fits: true });
       await click('Зберегти резервну копію');
-      expect(backup.exportBackup).toHaveBeenCalledWith({ recordings: 'include' });
+      expect(backup.exportBackup).toHaveBeenCalledWith(
+        expect.objectContaining({ recordings: 'include' }),
+      );
       expect(root.textContent).toContain('разом із записами голосу (2)');
       expect(root.textContent).toContain('записи вашого голосу');
     });

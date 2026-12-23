@@ -1,5 +1,7 @@
-import { inject, Injectable, type OnDestroy } from '@angular/core';
+import { DOCUMENT, inject, Injectable, type OnDestroy } from '@angular/core';
+import Dexie from 'dexie';
 import { clearKeyringSymbol, keyringSetUsesSymbol } from '../keyring';
+import { inMemory } from '../in-memory';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
 import { clearPassportSymbol, passportUsesSymbol } from '../passport';
 import { recordingIdsOf } from '../recording';
@@ -85,7 +87,16 @@ interface CachedUrl {
   type: string;
   version?: string;
   refs: number;
+  /** Earlier addresses of the same picture. A view that still shows one of them is repaired too. */
+  retired: readonly string[];
+  /** Set once the stored picture was read again because {@link url} did not load. */
+  reread?: Promise<string | undefined>;
+  /** True when {@link reread} has ended. */
+  settled?: boolean;
 }
+
+/** How often a picture that cannot be read is read from the database again. */
+const REREAD_ATTEMPTS = 3;
 
 /** Local record id for a search pick; skin/hair variants get their own id. */
 export function pictogramId(pick: SymbolSearchResult): string {
@@ -100,7 +111,13 @@ export function pictogramId(pick: SymbolSearchResult): string {
 export class SymbolLibraryService implements OnDestroy {
   private readonly db = inject(APP_DB);
   private readonly client = inject(ArasaacClient);
+  private readonly document = inject(DOCUMENT);
   private readonly urls = new Map<string, CachedUrl>();
+
+  constructor() {
+    // Error events do not bubble. Capturing them here covers every view that shows a picture.
+    this.document.addEventListener('error', this.repairImage, true);
+  }
 
   /** `signal` cancels only the download: once the picture has arrived, it is stored. */
   async save(
@@ -112,7 +129,11 @@ export class SymbolLibraryService implements OnDestroy {
     const id = pictogramId(pick);
     const cached = await this.get(id);
     const label = requiredLabel(labelUk ?? cached?.labelUk ?? pick.labelUk);
-    const cachedBlob = cached?.imageUrl === pick.imageUrl ? cached.imageBlob : undefined;
+    // A picture whose file is gone (see inMemory) is downloaded again.
+    const cachedBlob =
+      cached?.imageBlob && cached.imageUrl === pick.imageUrl
+        ? await inMemory(cached.imageBlob).catch(() => undefined)
+        : undefined;
     const imageBlob = cachedBlob ?? (await this.client.fetchImageBlob(pick.imageUrl, signal));
     const imageVersion = cachedBlob && cached?.imageVersion ? cached.imageVersion : newId();
 
@@ -193,21 +214,43 @@ export class SymbolLibraryService implements OnDestroy {
     }
   }
 
-  async rename(id: string, labelUk: string): Promise<void> {
-    await this.db.symbols.update(id, { labelUk: requiredLabel(labelUk) });
+  rename(id: string, labelUk: string): Promise<void> {
+    return this.rewrite(id, () => ({ labelUk: requiredLabel(labelUk) }));
   }
 
-  async toggleFavourite(id: string): Promise<void> {
-    await this.db.symbols
-      .where('id')
-      .equals(id)
-      .modify((record) => {
-        record.favourite = !record.favourite;
-      });
+  toggleFavourite(id: string): Promise<void> {
+    return this.rewrite(id, ({ favourite }) => ({ favourite: !favourite }));
   }
 
-  async touch(id: string): Promise<void> {
-    await this.db.symbols.update(id, { lastUsedAt: Date.now() });
+  touch(id: string): Promise<void> {
+    return this.rewrite(id, () => ({ lastUsedAt: Date.now() }));
+  }
+
+  /** Changes a record in place. Never use `symbols.update` for one with a picture: see inMemory. */
+  private async rewrite(
+    id: string,
+    change: (record: SymbolRecord) => Partial<SymbolRecord>,
+  ): Promise<void> {
+    await this.db.transaction('rw', this.db.symbols, async () => {
+      const record = await this.db.symbols.get(id);
+      if (!record) return;
+      const next = { ...record, ...change(record) };
+      if (record.imageBlob) {
+        try {
+          next.imageBlob = await Dexie.waitFor(inMemory(record.imageBlob));
+        } catch {
+          if (!record.imageUrl) {
+            throw new Error(
+              'Не вдалося прочитати це фото на пристрої. Видаліть його й додайте знову.',
+            );
+          }
+          // The picture's file is gone. With only the address left, it is downloaded again.
+          delete next.imageBlob;
+          delete next.imageVersion;
+        }
+      }
+      await this.db.symbols.put(next);
+    });
   }
 
   async recent(limit = 20): Promise<SymbolRecord[]> {
@@ -366,8 +409,79 @@ export class SymbolLibraryService implements OnDestroy {
       type: blob.type,
       version: imageVersion,
       refs: (cached?.refs ?? 0) + 1,
+      retired: cached ? [...cached.retired, cached.url] : [],
     });
     return url;
+  }
+
+  /**
+   * In Safari a picture read from the database is a file on disk, and writing its record again
+   * (a new label, a star, the time of last use, also from another tab) replaces that file. An
+   * image that was about to load the old one then shows as broken. The picture is read again and
+   * shown from memory; only such pictures take memory.
+   *
+   * The view's own error handler hears of the error only when that did not help.
+   */
+  private readonly repairImage = (event: Event): void => {
+    const image = event.target as HTMLImageElement | null;
+    const failed = image?.src;
+    // The event sent below, for the view, is not trusted.
+    if (!event.isTrusted || image?.tagName !== 'IMG' || !failed?.startsWith('blob:')) return;
+    const fresh = this.replacementFor(failed);
+    if (!fresh) return;
+    event.stopImmediatePropagation();
+    void fresh.then((url) => {
+      if (image.src !== failed) return;
+      if (url) image.src = url;
+      else image.dispatchEvent(new Event('error'));
+    });
+  };
+
+  /** Another address for a picture that did not load; nothing if there is none to try. */
+  replacementFor(failed: string): Promise<string | undefined> | undefined {
+    for (const [id, cached] of this.urls) {
+      if (cached.retired.includes(failed)) return cached.reread ?? Promise.resolve(cached.url);
+      // Read again only once: what still does not load is not a picture. Until the new address is
+      // known, the views that show the same picture wait for it together.
+      if (cached.url === failed) {
+        return cached.reread && cached.settled
+          ? undefined
+          : (cached.reread ??= this.reread(id, cached));
+      }
+    }
+    return undefined;
+  }
+
+  private async reread(id: string, cached: CachedUrl): Promise<string | undefined> {
+    const copy = await this.readImage(id);
+    cached.settled = true;
+    // The last view let go, or another image took its place, during the read.
+    const current = this.urls.get(id);
+    if (current !== cached) return current?.url;
+    if (!copy) return undefined;
+    URL.revokeObjectURL(cached.url);
+    cached.retired = [...cached.retired, cached.url];
+    return (cached.url = URL.createObjectURL(copy));
+  }
+
+  private async readImage(id: string): Promise<Blob | undefined> {
+    try {
+      for (let attempt = 0; attempt < REREAD_ATTEMPTS; attempt++) {
+        const blob = (await this.get(id))?.imageBlob;
+        if (!blob) return undefined;
+        const copy = await inMemory(blob).catch(() => undefined);
+        // Without a copy, the record was written again during the read, or the file is gone.
+        if (copy) return copy;
+      }
+      // Earlier versions of the app could lose the file for good. A pictogram can be had again.
+      const { imageUrl } = (await this.get(id)) ?? {};
+      if (!imageUrl) return undefined;
+      const imageBlob = await this.client.fetchImageBlob(imageUrl);
+      await this.db.symbols.update(id, { imageBlob, imageVersion: newId() }).catch(() => undefined);
+      return imageBlob;
+    } catch {
+      return undefined;
+    }
   }
 
   releaseObjectUrl(id: string): void {
@@ -379,6 +493,7 @@ export class SymbolLibraryService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.document.removeEventListener('error', this.repairImage, true);
     for (const { url } of this.urls.values()) URL.revokeObjectURL(url);
     this.urls.clear();
   }

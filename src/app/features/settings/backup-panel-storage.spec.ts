@@ -98,6 +98,30 @@ describe('BackupPanel: protection of the data in the browser', () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toContain(STORAGE_FULL_MESSAGE);
   });
 
+  it('says which photos and how many recordings could not be saved', async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:backup');
+    backup.recordingExportInfo.mockResolvedValue({ count: 3, bytes: 1, fits: true });
+    backup.exportBackup.mockImplementation(async ({ onUnreadable }) => {
+      onUnreadable({ photos: ['Мама', 'Школа'], recordings: 1 });
+      return new Blob();
+    });
+    const fixture = await render(manager(true));
+    const root: HTMLElement = fixture.nativeElement;
+    Array.from(root.querySelectorAll('button'))
+      .find((button) => button.textContent.trim() === 'Зберегти резервну копію')!
+      .click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('p[role=status]')?.textContent).toBe(
+        'Резервну копію збережено разом із записами голосу (2).' +
+          ' Фото, які не вдалося прочитати на цьому пристрої: 2 («Мама», «Школа»).' +
+          ' У копії є лише підписи до них. Додайте ці фото знову.' +
+          ' Записи голосу, які не вдалося прочитати: 1. У копії їх немає. Запишіть їх знову.',
+      );
+    });
+  });
+
   it('keeps the download link alive for 30 s even if the panel is destroyed right after clicking', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     const revoke = vi.fn();

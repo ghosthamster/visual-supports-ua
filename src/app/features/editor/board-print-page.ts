@@ -35,6 +35,7 @@ import {
 import { PrintHint } from '../boards/print-hint/print-hint';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
+import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
 
 @Component({
   selector: 'app-board-print-page',
@@ -260,6 +261,7 @@ export class BoardPrintPage {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    fitPaperToScreen();
     inject(SettingsService)
       .load()
       .then((settings) => this.attribution.set(settings.attributionText))

@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
 import type { Table } from 'dexie';
+import { readablePicture } from '../in-memory';
 import {
   ARASAAC_ATTRIBUTION,
   type Board,
@@ -426,7 +427,9 @@ export class BoardShareService {
           keywords: record.keywords,
         };
         if (includePhotos && record.imageBlob && PHOTO_TYPES.includes(record.imageBlob.type)) {
-          shared.imageBase64 = await toDataUrl(record.imageBlob);
+          // Without a readable picture it is sent as if the photos were left out: only its label.
+          const image = await readablePicture(record, (id) => this.db.symbols.get(id));
+          if (image) shared.imageBase64 = await toDataUrl(image);
         }
         out.push(shared);
       }
