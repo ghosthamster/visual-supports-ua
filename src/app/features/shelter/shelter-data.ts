@@ -42,7 +42,7 @@ export const SHELTER_SCALE_TEMPLATE: ScaleTemplate = {
       color: GREEN_2,
       label: 'Легке хвилювання',
       description: 'Я трохи хвилююся, але можу почекати.',
-      vocabularyKey: 'запитати',
+      vocabularyKey: 'розгублений',
       strategy: 'Я роблю повільний вдих і видих.',
     },
     {
