@@ -4,8 +4,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
-  effect,
   inject,
   Injector,
   signal,
@@ -328,14 +328,12 @@ export class KidSetupPage {
   );
 
   constructor() {
-    // Once IndexedDB has loaded, silently drop references confirmed deleted from sources that
-    // loaded cleanly, while preserving references belonging to any source that failed to load.
-    effect(() => {
-      if (!this.loaded()) return;
+    // On leaving, silently drop references confirmed deleted from sources that loaded cleanly,
+    // while preserving references belonging to any source that failed to load. Not at once: the
+    // item may come back from the «Повернути» of another tab, before this page hears of it.
+    inject(DestroyRef).onDestroy(() => {
       const valid = this.activeConfigs();
-      if (valid.length !== this.config().tiles.length) {
-        this.commit(valid);
-      }
+      if (this.loaded() && valid.length !== this.config().tiles.length) this.commit(valid);
     });
   }
 

@@ -11,6 +11,7 @@ import {
   storeDraftRecordings,
 } from './recording-cleanup';
 import { SettingsService } from './settings.service';
+import { deleteWithUndo, type UndoDelete } from './undo-delete';
 
 export class BoardDeletedError extends Error {}
 export class BoardConflictError extends Error {}
@@ -370,32 +371,19 @@ export class BoardRepository {
     });
   }
 
-  /**
-   * Deletes the board together with the teacher recordings only it uses. Returns copies of its
-   * recordings: `restore` needs them to bring the board back with its voice.
-   */
-  async delete(id: string): Promise<ReadonlyMap<string, RecordingRecord>> {
-    const { boards } = this.db;
-    const clips = new Map<string, RecordingRecord>();
-    // Wait for commit before the live list drops the row that owns the confirm dialog.
-    await this.db.transaction('rw', recordingCleanupTables(this.db), async () => {
-      const board = await boards.get(id);
-      await boards.delete(id);
-      if (board) await retireRecordings(this.db, boardRecordingIds(board), clips);
-    });
-    return clips;
-  }
-
-  /**
-   * Puts a deleted board back as it was, with the recordings `delete` returned; what was deleted
-   * meanwhile (a picture) stays away.
-   */
-  async restore(board: Board, clips?: ReadonlyMap<string, RecordingRecord>): Promise<void> {
-    const { boards } = this.db;
-    await this.db.transaction('rw', this.referenceTables(), async () => {
-      // Already back, from another tab or a backup: that one may be newer.
-      if (await boards.get(board.id)) return;
-      await boards.add(await this.withoutDeadReferences(board, clips));
+  /** Deletes the board with the teacher recordings only it uses; the result brings it back. */
+  delete(id: string): Promise<UndoDelete | undefined> {
+    return deleteWithUndo(this.db, this.db.boards, id, {
+      pictures: boardSymbolIds,
+      clearPicture: clearBoardSymbol,
+      recordings: {
+        ids: boardRecordingIds,
+        map: (board, change) => ({
+          ...board,
+          items: board.items.map(change),
+          ...(board.reward ? { reward: change(board.reward) } : {}),
+        }),
+      },
     });
   }
 

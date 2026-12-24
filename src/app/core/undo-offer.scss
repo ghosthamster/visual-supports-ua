@@ -1,0 +1,68 @@
+/* No box of its own: in a page laid out as a grid the line below is the grid's item. */
+:host {
+  display: contents;
+}
+
+/* Nothing to say: the live region stays in the page (it must exist before its text) without a gap. */
+.idle {
+  position: absolute;
+}
+
+.status-note {
+  color: var(--color-primary);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.has-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  /* The focus scrolls here; the page's header is sticky. */
+  scroll-margin-top: 6rem;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+
+  > .status-note,
+  > .error {
+    flex: 1 1 12rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .vs-btn {
+    max-width: 100%;
+    padding-inline: var(--space-4);
+    scroll-margin-top: 10rem;
+  }
+}
+
+/* The offer stays under the header: the deleted item may be far down the list. */
+@media (min-width: 640px) and (min-height: 600.02px) {
+  .has-undo {
+    position: sticky;
+    top: 6rem;
+    z-index: 2;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .has-undo .vs-btn {
+    padding-inline: var(--space-3);
+    /* Clear of the navigation at the bottom of the screen, with «Сховати» below the button. */
+    scroll-margin-bottom: 10rem;
+  }
+}

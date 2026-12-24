@@ -3,11 +3,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   DOCUMENT,
   inject,
   Injector,
-  linkedSignal,
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -16,7 +14,6 @@ import { interval, map } from 'rxjs';
 import { LIVE_QUERY_TIMEOUT_MS, liveQuerySignal } from '../../core/live-query-signal';
 import type { Board, BoardType } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
-import { RemovalStatus } from '../../core/services/removal-status';
 import { BoardRepository } from '../../core/services/board-repository';
 import { BoardShareService } from '../../core/services/board-share.service';
 import { shareErrorMessage } from '../../core/share/board-share';
@@ -38,10 +35,10 @@ import { TemplateIllustration } from './template-illustration';
 import { TemplateTile } from './template-tile';
 import { WelcomeHero } from './welcome-hero';
 import { shouldShowWelcome, WelcomeState } from './welcome-state';
-import { swallowClicksBriefly } from '../../core/removal-focus';
 import { RevealAlert } from '../../core/reveal-alert';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
+import { UndoOffer } from '../../core/undo-offer';
 
 /** How long the first read of the saved boards may take before it counts as a storage failure. */
 export const BOARDS_TIMEOUT_MS = LIVE_QUERY_TIMEOUT_MS;
@@ -56,6 +53,7 @@ export const BOARDS_TIMEOUT_MS = LIVE_QUERY_TIMEOUT_MS;
     RouterLink,
     TemplateIllustration,
     TemplateTile,
+    UndoOffer,
     WelcomeHero,
   ],
   templateUrl: './library.html',
@@ -130,13 +128,6 @@ export class Library {
   private dragDepth = 0;
   protected readonly importError = signal('');
   protected readonly error = signal('');
-  /** Announced to screen readers after a board is deleted (set by the board card). */
-  private readonly removalStatus = inject(RemovalStatus);
-  protected readonly status = this.removalStatus.message;
-  protected readonly undo = this.removalStatus.undo;
-  protected readonly undoing = signal(false);
-  /** Belongs to the offer beside it, so it goes away with that offer. */
-  protected readonly undoError = linkedSignal({ source: this.undo, computation: () => '' });
   protected readonly now = toSignal(interval(60000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
   });
@@ -149,47 +140,6 @@ export class Library {
         b.title.toLocaleLowerCase('uk').includes(term),
     );
   });
-
-  constructor() {
-    // A message left over from an earlier visit must not be announced again, and a delete
-    // started on another page must not announce here.
-    this.removalStatus.claim(inject(DestroyRef));
-  }
-
-  protected async undoDelete(): Promise<void> {
-    const undo = this.undo();
-    if (!undo || this.undoing()) return;
-    const owner = this.removalStatus.owner();
-    this.undoing.set(true);
-    this.undoError.set('');
-    try {
-      await undo();
-      // The button is gone: the second tap of a double tap must not open the board under it.
-      swallowClicksBriefly();
-      // Another board may have been deleted meanwhile: its own offer stays.
-      if (this.undo() !== undo) return;
-      this.removalStatus.announce('Дошку повернуто.', owner);
-      this.focusSaved();
-    } catch (error) {
-      this.undoError.set(saveErrorMessage(error, 'Не вдалося повернути дошку. Спробуйте ще раз.'));
-    } finally {
-      this.undoing.set(false);
-    }
-  }
-
-  /** «Сховати»: the teacher does not want the board back. */
-  protected dropUndo(): void {
-    swallowClicksBriefly();
-    this.removalStatus.clear();
-    this.focusSaved();
-  }
-
-  /** The pressed button is gone: go on from the list. */
-  private focusSaved(): void {
-    const heading = this.document.getElementById('saved');
-    heading?.setAttribute('tabindex', '-1');
-    heading?.focus();
-  }
 
   protected dismissWelcome(): void {
     this.welcomeDismissed.set(true);

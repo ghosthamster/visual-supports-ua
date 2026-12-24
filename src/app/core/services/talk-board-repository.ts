@@ -6,6 +6,7 @@ import { grid, GRID_SIZES, TalkBoard, validTalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
 import { copyTitle, newId } from './record-utils';
 import { deleteUnreferencedRecordings, recordingCleanupTables } from './recording-cleanup';
+import { deleteWithUndo, type UndoDelete } from './undo-delete';
 
 /** The same limit as the title field of the editor. */
 const MAX_TITLE_LENGTH = 60;
@@ -128,13 +129,21 @@ export class TalkBoardRepository {
     });
   }
 
-  /** Deletes the board together with the teacher recordings only it uses. */
-  delete(id: string) {
-    const { talkBoards } = this.db;
-    return this.db.transaction('rw', recordingCleanupTables(this.db), async () => {
-      const board = await talkBoards.get(id);
-      await talkBoards.delete(id);
-      await deleteUnreferencedRecordings(this.db, recordingIdsOf(board?.cells ?? []));
+  /**
+   * Deletes the board with the teacher recordings only it uses; the result brings it back. As in
+   * `save`, a cell whose picture was deleted meanwhile keeps its word, clip and dangling id.
+   */
+  delete(id: string): Promise<UndoDelete | undefined> {
+    return deleteWithUndo(this.db, this.db.talkBoards, id, {
+      pictures: () => [],
+      clearPicture: (board) => board,
+      recordings: {
+        ids: (board) => recordingIdsOf(board.cells),
+        map: (board, change) => ({
+          ...board,
+          cells: board.cells.map((cell) => cell && change(cell)),
+        }),
+      },
     });
   }
 }

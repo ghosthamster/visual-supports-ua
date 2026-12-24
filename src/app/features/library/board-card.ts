@@ -17,6 +17,8 @@ import type { Board } from '../../core/models';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { BoardRepository } from '../../core/services/board-repository';
+import { createBoardTile } from '../kid-home/kid-home-config';
+import { KidHomeStore } from '../kid-home/kid-home-store';
 import { ShareDialog } from '../share/share-dialog';
 import { PreviewSymbol } from './preview-symbol';
 import { templates } from './templates';
@@ -47,6 +49,7 @@ function relativeTime(ms: number) {
 })
 export class BoardCard {
   private readonly repo = inject(BoardRepository);
+  private readonly kidHome = inject(KidHomeStore);
   readonly board = input.required<Board>();
   readonly profileName = input<string>();
   readonly now = input.required<number>();
@@ -94,8 +97,7 @@ export class BoardCard {
   ) {
     if (this.busy()) return;
     this.error.set('');
-    const board = this.board();
-    const { id, title: boardTitle } = board;
+    const { id, title: boardTitle } = this.board();
     const restoreFocus =
       action === 'delete'
         ? rememberRemovalFocus(this.host.nativeElement, 'app-board-card', '#saved')
@@ -114,15 +116,14 @@ export class BoardCard {
         this.editing.set(false);
       } else {
         if (action === 'delete') {
-          const clips = await this.repo.delete(id);
+          const keepTile = this.kidHome.keepTile(createBoardTile(id).id);
+          const undo = keepTile(await this.repo.delete(id));
           deleted = true;
-          this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner, () =>
-            this.repo.restore(board, clips),
-          );
+          this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner, undo);
         } else {
           await this.repo.duplicate(id);
           swallowClicksBriefly(); // The menu closes under the pointer.
-          this.status.announce(`Копію дошки «${boardTitle}» створено.`, statusOwner);
+          this.status.note(`Копію дошки «${boardTitle}» створено.`, statusOwner);
         }
       }
       this.more.set(false);

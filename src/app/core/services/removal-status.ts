@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, signal } from '@angular/core';
 import { announceText, clearAnnouncement } from '../announce';
 import { onDataCleared } from '../data-cleared';
+import type { UndoDelete } from './undo-delete';
 
 /**
  * The status message a list page shows (in a `role="status"` element) after one of its entries is
@@ -16,7 +17,9 @@ import { onDataCleared } from '../data-cleared';
 export class RemovalStatus {
   readonly message = signal('');
   /** Puts the deleted entry back, where the page can; offered beside the message. */
-  readonly undo = signal<(() => Promise<unknown>) | undefined>(undefined);
+  readonly undo = signal<UndoDelete | undefined>(undefined);
+  /** What the message said about the entry on offer. */
+  private offerText = '';
   private current: object | null = null;
   private stopWatching?: () => void;
 
@@ -38,19 +41,30 @@ export class RemovalStatus {
   }
 
   /** Shows `text`, unless the page that started the delete (`owner`) is no longer the current one. */
-  announce(text: string, owner: object | null, undo?: () => Promise<unknown>): void {
+  announce(text: string, owner: object | null, undo?: UndoDelete): void {
     if (owner !== this.current) return;
     this.offer(undo);
+    this.offerText = undo ? text : '';
     announceText(this.message, text);
+  }
+
+  /**
+   * Shows `text` about something else on the page, such as a new copy, under the same rule. An offer
+   * to undo stays, with its own words after `text`, so its button still says what it brings back.
+   */
+  note(text: string, owner: object | null): void {
+    if (owner !== this.current) return;
+    announceText(this.message, this.undo() ? `${text} ${this.offerText}` : text);
   }
 
   clear(): void {
     this.offer(undefined);
+    this.offerText = '';
     clearAnnouncement(this.message);
   }
 
-  /** The offer ends when another tab deletes all data: a child's board must not come back. */
-  private offer(undo: (() => Promise<unknown>) | undefined): void {
+  /** The offer ends when another tab deletes all data: a child's details must not come back. */
+  private offer(undo: UndoDelete | undefined): void {
     this.stopWatching?.();
     this.stopWatching = undo && onDataCleared(() => this.clear());
     this.undo.set(undo);

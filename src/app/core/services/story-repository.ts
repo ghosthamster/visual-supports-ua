@@ -5,12 +5,12 @@ import { recordingIdsOf, type RecordingRecord } from '../recording';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
 import {
-  deleteUnreferencedRecordings,
   recordingCleanupTables,
   retireRecordings,
   storeDraftRecordings,
 } from './recording-cleanup';
 import { SettingsService } from './settings.service';
+import { deleteWithUndo, type UndoDelete } from './undo-delete';
 
 export class StoryDeletedError extends Error {}
 export class StoryConflictError extends Error {}
@@ -183,13 +183,15 @@ export class StoryRepository {
     );
   }
 
-  /** Deletes the story together with the teacher recordings only it uses. */
-  async delete(id: string): Promise<void> {
-    const { stories } = this.db;
-    await this.db.transaction('rw', recordingCleanupTables(this.db), async () => {
-      const story = await stories.get(id);
-      await stories.delete(id);
-      await deleteUnreferencedRecordings(this.db, recordingIdsOf(story?.pages ?? []));
+  /** Deletes the story with the teacher recordings only it uses; the result brings it back. */
+  delete(id: string): Promise<UndoDelete | undefined> {
+    return deleteWithUndo(this.db, this.db.stories, id, {
+      pictures: (story) => story.pages.flatMap((page) => page.symbolIds),
+      clearPicture: clearStorySymbol,
+      recordings: {
+        ids: (story) => recordingIdsOf(story.pages),
+        map: (story, change) => ({ ...story, pages: story.pages.map(change) }),
+      },
     });
   }
 

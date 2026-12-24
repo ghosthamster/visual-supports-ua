@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { SymbolRecord } from '../models';
 import {
+  clearScaleSymbol,
   defaultScaleLevels,
   MAX_SCALE_TITLE_LENGTH,
   type Scale,
@@ -14,6 +15,7 @@ import { recordingIdsOf } from '../recording';
 import { APP_DB } from './app-db';
 import { copyTitle, newId } from './record-utils';
 import { deleteUnreferencedRecordings, recordingCleanupTables } from './recording-cleanup';
+import { deleteWithUndo, type UndoDelete } from './undo-delete';
 
 export interface CreateScaleOptions {
   title?: string;
@@ -169,13 +171,15 @@ export class ScaleRepository {
     });
   }
 
-  /** Deletes the scale together with the teacher recordings only it uses. */
-  delete(id: string): Promise<void> {
-    const { scales } = this.db;
-    return this.db.transaction('rw', recordingCleanupTables(this.db), async () => {
-      const scale = await scales.get(id);
-      await scales.delete(id);
-      await deleteUnreferencedRecordings(this.db, recordingIdsOf(scale?.levels ?? []));
+  /** Deletes the scale with the teacher recordings only it uses; the result brings it back. */
+  delete(id: string): Promise<UndoDelete | undefined> {
+    return deleteWithUndo(this.db, this.db.scales, id, {
+      pictures: (scale) => scale.levels.map((level) => level.symbolId),
+      clearPicture: clearScaleSymbol,
+      recordings: {
+        ids: (scale) => recordingIdsOf(scale.levels),
+        map: (scale, change) => ({ ...scale, levels: scale.levels.map(change) }),
+      },
     });
   }
 }

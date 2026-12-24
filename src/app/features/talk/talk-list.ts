@@ -1,12 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { announceText } from '../../core/announce';
 import { liveQuerySignal } from '../../core/live-query-signal';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
+import { RemovalStatus } from '../../core/services/removal-status';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { saveErrorMessage } from '../../core/storage-errors';
+import { UndoOffer } from '../../core/undo-offer';
 import { TalkBoard } from '../../core/talk-board';
+import { createTalkTile } from '../kid-home/kid-home-config';
+import { KidHomeStore } from '../kid-home/kid-home-store';
 import { ShareDialog } from '../share/share-dialog';
 import { SymbolImage } from '../symbols/symbol-image';
 import { starter, Topic, TOPICS } from './topics';
@@ -15,7 +18,7 @@ import { savedFirst } from '../../core/saved-first';
 
 @Component({
   selector: 'app-talk-list',
-  imports: [NgTemplateOutlet, RevealAlert, RouterLink, ShareDialog, SymbolImage],
+  imports: [NgTemplateOutlet, RevealAlert, RouterLink, ShareDialog, SymbolImage, UndoOffer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './talk.scss',
   template: `
@@ -48,7 +51,7 @@ import { savedFirst } from '../../core/saved-first';
     <!-- The topics are rendered once, in one place, so they keep their elements (and focus) when the
          first saved board arrives; only the saved section moves in front of them. -->
     <!-- Outside the moving sections, so the live region exists before any message. -->
-    <p class="status-note" role="status">{{ status() }}</p>
+    <app-undo-offer thing="дошку" heading="saved-heading" />
     @if (savedFirst()) {
       <ng-container *ngTemplateOutlet="savedSection" />
     }
@@ -131,7 +134,7 @@ import { savedFirst } from '../../core/saved-first';
             (cancel)="busy() ? $event.preventDefault() : undefined"
           >
             <h3>Видалити дошку «{{ board.title }}»?</h3>
-            <p>Цю дію неможливо скасувати.</p>
+            <p>Повернути її можна буде лише одразу, поки відкрита ця сторінка.</p>
             <div class="confirm-actions">
               <button
                 type="button"
@@ -162,6 +165,7 @@ import { savedFirst } from '../../core/saved-first';
 })
 export class TalkList {
   private readonly repo = inject(TalkBoardRepository);
+  private readonly kidHome = inject(KidHomeStore);
   private readonly router = inject(Router);
   protected readonly topics = TOPICS.map((topic) => ({
     ...topic,
@@ -174,7 +178,7 @@ export class TalkList {
   protected readonly savedFirst = savedFirst(this.boards);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly status = signal('');
+  private readonly status = inject(RemovalStatus);
 
   protected async create(topic?: Topic) {
     if (this.busy()) return;
@@ -200,11 +204,12 @@ export class TalkList {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.status.set('');
+    // The page that is showing the status line now; a late message must not reach another page.
+    const statusOwner = this.status.owner();
     try {
       await this.repo.duplicate(board.id);
       swallowClicksBriefly(); // The second click of a double click must not make another copy.
-      announceText(this.status, `Копію дошки «${board.title}» створено.`);
+      this.status.note(`Копію дошки «${board.title}» створено.`, statusOwner);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію дошки.'));
     } finally {
@@ -220,13 +225,14 @@ export class TalkList {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.status.set('');
     const restoreFocus = rememberRemovalFocus(event.target, '.saved', '#saved-heading');
+    const statusOwner = this.status.owner();
     let deleted = false;
     try {
-      await this.repo.delete(board.id);
+      const keepTile = this.kidHome.keepTile(createTalkTile(board.id).id);
+      const undo = keepTile(await this.repo.delete(board.id));
       deleted = true;
-      announceText(this.status, `Дошку «${board.title}» видалено.`);
+      this.status.announce(`Дошку «${board.title}» видалено.`, statusOwner, undo);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося видалити дошку.'));
     } finally {

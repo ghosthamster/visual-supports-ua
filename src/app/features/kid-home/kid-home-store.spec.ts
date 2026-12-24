@@ -52,6 +52,46 @@ describe('KidHomeStore', () => {
     expect(loadKidHomeConfig().tiles).toEqual([createBoardTile('old-board')]);
   });
 
+  describe('keepTile', () => {
+    const [a, b, c] = ['a', 'b', 'c'].map(createBoardTile);
+    const undoable = (restored = true) => vi.fn(async () => restored);
+
+    it('puts the tile of a returned item back in its place', async () => {
+      const store = TestBed.inject(KidHomeStore);
+      store.setTiles([a, b, c]);
+      const undo = store.keepTile(b.id)(undoable())!;
+      // The setup page, in another tab, took it off.
+      store.setTiles([a, c]);
+      expect(await undo()).toBe(true);
+      expect(loadKidHomeConfig().tiles).toEqual([a, b, c]);
+    });
+
+    it('changes nothing when the tile stayed, the item was back already or the screen is full', async () => {
+      const store = TestBed.inject(KidHomeStore);
+      store.setTiles([a, b]);
+      const stayed = store.keepTile(b.id)(undoable())!;
+      await stayed();
+      expect(store.tiles()).toEqual([a, b]);
+
+      const already = store.keepTile(b.id)(undoable(false))!;
+      const full = store.keepTile(b.id)(undoable())!;
+      store.setTiles([a]);
+      await already();
+      expect(store.tiles()).toEqual([a]);
+      const others = [1, 2, 3, 4, 5, 6].map((minute) => createTimerTile(minute * 60));
+      store.setTiles(others);
+      await full();
+      expect(store.tiles()).toEqual(others);
+    });
+
+    it('leaves the undo of an item without a tile alone', () => {
+      const undo = undoable();
+      const keep = TestBed.inject(KidHomeStore).keepTile('board:x');
+      expect(keep(undo)).toBe(undo);
+      expect(keep(undefined)).toBeUndefined();
+    });
+  });
+
   it('saveTiles persists first and changes nothing in memory when the write fails, so it can be retried', () => {
     saveKidHomeConfig({ tiles: [createBoardTile('old-board')] });
     TestBed.configureTestingModule({});

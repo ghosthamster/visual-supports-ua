@@ -26,9 +26,9 @@ import { liveQuerySignal } from '../../core/live-query-signal';
 import type { Story } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
-import { RemovalStatus } from '../../core/services/removal-status';
 import { StoryRepository } from '../../core/services/story-repository';
 import { FilterChips } from '../library/filter-chips';
+import { UndoOffer } from '../../core/undo-offer';
 import { StoryCard } from './story-card';
 import { pageCountLabel } from './story-pages';
 import {
@@ -71,7 +71,7 @@ function categoryFrom(params: ParamMap): StoryCategoryFilter {
 
 @Component({
   selector: 'app-stories-list-page',
-  imports: [FilterChips, NgTemplateOutlet, RevealAlert, RouterLink, StoryCard],
+  imports: [FilterChips, NgTemplateOutlet, RevealAlert, RouterLink, StoryCard, UndoOffer],
   templateUrl: './stories-list-page.html',
   styleUrls: ['../library/controls.scss', './stories-list-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,9 +95,6 @@ export class StoriesListPage {
   protected readonly category = signal(categoryFrom(this.route.snapshot.queryParamMap));
 
   constructor() {
-    // A message left over from an earlier visit must not be announced again, and a delete
-    // started on another page must not announce here.
-    this.removalStatus.claim(this.destroyRef);
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart && !this.isFilterNavigation()) {
         clearTimeout(this.saveTimer);
@@ -182,9 +179,6 @@ export class StoriesListPage {
   );
   protected readonly creating = signal(false);
   protected readonly error = signal('');
-  /** Announced to screen readers after a story is deleted (set by the story card). */
-  private readonly removalStatus = inject(RemovalStatus);
-  protected readonly status = this.removalStatus.message;
   protected readonly now = toSignal(interval(60000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
   });

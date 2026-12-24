@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { liveQuerySignal } from '../../core/live-query-signal';
 import type { KeyringSet } from '../../core/keyring';
-import { announceText } from '../../core/announce';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
+import { RemovalStatus } from '../../core/services/removal-status';
 import { KeyringRepository } from '../../core/services/keyring-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { normalizeFontName } from '../boards/board-ui.types';
@@ -19,6 +19,7 @@ import {
 } from './keyring-presets';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
+import { UndoOffer } from '../../core/undo-offer';
 
 /** «в 1 картці», «2 картки», «5 карток». */
 export function cardsPhrase(count: number): string {
@@ -31,7 +32,7 @@ export function cardsPhrase(count: number): string {
 
 @Component({
   selector: 'app-keyrings-list-page',
-  imports: [NgTemplateOutlet, RouterLink, ShareDialog, SymbolImage],
+  imports: [NgTemplateOutlet, RouterLink, ShareDialog, SymbolImage, UndoOffer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './keyrings-list-page.html',
   styleUrl: './keyrings-list-page.scss',
@@ -52,7 +53,7 @@ export class KeyringsListPage {
   protected readonly savedFirst = savedFirst(this.sets);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly status = signal('');
+  private readonly status = inject(RemovalStatus);
   protected readonly sizeLabel = KEYRING_SIZE_LABEL;
   protected readonly cardsPhrase = cardsPhrase;
 
@@ -68,11 +69,12 @@ export class KeyringsListPage {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.status.set('');
+    // The page that is showing the status line now; a late message must not reach another page.
+    const statusOwner = this.status.owner();
     try {
       await this.repo.duplicate(set.id);
       swallowClicksBriefly(); // The second click of a double click must not make another copy.
-      announceText(this.status, `Копію набору «${set.title}» створено.`);
+      this.status.note(`Копію набору «${set.title}» створено.`, statusOwner);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію набору.'));
     } finally {
@@ -88,15 +90,15 @@ export class KeyringsListPage {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.status.set('');
     const restoreFocus = rememberRemovalFocus(event.target, '.saved-card', '#saved-heading');
+    const statusOwner = this.status.owner();
     let deleted = false;
     try {
-      await this.repo.delete(set.id);
+      const undo = await this.repo.delete(set.id);
       deleted = true;
-      announceText(this.status, `Набір «${set.title}» видалено.`);
-    } catch {
-      this.error.set('Не вдалося видалити набір.');
+      this.status.announce(`Набір «${set.title}» видалено.`, statusOwner, undo);
+    } catch (error) {
+      this.error.set(saveErrorMessage(error, 'Не вдалося видалити набір.'));
     } finally {
       this.busy.set(false);
       dialog.close();

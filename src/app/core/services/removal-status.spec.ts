@@ -49,20 +49,43 @@ describe('RemovalStatus', () => {
   it('offers to undo only the last delete, and only on its own page', () => {
     const status = TestBed.inject(RemovalStatus);
     const first = page(status);
-    const undo = async () => undefined;
+    const undo = async () => true;
     status.announce('Дошку видалено.', status.owner(), undo);
     expect(status.undo()).toBe(undo);
-    status.announce('Копію дошки створено.', status.owner());
+    // Such as an item that another tab had deleted already.
+    status.announce('Іншу дошку видалено.', status.owner());
     expect(status.undo()).toBeUndefined();
     status.announce('Дошку видалено.', status.owner(), undo);
     first.destroy();
     expect(status.undo()).toBeUndefined();
   });
 
+  it('keeps the offer, and says what it brings back, when a copy is made', async () => {
+    vi.useFakeTimers();
+    const status = TestBed.inject(RemovalStatus);
+    const first = page(status);
+    const owner = status.owner();
+    const undo = async () => true;
+    const said = async () => (await vi.advanceTimersByTimeAsync(100), status.message());
+    status.note('Копію дошки «Б» створено.', owner);
+    expect(await said()).toBe('Копію дошки «Б» створено.');
+    status.announce('Дошку «А» видалено.', owner, undo);
+    status.note('Копію дошки «Б» створено.', owner);
+    status.note('Копію дошки «В» створено.', owner);
+    expect(status.undo()).toBe(undo);
+    expect(await said()).toBe('Копію дошки «В» створено. Дошку «А» видалено.');
+    status.announce('Дошку повернуто.', owner);
+    status.note('Копію дошки «Б» створено.', owner);
+    expect(await said()).toBe('Копію дошки «Б» створено.');
+    first.destroy();
+    status.note('Копію дошки «Б» створено.', owner);
+    expect(await said()).toBe('');
+  });
+
   it('forgets a deleted board when another tab deletes all data', async () => {
     const status = TestBed.inject(RemovalStatus);
     const first = page(status);
-    status.announce('Дошку видалено.', status.owner(), async () => undefined);
+    status.announce('Дошку видалено.', status.owner(), async () => true);
     announceDataCleared();
     await vi.waitFor(() => expect(status.undo()).toBeUndefined());
     first.destroy();

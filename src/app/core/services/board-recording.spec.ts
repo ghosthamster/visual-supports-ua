@@ -142,17 +142,18 @@ describe('board card recordings', () => {
     it('«Повернути дошку» brings the voice back', async () => {
       const id = await clip(5);
       const board = await schedule(card(id), card(), card());
-      const clips = await boards.delete(board.id);
+      const undo = await boards.delete(board.id);
       expect(await clipIds()).toEqual([]);
-      await boards.restore(board, clips);
+      await undo!();
       expect((await stored(board.id)).items[0].recordingId).toBe(id);
       expect(await bytes(id)).toBe(5);
     });
 
     it('a returned board whose clip is lost comes back without it', async () => {
       const board = await schedule(card(await clip()), card(), card());
-      await boards.delete(board.id);
-      await boards.restore(board);
+      vi.spyOn(Blob.prototype, 'arrayBuffer').mockRejectedValue(new DOMException('gone'));
+      const undo = await boards.delete(board.id);
+      await undo!();
       expect((await stored(board.id)).items[0]).toEqual(card());
     });
 
@@ -160,9 +161,9 @@ describe('board card recordings', () => {
       const id = await clip();
       const board = await schedule(card(id), card(), card());
       const copy = await boards.duplicate(board.id);
-      const clips = await boards.delete(board.id);
+      const undo = await boards.delete(board.id);
       await boards.delete(copy.id);
-      await boards.restore(board, clips);
+      await undo!();
       expect(await clipIds()).toEqual([id]);
     });
 

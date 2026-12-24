@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import {
+  clearKeyringSymbol,
   KEYRING_SET_DEFAULTS,
   type KeyringCard,
   type KeyringSet,
@@ -10,6 +11,7 @@ import {
 import type { SymbolRecord } from '../models';
 import { APP_DB } from './app-db';
 import { copyTitle, newId } from './record-utils';
+import { deleteWithUndo, type UndoDelete } from './undo-delete';
 
 export interface CreateKeyringSetOptions {
   title?: string;
@@ -131,13 +133,11 @@ export class KeyringRepository {
     });
   }
 
-  /**
-   * In its own transaction, like the other repositories: a bare table write updates live queries
-   * at once, before it is stored, so the list (and the confirm dialog inside a row) would vanish
-   * while the delete is still pending.
-   */
-  delete(id: string): Promise<void> {
-    const { keyringSets } = this.db;
-    return this.db.transaction('rw', keyringSets, () => keyringSets.delete(id));
+  /** Deletes the set; the result brings it back. */
+  delete(id: string): Promise<UndoDelete | undefined> {
+    return deleteWithUndo(this.db, this.db.keyringSets, id, {
+      pictures: (set) => set.cards.map((card) => card.symbolId),
+      clearPicture: clearKeyringSymbol,
+    });
   }
 }

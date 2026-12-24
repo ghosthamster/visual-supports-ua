@@ -53,6 +53,7 @@ import { SymbolInUseError, SymbolLibraryService } from '../services/symbol-libra
 import type { SymbolSearchResult } from '../services/symbol-search.service';
 import { TalkBoardRepository } from '../services/talk-board-repository';
 import { setupTestDb } from '../services/test-db';
+import type { UndoDelete } from '../services/undo-delete';
 import { findIntegrityViolations } from './integrity';
 import { imageBlob } from './image-fixtures';
 
@@ -549,15 +550,16 @@ const renameBoard: Op = {
     return id;
   },
 };
+/** «Повернути …» on the list page, right after a delete. */
+async function maybeUndo(c: Ctx, undo: UndoDelete | undefined): Promise<void> {
+  if (undo && c.rnd.chance(0.4)) await undo();
+}
 const deleteBoard: Op = {
   name: 'board.delete',
   weight: 6,
   async run(c) {
     const id = (await pickId(c, 'boards'))!;
-    const board = await c.boards.get(id);
-    const clips = await c.boards.delete(id);
-    // «Повернути дошку»
-    if (board && c.rnd.chance(0.4)) await c.boards.restore(board, clips);
+    await maybeUndo(c, await c.boards.delete(id));
     return id;
   },
 };
@@ -762,7 +764,7 @@ const deleteStory: Op = {
   weight: 5,
   async run(c) {
     const id = (await pickId(c, 'stories'))!;
-    await c.stories.delete(id);
+    await maybeUndo(c, await c.stories.delete(id));
     return id;
   },
 };
@@ -850,7 +852,7 @@ const deleteTalk: Op = {
   weight: 5,
   async run(c) {
     const id = (await pickId(c, 'talkBoards'))!;
-    await c.talk.delete(id);
+    await maybeUndo(c, await c.talk.delete(id));
     return id;
   },
 };
@@ -933,7 +935,7 @@ const deleteScale: Op = {
   weight: 4,
   async run(c) {
     const id = (await pickId(c, 'scales'))!;
-    await c.scales.delete(id);
+    await maybeUndo(c, await c.scales.delete(id));
     return id;
   },
 };
@@ -1028,7 +1030,7 @@ const deletePassport: Op = {
   weight: 3,
   async run(c) {
     const id = (await pickId(c, 'passports'))!;
-    await c.passports.delete(id);
+    await maybeUndo(c, await c.passports.delete(id));
     return id;
   },
 };
@@ -1090,7 +1092,7 @@ const deleteKeyring: Op = {
   weight: 3,
   async run(c) {
     const id = (await pickId(c, 'keyringSets'))!;
-    await c.keyrings.delete(id);
+    await maybeUndo(c, await c.keyrings.delete(id));
     return id;
   },
 };

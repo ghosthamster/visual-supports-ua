@@ -676,6 +676,125 @@ describe('Board routes', () => {
       expect(repo.save).not.toHaveBeenCalled();
     });
 
+    describe('while the pictures of another tab’s version load', () => {
+      let page: BoardEditorPage;
+      let arrive!: () => void;
+      let check: Promise<void>;
+
+      beforeEach(async () => {
+        page = await edit();
+        const fork: SymbolRecord = { ...water, id: 'photo:fork', labelUk: 'Виделка' };
+        const loading = new Promise<SymbolRecord>((resolve) => (arrive = () => resolve(fork)));
+        library.get.mockImplementation((id) =>
+          id === fork.id ? loading : Promise.resolve(id === water.id ? water : undefined),
+        );
+        repo.save.mockImplementation(async (changed, expected) => {
+          if (expected !== board.updatedAt) throw new BoardConflictError();
+          return (board = { ...changed, updatedAt: board.updatedAt + 1 });
+        });
+        board = {
+          ...board,
+          title: 'З іншої вкладки',
+          updatedAt: 50,
+          items: [{ symbolId: fork.id, done: false }, board.items[1]],
+        };
+        check = page.session.checkForChanges();
+        await vi.waitFor(() => expect(library.get).toHaveBeenCalledWith(fork.id));
+      });
+
+      const expectConflict = () => {
+        harness.detectChanges();
+        expect(page.session.status()).toBe('conflict');
+        expect(el('.conflict')).not.toBeNull();
+        expect(board.title).toBe('З іншої вкладки');
+        expect(board.items[0].symbolId).toBe('photo:fork');
+        expect(page.session.board()!.items[0].symbolId).toBe(water.id);
+        expect(page.session.images()).toHaveProperty([water.id]);
+      };
+
+      it('typed text conflicts instead of replacing that version', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        type('.board-title', 'Моя назва');
+        arrive();
+        await check;
+        await vi.advanceTimersByTimeAsync(2000);
+        expectConflict();
+        expect(page.session.board()!.title).toBe('Моя назва');
+      });
+
+      it('text saved before the pictures arrive conflicts too', async () => {
+        page.session.change({ ...page.session.board()!, title: 'Моя назва' });
+        await page.session.flush();
+        arrive();
+        await check;
+        expectConflict();
+      });
+
+      it('a recording started meanwhile stays with its card', async () => {
+        const drafts = page.session.recordingDrafts();
+        const { recordingBusy } = page.session;
+        page.session.recordingBusy = () => true;
+        arrive();
+        await check;
+        expectConflict();
+        // The clip under way must land in the drafts the next save looks in.
+        expect(page.session.recordingDrafts()).toBe(drafts);
+
+        page.session.recordingBusy = recordingBusy;
+        await page.session.reload();
+        harness.detectChanges();
+        expect(el('.conflict')).toBeNull();
+        expect(page.session.board()!.items[0].symbolId).toBe('photo:fork');
+      });
+
+      it('two quick reloads out of a conflict load that version once', async () => {
+        page.session.change({ ...page.session.board()!, title: 'Моя назва' });
+        await page.session.flush();
+        library.acquireObjectUrl.mockClear();
+        library.releaseObjectUrl.mockClear();
+        const reloads = [page.session.reload(), page.session.reload()];
+        // Until it is here, the teacher's own version stays, and stays unsaved.
+        expect(page.session.status()).toBe('conflict');
+        arrive();
+        await Promise.all([check, ...reloads]);
+        expect(page.session.status()).toBe('saved');
+        expect(page.session.board()!.title).toBe('З іншої вкладки');
+        expect(library.acquireObjectUrl).toHaveBeenCalledOnce();
+        expect(await page.session.canLeave()).toBe(true);
+        expect(board.title).toBe('З іншої вкладки');
+      });
+
+      it('a reload that fails keeps the conflict and the teacher’s own version', async () => {
+        page.session.change({ ...page.session.board()!, title: 'Моя назва' });
+        await page.session.flush();
+        library.get.mockRejectedValue(new Error('disk'));
+        await page.session.reload();
+        expect(page.session.status()).toBe('conflict');
+        expect(page.session.board()!.title).toBe('Моя назва');
+        expect(page.session.error()).not.toBe('');
+      });
+
+      it('says so when the other tab deletes the board before a reload', async () => {
+        page.session.change({ ...page.session.board()!, title: 'Моя назва' });
+        await page.session.flush();
+        repo.get.mockResolvedValue(undefined);
+        await page.session.reload();
+        arrive();
+        await check;
+        expect(page.session.board()).toBeUndefined();
+        expect(page.session.error()).toBe('Цю дошку видалено');
+        expect(page.session.status()).toBe('saved');
+      });
+
+      it('takes the other version when nothing was touched', async () => {
+        arrive();
+        await check;
+        harness.detectChanges();
+        expect(page.session.status()).toBe('saved');
+        expect(el<HTMLInputElement>('.board-title').value).toBe('З іншої вкладки');
+      });
+    });
+
     it('does not reload when the stored board is the one this tab saved', async () => {
       const page = await edit();
       const loaded = page.session.board();
