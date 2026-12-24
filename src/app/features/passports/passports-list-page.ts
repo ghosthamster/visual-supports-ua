@@ -19,6 +19,7 @@ import {
   type PassportTemplate,
 } from './passport-templates';
 import { resolveScaleTemplateSymbol } from '../scales/scale-templates';
+import { RevealAlert } from '../../core/reveal-alert';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { UndoOffer } from '../../core/undo-offer';
@@ -55,7 +56,7 @@ export function itemCountLabel(count: number): string {
 
 @Component({
   selector: 'app-passports-list-page',
-  imports: [NgTemplateOutlet, RouterLink, PreviewSymbol, UndoOffer],
+  imports: [NgTemplateOutlet, RevealAlert, RouterLink, PreviewSymbol, UndoOffer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './passports-list-page.html',
   styleUrl: './passports-list-page.scss',

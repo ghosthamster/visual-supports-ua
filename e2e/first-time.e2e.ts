@@ -331,3 +331,36 @@ test('the setup of the child screen says how an adult gets out', async ({ page }
     page.getByText(/Щоб вийти з дитячого екрана, 2 секунди тримайте палець на замку/),
   ).toBeVisible();
 });
+
+for (const [path, table] of [
+  ['/keyrings', 'keyringSets'],
+  ['/passports', 'passports'],
+]) {
+  test(`${path}: an item that cannot be made says so where the teacher is looking`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    // The device refuses to store it.
+    await page.addInitScript((table) => {
+      const add = IDBObjectStore.prototype.add;
+      const put = IDBObjectStore.prototype.put;
+      const refuse = (store: IDBObjectStore) => {
+        if (store.name === table) throw new DOMException('full', 'QuotaExceededError');
+      };
+      IDBObjectStore.prototype.add = function (...args) {
+        refuse(this);
+        return add.apply(this, args);
+      };
+      IDBObjectStore.prototype.put = function (...args) {
+        refuse(this);
+        return put.apply(this, args);
+      };
+    }, table);
+    await page.goto(path);
+    const ready = page.locator('.preset-card, .template-card').last();
+    await ready.scrollIntoViewIfNeeded();
+    await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
+    await ready.click();
+    await expect(page.locator('.error-banner')).toBeInViewport({ ratio: 1 });
+  });
+}

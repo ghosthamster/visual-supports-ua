@@ -10,10 +10,6 @@ async function boardWithCard(page: Page, title: string): Promise<string> {
   const name = page.getByLabel('Назва дошки');
   await name.fill(title);
   await page.getByRole('button', { name: /^Картка 1\b/ }).click();
-  await page
-    .getByRole('dialog', { name: 'Картка 1' })
-    .getByRole('button', { name: 'Обрати символ' })
-    .click();
   const picker = page.getByRole('dialog', { name: 'Вибір символу' });
   await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('пити');
   await picker.locator('[data-tile^="search:"]').first().click();

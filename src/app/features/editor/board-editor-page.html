@@ -65,13 +65,20 @@
       </button>
       <button type="button" class="vs-btn vs-btn--quiet" (click)="share.open()">Поділитися</button>
     </div>
-    <a class="vs-btn show" [routerLink]="['/board', board.id, 'show']">
+    <a
+      class="vs-btn show"
+      [routerLink]="['/board', board.id, 'show']"
+      [attr.aria-describedby]="emptyNote() ? 'empty-note' : null"
+    >
       <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
         <path d="M4 2 18 10 4 18Z" />
       </svg>
       Показати дитині
     </a>
   </div>
+  @if (emptyNote(); as note) {
+    <p class="empty-note" id="empty-note">{{ note }}</p>
+  }
   @if (session.status() === 'conflict') {
     <div class="conflict" role="alert">
       Дошку змінено в іншій вкладці
@@ -206,39 +213,65 @@
           let i = $index
         ) {
           @let caption = entry ? label(entry) : 'Обрати винагороду';
-          <button
-            #card
-            type="button"
-            class="vs-btn vs-btn--secondary card-action"
-            (click)="openTools(board.type === 'token' ? 'reward' : i, tools)"
-            aria-haspopup="dialog"
-          >
-            @if (board.type !== 'token') {
-              <span class="sr-only">Картка </span>
-              <span class="index">{{ i + 1 }}</span>
-              <span class="sr-only">, </span>
-            } @else {
-              <span class="sr-only">Нагорода: </span>
-            }
-            <span>{{ caption }}</span>
-            @if (entry?.recordingId) {
-              <app-voice-icon />
-              <span class="sr-only">, є запис голосу</span>
-            }
-            <span class="sr-only">. Редагувати</span>
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
-              aria-hidden="true"
+          @let blank = !entry?.symbolId;
+          <div class="card-entry">
+            <!-- An empty card goes straight to the pictures; its other actions have the button beside it. -->
+            <button
+              #card
+              type="button"
+              class="vs-btn vs-btn--secondary card-action"
+              (click)="
+                blank
+                  ? pick(board.type === 'token' ? 'reward' : i)
+                  : openTools(board.type === 'token' ? 'reward' : i, tools)
+              "
+              aria-haspopup="dialog"
             >
-              <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4" />
-            </svg>
-          </button>
+              @if (board.type !== 'token') {
+                <span class="sr-only">Картка </span>
+                <span class="index">{{ i + 1 }}</span>
+                <span class="sr-only">, </span>
+              } @else {
+                <span class="sr-only">Нагорода: </span>
+              }
+              <span>{{ caption }}</span>
+              @if (entry?.recordingId) {
+                <app-voice-icon />
+                <span class="sr-only">, є запис голосу</span>
+              }
+              @if (blank) {
+                @if (entry?.label || entry?.heading) {
+                  <span class="sr-only">. Додати символ</span>
+                }
+                <span class="card-plus" aria-hidden="true">+</span>
+              } @else {
+                <span class="sr-only">. Редагувати</span>
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4" />
+                </svg>
+              }
+            </button>
+            @if (blank && board.type !== 'token') {
+              <button
+                type="button"
+                class="vs-btn vs-btn--quiet card-more"
+                aria-haspopup="dialog"
+                [attr.aria-label]="'Перемістити або видалити картку ' + (i + 1)"
+                (click)="openTools(i, tools)"
+              >
+                <span aria-hidden="true">⋯</span>
+              </button>
+            }
+          </div>
         }
       </div>
     </section>

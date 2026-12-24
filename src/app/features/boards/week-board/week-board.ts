@@ -57,6 +57,8 @@ export class WeekBoard {
   readonly itemPick = output<number>();
   readonly toggleDone = output<number>();
   readonly resetAll = output<void>();
+  /** Play the teacher's recording of this card, by its place in the whole week. */
+  readonly hear = output<number | null>();
 
   protected readonly names = DAY_NAMES;
   protected readonly short = SHORT_DAYS;

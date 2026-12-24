@@ -1,0 +1,23 @@
+/* Empty cards in the editor. Loaded after board-editor-page.scss. */
+app-board-editor-page {
+  .empty-note {
+    margin: 0 0 var(--space-4);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+    font-size: var(--text-sm);
+  }
+  .card-entry {
+    display: flex;
+    max-width: 100%;
+  }
+  .card-more {
+    flex-shrink: 0;
+    padding-inline: 0;
+    font-size: var(--text-xl);
+  }
+  .card-plus {
+    font-size: var(--text-xl);
+    line-height: 1;
+  }
+}

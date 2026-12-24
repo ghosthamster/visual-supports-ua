@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Board, ScheduleShowMode } from '../../../core/models';
 import { printSafeBoardColor } from '../color-contrast';
@@ -14,14 +15,22 @@ import { computeBoardPrintLayout, ScheduleSliceSpec } from '../print-layout';
 import { computeScheduleFocusState } from '../schedule-show';
 import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
+import { VoiceIcon } from '../voice-icon';
 import { ScheduleNowNext, ScheduleStep } from './schedule-now-next';
 import { ScheduleStepMode } from './schedule-step-mode';
 
 @Component({
   selector: 'app-schedule-board',
-  imports: [SymbolCard, BoardCelebration, ScheduleNowNext, ScheduleStepMode],
+  imports: [
+    NgTemplateOutlet,
+    SymbolCard,
+    BoardCelebration,
+    ScheduleNowNext,
+    ScheduleStepMode,
+    VoiceIcon,
+  ],
   templateUrl: './schedule-board.html',
-  styleUrl: './schedule-board.scss',
+  styleUrls: ['./schedule-board.scss', './schedule-listen.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.mode-show]': 'mode() === "show"',
@@ -42,8 +51,8 @@ export class ScheduleBoard {
 
   readonly itemPick = output<number>();
   readonly toggleDone = output<number>();
-  /** Play the teacher's recording of this step (only the views where a tap on the card cannot);
-   * null when the view has moved to another step. */
+  /** Play the teacher's recording of this step without ticking it; null when the view has moved to
+   * another step. */
   readonly hear = output<number | null>();
   readonly resetAll = output<void>();
 
@@ -103,6 +112,11 @@ export class ScheduleBoard {
     }
     return all.slice(slice.start, slice.end);
   });
+
+  /** Every row of the full list then keeps a place for the listen button. */
+  protected readonly hasVoice = computed(
+    () => this.mode() === 'show' && this.filledSteps().some((step) => step.item.recordingId),
+  );
 
   protected readonly filledSteps = computed(() => this.allSteps().filter((step) => !step.isEmpty));
 

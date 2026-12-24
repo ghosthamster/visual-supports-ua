@@ -23,6 +23,7 @@ import { StoryRepository } from '../../core/services/story-repository';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import type { ShelterPack } from '../../core/shelter-pack';
 import type { TalkBoard } from '../../core/talk-board';
+import { chosenGameTitle } from '../games/game-list';
 import { pageCountLabel } from '../stories/story-pages';
 import { PRESET_MINUTES } from '../timer/timer-settings';
 import {
@@ -86,6 +87,8 @@ export class KidSetupPage {
   private readonly packs = inject(ShelterPackService);
 
   protected readonly maxTiles = MAX_KID_TILES;
+  /** What the «Ігри» tile opens: the game chosen on `/games`. */
+  protected readonly gameTitle = chosenGameTitle(() => this.document.defaultView?.localStorage);
   protected readonly timerPresets = PRESET_MINUTES;
   protected readonly timerMinutes = signal<number>(5);
   protected readonly boardsFailed = signal(false);
@@ -168,6 +171,7 @@ export class KidSetupPage {
     talkBoards: this.talkBoards() ?? [],
     scales: this.scales() ?? [],
     shelterPack: this.pack(),
+    gameTitle: this.gameTitle,
   }));
   /** What the «Укриття» tile would open: the pack's items that still exist. */
   protected readonly shelterItems = computed(() => resolveShelterTiles(this.sources()));

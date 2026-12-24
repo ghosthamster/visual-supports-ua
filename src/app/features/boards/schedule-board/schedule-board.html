@@ -5,6 +5,7 @@
   [class.has-done-col]="showDoneColumn()"
   [class.is-now-next]="isNowNextMode()"
   [class.is-step]="isStepMode()"
+  [class.has-voice]="hasVoice()"
   [class.mode-print]="mode() === 'print'"
   [class.mode-show]="mode() === 'show'"
   [style.--board-raw-color]="canvasColor()"
@@ -67,13 +68,20 @@
                 [class.is-done-step]="mode() === 'show' && step.status === 'done'"
                 [class.is-upcoming]="mode() === 'show' && (step.status === 'next' || step.status === 'upcoming')"
               >
-                <span class="step-index" aria-hidden="true">
-                  @if (mode() === 'show' && step.status === 'done') {
-                    ✓
-                  } @else {
-                    {{ mode() === 'show' ? step.filledNumber : step.index + 1 }}
+                <div class="step-side">
+                  <span class="step-index" aria-hidden="true">
+                    @if (mode() === 'show' && step.status === 'done') {
+                      ✓
+                    } @else {
+                      {{ mode() === 'show' ? step.filledNumber : step.index + 1 }}
+                    }
+                  </span>
+                  @if (mode() === 'show' && step.item.recordingId) {
+                    <ng-container
+                      *ngTemplateOutlet="listen; context: { $implicit: step }"
+                    />
                   }
-                </span>
+                </div>
 
                 <div class="step-card-wrap">
                   @if (mode() === 'show' && step.status === 'current') {
@@ -205,6 +213,9 @@
                         {{ mode() === 'show' ? step.filledNumber : step.index + 1 }}
                       }
                     </span>
+                    @if (mode() === 'show' && step.item.recordingId) {
+                      <ng-container *ngTemplateOutlet="listen; context: { $implicit: step }" />
+                    }
                     @if (mode() === 'show' && step.status === 'current') {
                       <span class="step-now-tag">Зараз</span>
                     }
@@ -263,3 +274,15 @@
     <app-board-celebration heading="Усе зроблено! Молодець!" (resetBoard)="resetAllDone()" />
   }
 </section>
+
+<!-- A tap on the card itself ticks the step. -->
+<ng-template #listen let-step>
+  <button
+    type="button"
+    class="step-listen"
+    [attr.aria-label]="'Прослухати: ' + step.label"
+    (click)="hear.emit(step.index)"
+  >
+    <app-voice-icon />
+  </button>
+</ng-template>

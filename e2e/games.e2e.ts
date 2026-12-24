@@ -225,7 +225,11 @@ test('kid tile starts the prepared game without revealing setup and exits to kid
   await setup(page, 'Що зайве?');
   await expect(play(page)).toBeEnabled();
   await page.goto('/kid/setup');
+  // The teacher sees which game it is, and where to change it.
+  await expect(page.locator('.option-title')).toHaveText('Гра «Що зайве?»');
+  await expect(page.getByRole('link', { name: 'Змінити гру' })).toHaveAttribute('href', '/games');
   await page.getByRole('button', { name: 'Додати ігри' }).click();
+  await expect(page.locator('.selected-item .item-meta')).toHaveText('Гра «Що зайве?»');
   await page.getByRole('button', { name: 'Відкрити дитячий екран' }).click();
   await page.getByRole('button', { name: 'Ігри', exact: true }).click();
   await expect(dialog(page).getByRole('heading')).toHaveText('Що зайве?');

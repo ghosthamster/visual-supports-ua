@@ -41,6 +41,23 @@ function show(day: number, days = 7) {
 }
 
 describe('WeekBoard', () => {
+  it('asks for the recording of a card by its place in the whole week', () => {
+    const fixture = show(1);
+    const board = week();
+    board.items[2].recordingId = 'clip';
+    fixture.componentRef.setInput('board', board);
+    fixture.detectChanges();
+    const hear = vi.fn();
+    const toggle = vi.fn();
+    fixture.componentInstance.hear.subscribe(hear);
+    fixture.componentInstance.toggleDone.subscribe(toggle);
+    const listen = fixture.nativeElement.querySelectorAll('.step-listen');
+    expect(listen).toHaveLength(1);
+    listen[0].click();
+    expect(hear).toHaveBeenCalledExactlyOnceWith(2);
+    expect(toggle).not.toHaveBeenCalled();
+  });
+
   it('highlights the current date and emits the day before its local picker index', () => {
     vi.useFakeTimers();
     try {

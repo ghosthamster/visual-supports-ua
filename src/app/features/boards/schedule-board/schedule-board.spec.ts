@@ -60,6 +60,40 @@ describe('ScheduleBoard', () => {
     expect(el.querySelectorAll('.cut-divider').length).toBe(3);
   });
 
+  it('gives only a recorded step a listen button in the full list, which does not tick it', () => {
+    for (const orientation of ['vertical', 'horizontal'] as const) {
+      const board = makeScheduleBoard(3, { orientation });
+      const fixture = TestBed.createComponent(ScheduleBoard);
+      const el = fixture.nativeElement as HTMLElement;
+      const hear = vi.fn();
+      const toggle = vi.fn();
+      fixture.componentInstance.hear.subscribe(hear);
+      fixture.componentInstance.toggleDone.subscribe(toggle);
+      fixture.componentRef.setInput('mode', 'show');
+      fixture.componentRef.setInput('board', board);
+      fixture.detectChanges();
+      expect(el.querySelector('.step-listen, .has-voice')).toBeNull();
+
+      board.items[1].recordingId = 'clip';
+      board.items[1].label = 'Їмо';
+      fixture.componentRef.setInput('board', { ...board });
+      fixture.detectChanges();
+      const listen = el.querySelectorAll<HTMLButtonElement>('.step-listen');
+      expect(listen).toHaveLength(1);
+      expect(listen[0].getAttribute('aria-label')).toBe('Прослухати: Їмо');
+      expect(hear).not.toHaveBeenCalled();
+      listen[0].click();
+      expect(hear).toHaveBeenCalledExactlyOnceWith(1);
+      expect(toggle).not.toHaveBeenCalled();
+
+      for (const mode of ['edit', 'print']) {
+        fixture.componentRef.setInput('mode', mode);
+        fixture.detectChanges();
+        expect(el.querySelector('.step-listen, .has-voice')).toBeNull();
+      }
+    }
+  });
+
   it('emits toggleDone when tapping a step in show mode', () => {
     const fixture = TestBed.createComponent(ScheduleBoard);
     const onToggle = vi.fn();

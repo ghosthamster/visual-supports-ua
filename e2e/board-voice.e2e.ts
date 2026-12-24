@@ -1,9 +1,10 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import type { BackupFile } from '../src/app/core/models';
+import type { BackupFile, Board } from '../src/app/core/models';
 import { mockMedia } from './fake-media';
-import { expect, horizontalOverflow, test } from './fixtures';
-import { storeSchedule } from './own-schedule';
+import { brokenWords, expect, horizontalOverflow, test } from './fixtures';
+import { type ScheduleStep, storeSchedule } from './own-schedule';
 
 // The teacher's own voice on the cards of a board.
 
@@ -13,10 +14,10 @@ const STEPS = [
   { label: 'Йдемо гуляти', photo: true },
 ];
 
-async function openSchedule(page: Page) {
+async function openSchedule(page: Page, steps: ScheduleStep[] = STEPS) {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Мої дошки' })).toBeVisible();
-  await storeSchedule(page, 'walk', 'Прогулянка', STEPS);
+  await storeSchedule(page, 'walk', 'Прогулянка', steps);
   await page.goto('/board/walk/edit');
 }
 
@@ -33,6 +34,27 @@ async function record(page: Page, number: number, label: string) {
   await expect(dialog).toBeHidden();
   await expect(card(page, number)).toBeFocused();
   await expect(card(page, number)).toHaveAccessibleName(/є запис голосу/);
+}
+
+/** Changes how a stored board looks, as «Налаштування дошки» would. */
+async function setStyle(page: Page, id: string, style: Partial<Board['style']>) {
+  await page.evaluate(
+    ([id, style]) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('boards', 'readwrite');
+          const boards = tx.objectStore('boards');
+          const get = boards.get(id);
+          get.onsuccess = () =>
+            boards.put({ ...get.result, style: { ...get.result.style, ...style } });
+          tx.oncomplete = () => (open.result.close(), resolve());
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    [id, style] as const,
+  );
 }
 
 async function download(page: Page, name: string): Promise<{ path: string; text: string }> {
@@ -205,4 +227,77 @@ for (const width of [320, 390]) {
       await dialog.evaluate((element) => element.scrollWidth - element.clientWidth),
     ).toBeLessThanOrEqual(0);
   });
+}
+
+const EIGHT = [
+  'Прокидаємося',
+  'Одягаємо синю куртку',
+  'Чистимо зуби',
+  'Снідаємо',
+  'Взуваємо чоботи',
+  'Йдемо до школи',
+  'Привітаємося',
+  'Сідаємо за парту',
+].map((label) => ({ label, photo: true }));
+
+for (const [width, height] of [
+  [320, 640],
+  [844, 390],
+]) {
+  for (const orientation of ['vertical', 'horizontal'] as const) {
+    test(`the full list: a recorded step has a button to listen, ${orientation}, ${width}×${height}`, async ({
+      page,
+    }) => {
+      const { played } = await mockMedia(page);
+      const voice = () => played.filter((src) => src === 'blob:').length;
+      await openSchedule(page, EIGHT);
+      await record(page, 2, 'Одягаємо синю куртку');
+      await record(page, 7, 'Привітаємося');
+      await expect(page.getByText('✓ Збережено')).toBeVisible();
+      await setStyle(page, 'walk', { orientation, showDoneColumn: width > 640 });
+      await page.setViewportSize({ width, height });
+      await page.goto('/board/walk/show');
+
+      const steps = page.locator('app-board-view button.symbol-card');
+      await expect(steps).toHaveCount(8);
+      const listen = page.getByRole('button', { name: /^Прослухати: / });
+      await expect(listen).toHaveCount(2);
+      expect(voice()).toBe(0);
+      for (const [i, step] of [1, 6].entries()) {
+        const button = listen.nth(i);
+        await button.scrollIntoViewIfNeeded();
+        await expect(button).toBeInViewport({ ratio: 1 });
+        const box = (await button.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        // It lies over no card, no number and no other button.
+        const covered = await button.evaluate((element) => {
+          const a = element.getBoundingClientRect();
+          return [...document.querySelectorAll('.symbol-card, .step-index, .step-listen')].filter(
+            (other) => {
+              const b = other.getBoundingClientRect();
+              return (
+                other !== element &&
+                a.left < b.right - 1 &&
+                b.left < a.right - 1 &&
+                a.top < b.bottom - 1 &&
+                b.top < a.bottom - 1
+              );
+            },
+          ).length;
+        });
+        expect(covered).toBe(0);
+        await button.click();
+        await expect.poll(voice).toBe(i + 1);
+        await expect(steps.nth(step)).toHaveAttribute('aria-pressed', 'false');
+      }
+      await expect(page.getByText('Готово: 0 / 8')).toBeVisible();
+      await listen.first().press('Enter');
+      await expect.poll(voice).toBe(3);
+      await expect(page.getByText('Готово: 0 / 8')).toBeVisible();
+      expect(await horizontalOverflow(page)).toBe(0);
+      expect(await brokenWords(page.locator('.schedule-row .card-label'))).toEqual([]);
+      const { violations } = await new AxeBuilder({ page }).include('.schedule-board').analyze();
+      expect(violations.filter(({ impact }) => /serious|critical/.test(impact ?? ''))).toEqual([]);
+    });
+  }
 }

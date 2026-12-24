@@ -1,4 +1,3 @@
-import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
 import type { Board, SymbolRecord } from '../../core/models';
 import { CATEGORY_LABELS } from '../../data/category-labels';
 import { VOCABULARY_PINS } from '../../data/vocabulary-pins';
@@ -9,6 +8,7 @@ import {
   getFitzgeraldSpec,
   resolveVocabularyEntry,
 } from '../card-sets/card-sets.data';
+import { DEFAULT_GAME, type Game, GAMES, STORAGE_KEY } from './game-list';
 import { GAME_TOPICS } from './game-topics';
 import { ownPictureIds, ownSequence, playableSchedules } from './own-sequences';
 import {
@@ -21,15 +21,7 @@ import {
   sortRound,
 } from './rounds';
 
-export const GAMES = [
-  { id: 'pairs', title: 'Знайди пару', quantity: 'Кількість пар', counts: [2, 3, 4, 5, 6, 7, 8] },
-  { id: 'odd', title: 'Що зайве?', quantity: 'Кількість малюнків', counts: [3, 4] },
-  { id: 'sort', title: 'Розклади по групах', quantity: 'Кількість груп', counts: [2, 3] },
-  { id: 'show', title: 'Покажи…', quantity: 'Кількість малюнків', counts: [2, 3, 4, 5, 6] },
-  // 0 shows every step of a sequence; 3 is the gentle start.
-  { id: 'sequence', title: 'Що спочатку?', quantity: 'Кількість кроків', counts: [0, 3] },
-] as const;
-export type Game = (typeof GAMES)[number]['id'];
+export { GAMES, STORAGE_KEY, type Game };
 
 // Single-pool games can also use actions and people. Omit requests, social
 // phrases and descriptors, including those filed under another category.
@@ -99,9 +91,8 @@ export interface GameConfig {
   sequence: SequenceSettings;
 }
 
-export const STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.games;
 export const DEFAULT_CONFIG: GameConfig = {
-  game: 'pairs',
+  game: DEFAULT_GAME,
   counts: { pairs: 4, odd: 3, sort: 2, show: 3, sequence: 0 },
   groups: ['topic:fruit', 'topic:transport', 'topic:mammals'].map((source, i) => ({
     source,

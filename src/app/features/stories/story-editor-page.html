@@ -167,6 +167,10 @@
     </p>
   </details>
 
+  <p class="text-hint" id="page-text-hint">
+    Пишіть на сторінці одне-два короткі речення від імені дитини.
+  </p>
+
   <section class="pages-list" aria-label="Сторінки історії">
     @for (page of story.pages; track $index; let i = $index) {
       <article #pageCard class="page-card" [attr.aria-label]="'Сторінка ' + (i + 1)">
@@ -331,7 +335,8 @@
               [class.size-xl]="story.style.fontSize === 'XL'"
               rows="3"
               [attr.maxlength]="maxPageTextLength"
-              placeholder="Одне-два коротких речення від першої особи, наприклад: «Я спокійно чекаю своєї черги.»"
+              placeholder="Наприклад: «Я чекаю своєї черги.»"
+              aria-describedby="page-text-hint"
               #textInput
               [value]="page.text"
               (input)="updateText(i, textInput.value)"

@@ -1077,7 +1077,7 @@ describe('Board routes', () => {
       board.style.orientation = 'vertical';
       board.items = Array.from({ length: 4 }, () => ({ symbolId: null, done: false }));
       await edit();
-      el('.card-action').click();
+      el('.card-more').click();
       harness.detectChanges();
       expect(toolButton('Раніше').textContent).toContain('↑ Раніше');
       expect(toolButton('Пізніше').textContent).toContain('Пізніше ↓');
@@ -1101,15 +1101,16 @@ describe('Board routes', () => {
       board.type = 'schedule';
       board.items = Array.from({ length: 5 }, () => ({ symbolId: null, done: false }));
       await edit();
-      const cards = () => Array.from(el('.card-list').querySelectorAll('button'));
-      cards()[2].click();
+      const cards = () => Array.from(el('.card-list').querySelectorAll('.card-action'));
+      const more = () => el('.card-list').querySelectorAll<HTMLButtonElement>('.card-more');
+      more()[2].click();
       harness.detectChanges();
       toolButton('Видалити картку').click();
       await settle();
       expect(cards()).toHaveLength(4);
       expect(document.activeElement).toBe(cards()[1]);
       expect(el('.cards-bar + [role="status"]').textContent).toBe('Картку видалено');
-      cards()[0].click();
+      more()[0].click();
       harness.detectChanges();
       toolButton('Видалити картку').click();
       await settle();
@@ -1124,8 +1125,7 @@ describe('Board routes', () => {
       el('.card-action').click();
       harness.detectChanges();
       expect(el('.card-action').textContent).toContain('Обрати винагороду');
-      toolButton('Обрати винагороду').click();
-      harness.detectChanges();
+      expect(el('.card-more')).toBeNull();
       expect(el<HTMLDialogElement>('dialog.picker').open).toBe(true);
       const picker: SymbolPicker = harness.routeDebugElement!.query(
         By.directive(SymbolPicker),

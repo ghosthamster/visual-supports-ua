@@ -14,10 +14,6 @@ async function createFirstThenBoard(page: Page): Promise<string> {
 /** Fills card number `n` through the symbol picker with a Ukrainian search query. */
 async function addCard(page: Page, n: number, query: string, label: string): Promise<void> {
   await page.getByRole('button', { name: new RegExp(`^Картка ${n}\\b`) }).click();
-  await page
-    .getByRole('dialog', { name: `Картка ${n}` })
-    .getByRole('button', { name: 'Обрати символ' })
-    .click();
   const picker = page.getByRole('dialog', { name: 'Вибір символу' });
   await picker.getByRole('searchbox', { name: 'Що шукати' }).fill(query);
   await picker.locator('[data-tile^="search:"]').first().click();
