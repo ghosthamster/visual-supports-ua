@@ -33,15 +33,12 @@ import {
 import { saveErrorMessage } from '../../core/storage-errors';
 import type { TalkBoard } from '../../core/talk-board';
 import {
-  firstBoardSymbolId,
-  firstScaleSymbolId,
-  firstStorySymbolId,
-  firstTalkSymbolId,
   type KidTileConfig,
   type KidTileKind,
   SHELTER_TILE,
   shelterKidTile,
 } from '../kid-home/kid-home-config';
+import { boardPicture, scalePicture, storyPicture, talkPicture } from '../kid-home/tile-picture';
 import { KidHomeStore } from '../kid-home/kid-home-store';
 import { KidTileVisual } from '../kid-home/kid-tile-visual';
 import { freeKidTiles, planKidTiles, SHELTER_KID_DEFAULT_SLOTS } from './shelter-kid';
@@ -167,7 +164,7 @@ export class ShelterPage {
             ...base,
             state: 'ready',
             title: item.title,
-            symbolId: firstBoardSymbolId(item),
+            symbolId: boardPicture(item),
             show: ['/board', id, 'show'],
             edit: ['/board', id, 'edit'],
             print: ['/board', id, 'print'],
@@ -181,7 +178,7 @@ export class ShelterPage {
             ...base,
             state: 'ready',
             title: item.title,
-            symbolId: firstTalkSymbolId(item),
+            symbolId: talkPicture(item),
             show: ['/talk', id, 'show'],
             edit: ['/talk', id],
             // The talk board has no print page of its own: its editor opens on the print preview.
@@ -196,7 +193,7 @@ export class ShelterPage {
             ...base,
             state: 'ready',
             title: item.title,
-            symbolId: firstScaleSymbolId(item),
+            symbolId: scalePicture(item),
             show: ['/scales', id, 'show'],
             edit: ['/scales', id],
             print: ['/scales', id, 'print'],
@@ -211,7 +208,7 @@ export class ShelterPage {
             ...base,
             state: 'ready',
             title: item.title,
-            symbolId: firstStorySymbolId(item),
+            symbolId: storyPicture(item),
             show: ['/stories', id, 'read'],
             edit: ['/stories', id, 'edit'],
             print: ['/stories', id, 'print'],
