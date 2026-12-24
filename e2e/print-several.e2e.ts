@@ -92,7 +92,9 @@ test('three boards of both orientations print as one job, each from a new sheet'
   // One paper for the whole job at 100%, no blank page, and no two sheets on one page.
   expect(await pdfPages(page)).toEqual(pages(expected, A4));
 
-  // The landscape sheet lies on its side at its real size, whole on the page.
+  // The landscape sheet lies on its side at its real size, inside the place of a portrait one. No
+  // more than that place: WebKit would print the rest on an extra sheet. No less: it would enlarge
+  // a job of landscape boards only.
   await page.emulateMedia({ media: 'print' });
   const [sheet, host] = await page
     .locator('app-print-sheet[data-format=whiteboard]')
@@ -102,8 +104,8 @@ test('three boards of both orientations print as one job, each from a new sheet'
         return [width, height].map((px) => Math.round((px * 25.4) / 96));
       }),
     );
-  expect(sheet).toEqual([188, 277]);
-  expect(host).toEqual([188, 275]);
+  expect(sheet).toEqual([188, 275]);
+  expect(host).toEqual([190, 275]);
   expect(await damagedLabels(page, '.card-label')).toEqual([]);
   await page.emulateMedia({ media: 'screen' });
 
@@ -152,7 +154,9 @@ test('boards of one paper print on it; of several, on A4 with their cards kept',
 
   await page.goto('/board/print?id=small&id=plain&id=big');
   await expect(page.getByText('Дошки для A3 тут зменшено до A4: «big».')).toBeVisible();
-  await expect(page.getByText('Дошки для A5 надрукуються на A4')).toContainText('«small»');
+  await expect(
+    page.getByText('Картки дошок для A5 не зміняться, але аркуші будуть A4'),
+  ).toContainText('«small»');
   await expect(sheets(page).first()).toHaveAttribute('data-paper', 'a5');
   expect(await pdfPages(page)).toEqual(pages(3, A4));
 });
@@ -203,6 +207,27 @@ test('works from the keyboard alone', async ({ page }) => {
   await expect(sheets(page)).toHaveCount(2);
 });
 
+test('the focus is never lost: no board found, or one left', async ({ page }) => {
+  await seedChildren(page, { boards: ['Ранок', 'Вечір'].map((title) => ({ id: title, title })) });
+  await page.getByRole('searchbox').fill('щось інше');
+  await expect(page.getByText('Дошок не знайдено')).toBeVisible();
+  await start(page).press('Enter');
+  const cancel = page.getByRole('button', { name: 'Скасувати' });
+  await expect(cancel).toBeFocused();
+
+  const other = await page.context().newPage();
+  await other.goto('/');
+  await other.getByRole('button', { name: 'Інші дії для «Ранок»' }).click();
+  await other.getByRole('button', { name: 'Видалити', exact: true }).click();
+  await other.locator('dialog[open]').getByRole('button', { name: 'Видалити' }).click();
+  await expect(other.locator('app-board-card')).toHaveCount(1);
+  await other.close();
+  await page.getByRole('searchbox').fill('');
+  await expect(page.locator('app-board-card')).toHaveCount(1);
+  await cancel.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Збережені дошки' })).toBeFocused();
+});
+
 test('one board alone is not worth the button', async ({ page }) => {
   await seedChildren(page, { boards: [{ id: 'a', title: 'Ранок' }] });
   await expect(page.locator('app-board-card')).toHaveCount(1);
@@ -232,3 +257,20 @@ test.describe('320 px', () => {
     await expect.poll(() => horizontalOverflow(page)).toBe(0);
   });
 });
+
+for (const width of [320, 390]) {
+  test(`text at 200 % on a ${width} px phone: the bar does not cover the cards`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await storePrintedBoards(page, BOARDS);
+    await page.goto('/');
+    await page.addStyleTag({ content: 'html { font-size: 32px !important; }' });
+    await start(page).click();
+    await page.locator('app-board-card').getByRole('checkbox').nth(1).check({ timeout: 5000 });
+    await expect(count(page)).toHaveText('Вибрано дошок: 1');
+    expect(await horizontalOverflow(page)).toBe(0);
+    await next(page).click();
+    await expect(sheets(page).first()).toBeVisible();
+  });
+}

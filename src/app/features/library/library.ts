@@ -222,13 +222,13 @@ export class Library {
     this.chosenIds.set(new Set());
     // The list moves up under the finger: the second click of a double click must not tick a board.
     swallowClicksBriefly();
-    this.focusAfterRender('app-board-card input[type=checkbox]');
+    this.focusAfterRender('app-board-card input[type=checkbox]', '.print-bar button');
   }
 
   protected stopChoosing(): void {
     this.chosenIds.set(undefined);
     swallowClicksBriefly();
-    this.focusAfterRender('.choose-start');
+    this.focusAfterRender('.choose-start', '#saved');
   }
 
   protected isChosen(id: string): boolean {
@@ -245,8 +245,10 @@ export class Library {
     void this.router.navigate(['/board/print'], { queryParams: { id: this.chosen() } });
   }
 
-  private focusAfterRender(selector: string): void {
-    afterNextRender(() => this.document.querySelector<HTMLElement>(selector)?.focus(), {
+  /** The fallback is for a search that shows no board, or a single board left after a delete. */
+  private focusAfterRender(selector: string, fallback: string): void {
+    const find = (target: string) => this.document.querySelector<HTMLElement>(target);
+    afterNextRender(() => (find(selector) ?? find(fallback))?.focus(), {
       injector: this.injector,
     });
   }

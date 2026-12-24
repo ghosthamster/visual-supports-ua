@@ -219,19 +219,24 @@
     max-height: 188mm;
   }
 
-  /* A landscape sheet lies on its side: the host takes the place of a portrait one. */
+  /*
+   * A landscape sheet lies on its side: the host takes the place of a portrait one, exactly. WebKit
+   * enlarges a job with nothing as wide as the page, and puts what is a little too tall for it on a
+   * sheet of its own, so the turned sheet is 2 mm shorter than on its own page. Its cards need 268.
+   */
   :host(.shared-page[data-format='whiteboard']) {
-    width: 188mm;
+    width: 190mm;
     height: 275mm;
-    /* The browser goes by the width before the turn, and would shrink the whole job to fit it. */
+    /* Chromium goes by the width before the turn, and would shrink the whole job to fit it. */
     contain: size;
-    overflow-x: clip;
     break-inside: avoid;
     break-after: page;
 
     .sheet {
+      width: 275mm;
+      max-width: 275mm;
       break-after: auto;
-      transform: translateX(188mm) rotate(90deg);
+      transform: translateX(190mm) rotate(90deg);
       transform-origin: 0 0;
     }
   }

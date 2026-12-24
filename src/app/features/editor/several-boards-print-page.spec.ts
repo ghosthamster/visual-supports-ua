@@ -128,7 +128,7 @@ describe('SeveralBoardsPrintPage', () => {
       root().dataset['paper'];
     await open(board('a', {}, { paperSize: 'a5' }), board('b', {}, { paperSize: 'a5' }));
     expect(paper()).toBe('a5');
-    expect(text()).not.toContain('Дошки для A5');
+    expect(text()).not.toContain('дошок для A5');
     await open(board('a', {}, { paperSize: 'a5' }), board('c', {}, { paperSize: 'a3' }));
     expect(paper()).toBe('a4');
     expect(text()).toContain('Дошки для A3 тут зменшено до A4: «Дошка c».');

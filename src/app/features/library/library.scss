@@ -238,3 +238,16 @@ small {
     bottom: calc(var(--touch-target-min) + var(--space-4) + env(safe-area-inset-bottom, 0px));
   }
 }
+/* With enlarged text on a phone a floating bar would cover the cards: it stands after them. */
+.saved {
+  container: saved / inline-size;
+}
+@container saved (max-width: 14rem) {
+  .print-bar.is-open {
+    position: static;
+
+    button {
+      padding-inline: var(--space-1);
+    }
+  }
+}
