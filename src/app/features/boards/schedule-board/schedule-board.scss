@@ -194,7 +194,7 @@
   .mode-print & { gap: 1.5mm; }
 }
 
-.col-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.45rem; }
+.col-meta { display: flex; align-items: center; gap: 0.45rem; }
 
 .step-index {
   display: inline-flex;

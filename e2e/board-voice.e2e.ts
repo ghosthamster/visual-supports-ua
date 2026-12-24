@@ -301,3 +301,20 @@ for (const [width, height] of [
     });
   }
 }
+
+test('844×390: without recordings «Зараз» stays beside the number, so the card keeps its height', async ({
+  page,
+}) => {
+  await openSchedule(page, EIGHT);
+  await expect(card(page, 1)).toBeVisible();
+  await setStyle(page, 'walk', { orientation: 'horizontal' });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/board/walk/show');
+  const current = page.locator('.schedule-col.is-current');
+  await expect(current).toBeVisible();
+  await expect(page.locator('.step-listen')).toHaveCount(0);
+  const number = (await current.locator('.step-index').boundingBox())!;
+  const tag = (await current.locator('.step-now-tag').boundingBox())!;
+  expect(tag.y).toBeLessThan(number.y + number.height);
+  expect(tag.x).toBeGreaterThan(number.x + number.width);
+});

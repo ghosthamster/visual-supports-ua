@@ -25,6 +25,13 @@
   }
 }
 
+/* The number, the button and «Зараз» may not fit side by side. Without a voice they stay in one line:
+   on a landscape phone a second one would push the card off the screen. */
+.mode-show.has-voice .col-meta {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 .schedule-row {
   /* Every row leaves room for the listen button, so the cards stay in one line. */
   .mode-show.has-voice & {
