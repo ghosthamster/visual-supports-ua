@@ -318,3 +318,16 @@ test('844×390: without recordings «Зараз» stays beside the number, so th
   expect(tag.y).toBeLessThan(number.y + number.height);
   expect(tag.x).toBeGreaterThan(number.x + number.width);
 });
+
+test('an empty schedule shows the child no words for the teacher', async ({ page }) => {
+  await openSchedule(page, [{}, {}]);
+  await expect(page.locator('#empty-note')).toContainText('дитина побачить порожній екран');
+  for (const showMode of ['all', 'nowNext', 'step'] as const) {
+    await setStyle(page, 'walk', { showMode });
+    await page.goto('/board/walk/show');
+    const board = page.locator('.schedule-board');
+    await expect(board).toBeVisible();
+    await expect(board).not.toContainText(/редактор|символ|кроків/);
+    await expect(board.getByRole('button')).toHaveCount(0);
+  }
+});

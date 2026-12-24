@@ -34,12 +34,8 @@ import { ScheduleStep } from './schedule-now-next';
     '(document:keydown)': 'onKeydown($event)',
   },
   template: `
-    @if (filledSteps().length === 0) {
-      <div class="step-empty" role="status">
-        <p class="step-empty-title">У розкладі ще немає кроків</p>
-        <p class="step-empty-hint">Додайте символи в редакторі, щоб показувати їх по одному.</p>
-      </div>
-    } @else if (finished()) {
+    <!-- The editor tells the teacher about an empty schedule; the child's screen stays empty. -->
+    @if (finished()) {
       <!-- While the shared celebration overlay is up it is the finish screen. -->
       @if (!showCelebration()) {
         <div class="step-empty step-finish">
@@ -52,7 +48,7 @@ import { ScheduleStep } from './schedule-now-next';
           </div>
         </div>
       }
-    } @else {
+    } @else if (filledSteps().length) {
       <div class="step-progress">
         <p class="step-progress-label" role="status" aria-atomic="true">
           {{ progressLabel() }}<span class="step-progress-text">{{ currentSuffix() }}</span>

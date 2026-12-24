@@ -160,9 +160,9 @@ describe('ScheduleStepMode', () => {
     expect(progress()).toBe('Крок 1 з 3');
   });
 
-  it('shows a friendly message when the schedule has no steps', () => {
+  it('shows the child nothing when the schedule has no steps', () => {
     setup([]);
-    expect(el.querySelector('.step-empty')?.textContent).toContain('У розкладі ще немає кроків');
+    expect(el.textContent!.trim()).toBe('');
     expect(el.querySelector('button.step-btn')).toBeNull();
   });
 

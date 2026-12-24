@@ -203,7 +203,7 @@ describe('ScheduleBoard', () => {
     expect(toggled).toEqual([]);
   });
 
-  it('shows a friendly message for an empty nowNext schedule and avoids celebration on already-complete open', () => {
+  it('shows the child nothing for an empty nowNext schedule and avoids celebration on already-complete open', () => {
     const emptyBoard = makeScheduleBoard(3, { showMode: 'nowNext' });
     emptyBoard.items = emptyBoard.items.map(() => ({ symbolId: null, done: false }));
 
@@ -213,9 +213,7 @@ describe('ScheduleBoard', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.now-next-empty')?.textContent).toContain(
-      'У розкладі ще немає кроків',
-    );
+    expect(el.querySelector('app-schedule-now-next')!.textContent!.trim()).toBe('');
 
     // Opening a different already-complete schedule must NOT show celebration overlay, only reset button.
     const alreadyDone: Board = {

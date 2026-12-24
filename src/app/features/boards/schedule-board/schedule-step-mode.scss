@@ -32,12 +32,6 @@
   font-weight: var(--weight-extrabold, 800);
 }
 
-.step-empty-hint {
-  margin: 0;
-  font-size: clamp(1rem, 2.2vh, 1.6rem);
-  color: var(--color-text-muted, #4e5964);
-}
-
 .step-progress {
   flex-shrink: 0;
   display: flex;
