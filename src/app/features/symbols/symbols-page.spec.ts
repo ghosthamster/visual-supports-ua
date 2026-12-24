@@ -235,6 +235,81 @@ describe('SymbolsPage', () => {
     });
   });
 
+  describe('«Повернути картинку» after a delete', () => {
+    const undoButton = () =>
+      [...el.querySelectorAll('app-undo-offer button')].find((item) =>
+        item.textContent.includes('Повернути картинку'),
+      ) as HTMLElement | undefined;
+    const status = () => el.querySelector('app-undo-offer [role="status"]')?.textContent;
+    async function remove(label: string) {
+      await click(`[aria-label="Видалити: ${label}"]`);
+      await waitForUi(() => expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true));
+      await click('dialog .btn.solid');
+      await waitForUi(() => expect(undoButton()).toBeDefined());
+    }
+
+    it('gives back a picture that is used nowhere, with its star', async () => {
+      await remove('яблуко');
+      expect(labels()).toEqual(['вода', 'дім']);
+      await waitForUi(() => expect(status()).toBe('Картинку «яблуко» видалено.'));
+      undoButton()!.click();
+      await waitForUi(() => expect(labels()).toEqual(['вода', 'дім', 'яблуко']));
+      await waitForUi(() => expect(status()).toBe('Картинку повернуто.'));
+      expect((await db.symbols.get('arasaac:1'))?.favourite).toBe(true);
+    });
+
+    it('says how many items it could not go back to', async () => {
+      const boards = TestBed.inject(BoardRepository);
+      const board = await boards.create('choice', {}, (made) => ({
+        ...made,
+        items: [{ symbolId: 'arasaac:1', done: false }],
+      }));
+      await remove('яблуко');
+      await boards.rename(board.id, 'Інша назва');
+      undoButton()!.click();
+      await waitForUi(() =>
+        expect(status()).toBe(
+          'Картинку повернуто сюди, але не в матеріали, які ви потім змінили або видалили: 1.',
+        ),
+      );
+      expect(labels()).toContain('яблуко');
+      expect((await boards.get(board.id))?.items[0].symbolId).toBeNull();
+    });
+  });
+
+  it('says exactly what a delete changes', async () => {
+    await db.recordings.add({
+      id: 'clip',
+      blob: new Blob([new Uint8Array(1500)], { type: 'audio/webm' }),
+      mimeType: 'audio/webm',
+      durationMs: 10,
+      createdAt: 1,
+    });
+    const water = { symbolId: 'arasaac:2', done: false };
+    await TestBed.inject(BoardRepository).create('schedule', {}, (board) => ({
+      ...board,
+      title: 'Ранок',
+      items: [{ ...water, label: 'Пити' }, { ...water, recordingId: 'clip' }, water],
+    }));
+    await TestBed.inject(TalkBoardRepository).create('Їдальня', [
+      { symbolId: 'arasaac:2', label: 'вода' },
+    ]);
+    await click('[aria-label="Видалити: вода"]');
+    const texts = (selector: string) =>
+      [...el.querySelectorAll(selector)].map((item) => item.textContent.trim());
+    await waitForUi(() => {
+      expect(texts('dialog .uses li')).toEqual([
+        'Дошки (1), 3 картки: «Ранок»',
+        'Дошки спілкування (1), 1 картка: «Їдальня»',
+      ]);
+      expect(texts('dialog .loss')).toEqual([
+        'Карток без підпису, які стануть порожніми: 2.',
+        'Записів голосу, які зникнуть разом із ними: 1.',
+        'Решта слів і записів голосу залишиться.',
+      ]);
+    });
+  });
+
   describe('deleting a symbol that boards use', () => {
     async function useOnBoards() {
       const boards = TestBed.inject(BoardRepository);
@@ -416,9 +491,7 @@ describe('SymbolsPage', () => {
       await click('dialog .btn.solid');
       await waitForUi(async () => {
         expect(await db.symbols.get('photo:1')).toBeUndefined();
-        const cleared = await talk.get(board.id);
-        expect(cleared?.cells[9]).toBeNull();
-        expect(cleared?.updatedAt).toBeGreaterThan(saved.updatedAt);
+        expect(await talk.get(board.id)).toEqual(saved);
       });
     });
 
@@ -452,7 +525,7 @@ describe('SymbolsPage', () => {
       await waitForUi(async () => {
         expect(await db.symbols.get('photo:1')).toBeUndefined();
         expect((await boards.get(board.id))?.items[0].symbolId).toBeNull();
-        expect((await talk.get(grid.id))?.cells.slice(0, 3)).toEqual([null, other, null]);
+        expect((await talk.get(grid.id))?.cells.slice(0, 3)).toEqual([cell, other, cell]);
         expect((await stories.get(story.id))?.pages[0].symbolIds).toEqual([]);
       });
     });

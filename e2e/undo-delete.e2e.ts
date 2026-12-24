@@ -298,13 +298,11 @@ async function expectUncovered(page: Page, button: Locator): Promise<void> {
   await expect.poll(reachable).toBe(true);
 }
 
-/** What of the search box and the list's controls lies under the offer. */
-function covered(page: Page, kind: Kind): Promise<string[]> {
-  return page.evaluate((card) => {
+/** Which of these controls lie under the offer. */
+function covered(page: Page, selector: string): Promise<string[]> {
+  return page.evaluate((selector) => {
     const offer = document.querySelector('app-undo-offer .has-undo')!.getBoundingClientRect();
-    const controls = document.querySelectorAll<HTMLElement>(
-      `main input, ${card} a, ${card} button`,
-    );
+    const controls = document.querySelectorAll<HTMLElement>(selector);
     return [...controls]
       .filter((control) => {
         const box = control.getBoundingClientRect();
@@ -317,7 +315,94 @@ function covered(page: Page, kind: Kind): Promise<string[]> {
         );
       })
       .map((control) => control.getAttribute('aria-label') ?? control.textContent!.trim());
-  }, kind.card);
+  }, selector);
+}
+
+const scrollToEnd = (page: Page) =>
+  page.evaluate(() =>
+    scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }),
+  );
+
+/** Enough items for several screens. */
+const LONG = Array.from({ length: 16 }, (_, i) => `Пункт №${i + 101}`);
+
+/** Deletes two items in the middle of `LONG`, hides the first offer and takes the second. */
+async function expectPlaceKept(page: Page, kind: Kind): Promise<void> {
+  const card = (i: number) => page.locator(kind.card, { hasText: LONG[i] });
+  const scrolled = () => page.evaluate(() => scrollY);
+  const hide = page.getByRole('button', { name: 'Сховати', exact: true });
+  const message = page.locator('app-undo-offer [role="status"]');
+  await card(10).evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await page.evaluate(() => scrollBy({ top: -100, behavior: 'instant' }));
+
+  await remove(page, kind, LONG[10]);
+  await expect(message).toContainText('видалено');
+  await expect(undoButton(page, kind)).toBeFocused();
+  await expectUncovered(page, undoButton(page, kind));
+  await expectUncovered(page, hide);
+  // The next item is where the deleted one was, more or less.
+  await expect(card(11)).toBeInViewport();
+  const place = await scrolled();
+  expect(place).toBeGreaterThan(500);
+  await hide.click();
+  await expect(card(11).locator(':focus')).toHaveCount(1);
+  await expect(hide).toHaveCount(0);
+  expect(Math.abs((await scrolled()) - place)).toBeLessThan(5);
+
+  await remove(page, kind, LONG[11]);
+  await expect(message).toContainText('видалено');
+  await expect(undoButton(page, kind)).toBeFocused();
+  await expect(card(12)).toBeInViewport();
+  await undoButton(page, kind).click();
+  await expect(message).toHaveText(kind.returned);
+  await expect(card(11).locator(':focus')).toHaveCount(1);
+  await expectUncovered(page, page.locator('main :focus'));
+  await expect(cards(page, kind)).toHaveCount(LONG.length - 1);
+}
+
+for (const [width, height, text] of [
+  [320, 568, '100%'],
+  [568, 320, '100%'],
+  [844, 390, '100%'],
+  [320, 568, '200%'],
+  [390, 844, '200%'],
+] as const) {
+  test(`${width}×${height}, text ${text}: the bar keeps the place and covers nothing needed`, async ({
+    page,
+  }, info) => {
+    const kind = kindOf('boards');
+    await page.setViewportSize({ width, height });
+    await seed(page, kind, LONG);
+    await page.addStyleTag({ content: `html { font-size: ${text} !important }` });
+    await expectPlaceKept(page, kind);
+
+    await remove(page, kind, LONG[12]);
+    await expectUncovered(page, undoButton(page, kind));
+    await expectUncovered(page, page.getByRole('button', { name: 'Сховати', exact: true }));
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath('middle.png') });
+
+    // Down the last cards and the end of the page by keyboard: nothing with the focus is under it.
+    await cards(page, kind)
+      .last()
+      .getByRole('link')
+      .first()
+      .evaluate((link: HTMLElement) => link.focus({ preventScroll: true }));
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Tab');
+      expect(await covered(page, 'main :focus')).toEqual([]);
+    }
+    await scrollToEnd(page);
+    const last = `:nth-last-child(1 of ${kind.card})`;
+    expect(await covered(page, `${last} a, ${last} button, footer a`)).toEqual([]);
+    await page.screenshot({ path: info.outputPath('end.png') });
+
+    // The room goes away together with the offer.
+    await page.getByRole('button', { name: 'Сховати', exact: true }).click();
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.body).paddingBottom))
+      .toBe('0px');
+  });
 }
 
 for (const kind of KINDS) {
@@ -339,22 +424,33 @@ for (const kind of KINDS) {
       }
       await expect(page.locator('app-undo-offer [role="status"]')).toHaveText(kind.returned);
       await expect(undoButton(page, kind)).toHaveCount(0);
-      await expect(page.getByRole('heading', { name: kind.heading })).toBeFocused();
+      // Back in the list, on the item itself: from the heading a long list would start again.
+      await expect(cards(page, kind).nth(1).locator(':focus')).toHaveCount(1);
+      await expectUncovered(page, page.locator('main :focus'));
       expect(await stored(page, kind)).toEqual(before);
     });
 
+    test('far down a long list on a phone the teacher stays there', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await seed(page, kind, LONG);
+      await expectPlaceKept(page, kind);
+    });
+
     for (const width of [320, 390]) {
-      test(`${width}px: the offer covers neither the search nor the cards`, async ({ page }) => {
+      test(`${width}px: the offer covers neither the search nor the last card`, async ({
+        page,
+      }) => {
         await page.setViewportSize({ width, height: 844 });
         await seed(page, kind);
         await remove(page, kind, 'Третя');
         await expect(undoButton(page, kind)).toBeFocused();
         await expectUncovered(page, undoButton(page, kind));
         await expectUncovered(page, page.getByRole('button', { name: 'Сховати', exact: true }));
-        expect(await covered(page, kind)).toEqual([]);
+        expect(await covered(page, 'main input')).toEqual([]);
         expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-        await cards(page, kind).last().scrollIntoViewIfNeeded();
-        expect(await covered(page, kind)).toEqual([]);
+        await scrollToEnd(page);
+        const last = `:nth-last-child(1 of ${kind.card})`;
+        expect(await covered(page, `${last} a, ${last} button, footer a`)).toEqual([]);
       });
     }
 

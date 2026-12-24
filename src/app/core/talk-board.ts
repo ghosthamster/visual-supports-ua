@@ -33,12 +33,13 @@ export function talkBoardUsesSymbol(board: TalkBoard, symbolId: string): boolean
   return board.cells.some((cell) => cell?.symbolId === symbolId);
 }
 
-export function clearTalkBoardSymbol(board: TalkBoard, symbolId: string, now: number): TalkBoard {
-  return {
-    ...board,
-    cells: board.cells.map((cell) => (cell?.symbolId === symbolId ? null : cell)),
-    updatedAt: Math.max(now, board.updatedAt + 1),
-  };
+/**
+ * The same board: a cell whose picture is deleted stays as it is, with its word, recording and the id
+ * that leads nowhere now. The word is what the child says, and finds by its place; every view shows
+ * the cell as a label-only tile, and the picture is there again when it comes back.
+ */
+export function clearTalkBoardSymbol(board: TalkBoard): TalkBoard {
+  return board;
 }
 
 export function swapTalkBoardPicture(board: TalkBoard, swap: PictureSwap): TalkBoard {

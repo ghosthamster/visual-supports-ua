@@ -5,7 +5,8 @@
 .app-update {
   position: fixed;
   inset-inline: var(--space-4);
-  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  /* Above the offer to undo a delete, too. */
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px) + var(--undo-room, 0px));
   z-index: 40;
   display: flex;
   flex-wrap: wrap;
@@ -87,7 +88,10 @@
 /* Below 640px the main nav is a fixed bottom bar: sit above it (and the home indicator). */
 @media (max-width: 639.98px) {
   .app-update {
-    bottom: calc(var(--touch-target-min) + var(--space-5) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(
+      var(--touch-target-min) + var(--space-5) + env(safe-area-inset-bottom, 0px) +
+        var(--undo-room, 0px)
+    );
   }
 
   .update-banner {

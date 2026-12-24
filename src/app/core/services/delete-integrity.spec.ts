@@ -231,19 +231,16 @@ describe('delete and duplicate integrity', () => {
 
   describe('deleting a library symbol', () => {
     it.each([PHOTO_ID, PICTOGRAM_ID])(
-      "clears %s from every owner, and takes cleared talk cells' clips with them",
+      'clears %s from every owner, but a talk cell keeps its word and its clip',
       async (symbolId) => {
         const world = await seedRichData(db);
         await deleteSymbol(symbolId);
         expect(await db.symbols.get(symbolId)).toBeUndefined();
         await assertIntegrity(db);
-        // The integrity check tolerates a talk cell with a missing picture (an import keeps one on
-        // purpose), so deleting the symbol must be shown to clear its cells here.
-        const cells = (await db.talkBoards.toArray()).flatMap((board) => board.cells);
-        expect(cells.filter((cell) => cell?.symbolId === symbolId)).toEqual([]);
+        expect(await talk.get(world.talkBoard.id)).toEqual(world.talkBoard);
+        expect(await recordings.get(world.clips.talk)).toBeDefined();
         // The scale level keeps its label and its clip; only its picture goes.
         expect((await scales.get(world.scale.id))?.levels[0].recordingId).toBe(world.clips.scale);
-        expect((await recordings.get(world.clips.talk)) === undefined).toBe(symbolId === PHOTO_ID);
       },
     );
 

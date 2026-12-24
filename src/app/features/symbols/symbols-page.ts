@@ -12,16 +12,19 @@ import {
 import { RouterLink } from '@angular/router';
 import type { SymbolRecord } from '../../core/models';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
+import { RemovalStatus } from '../../core/services/removal-status';
 import {
+  type PictureUsage,
   SymbolInUseError,
   SymbolLibraryService,
-  type SymbolUsage,
+  type UndoPictureDelete,
 } from '../../core/services/symbol-library.service';
+import { forEachOwner, type SymbolUsage } from '../../core/services/symbol-owners';
 import { UndoOffer } from '../../core/undo-offer';
 import { ReplacePicture } from './replace-picture';
 import { SymbolImage } from './symbol-image';
 import { SymbolPicker } from './symbol-picker';
-import { usageText } from './symbol-usage-text';
+import { lossLines, usageLines, usageText } from './symbol-usage-text';
 
 export type LibraryFilter = 'all' | 'favourites' | 'photos';
 
@@ -29,6 +32,15 @@ function messageOf(error: unknown): string {
   return error instanceof Error && error.message
     ? error.message
     : 'Щось пішло не так. Спробуйте ще раз.';
+}
+
+const NO_USAGE: SymbolUsage = forEachOwner(() => []);
+
+/** What the offer says after it was taken, when the picture is not everywhere again. */
+function undoText({ skipped }: Awaited<ReturnType<UndoPictureDelete>>): true | string {
+  return skipped
+    ? `Картинку повернуто сюди, але не в матеріали, які ви потім змінили або видалили: ${skipped}.`
+    : true;
 }
 
 /** «Мої символи»: manage the saved library (rename, favourite, replace, delete). */
@@ -41,6 +53,7 @@ function messageOf(error: unknown): string {
 })
 export class SymbolsPage {
   private readonly library = inject(SymbolLibraryService);
+  private readonly removalStatus = inject(RemovalStatus);
   private readonly injector = inject(Injector);
   private readonly deleteDialog = viewChild.required<ElementRef<HTMLDialogElement>>('deleteDialog');
   protected readonly picker = viewChild.required(SymbolPicker);
@@ -65,15 +78,16 @@ export class SymbolsPage {
   /** The «Видалити» button of the tile being deleted: focus moves to a neighbour tile after it. */
   private deleteTrigger: EventTarget | null = null;
   protected readonly deleting = signal(false);
-  private readonly usage = signal<SymbolUsage>({
-    boardIds: [],
-    storyIds: [],
-    talkBoardIds: [],
-    scaleIds: [],
-    passportIds: [],
-    keyringSetIds: [],
+  private readonly usage = signal<PictureUsage | null>(null);
+  protected readonly usageText = computed(() => usageText(this.usage()?.usage ?? NO_USAGE));
+  protected readonly usageLines = computed(() => {
+    const usage = this.usage();
+    return usage ? usageLines(usage.titles, usage.places) : [];
   });
-  protected readonly usageText = computed(() => usageText(this.usage()));
+  protected readonly lossLines = computed(() => {
+    const usage = this.usage();
+    return usage ? lossLines(usage) : [];
+  });
   protected readonly error = signal('');
 
   protected readonly counts = computed(() => ({
@@ -139,7 +153,7 @@ export class SymbolsPage {
     this.error.set('');
     this.deleteTrigger = event?.currentTarget ?? null;
     try {
-      this.usage.set(await this.library.findUsage(record.id));
+      this.usage.set(await this.library.describeUsage(record.id));
     } catch (error) {
       this.error.set(messageOf(error));
       return;
@@ -175,7 +189,9 @@ export class SymbolsPage {
     // A double click on the confirm button must not delete twice.
     if (!record || this.deleting()) return;
     if (this.usageText() && !clearReferences) return;
-    const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds, keyringSetIds } = this.usage();
+    const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds, keyringSetIds } =
+      this.usage()?.usage ?? NO_USAGE;
+    const statusOwner = this.removalStatus.owner();
     this.error.set('');
     this.deleting.set(true);
     const restoreFocus = rememberRemovalFocus(
@@ -183,9 +199,10 @@ export class SymbolsPage {
       'li.tile',
       '.head-actions .primary',
     );
+    let takeBack: UndoPictureDelete | undefined;
     try {
       try {
-        await this.library.deleteSafely(record.id, {
+        takeBack = await this.library.deleteSafely(record.id, {
           confirmedBoardIds: boardIds,
           confirmedStoryIds: storyIds,
           confirmedTalkBoardIds: talkBoardIds,
@@ -196,21 +213,37 @@ export class SymbolsPage {
       } catch (error) {
         if (error instanceof SymbolInUseError) {
           // Usage changed after the dialog opened; refresh the warning and keep the dialog open.
-          this.usage.set(error);
-          return;
-        }
-        this.error.set(messageOf(error));
+          try {
+            this.usage.set(await this.library.describeUsage(record.id));
+            return;
+          } catch (failed) {
+            this.error.set(messageOf(failed));
+          }
+        } else this.error.set(messageOf(error));
         this.closeDelete();
         return;
       }
-      this.replacePicture().forget(record.id);
+      const undo = takeBack;
       await this.reload();
       this.closeDelete();
+      // After the dialog: on a small screen the offer takes the focus. It also takes the place of an
+      // offer to undo a replacement with this picture.
+      this.removalStatus.announce(
+        `Картинку «${record.labelUk}» видалено.`,
+        statusOwner,
+        undo && (() => this.restore(undo)),
+      );
       swallowClicksBriefly();
       restoreFocus();
     } finally {
       this.deleting.set(false);
     }
+  }
+
+  private async restore(undo: UndoPictureDelete): Promise<true | string> {
+    const outcome = undoText(await undo());
+    await this.reload();
+    return outcome;
   }
 
   /** «Замінити скрізь»: first the new picture, then {@link ReplacePicture} asks once. */

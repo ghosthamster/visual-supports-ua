@@ -370,16 +370,13 @@ const deleteSymbol: Op = {
       await c.library.delete(id);
       return `plain ${id}`;
     }
-    const usage = await c.library.findUsage(id);
-    await c.library.deleteSafely(id, {
-      confirmedBoardIds: usage.boardIds,
-      confirmedStoryIds: usage.storyIds,
-      confirmedTalkBoardIds: usage.talkBoardIds,
-      confirmedScaleIds: usage.scaleIds,
-      confirmedPassportIds: usage.passportIds,
-      confirmedKeyringSetIds: usage.keyringSetIds,
-    });
-    return `confirmed ${id}`;
+    const undo = await deleteSymbolConfirmed(c, id);
+    if (!undo || c.rnd.chance(0.6)) return `confirmed ${id}`;
+    // Taken back, at times after something else was deleted.
+    const other = c.rnd.chance(0.4) ? await symbolOrNull(c, 0) : null;
+    if (other) await deleteSymbolConfirmed(c, other);
+    await undo();
+    return `taken back ${id}`;
   },
 };
 /** «Замінити скрізь», at times taken back, also after something else changed the items. */
@@ -1181,9 +1178,9 @@ const syncFromPeer: Op = {
 
 // ---- two browser tabs: a picture or child is chosen, then deleted elsewhere, then saved ------
 
-async function deleteSymbolConfirmed(c: Ctx, id: string): Promise<void> {
+async function deleteSymbolConfirmed(c: Ctx, id: string) {
   const usage = await c.library.findUsage(id);
-  await c.library.deleteSafely(id, {
+  return c.library.deleteSafely(id, {
     confirmedBoardIds: usage.boardIds,
     confirmedStoryIds: usage.storyIds,
     confirmedTalkBoardIds: usage.talkBoardIds,

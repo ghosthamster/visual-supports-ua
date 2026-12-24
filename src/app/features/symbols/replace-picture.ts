@@ -73,8 +73,6 @@ export class ReplacePicture {
   protected readonly changed = signal(false);
   /** The new picture has only its web address so far. */
   protected readonly notStored = signal(false);
-  /** The pictures of the replacement on offer to undo. */
-  private offered: readonly string[] = [];
 
   /** False when the picture is used nowhere; the dialog then says so. */
   async start(from: SymbolRecord): Promise<boolean> {
@@ -95,13 +93,6 @@ export class ReplacePicture {
     if (to.imageBlob || !to.imageUrl) return;
     const stored = await this.library.ensureImage(to.id);
     if (this.request() === request) this.notStored.set(!stored);
-  }
-
-  /** A deleted picture ends the offer that needs it. */
-  forget(id: string): void {
-    if (!this.offered.includes(id)) return;
-    this.offered = [];
-    this.removalStatus.clear();
   }
 
   private async readUsage(id: string): Promise<void> {
@@ -148,7 +139,6 @@ export class ReplacePicture {
       const { undo } = await this.library.replaceEverywhere(from.id, to.id, usage);
       this.close();
       swallowClicksBriefly();
-      this.offered = [from.id, to.id];
       this.removalStatus.announce(
         `Картинку «${from.labelUk}» замінено ${usageText(usage)?.places}.`,
         owner,
