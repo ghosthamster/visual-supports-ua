@@ -97,7 +97,7 @@ describe('ChoiceBoard', () => {
     // A choice, not a step to tick off.
     expect(btns[0].getAttribute('aria-label')).toBe('Вода, натисніть, щоб вибрати');
     expect(btns[1].getAttribute('aria-label')).toBe(
-      'Яблуко, обрано, натисніть, щоб зняти позначку',
+      'Яблуко, обрано, натисніть, щоб скасувати вибір',
     );
 
     // Tapping a different option emits a single choiceSelect(0).

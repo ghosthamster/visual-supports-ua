@@ -231,7 +231,9 @@ export class SymbolCard implements OnDestroy {
       } else if (this.mode() === 'show') {
         parts.push(
           this.done() || this.selected()
-            ? 'натисніть, щоб зняти позначку'
+            ? this.choice()
+              ? 'натисніть, щоб скасувати вибір'
+              : 'натисніть, щоб зняти позначку'
             : this.choice()
               ? 'натисніть, щоб вибрати'
               : 'натисніть, щоб позначити виконаним',
