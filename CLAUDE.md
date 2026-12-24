@@ -144,6 +144,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     items, never a picture's record; a card without its own caption gets the old word. It moves
     `updatedAt` on by 1, so open editors notice and the lists keep their order. The pictures picked
     for games and worksheets (browser storage) are not part of it.
+  - Read a worksheet kind's pictures with `picturesOf` (`activities/activity-config.ts`), never
+    `config.pictures`: that is the common list of older versions, kept unchanged as the start list.
+    The changes of a ready card set are stored as words (`card-sets/card-set-changes.ts`), so a set
+    still gets its new words and pictures. Both live in browser storage and are not in a backup.
   - A child-screen tile's picture is worked out from the stored item (`kid-home/tile-picture.ts`), so
     it is never stored. A new ready item whose first picture says little («я хочу») or frightens gets
     a line in `READY_PICTURES`.

@@ -1,16 +1,21 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
   effect,
   ElementRef,
   inject,
+  Injector,
   signal,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { onDataCleared } from '../../core/data-cleared';
 import { AppSettings, SymbolRecord } from '../../core/models';
+import { swallowClicksBriefly } from '../../core/removal-focus';
 import { SettingsService } from '../../core/services/settings.service';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import {
@@ -29,8 +34,11 @@ import {
   COLOURING_LABELS,
   ConnectConfig,
   COLOURING_PER_PAGE,
+  Kind,
   loadConfig,
   Options,
+  picturesOf,
+  pictureSource,
   SEQUENCING_LABEL_MAX,
   SEQUENCING_MAX_STEPS,
   SEQUENCING_MIN_STEPS,
@@ -44,6 +52,7 @@ import {
   TracingConfig,
   TYPES,
   vocabularyPicture,
+  withPictures,
 } from './activity-config';
 import { ActivitySheets } from './activity-sheets';
 import { nextConnectSeed, nextSequenceSeed, nextShuffleSeed } from './generator';
@@ -64,6 +73,7 @@ const NAMED_PICTURES = 6;
 export class ActivitiesPage {
   private readonly document = inject(DOCUMENT);
   private readonly library = inject(SymbolLibraryService);
+  private readonly injector = inject(Injector);
   private readonly sheets = viewChild(ActivitySheets);
   private readonly previewTitle = viewChild<ElementRef<HTMLElement>>('previewTitle');
   protected readonly printHint = computed(() =>
@@ -127,6 +137,9 @@ export class ActivitiesPage {
     return !shown.some((picture) => picture && next.has(picture.id));
   });
   private readonly picker = viewChild.required(SymbolPicker);
+  /** The heading of the pictures or steps, and the button that brings them back. */
+  private readonly listTitle = viewChild<ElementRef<HTMLElement>>('listTitle');
+  private readonly restoreButton = viewChild<ElementRef<HTMLElement>>('restoreButton');
   private readonly storage = this.getStorage();
   private pickTarget: 'pictures' | 'sequence' | number = 'pictures';
 
@@ -149,6 +162,14 @@ export class ActivitiesPage {
   protected readonly settings = signal<AppSettings | undefined>(undefined);
   protected readonly ready = signal(false);
   protected readonly notice = signal('');
+  /** Brings back what «Очистити» removed, until the list is changed or left. */
+  protected readonly undo = signal<(() => void) | null>(null);
+  protected readonly pictures = computed(() => picturesOf(this.config()));
+  /** An empty list can take the pictures of this worksheet. */
+  protected readonly source = computed(() => {
+    const kind = pictureSource(this.config());
+    return this.pictures().length ? undefined : TYPES.find(({ id }) => id === kind);
+  });
   protected readonly type = computed(() => TYPES.find((t) => t.id === this.config().kind)!);
   protected readonly options = computed(() => this.config().options[this.config().kind]);
   /** How many of the chosen pictures this worksheet can use (photos have no line art). */
@@ -191,6 +212,8 @@ export class ActivitiesPage {
       .then((settings) => this.settings.set(settings))
       .catch(() => undefined);
     void this.restore();
+    // Data erased in another tab must not come back from here.
+    inject(DestroyRef).onDestroy(onDataCleared(() => this.undo.set(null)));
     effect(() => {
       if (!this.ready()) return;
       try {
@@ -210,9 +233,10 @@ export class ActivitiesPage {
   }
 
   private async restore() {
-    const { pictures, categories, sequencing } = this.config();
+    const { pictures, lists, categories, sequencing } = this.config();
     const keys = new Set([
       ...pictures,
+      ...lists.flatMap((list) => list.pictures),
       ...categories.map((c) => c.image).filter((key) => key !== null),
       ...sequencing.customSteps.map((step) => step.key),
     ]);
@@ -229,6 +253,7 @@ export class ActivitiesPage {
     this.symbols.set(records);
     this.update({
       pictures: this.distinct(pictures),
+      lists: lists.map((list) => ({ ...list, pictures: this.distinct(list.pictures) })),
       categories: categories.map((c) =>
         c.image && !records.has(c.image) ? { ...c, image: null } : c,
       ),
@@ -252,12 +277,59 @@ export class ActivitiesPage {
 
   protected update(changes: Partial<ActivityConfig>) {
     // A message about the pictures of one worksheet says nothing about another.
-    if (changes.kind || changes.sorting) this.notice.set('');
+    if (changes.kind || changes.sorting) {
+      this.notice.set('');
+      this.undo.set(null);
+    }
     this.config.update((config) => ({ ...config, ...changes }));
     const current = this.config();
     if (current.kind !== 'same' && this.options().count < minimum(current)) {
       this.configure({ count: minimum(current) });
     }
+  }
+
+  private setPictures(pictures: string[]) {
+    this.undo.set(null);
+    this.update({ lists: withPictures(this.config(), pictures) });
+  }
+
+  protected clearPictures() {
+    const { lists } = this.config();
+    this.setPictures([]);
+    this.offerUndo('Малюнки прибрано.', () => {
+      this.update({ lists });
+      this.notice.set('Малюнки повернуто.');
+    });
+  }
+
+  protected takePictures(source: { id: Kind; title: string }) {
+    this.setPictures(picturesOf(this.config(), source.id));
+    this.notice.set('Додано малюнки з «' + source.title + '».');
+    this.focusList();
+  }
+
+  /** «Очистити» goes away with the list, so the focus moves to the way back. */
+  private offerUndo(text: string, undo: () => void) {
+    this.notice.set(text);
+    this.undo.set(undo);
+    this.focusAfterRender(() => this.restoreButton());
+  }
+
+  protected takeBack() {
+    this.undo()?.();
+    this.undo.set(null);
+    this.focusList();
+  }
+
+  /** The pressed button goes away: go on from the list. The fields above it may come back first. */
+  private focusList() {
+    this.focusAfterRender(() => this.listTitle());
+  }
+
+  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined) {
+    // The next button may have moved under the finger of a double tap.
+    swallowClicksBriefly();
+    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected configure(changes: Partial<Options>) {
@@ -296,6 +368,7 @@ export class ActivitiesPage {
   }
 
   protected sequence(changes: Partial<SequencingConfig>) {
+    if (changes.customSteps || changes.source) this.undo.set(null);
     const prev = this.config().sequencing;
     const next = { ...prev, ...changes };
     this.update({ sequencing: next });
@@ -358,8 +431,12 @@ export class ActivitiesPage {
   }
 
   protected clearSequenceSteps() {
+    const { customSteps } = this.config().sequencing;
     this.sequence({ customSteps: [] });
-    this.notice.set('');
+    this.offerUndo('Кроки прибрано.', () => {
+      this.sequence({ customSteps });
+      this.notice.set('Кроки повернуто.');
+    });
   }
 
   protected stepCountUk(count: number) {
@@ -383,7 +460,7 @@ export class ActivitiesPage {
       if (record) records.set(key, record);
     }
     this.symbols.set(records);
-    this.update({ pictures: this.distinct(keys) });
+    this.setPictures(this.distinct(keys));
     this.notice.set('Малюнки замінено. Набір «' + (preset?.titleUk ?? 'Їжа та іграшки') + '».');
   }
 
@@ -405,19 +482,17 @@ export class ActivitiesPage {
       this.notice.set('Додано крок «' + record.labelUk + '».');
       return;
     }
-    const pictures = this.distinct([record.id, ...this.config().pictures]);
-    this.update({ pictures });
+    this.setPictures(this.distinct([record.id, ...this.pictures()]));
     this.notice.set('«' + record.labelUk + '» на початку списку.');
   }
 
   protected remove(key: string) {
-    const old = this.config().pictures;
-    this.update({ pictures: old.filter((item) => item !== key) });
+    this.setPictures(this.pictures().filter((item) => item !== key));
     this.notice.set('Малюнок «' + this.symbols().get(key)?.labelUk + '» вилучено із завдання.');
   }
 
   protected shuffle() {
-    const { kind, pictures } = this.config();
+    const { kind } = this.config();
     const { seed, count } = this.options();
     if (kind === 'sequence') {
       const steps = this.config().sequencing.source === 'preset' ? this.presetSteps() : undefined;
@@ -438,7 +513,7 @@ export class ActivitiesPage {
     this.configure({
       seed:
         (kind === 'sort' && !this.sortsTopics()) || kind === 'pairs'
-          ? nextShuffleSeed(pictures.slice(0, count), seed)
+          ? nextShuffleSeed(this.pictures().slice(0, count), seed)
           : (seed + 1) >>> 0,
     });
   }

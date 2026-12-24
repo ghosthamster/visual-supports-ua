@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { LetterCase, SymbolRecord } from '../../core/models';
 import {
   ActivityConfig,
+  Kind,
   loadConfig,
+  picturesOf,
+  pictureSource,
   STARTER,
   STORAGE_KEY,
+  TYPES,
   vocabularyPicture,
+  withPictures,
 } from './activity-config';
 import { CARD_SETS_PRESETS, resolvePresetCards } from '../card-sets/card-sets.data';
 import { nextSequenceSeed } from './generator';
@@ -39,6 +44,64 @@ describe('worksheet settings and page composition', () => {
     } finally {
       storage.removeItem(STORAGE_KEY);
     }
+  });
+
+  it('starts every kind with the one list that older versions kept for all of them', () => {
+    const storage = window.sessionStorage;
+    try {
+      const { lists, ...old } = { ...defaults, kind: 'lotto', pictures: ['word:кіт', 'photo:1'] };
+      void lists;
+      storage.setItem(STORAGE_KEY, JSON.stringify(old));
+      const config = loadConfig(storage);
+      for (const { id } of TYPES) expect(picturesOf(config, id)).toEqual(['word:кіт', 'photo:1']);
+    } finally {
+      storage.removeItem(STORAGE_KEY);
+    }
+  });
+
+  it('keeps the pictures of each kind apart, and drops only a damaged list', () => {
+    const storage = window.sessionStorage;
+    try {
+      const own = { ...defaults, kind: 'lotto' as const, options: defaults.options };
+      const config = { ...own, lists: withPictures(own, []) };
+      expect(picturesOf(config)).toEqual([]);
+      expect(picturesOf(config, 'pairs')).toEqual(STARTER);
+      expect(worksheets(config, symbols).pages).toHaveLength(0);
+      expect(worksheets({ ...config, kind: 'pairs' }, symbols).pages).toHaveLength(1);
+
+      const good = { kind: 'same', pictures: ['photo:1'] };
+      const bad = [null, 5, 'pairs', { kind: 'other', pictures: [] }, { kind: 'pairs' }];
+      const broken = [{ kind: 'lotto', pictures: [1] }, good, { ...good, pictures: [] }];
+      storage.setItem(STORAGE_KEY, JSON.stringify({ ...config, lists: [...bad, ...broken] }));
+      expect(loadConfig(storage)).toEqual({ ...config, lists: [good] });
+      for (const lists of [null, {}, 'x', 7]) {
+        storage.setItem(STORAGE_KEY, JSON.stringify({ ...config, lists }));
+        expect(loadConfig(storage)).toEqual({ ...config, lists: [] });
+      }
+    } finally {
+      storage.removeItem(STORAGE_KEY);
+    }
+  });
+
+  it('offers an empty worksheet the pictures of the kind that was changed last', () => {
+    const change = (config: ActivityConfig, kind: Kind, pictures: string[]): ActivityConfig => {
+      const open = { ...config, kind };
+      return { ...open, lists: withPictures(open, pictures) };
+    };
+    let config = change(defaults, 'pairs', ['word:кіт']);
+    config = change(config, 'same', ['word:пес']);
+    config = change(config, 'lotto', []);
+    expect(pictureSource(config)).toBe('same');
+    config = change(config, 'same', []);
+    expect(pictureSource(config)).toBe('pairs');
+    // Sorting by ready topics shows no list, so its pictures are not offered either.
+    config = change(config, 'sort', ['word:пес']);
+    config = { ...config, kind: 'lotto' };
+    expect(pictureSource(config)).toBe('pairs');
+    expect(pictureSource({ ...config, sorting: { ...config.sorting, source: 'custom' } })).toBe(
+      'sort',
+    );
+    expect(pictureSource({ ...defaults, pictures: [] })).toBeUndefined();
   });
 
   it('reports insufficient pictures instead of generating a partial board', () => {

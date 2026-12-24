@@ -116,10 +116,22 @@ export interface ConnectConfig {
 export const CONNECT_MIN = 3;
 export const CONNECT_MAX = 6;
 
+/** The pictures the teacher chose for one kind of worksheet. */
+export interface PictureList {
+  kind: Kind;
+  pictures: string[];
+}
+
 export interface ActivityConfig {
   kind: Kind;
   options: Record<Kind, Options>;
+  /**
+   * What a kind starts with until its own list is changed. Older versions kept one list for all
+   * kinds here, so it is never written over: read a kind's pictures with {@link picturesOf}.
+   */
   pictures: string[];
+  /** The kinds with a list of their own, the last changed first. */
+  lists: PictureList[];
   words: boolean;
   side: number;
   boards: number;
@@ -131,6 +143,30 @@ export interface ActivityConfig {
   tracing: TracingConfig;
   sequencing: SequencingConfig;
   connect: ConnectConfig;
+}
+
+/** The pictures of one kind of worksheet; the open one by default. */
+export function picturesOf(config: ActivityConfig, kind = config.kind): string[] {
+  return config.lists.find((list) => list.kind === kind)?.pictures ?? config.pictures;
+}
+
+/** The lists after the open worksheet got these pictures. */
+export function withPictures({ kind, lists }: ActivityConfig, pictures: string[]): PictureList[] {
+  return [{ kind, pictures }, ...lists.filter((list) => list.kind !== kind)];
+}
+
+/** Whether the page shows a list of pictures for this kind. */
+export function hasPictureList({ sorting }: ActivityConfig, kind: Kind): boolean {
+  return kind !== 'sequence' && (kind !== 'sort' || sorting.source === 'custom');
+}
+
+/** The kind whose pictures an empty worksheet can take: the last changed one that has any. */
+export function pictureSource(config: ActivityConfig): Kind | undefined {
+  const kinds = [...config.lists.map(({ kind }) => kind), ...TYPES.map(({ id }) => id)];
+  return kinds.find(
+    (kind) =>
+      kind !== config.kind && hasPictureList(config, kind) && picturesOf(config, kind).length > 0,
+  );
 }
 
 // Vocabulary keys resolve against the pinned dictionary. Other keys point into IndexedDB.
@@ -175,6 +211,7 @@ const initial: ActivityConfig = {
     connect: { title: 'З’єднай лінією', count: 5, labels: false, seed: 1 },
   },
   pictures: STARTER,
+  lists: [],
   words: false,
   side: 2,
   boards: 2,
@@ -263,6 +300,20 @@ function validConnect(value: ConnectConfig) {
   );
 }
 
+/** A damaged list is left out: its kind starts again with the common pictures. */
+function loadLists(value: unknown): PictureList[] {
+  const lists: PictureList[] = [];
+  for (const item of Array.isArray(value) ? value : []) {
+    if (!isObject(item)) continue;
+    const { kind, pictures } = item;
+    const type = TYPES.find(({ id }) => id === kind);
+    if (!type || !Array.isArray(pictures) || lists.some((list) => list.kind === type.id)) continue;
+    if (!pictures.every((key) => typeof key === 'string')) continue;
+    lists.push({ kind: type.id, pictures });
+  }
+  return lists;
+}
+
 /** A topic can be retired later: it is replaced, and the rest of the settings stay. */
 function loadSorting(value: unknown, categories: unknown, pictures: unknown): SortingConfig {
   const { source, topics } = isObject(value) ? value : {};
@@ -296,6 +347,7 @@ export function loadConfig(storage: Storage | null): ActivityConfig {
       tracing: stored['tracing'] === undefined ? initial.tracing : stored['tracing'],
       sequencing: stored['sequencing'] === undefined ? initial.sequencing : stored['sequencing'],
       connect: stored['connect'] === undefined ? initial.connect : stored['connect'],
+      lists: loadLists(stored['lists']),
     } as ActivityConfig;
     value.sorting = loadSorting(stored['sorting'], value.categories, value.pictures);
     if (

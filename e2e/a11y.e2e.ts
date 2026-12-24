@@ -357,6 +357,24 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('activities: a cleared list and the ways back', async ({ page }) => {
+      await page.goto('/activities');
+      await page.getByRole('button', { name: 'Лото', exact: true }).click();
+      await page.getByRole('button', { name: 'Очистити', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Повернути', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Взяти картинки з/ })).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    });
+
+    test('card set changed by the teacher', async ({ page }) => {
+      await page.goto('/sets/requests');
+      await page.locator('.card-tile').first().click();
+      await expect(page.getByRole('button', { name: 'Повернути початковий набір' })).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    });
+
     test('activities: message about missing pictures', async ({ page }) => {
       await page.route('https://*.arasaac.org/**', (route) => route.abort());
       await page.goto('/activities');
