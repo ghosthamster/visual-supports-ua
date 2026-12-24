@@ -166,6 +166,8 @@ test('a tap on a step that was cancelled meanwhile does not tick it', async ({ p
   await store(page, PLAIN);
   await page.goto('/board/day/show');
   await expect(step(page, 'Прогулянка')).toBeVisible();
+  // The page still reads the board once more when it begins to watch it.
+  await page.waitForTimeout(1000);
   // Written past the app, so this tab hears of it only with the tap.
   await storeSchedule(
     page,
@@ -268,7 +270,8 @@ for (const theme of ['day', 'night', 'calm', 'contrast']) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     // Without a tick: the pale look of a done step is older than this and not what is checked here.
     await store(page, [PLAIN[0], ...CHANGED.slice(1)]);
-    const check = async () => expect(await seriousProblems(page)).toEqual([]);
+    // WebKit may still draw a button of the dialog as disabled for a moment: only what stays counts.
+    const check = () => expect.poll(() => seriousProblems(page), { timeout: 10_000 }).toEqual([]);
     await page.goto('/board/day/edit');
     await expect(card(page, 2)).toBeVisible();
     await check();
