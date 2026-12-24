@@ -151,7 +151,7 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
 - **Offline caching:** `ngsw-config.json` has a lazy `audio` asset group, so a clip is stored the
   first time it is played online. The words of a communication board are fetched as soon as it is
   opened or saved with a network (`VoicePrefetch`: two at a time, each file once, nothing for a
-  recorded word or a silent board), so the child's first tap is not slow or silent. Settings →
+  recorded word, a silent board or a device that saves data), so the child's first tap is not slow or silent. Settings →
   «Голос без інтернету» can fetch all of them on request (`VoiceDownloadService`: plain `fetch`
   through the service worker, 4 at a time, stoppable, failed files can be retried). Stop aborts the page's fetches. The worker can finish requests it has
   already started. A localStorage marker holds the count and hash of the distinct filenames.

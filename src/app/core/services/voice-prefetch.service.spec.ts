@@ -96,6 +96,23 @@ describe('VoicePrefetch', () => {
     expect(requested).toEqual(['v1.mp3']);
   });
 
+  it('fetches nothing ahead while the device saves data', async () => {
+    const connection = { saveData: true };
+    Object.defineProperty(navigator, 'connection', { value: connection, configurable: true });
+    try {
+      const voices = TestBed.inject(VoicePrefetch);
+      voices.keep(['вода']);
+      await answer();
+      expect(requested).toEqual([]);
+      connection.saveData = false;
+      voices.keep(['суп']);
+      await answer();
+      expect(requested).toEqual(['v1.mp3', 'v3.mp3']);
+    } finally {
+      Reflect.deleteProperty(navigator, 'connection');
+    }
+  });
+
   it('tries a failed file again with the next call, but not for ever', async () => {
     const voices = TestBed.inject(VoicePrefetch);
     const missing = () => new Response(null, { status: 404 });

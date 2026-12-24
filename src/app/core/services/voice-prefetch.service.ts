@@ -13,7 +13,8 @@ export const VOICE_PREFETCH_TRIES = 3;
  * once and without internet. Like `VoiceDownloadService` it only does a plain `fetch`: the service
  * worker's lazy `audio` group stores the answer. Until a worker controls the page nothing would be
  * stored, so the words wait for it, and for the network. Never throws and never shows an error: a
- * word that is not stored still loads at its first tap, as before.
+ * word that is not stored still loads at its first tap, as before. That is also what a device that
+ * saves data gets, as with the pictures of `PictureBackfill`.
  */
 @Injectable({ providedIn: 'root' })
 export class VoicePrefetch {
@@ -54,11 +55,13 @@ export class VoicePrefetch {
   }
 
   private possible(): boolean {
-    const navigator = this.win?.navigator;
+    const navigator = this.win?.navigator as
+      (Navigator & { connection?: { saveData?: boolean } }) | undefined;
     return (
       !this.destroyed.signal.aborted &&
       !!navigator?.serviceWorker?.controller &&
-      navigator.onLine !== false
+      navigator.onLine !== false &&
+      !navigator.connection?.saveData
     );
   }
 
