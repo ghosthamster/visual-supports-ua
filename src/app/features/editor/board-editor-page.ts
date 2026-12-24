@@ -44,6 +44,7 @@ import { FRAGMENT_QUESTION, VoiceRecorder } from '../recording/voice-recorder';
 import { ShareDialog } from '../share/share-dialog';
 import { MissingPicturesNote } from '../boards/missing-pictures';
 import { SymbolPicker } from '../symbols/symbol-picker';
+import { emptyCardsNote } from '../boards/empty-cards';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
 
@@ -72,7 +73,7 @@ const limits = {
   ],
   providers: [BoardSession],
   templateUrl: './board-editor-page.html',
-  styleUrl: './board-editor-page.scss',
+  styleUrls: ['./board-editor-page.scss', './board-empty-cards.scss'],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -133,6 +134,11 @@ export class BoardEditorPage {
   });
   /** Show the first-step hint only while every card is empty. */
   protected readonly hasNoSymbols = computed(() => !this.entries().some((entry) => entry.symbolId));
+  /** What the child would meet as a blank place, said before the board is shown. */
+  protected readonly emptyNote = computed(() => {
+    const board = this.session.preview();
+    return board ? emptyCardsNote(board) : '';
+  });
   protected readonly item = computed(() => {
     const board = this.session.board();
     const index = this.target();
@@ -410,6 +416,23 @@ export class BoardEditorPage {
   protected toolsClosed(dialog: HTMLDialogElement): void {
     // A queued close event may belong to a previous session.
     if (!dialog.open) this.editing.set(false);
+    this.keepFocus();
+  }
+
+  /** The «⋯» button that opened a dialog goes when its card gets a picture: then focus the card. */
+  protected keepFocus(): void {
+    afterNextRender(
+      () => {
+        const { activeElement, body } = document;
+        // For a moment the focus can still be on a button of the dialog that has just closed.
+        const lost =
+          !activeElement || activeElement === body || !!activeElement.closest('dialog:not([open])');
+        if (!lost) return;
+        const target = this.target();
+        this.cards()[target === 'reward' ? 0 : target]?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {

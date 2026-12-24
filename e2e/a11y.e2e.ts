@@ -435,10 +435,6 @@ for (const theme of THEMES) {
     test('symbol picker with search results', async ({ page }) => {
       await openEditorWithCards(page);
       await page.getByRole('button', { name: /^Картка 1\b/ }).click();
-      await page
-        .getByRole('dialog', { name: 'Картка 1' })
-        .getByRole('button', { name: 'Обрати символ' })
-        .click();
       const picker = page.getByRole('dialog', { name: 'Вибір символу' });
       await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('пити');
       await expect(picker.locator('[data-tile^="search:"]').first()).toBeVisible();

@@ -21,14 +21,8 @@ export interface ScheduleStep {
   styleUrl: './schedule-now-next.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (filledSteps().length === 0) {
-      <div class="now-next-empty" role="status">
-        <p class="now-next-empty-title">У розкладі ще немає кроків</p>
-        <p class="now-next-empty-hint">
-          Додайте символи в редакторі, щоб показати кроки «Зараз» і «Далі».
-        </p>
-      </div>
-    } @else {
+    <!-- The editor tells the teacher about an empty schedule; the child's screen stays empty. -->
+    @if (filledSteps().length) {
       <div class="now-next-stage">
         @if (allDone() && !showCelebration()) {
           <div class="now-next-empty" role="status">

@@ -66,10 +66,6 @@ for (const width of [320, 360]) {
       );
       await newBoard(page);
       await page.getByRole('button', { name: /^Картка 1\b/ }).click();
-      await page
-        .getByRole('dialog', { name: 'Картка 1' })
-        .getByRole('button', { name: 'Обрати символ' })
-        .click();
       const picker = page.getByRole('dialog', { name: 'Вибір символу' });
       await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('мама');
       const tiles = picker.locator('[data-tile^="search:"]');

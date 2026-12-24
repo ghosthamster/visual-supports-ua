@@ -128,9 +128,12 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     an undo in another tab finds it.
   - An editor that reloads another tab's version fetches its pictures first, then checks again that
     the teacher has not typed or recorded meanwhile (`StorySession`, `BoardSession`).
-  - Boards are silent in show mode: a recorded card plays on a tap, never by itself. «Зараз і далі»
-    and «По одному кроку» have a listen button, because a tap there moves on. The voice service is
-    created only for a board with recordings; its corner button then replaces the chime.
+  - Boards are silent in show mode: a recorded card plays on a tap, never by itself. Every schedule
+    view gives a recorded step a listen button too, because a tap on the card ticks it or moves on.
+    The voice service is created only for a board with recordings; its corner button then replaces
+    the chime.
+  - The board editor says beside «Показати дитині» which cards the child would see as blank places
+    (`emptyCardsNote`, `boards/empty-cards.ts`). Such a message never goes on the child's screen.
   - One unreadable photo or recording never stops an export, a merge or a shared file. The backup
     keeps such a photo's record without a picture, leaves the clip out with
     `recordingsIncluded: false`, and the page says what to add again (`onUnreadable`).

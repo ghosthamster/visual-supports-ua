@@ -128,3 +128,76 @@ test('closing the tab right after typing asks first, and staying keeps the edit'
   await expect(title).toHaveValue('Щойно введено');
   expect(asked).toHaveLength(1);
 });
+
+const show = (page: import('@playwright/test').Page) =>
+  page.getByRole('link', { name: 'Показати дитині' });
+
+for (const width of [320, 390]) {
+  test(`${width}px: an empty card opens the pictures at once, and the note names the empty ones`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openEditor(page);
+    const note = page.locator('#empty-note');
+    await expect(note).toHaveText('Картки 1 і 2 порожні: дитина побачить порожні місця.');
+    await expect(note).toBeInViewport({ ratio: 1 });
+    await expect(show(page)).toHaveAccessibleDescription(/Картки 1 і 2 порожні/);
+    expect(await horizontalOverflow(page)).toBe(0);
+
+    // By keyboard: Escape gives the focus back, and so does a chosen picture.
+    const first = page.getByRole('button', { name: /^Картка 1\b/ });
+    const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+    await expect(first).toHaveAccessibleName(/^Картка 1\W+Спочатку\W+Додати символ$/);
+    await first.press('Enter');
+    await expect(picker.getByRole('searchbox', { name: 'Що шукати' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
+    await expect(first).toBeFocused();
+    await first.press('Enter');
+    await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('пити');
+    await picker.locator('[data-tile^="search:"]').first().click();
+    await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+    await expect(first).toBeFocused();
+    await expect(note).toHaveText('Картка 2 порожня: дитина побачить порожнє місце.');
+
+    // The same button now leads to the caption and the voice.
+    await first.press('Enter');
+    const tools = page.getByRole('dialog', { name: 'Картка 1' });
+    await expect(tools.getByLabel('Підпис на цій дошці')).toBeVisible();
+    await expect(tools.getByRole('button', { name: /^Записати голос/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Moving an empty card has a button of its own.
+    const more = page.getByRole('button', { name: 'Перемістити або видалити картку 2' });
+    const box = (await more.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await more.press('Enter');
+    await page
+      .getByRole('dialog', { name: 'Картка 2' })
+      .getByRole('button', { name: /Раніше/ })
+      .click();
+    await page.keyboard.press('Escape');
+    await expect(note).toHaveText('Картка 1 порожня: дитина побачить порожнє місце.');
+    // The button that opened the dialog has gone with the empty card.
+    await expect(first).toBeFocused();
+    await page.getByRole('button', { name: 'Перемістити або видалити картку 1' }).press('Enter');
+    await page
+      .getByRole('dialog', { name: 'Картка 1' })
+      .getByRole('button', { name: 'Обрати символ' })
+      .press('Enter');
+    await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('їсти');
+    await picker.locator('[data-tile^="search:"]').last().click();
+    await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+    await expect(first).toBeFocused();
+    await expect(note).toBeHidden();
+    await page.getByRole('button', { name: 'Скасувати останню зміну' }).click();
+    await expect(note).toHaveText('Картка 1 порожня: дитина побачить порожнє місце.');
+    expect(await horizontalOverflow(page)).toBe(0);
+
+    // The adult is told in the editor only.
+    await show(page).click();
+    const child = page.getByRole('dialog', { name: /^Режим показу/ });
+    await expect(child).toBeVisible();
+    await expect(child).not.toContainText(/порожн/i);
+  });
+}

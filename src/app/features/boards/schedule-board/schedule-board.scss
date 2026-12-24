@@ -124,7 +124,8 @@
   transition: transform var(--duration-normal, 200ms) ease, opacity var(--duration-normal, 200ms) ease;
 
   .mode-show & {
-    grid-template-columns: clamp(2.5rem, 4.5vh, 4.5rem) minmax(0, 1fr);
+    --show-side: clamp(2.5rem, 4.5vh, 4.5rem);
+    grid-template-columns: var(--show-side) minmax(0, 1fr);
     gap: clamp(0.65rem, 1.5vw, 1.5rem);
     --show-row-media: clamp(54px, 9.2vh, 185px);
     --show-card-font: clamp(1.4rem, 4.2vh, 8.5rem);
@@ -134,13 +135,13 @@
   }
 
   .mode-show.has-done-col & {
-    grid-template-columns: clamp(2.5rem, 4.5vh, 4.5rem) minmax(0, 1fr) clamp(5rem, 10vh, 10.5rem);
+    grid-template-columns: var(--show-side) minmax(0, 1fr) clamp(5rem, 10vh, 10.5rem);
   }
 
   /* Leave room for whole words beside the pictogram on narrow phones. */
   @media (max-width: 640px) {
     .mode-show & {
-      grid-template-columns: 2.25rem minmax(0, 1fr);
+      --show-side: 2.25rem;
       gap: 0.5rem;
       --show-row-media: 52px;
       --show-card-font: 1.05rem;
@@ -150,7 +151,7 @@
 
     .mode-show.has-done-col & {
       /* Keep a 44px button inside the slot border even at 320px. */
-      grid-template-columns: 2.25rem minmax(0, 1fr) clamp(48px, 100vw - 17rem, 4rem);
+      grid-template-columns: var(--show-side) minmax(0, 1fr) clamp(48px, 100vw - 17rem, 4rem);
       .velcro-target { width: min(14mm, 100%); height: auto; aspect-ratio: 1; }
     }
   }

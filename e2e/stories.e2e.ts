@@ -722,3 +722,45 @@ test('deleting the only story a search finds moves the focus to the message', as
   await page.getByRole('dialog').getByRole('button', { name: 'Видалити' }).click();
   await expect(page.getByRole('heading', { name: 'Нічого не знайдено' })).toBeFocused();
 });
+
+for (const width of [320, 390]) {
+  test(`${width}px: the picture buttons and the sample text fit the story editor`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/stories');
+    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.waitForURL(/\/stories\/[^/]+\/edit$/);
+    const buttons = page.locator('.page-card').first().locator('.slot-btn');
+    await expect(buttons).toHaveCount(4);
+    const boxes = await buttons.evaluateAll((all) =>
+      all.map((button) => ({
+        cut: button.scrollWidth > button.clientWidth,
+        height: button.getBoundingClientRect().height,
+        // Inside its own picture's column, so it cannot meet the next one's buttons.
+        outside:
+          button.getBoundingClientRect().right >
+          button.closest('.picture-slot')!.getBoundingClientRect().right + 1,
+      })),
+    );
+    for (const box of boxes) {
+      expect(box).toMatchObject({ cut: false, outside: false });
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.getByRole('button', { name: 'Додати сторінку' }).click();
+    const text = page.locator('.page-text').last();
+    await expect(text).toHaveValue('');
+    await expect(text).toHaveAccessibleDescription(/одне-два короткі речення/);
+    for (const size of await page
+      .getByRole('group', { name: 'Розмір тексту' })
+      .getByRole('button')
+      .all()) {
+      await size.click();
+      await page.getByRole('button', { name: 'ВЕЛИКІ' }).click();
+      const [inner, all] = await text.evaluate((area) => [area.clientHeight, area.scrollHeight]);
+      expect(all, await size.innerText()).toBeLessThanOrEqual(inner);
+    }
+    expect(await horizontalOverflow(page)).toBe(0);
+  });
+}

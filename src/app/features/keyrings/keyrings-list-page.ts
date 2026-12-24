@@ -17,6 +17,7 @@ import {
   type KeyringPreset,
   keyringPresetPicture,
 } from './keyring-presets';
+import { RevealAlert } from '../../core/reveal-alert';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { UndoOffer } from '../../core/undo-offer';
@@ -32,7 +33,7 @@ export function cardsPhrase(count: number): string {
 
 @Component({
   selector: 'app-keyrings-list-page',
-  imports: [NgTemplateOutlet, RouterLink, ShareDialog, SymbolImage, UndoOffer],
+  imports: [NgTemplateOutlet, RevealAlert, RouterLink, ShareDialog, SymbolImage, UndoOffer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './keyrings-list-page.html',
   styleUrl: './keyrings-list-page.scss',

@@ -49,6 +49,7 @@ import { TokenBoard } from '../token-board/token-board';
           [(day)]="day"
           (itemPick)="itemPick.emit($event)"
           (toggleDone)="toggleDone.emit($event)"
+          (hear)="hear.emit($event)"
           (resetAll)="resetAll.emit()"
         />
       }

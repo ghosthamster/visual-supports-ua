@@ -1,0 +1,85 @@
+/* The full list with the teacher's voice on some steps. Loaded after schedule-board.scss. */
+@use '../voice-sign';
+
+/* The number and, on a step with the teacher's voice, the listen button. */
+.step-side {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  .mode-print & {
+    display: contents;
+  }
+}
+
+.step-listen {
+  display: flex;
+  flex-shrink: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  @include voice-sign.voice-sign;
+
+  &:focus-visible {
+    outline: var(--focus-ring-width, 4px) solid var(--color-focus-ring, #125fc3);
+    outline-offset: 2px;
+  }
+}
+
+/* The number, the button and «Зараз» may not fit side by side. Without a voice they stay in one line:
+   on a landscape phone a second one would push the card off the screen. */
+.mode-show.has-voice .col-meta {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.schedule-row {
+  /* Every row leaves room for the listen button, so the cards stay in one line. */
+  .mode-show.has-voice & {
+    --show-side: calc(clamp(2.5rem, 4.5vh, 4.5rem) + 3.25rem);
+  }
+
+  @media (max-width: 640px) {
+    /* The listen button goes under the number: the words need the width. */
+    .mode-show.has-voice & {
+      --show-side: 2.75rem;
+      /* Gives back the width that the 44px button takes from the words. */
+      column-gap: 0.25rem;
+      .step-side {
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+    }
+  }
+}
+
+/* On a phone a row of many steps gets columns too narrow for the listen button. With one on the
+   board the steps keep a width that holds it, and the list wraps (upright) or scrolls (sideways). */
+@media (max-width: 640px), (max-height: 500px) {
+  .schedule-board.mode-show.has-voice {
+    .schedule-list--horizontal {
+      max-height: 100%;
+      box-sizing: border-box;
+      justify-content: safe center;
+    }
+    .schedule-col,
+    .schedule-col.is-current,
+    .schedule-col.is-done-step {
+      min-width: 7rem;
+      --show-card-height: 15rem;
+    }
+  }
+}
+@media (max-width: 640px) and (min-height: 500.02px) {
+  .schedule-board.mode-show.has-voice .schedule-list--horizontal {
+    align-items: flex-end;
+    align-content: safe center;
+  }
+}
+@media (max-height: 500px) {
+  .schedule-board.mode-show.has-voice
+    :is(.schedule-col, .schedule-col.is-current, .schedule-col.is-done-step) {
+    min-width: 9rem;
+    /* What is left under the title, the number and «Зараз». */
+    --show-card-height: max(11rem, calc(100cqb - 11rem));
+  }
+}

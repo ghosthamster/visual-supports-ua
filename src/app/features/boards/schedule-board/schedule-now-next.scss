@@ -33,12 +33,6 @@
   font-weight: var(--weight-extrabold, 800);
 }
 
-.now-next-empty-hint {
-  margin: 0;
-  font-size: clamp(1rem, 2.2vh, 1.6rem);
-  color: var(--color-text-muted, #4e5964);
-}
-
 /* The stage is its own size container: card sizes derive from the space actually left after the
  * header and progress strip (not from the whole show stage), so slots can never overlap. If the
  * minimum sizes still do not fit (very small phones), the stage scrolls instead of overlapping. */

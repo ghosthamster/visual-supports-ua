@@ -41,6 +41,7 @@
       [symbolLabels]="symbolLabels()"
       mode="show"
       (toggleDone)="toggleDone.emit(selected().start + $event)"
+      (hear)="hear.emit($event === null ? null : selected().start + $event)"
       (resetAll)="resetAll.emit()"
     />
   } @else {

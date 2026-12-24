@@ -70,6 +70,8 @@ export interface KidTileSources {
   readonly talkBoards: readonly TalkBoard[];
   readonly scales?: readonly Scale[];
   readonly shelterPack?: ShelterPack;
+  /** The game the «Ігри» tile opens, for the setup page. */
+  readonly gameTitle?: string;
 }
 
 export interface ResolvedKidTile {
@@ -378,7 +380,7 @@ export function resolveKidTiles(
           config,
           ...GAMES_TILE,
           label: 'Ігри',
-          subtitle: 'Остання налаштована гра',
+          subtitle: sources.gameTitle ? `Гра «${sources.gameTitle}»` : 'Гра',
           symbolId: null,
           route: ['/games'],
           queryParams: { from: 'kid' },

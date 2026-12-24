@@ -425,10 +425,11 @@
         <app-kid-tile-visual kind="games" />
       </span>
       <div class="option-info">
-        <strong class="option-title">{{
-          starting() ? 'Гра з картинками' : 'Остання налаштована гра'
-        }}</strong>
-        <a routerLink="/games" class="inline-link">Налаштувати гру</a>
+        <strong class="option-title">Гра «{{ gameTitle() }}»</strong>
+        <span class="option-meta">
+          Її відкриє дитина. Іншу гру чи картинки виберіть у розділі «Ігри».
+        </span>
+        <a routerLink="/games" class="inline-link">Змінити гру</a>
       </div>
       <button
         type="button"
