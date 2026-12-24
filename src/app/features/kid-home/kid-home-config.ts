@@ -7,9 +7,10 @@ import {
   type ShelterSlot,
   shelterSlotId,
 } from '../../core/shelter-pack';
-import { grid, type TalkBoard } from '../../core/talk-board';
+import type { TalkBoard } from '../../core/talk-board';
 import { clampSeconds } from '../timer/timer-settings';
 import { KID_GROUP_PARAM, KID_SHELTER_GROUP } from './kid-session';
+import { boardPicture, scalePicture, storyPicture, talkPicture } from './tile-picture';
 
 export const KID_HOME_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.kidHome;
 export const MAX_KID_TILES = 6;
@@ -140,38 +141,6 @@ export function shortTimerDuration(seconds: number): string {
   if (minutes === 0) return `${rest} с`;
   if (rest === 0) return `${minutes} хв`;
   return `${minutes} хв ${rest} с`;
-}
-
-export function firstBoardSymbolId(board: Board): string | null {
-  for (const item of board.items) {
-    if (item.symbolId) return item.symbolId;
-  }
-  return board.reward?.symbolId ?? null;
-}
-
-export function firstStorySymbolId(story: Story): string | null {
-  for (const page of story.pages) {
-    for (const id of page.symbolIds) {
-      if (id) return id;
-    }
-  }
-  return null;
-}
-
-export function firstTalkSymbolId(board: TalkBoard): string | null {
-  const visibleCount = grid(board.size).count;
-  for (let i = 0; i < Math.min(visibleCount, board.cells.length); i++) {
-    const cell = board.cells[i];
-    if (cell?.symbolId) return cell.symbolId;
-  }
-  return null;
-}
-
-export function firstScaleSymbolId(scale: Scale): string | null {
-  for (const level of scale.levels) {
-    if (level.symbolId) return level.symbolId;
-  }
-  return null;
 }
 
 function parseTile(raw: unknown): KidTileConfig | null {
@@ -324,7 +293,7 @@ export function resolveKidTiles(
           kind: 'board',
           label: board.title,
           subtitle: boardTypeLabel(board.type),
-          symbolId: firstBoardSymbolId(board),
+          symbolId: boardPicture(board),
           route: ['/board', board.id, 'show'],
           queryParams: { from: 'kid' },
         });
@@ -339,7 +308,7 @@ export function resolveKidTiles(
           kind: 'story',
           label: story.title,
           subtitle: 'Соціальна історія',
-          symbolId: firstStorySymbolId(story),
+          symbolId: storyPicture(story),
           route: ['/stories', story.id, 'read'],
           queryParams: { from: 'kid' },
         });
@@ -354,7 +323,7 @@ export function resolveKidTiles(
           kind: 'talk',
           label: talk.title,
           subtitle: `Спілкування · ${talk.size}`,
-          symbolId: firstTalkSymbolId(talk),
+          symbolId: talkPicture(talk),
           route: ['/talk', talk.id, 'show'],
           queryParams: { from: 'kid' },
         });
@@ -369,7 +338,7 @@ export function resolveKidTiles(
           kind: 'scale',
           label: scale.title,
           subtitle: scale.levelCount === 3 ? 'Шкала · 3 рівні' : 'Шкала · 5 рівнів',
-          symbolId: firstScaleSymbolId(scale),
+          symbolId: scalePicture(scale),
           route: ['/scales', scale.id, 'show'],
           queryParams: { from: 'kid' },
         });

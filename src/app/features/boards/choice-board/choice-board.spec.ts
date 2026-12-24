@@ -86,15 +86,21 @@ describe('ChoiceBoard', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.choice-confirmation-text')?.textContent?.trim()).toBe(
-      'Я обрав(ла): Яблуко',
+      'Мій вибір: Яблуко',
     );
     const cells = el.querySelectorAll('.choice-cell');
     expect(cells[0].classList.contains('is-dimmed')).toBe(true);
     expect(cells[1].classList.contains('is-chosen')).toBe(true);
     expect(cells[2].classList.contains('is-dimmed')).toBe(true);
 
-    // Tapping a different option emits a single choiceSelect(0).
     const btns = el.querySelectorAll('button.symbol-card');
+    // A choice, not a step to tick off.
+    expect(btns[0].getAttribute('aria-label')).toBe('Вода, натисніть, щоб вибрати');
+    expect(btns[1].getAttribute('aria-label')).toBe(
+      'Яблуко, обрано, натисніть, щоб зняти позначку',
+    );
+
+    // Tapping a different option emits a single choiceSelect(0).
     (btns[0] as HTMLButtonElement).click();
     expect(selected).toEqual([0]);
     expect(onToggle).not.toHaveBeenCalled();

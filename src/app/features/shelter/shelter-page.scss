@@ -54,7 +54,7 @@ h2 {
 .tiles {
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   list-style: none;
   margin: 0 0 var(--space-4);
   padding: 0;
@@ -87,19 +87,22 @@ h2 {
 }
 
 .tile-visual {
-  flex: none;
-  width: 6rem;
-  height: 6rem;
+  // Gives way to a long word such as «спілкування» on a narrow phone.
+  flex: 0 1 6rem;
+  min-width: 3.5rem;
+  aspect-ratio: 1;
   display: block;
 }
 
 .tile-copy {
   display: grid;
   gap: var(--space-1);
-  min-width: 0;
+  min-width: min-content;
 }
 
 .tile-role {
+  // Counts whole words when the tile shares out its width; a title a teacher typed may still break.
+  overflow-wrap: break-word;
   font-size: var(--text-xl);
 }
 
