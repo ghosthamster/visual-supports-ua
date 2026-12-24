@@ -254,10 +254,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
    fetch, audio) must be added to the policy in `public/_headers`; `npm run test:csp` checks the
    main pages against the built policy.
 6. `immutable-headers.mjs` writes Cloudflare `_headers`. Cloudflare allows at most **100 rules**,
-   and the build is at about 94. Lazy sections should share one chunk per section, not one chunk
+   and the build has about 147 hashed files, so only the 94 largest get one. Lazy sections should share one chunk per section, not one chunk
    per page.
 
-Bundle budgets are set in `angular.json`: initial is about 374 kB, warning at 390 kB. The database
+Bundle budgets are set in `angular.json`: initial is about 377 kB, warning at 390 kB. The database
 library (about 110 kB) is not part of it: eager code (`app.config.ts`, `app.ts` and what they
 import) must not import `db.ts`, `app-db.ts` or a repository, else `preload-chunks.mjs` fails the
 build. Start-up work that needs the database goes into `core/services/start-up-storage.ts`, which
