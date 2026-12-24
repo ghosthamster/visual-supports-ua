@@ -29,4 +29,17 @@ describe('NumberShapeProblem', () => {
       ]);
     },
   );
+
+  it('does not say the answer of «Яке число?», but names the plates of the other tasks', () => {
+    const names = (task: NumberShapeTask) => {
+      const fixture = TestBed.createComponent(NumberShapeProblem);
+      fixture.componentRef.setInput('task', task);
+      fixture.componentRef.setInput('colors', defaultNumberShapeSettings().colors);
+      fixture.detectChanges();
+      const plates = (fixture.nativeElement as HTMLElement).querySelectorAll('svg[role="img"]');
+      return Array.from(plates, (plate) => plate.getAttribute('aria-label'));
+    };
+    expect(names({ kind: 'number', a: 7, answer: 7 })).toEqual(['Фігура з отворами, полічи їх']);
+    expect(names({ kind: 'add', a: 2, b: 5, answer: 7 })).toEqual(['Фігура 2', 'Фігура 5']);
+  });
 });

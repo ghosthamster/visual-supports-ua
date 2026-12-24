@@ -25,6 +25,7 @@ import type { NumberShapeTask } from './number-shape-tasks';
         [unit]="unit()"
         [units]="units()"
         [label]="labels() && t.kind !== 'number'"
+        [name]="t.kind === 'number' ? 'Фігура з отворами, полічи їх' : ''"
       />
       @if (t.kind === 'compare') {
         <span class="box">?</span>

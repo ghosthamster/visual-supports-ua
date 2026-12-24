@@ -33,25 +33,25 @@ export class ThemesShowcase {
     {
       id: 'day',
       nameUk: 'День',
-      badgeUk: 'WCAG AA',
+      badgeUk: 'На щодень',
       descriptionUk: 'Тепла світла палітра для звичайного освітлення в класі.',
     },
     {
       id: 'night',
       nameUk: 'Ніч',
-      badgeUk: 'WCAG AA',
+      badgeUk: 'Для сутінків',
       descriptionUk: 'Приглушена темна палітра без різких відблисків для сутінків і проєктора.',
     },
     {
       id: 'calm',
       nameUk: 'Спокійна',
-      badgeUk: 'WCAG AA · Низьке сенсорне навантаження',
+      badgeUk: 'Спокійні кольори',
       descriptionUk: 'М’які приглушені пастелі, комфортні для дітей із сенсорною чутливістю.',
     },
     {
       id: 'contrast',
       nameUk: 'Контраст',
-      badgeUk: 'WCAG AAA · CVI',
+      badgeUk: 'Для слабкого зору',
       descriptionUk: 'Чорне тло, яскравий жовтий та білий текст, товсті рамки для дітей зі слабким зором.',
     },
   ];

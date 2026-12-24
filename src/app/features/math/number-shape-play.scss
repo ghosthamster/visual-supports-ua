@@ -185,6 +185,27 @@ app-number-shape-problem {
     grid-template-columns: repeat(6, minmax(44px, 1fr));
   }
 }
+// Two to four answers: larger, in one row.
+.few {
+  grid-template-columns: repeat(var(--count), auto);
+}
+.pieces.few {
+  --cell: 48px;
+  @media (max-width: 640px) {
+    --cell: min(28px, 7.5vw);
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    --cell: 26px;
+  }
+}
+.numbers.few {
+  grid-template-columns: repeat(var(--count), minmax(4rem, 8rem));
+  justify-content: center;
+  button {
+    min-height: 4.5rem;
+    font-size: var(--text-2xl);
+  }
+}
 // A phone held sideways: the task on the left, the answers beside it, below the corner controls.
 @media (max-height: 500px) and (orientation: landscape) {
   .stage:not(.finished) {
@@ -206,7 +227,7 @@ app-number-shape-problem {
   .pieces {
     --cell: 17px;
   }
-  .numbers {
+  .numbers:not(.few) {
     grid-template-columns: repeat(7, minmax(44px, 1fr));
   }
 }

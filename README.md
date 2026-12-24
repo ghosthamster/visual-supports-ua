@@ -49,9 +49,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   types: name the number, find the shape, addition, subtraction, comparison and number bonds. The
   generator is seeded and never asks for more pieces than the teacher owns, either per task or
   across the whole sheet. Tasks print as A4 worksheets with an answer key, or play online one at a
-  time. Real-size cut-out sheets (colour or outline) print the set. Colours, counts and square
-  size are set in «Набір числових фігур» (`/settings`), stored in `AppSettings.numberShapes` and
-  included in backups.
+  time, with every answer to choose from or only 2–4 near ones. Real-size cut-out sheets (colour or
+  outline) print the set. Colours, counts and square size are set in «Набір числових фігур»
+  (`/settings`), stored in `AppSettings.numberShapes` and included in backups.
 - **Shelter pack (`/shelter`, «Укриття»):** the teacher's own copies of the shelter supports in
   one place, for the seconds of an air-raid alert. «Створити набір» makes a schedule («Укриття під
   час тривоги»), a communication board («Укриття»), a feelings scale («Як я почуваюся», with steps
@@ -71,6 +71,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Keyring cards (`/keyrings`, «Картки на брелок»):** small picture cards (S/M/L) to carry on
   a ring or lanyard, with 3 ready-made sets (requests, emotions and more), an editor, a full-screen
   show view and A4 printing as single-sided, duplex or fold cards with a punch-hole corner.
+  The editor says beside a card when its label is too long for the card size.
   Stored in the `keyringSets` table (Dexie v7) and included in backups (schema 9, written only
   when keyring sets exist; schema 8 when only passports exist).
 - **Communication boards (`/talk`, «Дошки спілкування»):** symbol grids with **25 ready-made
@@ -86,6 +87,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Picture games (`/games`, «Ігри»):** **5 calm tablet games** — «Знайди пару», «Що зайве?»,
   «Розклади по групах», «Покажи…», and «Що спочатку?» — using **16 curated game topics**, card
   sets, dictionary categories, custom picks, or the built-in sequences.
+  «Що спочатку?» also plays the teacher's own schedules (3–8 filled steps, with their photos and
+  captions): the settings store only board ids, so a schedule that was deleted or no longer fits is
+  skipped.
   **Right and wrong are shown, not only said:** the tapped card, bin or place stays marked until the
   next tap — a green ✓ when right, a soft amber ↻ with a dashed edge for «try again» (never red) —
   with small star sparkles when motion is allowed (the marks never depend on motion), and short
@@ -120,7 +124,7 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
   MP3 filename. Production playback loads it from a lazy app chunk available offline. The
   Settings dictionary download still uses the manifest endpoint.
 - **Offline caching:** `ngsw-config.json` has a lazy `audio` asset group, so a clip is stored the
-  first time it is played online. Settings → «Голос офлайн» can fetch all of them on request
+  first time it is played online. Settings → «Голос без інтернету» can fetch all of them on request
   (`VoiceDownloadService`: plain `fetch` through the service worker, 4 at a time, stoppable, failed
   files can be retried). Stop aborts the page's fetches. The worker can finish requests it has
   already started. A localStorage marker holds the count and hash of the distinct filenames.

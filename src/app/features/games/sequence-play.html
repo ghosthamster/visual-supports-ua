@@ -16,6 +16,7 @@
     <div
       class="play"
       [class.finished]="finished()"
+      [class.many]="many()"
       [style.--columns]="columns()"
       [style.--phone-columns]="phoneColumns()"
     >
@@ -29,6 +30,7 @@
             class="card slot"
             [attr.data-slot]="i"
             [class.filled]="step"
+            [class.words]="step && !step.symbol"
             [class.look]="flagged"
             [class.celebrate]="finished()"
             [class.retry]="retry()?.slot === i"
@@ -44,8 +46,10 @@
           >
             <span class="number" aria-hidden="true">{{ i + 1 }}</span>&ngsp;
             @if (step) {
-              <app-symbol-image [symbol]="step.symbol" />
-              @if (config().labels) {
+              @if (step.symbol; as symbol) {
+                <app-symbol-image [symbol]="symbol" />
+              }
+              @if (config().labels || step.captioned) {
                 <span class="caption">{{ step.label }}</span>
               }
             }
@@ -67,6 +71,7 @@
             #trayButton
             type="button"
             class="card movable"
+            [class.words]="!step.symbol"
             [class.gone]="placed().includes(index)"
             [class.dragging]="dragging() === index"
             [class.retry]="retry()?.card === index"
@@ -82,8 +87,10 @@
             (pointercancel)="cancelDrag($event)"
             (lostpointercapture)="cancelDrag($event)"
           >
-            <app-symbol-image [symbol]="step.symbol" />
-            @if (config().labels) {
+            @if (step.symbol; as symbol) {
+              <app-symbol-image [symbol]="symbol" />
+            }
+            @if (config().labels || step.captioned) {
               <span class="caption">{{ step.label }}</span>
             }
             @if (missed()?.card === index) {

@@ -163,7 +163,7 @@ describe('AppUpdate', () => {
 
     window.dispatchEvent(new Event('offline'));
     fixture.detectChanges();
-    expect(el.querySelector('.offline-chip')?.textContent).toContain('Офлайн');
+    expect(el.querySelector('.offline-chip')?.textContent).toContain('Без інтернету');
 
     window.dispatchEvent(new Event('online'));
     fixture.detectChanges();
@@ -219,7 +219,9 @@ describe('AppUpdate', () => {
     versionUpdates.next(readyEvent);
 
     const second = create();
-    expect(second.el.querySelector('.update-banner')?.textContent).toContain('Доступна нова версія');
+    expect(second.el.querySelector('.update-banner')?.textContent).toContain(
+      'Доступна нова версія',
+    );
 
     second.fixture.destroy();
     unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'hash mismatch' });

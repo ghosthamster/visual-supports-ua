@@ -41,11 +41,12 @@ describe('NumberShapePlay', () => {
     });
   });
 
-  function start(tasks: NumberShapeTask[]) {
+  function start(tasks: NumberShapeTask[], few = 0) {
     const fixture = TestBed.createComponent(NumberShapePlay);
     fixture.componentRef.setInput('tasks', tasks);
     fixture.componentRef.setInput('settings', defaultNumberShapeSettings());
     fixture.componentRef.setInput('max', 10);
+    fixture.componentRef.setInput('choices', few);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const choices = () =>
@@ -102,6 +103,27 @@ describe('NumberShapePlay', () => {
     expect(byText('7').classList).not.toContain('missed');
     expect(root.textContent).toContain('Правильно!');
     expect(byText('7').disabled).toBe(true);
+  });
+
+  it('shows every answer by default, and two or three near ones when asked', () => {
+    const names = (task: NumberShapeTask, few?: number) =>
+      start([task], few)
+        .choices()
+        .map((b) => b.getAttribute('aria-label') ?? b.querySelector('.number-value')!.textContent!);
+    expect(names(number)).toHaveLength(21);
+    expect(names(find)).toHaveLength(10);
+    expect(names(compare)).toHaveLength(3);
+    // A plate always has a hole, so 0 is not offered next to 1.
+    expect(names({ kind: 'number', a: 1, answer: 1 }, 2)).toEqual(['1', '2']);
+    expect(['2', '4']).toContain(names(number, 2).find((name) => name !== '3'));
+    expect(names({ kind: 'add', a: 10, b: 10, answer: 20 }, 3)).toEqual(['18', '19', '20']);
+    const pieces = names(find, 3);
+    expect(pieces).toHaveLength(3);
+    expect(pieces).toContain('Фігура 4');
+    const signs = names(compare, 2);
+    expect(signs).toHaveLength(2);
+    expect(signs).toContain('менше');
+    expect(names(compare, 3)).toHaveLength(3);
   });
 
   it('marks piece tiles the same way', () => {

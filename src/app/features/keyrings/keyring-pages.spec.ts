@@ -173,6 +173,28 @@ describe('keyring pages', () => {
     const labels = (root: HTMLElement) =>
       Array.from(root.querySelectorAll<HTMLInputElement>('.card-row input')).map((i) => i.value);
 
+    it('tells beside the card that its label is too long for the card size', async () => {
+      const { harness, root } = await openEditor();
+      const input = root.querySelector<HTMLInputElement>('#card-label-0')!;
+      expect(root.querySelector('.label-long')).toBeNull();
+      input.value = 'ЕЛЕКТРОЕНЦЕФАЛОГРАФІСТКАМИ-ЩЩЩЩЩЩЩЩЩЩЩЩЩЩЩЩЩЩ'.replace('-', '');
+      input.dispatchEvent(new Event('input'));
+      await settle(harness);
+      const notes = root.querySelectorAll('.label-long');
+      expect(notes).toHaveLength(1);
+      expect(notes[0].textContent).toBe(
+        'Підпис задовгий для картки цього розміру: скоротіть його або оберіть більшу картку.',
+      );
+      expect(input.getAttribute('aria-describedby')).toBe(notes[0].id);
+      expect(input.getAttribute('aria-invalid')).toBeNull();
+      expect(root.querySelector('.sr-only[role="status"]')!.textContent).toContain('Картка 1:');
+      input.value = 'Пити';
+      input.dispatchEvent(new Event('input'));
+      await settle(harness, 350);
+      expect(root.querySelector('.label-long')).toBeNull();
+      expect(input.getAttribute('aria-describedby')).toBeNull();
+    });
+
     it('shows the cards with editable labels and saves an edit', async () => {
       const { harness, root, created } = await openEditor();
       expect(labels(root)).toEqual(['Пити', 'Стоп', 'Так']);

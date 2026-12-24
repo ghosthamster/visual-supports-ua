@@ -36,7 +36,12 @@ import { KeyringRepository } from '../../core/services/keyring-repository';
 import { newId } from '../../core/services/record-utils';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { symbolImageUrls } from './keyring-images';
-import { KEYRING_SIZE_LABEL, keyringGrid, keyringPageCount } from './keyring-layout';
+import {
+  KEYRING_SIZE_LABEL,
+  keyringGrid,
+  keyringLabelTooLong,
+  keyringPageCount,
+} from './keyring-layout';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { SaveProblem } from '../saving/save-problem';
 import { ShareDialog } from '../share/share-dialog';
@@ -130,6 +135,18 @@ export class KeyringEditorPage {
     const perPage = `${grid.perPage} на аркуші A4`;
     return pages ? `${perPage}, усього друкованих сторінок: ${pages}.` : `${perPage}.`;
   });
+
+  /** Ids of the cards whose label prints too small or with a broken word. */
+  protected readonly tooLong = computed<ReadonlySet<string>>(() => {
+    const current = this.set();
+    const cards = current?.cards.filter((card) => keyringLabelTooLong(card, current)) ?? [];
+    return new Set(cards.map(({ id }) => id));
+  });
+  protected readonly longLabelNote = computed(
+    () =>
+      'Підпис задовгий для картки цього розміру: скоротіть його' +
+      (this.set()?.size === 'L' ? '.' : ' або оберіть більшу картку.'),
+  );
 
   /** What the storage holds instead of the empty title. */
   protected readonly titleNote = computed(() => {
@@ -379,7 +396,9 @@ export class KeyringEditorPage {
   private update(change: Partial<KeyringSet>, debounced: boolean): void {
     const current = this.set();
     if (!current) return;
+    const longBefore = this.tooLong();
     this.set.set({ ...current, ...change });
+    this.announceLongLabels(longBefore);
     this.status.set('saving');
     this.error.set('');
     if (debounced) {
@@ -391,6 +410,18 @@ export class KeyringEditorPage {
     } else {
       this.flushNow();
     }
+  }
+
+  /** The note beside a card is not read out when it appears: a new size can change many at once. */
+  private announceLongLabels(before: ReadonlySet<string>): void {
+    const numbers = (this.set()?.cards ?? []).flatMap(({ id }, i) =>
+      this.tooLong().has(id) && !before.has(id) ? [i + 1] : [],
+    );
+    if (!numbers.length) return;
+    this.announcement.set(
+      (numbers.length > 1 ? 'Картки ' : 'Картка ') +
+        `${numbers.join(', ')}: задовгий підпис для цього розміру.`,
+    );
   }
 
   private flushNow(): void {

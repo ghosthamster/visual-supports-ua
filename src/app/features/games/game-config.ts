@@ -1,5 +1,5 @@
 import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
-import type { SymbolRecord } from '../../core/models';
+import type { Board, SymbolRecord } from '../../core/models';
 import { CATEGORY_LABELS } from '../../data/category-labels';
 import { VOCABULARY_PINS } from '../../data/vocabulary-pins';
 import { shuffled } from '../activities/generator';
@@ -10,6 +10,7 @@ import {
   resolveVocabularyEntry,
 } from '../card-sets/card-sets.data';
 import { GAME_TOPICS } from './game-topics';
+import { ownPictureIds, ownSequence, playableSchedules } from './own-sequences';
 import {
   dealPairs,
   oddOneOut,
@@ -83,6 +84,8 @@ export interface SequenceSettings {
   /** Play every built-in sequence in turn; otherwise only the ones in `ids`. */
   all: boolean;
   ids: string[];
+  /** Ids of the teacher's own schedules to play too, before the built-in sequences. */
+  own: string[];
   /** A card dropped in the wrong place returns by itself. Otherwise «Перевірити» shows mistakes. */
   errorless: boolean;
 }
@@ -107,7 +110,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   })),
   labels: true,
   speech: false,
-  sequence: { all: true, ids: [], errorless: true },
+  sequence: { all: true, ids: [], own: [], errorless: true },
 };
 
 // Apply the same migration on restore and when switching from a single-pool game.
@@ -130,13 +133,15 @@ export function normalizeSources(config: GameConfig): GameConfig {
 function loadSequence(value: unknown): SequenceSettings | undefined {
   // Settings saved before «Що спочатку?» existed have none: use the defaults.
   if (value === undefined) return DEFAULT_CONFIG.sequence;
-  const { all, ids, errorless } = (value ?? {}) as Partial<SequenceSettings>;
+  const { all, ids, own, errorless } = (value ?? {}) as Partial<SequenceSettings>;
   if (typeof all !== 'boolean' || typeof errorless !== 'boolean' || !Array.isArray(ids)) return;
   // Sequences can be retired later. Keep only the ones that still exist, in their own order.
   return {
     all,
     errorless,
     ids: BUILTIN_SEQUENCES.map(({ id }) => id).filter((id) => ids.includes(id)),
+    // Absent in older settings. A deleted schedule is skipped when the game is dealt.
+    own: Array.isArray(own) ? [...new Set(own.filter((id) => typeof id === 'string'))] : [],
   };
 }
 
@@ -214,14 +219,27 @@ export function sequenceKeys(config: GameConfig): string[] {
 }
 
 /**
- * Sequences whose pictures have all loaded. One that lacks a picture, or would have fewer than
- * three steps, is left out rather than played with a gap.
+ * The ticked schedules as they are now. The settings keep only ids, so one that was deleted, or
+ * changed until it no longer suits the game, is simply not there.
+ */
+export function chosenSchedules({ sequence }: GameConfig, boards: readonly Board[]): Board[] {
+  return playableSchedules(boards.filter(({ id }) => sequence.own.includes(id)));
+}
+
+export const scheduleKeys = (config: GameConfig, boards: readonly Board[]) =>
+  ownPictureIds(chosenSchedules(config, boards));
+
+/**
+ * Sequences whose pictures have all loaded, the teacher's own first. A built-in one that lacks a
+ * picture, or would have fewer than three steps, is left out rather than played with a gap.
  */
 export function playableSequences(
   config: GameConfig,
   records: ReadonlyMap<string, SymbolRecord | null>,
+  boards: readonly Board[] = [],
 ): SequenceSource[] {
-  return chosenSequences(config).flatMap(({ id, title, steps }) => {
+  const own = chosenSchedules(config, boards).flatMap((board) => ownSequence(board, records) ?? []);
+  const builtin = chosenSequences(config).flatMap(({ id, title, steps }) => {
     const cards = steps.flatMap(({ word, label, group }) => {
       const symbol = records.get(sequenceKey(word));
       return symbol ? [{ word, label: label || symbol.labelUk, symbol, group }] : [];
@@ -232,4 +250,5 @@ export function playableSequences(
       cards.length >= shown && cards.slice(0, shown).every(({ word }, i) => word === steps[i].word);
     return complete && shown >= SEQUENCE_MIN_STEPS ? [{ id, title, steps: cards }] : [];
   });
+  return [...own, ...builtin];
 }

@@ -58,7 +58,7 @@ describe('OfflineVoicePanel', () => {
   it('reads the manifest when it opens, but downloads nothing by itself', () => {
     expect(service.prepare).toHaveBeenCalledOnce();
     expect(service.start).not.toHaveBeenCalled();
-    expect(root.querySelector('h2')!.textContent).toContain('Голос офлайн');
+    expect(root.querySelector('h2')!.textContent).toContain('Голос без інтернету');
   });
 
   it('offers the download with the approximate size and starts it on a click only', async () => {

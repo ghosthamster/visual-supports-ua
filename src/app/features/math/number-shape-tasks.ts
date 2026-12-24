@@ -57,6 +57,22 @@ function candidates(options: TaskOptions, set: NumberShapeSettings): NumberShape
   return tasks.filter(({ kind }) => options.kind === 'mixed' || options.kind === kind);
 }
 
+/**
+ * The answers shown when the teacher asks for only a few: `count` neighbours in `values`, the right
+ * one among them. The seed picks which neighbours, so the right one is not always in the middle.
+ */
+export function nearAnswers<T>(values: readonly T[], answer: T, count: number, seed: number): T[] {
+  const at = values.indexOf(answer);
+  if (!count || count >= values.length || at < 0) return [...values];
+  const first = Math.max(0, at - count + 1);
+  const last = Math.min(at, values.length - count);
+  const [start] = shuffled(
+    Array.from({ length: last - first + 1 }, (_, i) => first + i),
+    seed,
+  );
+  return values.slice(start, start + count);
+}
+
 type Stock = Pick<NumberShapeSettings, 'counts' | 'signs'>;
 
 function fits({ a, b, answer }: NumberShapeTask, stock: Stock) {

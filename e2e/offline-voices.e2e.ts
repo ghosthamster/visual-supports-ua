@@ -68,13 +68,13 @@ async function axeBlocking(page: Page) {
   );
 }
 
-const section = (page: Page) => page.getByRole('region', { name: 'Голос офлайн' });
+const section = (page: Page) => page.getByRole('region', { name: 'Голос без інтернету' });
 
 test('without a service worker the download is off and says why', async ({ page }) => {
   const { requests } = await mockVoices(page);
   await page.goto('/settings');
   const panel = section(page);
-  await expect(panel.getByRole('heading', { name: 'Голос офлайн' })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Голос без інтернету' })).toBeVisible();
   await expect(panel).toContainText('після того, як ви закриєте й знову відкриєте застосунок');
   const button = panel.getByRole('button', { name: SIZE_LABEL });
   await expect(button).toBeDisabled();

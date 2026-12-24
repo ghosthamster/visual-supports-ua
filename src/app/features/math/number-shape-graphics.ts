@@ -28,7 +28,7 @@ const HOLE_R = 0.31 * U;
       [style.width]="cssWidth()"
       [style.height]="cssHeight()"
       [attr.role]="decorative() ? null : 'img'"
-      [attr.aria-label]="decorative() ? null : 'Фігура ' + value()"
+      [attr.aria-label]="decorative() ? null : name() || 'Фігура ' + value()"
       [attr.aria-hidden]="decorative() ? 'true' : null"
       focusable="false"
     >
@@ -110,6 +110,8 @@ export class NumberShapePieceView {
   readonly variant = input<'solid' | 'cut' | 'outline'>('solid');
   /** Print the number inside a white hole so it stays legible on custom colours. */
   readonly label = input(false);
+  /** Replaces «Фігура N» where the number is the answer the child looks for. */
+  readonly name = input('');
   /** Hidden from screen readers when the number is said next to it. */
   readonly decorative = input(false);
 

@@ -24,6 +24,7 @@ import {
   keyringCutLines,
   keyringGrid,
   keyringLabelPt,
+  keyringLabelTooLong,
   keyringPageCount,
   paginateKeyrings,
   placeKeyringCard,
@@ -350,5 +351,42 @@ describe('keyringLabelPt', () => {
     }
     // No size fits this one: it is broken, but readable.
     expect(pt('S', 'front', 'Щ'.repeat(40))).toBe(9);
+  });
+});
+
+describe('keyringLabelTooLong', () => {
+  const set = {
+    size: 'S',
+    sides: 'single',
+    labelPosition: 'below',
+    letterCase: 'asTyped',
+    fontFamily: 'Nunito',
+  } as const;
+  const word = 'Рентгеноелектрокардіографування';
+  const card = (label: string, symbolId: string | null = 'photo:1') => ({ label, symbolId });
+
+  it('is silent for labels that print fine, long ones on two lines too', () => {
+    for (const label of ['Так', 'Можна мені ще трохи часу, будь ласка', '']) {
+      for (const size of KEYRING_SIZES) {
+        expect(keyringLabelTooLong(card(label), { ...set, size }), label).toBe(false);
+        expect(keyringLabelTooLong(card(label, null), { ...set, size }), label).toBe(false);
+      }
+    }
+  });
+
+  it('tells of a label under 7 pt, by the size, letters and sides of the set', () => {
+    const upper = { ...set, letterCase: 'upper' } as const;
+    expect(keyringLabelPt('S', 'front', word.toUpperCase(), 'Nunito')).toBeLessThan(7);
+    expect(keyringLabelTooLong(card(word), upper)).toBe(true);
+    expect(keyringLabelTooLong(card(word), { ...upper, size: 'L' })).toBe(false);
+    // The label is not printed at all, unless the card has a back or no picture.
+    const hidden = { ...upper, labelPosition: 'none' } as const;
+    expect(keyringLabelTooLong(card(word), hidden)).toBe(false);
+    expect(keyringLabelTooLong(card(word), { ...hidden, sides: 'fold' })).toBe(true);
+    expect(keyringLabelTooLong(card(word, null), hidden)).toBe(true);
+  });
+
+  it('tells of a word that has to be broken even at the smallest size', () => {
+    expect(keyringLabelTooLong(card('щ'.repeat(60)), { ...set, size: 'L' })).toBe(true);
   });
 });

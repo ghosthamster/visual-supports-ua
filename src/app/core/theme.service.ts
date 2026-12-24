@@ -51,7 +51,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   {
     id: 'contrast',
     labelUk: 'Контраст',
-    shortDescriptionUk: 'Високий контраст AAA (CVI / слабкий зір): чорний, жовтий, товсті рамки',
+    shortDescriptionUk: 'Високий контраст для слабкого зору: чорний, жовтий, товсті рамки',
   },
 ] as const;
 

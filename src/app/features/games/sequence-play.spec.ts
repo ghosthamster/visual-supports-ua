@@ -61,7 +61,7 @@ describe('SequencePlay', () => {
       speech,
       labels,
       counts: { ...DEFAULT_CONFIG.counts, sequence: steps },
-      sequence: { all: false, ids, errorless },
+      sequence: { ...DEFAULT_CONFIG.sequence, all: false, ids, errorless },
     };
     const fixture = TestBed.createComponent(SequencePlay);
     fixture.componentRef.setInput('config', config);

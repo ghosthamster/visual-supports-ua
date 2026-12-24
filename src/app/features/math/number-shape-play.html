@@ -45,7 +45,7 @@
         </div>
         <div class="choices" role="group" aria-label="Вибери відповідь">
           @if (t.kind === 'compare') {
-            @for (sign of signs; track sign) {
+            @for (sign of signs(); track sign) {
               <button
                 class="vs-btn vs-btn--secondary tile"
                 [disabled]="correct()"
@@ -59,8 +59,8 @@
               </button>
             }
           } @else if (t.kind === 'find') {
-            <div class="pieces">
-              @for (n of pieces(); track n) {
+            <div class="pieces" [class.few]="choices()" [style.--count]="offeredPieces().length">
+              @for (n of offeredPieces(); track n) {
                 <button
                   class="vs-btn vs-btn--secondary tile"
                   [disabled]="correct()"
@@ -82,8 +82,8 @@
               }
             </div>
           } @else {
-            <div class="numbers">
-              @for (n of numbers; track n) {
+            <div class="numbers" [class.few]="choices()" [style.--count]="numbers().length">
+              @for (n of numbers(); track n) {
                 <button
                   class="vs-btn vs-btn--secondary"
                   [disabled]="correct()"
