@@ -54,6 +54,8 @@ export interface BoardTemplate {
    * come from the pinned {@link PREVIEW_PICTOGRAM_IDS} rather than the dictionary.
    */
   preview?: readonly string[];
+  /** Other words a teacher may search by; they are shown nowhere. */
+  keywords?: readonly string[];
 }
 
 export const step = (word: string, label?: string): TemplateStep =>
@@ -122,6 +124,7 @@ export const FEATURED_TEMPLATES: readonly BoardTemplate[] = [
       step('чекати'),
     ],
     preview: ['повітряна тривога', 'навушники', 'укриття', 'чекати'],
+    keywords: ['сирена', 'бомбосховище'],
   },
   {
     id: 'after-school',
@@ -143,7 +146,7 @@ export const FEATURED_TEMPLATES: readonly BoardTemplate[] = [
  * board-templates.gallery.ts, which only the gallery loads; board-templates.spec.ts keeps the
  * two in step.
  */
-export const TEMPLATE_COUNT = 56;
+export const TEMPLATE_COUNT = 61;
 
 export const BOARD_TYPE_BADGE: Record<BoardType, string> = {
   firstThen: 'Спочатку / Потім',

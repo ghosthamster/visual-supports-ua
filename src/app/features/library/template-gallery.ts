@@ -7,7 +7,7 @@ export interface GalleryGroup {
   templates: readonly BoardTemplate[];
 }
 
-/** True when the title or any step name contains every word the teacher typed. */
+/** True when the title, step names and keywords contain every word the teacher typed. */
 export function matchesQuery(template: BoardTemplate, query: string): boolean {
   const terms = searchTerms(query);
   if (!terms.length) return true;
@@ -16,6 +16,7 @@ export function matchesQuery(template: BoardTemplate, query: string): boolean {
       template.title,
       ...template.steps.map((s) => s.label ?? s.word),
       template.reward ? (template.reward.label ?? template.reward.word) : '',
+      ...(template.keywords ?? []),
     ].join(' '),
   );
   return terms.every((term) => hasTerm(key, term));

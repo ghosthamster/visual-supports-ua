@@ -47,6 +47,23 @@ describe('template gallery', () => {
     expect(matchesQuery(find('wash-hands'), 'відкрити')).toBe(true);
   });
 
+  it('finds the safety boards and Easter by the words a teacher types', () => {
+    const wanted: Record<string, string[]> = {
+      lost: ['загублюся', 'загубився', 'загубилась', 'загубилася', 'загубитися', 'заблукала'],
+      'unknown-object': ['міна', 'міни', 'мінна безпека', 'підозрілий предмет', '101'],
+      shelter: ['сирена', 'бомбосховище'],
+      'night-alarm': ['сирена вночі', 'відбій', 'повітряна тривога', 'нічна тривога'],
+      easter: ['Пасха', 'паска', 'великодній кошик', 'крашанки'],
+      'minute-of-silence': ['хвилина мовчання', '9:00', "дев'ята"],
+    };
+    for (const [id, queries] of Object.entries(wanted)) {
+      for (const query of queries) expect(matchesQuery(find(id), query), query).toBe(true);
+    }
+    const ids = (query: string) => BOARD_TEMPLATES.filter((t) => matchesQuery(t, query));
+    expect(ids('міна').map((t) => t.id)).toEqual(['unknown-object']);
+    expect(ids('паска').map((t) => t.id)).toEqual(['easter']);
+  });
+
   it('counts steps in Ukrainian', () => {
     expect(stepCountLabel(1)).toBe('1 крок');
     expect(stepCountLabel(2)).toBe('2 кроки');
