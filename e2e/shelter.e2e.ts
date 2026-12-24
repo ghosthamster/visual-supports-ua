@@ -330,8 +330,8 @@ test.describe('the shelter pack', () => {
     await expect(dialog.getByRole('checkbox', { name: /^Дошка спілкування:/ })).toBeChecked();
     await expect(dialog.getByRole('checkbox', { name: /^Шкала:/ })).not.toBeChecked();
     await expect(dialog).toContainText('Вільних місць на дитячому екрані: 6 з 6.');
-    await expect(dialog).toContainText('лише на цьому пристрої');
-    await expect(dialog).toContainText('не потрапляє в резервну копію');
+    await expect(dialog).toContainText('на цьому пристрої');
+    await expect(dialog).toContainText('потрапляють у резервну копію');
     await dialog.getByRole('button', { name: 'Додати', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(
