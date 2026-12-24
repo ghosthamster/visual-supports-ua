@@ -18,6 +18,7 @@ import { RecordingRepository } from '../../core/services/recording-repository';
 import { RecordingClips } from '../recording/recording-clips';
 import { silentWordsNote } from '../../core/silent-words';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
+import { VoicePrefetch } from '../../core/services/voice-prefetch.service';
 import { grid, TalkBoard, TalkCell } from '../../core/talk-board';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { SymbolCard } from '../boards/symbol-card/symbol-card';
@@ -168,21 +169,19 @@ export class TalkShow {
   readonly soundChange = output<boolean>();
   private readonly speech = inject(UkSpeechService);
   private readonly recordings = inject(RecordingRepository);
+  private readonly voices = inject(VoicePrefetch);
   /** The teacher's recordings used by this board, preloaded when it opens. */
   private readonly clips = new RecordingClips();
   protected readonly layout = computed(() => grid(this.board().size));
   protected readonly visible = computed(() => this.board().cells.slice(0, this.layout().count));
+  private readonly unrecorded = computed(() =>
+    this.visible().flatMap((cell) =>
+      cell && !this.clips.has(cell.recordingId) ? [cell.label] : [],
+    ),
+  );
   /** The words on this board that nothing can say: no recording, no voice file, no device voice. */
   protected readonly silentNote = computed(() =>
-    this.board().sound
-      ? silentWordsNote(
-          this.speech.silent(
-            this.visible().flatMap((cell) =>
-              cell && !this.clips.has(cell.recordingId) ? [cell.label] : [],
-            ),
-          ),
-        )
-      : '',
+    this.board().sound ? silentWordsNote(this.speech.silent(this.unrecorded())) : '',
   );
   protected readonly strip = new SentenceStrip();
   protected readonly color = getFitzgeraldSpecForGroup;
@@ -194,6 +193,10 @@ export class TalkShow {
   constructor() {
     effect(() => this.speech.setEnabled(this.board().sound));
     effect(() => this.clips.load(this.recordings, recordingIdsOf(this.board().cells)));
+    // After the effect above: before it, no recording is known yet.
+    effect(() => {
+      if (this.board().sound) this.voices.keep(this.unrecorded());
+    });
     afterRenderEffect(() => {
       this.strip.words();
       this.silentNote(); // It takes some of the bar's width.

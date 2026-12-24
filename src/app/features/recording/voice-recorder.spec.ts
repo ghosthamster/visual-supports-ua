@@ -115,6 +115,19 @@ describe('VoiceRecorder', () => {
     expect(recorded).toEqual([]);
   });
 
+  it('does not call a clip ready any more after the owner dropped it', async () => {
+    button('Записати голос')!.click();
+    await tick();
+    button('Зупинити запис')!.click();
+    await tick();
+    fixture.componentRef.setInput('recordingId', 'clip-1');
+    await tick();
+    expect(announced()).toBe('Запис збережено');
+    fixture.componentRef.setInput('recordingId', undefined);
+    await tick();
+    expect(announced()).toBe('');
+  });
+
   it('hands over the stored clip and announces the steps politely', async () => {
     button('Записати голос')!.click();
     await tick();

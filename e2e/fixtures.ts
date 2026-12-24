@@ -156,6 +156,14 @@ export const test = base.extend<{ arasaac: void }>({
 
 export { expect };
 
+/** The settings of an open communication board: on a small screen they are folded. */
+export async function openTalkSettings(page: Page): Promise<void> {
+  const title = page.getByLabel('Назва дошки');
+  await expect(title).toBeAttached();
+  if (await title.isHidden()) await page.locator('.settings summary').click();
+  await expect(title).toBeVisible();
+}
+
 /** True when the page scrolls sideways. */
 export async function horizontalOverflow(page: Page): Promise<number> {
   return page.evaluate(

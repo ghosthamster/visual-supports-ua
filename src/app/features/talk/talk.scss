@@ -124,26 +124,73 @@ dialog {
 }
 /* A field reached with the keyboard stops above the bar with «Зберегти». */
 .cell-dialog {
+  /* Large text on a phone needs the width for its words. */
+  --pad: min(var(--space-4), 5.7vw);
+  padding: var(--pad);
   scroll-padding-bottom: 6rem;
 }
 /* «Зберегти» stays in sight: on a phone the cell dialog is taller than the screen. */
 .dialog-end {
   position: sticky;
-  bottom: calc(-1 * var(--space-4));
+  bottom: calc(-1 * var(--pad));
   z-index: 1;
-  margin: var(--space-3) calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
-  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) calc(-1 * var(--pad)) calc(-1 * var(--pad));
+  padding: min(var(--space-3), 12px) var(--pad);
   border-top: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
-  /* One row at 320 px too: two rows would hide a third of a small screen. */
-  flex-wrap: nowrap;
 }
+/* One row at 320 px. Large text needs two: they stay low and break no word. */
 .dialog-end .vs-btn {
-  min-width: 0;
+  min-height: min(var(--touch-target-min), 60px);
   padding-inline: var(--space-3);
+  overflow-wrap: normal;
 }
 dialog h2 {
   margin-top: 0;
+}
+.settings summary {
+  display: none;
+}
+/* A small screen: what stands above the cells takes as little height as it can. */
+:host(.compact) {
+  .settings summary {
+    display: list-item;
+    padding-block: var(--space-3);
+    font-weight: var(--weight-bold);
+    cursor: pointer;
+  }
+  .back-link {
+    flex: 1 1 8rem;
+  }
+  .page-head {
+    margin-bottom: 0;
+  }
+  .page-head__actions {
+    gap: var(--space-2);
+  }
+  .page-head__actions .vs-btn {
+    padding-inline: var(--space-3);
+  }
+}
+.picture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+/* Beside the picture also at 320 px, on two lines if need be. */
+.picture .vs-btn {
+  flex: 1 1 7rem;
+  max-width: max-content;
+  padding-inline: var(--space-4);
+}
+.voice-note {
+  margin: 0;
+}
+.voice-note:not(:empty) {
+  margin-bottom: var(--space-3);
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
 }
 dialog::backdrop {
   background: rgb(0 0 0 / 55%);
@@ -155,9 +202,8 @@ dialog label {
   margin-bottom: var(--space-4);
 }
 app-symbol-image {
-  width: 7rem;
-  height: 7rem;
-  margin-inline: auto;
+  width: min(7rem, 35vw);
+  height: min(7rem, 35vw);
   background: var(--color-pictogram-bg);
   border-radius: var(--radius-md);
 }

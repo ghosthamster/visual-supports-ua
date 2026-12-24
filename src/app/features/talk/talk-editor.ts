@@ -17,7 +17,9 @@ import { backCloses } from '../../core/back-closes';
 import type { SymbolRecord } from '../../core/models';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { normalizeSpeechText } from '../../core/services/speech-text';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
+import { VoicePrefetch } from '../../core/services/voice-prefetch.service';
 import { saveErrorMessage, storageErrorMessage } from '../../core/storage-errors';
 import {
   grid,
@@ -40,6 +42,8 @@ import { TalkShow } from './talk-show';
 import { ShareDialog } from '../share/share-dialog';
 
 const TITLE_DEBOUNCE_MS = 400;
+/** A phone, upright or on its side: the settings fold up, so the cells are near the top. */
+const SMALL_SCREEN = '(max-width: 42.5rem), (max-height: 30rem)';
 
 interface Question {
   title: string;
@@ -67,6 +71,7 @@ interface Question {
   styleUrl: './talk.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
+    '[class.compact]': 'compact()',
     '(window:beforeunload)': 'guardUnload($event)',
     '(window:pagehide)': 'saveTyped()',
     '(document:visibilitychange)': 'onVisibilityChange()',
@@ -78,6 +83,7 @@ export class TalkEditor {
   private readonly repo = inject(TalkBoardRepository);
   private readonly library = inject(SymbolLibraryService);
   private readonly recordings = inject(RecordingRepository);
+  private readonly voices = inject(VoicePrefetch);
   private readonly document = inject(DOCUMENT);
   private readonly destroy = inject(DestroyRef);
   private readonly picker = viewChild.required(SymbolPicker);
@@ -113,6 +119,10 @@ export class TalkEditor {
   protected readonly cuts = signal(false);
   protected readonly index = signal(0);
   protected readonly draft = signal<TalkCell | null>(null);
+  /** Says that another word took the recording away. */
+  protected readonly voiceNote = signal('');
+  protected readonly compact = signal(false);
+  protected readonly settingsOpen = signal(false);
   // Only the latest recording made in this draft can still be applied.
   private draftRecording?: string;
   // Recheck all clips when leaving, including ones whose board save failed or was coalesced.
@@ -122,6 +132,17 @@ export class TalkEditor {
   private readonly route = inject(ActivatedRoute);
 
   constructor() {
+    const media = this.document.defaultView?.matchMedia?.(SMALL_SCREEN);
+    if (media) {
+      const resize = () => {
+        // The keyboard of a tablet can make the page low: never fold a field that is being used.
+        if (this.document.activeElement?.closest('.settings')) this.settingsOpen.set(true);
+        this.compact.set(media.matches);
+      };
+      resize();
+      media.addEventListener('change', resize);
+      this.destroy.onDestroy(() => media.removeEventListener('change', resize));
+    }
     // Back on a phone closes the child's view or the print preview, not the whole editor. A preview
     // opened from a list goes back to that list.
     backCloses(
@@ -169,6 +190,7 @@ export class TalkEditor {
       if (this.destroy.destroyed) return;
       this.records.set(records);
       this.board.set(board);
+      this.keepVoices(board);
       if (openPrint) {
         this.openedOnPreview.set(true);
         this.openPreview();
@@ -184,6 +206,17 @@ export class TalkEditor {
       if (this.destroy.destroyed) return;
       this.error.set(storageErrorMessage(error) ?? 'Не вдалося відкрити дошку.');
     }
+  }
+
+  /** The ready voices of the words the child will tap, for when there is no internet. */
+  private keepVoices(board: TalkBoard) {
+    if (!board.sound) return;
+    const cells = board.cells.slice(0, grid(board.size).count);
+    this.voices.keep(cells.flatMap((cell) => (cell && !cell.recordingId ? [cell.label] : [])));
+  }
+
+  protected toggleSettings(details: HTMLDetailsElement) {
+    if (this.compact()) this.settingsOpen.set(details.open);
   }
 
   protected edit(index: number, dialog: HTMLDialogElement) {
@@ -210,17 +243,31 @@ export class TalkEditor {
     void this.picker().open();
   }
 
+  /**
+   * A picture of another word brings its own caption, so the recording of the old word goes. It
+   * stays with the teacher's own caption and with another picture of the same word.
+   */
   protected picked(symbol: SymbolRecord) {
     const cell = this.draft();
     const label = cell?.label.trim();
     const custom = cell && label && label !== this.records().get(cell.symbolId)?.labelUk;
     this.records.update((records) => new Map(records).set(symbol.id, symbol));
     this.draft.set({ ...cell, symbolId: symbol.id, label: custom ? label : symbol.labelUk });
+    const word = normalizeSpeechText;
+    if (!cell?.recordingId || custom || word(symbol.labelUk) === word(cell.label)) return;
+    const unsaved = !!this.draftRecording;
+    this.recordingRemoved();
+    this.voiceNote.set(
+      unsaved
+        ? 'Слово змінилося, тому новий запис голосу прибрано. Запишіть нове слово.'
+        : 'Слово змінилося, тому запис голосу прибрано. Щоб повернути все, як було, натисніть «Скасувати».',
+    );
   }
 
   protected recorded(id: string) {
     this.dropRecording();
     this.draftRecording = id;
+    this.voiceNote.set('');
     this.made.add(id);
     this.draft.update((cell) => cell && { ...cell, recordingId: id });
   }
@@ -282,6 +329,7 @@ export class TalkEditor {
 
   private discardDraft() {
     this.dropRecording();
+    this.voiceNote.set('');
     this.draft.set(null);
     // Render the empty draft before another edit can reuse the recorder. Destroying it stops
     // the microphone and playback and prevents an unfinished store from reaching the next cell.
@@ -408,6 +456,7 @@ export class TalkEditor {
           await this.forgetDeletedPictures();
           if (this.board() === snapshot) {
             this.board.set(saved);
+            this.keepVoices(saved);
             this.status.set(this.titleTimer === undefined ? 'saved' : 'saving');
             return;
           }

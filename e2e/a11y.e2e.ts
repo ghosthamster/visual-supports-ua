@@ -312,6 +312,20 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('talk editor on a phone: folded and open settings, cell dialog', async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto('/talk');
+      await page.getByRole('button', { name: 'Урок' }).click();
+      const settings = page.getByText('Налаштування дошки');
+      await expect(settings).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await settings.click();
+      await expect(page.getByLabel('Назва дошки')).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await page.getByRole('button', { name: /^Клітинка 1,/ }).click();
+      await expectNoSeriousViolations(page);
+    });
+
     for (const [name, button] of [
       ['colouring pages', 'Розмальовка'],
       ['sorting worksheet', 'Сортування'],

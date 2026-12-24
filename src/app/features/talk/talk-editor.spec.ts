@@ -7,10 +7,23 @@ import { routes } from '../../app.routes';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { VoiceRecorderService } from '../../core/services/voice-recorder.service';
+import { VoicePrefetch } from '../../core/services/voice-prefetch.service';
+import type { SymbolRecord } from '../../core/models';
 import type { TalkBoard } from '../../core/talk-board';
 import { button } from '../library/test-controls';
 import { VoiceRecorder } from '../recording/voice-recorder';
+import { SymbolPicker } from '../symbols/symbol-picker';
 import { TalkEditor } from './talk-editor';
+
+const picture = (id: string, labelUk: string): SymbolRecord => ({
+  id,
+  source: 'arasaac',
+  sourceId: id.split(':')[1],
+  labelUk,
+  keywords: [labelUk],
+  imageUrl: 'https://static.arasaac.org/pictograms/400/400_300.png',
+  attribution: 'ARASAAC',
+});
 
 const board: TalkBoard = {
   id: 'talk-1',
@@ -34,7 +47,8 @@ const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 describe('TalkEditor cell dialog', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  async function setup() {
+  async function setup(opened: TalkBoard = board, pictures: SymbolRecord[] = []) {
+    const keep = vi.fn<(texts: readonly string[]) => void>();
     const discarded: string[] = [];
     const recordings = {
       add: vi.fn(),
@@ -48,11 +62,12 @@ describe('TalkEditor cell dialog', () => {
       providers: [
         provideRouter(routes),
         { provide: RecordingRepository, useValue: recordings },
+        { provide: VoicePrefetch, useValue: { keep } },
         {
           provide: TalkBoardRepository,
           useValue: {
-            get: vi.fn(async () => board),
-            pictures: vi.fn(async () => new Map()),
+            get: vi.fn(async () => opened),
+            pictures: vi.fn(async () => new Map(pictures.map((item) => [item.id, item]))),
             missingPictures: vi.fn(async () => new Set()),
             save,
           },
@@ -80,7 +95,16 @@ describe('TalkEditor cell dialog', () => {
     const recorder = () =>
       harness.fixture.debugElement.query(By.directive(VoiceRecorder))
         .componentInstance as VoiceRecorder;
+    const pick = async (symbol: SymbolRecord) => {
+      const picker: SymbolPicker = harness.fixture.debugElement.query(
+        By.directive(SymbolPicker),
+      ).componentInstance;
+      picker.picked.emit(symbol);
+      await settle();
+    };
     return {
+      keep,
+      pick,
       dialog,
       cells,
       label,
@@ -207,6 +231,123 @@ describe('TalkEditor cell dialog', () => {
     await nextTask();
     await settle();
     expect(label()).toBeNull();
+  });
+
+  describe('another picture and the recording', () => {
+    const water = picture('arasaac:1', 'вода');
+    const recorded = (label = 'вода'): TalkBoard => ({
+      ...board,
+      cells: [{ symbolId: water.id, label, recordingId: 'rec' }, null, null, null],
+    });
+    const note = (dialog: HTMLElement) =>
+      dialog.querySelector('.voice-note[role=status]')!.textContent!.trim();
+
+    it('drops the recording of the old word, says so, and stores the cell without it', async () => {
+      const { dialog, pick, save, discarded, settle } = await setup(recorded(), [water]);
+      expect(note(dialog)).toBe('');
+      await pick(picture('arasaac:2', 'яблуко'));
+      expect(note(dialog)).toContain('Слово змінилося, тому запис голосу прибрано');
+      expect(note(dialog)).toContain('натисніть «Скасувати»');
+      expect(dialog.textContent).not.toContain('Прослухати');
+      // The board still uses the clip: only saving without it may delete it.
+      expect(discarded).toEqual([]);
+      button(dialog, 'Зберегти').click();
+      await settle();
+      expect(save.mock.calls[0][0].cells[0]).toEqual({ symbolId: 'arasaac:2', label: 'яблуко' });
+    });
+
+    it('«Скасувати» brings the word and its recording back', async () => {
+      const { dialog, pick, cancel, cells, label, save, discarded, settle } = await setup(
+        recorded(),
+        [water],
+      );
+      await pick(picture('arasaac:2', 'яблуко'));
+      cancel().click();
+      await nextTask();
+      await settle();
+      cells()[0].click();
+      await settle();
+      expect(label()?.value).toBe('вода');
+      expect(dialog.textContent).toContain('Прослухати');
+      expect(note(dialog)).toBe('');
+      expect(save).not.toHaveBeenCalled();
+      expect(discarded).toEqual([]);
+    });
+
+    it('keeps the recording with the teacher’s own caption, and for the same word', async () => {
+      const own = await setup(recorded('хочу води'), [water]);
+      await own.pick(picture('arasaac:2', 'яблуко'));
+      expect(own.label()?.value).toBe('хочу води');
+      expect(own.dialog.textContent).toContain('Прослухати');
+      expect(note(own.dialog)).toBe('');
+
+      TestBed.resetTestingModule();
+      const same = await setup(recorded(), [water]);
+      await same.pick(picture('arasaac:3', 'Вода'));
+      expect(same.dialog.textContent).toContain('Прослухати');
+      expect(note(same.dialog)).toBe('');
+    });
+
+    it('typing a caption keeps the recording', async () => {
+      const { dialog, label, save, settle } = await setup(recorded(), [water]);
+      label()!.value = 'водичка';
+      label()!.dispatchEvent(new Event('input'));
+      await settle();
+      button(dialog, 'Зберегти').click();
+      await settle();
+      expect(save.mock.calls[0][0].cells[0]).toMatchObject({
+        label: 'водичка',
+        recordingId: 'rec',
+      });
+    });
+
+    it('throws away a clip made in this dialog, and the note goes with a new one', async () => {
+      const { dialog, pick, recorder, discarded, settle } = await setup(recorded(), [water]);
+      recorder().recorded.emit('new');
+      await settle();
+      await pick(picture('arasaac:2', 'яблуко'));
+      expect(discarded).toEqual(['new']);
+      expect(note(dialog)).toContain('новий запис голосу прибрано');
+      recorder().recorded.emit('newer');
+      await settle();
+      expect(note(dialog)).toBe('');
+      expect(dialog.textContent).toContain('Прослухати');
+    });
+
+    it('no other picture while a recording is being made: it would get the old word', async () => {
+      const { dialog, recorder, settle } = await setup(recorded(), [water]);
+      const change = button(dialog, 'Змінити символ');
+      expect(change.disabled).toBe(false);
+      recorder().working.set(true);
+      await settle();
+      expect(change.disabled).toBe(true);
+    });
+  });
+
+  it('fetches the ready voices of the board when it is opened and saved, if it speaks', async () => {
+    const words: TalkBoard = {
+      ...board,
+      sound: true,
+      cells: [
+        { symbolId: 'arasaac:1', label: 'вода' },
+        { symbolId: 'arasaac:2', label: 'сік', recordingId: 'rec' },
+        null,
+        null,
+        // Hidden by the small grid.
+        { symbolId: 'arasaac:3', label: 'чай' },
+      ],
+    };
+    const { keep, dialog, label, settle } = await setup(words);
+    expect(keep.mock.calls).toEqual([[['вода']]]);
+    label()!.value = 'молоко';
+    label()!.dispatchEvent(new Event('input'));
+    await settle();
+    button(dialog, 'Зберегти').click();
+    await settle();
+    await vi.waitFor(() => expect(keep.mock.lastCall).toEqual([['молоко']]));
+
+    TestBed.resetTestingModule();
+    expect((await setup()).keep).not.toHaveBeenCalled();
   });
 
   describe('the title', () => {

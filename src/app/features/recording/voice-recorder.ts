@@ -262,6 +262,8 @@ export class VoiceRecorder implements OnChanges, OnDestroy {
       this.playGeneration++;
       this.stopPlayback();
       this.message.set('');
+      // «Запис готовий…» must not stay for a screen reader when the owner drops the clip.
+      if (!this.recordingId()) this.announcements.set([]);
     }
     if (changes['drafts'] && !changes['drafts'].firstChange && this.busy()) {
       this.recordGeneration++;

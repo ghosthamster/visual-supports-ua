@@ -59,56 +59,69 @@
         </div>
       </header>
       <app-share-dialog #share [talkBoard]="current" />
-      <div class="row panel vs-card">
-        <label class="title"
-          >Назва дошки
-          <input
-            #title
-            class="vs-control"
-            [value]="titleEdit()?.text ?? current.title"
-            (input)="typeTitle(title.value)"
-            (change)="rename(title)"
-            (keydown.enter)="title.blur()"
-            maxlength="60"
-          />
-        </label>
-        <label
-          >Сітка
-          <select #size class="vs-control" (change)="resize(size)">
-            @for (item of sizes; track item) {
-              <option [value]="item" [selected]="item === current.size">{{ item }}</option>
-            }
-          </select>
-        </label>
-        <label
-          ><input
-            type="checkbox"
-            [checked]="current.sound"
-            (change)="update({ sound: !current.sound })"
-          />Озвучувати слова</label
-        >
-        <label
-          ><input
-            type="checkbox"
-            [checked]="current.sentence"
-            (change)="update({ sentence: !current.sentence })"
-          />Складати речення</label
-        >
-      </div>
-      @if (current.sound) {
-        <p>
-          Слова зі словника й ваші записи голосу звучать і без голосу на пристрої. Для решти слів
-          потрібен український голос на пристрої, інакше вони з’являтимуться на екрані без звуку.
-        </p>
-      }
+      <!-- On a phone this is folded, so that the cells are near the top of the page. -->
+      <details
+        #settings
+        class="settings"
+        [open]="!compact() || settingsOpen()"
+        (toggle)="toggleSettings(settings)"
+      >
+        <summary>Налаштування дошки</summary>
+        <div class="row panel vs-card">
+          <label class="title"
+            >Назва дошки
+            <input
+              #title
+              class="vs-control"
+              [value]="titleEdit()?.text ?? current.title"
+              (input)="typeTitle(title.value)"
+              (change)="rename(title)"
+              (keydown.enter)="title.blur()"
+              maxlength="60"
+            />
+          </label>
+          <label
+            >Сітка
+            <select #size class="vs-control" (change)="resize(size)">
+              @for (item of sizes; track item) {
+                <option [value]="item" [selected]="item === current.size">{{ item }}</option>
+              }
+            </select>
+          </label>
+          <label
+            ><input
+              type="checkbox"
+              [checked]="current.sound"
+              (change)="update({ sound: !current.sound })"
+            />Озвучувати слова</label
+          >
+          <label
+            ><input
+              type="checkbox"
+              [checked]="current.sentence"
+              (change)="update({ sentence: !current.sentence })"
+            />Складати речення</label
+          >
+        </div>
+        @if (current.sound) {
+          <p>
+            Слова зі словника й ваші записи голосу звучать і без голосу на пристрої. Для решти слів
+            потрібен український голос на пристрої, інакше вони з’являтимуться на екрані без звуку.
+          </p>
+        }
+      </details>
       @if (hiddenCount()) {
         <p role="status">
           Прихованих клітинок із символами — {{ hiddenCount() }}. Збільште сітку, щоб їх побачити.
         </p>
       }
       <p>
-        Натисніть на клітинку, щоб змінити малюнок, підпис або колір. Стрілками можна поміняти
-        клітинки місцями.
+        @if (compact()) {
+          Натисніть на клітинку, щоб змінити її.
+        } @else {
+          Натисніть на клітинку, щоб змінити малюнок, підпис або колір. Стрілками можна поміняти
+          клітинки місцями.
+        }
       </p>
       <app-missing-pictures-note />
       <div class="scroll">
@@ -155,10 +168,16 @@
       (close)="dialogClosed(dialog)"
     >
       <h2 id="cell-title">Клітинка {{ index() + 1 }}</h2>
-      @if (draft(); as cell) {
-        @if (records().get(cell.symbolId); as record) {
+      <div class="picture">
+        @if (records().get(draft()?.symbolId ?? ''); as record) {
           <app-symbol-image [symbol]="record" />
         }
+        <button class="vs-btn vs-btn--secondary" [disabled]="recorder()?.busy()" (click)="pick()">
+          {{ draft() ? 'Змінити символ' : 'Обрати символ' }}
+        </button>
+      </div>
+      <p class="voice-note" role="status">{{ voiceNote() }}</p>
+      @if (draft(); as cell) {
         <label
           >Підпис
           <input class="vs-control" maxlength="40" [(ngModel)]="cell.label" />
@@ -183,16 +202,11 @@
           (removed)="recordingRemoved()"
         />
       }
-      <div class="row">
-        <button class="vs-btn vs-btn--secondary" (click)="pick()">
-          {{ draft() ? 'Змінити символ' : 'Обрати символ' }}
+      @if (current.cells[index()]) {
+        <button class="vs-btn vs-btn--secondary" (click)="apply(null, dialog)">
+          Очистити клітинку
         </button>
-        @if (current.cells[index()]) {
-          <button class="vs-btn vs-btn--secondary" (click)="apply(null, dialog)">
-            Очистити клітинку
-          </button>
-        }
-      </div>
+      }
       <div class="row dialog-end">
         <button class="vs-btn vs-btn--secondary" (click)="cancelCell(dialog)">Скасувати</button>
         @if (draft(); as cell) {
