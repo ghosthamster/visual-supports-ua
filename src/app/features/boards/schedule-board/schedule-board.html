@@ -203,6 +203,8 @@
             [class.is-grid]="grid()"
             [style.--columns]="grid()?.columns"
             [style.--picture.px]="grid()?.picture"
+            [style.--smallest.px]="room()?.smallest"
+            [style.--sides.px]="room()?.sides"
           >
             @for (step of steps(); track step.index) {
               @if (mode() !== 'show' || !step.isEmpty) {

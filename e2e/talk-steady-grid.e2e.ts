@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
+import type { TalkBoard } from '../src/app/core/talk-board';
 import { expect, horizontalOverflow, openTalkSettings, test } from './fixtures';
+import { storeSchedule } from './own-schedule';
 
 /** The child finds a word by its place, so nothing may move the grid while a sentence grows. */
 
@@ -145,9 +147,9 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
       await expect(show.getByRole('button', { name: 'Повернути' })).toBeVisible();
       expect(await cells(page)).toEqual(start);
       expect(await cutButtons(page)).toEqual([]);
-      // Not the whole page: the app's own header behind the show does not fit at 200 % yet.
       const wide = await page.locator('.show-stage').evaluate((el) => el.scrollWidth - innerWidth);
       expect(wide).toBeLessThanOrEqual(0);
+      expect(await horizontalOverflow(page)).toBe(0);
       const bar = (await page.getByRole('status', { name: 'Слова' }).boundingBox())!;
       for (const corner of await cornerButtons(page)) {
         const apart = bar.x + bar.width <= corner.x || bar.y >= corner.y + corner.height;
@@ -158,6 +160,114 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     });
   });
 }
+
+/** Stores a full 4×6 board with pictures; the fourth word is a long one. */
+async function openFullBoard(page: Page, sentence: boolean) {
+  const words =
+    'я хочу,їсти,пити,хочу піти в туалет зараз,допоможи,не хочу,туалет,гратися,так,ні,мама,тато,' +
+    'боляче,втомився,гуляти,книга,мультфільми,дякую,стоп,чекати,додому,вчителька,радію,перерва';
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Мої дошки' })).toBeVisible();
+  await storeSchedule(page, 'pictures', 'Малюнки', [{ label: 'малюнок', photo: true }]);
+  const board: TalkBoard = {
+    id: 'full',
+    title: 'Багато слів',
+    size: '4×6',
+    cells: words.split(',').map((label) => ({ symbolId: 'photo:pictures-0', label })),
+    sound: true,
+    sentence,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  await page.evaluate(
+    (board) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('talkBoards', 'readwrite');
+          tx.objectStore('talkBoards').put(board);
+          tx.oncomplete = () => (open.result.close(), resolve());
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    board,
+  );
+  await page.goto('/talk/full/show');
+  await expect(page.locator('app-talk-show .grid .card-image')).toHaveCount(24);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** Labels that stick out of their card. */
+const cutLabels = (page: Page) =>
+  page
+    .locator('app-talk-show .grid .card-label')
+    .evaluateAll((labels) =>
+      labels
+        .filter(
+          (label) =>
+            label.getBoundingClientRect().bottom >
+            label.closest('.symbol-card')!.getBoundingClientRect().bottom,
+        )
+        .map((label) => label.textContent!.trim()),
+    );
+
+test.describe('24 words, one of them long', () => {
+  test.use({ hasTouch: true });
+
+  for (const sentence of [true, false]) {
+    test(`all rows are in view on a phone, sentence: ${sentence}`, async ({ page }) => {
+      await openFullBoard(page, sentence);
+      for (const [width, height] of [
+        [360, 640],
+        [375, 667],
+        [390, 844],
+        [844, 390],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const grid = page.locator('app-talk-show .grid');
+        const at = `${width}×${height}`;
+        await expect
+          .poll(() => grid.evaluate((el) => el.scrollHeight - el.clientHeight), { message: at })
+          .toBe(0);
+        const start = await cells(page);
+        const box = (await gridBox(page))!;
+        for (const cell of start) {
+          expect(cell.height, `${at} ${cell.label}`).toBeGreaterThanOrEqual(56);
+          expect(cell.y + cell.height, `${at} ${cell.label}`).toBeLessThanOrEqual(
+            box.y + box.height,
+          );
+        }
+        expect(await cutLabels(page), at).toEqual([]);
+        await expect(page.locator('app-talk-show .more')).toHaveCount(0);
+        for (const index of [3, 23]) {
+          await tapWord(page, start[index]);
+          await expect(words(page).last()).toHaveText(start[index].label);
+          expect(await cells(page), at).toEqual(start);
+        }
+        await page.waitForTimeout(600); // The same word again too soon counts as one tap.
+      }
+    });
+  }
+
+  test('where they cannot be, a sign shows that there is more below', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await openFullBoard(page, true);
+    const grid = page.locator('app-talk-show .grid');
+    const sign = page.locator('app-talk-show .more');
+    await expect(sign).toBeVisible();
+    const start = await cells(page);
+    const place = (await sign.boundingBox())!;
+    await page.touchscreen.tap(place.x + place.width / 2 + 8, place.y + 4);
+    await expect(words(page)).toHaveCount(1); // The sign lets a tap through to the word.
+    expect(await cells(page)).toEqual(start);
+    await grid.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(sign).toHaveCount(0);
+    await grid.evaluate((el) => el.scrollTo(0, 0));
+    await expect(sign).toBeVisible();
+    expect(await cells(page)).toEqual(start);
+  });
+});
 
 test('a board without sentences keeps its grid still too', async ({ page }) => {
   for (const viewport of [VIEWPORTS['a phone'], VIEWPORTS['a tablet']]) {

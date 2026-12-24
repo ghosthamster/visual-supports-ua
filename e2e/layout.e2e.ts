@@ -265,3 +265,54 @@ for (const width of [320, 390]) {
     expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(sheetNow.y + sheetNow.height);
   });
 }
+
+test('text at 200 %: the header keeps its links apart and inside the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto('/');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  const items = page.locator(
+    '.app-header :is(.brand, .nav-link, .nav-more-trigger, .theme-trigger)',
+  );
+  for (const width of [320, 390, 640, 768, 900, 1023, 1024, 1180, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    const at = `${width}px`;
+    await expect.poll(() => horizontalOverflow(page), { message: at }).toBe(0);
+    const boxes = await items.evaluateAll((all) =>
+      all.map((item) => {
+        const { left, right, top, bottom, height } = item.getBoundingClientRect();
+        return { left, right, top, bottom, height, cut: item.scrollWidth > item.clientWidth + 1 };
+      }),
+    );
+    expect(boxes).toHaveLength(7);
+    boxes.forEach((box, i) => {
+      expect(box.left, at).toBeGreaterThanOrEqual(0);
+      expect(box.right, at).toBeLessThanOrEqual(width);
+      expect(box.height, at).toBeGreaterThanOrEqual(44);
+      expect(box.cut && width >= 640, `${at}: item ${i + 1} is cut`).toBe(false);
+      for (const other of boxes.slice(0, i)) {
+        const apart =
+          box.left >= other.right - 1 ||
+          box.right <= other.left + 1 ||
+          box.top >= other.bottom - 1 ||
+          box.bottom <= other.top + 1;
+        expect(apart, `${at}: item ${i + 1} covers another`).toBe(true);
+      }
+    });
+    if (width < 640) continue;
+    // «Більше» opens inside the page, wherever its button stands.
+    await page.getByRole('button', { name: 'Більше' }).click();
+    const menu = (await page.locator('#more-nav-popover').boundingBox())!;
+    expect(menu.x, at).toBeGreaterThanOrEqual(0);
+    expect(menu.x + menu.width, at).toBeLessThanOrEqual(width);
+    expect(menu.y + menu.height, at).toBeLessThanOrEqual(800);
+    await page.keyboard.press('Escape');
+    // A header of more than one row must not follow the page: it would cover half of it.
+    await page.evaluate(() => scrollTo(0, 600));
+    const covered = await page.locator('.app-header').evaluate((el) => {
+      const { bottom } = el.getBoundingClientRect();
+      return Math.max(0, bottom);
+    });
+    expect(covered, at).toBeLessThan(200);
+    await page.evaluate(() => scrollTo(0, 0));
+  }
+});

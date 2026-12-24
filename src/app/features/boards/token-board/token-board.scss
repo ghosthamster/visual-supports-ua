@@ -30,7 +30,7 @@
     width: 100%;
     height: 100%;
     justify-content: center;
-    padding: clamp(1rem, 2.5vmin, 3rem);
+    padding: clamp(0.6rem, 2.5vmin, 3rem);
     border-radius: var(--radius-xl, 28px);
     overflow: hidden;
   }
@@ -50,7 +50,7 @@
   align-items: center;
   gap: 1.5rem;
   width: 100%;
-  .mode-show & { flex: 1 1 auto; height: 100%; flex-direction: row; justify-content: center; gap: clamp(1.25rem, 3.5vw, 4rem); }
+  .mode-show & { position: relative; box-sizing: border-box; flex: 1 1 auto; height: 100%; flex-direction: row; justify-content: center; gap: clamp(1rem, 3.5vw, 4rem); }
   .mode-print & { gap: 5mm; }
 }
 
@@ -61,10 +61,11 @@
   gap: 0.85rem;
   .mode-show & {
     flex: 0 0 auto;
-    gap: clamp(0.6rem, 1.5vh, 1.5rem);
-    --show-card-size: clamp(200px, min(32cqi, 54cqb), 1250px);
+    gap: clamp(0.4rem, 1.5vh, 1.5rem);
+    --show-card-size: clamp(170px, min(32cqi, 54cqb), 1250px);
     --show-card-height: min(58cqb, 1250px);
     --show-card-font: clamp(1.6rem, 4.4vh, 9.5rem);
+    @media (max-height: 500px) { --show-card-font: 1.1rem; --show-media-min-height: 48px; }
   }
   .mode-print & { gap: 3mm; }
 }
@@ -74,7 +75,7 @@
   font-size: var(--text-xl, 1.5rem);
   font-weight: var(--weight-extrabold, 800);
   text-align: center;
-  .mode-show & { font-size: clamp(1.65rem, 4.4vh, 5.2rem); }
+  .mode-show & { line-height: 1.2; font-size: clamp(1.65rem, 4.4vh, 5.2rem); @media (max-height: 500px) { font-size: 1.25rem; } }
 }
 
 .token-progress {
@@ -88,6 +89,26 @@
   color: var(--color-accent, #8f4c12);
   font-weight: var(--weight-extrabold, 800);
   font-size: clamp(1.1rem, 2.6vh, 2.6rem);
+  .mode-show & { @media (max-height: 500px) { padding-block: 0.1rem; font-size: 1rem; } }
+}
+
+.token-count { display: inline-block; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* «Ще раз» on a board that was opened finished: it goes when a token is taken away, so it stands
+   apart from the tokens and the reward, and they do not move. */
+.board-finished-bar {
+  position: absolute;
+  inset: auto 0 0 auto;
+  /* Both buttons side by side on a phone. */
+  @media (max-width: 640px), (max-height: 500px) {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    --kid-return-gap: 0.4rem;
+    --kid-return-height: 3rem;
+    --kid-return-padding: 0.65rem;
+    --kid-return-font: 1rem;
+    .board-finished-btn { min-height: 3rem; padding-inline: 0.65rem; font-size: 1rem; }
+  }
 }
 
 .token-grid {
@@ -104,10 +125,11 @@
   .mode-show & {
     flex: 1 1 auto;
     max-width: min(64cqi, 1800px);
-    gap: clamp(0.75rem, 2vmin, 2.25rem);
-    &.grid-3 { grid-template-columns: repeat(3, minmax(88px, min(17cqi, 34cqb))); }
-    &.grid-5 { grid-template-columns: repeat(5, minmax(76px, min(11cqi, 28cqb))); }
-    &.grid-10 { grid-template-columns: repeat(5, minmax(72px, min(11cqi, 24cqb))); }
+    gap: clamp(0.4rem, 2vmin, 2.25rem);
+    /* The tokens shrink with the screen, but stay large enough for a finger. */
+    &.grid-3 { grid-template-columns: repeat(3, minmax(44px, min(17cqi, 34cqb))); }
+    &.grid-5 { grid-template-columns: repeat(5, minmax(44px, min(11cqi, 28cqb))); }
+    &.grid-10 { grid-template-columns: repeat(5, minmax(44px, min(11cqi, 22cqb))); }
   }
 
   .mode-print & {
@@ -223,14 +245,16 @@
 
 @container show-stage (max-aspect-ratio: 1/1) {
   .token-board.mode-show {
-    .token-board-inner { flex-direction: column; justify-content: center; gap: clamp(1rem, 2.5cqb, 2.5rem); }
-    .reward-zone { --show-card-size: clamp(200px, min(72cqi, 38cqb), 680px); --show-card-height: min(40cqb, 560px); }
+    /* A line at the bottom is always kept for «Ще раз» and «До вибору». */
+    .token-board-inner { flex-direction: column; justify-content: center; gap: clamp(0.6rem, 2.5cqb, 2.5rem); padding-bottom: calc(clamp(3rem, 9vh, 5.5rem) + 0.5rem); }
+    .board-finished-bar { inset-inline: 0; }
+    .reward-zone { --show-card-size: clamp(200px, min(72cqi, 38cqb), 680px); --show-card-height: min(38cqb, 560px); --show-card-font: clamp(1.2rem, min(4.4vh, 7cqi), 9.5rem); }
     .token-grid {
       flex: 0 0 auto;
       max-width: 100%;
-      &.grid-3 { grid-template-columns: repeat(3, minmax(84px, min(26cqi, 20cqb))); }
-      &.grid-5 { grid-template-columns: repeat(5, minmax(60px, min(17cqi, 16cqb))); }
-      &.grid-10 { grid-template-columns: repeat(5, minmax(58px, min(17cqi, 13cqb))); }
+      &.grid-3 { grid-template-columns: repeat(3, minmax(44px, min(26cqi, 20cqb))); }
+      &.grid-5 { grid-template-columns: repeat(5, minmax(44px, min(17cqi, 16cqb))); }
+      &.grid-10 { grid-template-columns: repeat(5, minmax(44px, min(17cqi, 13cqb))); }
     }
   }
 }
