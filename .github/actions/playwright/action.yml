@@ -1,0 +1,42 @@
+name: Playwright browser
+description: Installs one Playwright browser and the system packages it needs, both from a cache.
+inputs:
+  browser:
+    description: chromium or webkit
+    required: true
+runs:
+  using: composite
+  steps:
+    # Ubuntu's package updates make the cached ones stale: start a new cache every month.
+    - id: month
+      shell: bash
+      run: echo "month=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/apt-packages
+        key: playwright-${{ inputs.browser }}-packages-${{ runner.os }}-${{ steps.month.outputs.month }}-${{ hashFiles('package-lock.json') }}
+    # The runner's package mirror sometimes sends 20 kB/s: 22 MB of fonts once took 18 minutes. So
+    # downloaded packages are kept in the cache, and a slow try is stopped and repeated with the
+    # main Ubuntu server. A stopped download goes on where it was.
+    - shell: bash
+      env:
+        BROWSER: ${{ inputs.browser }}
+      run: |
+        packages="$HOME/.cache/apt-packages"
+        mkdir -p "$packages/partial"
+        printf '%s\n' "Dir::Cache::archives \"$packages\";" 'APT::Keep-Downloaded-Packages "true";' \
+          'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/99-package-cache
+        install() {
+          sudo env "PATH=$PATH" timeout --kill-after=10 "$1" npx playwright install-deps "$BROWSER"
+        }
+        if ! install 180; then
+          # In case the installing itself was stopped: the last dpkg may still be busy for a moment.
+          sudo timeout 60 bash -c 'until dpkg --configure -a; do sleep 2; done' || true
+          echo 'http://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt
+          install 600
+        fi
+        sudo rm -rf "$packages/partial" "$packages/lock"
+        sudo chown -R "$(id -u):$(id -g)" "$packages"
+        npx playwright install "$BROWSER"
