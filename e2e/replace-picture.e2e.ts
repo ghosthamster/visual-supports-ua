@@ -167,7 +167,7 @@ function stored(page: Page): Promise<Record<string, unknown[]>> {
             open.result.close();
             const rows = reads.map(([store, { result }]) => [
               store,
-              result.map((row) => ({ ...row, updatedAt: 0 })),
+              result.map((row) => ({ ...row, updatedAt: 0, contentEdit: undefined })),
             ]);
             resolve(Object.fromEntries(rows));
           };
