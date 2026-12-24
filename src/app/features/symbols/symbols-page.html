@@ -1,10 +1,16 @@
 <section class="page">
   <header class="head">
     <div>
-      <h1>Мої символи</h1>
+      <h1 id="symbols-title">Мої символи</h1>
       <p class="lead">
         Усе, що ви вже зберегли: піктограми та власні фото. Усе лежить лише на цьому пристрої.
       </p>
+      @if (all().length) {
+        <p class="lead">
+          Кнопка <span class="glyph" aria-hidden="true">⇄</span> «Замінити скрізь» міняє картинку
+          одразу на всіх дошках, в історіях та інших матеріалах.
+        </p>
+      }
     </div>
     <div class="head-actions">
       <button type="button" class="btn primary" (click)="picker().open()">Додати символ</button>
@@ -28,6 +34,8 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
+
+  <app-undo-offer thing="картинку" heading="symbols-title" />
 
   @if (visible().length) {
     <ul class="grid" aria-label="Збережені символи">
@@ -75,6 +83,15 @@
                 (click)="startRename(record)"
               >
                 ✎
+              </button>
+              <button
+                type="button"
+                class="btn icon"
+                [attr.aria-label]="'Замінити скрізь: ' + record.labelUk"
+                title="Замінити скрізь"
+                (click)="startReplace(record)"
+              >
+                ⇄
               </button>
               <button
                 type="button"
@@ -150,5 +167,14 @@
     }
   </dialog>
 
-  <app-symbol-picker (picked)="onPicked()" (closed)="onPicked()" />
+  <app-symbol-picker
+    [heading]="
+      replacing() ? 'Нова картинка замість «' + replacing()!.labelUk + '»' : 'Вибір символу'
+    "
+    [action]="replacing() ? 'Далі' : ''"
+    [photoLabel]="replacing()?.labelUk ?? ''"
+    (picked)="onPicked($event)"
+    (closed)="onPickerClosed()"
+  />
+  <app-replace-picture />
 </section>

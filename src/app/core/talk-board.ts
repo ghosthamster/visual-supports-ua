@@ -1,3 +1,5 @@
+import { type PictureSwap, swapPicture } from './picture-swap';
+
 export const FITZGERALD_GROUPS = ['people', 'actions', 'nouns', 'emotions', 'requests'] as const;
 export type FitzgeraldGroup = (typeof FITZGERALD_GROUPS)[number];
 
@@ -35,6 +37,10 @@ export function clearTalkBoardSymbol(board: TalkBoard, symbolId: string, now: nu
     cells: board.cells.map((cell) => (cell?.symbolId === symbolId ? null : cell)),
     updatedAt: Math.max(now, board.updatedAt + 1),
   };
+}
+
+export function swapTalkBoardPicture(board: TalkBoard, swap: PictureSwap): TalkBoard {
+  return { ...board, cells: board.cells.map((cell) => cell && swapPicture(cell, swap)) };
 }
 
 export function grid(size: GridSize) {

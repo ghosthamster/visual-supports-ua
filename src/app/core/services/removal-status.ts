@@ -1,7 +1,11 @@
 import { DestroyRef, Injectable, signal } from '@angular/core';
 import { announceText, clearAnnouncement } from '../announce';
 import { onDataCleared } from '../data-cleared';
-import type { UndoDelete } from './undo-delete';
+
+/**
+ * Takes a change back. A text says how it went when «… повернуто.» would not be the whole truth.
+ */
+export type Undo = () => Promise<boolean | string>;
 
 /**
  * The status message a list page shows (in a `role="status"` element) after one of its entries is
@@ -17,7 +21,7 @@ import type { UndoDelete } from './undo-delete';
 export class RemovalStatus {
   readonly message = signal('');
   /** Puts the deleted entry back, where the page can; offered beside the message. */
-  readonly undo = signal<UndoDelete | undefined>(undefined);
+  readonly undo = signal<Undo | undefined>(undefined);
   /** What the message said about the entry on offer. */
   private offerText = '';
   private current: object | null = null;
@@ -41,7 +45,7 @@ export class RemovalStatus {
   }
 
   /** Shows `text`, unless the page that started the delete (`owner`) is no longer the current one. */
-  announce(text: string, owner: object | null, undo?: UndoDelete): void {
+  announce(text: string, owner: object | null, undo?: Undo): void {
     if (owner !== this.current) return;
     this.offer(undo);
     this.offerText = undo ? text : '';
@@ -64,7 +68,7 @@ export class RemovalStatus {
   }
 
   /** The offer ends when another tab deletes all data: a child's details must not come back. */
-  private offer(undo: UndoDelete | undefined): void {
+  private offer(undo: Undo | undefined): void {
     this.stopWatching?.();
     this.stopWatching = undo && onDataCleared(() => this.clear());
     this.undo.set(undo);

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { Board, BoardItem, BoardType, ScheduleShowMode, SymbolRecord } from '../models';
+import { type PictureSwap, swapPicture } from '../picture-swap';
 import { parseDays, resetProgress, resizeWeek } from '../week';
 import { boardRecordingIds, type RecordingRecord, withoutRecording } from '../recording';
 import { APP_DB } from './app-db';
@@ -94,6 +95,20 @@ export function clearBoardSymbols(
 
 export function clearBoardSymbol(board: Board, symbolId: string, now: number): Board {
   return clearBoardSymbols(board, new Set([symbolId]), now);
+}
+
+/** Ticks, headings, colours and recordings stay as they are. */
+export function swapBoardPicture(board: Board, swap: PictureSwap): Board {
+  const change = (item: BoardItem): BoardItem => {
+    const next = swapPicture(item, swap);
+    return next === item || item.label?.trim() || !swap.word ? next : { ...next, label: swap.word };
+  };
+  const swapped: Board = { ...board, items: board.items.map(change) };
+  if (board.reward) swapped.reward = change(board.reward);
+  if (board.style.tokenShape === swap.from) {
+    swapped.style = { ...board.style, tokenShape: swap.to };
+  }
+  return swapped;
 }
 
 @Injectable({ providedIn: 'root' })

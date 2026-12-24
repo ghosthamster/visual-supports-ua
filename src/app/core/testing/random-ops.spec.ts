@@ -382,6 +382,22 @@ const deleteSymbol: Op = {
     return `confirmed ${id}`;
   },
 };
+/** «Замінити скрізь», at times taken back, also after something else changed the items. */
+const replaceSymbol: Op = {
+  name: 'symbol.replaceEverywhere',
+  weight: 5,
+  async run(c) {
+    const ids = await symbolIds(c);
+    if (ids.length < 2) return 'too few';
+    const from = c.rnd.pick(ids);
+    const to = c.rnd.pick(ids.filter((id) => id !== from));
+    const usage = await c.library.findUsage(from);
+    const { undo } = await c.library.replaceEverywhere(from, to, usage);
+    if (c.rnd.chance(0.2)) await deleteSymbolConfirmed(c, c.rnd.pick([from, to]));
+    if (c.rnd.chance(0.5)) await undo();
+    return `${from} -> ${to}`;
+  },
+};
 
 // ---- child profiles ---------------------------------------------------------------------------
 
@@ -1358,6 +1374,7 @@ const OPS: readonly Op[] = [
   addPhoto,
   tweakSymbol,
   deleteSymbol,
+  replaceSymbol,
   createProfile,
   updateProfile,
   deleteProfile,

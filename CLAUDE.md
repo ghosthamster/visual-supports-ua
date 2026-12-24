@@ -126,6 +126,12 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     is erased or replaced, in any tab. A message about something else (a copy was made) goes
     through `RemovalStatus.note`, which keeps the offer. A new kind of item does the same and joins
     `undo-delete.spec.ts` and `e2e/undo-delete.e2e.ts`.
+  - Every kind of item that shows pictures is in `SYMBOL_OWNERS` (`core/services/symbol-owners.ts`).
+    Counting the uses of a picture, deleting it and «Замінити скрізь» (`replaceEverywhere`) go
+    through it, so a new kind joins there and in `seedRichData`. A replacement writes only the
+    items, never a picture's record; a card without its own caption gets the old word. It moves
+    `updatedAt` on by 1, so open editors notice and the lists keep their order. The pictures picked
+    for games and worksheets (browser storage) are not part of it.
   - A child-screen tile's picture is worked out from the stored item (`kid-home/tile-picture.ts`), so
     it is never stored. A new ready item whose first picture says little («я хочу») or frightens gets
     a line in `READY_PICTURES`.

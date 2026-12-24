@@ -7,7 +7,7 @@
 >
   <div class="shell">
     <header class="top">
-      <h2 id="picker-title">Вибір символу</h2>
+      <h2 id="picker-title">{{ heading() }}</h2>
       <button
         type="button"
         class="btn"
@@ -67,7 +67,7 @@
               class="btn primary"
               [disabled]="busy() || (isPhoto() && !!previewError())"
             >
-              {{ busy() ? 'Зберігаю…' : isPhoto() ? 'Зберегти і додати' : 'Додати' }}
+              {{ busy() ? 'Зберігаю…' : action() || (isPhoto() ? 'Зберегти і додати' : 'Додати') }}
             </button>
           </div>
         </div>

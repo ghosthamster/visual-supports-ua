@@ -257,6 +257,20 @@ for (const width of [320, 360]) {
       }
     });
 
+    test('symbol picker: big text leaves the heading and «Закрити» whole', async ({ page }) => {
+      await page.goto('/symbols');
+      await page.addStyleTag({ content: 'html { font-size: 36px !important; }' });
+      await page.getByRole('button', { name: 'Додати символ' }).click();
+      const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+      for (const target of [
+        picker.getByRole('heading', { name: 'Вибір символу' }),
+        picker.getByRole('button', { name: /Закрити/ }),
+      ]) {
+        await target.scrollIntoViewIfNeeded();
+        await expectInsideViewport(page, target);
+      }
+    });
+
     test('exit hints of the show mode and the child screen stay on the screen', async ({
       page,
     }) => {
