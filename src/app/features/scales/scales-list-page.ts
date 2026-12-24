@@ -2,27 +2,31 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { liveQuerySignal } from '../../core/live-query-signal';
-import { announceText } from '../../core/announce';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import type { Scale } from '../../core/scale';
+import { RemovalStatus } from '../../core/services/removal-status';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { VocabularyService } from '../../core/services/vocabulary.service';
+import { createScaleTile } from '../kid-home/kid-home-config';
+import { KidHomeStore } from '../kid-home/kid-home-store';
 import { ShareDialog } from '../share/share-dialog';
 import { SymbolImage } from '../symbols/symbol-image';
 import { buildScaleFromTemplate, SCALE_TEMPLATES, type ScaleTemplate } from './scale-templates';
 import { RevealAlert } from '../../core/reveal-alert';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
+import { UndoOffer } from '../../core/undo-offer';
 
 @Component({
   selector: 'app-scales-list-page',
-  imports: [NgTemplateOutlet, RevealAlert, RouterLink, ShareDialog, SymbolImage],
+  imports: [NgTemplateOutlet, RevealAlert, RouterLink, ShareDialog, SymbolImage, UndoOffer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scales-list-page.html',
   styleUrl: './scales-list-page.scss',
 })
 export class ScalesListPage {
   private readonly repo = inject(ScaleRepository);
+  private readonly kidHome = inject(KidHomeStore);
   private readonly router = inject(Router);
   private readonly dictionary = inject(VocabularyService);
 
@@ -42,7 +46,7 @@ export class ScalesListPage {
   protected readonly savedFirst = savedFirst(this.scales);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly status = signal('');
+  private readonly status = inject(RemovalStatus);
 
   protected levelCountLabel(count: number): string {
     return count === 3 ? '3 рівні' : '5 рівнів';
@@ -94,11 +98,12 @@ export class ScalesListPage {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.status.set('');
+    // The page that is showing the status line now; a late message must not reach another page.
+    const statusOwner = this.status.owner();
     try {
       await this.repo.duplicate(scale.id);
       swallowClicksBriefly(); // The second click of a double click must not make another copy.
-      announceText(this.status, `Копію шкали «${scale.title}» створено.`);
+      this.status.announce(`Копію шкали «${scale.title}» створено.`, statusOwner);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію шкали.'));
     } finally {
@@ -114,15 +119,16 @@ export class ScalesListPage {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.status.set('');
     const restoreFocus = rememberRemovalFocus(event.target, '.saved-card', '#saved-heading');
+    const statusOwner = this.status.owner();
     let deleted = false;
     try {
-      await this.repo.delete(scale.id);
+      const keepTile = this.kidHome.keepTile(createScaleTile(scale.id).id);
+      const undo = keepTile(await this.repo.delete(scale.id));
       deleted = true;
-      announceText(this.status, `Шкалу «${scale.title}» видалено.`);
-    } catch {
-      this.error.set('Не вдалося видалити шкалу.');
+      this.status.announce(`Шкалу «${scale.title}» видалено.`, statusOwner, undo);
+    } catch (error) {
+      this.error.set(saveErrorMessage(error, 'Не вдалося видалити шкалу.'));
     } finally {
       this.busy.set(false);
       dialog.close();

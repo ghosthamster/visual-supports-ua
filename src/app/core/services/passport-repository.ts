@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { SymbolRecord } from '../models';
 import {
+  clearPassportSymbol,
   emptyPassportSections,
   MAX_PASSPORT_NAME_LENGTH,
   PASSPORT_SECTION_IDS,
@@ -13,6 +14,7 @@ import {
 } from '../passport';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
+import { deleteWithUndo, type UndoDelete } from './undo-delete';
 
 export class PassportConflictError extends Error {
   constructor() {
@@ -161,9 +163,11 @@ export class PassportRepository {
     });
   }
 
-  async delete(id: string): Promise<void> {
-    const { passports } = this.db;
-    // Wait for commit before the live list drops the row that owns the confirm dialog.
-    await this.db.transaction('rw', passports, () => passports.delete(id));
+  /** Deletes the passport; the result, which holds the child's details, brings it back. */
+  delete(id: string): Promise<UndoDelete | undefined> {
+    return deleteWithUndo(this.db, this.db.passports, id, {
+      pictures: passportSymbolIds,
+      clearPicture: clearPassportSymbol,
+    });
   }
 }

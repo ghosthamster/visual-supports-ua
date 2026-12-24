@@ -1,0 +1,452 @@
+// «Повернути …»: what a teacher deletes by mistake comes back whole, wherever it is deleted.
+import AxeBuilder from '@axe-core/playwright';
+import type { Locator, Page } from '@playwright/test';
+import { COLOUR_PNG, expect, expectInsideViewport, horizontalOverflow, test } from './fixtures';
+
+const PHOTO = 'photo:undo';
+const CLIP = 'undo-clip';
+const TITLES = ['Перша', 'Друга', 'Третя'];
+const times = (i: number) => ({ createdAt: 1000 + i, updatedAt: Date.now() - i * 60_000 });
+const style = {
+  symbolSize: 'M',
+  labelPosition: 'below',
+  letterCase: 'asTyped',
+  fontFamily: 'Nunito',
+  boardColor: '#ffffff',
+  highContrast: false,
+};
+
+interface Kind {
+  store: string;
+  list: string;
+  /** In the accusative, as the button says it. */
+  thing: string;
+  returned: string;
+  heading: string;
+  card: string;
+  /** The child-screen tile, for the kinds that can have one. */
+  tile?: (id: string) => object;
+  /** The item with this title; `voice` is the id of its recording. */
+  item: (title: string, voice?: string) => object;
+}
+
+const KINDS: Kind[] = [
+  {
+    store: 'boards',
+    list: '/',
+    thing: 'дошку',
+    returned: 'Дошку повернуто.',
+    heading: 'Збережені дошки',
+    card: 'app-board-card',
+    tile: (boardId) => ({ kind: 'board', boardId }),
+    item: (title, recordingId) => ({
+      type: 'choice',
+      title,
+      items: [{ symbolId: PHOTO, label: 'Мама', done: false, ...(recordingId && { recordingId }) }],
+      style,
+    }),
+  },
+  {
+    store: 'stories',
+    list: '/stories',
+    thing: 'історію',
+    returned: 'Історію повернуто.',
+    heading: 'Збережені історії',
+    card: 'app-story-card',
+    tile: (storyId) => ({ kind: 'story', storyId }),
+    item: (title, recordingId) => ({
+      title,
+      pages: [{ symbolIds: [PHOTO], text: 'Мама поруч.', ...(recordingId && { recordingId }) }],
+      style: { fontSize: 'L', letterCase: 'asTyped', fontFamily: 'Nunito' },
+    }),
+  },
+  {
+    store: 'talkBoards',
+    list: '/talk',
+    thing: 'дошку',
+    returned: 'Дошку повернуто.',
+    heading: 'Збережені дошки',
+    card: '.saved',
+    tile: (talkBoardId) => ({ kind: 'talk', talkBoardId }),
+    item: (title, recordingId) => ({
+      title,
+      size: '2×2',
+      cells: [
+        { symbolId: PHOTO, label: 'мама', ...(recordingId && { recordingId }) },
+        null,
+        null,
+        null,
+      ],
+      sentence: false,
+      sound: true,
+    }),
+  },
+  {
+    store: 'scales',
+    list: '/scales',
+    thing: 'шкалу',
+    returned: 'Шкалу повернуто.',
+    heading: 'Збережені шкали',
+    card: '.saved-card',
+    tile: (scaleId) => ({ kind: 'scale', scaleId }),
+    item: (title, recordingId) => ({
+      title,
+      levelCount: 3,
+      levels: ['#246b42', '#8c5a0b', '#b8332a'].map((color, i) => ({
+        number: i + 1,
+        color,
+        label: `Рівень ${i + 1}`,
+        symbolId: i ? null : PHOTO,
+        ...(!i && recordingId && { recordingId }),
+      })),
+      orientation: 'vertical',
+      sound: true,
+    }),
+  },
+  {
+    store: 'keyringSets',
+    list: '/keyrings',
+    thing: 'набір',
+    returned: 'Набір повернуто.',
+    heading: 'Збережені набори',
+    card: '.saved-card',
+    item: (title) => ({
+      title,
+      cards: [{ id: 'c', symbolId: PHOTO, label: 'Мама' }],
+      size: 'M',
+      labelPosition: 'below',
+      letterCase: 'asTyped',
+      fontFamily: 'Nunito',
+      holeCorner: 'tl',
+      rounded: true,
+      sides: 'single',
+    }),
+  },
+  {
+    store: 'passports',
+    list: '/passports',
+    thing: 'паспорт',
+    returned: 'Паспорт повернуто.',
+    heading: 'Збережені паспорти',
+    card: 'article.saved-card',
+    item: (name) => ({
+      name,
+      age: '7 років',
+      photoId: PHOTO,
+      sections: {
+        communication: [],
+        likes: [{ text: 'Гойдалка', symbolId: PHOTO }],
+        dislikes: [],
+        calming: [],
+        unwell: [],
+        important: [],
+      },
+    }),
+  },
+];
+const kindOf = (store: string) => KINDS.find((kind) => kind.store === store)!;
+
+/** Three items of the kind (the second has a voice where it can), a photo and the kid tiles. */
+async function seed(page: Page, kind: Kind): Promise<void> {
+  await page.goto('/about');
+  await page.goto(kind.list); // Opens, and so creates, the database.
+  await expect(page.getByRole('heading', { name: kind.heading })).toBeVisible();
+  const items = TITLES.map((title, i) => ({
+    id: `item-${i}`,
+    ...times(i),
+    ...kind.item(title, i === 1 && kind.tile ? CLIP : undefined),
+  }));
+  await page.evaluate(
+    ({ store, items, png, photo, clip, tiles }) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction([store, 'symbols', 'recordings'], 'readwrite');
+          for (const item of items) tx.objectStore(store).put(item);
+          const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0));
+          tx.objectStore('symbols').put({
+            id: photo,
+            source: 'photo',
+            sourceId: '',
+            labelUk: 'мама',
+            keywords: [],
+            attribution: '',
+            imageBlob: new Blob([bytes], { type: 'image/png' }),
+            imageVersion: '1',
+          });
+          if (tiles.length) {
+            const sound = new Uint8Array(1500).fill(7);
+            sound.set([0x1a, 0x45, 0xdf, 0xa3]);
+            tx.objectStore('recordings').put({
+              id: clip,
+              blob: new Blob([sound], { type: 'audio/webm' }),
+              mimeType: 'audio/webm',
+              durationMs: 900,
+              createdAt: 1000,
+            });
+            localStorage.setItem('vs-ua-kid-home', JSON.stringify({ tiles }));
+          }
+          tx.onerror = () => reject(tx.error);
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    {
+      store: kind.store,
+      items,
+      png: COLOUR_PNG.toString('base64'),
+      photo: PHOTO,
+      clip: CLIP,
+      tiles: kind.tile ? [kind.tile('item-1'), kind.tile('item-0')] : [],
+    },
+  );
+  await page.reload();
+  await expect(cards(page, kind)).toHaveCount(3);
+}
+
+const cards = (page: Page, kind: Kind) => page.locator(kind.card);
+const undoButton = (page: Page, kind: Kind) =>
+  page.getByRole('button', { name: `Повернути ${kind.thing}`, exact: true });
+
+async function remove(page: Page, kind: Kind, title: string): Promise<void> {
+  const card = page.locator(kind.card, { hasText: title });
+  const more = card.getByRole('button', { name: /^Інші дії/ });
+  if (await more.count()) await more.click();
+  await card.getByRole('button', { name: /^Видалити/ }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Видалити', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await expect(undoButton(page, kind)).toBeVisible();
+}
+
+/** The stored items and recordings, files read as bytes. */
+function stored(page: Page, kind: Kind): Promise<unknown> {
+  return page.evaluate(
+    (store) =>
+      new Promise<unknown>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction([store, 'recordings']);
+          const items = tx.objectStore(store).getAll();
+          const clips = tx.objectStore('recordings').getAll();
+          tx.oncomplete = async () => {
+            open.result.close();
+            const read = clips.result.map(async (clip) => ({
+              ...clip,
+              blob: [...new Uint8Array(await clip.blob.arrayBuffer())].join(),
+            }));
+            resolve({ items: items.result, clips: await Promise.all(read) });
+          };
+        };
+      }),
+    kind.store,
+  );
+}
+
+/** In the window and not under the header or the navigation at the bottom. */
+async function expectUncovered(page: Page, button: Locator): Promise<void> {
+  await expectInsideViewport(page, button);
+  const reachable = () =>
+    button.evaluate((element) => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return [top + 2, bottom - 2].every((y) =>
+        element.contains(document.elementFromPoint((left + right) / 2, y)),
+      );
+    });
+  await expect.poll(reachable).toBe(true);
+}
+
+/** What of the search box and the list's controls lies under the offer. */
+function covered(page: Page, kind: Kind): Promise<string[]> {
+  return page.evaluate((card) => {
+    const offer = document.querySelector('app-undo-offer .has-undo')!.getBoundingClientRect();
+    const controls = document.querySelectorAll<HTMLElement>(
+      `main input, ${card} a, ${card} button`,
+    );
+    return [...controls]
+      .filter((control) => {
+        const box = control.getBoundingClientRect();
+        return (
+          box.width > 0 &&
+          box.top < offer.bottom &&
+          box.bottom > offer.top &&
+          box.left < offer.right &&
+          box.right > offer.left
+        );
+      })
+      .map((control) => control.getAttribute('aria-label') ?? control.textContent!.trim());
+  }, kind.card);
+}
+
+for (const kind of KINDS) {
+  test.describe(kind.store, () => {
+    test('comes back whole and in its place, by keyboard on a phone', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await seed(page, kind);
+      const before = await stored(page, kind);
+      await remove(page, kind, 'Друга');
+      // Down in the list or not, the teacher sees the offer and the next key press takes it.
+      await expect(undoButton(page, kind)).toBeFocused();
+      await expectUncovered(page, undoButton(page, kind));
+      expect(await stored(page, kind)).not.toEqual(before);
+
+      await page.keyboard.press('Enter');
+      await expect(cards(page, kind)).toHaveCount(3);
+      for (const [i, title] of TITLES.entries()) {
+        await expect(cards(page, kind).nth(i)).toContainText(title);
+      }
+      await expect(page.locator('app-undo-offer [role="status"]')).toHaveText(kind.returned);
+      await expect(undoButton(page, kind)).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: kind.heading })).toBeFocused();
+      expect(await stored(page, kind)).toEqual(before);
+    });
+
+    for (const width of [320, 390]) {
+      test(`${width}px: the offer covers neither the search nor the cards`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await seed(page, kind);
+        await remove(page, kind, 'Третя');
+        await expect(undoButton(page, kind)).toBeFocused();
+        await expectUncovered(page, undoButton(page, kind));
+        await expectUncovered(page, page.getByRole('button', { name: 'Сховати', exact: true }));
+        expect(await covered(page, kind)).toEqual([]);
+        expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+        await cards(page, kind).last().scrollIntoViewIfNeeded();
+        expect(await covered(page, kind)).toEqual([]);
+      });
+    }
+
+    test('a double tap brings it back once and opens nothing', async ({ page }) => {
+      await seed(page, kind);
+      const before = await stored(page, kind);
+      await remove(page, kind, 'Третя');
+      // On a wide screen the offer follows the list.
+      await expectUncovered(page, undoButton(page, kind));
+      await undoButton(page, kind).dblclick();
+      await expect(cards(page, kind)).toHaveCount(3);
+      await expect(page.locator('app-undo-offer [role="status"]')).toHaveText(kind.returned);
+      await expect(page).toHaveURL(kind.list);
+      expect(await stored(page, kind)).toEqual(before);
+    });
+
+    if (kind.tile) {
+      test('its tile on the child screen works again', async ({ page, context }) => {
+        await seed(page, kind);
+        // The setup page, open in another tab, takes the tile of a deleted item off its list.
+        const setup = await context.newPage();
+        await setup.goto('/kid/setup');
+        await expect(setup.locator('.selected-item')).toHaveCount(2);
+        await remove(page, kind, 'Друга');
+        await expect(setup.locator('.selected-item')).toHaveCount(1);
+        await setup.getByRole('button', { name: '1 хв', exact: true }).click();
+        await setup.getByRole('button', { name: /Додати таймер · 1 хв/ }).click();
+        await expect(setup.locator('.selected-item')).toHaveCount(2);
+
+        await undoButton(page, kind).click();
+        await expect(setup.locator('.selected-item .item-title')).toHaveText([
+          'Друга',
+          'Перша',
+          'Таймер · 1 хв',
+        ]);
+        await setup.getByRole('button', { name: 'Відкрити дитячий екран' }).click();
+        await setup.waitForURL(/\/kid$/);
+        await setup.locator('.kid-tile', { hasText: 'Друга' }).click();
+        await setup.waitForURL(/item-1/);
+        await expect(setup.locator('main, dialog[open]').first()).toContainText(/мама|рівень/i);
+      });
+    }
+  });
+}
+
+for (const theme of ['day', 'night', 'contrast']) {
+  test(`axe, ${theme} theme: the offer on every list`, async ({ page }) => {
+    test.slow();
+    await page.addInitScript((value) => localStorage.setItem('vs-ua-theme', value), theme);
+    for (const [i, kind] of KINDS.entries()) {
+      await page.setViewportSize({ width: [320, 1024][i % 2], height: 844 });
+      await seed(page, kind);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await remove(page, kind, 'Перша');
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.filter(({ impact }) => impact === 'serious' || impact === 'critical'),
+        kind.store,
+      ).toEqual([]);
+    }
+  });
+}
+
+async function eraseAll(settings: Page): Promise<void> {
+  await settings.getByRole('button', { name: 'Видалити всі дані' }).first().click();
+  const dialog = settings.getByRole('dialog', { name: 'Видалити всі дані?' });
+  await dialog.getByRole('textbox').fill('ВИДАЛИТИ');
+  await dialog.getByRole('button', { name: 'Видалити всі дані' }).click();
+  await expect(settings.getByText('Усі локальні дані видалено.')).toBeVisible();
+}
+
+async function expectOfferEnded(page: Page, kind: Kind): Promise<void> {
+  await expect(undoButton(page, kind)).toHaveCount(0);
+  await expect(page.locator('app-undo-offer [role="status"]')).toHaveText('');
+}
+
+test('«Видалити всі дані» in another tab ends the offer to bring a passport back', async ({
+  page,
+  context,
+}) => {
+  const kind = kindOf('passports');
+  await seed(page, kind);
+  await remove(page, kind, 'Перша');
+  const settings = await context.newPage();
+  await settings.goto('/settings');
+  await eraseAll(settings);
+  await expectOfferEnded(page, kind);
+});
+
+test('a restored backup in another tab ends the offer', async ({ page, context }) => {
+  const kind = kindOf('passports');
+  await seed(page, kind);
+  const settings = await context.newPage();
+  await settings.goto('/settings');
+  const [file] = await Promise.all([
+    settings.waitForEvent('download'),
+    settings.getByRole('button', { name: 'Зберегти резервну копію' }).click(),
+  ]);
+  const backup = await file.path();
+  await remove(page, kind, 'Перша');
+  await settings.locator('input[aria-label="Файл резервної копії"]').setInputFiles(backup);
+  const dialog = settings.getByRole('dialog', { name: 'Відновити дані' });
+  await dialog.getByRole('button', { name: 'Замінити все' }).click();
+  await dialog.getByRole('textbox').fill('ЗАМІНИТИ');
+  await dialog.getByRole('button', { name: 'Підтвердити заміну' }).click();
+  await expect(settings.getByText('Дані відновлено.')).toBeVisible();
+  await expectOfferEnded(page, kind);
+  await expect(cards(page, kind)).toHaveCount(3);
+});
+
+test('leaving the page ends the offer', async ({ page }) => {
+  const kind = kindOf('passports');
+  await seed(page, kind);
+  await remove(page, kind, 'Перша');
+  await page.locator('a[href="/"]').first().click();
+  await expect(page.getByRole('heading', { name: 'Мої дошки' })).toBeVisible();
+  await page.goBack();
+  await expect(cards(page, kind)).toHaveCount(2);
+  await expectOfferEnded(page, kind);
+});
+
+test('a story found by a search comes back into the search', async ({ page }) => {
+  const kind = kindOf('stories');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, kind);
+  const search: Locator = page.getByLabel('Пошук історій');
+  await search.fill('Третя');
+  await expect(cards(page, kind)).toHaveCount(1);
+  await remove(page, kind, 'Третя');
+  await expect(page.getByRole('heading', { name: 'Нічого не знайдено' })).toBeVisible();
+  await undoButton(page, kind).click();
+  await expect(cards(page, kind)).toHaveCount(1);
+  await expect(page.locator('main :focus')).toHaveCount(1);
+});

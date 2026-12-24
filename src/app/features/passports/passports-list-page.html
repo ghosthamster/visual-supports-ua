@@ -27,7 +27,7 @@
 @if (error()) {
   <p class="error-banner" role="alert">{{ error() }}</p>
 }
-<p class="status-note" role="status">{{ status() }}</p>
+<app-undo-offer thing="паспорт" heading="saved-heading" />
 
 <!-- Saved items come first once there are some; a new teacher starts with the ready ones. -->
 <!-- The ready section is rendered once, in one place, so it keeps its elements (and focus) when the
@@ -127,7 +127,7 @@
         [attr.aria-label]="'Видалити паспорт «' + card.label + '»'"
       >
         <h3>Видалити паспорт «{{ card.label }}»?</h3>
-        <p>Цю дію неможливо скасувати. Картинки з вашої бібліотеки залишаться.</p>
+        <p>Повернути його можна буде лише одразу, поки відкрита ця сторінка. Картинки з вашої бібліотеки залишаться.</p>
         <div class="confirm-actions">
           <button
             type="button"

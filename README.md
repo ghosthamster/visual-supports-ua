@@ -28,6 +28,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   boards): the child hears it on a tap in show mode, and a schedule's steps also in the game «Що
   спочатку?». Supports board sharing by file or short link (`/import`), plus A4, A5, A3,
   workbook-strip, and classroom-board print layouts.
+- **Undo a delete:** a board, story, communication board, scale, keyring set or child passport
+  deleted by mistake comes back with «Повернути …» above the list: with its pictures, teacher
+  recordings and child-screen tile. The offer lasts until the page is left, another item is
+  deleted, «Сховати» is pressed or the data is erased or replaced from a backup; the copy is only in
+  that tab's memory.
 - **Self-regulation scales (`/scales`, «Шкали»):** vertical 3- or 5-level graded scales with
   **13 ready-made templates**, full-screen show mode with read-aloud or teacher voice recordings,
   and A4 poster + cut-out card printing.

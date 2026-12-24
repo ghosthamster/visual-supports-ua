@@ -411,8 +411,8 @@ describe('BoardRepository', () => {
       await addSymbols('a');
       const made = await repo.create('choice');
       const board = await repo.save({ ...made, items: [{ symbolId: 'a', done: true }] });
-      await repo.delete(board.id);
-      await repo.restore(board);
+      const undo = await repo.delete(board.id);
+      await undo!();
       expect(await repo.get(board.id)).toEqual(board);
     });
 
@@ -420,13 +420,13 @@ describe('BoardRepository', () => {
       await addSymbols('a');
       const made = await repo.create('choice');
       const board = await repo.save({ ...made, items: [{ symbolId: 'a', done: false }] });
-      await repo.delete(board.id);
+      const undo = await repo.delete(board.id);
       await db.symbols.delete('a');
-      await repo.restore(board);
+      await undo!();
       expect((await repo.get(board.id))?.items[0].symbolId).toBeNull();
 
       const renamed = await repo.rename(board.id, 'Нова назва');
-      await repo.restore(board);
+      await undo!();
       expect(await repo.get(board.id)).toEqual(renamed);
     });
   });

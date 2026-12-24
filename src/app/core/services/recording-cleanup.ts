@@ -78,8 +78,9 @@ export async function retireRecordings(
     for (const record of await db.recordings.bulkGet([...ids])) {
       if (!record) continue;
       // Deleting the record below would take a clip read from it along.
-      const blob = await Dexie.waitFor(inMemory(record.blob).catch(() => record.blob));
-      drafts.set(record.id, { ...record, blob });
+      const blob = await Dexie.waitFor(inMemory(record.blob).catch(() => undefined));
+      // A clip that cannot be read cannot be stored again either: its owner comes back without it.
+      if (blob) drafts.set(record.id, { ...record, blob });
     }
   }
   await deleteUnreferencedRecordings(db, ids);

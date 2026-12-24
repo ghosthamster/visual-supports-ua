@@ -8,8 +8,8 @@ import {
   PASSPORT_SECTION_IDS,
   type Passport,
 } from '../../core/passport';
-import { announceText } from '../../core/announce';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
+import { RemovalStatus } from '../../core/services/removal-status';
 import { PassportRepository } from '../../core/services/passport-repository';
 import { VocabularyService } from '../../core/services/vocabulary.service';
 import { PreviewSymbol } from '../library/preview-symbol';
@@ -21,6 +21,7 @@ import {
 import { resolveScaleTemplateSymbol } from '../scales/scale-templates';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
+import { UndoOffer } from '../../core/undo-offer';
 
 const relative = new Intl.RelativeTimeFormat('uk', { numeric: 'auto' });
 
@@ -54,7 +55,7 @@ export function itemCountLabel(count: number): string {
 
 @Component({
   selector: 'app-passports-list-page',
-  imports: [NgTemplateOutlet, RouterLink, PreviewSymbol],
+  imports: [NgTemplateOutlet, RouterLink, PreviewSymbol, UndoOffer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './passports-list-page.html',
   styleUrl: './passports-list-page.scss',
@@ -86,7 +87,7 @@ export class PassportsListPage {
   protected readonly now = computed(() => (this.passports(), Date.now()));
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly status = signal('');
+  private readonly status = inject(RemovalStatus);
   protected readonly changedAgo = changedAgo;
   protected readonly itemCountLabel = itemCountLabel;
 
@@ -107,11 +108,12 @@ export class PassportsListPage {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.status.set('');
+    // The page that is showing the status line now; a late message must not reach another page.
+    const statusOwner = this.status.owner();
     try {
       await this.repo.duplicate(passport.id);
       swallowClicksBriefly(); // The second click of a double click must not make another copy.
-      announceText(this.status, `Копію паспорта «${passportLabel(passport)}» створено.`);
+      this.status.announce(`Копію паспорта «${passportLabel(passport)}» створено.`, statusOwner);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію паспорта.'));
     } finally {
@@ -131,15 +133,15 @@ export class PassportsListPage {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.status.set('');
     const restoreFocus = rememberRemovalFocus(event.target, 'article.saved-card', '#saved-heading');
+    const statusOwner = this.status.owner();
     let deleted = false;
     try {
-      await this.repo.delete(passport.id);
+      const undo = await this.repo.delete(passport.id);
       deleted = true;
-      announceText(this.status, `Паспорт «${passportLabel(passport)}» видалено.`);
-    } catch {
-      this.error.set('Не вдалося видалити паспорт.');
+      this.status.announce(`Паспорт «${passportLabel(passport)}» видалено.`, statusOwner, undo);
+    } catch (error) {
+      this.error.set(saveErrorMessage(error, 'Не вдалося видалити паспорт.'));
     } finally {
       this.busy.set(false);
       dialog.close();
@@ -155,7 +157,6 @@ export class PassportsListPage {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.status.set('');
     try {
       const passport = await make();
       await this.router.navigate(['/passports', passport.id]);

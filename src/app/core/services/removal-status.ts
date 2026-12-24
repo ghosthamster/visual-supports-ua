@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, signal } from '@angular/core';
 import { announceText, clearAnnouncement } from '../announce';
 import { onDataCleared } from '../data-cleared';
+import type { UndoDelete } from './undo-delete';
 
 /**
  * The status message a list page shows (in a `role="status"` element) after one of its entries is
@@ -16,7 +17,7 @@ import { onDataCleared } from '../data-cleared';
 export class RemovalStatus {
   readonly message = signal('');
   /** Puts the deleted entry back, where the page can; offered beside the message. */
-  readonly undo = signal<(() => Promise<unknown>) | undefined>(undefined);
+  readonly undo = signal<UndoDelete | undefined>(undefined);
   private current: object | null = null;
   private stopWatching?: () => void;
 
@@ -38,7 +39,7 @@ export class RemovalStatus {
   }
 
   /** Shows `text`, unless the page that started the delete (`owner`) is no longer the current one. */
-  announce(text: string, owner: object | null, undo?: () => Promise<unknown>): void {
+  announce(text: string, owner: object | null, undo?: UndoDelete): void {
     if (owner !== this.current) return;
     this.offer(undo);
     announceText(this.message, text);
@@ -49,8 +50,8 @@ export class RemovalStatus {
     clearAnnouncement(this.message);
   }
 
-  /** The offer ends when another tab deletes all data: a child's board must not come back. */
-  private offer(undo: (() => Promise<unknown>) | undefined): void {
+  /** The offer ends when another tab deletes all data: a child's details must not come back. */
+  private offer(undo: UndoDelete | undefined): void {
     this.stopWatching?.();
     this.stopWatching = undo && onDataCleared(() => this.clear());
     this.undo.set(undo);

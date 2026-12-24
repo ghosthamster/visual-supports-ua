@@ -115,8 +115,18 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     board cards this holds for every file below schema 11: it knows of no board recordings.
   - A board card's own voice is `BoardItem.recordingId` (not on token boards). The board and story
     editors keep new and undoable clips in a `drafts` map, stored together with the owner. Typing a
-    caption keeps the clip; a picture of another word drops it and says so. A copy shares the clip;
-    `BoardRepository.delete` hands back the clips that `restore` needs.
+    caption keeps the clip; a picture of another word drops it and says so. A copy shares the clip.
+  - Every repository deletes through `deleteWithUndo` (`core/services/undo-delete.ts`), which returns
+    the way back: a function holding the only copy, with in-memory clips. It never overwrites an item
+    that is back already and drops ids of what was deleted meanwhile. The list page shows it with
+    `<app-undo-offer>` through `RemovalStatus`, which forgets it when the page is left or the data
+    is erased or replaced, in any tab. A new kind of item does the same and joins
+    `undo-delete.spec.ts` and `e2e/undo-delete.e2e.ts`.
+  - `KidHomeStore.keepTile` wraps that function for a kind with child-screen tiles. `/kid/setup`
+    hides the tile of a deleted item at once but takes it out of storage only when it is left, so
+    an undo in another tab finds it.
+  - An editor that reloads another tab's version fetches its pictures first, then checks again that
+    the teacher has not typed or recorded meanwhile (`StorySession`, `BoardSession`).
   - Boards are silent in show mode: a recorded card plays on a tap, never by itself. «Зараз і далі»
     and «По одному кроку» have a listen button, because a tap there moves on. The voice service is
     created only for a board with recordings; its corner button then replaces the chime.

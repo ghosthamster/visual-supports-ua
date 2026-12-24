@@ -17,6 +17,8 @@ import type { Story } from '../../core/models';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { StoryRepository } from '../../core/services/story-repository';
+import { createStoryTile } from '../kid-home/kid-home-config';
+import { KidHomeStore } from '../kid-home/kid-home-store';
 import { PreviewSymbol } from '../library/preview-symbol';
 import { ShareDialog } from '../share/share-dialog';
 import { pageCountLabel } from './story-pages';
@@ -47,6 +49,7 @@ function relativeTime(ms: number): string {
 })
 export class StoryCard {
   private readonly repo = inject(StoryRepository);
+  private readonly kidHome = inject(KidHomeStore);
   readonly story = input.required<Story>();
   readonly profileName = input<string>();
   readonly now = input.required<number>();
@@ -113,12 +116,13 @@ export class StoryCard {
         await this.repo.rename(id, title.trim());
         this.editing.set(false);
       } else {
-        await this.repo[action](id);
         if (action === 'delete') {
+          const keepTile = this.kidHome.keepTile(createStoryTile(id).id);
+          const undo = keepTile(await this.repo.delete(id));
           deleted = true;
-          this.status.announce(`Історію «${storyTitle}» видалено.`, statusOwner);
-        }
-        if (action === 'duplicate') {
+          this.status.announce(`Історію «${storyTitle}» видалено.`, statusOwner, undo);
+        } else {
+          await this.repo.duplicate(id);
           swallowClicksBriefly(); // The menu closes under the pointer.
           this.status.announce(`Копію історії «${storyTitle}» створено.`, statusOwner);
         }

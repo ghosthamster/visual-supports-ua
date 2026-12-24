@@ -30,6 +30,8 @@ interface Picture {
   cached: boolean;
 }
 
+type FetchedPicture = readonly [id: string, record: SymbolRecord | undefined];
+
 /** One instance per routed page. Only the original board is ever saved. */
 @Injectable()
 export class BoardSession {
@@ -39,6 +41,8 @@ export class BoardSession {
   private readonly destroyRef = inject(DestroyRef);
   private readonly pictures = signal(new Map<string, Picture | null>());
   private generation = 0;
+  /** Counts the editor's changes, so a reload notices one made while it was reading. */
+  private editSeq = 0;
   private pictureRequest = 0;
   private timer?: ReturnType<typeof setTimeout>;
   private pending: (() => Promise<Board>)[] = [];
@@ -199,64 +203,95 @@ export class BoardSession {
 
   private async load(id: string, stored?: Board): Promise<void> {
     const generation = ++this.generation;
-    clearTimeout(this.timer);
-    this.pending = [];
-    this.saving = Promise.resolve(true);
-    this.syncNote.set('');
-    this.revision.update((value) => value + 1);
+    const editSeq = this.editSeq;
     // Reloading the board already on screen keeps it visible until the fresh copy is
-    // ready, so Show stays in fullscreen; resolvePictures releases unused images.
+    // ready, so Show stays in fullscreen; commitPictures releases unused images.
     const keep = this.board()?.id === id;
+    // The editor stays in use meanwhile: what is typed or recorded belongs to the old card.
+    const editing = keep && !this.reloadOnConflict;
+    const edited = () => editing && (editSeq !== this.editSeq || this.recordingBusy());
+    const reset = () => {
+      clearTimeout(this.timer);
+      this.pending = [];
+      this.saving = Promise.resolve(true);
+      this.revision.update((value) => value + 1);
+      this.status.set('saved');
+    };
+    this.syncNote.set('');
+    if (!editing) reset();
     if (!keep) {
       this.board.set(undefined);
       this.releaseUnused(new Set());
     }
-    this.status.set('saved');
     this.error.set('');
     try {
       const board = stored ?? (await this.repository.get(id));
       if (generation !== this.generation) return;
       if (!board) {
-        this.error.set('Дошку не знайдено. Можливо, її видалено або збережено в іншому браузері.');
+        if (editing) this.deleted();
+        else {
+          this.error.set(
+            'Дошку не знайдено. Можливо, її видалено або збережено в іншому браузері.',
+          );
+        }
         return;
       }
-      this.lastSavedAt = board.updatedAt;
-      await this.resolvePictures(board);
-      if (generation === this.generation) this.board.set(board);
-    } catch {
-      if (generation === this.generation) {
-        this.error.set('Не вдалося відкрити дошку. Спробуйте ще раз.');
+      const ids = this.collectSymbolIds(board);
+      const fetched = await this.fetchPictures(ids);
+      if (generation !== this.generation) return;
+      if (edited()) {
+        // Neither overwrite the local edit nor let it be saved over the other tab's version.
+        await this.conflict();
+        return;
       }
+      if (editing) reset();
+      this.lastSavedAt = board.updatedAt;
+      this.pictureRequest++;
+      this.commitPictures(ids, fetched);
+      this.board.set(board);
+    } catch {
+      if (generation !== this.generation) return;
+      if (edited()) await this.conflict();
+      else this.error.set('Не вдалося відкрити дошку. Спробуйте ще раз.');
     }
   }
 
-  private releaseUnused(ids: Set<string>): void {
+  private releaseUnused(ids: ReadonlySet<string>): void {
     for (const [id, picture] of this.pictures()) {
       if (!ids.has(id) && picture?.cached) this.library.releaseObjectUrl(id);
     }
     if (!ids.size) this.pictures.set(new Map());
   }
 
-  private async resolvePictures(board: Board, picked?: SymbolRecord): Promise<void> {
-    const request = ++this.pictureRequest;
-    const generation = this.generation;
+  private collectSymbolIds(board: Board): Set<string> {
     const ids = new Set<string>();
     for (const item of [...board.items, board.reward]) {
       if (item?.symbolId) ids.add(item.symbolId);
     }
     const shape = board.style.tokenShape;
     if (shape && shape !== 'star' && shape !== 'smiley') ids.add(shape);
+    return ids;
+  }
+
+  private fetchPictures(
+    ids: ReadonlySet<string>,
+    picked?: SymbolRecord,
+  ): Promise<FetchedPicture[]> {
     const previous = this.pictures();
-    const retained = new Set([...ids].filter((id) => previous.has(id) && id !== picked?.id));
-    if (retained.size === ids.size && retained.size === previous.size) return;
-    const records = await Promise.all(
+    return Promise.all(
       [...ids]
-        .filter((id) => !retained.has(id))
+        .filter((id) => !previous.has(id) || id === picked?.id)
         .map(async (id) => [id, picked?.id === id ? picked : await this.library.get(id)] as const),
     );
-    if (generation !== this.generation || request !== this.pictureRequest) return;
+  }
+
+  private commitPictures(ids: ReadonlySet<string>, fetched: readonly FetchedPicture[]): void {
+    const previous = this.pictures();
+    const fetchedIds = new Set(fetched.map(([id]) => id));
+    const retained = new Set([...ids].filter((id) => previous.has(id) && !fetchedIds.has(id)));
+    if (retained.size === ids.size && retained.size === previous.size) return;
     const next = new Map([...previous].filter(([id]) => retained.has(id)));
-    for (const [id, record] of records) {
+    for (const [id, record] of fetched) {
       next.set(
         id,
         record
@@ -272,7 +307,17 @@ export class BoardSession {
     this.pictures.set(next);
   }
 
+  private async resolvePictures(board: Board, picked?: SymbolRecord): Promise<void> {
+    const request = ++this.pictureRequest;
+    const generation = this.generation;
+    const ids = this.collectSymbolIds(board);
+    const fetched = await this.fetchPictures(ids, picked);
+    if (generation !== this.generation || request !== this.pictureRequest) return;
+    this.commitPictures(ids, fetched);
+  }
+
   change(board: Board, debounce = 0, picked?: SymbolRecord): void {
+    this.editSeq++;
     this.board.set(board);
     this.error.set('');
     this.syncNote.set('');

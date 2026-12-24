@@ -49,7 +49,7 @@ describe('RemovalStatus', () => {
   it('offers to undo only the last delete, and only on its own page', () => {
     const status = TestBed.inject(RemovalStatus);
     const first = page(status);
-    const undo = async () => undefined;
+    const undo = async () => true;
     status.announce('Дошку видалено.', status.owner(), undo);
     expect(status.undo()).toBe(undo);
     status.announce('Копію дошки створено.', status.owner());
@@ -62,7 +62,7 @@ describe('RemovalStatus', () => {
   it('forgets a deleted board when another tab deletes all data', async () => {
     const status = TestBed.inject(RemovalStatus);
     const first = page(status);
-    status.announce('Дошку видалено.', status.owner(), async () => undefined);
+    status.announce('Дошку видалено.', status.owner(), async () => true);
     announceDataCleared();
     await vi.waitFor(() => expect(status.undo()).toBeUndefined());
     first.destroy();

@@ -1,9 +1,11 @@
 import { computed, DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
+import type { UndoDelete } from '../../core/services/undo-delete';
 import {
   KID_HOME_STORAGE_KEY,
   type KidHomeConfig,
   type KidTileConfig,
   loadKidHomeConfig,
+  MAX_KID_TILES,
   parseKidHomeConfig,
   saveKidHomeConfig,
   tryLoadKidHomeConfig,
@@ -62,6 +64,26 @@ export class KidHomeStore {
     this.state.set(clean);
     this._saveFailed.set(false);
     return true;
+  }
+
+  /**
+   * Call it before an item is deleted. The setup page takes the tile of a deleted item off, also
+   * in another tab; the returned function makes an undo that puts such a tile back in its place.
+   */
+  keepTile(id: string): (undo: UndoDelete | undefined) => UndoDelete | undefined {
+    const index = this.tiles().findIndex((tile) => tile.id === id);
+    const tile = this.tiles()[index];
+    return (undo) => {
+      if (!undo || !tile) return undo;
+      return async () => {
+        const restored = await undo();
+        const tiles = this.tiles();
+        if (restored && tiles.length < MAX_KID_TILES && !tiles.some((other) => other.id === id)) {
+          this.setTiles([...tiles.slice(0, index), tile, ...tiles.slice(index)]);
+        }
+        return restored;
+      };
+    };
   }
 
   /** Syncs from `localStorage` when available, without clobbering in-memory state if blocked. */

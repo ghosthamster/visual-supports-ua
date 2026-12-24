@@ -252,10 +252,13 @@ describe('Kid home pages and ?from=kid child modes', () => {
       'timer:120',
     ]);
 
-    // Deleting the board removes it gracefully from selected tiles and storage.
+    // Deleting the board removes it from the selected tiles, and from storage on leaving the page.
     await TestBed.inject(BoardRepository).delete(boardA.id);
     await waitFor(() => !root.textContent?.includes('Ранковий план'), 'deleted board pruned');
     harness.detectChanges();
+    // Not from storage while the page is open: another tab may still offer to bring the board back.
+    expect(loadKidHomeConfig().tiles).toHaveLength(4);
+    await harness.navigateByUrl('/about');
     expect(loadKidHomeConfig().tiles.map((t) => t.id)).toEqual([
       `story:${storyA.id}`,
       `talk:${talk.id}`,
