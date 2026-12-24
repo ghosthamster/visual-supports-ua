@@ -100,7 +100,11 @@ describe('STORY_TEMPLATES', () => {
     expect('Ми чекаємо відбій.'.match(ungrammaticalAlert)).not.toBeNull();
     expect('Я впорався!'.match(genderedWording)).not.toBeNull();
 
-    const weakIds = new Set([2272, 2248, 6625, 8223, 37549]);
+    const weakIds = new Set([
+      2272, 2248, 6625, 8223, 37549,
+      // Hands at a fire («теплий»), a climb down gym bars.
+      8521, 8035,
+    ]);
     for (const template of STORY_TEMPLATES) {
       for (const word of storyTemplateWords(template)) {
         const id = storyTemplatePinnedId(word)!;

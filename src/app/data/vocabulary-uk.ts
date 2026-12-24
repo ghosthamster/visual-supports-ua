@@ -5204,7 +5204,7 @@ const BASE_VOCABULARY: VocabularyEntry[] = [
     uk: 'стривожений',
     aliases: ['стривожена', 'схвильований', 'схвильована', 'стурбований'],
     en: ['worried', 'anxious'],
-    arasaacId: 36341,
+    arasaacId: 30391,
     category: 'emotions',
   },
   {
@@ -8737,7 +8737,7 @@ const BASE_VOCABULARY: VocabularyEntry[] = [
   {
     uk: 'спускатися по сходах',
     en: ['descend', 'go down'],
-    arasaacId: 8035,
+    arasaacId: 28451,
     category: 'actions',
   },
   {
