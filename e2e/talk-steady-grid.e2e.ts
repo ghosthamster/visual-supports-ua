@@ -1,0 +1,229 @@
+import type { Page } from '@playwright/test';
+import { expect, horizontalOverflow, test } from './fixtures';
+
+/** The child finds a word by its place, so nothing may move the grid while a sentence grows. */
+
+const VIEWPORTS = {
+  'a small phone': { width: 320, height: 568 },
+  'a phone': { width: 390, height: 844 },
+  'a phone on its side': { width: 844, height: 390 },
+  'an upright tablet': { width: 768, height: 1024 },
+  'a tablet': { width: 1180, height: 820 },
+};
+
+async function openShow(page: Page, topic = 'Базові слова', sentence = true) {
+  await page.goto('/talk');
+  await page.locator('.topics').getByRole('button', { name: topic }).click();
+  if (sentence) await page.getByLabel('Складати речення').check();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  await page.getByRole('button', { name: 'Показати дитині' }).click();
+  const show = page.getByRole('dialog', { name: /Режим показу/ });
+  await expect(show.locator('.grid')).toBeVisible();
+  return show;
+}
+
+/** Every word with its place now: of the cell, not of the card, which moves a little under a finger. */
+const cells = (page: Page) =>
+  page.locator('app-talk-show .grid app-symbol-card').evaluateAll((cards) =>
+    cards.map((card) => {
+      const { x, y, width, height } = card.getBoundingClientRect();
+      const label = card.querySelector('button')!.getAttribute('aria-label')!;
+      return { label, x, y, width, height };
+    }),
+  );
+
+const gridBox = (page: Page) => page.locator('app-talk-show .grid').boundingBox();
+const words = (page: Page) => page.locator('app-talk-show .word');
+const wordTexts = async (page: Page) =>
+  (await words(page).allTextContents()).map((text) => text.trim());
+
+const placesOf = (elements: Element[]) =>
+  elements.map((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+const cornerButtons = (page: Page) => page.locator('.corner-btn').evaluateAll(placesOf);
+
+const tapWord = (page: Page, cell: { x: number; y: number; width: number }) =>
+  page.touchscreen.tap(cell.x + cell.width / 2, cell.y + 12);
+
+/** The buttons under the sentence whose words do not fit into them. */
+const cutButtons = (page: Page) =>
+  page
+    .locator('.actions button')
+    .evaluateAll((buttons) =>
+      buttons
+        .filter(
+          (button) =>
+            button.scrollWidth > button.clientWidth || button.scrollHeight > button.clientHeight,
+        )
+        .map((button) => button.textContent!.trim()),
+    );
+
+for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+  test.describe(name, () => {
+    test.use({ viewport, hasTouch: true });
+
+    test('the words tapped are the words at the places seen at the start', async ({ page }) => {
+      await openShow(page);
+      const box = await gridBox(page);
+      const start = await cells(page);
+      const said: string[] = [];
+      // The centre and the upper part of the cells, by turns: 20 words.
+      for (let i = 0; i < 20; i++) {
+        const cell = start[i % start.length];
+        await page.touchscreen.tap(
+          cell.x + cell.width / 2,
+          cell.y + (i % 2 ? Math.min(8, cell.height / 8) : cell.height / 2),
+        );
+        said.push(cell.label);
+        await expect(words(page)).toHaveCount(said.length);
+        if ([1, 7, 20].includes(said.length)) {
+          expect(await gridBox(page), `${said.length} words`).toEqual(box);
+        }
+      }
+      expect(await wordTexts(page)).toEqual(said);
+      expect(await horizontalOverflow(page)).toBe(0);
+      // The newest word is in view, whole.
+      const newest = await words(page).last().boundingBox();
+      const bar = await page.getByRole('status', { name: 'Слова' }).boundingBox();
+      expect(newest!.x).toBeGreaterThanOrEqual(bar!.x - 1);
+      expect(newest!.x + newest!.width).toBeLessThanOrEqual(bar!.x + bar!.width + 1);
+    });
+
+    test('neither the note, erasing nor «Повернути» moves the grid', async ({ page }) => {
+      // A device without voices: the note about silent words comes a moment later.
+      await page.addInitScript(() =>
+        Object.defineProperty(window, 'speechSynthesis', {
+          value: Object.assign(new EventTarget(), {
+            getVoices: () => [],
+            cancel: () => undefined,
+            speak: () => undefined,
+          }),
+        }),
+      );
+      const show = await openShow(page, 'Лікар');
+      const start = await cells(page);
+      const places = await page.locator('.actions button').evaluateAll(placesOf);
+      const steady = async () => {
+        expect(await cells(page)).toEqual(start);
+        expect(await page.locator('.actions button').evaluateAll(placesOf)).toEqual(places);
+      };
+      await tapWord(page, start[0]);
+      await tapWord(page, start[1]);
+      await expect(show.getByText(/^Без звуку/)).toBeVisible();
+      await steady();
+      const note = await show.getByText(/^Без звуку/).boundingBox();
+      for (const place of [...places, ...(await cornerButtons(page))]) {
+        const apart =
+          note!.x >= place.x + place.width ||
+          note!.x + note!.width <= place.x ||
+          note!.y >= place.y + place.height ||
+          note!.y + note!.height <= place.y;
+        expect(apart, 'the note covers no button').toBe(true);
+      }
+      await show.getByRole('button', { name: 'Стерти', exact: true }).tap();
+      await expect(show.getByRole('button', { name: 'Повернути' })).toBeVisible();
+      await steady();
+      expect(await cutButtons(page)).toEqual([]);
+    });
+
+    test('text at 200 %: whole buttons, a steady grid and no sideways scroll', async ({ page }) => {
+      const show = await openShow(page);
+      await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+      const start = await cells(page);
+      for (const cell of start.slice(0, 3)) await tapWord(page, cell);
+      await expect(words(page)).toHaveCount(3);
+      expect(await cells(page)).toEqual(start);
+      expect(await cutButtons(page)).toEqual([]);
+      await show.getByRole('button', { name: 'Стерти', exact: true }).tap();
+      await expect(show.getByRole('button', { name: 'Повернути' })).toBeVisible();
+      expect(await cells(page)).toEqual(start);
+      expect(await cutButtons(page)).toEqual([]);
+      // Not the whole page: the app's own header behind the show does not fit at 200 % yet.
+      const wide = await page.locator('.show-stage').evaluate((el) => el.scrollWidth - innerWidth);
+      expect(wide).toBeLessThanOrEqual(0);
+      const grid = await gridBox(page);
+      expect(grid!.height).toBeGreaterThan(viewport.height * 0.5);
+    });
+  });
+}
+
+test('a board without sentences keeps its grid still too', async ({ page }) => {
+  for (const viewport of [VIEWPORTS['a phone'], VIEWPORTS['a tablet']]) {
+    await page.setViewportSize(viewport);
+    await openShow(page, 'Базові слова', false);
+    const start = await cells(page);
+    for (const cell of start.slice(0, 3)) await page.mouse.click(cell.x + 30, cell.y + 12);
+    await expect(words(page)).toHaveText(start[2].label);
+    expect(await wordTexts(page)).toEqual([start[2].label]);
+    expect(await cells(page)).toEqual(start);
+  }
+});
+
+test.describe('erasing the sentence', () => {
+  test.use({ viewport: VIEWPORTS['a phone'], hasTouch: true });
+
+  test('«Повернути» brings it back until the next word; a burst of taps counts once', async ({
+    page,
+  }) => {
+    const show = await openShow(page);
+    const start = await cells(page);
+    for (const cell of start.slice(0, 3)) await tapWord(page, cell);
+    const sentence = start.slice(0, 3).map(({ label }) => label);
+    await expect(words(page)).toHaveCount(3);
+    expect(await wordTexts(page)).toEqual(sentence);
+    const erase = show.getByRole('button', { name: 'Стерти', exact: true });
+    const restore = show.getByRole('button', { name: 'Повернути' });
+    const place = (await erase.boundingBox())!;
+    const burst = async () => {
+      for (let i = 0; i < 4; i++) {
+        await page.touchscreen.tap(place.x + place.width / 2, place.y + place.height / 2);
+      }
+    };
+
+    await burst();
+    await expect(words(page)).toHaveCount(0);
+    expect(await restore.boundingBox()).toEqual(place);
+    await expect(show.getByText('Речення стерто. Його можна повернути.')).toHaveRole('status');
+    await page.waitForTimeout(600);
+    await burst();
+    await expect(erase).toBeVisible();
+    expect(await wordTexts(page)).toEqual(sentence);
+
+    await page.waitForTimeout(600);
+    await erase.tap();
+    await expect(restore).toBeVisible();
+    await tapWord(page, start[4]);
+    await expect(restore).toHaveCount(0);
+    expect(await wordTexts(page)).toEqual([start[4].label]);
+  });
+
+  test('works from the keyboard, and the focus stays on the button', async ({ page }) => {
+    const show = await openShow(page);
+    const start = await cells(page);
+    for (const { label } of start.slice(0, 8)) {
+      await show.getByRole('button', { name: label, exact: true }).press('Enter');
+    }
+    // A long sentence can be scrolled without a pointer.
+    const bar = show.getByRole('status', { name: 'Слова' });
+    await bar.focus();
+    await expect(bar).toBeFocused();
+    const before = await bar.evaluate((el) => el.scrollLeft);
+    expect(before).toBeGreaterThan(0);
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => bar.evaluate((el) => el.scrollLeft)).toBeLessThan(before);
+
+    await show.getByRole('button', { name: 'Стерти', exact: true }).focus();
+    // A held key repeats: only its first press counts.
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    const restore = show.getByRole('button', { name: 'Повернути' });
+    await expect(restore).toBeFocused();
+    await expect(words(page)).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(show.getByRole('button', { name: 'Стерти', exact: true })).toBeFocused();
+    await expect(words(page)).toHaveCount(8);
+  });
+});

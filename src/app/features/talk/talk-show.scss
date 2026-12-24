@@ -2,6 +2,7 @@
   display: contents;
 }
 .stage {
+  position: relative;
   width: 100%;
   min-width: 0;
   display: flex;
@@ -9,52 +10,100 @@
   gap: var(--space-2);
 }
 
+/*
+ * A child finds a word by its place, so the strip has its full height from the start and nothing in
+ * it can change that: not the sentence, not the note, not a late font. Its sizes follow the text size
+ * only as far as the screen allows.
+ */
 .strip {
-  display: flex;
-  flex-wrap: wrap;
+  --picture: min(4rem, max(36px, 9dvh));
+  --label: min(max(1rem, 0.6 * var(--text-board-heading)), 5dvh);
+  --words-height: calc(var(--picture) + 1.2 * var(--label) + 4px);
+  --action: min(8.5rem, 12vw);
+  --action-height: min(var(--touch-target-min), 64px);
+  /* The show's corner buttons: three of 44px. */
+  --corner: calc(132px + 1.75rem);
+  flex: none;
+  display: grid;
+  grid-template: var(--words-height) / minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--space-2);
-  padding-right: 10rem;
-  min-height: var(--touch-target-min);
+  padding-right: var(--corner);
 }
 
 small {
+  display: -webkit-box;
+  max-width: min(9rem, 150px);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
   color: var(--color-text-muted);
   font-size: 0.8125rem;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
 }
 
+/* One row that scrolls sideways: the newest word is at its end, with those before it. */
 output {
-  flex: 1 1 6rem;
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  height: 100%;
   min-width: 0;
-  max-height: 20dvh;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  font-size: var(--text-board-heading);
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  font-size: min(var(--text-board-heading), var(--words-height) / 2.4);
   font-weight: var(--weight-extrabold);
   line-height: var(--leading-tight);
   text-align: center;
 }
 
 .word {
-  display: inline-flex;
+  flex: none;
+  display: flex;
   flex-direction: column;
   align-items: center;
   max-width: 100%;
-  padding: 0 var(--space-1);
-  vertical-align: bottom;
+  padding: 0 min(var(--space-2), 8px);
+  /* Centres a short sentence; `justify-content` would hide the start of a long one. */
+  &:first-child {
+    margin-inline-start: auto;
+  }
+  &:last-child {
+    margin-inline-end: auto;
+  }
   .word-label {
+    display: -webkit-box;
     max-width: 100%;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
-  &.with-picture {
-    .word-label {
-      font-size: max(1rem, 0.6em);
-    }
+  &.with-picture .word-label {
+    font-size: var(--label);
+    -webkit-line-clamp: 1;
   }
+  /* A fixed box: the words keep their width when a picture comes late. */
   img {
-    height: clamp(2.5rem, 9dvh, 4rem);
-    width: auto;
-    max-width: 100%;
+    width: var(--picture);
+    height: var(--picture);
     object-fit: contain;
+  }
+}
+
+.actions {
+  grid-column: 3;
+  display: grid;
+  grid-template-columns: repeat(3, var(--action));
+  gap: var(--space-2);
+  .vs-btn {
+    height: var(--action-height);
+    min-height: 0;
+    padding-inline: 4px;
+    font-size: min(var(--text-base), 0.15 * var(--action), 0.36 * var(--action-height));
+    line-height: 1.1;
   }
 }
 
@@ -62,17 +111,25 @@ output {
   display: grid;
   flex: 1;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--rows), minmax(clamp(4rem, 16dvh, 8rem), 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(clamp(min(4rem, 80px), 16dvh, 8rem), 1fr));
   gap: var(--space-3);
   padding: var(--space-2);
   overflow: auto;
+  /* Scrolling on past the end would move the page behind and, on a phone, the browser's bars. */
+  overscroll-behavior: contain;
+  /* Large text grows as far as the cells allow, not until a word is cut to pieces. */
+  --smallest-label: min(0.6875rem, 14px);
   --show-card-size: 100%;
   --show-card-height: 100%;
-  --show-card-font: clamp(0.6875rem, min(3.6dvh, 17vw / var(--columns)), var(--text-board-label));
+  --show-card-font: clamp(
+    var(--smallest-label),
+    min(3.6dvh, 17vw / var(--columns)),
+    var(--text-board-label)
+  );
   --show-media-min-height: 0;
   --show-label-wrap: anywhere;
   &:has(.long) {
-    grid-template-rows: repeat(var(--rows), minmax(11rem, 1fr));
+    grid-template-rows: repeat(var(--rows), minmax(min(11rem, 200px), 1fr));
   }
 }
 
@@ -80,7 +137,7 @@ app-symbol-card {
   min-height: 0;
   min-width: 0;
   &.long {
-    --show-card-font: clamp(0.6875rem, 15vw / var(--columns), var(--text-sm));
+    --show-card-font: clamp(var(--smallest-label), 15vw / var(--columns), var(--text-sm));
   }
   &.active {
     border-radius: var(--radius-xl);
@@ -99,22 +156,69 @@ app-symbol-card {
     --show-picture-padding: 1px;
   }
   .strip {
+    --action-height: 44px;
     gap: var(--space-1);
   }
-  .strip button {
-    padding-inline: var(--space-1);
-    font-size: 0.875rem;
-    min-height: 44px;
+  .actions {
+    gap: var(--space-1);
   }
 }
 
+@media (max-height: 500px) {
+  .strip {
+    --action: 10.5vw;
+  }
+  small {
+    max-width: 110px;
+    font-size: min(0.8125rem, 13px);
+  }
+}
+
+/* Upright: the words get a row of their own. */
+@media (max-width: 900px) and (min-height: 501px) {
+  .strip.sentence {
+    --action: min(8.5rem, 24vw);
+    --action-height: 56px;
+    grid-template: var(--words-height) var(--action-height) / auto minmax(0, 1fr);
+    output {
+      grid-column: 1 / -1;
+    }
+    .actions {
+      grid-area: 2 / 1;
+    }
+    small {
+      grid-area: 2 / 2;
+      max-width: none;
+      /* The corner buttons are above this row. */
+      margin-right: calc(-1 * var(--corner));
+    }
+  }
+}
+
+/* The corner buttons have a row above the strip, and the note takes the free part of it. */
 @media (max-width: 640px) {
   .strip {
     padding-right: 0;
-    justify-content: center;
   }
-  output {
-    flex-basis: 100%;
-    min-height: 1.2em;
+  .strip small,
+  .strip.sentence small {
+    position: absolute;
+    bottom: calc(100% + 0.2rem);
+    left: 0;
+    margin-right: 0;
+    max-width: calc(100% - var(--corner));
+    font-size: min(0.8125rem, 13px);
+    -webkit-line-clamp: 3;
+  }
+}
+
+@media (max-width: 640px) and (min-height: 501px) {
+  .strip.sentence {
+    --action: calc((100vw - 32px) / 3);
+    --action-height: 44px;
+    .actions {
+      grid-column: 1 / -1;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 }
