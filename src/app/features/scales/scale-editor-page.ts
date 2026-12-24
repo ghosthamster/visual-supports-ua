@@ -179,7 +179,7 @@ export class ScaleEditorPage {
         ? [...current.levels.slice(nextCount), ...this.spareLevels()]
         : this.spareLevels().slice(nextCount - current.levelCount);
     const levels = resizeScaleLevels(current.levels, nextCount, this.spareLevels());
-    this.setSpareLevels(spare);
+    this.setSpareLevels(spare, levels);
     this.update({ levelCount: nextCount, levels }, false);
   }
 
@@ -288,11 +288,12 @@ export class ScaleEditorPage {
 
   /**
    * The levels cut off by a lower count live only in this editor, with their clips: no saved scale
-   * uses those any more. The start-up sweep of this tab is told to leave them alone.
+   * uses those any more. The start-up sweep of this tab is told to leave them alone, and those of
+   * the `shown` levels too: a level brought back is not saved yet.
    */
-  private setSpareLevels(levels: readonly ScaleLevel[]): void {
-    this.spareLevels.set(levels);
-    this.recordings.protectClips(this, recordingIdsOf(levels));
+  private setSpareLevels(spare: readonly ScaleLevel[], shown: readonly ScaleLevel[] = []): void {
+    this.spareLevels.set(spare);
+    this.recordings.protectClips(this, recordingIdsOf([...spare, ...shown]));
   }
 
   /**

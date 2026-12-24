@@ -301,6 +301,8 @@ describe('ScaleEditorPage', () => {
     await settle(harness);
     const restored = repoStub.save.mock.calls.at(-1)![0] as Scale;
     expect(restored.levels[4].recordingId).toBe('old-clip');
+    // Not stored (the save above is a stub): the sweep still leaves its clip alone.
+    expect(await recordings.sweepOrphans(later)).toEqual([]);
     await db.delete();
   });
 
