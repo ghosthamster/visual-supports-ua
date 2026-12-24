@@ -458,8 +458,8 @@
                 [attr.aria-label]="'Вибрати малюнок для категорії ' + (i + 1)"
                 (click)="pick(i)"
               >
-                @if (category.image) {
-                  <app-symbol-image [symbol]="symbols().get(category.image)!" />
+                @if (category.image && symbols().get(category.image); as picture) {
+                  <app-symbol-image [symbol]="picture" />
                 } @else {
                   <span aria-hidden="true">+</span>
                 }
@@ -637,7 +637,7 @@
             }
             @if (source(); as other) {
               <button class="vs-btn vs-btn--secondary" type="button" (click)="takePictures(other)">
-                Взяти картинки з «{{ other.title }}»
+                Взяти малюнки з «{{ other.title }}»
               </button>
             }
           </div>

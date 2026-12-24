@@ -362,7 +362,7 @@ for (const theme of THEMES) {
       await page.getByRole('button', { name: 'Лото', exact: true }).click();
       await page.getByRole('button', { name: 'Очистити', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Повернути', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: /^Взяти картинки з/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Взяти малюнки з/ })).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expectNoSeriousViolations(page);
     });
@@ -763,3 +763,16 @@ for (const theme of [...THEMES, 'contrast']) {
     await expectNoSeriousViolations(page);
   });
 }
+
+test('axe, contrast theme: a cleared worksheet and a changed card set', async ({ page }) => {
+  await page.addInitScript((key) => localStorage.setItem(key, 'contrast'), THEME_STORAGE_KEY);
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Очистити', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Взяти малюнки з/ })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast');
+  await expectNoSeriousViolations(page);
+  await page.goto('/sets/requests');
+  await page.locator('.card-tile').first().click();
+  await expect(page.getByRole('button', { name: 'Повернути початковий набір' })).toBeVisible();
+  await expectNoSeriousViolations(page);
+});
