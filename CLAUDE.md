@@ -93,6 +93,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - Firefox raises the `@page` margin to what the printer cannot print and splits a sheet that no longer
     fits, so only there (`@supports (-moz-appearance: none)` in `print-sheet.scss`) sheets are shorter.
     A job has one page name: a second one, or a flex column with a gap, gives blank pages there;
+  - the child's name prints on the line above the attribution (`owner` of `PrintSheet`), in 4.5 mm no
+    board uses, so it moves nothing. It is off by default and remembered only on the device
+    (`printedName`). On the screen a list of boards always says whose they are;
   - content too wide for the page adds no page: Chromium shrinks the whole job. A page count does not
     show it, so check the scale in the PDF as `pdfPages` in `e2e/print-several.e2e.ts` does.
 - **Stored data:**
@@ -163,6 +166,14 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     view gives a recorded step a listen button too, because a tap on the card ticks it or moves on.
     The voice service is created only for a board with recordings; its corner button then replaces
     the chime.
+  - Show mode follows the stored board live (`follow` in `BoardSession`): it draws only what differs
+    from the screen and never writes. A tap that meets a newer version is stored for the same step at
+    its new place (`boards/same-step.ts`: cards have no id), or not at all when the step is gone. A
+    schedule keeps the element of a step (`step.key`), and with it the focus.
+  - A plain `<img>` in a show view gets `appHideBroken` (`core/hide-broken-picture.ts`): a picture that
+    does not load is hidden, keeps its place and is asked for again when online. The pictures of the
+    calming scales ship with the app (`public/pictograms`, `core/bundled-pictures.ts`, about 200 kB); a
+    changed picture there needs its file.
   - A child finds a word on a communication board by its place: in show mode nothing may move the
     grid. The sentence strip (`talk-show.scss`) has a fixed height; a new message or control goes
     inside it. Heights there count from `svh` (`--screen`), never `dvh`: a phone browser's bars come

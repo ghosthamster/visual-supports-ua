@@ -73,7 +73,10 @@ describe('SeveralBoardsPrintPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
-        { provide: ChildProfileRepository, useValue: { profiles: of([]) } },
+        {
+          provide: ChildProfileRepository,
+          useValue: { profiles: of([{ id: 'kid', displayName: 'Марійка' }]) },
+        },
         { provide: BoardRepository, useValue: { boards: of([]), get } },
         { provide: SymbolLibraryService, useValue: library },
         {
@@ -133,6 +136,41 @@ describe('SeveralBoardsPrintPage', () => {
     expect(paper()).toBe('a4');
     expect(text()).toContain('Дошки для A3 тут зменшено до A4: «Дошка c».');
     expect(sheets().map(({ dataset }) => dataset['paper'])).toEqual(['a5', 'a4']);
+  });
+
+  describe('whose the boards are', () => {
+    const owners = () => sheets().map((s) => s.querySelector('.owner')?.textContent);
+    const option = () =>
+      [...root().querySelectorAll('label')].find((l) => l.textContent.includes('ім’я дитини'));
+    const own = { childProfileId: 'kid', title: 'Ранок' };
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
+
+    it('the screen always says it; the paper only when asked, on this device', async () => {
+      await open(board('a', own), board('b', { title: 'Ранок' }, { printFormat: 'whiteboard' }));
+      const headings = [...root().querySelectorAll('h2.no-print')].map((h) =>
+        h.textContent.replace(/\s+/g, ' ').trim(),
+      );
+      expect(headings).toEqual(['Ранок — Марійка', 'Ранок']);
+      expect(owners()).toEqual([undefined, undefined]);
+      option()!.querySelector('input')!.click();
+      harness.detectChanges();
+      expect(owners()).toEqual(['Марійка', undefined]);
+      expect(localStorage.getItem('vs-ua-print-child-name')).toBe('on');
+      await open(board('c', own));
+      expect(owners()).toEqual(['Марійка']);
+    });
+
+    it('tells apart boards of one title that are left out', async () => {
+      const none = { items: [{ symbolId: null, done: false }] };
+      await open(board('a', own), board('b', { ...own, ...none }));
+      expect(text()).toContain('тому пропущено: «Ранок» (Марійка).');
+    });
+
+    it('offers no name where no board has a child', async () => {
+      await open(board('a'), board('b', { childProfileId: 'gone' }));
+      expect(option()).toBeUndefined();
+    });
   });
 
   it('lets go of every picture it took', async () => {

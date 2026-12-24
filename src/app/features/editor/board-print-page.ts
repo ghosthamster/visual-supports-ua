@@ -34,6 +34,7 @@ import {
 import { PrintHint } from '../boards/print-hint/print-hint';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
+import { printedName } from './printed-name';
 import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
 import { printWhenReady } from '../boards/print-sheet/print-when-ready';
 
@@ -62,6 +63,15 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
           ><input type="checkbox" [checked]="velcro()" (change)="velcro.set(!velcro())" />Місця для
           липучок</label
         >
+        @if (names.of(board)) {
+          <label
+            ><input
+              type="checkbox"
+              [checked]="names.on()"
+              (change)="names.set(!names.on())"
+            />Надрукувати ім’я дитини</label
+          >
+        }
         <button
           type="button"
           class="vs-btn"
@@ -203,6 +213,7 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
           [symbolImages]="session.images()"
           [symbolLabels]="session.labels()"
           [attribution]="attribution()!"
+          [owner]="names.onSheet(board)"
           [class.no-cuts]="!cutMarks()"
           [showCutMarks]="cutMarks()"
           [showVelcroDots]="velcro()"
@@ -254,6 +265,7 @@ export class BoardPrintPage {
   protected readonly attribution = signal<string | undefined>(undefined);
   protected readonly cutMarks = signal(true);
   protected readonly velcro = signal(true);
+  protected readonly names = printedName();
   protected readonly print = printWhenReady();
 
   constructor() {
@@ -270,7 +282,7 @@ export class BoardPrintPage {
         printedId = undefined;
         return;
       }
-      if (id && id !== printedId && this.attribution() !== undefined) {
+      if (id && id !== printedId && this.attribution() !== undefined && this.names.ready()) {
         printedId = id;
         void this.print();
       }

@@ -10,6 +10,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { HideBrokenPicture } from '../../core/hide-broken-picture';
 import { scaleLevelSpeech, type Scale, type ScaleLevel } from '../../core/scale';
 import { recordingIdsOf } from '../../core/recording';
 import { RepeatedTap } from '../../core/repeated-tap';
@@ -29,7 +30,7 @@ const LONGEST_NOTE = `Без звуку: «${'ЩОЖУЮ '.repeat(10)}»`;
 
 @Component({
   selector: 'app-scale-show',
-  imports: [NgTemplateOutlet, ShowBoard],
+  imports: [HideBrokenPicture, NgTemplateOutlet, ShowBoard],
   providers: [UkSpeechService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './scale-show.scss',
@@ -99,7 +100,7 @@ const LONGEST_NOTE = `Без звуку: «${'ЩОЖУЮ '.repeat(10)}»`;
 
                 @if (level.symbolId && images().get(level.symbolId); as url) {
                   <span class="level-pic" aria-hidden="true">
-                    <img crossorigin="anonymous" [src]="url" alt="" />
+                    <img appHideBroken crossorigin="anonymous" [src]="url" alt="" />
                   </span>
                 }
 

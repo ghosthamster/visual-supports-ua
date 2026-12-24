@@ -27,6 +27,8 @@ export const APP_LOCAL_STORAGE_KEYS = {
   syllables: 'vs.syllables.v1',
   /** The short «right» / «try again» / «done» sounds in the games; on unless set to `off`. */
   feedbackSound: 'vs-ua-feedback-sound',
+  /** Printed board sheets say whose they are; off unless set to `on`. */
+  printChildName: 'vs-ua-print-child-name',
 } as const;
 
 export const APP_SESSION_STORAGE_KEYS = {

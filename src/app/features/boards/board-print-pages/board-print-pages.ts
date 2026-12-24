@@ -45,6 +45,7 @@ import { TokenBoard } from '../token-board/token-board';
     @for (page of pages(); track page.key; let last = $last) {
       <app-print-sheet
         [attribution]="attribution()"
+        [owner]="owner()"
         [showCutMarks]="showCutMarks()"
         [showVelcroDots]="showVelcroDots()"
         [highContrast]="page.board.style.highContrast"
@@ -134,6 +135,8 @@ export class BoardPrintPages {
   readonly symbolImages = input<SymbolImageMap>({});
   readonly symbolLabels = input<SymbolLabelMap>({});
   readonly attribution = input<string>(ARASAAC_ATTRIBUTION);
+  /** The name to print on every sheet; empty for none. */
+  readonly owner = input<string>('');
   readonly showCutMarks = input<boolean>(true);
   readonly showVelcroDots = input<boolean>(true);
   /** See the same input of `PrintSheet`. */

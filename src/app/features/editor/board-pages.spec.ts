@@ -423,36 +423,151 @@ describe('Board routes', () => {
     expect(board.items.every((item) => !item.done)).toBe(true);
   });
 
-  it('drops stale Show taps and immediately accepts taps on the reloaded cards', async () => {
+  /** Storing a tap and reading the board again take several turns of the event loop. */
+  async function followed() {
+    for (let turn = 0; turn < 5; turn++) {
+      await new Promise((resolve) => setTimeout(resolve));
+      await settle();
+    }
+  }
+
+  /** As the teacher's save in another tab; the page hears of it when it is visible again. */
+  async function editElsewhere(patch: Partial<Board>) {
+    board = { ...board, ...patch, updatedAt: board.updatedAt + 1 };
+    setVisibility('visible');
+    await followed();
+  }
+
+  it('stores a choice made on a newer version, for the card the child tapped', async () => {
     board.type = 'choice';
+    board.items = ['Пити', 'Їсти'].map((label) => ({ symbolId: water.id, label, done: false }));
     await harness.navigateByUrl('/board/a/show');
-    await settle();
-    const shown = board;
+    await followed();
     board = { ...board, items: [...board.items].reverse(), updatedAt: board.updatedAt + 1 };
     repo.setChoice.mockRejectedValueOnce(new BoardConflictError());
+    const newer = board;
     el('button.symbol-card').click();
-    await settle();
-    expect(repo.setChoice).toHaveBeenCalledExactlyOnceWith(shown, null);
+    await followed();
+    expect(repo.setChoice).toHaveBeenCalledTimes(2);
+    expect(repo.setChoice).toHaveBeenLastCalledWith(newer, 1);
     expect(el('.save-error')).toBeNull();
-    expect(el('.presentation').hasAttribute('inert')).toBe(false);
     expect(el('.choice-confirmation').textContent).toContain('Пити');
-    const reloaded = board;
-    el('button.symbol-card').click();
-    await settle();
-    expect(repo.setChoice).toHaveBeenLastCalledWith(reloaded, null);
-    expect(el('.choice-confirmation')).toBeNull();
   });
 
-  it('leaves Show without a confirmation if a tap conflicts during exit', async () => {
+  it('leaves Show without a confirmation if a tap conflicts during exit, and stores the tap', async () => {
     await harness.navigateByUrl('/board/a/show');
-    await settle();
+    await followed();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     repo.setDone.mockRejectedValueOnce(new BoardConflictError());
     el('button.symbol-card').click();
     expect(await TestBed.inject(Router).navigateByUrl('/board/a/edit')).toBe(true);
     expect(confirm).not.toHaveBeenCalled();
-    expect(repo.setDone).toHaveBeenCalledOnce();
-    expect(board.items[0].done).toBe(true);
+    expect(repo.setDone).toHaveBeenCalledTimes(2);
+    expect(board.items[0].done).toBe(false);
+  });
+
+  describe('a schedule edited in another tab while it is shown', () => {
+    const step = (label: string, done = false) => ({ symbolId: water.id, label, done });
+    const labels = () =>
+      [...harness.routeNativeElement!.querySelectorAll('.card-label')].map((l) => l.textContent);
+    const cards = () => [
+      ...harness.routeNativeElement!.querySelectorAll<HTMLElement>('button.symbol-card'),
+    ];
+
+    beforeEach(async () => {
+      board.type = 'schedule';
+      board.items = [step('Один', true), step('Два'), step('Три')];
+      await harness.navigateByUrl('/board/a/show');
+      await followed();
+    });
+
+    it('ticks the tapped step at its new place, and shows the new version', async () => {
+      const newer = [step('Новий'), ...board.items];
+      board = { ...board, title: 'Інша назва', items: newer, updatedAt: board.updatedAt + 1 };
+      repo.setDone.mockRejectedValueOnce(new BoardConflictError());
+      cards()[1].click();
+      await followed();
+      expect(labels()).toEqual(['Новий', 'Один', 'Два', 'Три']);
+      expect(board.items.map(({ done }) => done)).toEqual([false, true, true, false]);
+      expect(cards().map((card) => card.getAttribute('aria-pressed'))).toEqual([
+        'false',
+        'true',
+        'true',
+        'false',
+      ]);
+    });
+
+    it('ticks nothing when the tapped step is gone', async () => {
+      board = { ...board, items: [board.items[0], board.items[2]], updatedAt: board.updatedAt + 1 };
+      repo.setDone.mockRejectedValueOnce(new BoardConflictError());
+      cards()[1].click();
+      await followed();
+      expect(repo.setDone).toHaveBeenCalledOnce();
+      expect(labels()).toEqual(['Один', 'Три']);
+      expect(board.items.map(({ done }) => done)).toEqual([true, false]);
+      expect(el('.save-error')).toBeNull();
+    });
+
+    it('shows what a tap found changed besides the cards', async () => {
+      board = { ...board, title: 'Вечір', updatedAt: board.updatedAt + 1 };
+      cards()[1].click();
+      await followed();
+      expect(el('.schedule-title').textContent).toBe('Вечір');
+      expect(board.items[1].done).toBe(true);
+    });
+
+    it('keeps the focus on the step, or on the first card when it is gone', async () => {
+      const second = cards()[1];
+      second.focus();
+      await editElsewhere({ items: [step('Новий'), ...board.items] });
+      expect(labels()[0]).toBe('Новий');
+      expect(document.activeElement).toBe(second);
+      expect(cards()[2]).toBe(second);
+      await editElsewhere({ items: [step('Новий'), step('Три')] });
+      expect(document.activeElement).toBe(cards()[0]);
+    });
+
+    it('keeps a tap made while the pictures of the new version load', async () => {
+      let loaded: (picture: SymbolRecord) => void = () => undefined;
+      const milk = { ...step('Новий'), symbolId: 'photo:milk' };
+      const picture = { ...water, id: milk.symbolId };
+      const loading = new Promise<SymbolRecord>((resolve) => (loaded = resolve));
+      library.get.mockImplementation(async (id) => (id === picture.id ? loading : water));
+      board = { ...board, items: [...board.items, milk], updatedAt: board.updatedAt + 1 };
+      setVisibility('visible');
+      await vi.waitFor(() => expect(library.get).toHaveBeenCalledWith('photo:milk'));
+      expect(labels()).toHaveLength(3);
+      // The tap is still being stored when the pictures arrive: its tick must not blink.
+      let store: () => void = () => undefined;
+      const storing = new Promise<void>((resolve) => (store = resolve));
+      const setDone = repo.setDone.getMockImplementation()!;
+      repo.setDone.mockImplementationOnce(async (...tap) => {
+        await storing;
+        return setDone(...tap);
+      });
+      cards()[1].click();
+      loaded(picture);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      harness.detectChanges();
+      expect(cards()[1].getAttribute('aria-pressed')).toBe('true');
+      store();
+      await followed();
+      expect(labels()).toEqual(['Один', 'Два', 'Три', 'Новий']);
+      expect(cards()[1].getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('does not draw the board again after its own tap', async () => {
+      const title = el('.schedule-title');
+      const reads = repo.get.mock.calls.length;
+      cards()[1].click();
+      await followed();
+      cards()[2].click();
+      await followed();
+      expect(repo.setDone).toHaveBeenCalledTimes(2);
+      expect(repo.get.mock.calls.length - reads).toBeLessThanOrEqual(4);
+      expect(el('.schedule-title')).toBe(title);
+      expect(board.items.every(({ done }) => done)).toBe(true);
+    });
   });
 
   it('refreshes Show when returning to a board edited in another tab', async () => {
@@ -463,9 +578,6 @@ describe('Board routes', () => {
       updatedAt: board.updatedAt + 1,
       items: [{ symbolId: water.id, label: 'Випити води', done: false }, board.items[1]],
     };
-    setVisibility('hidden');
-    await settle();
-    expect(el('.card-label').textContent).toBe('Пити');
     setVisibility('visible');
     await settle();
     expect(el('.card-label').textContent).toBe('Випити води');

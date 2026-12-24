@@ -22,6 +22,7 @@
       "resources": {
         "files": [
           "/icons/**",
+          "/pictograms/*.png",
           "/media/*.woff2"
         ]
       }

@@ -46,7 +46,9 @@
         <input
           type="checkbox"
           [checked]="chosen()"
-          [attr.aria-label]="'Надрукувати «' + b.title + '»'"
+          [attr.aria-label]="
+            'Надрукувати «' + b.title + '»' + (profileName() ? ', ' + profileName() : '')
+          "
           (change)="chosenChange.emit()"
         />
         Надрукувати

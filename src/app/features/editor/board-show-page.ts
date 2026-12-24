@@ -1,8 +1,10 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  DOCUMENT,
   effect,
   inject,
   Injector,
@@ -80,6 +82,7 @@ import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
 export class BoardShowPage {
   readonly session = inject(BoardSession);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
   private readonly recordings = inject(RecordingRepository);
   /** The teacher's recordings on this board, preloaded when it opens. */
   private readonly clips = new RecordingClips();
@@ -101,6 +104,28 @@ export class BoardShowPage {
     effect(() => this.clips.load(this.recordings, this.voices()));
     effect(() => this.speech()?.setEnabled(this.voiceOn()));
     inject(DestroyRef).onDestroy(() => this.clips.dispose());
+    this.keepFocus();
+  }
+
+  /**
+   * A version from another tab may move the focused card or take it away. The effect runs before it
+   * is drawn: afterwards the focus goes back to that card, or to the first one, without scrolling.
+   */
+  private keepFocus(): void {
+    effect(() => {
+      if (!this.session.followed()) return;
+      const held = this.document.activeElement as HTMLElement | null;
+      const area = held?.closest('.presentation');
+      if (!held || !area) return;
+      afterNextRender(
+        () => {
+          if (this.document.activeElement?.closest('dialog')) return;
+          const target = held.isConnected ? held : area.querySelector<HTMLElement>('button');
+          target?.focus({ preventScroll: true });
+        },
+        { injector: this.injector },
+      );
+    });
   }
 
   protected setVoice(on: boolean): void {

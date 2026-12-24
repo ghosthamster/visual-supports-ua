@@ -371,3 +371,81 @@ test('an empty level label holds back only itself', async ({ page }) => {
   await expect(label(1)).toHaveValue('Зовсім тихо');
   await expect(label(5)).toHaveValue(before);
 });
+
+/** The place of every level and its picture, and whether the picture is really drawn. */
+function levelPictures(page: Page) {
+  return page.locator('.level-btn').evaluateAll((levels) =>
+    levels.map((level) => {
+      const image = level.querySelector('img')!;
+      const rect = (el: Element) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round);
+      };
+      return {
+        places: [rect(level), rect(image.parentElement!)],
+        broken: image.complete && !image.naturalWidth,
+        visible: getComputedStyle(image).visibility === 'visible',
+      };
+    }),
+  );
+}
+
+for (const title of ['Моя тривога', 'Мій біль']) {
+  test(`«${title}» opened for the first time without a network shows its own pictures`, async ({
+    page,
+  }) => {
+    await page.route('https://*.arasaac.org/**', (route) => route.abort());
+    await createFromTemplate(page, title);
+    await page.goto(page.url() + '/show');
+    await expect(page.locator('.level-btn')).toHaveCount(5);
+    await expect
+      .poll(async () =>
+        (await levelPictures(page)).map(({ broken, visible }) => visible && !broken),
+      )
+      .toEqual(Array(5).fill(true));
+  });
+}
+
+test('a picture that does not load is hidden and moves no level', async ({ page }) => {
+  let offline = false;
+  // «Наскільки гучно» does not ship with its pictures.
+  await page.route('https://static.arasaac.org/**', (route) =>
+    offline ? route.abort() : route.fallback(),
+  );
+  await page.route('https://api.arasaac.org/**', (route) => route.abort());
+  await createFromTemplate(page, 'Наскільки гучно');
+  const show = page.url() + '/show';
+  // The pictures must come from their addresses, not from the database.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onsuccess = () => {
+          const tx = open.result.transaction('symbols', 'readwrite');
+          const store = tx.objectStore('symbols');
+          const read = store.getAll();
+          read.onsuccess = () => {
+            for (const record of read.result) {
+              delete record.imageBlob;
+              store.put(record);
+            }
+          };
+          tx.oncomplete = () => (open.result.close(), resolve());
+        };
+      }),
+  );
+  offline = true;
+  await page.goto(show);
+  await expect
+    .poll(async () => (await levelPictures(page)).map(({ visible }) => visible))
+    .toEqual(Array(5).fill(false));
+  const hidden = await levelPictures(page);
+  offline = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect
+    .poll(async () => (await levelPictures(page)).map((l) => l.visible && !l.broken))
+    .toEqual(Array(5).fill(true));
+  expect((await levelPictures(page)).map(({ places }) => places)).toEqual(
+    hidden.map(({ places }) => places),
+  );
+});

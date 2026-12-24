@@ -9,6 +9,7 @@ import {
   passportLabel,
   type PassportItem,
 } from '../../core/passport';
+import { HideBrokenPicture } from '../../core/hide-broken-picture';
 import { silentWordsNote } from '../../core/silent-words';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
@@ -17,7 +18,7 @@ import { PassportData } from './passport-data';
 /** «Перегляд»: the passport on screen, every item with a button that reads it aloud. */
 @Component({
   selector: 'app-passport-view-page',
-  imports: [RouterLink],
+  imports: [HideBrokenPicture, RouterLink],
   providers: [PassportData, UkSpeechService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './passport-view-page.html',
