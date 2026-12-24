@@ -120,6 +120,97 @@ describe('SymbolsPage', () => {
     await waitForUi(() => expect(dialog.querySelector('h2')).toBeNull());
   });
 
+  describe('«Замінити скрізь»', () => {
+    const picker = () => el.querySelector<HTMLDialogElement>('dialog.picker')!;
+    const question = () => el.querySelector<HTMLDialogElement>('app-replace-picture dialog')!;
+    const button = (scope: Element, text: string) =>
+      [...scope.querySelectorAll('button')].find((item) => item.textContent.trim() === text)!;
+    /** Replaces «вода» by the photo «дім», up to the question. */
+    async function pickHome() {
+      await click('[aria-label="Замінити скрізь: вода"]');
+      await waitForUi(() => expect(picker().open).toBe(true));
+      await click('#picker-tab-photos');
+      await click('dialog.picker app-symbol-tile button');
+      await waitForUi(() => expect(button(picker(), 'Далі')).toBeDefined());
+      picker().querySelector('form.confirm')!.dispatchEvent(new Event('submit'));
+      await waitForUi(() => expect(question().open).toBe(true));
+    }
+    async function useWater() {
+      const boards = TestBed.inject(BoardRepository);
+      const water = { symbolId: 'arasaac:2', done: true };
+      return boards.create('choice', {}, (board) => ({ ...board, title: 'Напої', items: [water] }));
+    }
+
+    it('asks once, replaces, and offers the way back', async () => {
+      const { id } = await useWater();
+      await pickHome();
+      expect(question().textContent).toContain('Напої');
+      expect((await db.boards.get(id))!.items[0].symbolId).toBe('arasaac:2');
+      button(question(), 'Замінити').click();
+      button(question(), 'Замінити').click();
+      await waitForUi(async () => {
+        expect((await db.boards.get(id))!.items[0]).toEqual({
+          symbolId: 'photo:1',
+          done: true,
+          label: 'вода',
+        });
+        expect(el.querySelector('app-undo-offer [role="status"]')?.textContent).toBe(
+          'Картинку «вода» замінено на 1 дошці.',
+        );
+      });
+      button(el, 'Повернути картинку').click();
+      await waitForUi(async () =>
+        expect((await db.boards.get(id))!.items[0]).toEqual({ symbolId: 'arasaac:2', done: true }),
+      );
+    });
+
+    it('shows the new list and asks again when another tab changed the uses', async () => {
+      await useWater();
+      await pickHome();
+      const second = await useWater();
+      button(question(), 'Замінити').click();
+      await waitForUi(() => {
+        expect(question().textContent).toContain('Дошки (2)');
+        expect(question().querySelector('[role="alert"]')).not.toBeNull();
+      });
+      expect((await db.boards.get(second.id))!.items[0].symbolId).toBe('arasaac:2');
+      button(question(), 'Замінити').click();
+      await waitForUi(async () =>
+        expect((await db.boards.get(second.id))!.items[0].symbolId).toBe('photo:1'),
+      );
+    });
+
+    it('stays open with the reason when it fails', async () => {
+      await useWater();
+      await pickHome();
+      vi.spyOn(db.boards, 'put').mockImplementationOnce(() => {
+        throw new Error('disk');
+      });
+      button(question(), 'Замінити').click();
+      await waitForUi(() =>
+        expect(question().querySelector('.error')?.textContent).toContain('Нічого не змінено'),
+      );
+      expect(question().open).toBe(true);
+    });
+
+    it('says when the new picture has only an address and cannot be stored now', async () => {
+      await useWater();
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+      await db.symbols.update('photo:1', {
+        imageUrl: 'https://static.arasaac.org/pictograms/9.png',
+      });
+      await pickHome();
+      await waitForUi(() => expect(question().textContent).toContain('Без інтернету'));
+      vi.unstubAllGlobals();
+    });
+
+    it('opens no picker for a picture that is used nowhere', async () => {
+      await click('[aria-label="Замінити скрізь: вода"]');
+      await waitForUi(() => expect(question().textContent).toContain('Замінювати нічого'));
+      expect(picker().open).toBe(false);
+    });
+  });
+
   it('deletes only after confirmation', async () => {
     await click('[aria-label="Видалити: дім"]');
     await waitForUi(() => {

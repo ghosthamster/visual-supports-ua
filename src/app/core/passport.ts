@@ -1,3 +1,5 @@
+import { type PictureSwap, swapPicture } from './picture-swap';
+
 /**
  * «Паспорт дитини» («Про мене»): a short, printable profile that helps new adults (a substitute
  * teacher, a therapist, camp staff) understand a child quickly. Every section is a list of short
@@ -172,6 +174,24 @@ export function clearPassportSymbol(passport: Passport, symbolId: string, now: n
     photoId: passport.photoId === symbolId ? null : passport.photoId,
     sections,
     updatedAt: Math.max(now, passport.updatedAt + 1),
+  };
+}
+
+/** An item that is only a picture says the picture's name, also on paper: it keeps that word. */
+export function swapPassportPicture(passport: Passport, swap: PictureSwap): Passport {
+  const sections = emptyPassportSections();
+  for (const { id, maxTextLength } of PASSPORT_SECTIONS) {
+    sections[id] = passport.sections[id].map((item) => {
+      const next = swapPicture(item, swap);
+      return next === item || item.text.trim() || !swap.word
+        ? next
+        : { ...next, text: swap.word.slice(0, maxTextLength).trim() };
+    });
+  }
+  return {
+    ...passport,
+    photoId: passport.photoId === swap.from ? swap.to : passport.photoId,
+    sections,
   };
 }
 

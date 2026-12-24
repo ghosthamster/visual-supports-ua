@@ -1,0 +1,119 @@
+dialog {
+  /* Narrower on a small screen, so that big text still has room for whole words. */
+  --pad: min(var(--space-5, 1.25rem), 5vw);
+
+  box-sizing: border-box;
+  width: min(32rem, calc(100vw - 2rem));
+  max-width: none;
+  padding: var(--pad);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  overflow-wrap: anywhere;
+
+  &::backdrop {
+    background: rgb(20 30 40 / 55%);
+  }
+}
+
+:host-context([data-theme='contrast']) dialog {
+  border: var(--border-width) solid var(--color-border-strong);
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: var(--text-xl, 1.5rem);
+  line-height: 1.25;
+  outline: none;
+}
+
+.swap {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+figure {
+  flex: 0 1 clamp(5rem, 25vw, 8rem);
+  min-width: 0;
+  margin: 0;
+}
+
+.pic {
+  aspect-ratio: 1;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-pictogram-bg, #fff);
+  overflow: hidden;
+}
+
+figcaption {
+  margin-top: 0.25rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.arrow {
+  /* Beside the middle of the pictures, however long the words under them are. */
+  align-self: flex-start;
+  margin-top: calc(clamp(5rem, 25vw, 8rem) / 2);
+  line-height: 0;
+  font-size: 2rem;
+}
+
+.uses {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    margin-top: 0.375rem;
+  }
+}
+
+.note {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.error {
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
+.row {
+  /* A long list scrolls under the buttons. */
+  position: sticky;
+  bottom: calc(-1 * var(--pad));
+  margin: 0 0 calc(-1 * var(--pad));
+  padding-block: 0.5rem var(--pad);
+  border-top: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+
+  .vs-btn {
+    max-width: 100%;
+    padding-inline: min(var(--space-4), 5vw);
+  }
+
+  /* Big text on a small screen: the buttons would cover the question. */
+  @media (max-height: 20em) {
+    position: static;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

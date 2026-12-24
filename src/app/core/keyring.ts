@@ -1,4 +1,5 @@
 import type { LabelPosition, LetterCase } from './models';
+import { type PictureSwap, swapPicture } from './picture-swap';
 
 /** «Картки на брелок»: small cards on a ring or lanyard that a child or teacher carries. */
 
@@ -68,9 +69,15 @@ export function keyringSetUsesSymbol(set: KeyringSet, symbolId: string): boolean
 export function clearKeyringSymbol(set: KeyringSet, symbolId: string, now: number): KeyringSet {
   return {
     ...set,
-    cards: set.cards.map((card) => (card.symbolId === symbolId ? { ...card, symbolId: null } : card)),
+    cards: set.cards.map((card) =>
+      card.symbolId === symbolId ? { ...card, symbolId: null } : card,
+    ),
     updatedAt: Math.max(now, set.updatedAt + 1),
   };
+}
+
+export function swapKeyringPicture(set: KeyringSet, swap: PictureSwap): KeyringSet {
+  return { ...set, cards: set.cards.map((card) => swapPicture(card, swap)) };
 }
 
 export function validKeyringCard(card: KeyringCard): boolean {

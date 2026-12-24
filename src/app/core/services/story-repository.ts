@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { Story, StoryPage, SymbolRecord } from '../models';
+import type { PictureSwap } from '../picture-swap';
 import { recordingIdsOf, type RecordingRecord } from '../recording';
 import { APP_DB } from './app-db';
 import { type CopyFor, copyTitleFor, newId } from './record-utils';
@@ -47,6 +48,21 @@ export function clearStorySymbol(story: Story, symbolId: string, now: number): S
       symbolIds: page.symbolIds.filter((id) => id !== symbolId),
     })),
     updatedAt: Math.max(now, story.updatedAt + 1),
+  };
+}
+
+/** A page that has the new picture already shows it once. */
+export function swapStoryPicture(story: Story, { from, to }: PictureSwap): Story {
+  return {
+    ...story,
+    pages: story.pages.map((page) =>
+      page.symbolIds.includes(from)
+        ? {
+            ...page,
+            symbolIds: [...new Set(page.symbolIds.map((id) => (id === from ? to : id)))],
+          }
+        : page,
+    ),
   };
 }
 

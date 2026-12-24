@@ -31,6 +31,14 @@
   margin: 0;
   color: var(--color-text-muted, #4a5563);
 }
+.lead + .lead {
+  margin-top: 0.5rem;
+}
+.glyph {
+  color: var(--color-primary, #2f6b5f);
+  font-size: 1.25em;
+  font-weight: 700;
+}
 .head-actions,
 .filters,
 .row {
@@ -39,7 +47,7 @@
   gap: 0.5rem;
 }
 .filters {
-  margin: 1.25rem 0;
+  margin: 1.25rem 0 0.5rem;
 }
 .btn {
   display: inline-flex;
@@ -80,7 +88,7 @@
     color: var(--color-on-danger, #fff);
   }
 }
-/* The three actions on every tile are quiet icons; the glyph carries the meaning. */
+/* The four actions on every tile are quiet icons; the glyph carries the meaning. */
 .btn.icon {
   border-color: transparent;
   background: transparent;
@@ -117,7 +125,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
   gap: 0.75rem;
-  margin: 0;
+  /* Also keeps the offer to undo off the pictures. */
+  margin: 0.75rem 0 0;
   padding: 0;
   list-style: none;
 }
@@ -180,7 +189,7 @@
   .warning {
     padding: 0.75rem 1rem;
     border-radius: var(--radius-md, 12px);
-    background: var(--color-warning-bg, #fff4d6);
+    background: var(--color-surface-raised, #fff4d6);
     color: var(--color-text, #1c2430);
     font-weight: 700;
   }
