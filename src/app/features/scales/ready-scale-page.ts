@@ -57,9 +57,11 @@ export class ReadyScalePage {
   );
 
   protected readonly make = async (): Promise<string[]> => {
+    // Read before the wait: the teacher may open another ready scale meanwhile.
+    const template = this.template()!;
     // As in the list: the dictionary only adds search words to the saved pictures.
     const dictionary = await this.dictionary.load().catch(() => undefined);
-    const scale = await this.repo.create(buildScaleFromTemplate(this.template()!, dictionary));
+    const scale = await this.repo.create(buildScaleFromTemplate(template, dictionary));
     return ['/scales', scale.id];
   };
 }

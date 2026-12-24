@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { saveErrorMessage } from '../../core/storage-errors';
@@ -50,7 +57,8 @@ export class ReadyPreview {
   private readonly router = inject(Router);
   protected readonly attribution = ARASAAC_ATTRIBUTION;
   protected readonly creating = signal(false);
-  protected readonly error = signal('');
+  /** Belongs to the item shown: «Інші…» opens another one in this same component. */
+  protected readonly error = linkedSignal({ source: this.heading, computation: () => '' });
 
   protected hide(event: Event): void {
     (event.target as HTMLElement).style.visibility = 'hidden';
@@ -66,7 +74,8 @@ export class ReadyPreview {
       // The teacher may have gone elsewhere while the pictures were being saved.
       if (this.router.url === url) await this.router.navigate(editor);
     } catch (error) {
-      this.error.set(saveErrorMessage(error, 'Не вдалося створити копію. Спробуйте ще раз.'));
+      if (this.router.url === url)
+        this.error.set(saveErrorMessage(error, 'Не вдалося створити копію. Спробуйте ще раз.'));
     } finally {
       this.creating.set(false);
     }

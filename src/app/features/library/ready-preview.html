@@ -26,7 +26,8 @@
   }
 
   <ol class="cards" aria-label="Картки">
-    @for (card of cards(); track $index) {
+    <!-- A new picture gets a new <img>: one hidden after a failed load must not stay hidden. -->
+    @for (card of cards(); track $index + card.src) {
       <li class="vs-card" [class.wide]="card.text" [style.border-inline-start-color]="card.color">
         <img
           crossorigin="anonymous"
