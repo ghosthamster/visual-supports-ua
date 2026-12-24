@@ -12,9 +12,11 @@ permissions:
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# Every job has a time limit: a stuck download once held a deploy for 40 minutes (the default is 6 h).
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -31,6 +33,7 @@ jobs:
   # Needs production builds, so it runs beside the browser tests instead of before them.
   pwa:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -62,6 +65,7 @@ jobs:
   # The suite takes about 13 minutes on one machine; the shards run it side by side.
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       # Let every shard finish: one run then shows all failures.
       fail-fast: false
@@ -95,6 +99,7 @@ jobs:
   # iPads run WebKit: the child screen, recordings and the main flows are checked in it too.
   webkit:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -125,6 +130,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [build, pwa, e2e, webkit]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       deployments: read # For the check that a newer version is not live already.
