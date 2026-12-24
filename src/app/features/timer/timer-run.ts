@@ -92,7 +92,7 @@ export class TimerRun implements OnInit {
   protected readonly seconds = computed(() => displaySeconds(this.remaining()));
   protected readonly digits = computed(() => formatClock(this.seconds()));
   protected readonly timerLabel = computed(() =>
-    this.done() ? 'Час вийшов' : `Залишилось ${spokenDuration(this.seconds())}`,
+    this.done() ? 'Час вийшов' : `Залишилося: ${spokenDuration(this.seconds())}`,
   );
   protected readonly thenUrl = computed(() => {
     const then = this.settings().then;

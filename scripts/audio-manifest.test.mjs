@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { audioSize } from './audio-size.mjs';
+import { voiceFileName } from './generate-voice.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -131,6 +132,16 @@ test('every text the shelter pack says aloud has a voice file', () => {
     texts.filter((text) => !manifest[normalize(text)]).map((text) => `${part}: ${text}`),
   );
   assert.deepEqual(unknown, []);
+});
+
+test('a renamed dictionary word keeps its voice under the old spelling, for saved boards', () => {
+  for (const [now, before] of [
+    ['проєктор', 'проектор'],
+    ['мінігольф', 'міні-гольф'],
+  ]) {
+    assert.equal(manifest[now], voiceFileName(now));
+    assert.equal(manifest[before], manifest[now]);
+  }
 });
 
 test('every manifest entry points at an existing file', () => {

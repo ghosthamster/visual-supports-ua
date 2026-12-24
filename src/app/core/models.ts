@@ -109,7 +109,7 @@ export interface Board {
   id: string;
   type: BoardType;
   title: string;
-  /** Header text, e.g. "Я хочу..." on a choice board. */
+  /** Header text, e.g. "Я хочу…" on a choice board. */
   header?: string;
   items: BoardItem[];
   /** Week only. Five or seven consecutive runs of items, starting on Monday. */

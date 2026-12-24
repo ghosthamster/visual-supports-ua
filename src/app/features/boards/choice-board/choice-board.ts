@@ -70,7 +70,7 @@ export class ChoiceBoard {
     return this.board().items.length === 3 ? 3 : 2;
   });
 
-  protected readonly headerText = computed(() => this.board().header?.trim() || 'Я хочу...');
+  protected readonly headerText = computed(() => this.board().header?.trim() || 'Я хочу…');
 
   protected readonly options = computed<ChoiceOption[]>(() => {
     const images = this.symbolImages();

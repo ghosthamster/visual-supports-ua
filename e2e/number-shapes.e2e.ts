@@ -33,7 +33,7 @@ test('play the same worksheet using the keyboard, retry and finish', async ({ pa
     .locator('.problem svg')
     .evaluateAll((els) => els.map((el) => String(el.querySelectorAll('circle').length)));
   expect(answers).toHaveLength(6);
-  await page.getByRole('button', { name: 'Грати онлайн' }).click();
+  await page.getByRole('button', { name: 'Грати на екрані' }).click();
   const group = page.getByRole('group', { name: 'Вибери відповідь' });
   await group.getByRole('button', { name: '0', exact: true }).press('Enter');
   await expect(page.getByText('Спробуй ще раз.')).toBeVisible();
@@ -47,7 +47,7 @@ test('play the same worksheet using the keyboard, retry and finish', async ({ pa
   }
   await expect(page.getByRole('heading', { name: 'Готово!' })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Грати онлайн' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Грати на екрані' })).toBeFocused();
 });
 
 test('cut-out quantities are per print, with outlines for colouring', async ({ page }) => {
@@ -98,9 +98,9 @@ test.describe('touch controls', () => {
     const simultaneous = page.getByLabel('Усі завдання аркуша одночасно');
     await simultaneous.check();
     await expect(page.getByText(/Бракує фігур/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Грати онлайн' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Грати на екрані' })).toBeDisabled();
     await simultaneous.uncheck();
-    await page.getByRole('button', { name: 'Грати онлайн' }).tap();
+    await page.getByRole('button', { name: 'Грати на екрані' }).tap();
     await expect(page.locator('app-number-shape-problem svg')).toHaveCount(2);
     const [a, b] = await page
       .locator('app-number-shape-problem svg')
@@ -122,7 +122,7 @@ test('a wrong answer stays marked and a right one shows ✓, with a switchable s
     .locator('.problem svg')
     .first()
     .evaluate((el) => String(el.querySelectorAll('circle').length));
-  await page.getByRole('button', { name: 'Грати онлайн' }).click();
+  await page.getByRole('button', { name: 'Грати на екрані' }).click();
   const group = page.getByRole('group', { name: 'Вибери відповідь' });
   const wrong = String((Number(answer) + 1) % 21);
   const sound = page.getByRole('button', { name: 'Звукові сигнали' });
@@ -142,7 +142,7 @@ test('a wrong answer stays marked and a right one shows ✓, with a switchable s
   await sound.click();
   await expect(sound).toHaveAttribute('aria-pressed', 'false');
   await page.reload();
-  await page.getByRole('button', { name: 'Грати онлайн' }).click();
+  await page.getByRole('button', { name: 'Грати на екрані' }).click();
   await expect(page.getByRole('button', { name: 'Звукові сигнали' })).toHaveAttribute(
     'aria-pressed',
     'false',
@@ -153,7 +153,7 @@ test('sign answers are marked with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/number-shapes');
   await page.getByLabel('Тип завдання').selectOption('compare');
-  await page.getByRole('button', { name: 'Грати онлайн' }).click();
+  await page.getByRole('button', { name: 'Грати на екрані' }).click();
   const group = page.getByRole('group', { name: 'Вибери відповідь' });
   const [a, b] = await page
     .locator('app-number-shape-problem svg')
@@ -174,7 +174,7 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/number-shapes');
     await page.getByLabel('Тип завдання').selectOption('number');
-    await page.getByRole('button', { name: 'Грати онлайн' }).click();
+    await page.getByRole('button', { name: 'Грати на екрані' }).click();
     // The default worksheet only uses values up to 10, so 20 is always a wrong answer.
     await page.getByRole('button', { name: '20', exact: true }).click();
     const missed = page.getByRole('button', { name: '20, спробуй ще раз', exact: true });
@@ -204,7 +204,7 @@ for (const [width, height] of [
     await page.getByLabel('Показати числа на фігурах').check();
     for (const kind of ['number', 'find', 'add', 'compose', 'compare']) {
       await page.getByLabel('Тип завдання').selectOption(kind);
-      await page.getByRole('button', { name: 'Грати онлайн' }).click();
+      await page.getByRole('button', { name: 'Грати на екрані' }).click();
       const dialog = page.getByRole('dialog', { name: /Числові фігури/ });
       const answers = dialog.locator('.choices button');
       await expect(answers.first()).toBeVisible();
@@ -274,7 +274,7 @@ for (const [width, height] of [
     expect(await horizontalOverflow(page)).toBe(0);
     for (const kind of ['number', 'find']) {
       await page.getByLabel('Тип завдання').selectOption(kind);
-      await page.getByRole('button', { name: 'Грати онлайн' }).click();
+      await page.getByRole('button', { name: 'Грати на екрані' }).click();
       const answers = page.getByRole('group', { name: 'Вибери відповідь' }).getByRole('button');
       const plate = page.locator('app-number-shape-problem svg');
       await expect(answers).toHaveCount(2);
@@ -311,7 +311,7 @@ test('four plates to choose from fit the narrowest phone', async ({ page }) => {
   await page.goto('/number-shapes');
   await page.getByLabel('Тип завдання').selectOption('find');
   await page.getByLabel('Скільки відповідей на вибір у грі').selectOption({ label: '4' });
-  await page.getByRole('button', { name: 'Грати онлайн' }).click();
+  await page.getByRole('button', { name: 'Грати на екрані' }).click();
   const plates = page.locator('.pieces button');
   await expect(plates).toHaveCount(4);
   for (const plate of await plates.all()) await expectInsideViewport(page, plate);

@@ -53,7 +53,7 @@ export class SymbolInUseError extends Error implements SymbolUsage {
     keyringSetIds,
   }: SymbolUsage) {
     super(
-      'Цей символ використовується на дошках, у соціальних історіях, на дошках спілкування, у шкалах, у паспортах дитини або в наборах карток на брелок.',
+      'Цей символ використовується на дошках, у соціальних історіях, на дошках спілкування, у шкалах, у паспортах дітей або в наборах карток на брелок.',
     );
     this.boardIds = [...boardIds];
     this.storyIds = [...storyIds];

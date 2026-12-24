@@ -1109,7 +1109,7 @@ const FOOD: VocabularyEntry[] = [
   },
   {
     uk: 'шумівка',
-    aliases: ['шумілки', 'сітчаста ложка'],
+    aliases: ['шумівки', 'сітчаста ложка'],
     en: ['skimmer', 'slotted spoon', 'strainer'],
     arasaacId: 3289,
     category: 'food',
@@ -2344,8 +2344,8 @@ const SCHOOL: VocabularyEntry[] = [
     category: 'school',
   },
   {
-    uk: 'проектор',
-    aliases: ['проектори', 'проектор для класу'],
+    uk: 'проєктор',
+    aliases: ['проєктори', 'проєктор для класу', 'проектор', 'проектори'],
     en: ['projector'],
     arasaacId: 8202,
     category: 'school',
@@ -9521,7 +9521,7 @@ const HOME: VocabularyEntry[] = [
   },
   {
     uk: 'шланг',
-    aliases: ['шланга', 'шлангом', 'шлангі'],
+    aliases: ['шланга', 'шлангом', 'шланги'],
     en: ['hose', 'garden hose'],
     arasaacId: 2929,
     category: 'home',
@@ -9633,7 +9633,7 @@ const HOME: VocabularyEntry[] = [
   },
   {
     uk: 'тачка',
-    aliases: ['тачки', 'тачку', 'тачкою', 'колісниця'],
+    aliases: ['тачки', 'тачку', 'тачкою'],
     en: ['wheelbarrow'],
     arasaacId: 5947,
     category: 'home',
@@ -13420,8 +13420,8 @@ const SPORT: VocabularyEntry[] = [
     category: 'sport',
   },
   {
-    uk: 'міні-гольф',
-    aliases: ['мінігольф', 'гра в міні-гольф'],
+    uk: 'мінігольф',
+    aliases: ['гра в мінігольф', 'міні-гольф'],
     en: ['minigolf', 'miniature golf'],
     arasaacId: 38547,
     category: 'sport',

@@ -21,7 +21,7 @@ export class BoardConflictError extends Error {}
 const titles: Record<BoardType, string> = {
   firstThen: 'Спочатку / Потім',
   schedule: 'Візуальний розклад',
-  token: 'Дошка жетонів',
+  token: 'Жетонна дошка',
   choice: 'Дошка вибору',
   week: 'Тиждень',
 };
@@ -167,7 +167,7 @@ export class BoardRepository {
         break;
       case 'choice':
         board.items = Array.from({ length: 3 }, emptyItem);
-        board.header = 'Я хочу...';
+        board.header = 'Я хочу…';
         break;
     }
     const { boards, childProfiles, symbols } = this.db;

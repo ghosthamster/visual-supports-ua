@@ -58,7 +58,7 @@ describe('BoardRepository', () => {
       reward: { symbolId: null, done: false },
     });
     const choice = await repo.create('choice');
-    expect(choice.header).toBe('Я хочу...');
+    expect(choice.header).toBe('Я хочу…');
     expect(choice.items).toHaveLength(3);
     expect(await repo.get(choice.id)).toEqual(choice);
     expect(await repo.list()).toHaveLength(4);

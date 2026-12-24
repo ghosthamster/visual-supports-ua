@@ -4,13 +4,13 @@ import type { HAIR_OPTIONS, SKIN_OPTIONS } from '../../core/models';
 export const SKIN_LABELS: Record<(typeof SKIN_OPTIONS)[number], string> = {
   white: 'Світла',
   black: 'Темна',
-  assian: 'Азійська',
-  mulatto: 'Смаглява',
-  aztec: 'Мідна',
+  assian: 'Світло-золотиста',
+  mulatto: 'Світло-коричнева',
+  aztec: 'Смаглява',
 };
 
 export const HAIR_LABELS: Record<(typeof HAIR_OPTIONS)[number], string> = {
-  blonde: 'Світле',
+  blonde: 'Біляве',
   brown: 'Каштанове',
   darkBrown: 'Темно-каштанове',
   gray: 'Сиве',

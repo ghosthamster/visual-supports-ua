@@ -31,7 +31,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   {
     id: 'auto',
     labelUk: 'Авто',
-    shortDescriptionUk: 'Слідує налаштуванню системи (День або Ніч)',
+    shortDescriptionUk: 'За налаштуванням системи (День або Ніч)',
   },
   {
     id: 'day',

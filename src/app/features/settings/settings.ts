@@ -15,6 +15,7 @@ import { catchError, from, map, of } from 'rxjs';
 import { type AppSettings, HAIR_OPTIONS, SKIN_OPTIONS } from '../../core/models';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { SettingsService } from '../../core/services/settings.service';
+import { HAIR_LABELS } from '../symbols/symbol-options';
 import { BackupPanel } from './backup-panel';
 import { NumberShapePanel } from './number-shape-panel';
 import { OfflineVoicePanel } from './offline-voice-panel';
@@ -80,15 +81,7 @@ export class Settings {
     mulatto: 'Світло-коричневий',
     aztec: 'Смаглявий',
   };
-  protected readonly hairNames = {
-    blonde: 'Біляве',
-    brown: 'Каштанове',
-    darkBrown: 'Темно-каштанове',
-    gray: 'Сиве',
-    darkGray: 'Темно-сіре',
-    red: 'Руде',
-    black: 'Чорне',
-  };
+  protected readonly hairNames = HAIR_LABELS;
 
   constructor() {
     void this.load();

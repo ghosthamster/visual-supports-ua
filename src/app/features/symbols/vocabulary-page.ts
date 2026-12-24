@@ -4,6 +4,7 @@ import { type VocabularyCategory, type VocabularyEntry } from '../../data/vocabu
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { VocabularyService } from '../../core/services/vocabulary.service';
 import { CATEGORY_LABELS } from '../../data/category-labels';
+import { shownAliases } from '../../data/vocabulary-search-only';
 
 interface Group {
   category: string;
@@ -33,6 +34,7 @@ export class VocabularyPage {
   /** The full dictionary is a lazy chunk: empty until it has loaded. */
   private readonly vocabulary = computed(() => this.dictionary.entries() ?? []);
 
+  protected readonly shownAliases = shownAliases;
   protected readonly filter = signal('');
   protected readonly onlyMissing = signal(false);
   protected readonly loading = computed(() => this.dictionary.entries() === null);
