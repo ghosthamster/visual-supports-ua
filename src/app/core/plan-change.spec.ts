@@ -6,6 +6,7 @@ import {
   isReplacement,
   moveStep,
   placeStep,
+  removeStep,
   restoreStep,
   tidyPlan,
   usualPlan,
@@ -65,6 +66,12 @@ describe('a change of plan', () => {
     expect(move('ab-+xc', 0, 1)).toEqual(['b-+xac', 2]);
     expect(move('a-+xc', 1, -1)).toBeUndefined();
     expect(move('ca-+x', 1, 1)).toBeUndefined();
+  });
+
+  it('gives the replacement of a deleted card to no other cancelled one', () => {
+    expect(text(removeStep(plan('p-a-+xb'), 1))).toBe('p-xb');
+    expect(text(removeStep(plan('a-+x-+yb'), 1))).toBe('a-+yb');
+    expect(text(removeStep(plan('ba-+x'), 0))).toBe('a-+x');
   });
 
   it('drops marks that mean nothing any more', () => {

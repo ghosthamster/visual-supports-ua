@@ -97,6 +97,17 @@ export function restoreStep(items: readonly BoardItem[], index: number, min = 0)
   return padded(kept, min);
 }
 
+/**
+ * Takes the card out for good. What stood in for it is then an ordinary step: a cancelled card just
+ * before must not take it over. When a replacement leaves, the next one stands in for the same step.
+ */
+export function removeStep(items: readonly BoardItem[], index: number): BoardItem[] {
+  const own = isReplacement(items, index);
+  return items.flatMap((item, i) =>
+    i === index ? [] : [i === index + 1 && !own ? without(item, 'replaces') : item],
+  );
+}
+
 /** Puts a new step after this one (and its replacement), or in its stead. */
 export function placeStep(
   items: readonly BoardItem[],

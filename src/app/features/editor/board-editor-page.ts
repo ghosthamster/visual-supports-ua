@@ -28,6 +28,7 @@ import {
   MIN_SCHEDULE_CARDS,
   moveStep,
   placeStep,
+  removeStep,
   restoreStep,
   stepBlock,
   tidyPlan,
@@ -586,7 +587,7 @@ export class BoardEditorPage {
     const index = this.target();
     const board = this.session.board()!;
     if (index === 'reward' || this.entries().length <= limits[board.type][0]) return;
-    this.changeItems(this.entries().filter((_, i) => i !== index));
+    this.changeItems(removeStep(this.entries(), index));
     this.cardStatus.set('Картку видалено');
     afterNextRender(
       () => {
