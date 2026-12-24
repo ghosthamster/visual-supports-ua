@@ -55,7 +55,7 @@ test('no question of the browser comes up over the child’s screen', async ({ p
   await page.waitForTimeout(1500);
   expect(await asked(page)).toBe(0);
 
+  // The adult is back: now, and not only after the next start.
   await exitAsAdult(page);
-  await page.reload();
   await expect.poll(() => asked(page)).toBe(1);
 });

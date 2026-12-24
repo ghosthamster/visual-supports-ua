@@ -158,6 +158,27 @@ describe('StorageHealthService', () => {
     expect(storage.persist).toHaveBeenCalledOnce();
   });
 
+  it('asks as soon as a child session ends when it was open at the start', async () => {
+    const storage = manager();
+    const service = create(storage);
+    const session = TestBed.inject(KidSession);
+    await TestBed.inject(BoardRepository).create('schedule');
+    session.start();
+    service.start();
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.usage()).toBeDefined());
+    expect(storage.persist).not.toHaveBeenCalled();
+    session.end();
+    TestBed.tick();
+    await vi.waitFor(() => expect(storage.persist).toHaveBeenCalledOnce());
+    session.start();
+    TestBed.tick();
+    session.end();
+    TestBed.tick();
+    await settle();
+    expect(storage.persist).toHaveBeenCalledOnce();
+  });
+
   it('asks right after the first thing a teacher saves', async () => {
     const storage = manager();
     const service = create(storage);
