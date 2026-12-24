@@ -30,7 +30,7 @@ import {
   resolveKidTiles,
 } from '../../features/kid-home/kid-home-config';
 import { KidHomeStore } from '../../features/kid-home/kid-home-store';
-import { type DatedItem, withSafeContentEdit } from '../content-edit';
+import { type DatedItem, stampedOver, withSafeContentEdit } from '../content-edit';
 import { announceDataCleared } from '../data-cleared';
 import { inMemory, readablePicture } from '../in-memory';
 import { normalizeNumberShapeSettings } from '../number-shapes';
@@ -1306,7 +1306,13 @@ export class BackupService {
       if (local && silentAbout(kind, parsed)) MERGE_KINDS[kind].keepLocalClips(incoming, local);
     }
     for (const key of MERGE_KIND_KEYS) {
-      const rows = taken.filter(({ kind }) => kind === key).map(({ incoming }) => incoming);
+      const rows = taken
+        .filter(({ kind }) => kind === key)
+        .map((row) =>
+          row.local && row.incoming.id === row.local.id
+            ? stampedOver(row.local, row.incoming)
+            : row.incoming,
+        );
       await MERGE_KINDS[key].table(db).bulkPut(rows);
     }
     // The recordings of local versions that gave way may now be unused. This runs after every owner

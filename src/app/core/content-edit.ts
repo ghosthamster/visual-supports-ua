@@ -84,6 +84,21 @@ export function stampedAside<T extends DatedItem>(stored: T, next: T, updatedAt:
   return { ...next, updatedAt, contentEdit: { at: contentTime(stored) + 1, revision: updatedAt } };
 }
 
+/**
+ * `incoming`, about to be stored over `stored` by a merge. Its last edit is as old as it was, but the
+ * write is a new one here: an open editor or show mode takes only a later `updatedAt` for a change,
+ * and a tick made here may be later than the edit in the file.
+ */
+export function stampedOver<T extends DatedItem>(stored: T, incoming: T): T {
+  if (incoming.updatedAt > stored.updatedAt) return incoming;
+  const updatedAt = stored.updatedAt + 1;
+  return {
+    ...incoming,
+    updatedAt,
+    contentEdit: { at: contentTime(incoming), revision: updatedAt },
+  };
+}
+
 /** The dates of an item from a file: only a sound `contentEdit` is taken over, field by field. */
 export function withSafeContentEdit<T extends DatedItem>(item: T): T {
   const { contentEdit } = item;

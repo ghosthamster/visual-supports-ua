@@ -224,6 +224,43 @@ test('the question before a merge fits a phone, large text, the keyboard and a s
   await expect(page.getByRole('button', { name: 'Відновити' })).toBeFocused();
 });
 
+test('an editor open in another tab takes a merged board that is older than its last tick', async ({
+  page: editor,
+}) => {
+  await openWithBoard(editor);
+  const newer = (label: string) =>
+    manyBoards(editor, 1, (board) => {
+      Object.assign(board, { id: 'walk', updatedAt: board.updatedAt + 1000 });
+      board.items[0].label = label;
+    });
+  const [first, second] = [await newer('Синя куртка'), await newer('Червона куртка')];
+  const file: BackupFile = JSON.parse(second.buffer.toString());
+  file.boards[0].updatedAt += 1000;
+  second.buffer = Buffer.from(JSON.stringify(file));
+  // The tick is later than both edits.
+  await editor.clock.install({ time: Date.now() + 60_000 });
+  await tick(editor, 0);
+  await editor.goto('/board/walk/edit');
+  await expect(card(editor, 1)).toHaveAccessibleName(/Куртка/);
+
+  const settings = await editor.context().newPage();
+  const merge = async (copy: typeof first) => {
+    await (await review(settings, copy)).getByRole('button', { name: 'Об’єднати' }).click();
+    await expect(settings.getByText('Замінено новішими з копії: 1')).toBeVisible();
+  };
+  await merge(first);
+  await editor.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(card(editor, 1)).toHaveAccessibleName(/Синя куртка/);
+
+  // Typed over the version before the merge: nothing is overwritten, and the editor says so.
+  await merge(second);
+  await editor.getByLabel('Назва дошки').fill('Моя назва');
+  await expect(editor.getByRole('alert')).toBeVisible();
+  expect(await titles(editor)).toEqual(['Прогулянка']);
+  expect((await stored(editor)).label).toBe('Червона куртка');
+  await settings.close();
+});
+
 /** Keeps every other write to the boards waiting until `release()` is called in the page. */
 async function holdBoards(page: Page): Promise<void> {
   await page.evaluate(

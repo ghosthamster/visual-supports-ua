@@ -5,6 +5,7 @@ import {
   type DatedItem,
   stamped,
   stampedAside,
+  stampedOver,
   withSafeContentEdit,
 } from './content-edit';
 
@@ -51,6 +52,15 @@ describe('the time of the last content edit', () => {
     const ticked = stamped(item, { ...item, items: [{ done: true }] }, 200);
     const swapped = stampedAside(ticked, { ...ticked, title: 'Інша' }, 201);
     expect([swapped.updatedAt, contentTime(swapped)]).toEqual([201, 101]);
+  });
+
+  it('stays as old as it was when a merge writes it over a later tick', () => {
+    const edited: Item = { ...item, title: 'Вечір', updatedAt: 150 };
+    const ticked = stamped(item, { ...item, items: [{ done: true }] }, 200);
+    const merged = stampedOver(ticked, edited);
+    expect([merged.title, merged.updatedAt, contentTime(merged)]).toEqual(['Вечір', 201, 150]);
+    expect(withSafeContentEdit(merged)).toEqual(merged);
+    expect(stampedOver(item, edited)).toBe(edited);
   });
 
   it('compares content whatever the order of the fields, and no caption is an empty one', () => {

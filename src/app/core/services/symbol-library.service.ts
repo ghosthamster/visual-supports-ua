@@ -389,7 +389,8 @@ export class SymbolLibraryService implements OnDestroy {
           const { table, clear, recordings: clipsOf } = SYMBOL_OWNERS[key];
           for (const item of items[key]) {
             clips.push(...(clipsOf?.(item) ?? []));
-            await table(this.db).put(clear(item, id, now));
+            const cleared = clear(item, id, now);
+            await table(this.db).put(stampedAside(item, cleared, cleared.updatedAt));
           }
         }
         // Cleared cells and cards that lose their word take their teacher recordings with them,

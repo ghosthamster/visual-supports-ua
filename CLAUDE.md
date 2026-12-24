@@ -110,14 +110,15 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     a tick. `contentEdit` (`core/content-edit.ts`) holds the time of the last edit after a write that
     left the content alone. A new save path of a board, story, communication board, scale, passport or
     keyring set stores `stamped(stored, next)`, which sees by itself whether the content changed; a
-    change to many items at once (`replaceEverywhere`, a deleted profile) uses `stampedAside`. A new
+    change to many items at once (`replaceEverywhere`, a deleted profile or picture) uses `stampedAside`. A new
     field that is progress or a switch of show mode joins `NOT_CONTENT` there. Without `contentEdit`,
     or with one of another revision (an older app wrote the item), `updatedAt` counts. So it needs no
     backup schema number and no Dexie version.
   - A new kind of item that a merge compares joins `MERGE_KINDS` (`core/services/backup-merge.ts`) and
     `backup-merge.spec.ts`. `inspectBackup` and the merge use the same `planMerge`, so the dialog says
     what will happen. Equal content is never written: this device keeps its own ticks. Profiles,
-    settings and picture names stay as they are here.
+    settings and picture names stay as they are here. A version that replaces the one here gets a later
+    `updatedAt` (`stampedOver`): an open editor or show mode sees a change only by that.
   - Inside a Dexie transaction, read first and compare after: over a long chain of `await`s that touch
     no table Dexie forgets the transaction, and the next write runs outside it.
   - Browser-storage keys (`localStorage`/`sessionStorage`) live only in `src/app/core/app-storage.ts`;

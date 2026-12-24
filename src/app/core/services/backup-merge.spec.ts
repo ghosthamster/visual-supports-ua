@@ -124,6 +124,23 @@ describe('merging two devices that both went on', () => {
       await assertIntegrity(db);
     });
 
+    it('moves the date on, so that an editor open in another tab notices', async () => {
+      const { board } = await schedule();
+      const file = await diverge(
+        () => edit(board),
+        () => tick(board),
+      );
+      const ticked = (await boards.get(board.id))!;
+      const [incoming] = (await parsed(file)).boards;
+      expect(incoming.updatedAt).toBeLessThan(ticked.updatedAt);
+      await merge(file);
+      const merged = (await boards.get(board.id))!;
+      expect(merged.updatedAt).toBeGreaterThan(ticked.updatedAt);
+      // Only the date of the write: the edit is as old as it was.
+      expect(contentTime(merged)).toBe(contentTime(incoming));
+      await expect(boards.save({ ...ticked, title: 'Стара' })).rejects.toThrow();
+    });
+
     it('keeps the edit made here, with its recording', async () => {
       const { board } = await schedule();
       let mine = '';
@@ -326,6 +343,29 @@ describe('merging two devices that both went on', () => {
       expect((await question(file)).differing).toEqual([]);
       await merge(file);
       expect(await snapshot(db)).toEqual(before);
+    });
+
+    it('a deleted picture does not make its items newer than an edit made there', async () => {
+      const { boards: seeded } = await seedRichData(db);
+      const library = TestBed.inject(SymbolLibraryService);
+      const file = await diverge(
+        () => boards.rename(seeded.schedule.id, 'Зміна'),
+        async () => {
+          await boards.setDone(seeded.schedule, 0, true);
+          const usage = await library.findUsage('photo:p');
+          await library.deleteSafely('photo:p', {
+            confirmedBoardIds: usage.boardIds,
+            confirmedStoryIds: usage.storyIds,
+            confirmedTalkBoardIds: usage.talkBoardIds,
+            confirmedScaleIds: usage.scaleIds,
+            confirmedPassportIds: usage.passportIds,
+            confirmedKeyringSetIds: usage.keyringSetIds,
+          });
+        },
+      );
+      await merge(file);
+      expect((await boards.get(seeded.schedule.id))!.title).toBe('Зміна');
+      await assertIntegrity(db);
     });
 
     it('a deleted profile does not make its boards newer than an edit made there', async () => {
