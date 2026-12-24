@@ -214,6 +214,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     `scripts/build-vocabulary-pins.mjs`), which has no aliases.
   - Search goes through `VocabularyService`.
   - A test fails if the pin index is stale.
+- **The picture must show the step**, not a word near it: «закрити кран» is not a closing window.
+  Look at the pictogram before you pin it. For one special step add a dictionary entry; change a
+  word's own picture only if it is wrong everywhere. `src/app/data/ready-pictures.spec.ts` pins the
+  corrected pairs and fails when one item shows the same picture under two captions.
 
 ## Build pipeline (`npm run build`)
 

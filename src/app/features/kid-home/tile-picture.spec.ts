@@ -18,6 +18,13 @@ import {
   talkPicture,
 } from './tile-picture';
 
+/** Pictures only the copies saved before the ready item was corrected still have. */
+const OLDER_COPIES = new Set([
+  'Лягти спати: ліжко',
+  'Їхати автобусом: автобус',
+  'Перерва в школі: перерва',
+]);
+
 const pin = (word: string) => `arasaac:${findPin(word)!.arasaacId}`;
 
 function board(title: string, words: readonly (string | [string, string])[]): Board {
@@ -74,6 +81,7 @@ describe('tile pictures', () => {
         expect(ready, `${kind} «${title}»`).toBeDefined();
         for (const [word, id] of Object.entries(pins)) {
           expect(findPin(word)?.arasaacId, word).toBe(id);
+          if (OLDER_COPIES.has(`${title}: ${word}`)) continue;
           expect(ready!.ids, `${title}: ${word}`).toContain(`arasaac:${id}`);
         }
         expect(ready!.tile, title).toBe(`arasaac:${Object.values(pins)[0]}`);
@@ -97,6 +105,10 @@ describe('tile pictures', () => {
     }
     expect(tileOf('talk', 'Лікар')).toBe(pin('лікар'));
     expect(tileOf('scale', 'Мій біль')).toBe(pin('мені боляче'));
+  });
+
+  it('the evening board and the bedtime board have different pictures', () => {
+    expect(tileOf('board', 'Лягти спати')).not.toBe(tileOf('board', 'Вечірня рутина'));
   });
 
   it('the shelter pack has five different pictures', () => {

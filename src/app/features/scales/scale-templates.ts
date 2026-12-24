@@ -54,7 +54,7 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
         color: GREEN_2,
         label: 'Шепіт',
         description: 'Говорю дуже тихо, чутно лише поруч.',
-        vocabularyKey: 'тихо',
+        vocabularyKey: 'шепотіти',
         strategy: 'Підходжу ближче, коли хочу щось сказати.',
       },
       {
@@ -340,7 +340,7 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
         color: GREEN_2,
         label: 'Легке хвилювання',
         description: 'З’являються дрібні сумніви, але ще легко зосередитися.',
-        vocabularyKey: 'запитати',
+        vocabularyKey: 'розгублений',
         strategy: 'Запитую дорослого або дивлюся на розклад дня.',
       },
       {
@@ -398,7 +398,7 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
         color: AMBER_3,
         label: 'Легка втома',
         description: 'Увага трохи розсіюється, хочеться перевести подих.',
-        vocabularyKey: 'перерва',
+        vocabularyKey: 'позіхати',
         strategy: 'Роблю коротку паузу, п’ю воду й розминаю плечі.',
       },
       {
@@ -533,7 +533,7 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
         color: TRI_GREEN_1,
         label: 'Зручна відстань',
         description: 'Навколо достатньо місця, мені спокійно поруч з іншими.',
-        vocabularyKey: 'спокійний',
+        vocabularyKey: 'тримати відстань',
         strategy: 'Можна комфортно спілкуватися й гратися разом.',
       },
       {
@@ -575,7 +575,7 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
         color: GREEN_2,
         label: 'Зрозуміло',
         description: 'Потрібна увага, але я знаю, з чого почати.',
-        vocabularyKey: 'завдання',
+        vocabularyKey: 'правильно',
         strategy: 'Виконую завдання крок за кроком.',
       },
       {
