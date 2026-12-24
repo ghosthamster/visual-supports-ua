@@ -303,6 +303,8 @@ for (const viewport of [
       const last = button.locator('.level-strategy, .level-desc, .level-label').last();
       await last.scrollIntoViewIfNeeded();
       const lastBox = (await last.boundingBox())!;
+      // The page scrolls each level to about the same spot, where a quick second tap is ignored.
+      await page.waitForTimeout(550);
       await page.mouse.click(lastBox.x + 6, lastBox.y + lastBox.height - 3);
       for (let j = 0; j < count; j++) {
         await expect(buttons.nth(j), `tap on level ${i + 1} → level ${j + 1}`).toHaveAttribute(

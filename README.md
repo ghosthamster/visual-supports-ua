@@ -118,7 +118,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Card sets (`/sets`, «Набори карток»):** **59 ready-made printable card sets** with S/M/L
   sizes, borders coloured by word type (Fitzgerald key), and cut/key-ring guides.
 - **Classroom & child tools:** visual timer (`/timer`, goes on after a reload), child-facing home screen (`/kid`,
-  «Дитячий екран») with guarded exit that the installed app reopens after a relaunch (its tiles go
+  «Дитячий екран», where a finished item leads back to the tiles) with guarded exit that the installed app reopens after a relaunch (its tiles go
   into backups, schema 10; an empty setup page offers games, the timer and ready boards and stories
   to begin with), custom symbols and photos (`/symbols`), 4 colour themes +
   auto (`/themes`), and voice, profile, and backup settings (`/settings`).

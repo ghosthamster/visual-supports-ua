@@ -154,11 +154,22 @@
           <p class="end-story-name">{{ story.title }}</p>
           <p class="end-subtitle">Ми дійшли до кінця історії крок за кроком.</p>
           <div class="end-actions">
-            <button type="button" class="nav-btn nav-btn--prev" (click)="prev()">
-              <span aria-hidden="true">←</span>
-              <span>Назад</span>
-            </button>
-            <button type="button" class="nav-btn nav-btn--next" (click)="restart()">
+            @if (session.fromKid()) {
+              <!-- Two choices are enough for a child; a swipe still turns back to the last page. -->
+              <app-kid-return />
+            } @else {
+              <button type="button" class="nav-btn nav-btn--prev" (click)="prev()">
+                <span aria-hidden="true">←</span>
+                <span>Назад</span>
+              </button>
+            }
+            <button
+              type="button"
+              class="nav-btn"
+              [class.nav-btn--next]="!session.fromKid()"
+              [class.nav-btn--prev]="session.fromKid()"
+              (click)="restart()"
+            >
               Читати ще раз
             </button>
           </div>

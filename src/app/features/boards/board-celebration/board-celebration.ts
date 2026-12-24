@@ -4,12 +4,16 @@ import {
   Component,
   effect,
   ElementRef,
+  inject,
   input,
   output,
   Signal,
   signal,
   viewChild,
 } from '@angular/core';
+import { RepeatedTap } from '../../../core/repeated-tap';
+import { KidReturn } from '../../kid-home/kid-return';
+import { KidSession } from '../../kid-home/kid-session';
 import { reducedMotionSignal } from '../board-motion';
 import { BoardMode } from '../board-ui.types';
 
@@ -58,6 +62,7 @@ export function useCelebrationState(
  */
 @Component({
   selector: 'app-board-celebration',
+  imports: [KidReturn],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-reduced-motion]': 'reducedMotion()',
@@ -131,6 +136,14 @@ export function useCelebrationState(
       color: var(--color-text, #1c242b);
     }
 
+    .celebration-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(0.75rem, 2vh, 1.5rem);
+    }
+
     .celebration-reset-btn {
       appearance: none;
       display: inline-flex;
@@ -147,6 +160,13 @@ export function useCelebrationState(
       font-weight: var(--weight-extrabold, 800);
       cursor: pointer;
       box-shadow: var(--shadow-md, 0 4px 12px rgb(0 0 0 / 12%));
+
+      /* In a child session the way back to the tiles is the main button. */
+      &.is-second {
+        background: var(--color-surface, #ffffff);
+        color: var(--color-primary, #1b6b63);
+        box-shadow: none;
+      }
 
       &:hover {
         opacity: 0.94;
@@ -228,9 +248,18 @@ export function useCelebrationState(
       </div>
       <h2 class="celebration-heading" role="status" aria-live="polite">{{ heading() }}</h2>
       <ng-content />
-      <button #resetBtn type="button" class="celebration-reset-btn" (click)="resetBoard.emit()">
-        {{ resetLabel() }}
-      </button>
+      <div class="celebration-actions">
+        <app-kid-return />
+        <button
+          #resetBtn
+          type="button"
+          class="celebration-reset-btn"
+          [class.is-second]="kid()"
+          (click)="reset($event)"
+        >
+          {{ resetLabel() }}
+        </button>
+      </div>
     </div>
   `,
 })
@@ -242,9 +271,18 @@ export class BoardCelebration implements AfterViewInit {
 
   readonly resetBoard = output<void>();
 
+  protected readonly kid = inject(KidSession).active;
+  private readonly taps = new RepeatedTap();
+
   protected readonly reducedMotion = reducedMotionSignal();
 
+  protected reset(event: Event): void {
+    if (!this.taps.isRepeat(event)) this.resetBoard.emit();
+  }
+
   ngAfterViewInit(): void {
+    // «Ще раз» may appear right under the tap on the last card.
+    this.taps.start();
     this.resetBtnRef()?.nativeElement.focus();
   }
 }

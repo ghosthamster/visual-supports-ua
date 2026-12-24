@@ -105,7 +105,7 @@
                     [fontFamily]="style().fontFamily"
                     [showVelcroDot]="mode() === 'print'"
                     (pick)="onPick(step.index)"
-                    (activate)="onToggleDone(step.index)"
+                    (activate)="onTapDone(step.index, $event)"
                   />
                 </div>
 
@@ -121,7 +121,7 @@
                             ? 'Зняти позначку Готово для кроку ' + (step.filledNumber ?? step.index + 1)
                             : 'Позначити Готово для кроку ' + (step.filledNumber ?? step.index + 1)
                         "
-                        (click)="onToggleDone(step.index)"
+                        (click)="onTapDone(step.index, $event)"
                       >
                         @if (step.item.done) {
                           <span class="done-badge" aria-hidden="true">✓</span>
@@ -244,7 +244,7 @@
                     [fontFamily]="style().fontFamily"
                     [showVelcroDot]="false"
                     (pick)="onPick(step.index)"
-                    (activate)="onToggleDone(step.index)"
+                    (activate)="onTapDone(step.index, $event)"
                   />
                 </li>
               }
@@ -269,6 +269,7 @@
 
     @if (!isNowNextMode() && !isStepMode() && allDone() && !showCelebration()) {
       <div class="board-finished-bar">
+        <app-kid-return />
         <button type="button" class="board-finished-btn" (click)="resetAllDone()">Ще раз</button>
       </div>
     }

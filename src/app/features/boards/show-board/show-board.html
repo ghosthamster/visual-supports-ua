@@ -26,7 +26,7 @@
             (pointerup)="onActionPointerUp()"
             (pointerleave)="onActionPointerCancel()"
             (pointercancel)="onActionPointerCancelled()"
-            (click)="onActionClick('reset')"
+            (click)="onActionClick('reset', $event)"
           >
             <span
               class="hold-fill"
@@ -129,14 +129,14 @@
           type="button"
           class="corner-btn show-btn--exit"
           [class.is-holding]="holdingAction() === 'exit'"
-          aria-label="Вийти з режиму показу. Утримуйте, двічі натисніть Enter або Esc"
+          aria-label="Вийти з режиму показу. Утримуйте, натисніть двічі або Esc"
           title="Утримуйте, щоб вийти (або Esc / двічі Enter)"
           (contextmenu)="$event.preventDefault()"
           (pointerdown)="onActionPointerDown('exit', $event)"
           (pointerup)="onActionPointerUp()"
           (pointerleave)="onActionPointerCancel()"
           (pointercancel)="onActionPointerCancelled()"
-          (click)="onActionClick('exit')"
+          (click)="onActionClick('exit', $event)"
         >
           <span
             class="hold-fill exit-hold-fill"

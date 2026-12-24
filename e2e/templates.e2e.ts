@@ -3,6 +3,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 import { launchKidScreen } from './kid-helpers';
 
+/** Longer than the pause in which a child's second tap on the same spot is ignored. */
+const deliberate = (page: Page) => page.waitForTimeout(600);
+
 /** The gallery tile for a template, found by its title. */
 const tile = (page: Page, title: string | RegExp) =>
   page.locator('.template-tile').filter({ hasText: title });
@@ -112,6 +115,7 @@ test.describe('ready boards gallery', () => {
     await expect(dialog.getByText('Крок 1 з 7')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Назад' })).toBeDisabled();
     await expect(next).toBeFocused();
+    await deliberate(page);
     await next.click();
     await expect(dialog.getByText('Крок 2 з 7')).toBeVisible();
 
@@ -131,10 +135,12 @@ test.describe('ready boards gallery', () => {
     await expect(dialog.locator('.card-label', { hasText: 'ЧИСТІ РУКИ' })).toBeVisible();
 
     // Last step: the gentle finish screen of the other views.
+    await deliberate(page);
     await dialog.getByRole('button', { name: 'Готово, далі' }).click();
     await expect(dialog.getByText('Усе зроблено! Молодець!')).toBeVisible();
 
     // «Ще раз» starts over from the first step; every step was ticked off meanwhile.
+    await deliberate(page);
     await dialog.getByRole('button', { name: 'Ще раз' }).click();
     await expect(dialog.getByText('Крок 1 з 7')).toBeVisible();
     await expect(dialog.locator('.card-label', { hasText: 'ВІДКРИТИ КРАН' })).toBeVisible();
@@ -164,6 +170,7 @@ test.describe('ready boards gallery', () => {
     for (let step = 1; step <= 7; step++) {
       await expect(dialog.getByText(`Крок ${step} з 7`)).toBeVisible();
       await dialog.getByRole('button', { name: 'Готово, далі' }).click();
+      await deliberate(page);
     }
     await expect(dialog.getByText('Усе зроблено! Молодець!')).toBeVisible();
   });

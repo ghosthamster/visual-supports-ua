@@ -14,12 +14,18 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { isAssistiveClick } from '../../../core/assistive-click';
 import { ignoreHoldRelease } from '../../../core/hold-release';
 import { reducedMotionSignal } from '../board-motion';
 import { ShowSoundService } from '../show-sound.service';
 
 export const SHOW_EXIT_HOLD_MS = 1000;
 export const SHOW_EXIT_DOUBLE_TAP_MS = 450;
+/**
+ * The same second press from the keyboard, a switch or a screen reader. Its user hears the hint
+ * first and cannot press twice in a moment. A finger or a mouse never gets this much time.
+ */
+export const SHOW_EXIT_ASSISTIVE_MS = 8000;
 const EXIT_HINT_HIDE_MS = 2600;
 const HOLD_PROGRESS_STEPS = 3;
 /** How long after pointerup a hold-completion marker may swallow the trailing click. */
@@ -109,6 +115,9 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   protected readonly holdingAction = signal<GuardedAction | null>(null);
   protected readonly hintAction = signal<GuardedAction | null>(null);
   protected readonly holdStep = signal(0);
+  private lastAssistiveTap: Record<GuardedAction, number> = { exit: 0, reset: 0 };
+  /** The hint asks a user who cannot hold for the second press. */
+  private readonly pressAgain = signal<GuardedAction | null>(null);
   protected readonly reducedMotion = reducedMotionSignal();
 
   protected readonly holdStepScale = computed(() =>
@@ -119,6 +128,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
     if (this.reducedMotion() && this.holdingAction() === 'exit' && this.holdStep() > 0) {
       return `Утримуйте… ${this.holdStep()}/${HOLD_PROGRESS_STEPS} (або Esc / двічі Enter)`;
     }
+    if (this.pressAgain() === 'exit') return 'Натисніть ще раз, щоб вийти';
     return 'Утримуйте, щоб вийти (або Esc / двічі Enter)';
   });
 
@@ -126,6 +136,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
     if (this.reducedMotion() && this.holdingAction() === 'reset' && this.holdStep() > 0) {
       return `Утримуйте… ${this.holdStep()}/${HOLD_PROGRESS_STEPS}`;
     }
+    if (this.pressAgain() === 'reset') return 'Натисніть ще раз, щоб скинути';
     return 'Утримуйте або двічі натисніть, щоб скинути';
   });
 
@@ -138,6 +149,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
       if (this.showReset()) return;
       // Removing the button can skip pointerup. Its gesture must not affect new progress.
       this.lastTapByAction.reset = 0;
+      this.lastAssistiveTap.reset = 0;
       if (this.holdingAction() === 'reset' || this.completedViaHold === 'reset') {
         this.onActionPointerCancelled();
       }
@@ -235,16 +247,20 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
     this.onActionPointerCancel();
   }
 
-  protected onActionClick(action: GuardedAction): void {
+  protected onActionClick(action: GuardedAction, event: Event): void {
     if (this.completedViaHold === action) {
       this.clearCompletedViaHold();
       return;
     }
 
     const now = Date.now();
-    const lastTap = this.lastTapByAction[action];
-    if (lastTap > 0 && now - lastTap <= SHOW_EXIT_DOUBLE_TAP_MS) {
-      this.lastTapByAction[action] = 0;
+    // The long wait needs both presses to be such: one key press must not arm a child's single tap.
+    const assistive = isAssistiveClick(event);
+    const lastTaps = assistive ? this.lastAssistiveTap : this.lastTapByAction;
+    const wait = assistive ? SHOW_EXIT_ASSISTIVE_MS : SHOW_EXIT_DOUBLE_TAP_MS;
+    const lastTap = lastTaps[action];
+    if (lastTap > 0 && now - lastTap <= wait) {
+      lastTaps[action] = 0;
       this.clearHoldTimers();
       this.holdingAction.set(null);
       this.holdStep.set(0);
@@ -252,8 +268,8 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
       return;
     }
 
-    this.lastTapByAction[action] = now;
-    this.showActionHint(action);
+    lastTaps[action] = now;
+    this.showActionHint(action, assistive);
   }
 
   protected async toggleFullscreen(): Promise<void> {
@@ -315,6 +331,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   }
 
   private executeAction(action: GuardedAction): void {
+    this.pressAgain.set(null);
     if (action === 'exit') {
       void this.requestExit();
       return;
@@ -344,15 +361,19 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
     }
   }
 
-  private showActionHint(action: GuardedAction): void {
+  /** `pressAgain`: the hint changes its words, so that a screen reader says it, and stays as long as
+   * the second press counts. */
+  private showActionHint(action: GuardedAction, pressAgain = false): void {
     this.hintAction.set(action);
+    this.pressAgain.set(pressAgain ? action : null);
     this.clearHintTimer();
     this.hintTimer = setTimeout(() => {
       this.hintTimer = null;
+      this.pressAgain.set(null);
       if (this.holdingAction() !== action) {
         this.hintAction.set(null);
       }
-    }, EXIT_HINT_HIDE_MS);
+    }, pressAgain ? SHOW_EXIT_ASSISTIVE_MS : EXIT_HINT_HIDE_MS);
   }
 
   private clearHoldTimers(): void {

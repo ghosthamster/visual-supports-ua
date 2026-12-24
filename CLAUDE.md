@@ -137,6 +137,13 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     an undo in another tab finds it.
   - An editor that reloads another tab's version fetches its pictures first, then checks again that
     the teacher has not typed or recorded meanwhile (`StorySession`, `BoardSession`).
+  - A control a child taps in show mode that switches both ways, or moves the page, ignores the rest of
+    a burst of taps with `RepeatedTap` (`core/repeated-tap.ts`); `app-symbol-card` does so by itself.
+    A list that moves needs one guard for all its controls. A key, a switch or a screen reader
+    (`isAssistiveClick`) always goes ahead. An e2e test that taps the same control twice waits 600 ms.
+  - Where something ends in show mode, put `<app-kid-return />` («До вибору») first and make the
+    other buttons secondary. It shows only in a child session and does not end it. The child gets
+    no control that changes a running timer.
   - Boards are silent in show mode: a recorded card plays on a tap, never by itself. Every schedule
     view gives a recorded step a listen button too, because a tap on the card ticks it or moves on.
     The voice service is created only for a board with recordings; its corner button then replaces
