@@ -107,6 +107,22 @@ describe('story search', () => {
     // Any part of the title still matches, as the old title filter did.
     expect(searchSavedStories(stories, 'осмо').map((s) => s.id)).toEqual(['other']);
   });
+
+  it('finds a saved story by the name of its child', () => {
+    const page = { symbolIds: [], text: 'Я мию руки.' };
+    const stories = ['m', 's'].map((id) => ({
+      id,
+      title: 'Руки',
+      pages: [page],
+      childProfileId: id,
+    }));
+    const names = new Map([
+      ['m', 'Максим'],
+      ['s', 'Соня'],
+    ]);
+    const found = searchSavedStories(stories as unknown as Story[], 'руки соня', names);
+    expect(found.map((s) => s.id)).toEqual(['s']);
+  });
 });
 
 describe('story categories', () => {

@@ -13,13 +13,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Story } from '../../core/models';
+import type { ChildProfile, Story } from '../../core/models';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { StoryRepository } from '../../core/services/story-repository';
 import { createStoryTile } from '../kid-home/kid-home-config';
 import { KidHomeStore } from '../kid-home/kid-home-store';
 import { PreviewSymbol } from '../library/preview-symbol';
+import { copyMadeText, CopyForDialog } from '../child-profile/copy-for-dialog';
 import { ShareDialog } from '../share/share-dialog';
 import { pageCountLabel } from './story-pages';
 import { saveErrorMessage } from '../../core/storage-errors';
@@ -42,7 +43,7 @@ function relativeTime(ms: number): string {
 
 @Component({
   selector: 'app-story-card',
-  imports: [RouterLink, PreviewSymbol, ShareDialog],
+  imports: [CopyForDialog, RouterLink, PreviewSymbol, ShareDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './story-card.html',
   styleUrls: ['../library/controls.scss', '../library/board-card.scss'],
@@ -51,7 +52,10 @@ export class StoryCard {
   private readonly repo = inject(StoryRepository);
   private readonly kidHome = inject(KidHomeStore);
   readonly story = input.required<Story>();
-  readonly profileName = input<string>();
+  readonly profiles = input<readonly ChildProfile[]>([]);
+  protected readonly profileName = computed(
+    () => this.profiles().find(({ id }) => id === this.story().childProfileId)?.displayName,
+  );
   readonly now = input.required<number>();
   private readonly status = inject(RemovalStatus);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -77,6 +81,7 @@ export class StoryCard {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
+  private readonly copyFor = viewChild(CopyForDialog);
   private readonly title = viewChild<ElementRef<HTMLInputElement>>('title');
 
   constructor() {
@@ -87,6 +92,14 @@ export class StoryCard {
     });
   }
 
+  /** With child profiles the copy may be for another child; without them it is made at once. */
+  protected startCopy(): void {
+    if (this.busy()) return;
+    const copyFor = this.copyFor();
+    if (copyFor) copyFor.open();
+    else void this.act('duplicate');
+  }
+
   /**
    * `dialog` is the confirm dialog of a delete: it stays open (its button disabled) until the
    * delete is done, so a double click cannot reach what lies under it.
@@ -95,6 +108,7 @@ export class StoryCard {
     action: 'duplicate' | 'rename' | 'delete',
     title = '',
     dialog?: HTMLDialogElement,
+    copyFor?: string | null,
   ): Promise<void> {
     if (this.busy()) return;
     this.error.set('');
@@ -122,9 +136,12 @@ export class StoryCard {
           deleted = true;
           this.status.announce(`Історію «${storyTitle}» видалено.`, statusOwner, undo);
         } else {
-          await this.repo.duplicate(id);
+          await this.repo.duplicate(id, copyFor);
           swallowClicksBriefly(); // The menu closes under the pointer.
-          this.status.note(`Копію історії «${storyTitle}» створено.`, statusOwner);
+          this.status.note(
+            copyMadeText('історії', this.story(), this.profiles(), copyFor),
+            statusOwner,
+          );
         }
       }
       this.more.set(false);

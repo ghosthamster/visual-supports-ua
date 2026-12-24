@@ -33,3 +33,29 @@ export function sameWord(keyword: string, term: string): boolean {
     Math.max(keyword.length, term.length) - common <= 3
   );
 }
+
+const edges = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
+
+/** What a list is searched by: apostrophes are left out, so «мяч» finds «м’яч». */
+export function searchKey(text: string): string {
+  return dictionaryKey(text).replaceAll("'", '');
+}
+
+/**
+ * The typed words of a list search. Commas, quotes and dashes around a word do not count: «ранок,
+ * Соня». A query of such signs only is compared as it is.
+ */
+export function searchTerms(query: string): string[] {
+  const typed = searchKey(query).split(' ').filter(Boolean);
+  const bare = typed.map((term) => term.replace(edges, '')).filter(Boolean);
+  return bare.length ? bare : typed;
+}
+
+/**
+ * True when `key` (made by {@link searchKey}) has the typed word, in any place. A number must be a
+ * whole one: among forty boards «2» means «Дошка 2», not also «Дошка 12».
+ */
+export function hasTerm(key: string, term: string): boolean {
+  if (!/^\d+$/.test(term)) return key.includes(term);
+  return key.match(/\d+/g)?.includes(term) ?? false;
+}

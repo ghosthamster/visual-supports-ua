@@ -1,5 +1,8 @@
-/* Empty cards in the editor. Loaded after board-editor-page.scss. */
+/* Empty cards and the child field in the editor. Loaded after board-editor-page.scss. */
 app-board-editor-page {
+  .board-child {
+    margin-bottom: var(--space-4);
+  }
   .empty-note {
     margin: 0 0 var(--space-4);
     padding: var(--space-2) var(--space-3);

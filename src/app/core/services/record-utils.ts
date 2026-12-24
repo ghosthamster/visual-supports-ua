@@ -25,10 +25,31 @@ const COPY_SUFFIX = ' (копія)';
 
 /** The title of a copy: one «(копія)», however often it was copied, within the editor's limit. */
 export function copyTitle(title: string, maxLength: number): string {
-  const base = title
-    .trimEnd()
-    .replace(/(?:\s+\(копія\))+$/, '')
+  const base = withoutCopySuffix(title)
     .slice(0, maxLength - COPY_SUFFIX.length)
     .trimEnd();
   return base + COPY_SUFFIX;
+}
+
+function withoutCopySuffix(title: string): string {
+  return title.trimEnd().replace(/(?:\s+\(копія\))+$/, '');
+}
+
+/** Who a copy is for: a child's id, null for nobody; undefined leaves it with the original's child. */
+export type CopyFor = string | null | undefined;
+
+/**
+ * The title of a copy. For another child it stays as it was (the list shows the child under it),
+ * unless that child already has one with this title. The child's name never goes into the title:
+ * titles are shared, names are not.
+ */
+export function copyTitleFor(
+  original: { title: string; childProfileId?: string },
+  childProfileId: string | undefined,
+  siblings: readonly { title: string }[],
+): string {
+  const title = withoutCopySuffix(original.title.trim());
+  const taken =
+    original.childProfileId === childProfileId || siblings.some((other) => other.title === title);
+  return taken ? title + COPY_SUFFIX : title;
 }

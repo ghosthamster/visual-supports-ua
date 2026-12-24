@@ -36,6 +36,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Self-regulation scales (`/scales`, «Шкали»):** vertical 3- or 5-level graded scales with
   **13 ready-made templates**, full-screen show mode with read-aloud or teacher voice recordings,
   and A4 poster + cut-out card printing.
+- **Boards for several children:** where there are child profiles, «Дублювати» on a board or a story
+  asks for whom the copy is: one tap on a child makes it, without the old ticks, tokens or choice.
+  Both editors show the child and can change it. The search on the home page takes words in any
+  order from the title, the cards and the child's name, and says which card word was found. From ten
+  boards on, the list can also be narrowed to one kind of board.
 - **Child passport (`/passports`, «Паспорт дитини» / «Про мене»):** a printable profile for
   new adults (communication, likes, dislikes, what calms, signs of distress, important notes),
   each item with an optional pictogram, 2 example templates, a read-aloud view and A4 printing

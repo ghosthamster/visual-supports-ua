@@ -363,6 +363,18 @@ describe('StoriesListPage', () => {
       expect(page.titles()).toHaveLength(STORY_TEMPLATES.length);
     });
 
+    it('finds a story by the name of its child, but keeps the name out of the address', async () => {
+      const page = await open([own('a', 'Руки', 'p'), own('b', 'Зуби')]);
+      await page.type('ліфт');
+      await vi.waitFor(() => expect(page.router.url).toContain('q='));
+      for (const query of ['Лев', 'руки Лева']) {
+        await page.type(query);
+        expect(page.cards(), query).toBe(1);
+        await vi.waitFor(() => expect(page.router.url).toBe('/stories'));
+        expect(page.input.value).toBe(query);
+      }
+    });
+
     it('does not put an older address back over newer typing', async () => {
       const page = await open([]);
       page.input.value = 'лі';

@@ -20,7 +20,9 @@
         />
         <div class="row">
           <button class="primary" [disabled]="busy()">Зберегти</button>
-          <button type="button" class="quiet" (click)="editing.set(false); error.set('')">Скасувати</button>
+          <button type="button" class="quiet" (click)="editing.set(false); error.set('')">
+            Скасувати
+          </button>
         </div>
       </form>
     } @else {
@@ -50,11 +52,22 @@
       </div>
       @if (more()) {
         <div class="more">
-          <button type="button" class="quiet" [attr.aria-disabled]="busy()" (click)="act('duplicate')">Дублювати</button>
+          <button type="button" class="quiet" [attr.aria-disabled]="busy()" (click)="startCopy()">
+            Дублювати
+          </button>
           <button type="button" class="quiet" (click)="share.open()">Поділитися</button>
-          <button type="button" class="quiet" (click)="editing.set(true); error.set('')">Перейменувати</button>
+          <button type="button" class="quiet" (click)="editing.set(true); error.set('')">
+            Перейменувати
+          </button>
           <button type="button" class="quiet remove" (click)="confirm.showModal()">Видалити</button>
         </div>
+        @if (profiles().length) {
+          <app-copy-for-dialog
+            [profiles]="profiles()"
+            [current]="s.childProfileId"
+            (picked)="act('duplicate', '', undefined, $event)"
+          />
+        }
       }
     }
   </div>

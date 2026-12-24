@@ -1,5 +1,5 @@
 import type { Story } from '../../core/models';
-import { dictionaryKey, words } from '../../core/text-match';
+import { searchKey as key, words } from '../../core/text-match';
 import {
   STORY_CATEGORIES,
   STORY_TEMPLATES,
@@ -14,11 +14,6 @@ type SearchText = readonly (readonly string[])[] & { title?: string };
 
 /** Longer queries are cut: nobody types them, and the query is kept in the address. */
 export const MAX_QUERY_LENGTH = 100;
-
-/** Apostrophes are left out, so «здоровя» finds «здоров’я» whichever sign the keyboard typed. */
-function key(text: string): string {
-  return dictionaryKey(text).replaceAll("'", '');
-}
 
 function searchText(title: string, ...others: readonly string[][]): SearchText {
   const fields = [[title], ...others].map((texts) => words(key(texts.join(' '))));
@@ -104,12 +99,25 @@ export function searchReadyStories(query: string): StoryTemplate[] {
   return search(STORY_TEMPLATES, query, templateText);
 }
 
-export function searchSavedStories(stories: readonly Story[], query: string): Story[] {
+export function searchSavedStories(
+  stories: readonly Story[],
+  query: string,
+  childNames: ReadonlyMap<string, string> = new Map(),
+): Story[] {
   return search(stories, query, (story) =>
     searchText(
       story.title,
+      [childNames.get(story.childProfileId ?? '') ?? ''],
       story.pages.map((page) => page.text),
     ),
+  );
+}
+
+/** True when a typed word is, or begins, the name of a child: such a search stays off the address. */
+export function namesAChild(query: string, childNames: Iterable<string>): boolean {
+  const names = [...childNames].flatMap((name) => words(key(name)));
+  return words(key(query)).some((typed) =>
+    names.some((name) => Number.isFinite(distance(name, typed))),
   );
 }
 
