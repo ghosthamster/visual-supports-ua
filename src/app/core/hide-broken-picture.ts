@@ -19,7 +19,10 @@ export class HideBrokenPicture {
   protected readonly failed = signal(false);
 
   protected retry(): void {
-    // Setting the same address again starts a new request.
-    if (this.failed()) this.image.src = this.image.getAttribute('src')!;
+    if (!this.failed()) return;
+    const address = this.image.getAttribute('src')!;
+    // Safari only repeats the error when a failed address is set again, unless it was taken away.
+    this.image.removeAttribute('src');
+    this.image.src = address;
   }
 }

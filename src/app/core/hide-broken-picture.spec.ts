@@ -13,6 +13,7 @@ it('hides a picture that did not load, and asks for it again once online', () =>
   fixture.detectChanges();
   const image = (fixture.nativeElement as HTMLElement).querySelector('img')!;
   const asked = vi.spyOn(image, 'src', 'set');
+  const cleared = vi.spyOn(image, 'removeAttribute');
   window.dispatchEvent(new Event('online'));
   expect(asked).not.toHaveBeenCalled();
 
@@ -22,6 +23,8 @@ it('hides a picture that did not load, and asks for it again once online', () =>
 
   window.dispatchEvent(new Event('online'));
   expect(asked).toHaveBeenCalledExactlyOnceWith('/a.png');
+  // Without this Safari makes no request.
+  expect(cleared).toHaveBeenCalledExactlyOnceWith('src');
   image.dispatchEvent(new Event('load'));
   fixture.detectChanges();
   expect(image.style.visibility).toBe('');
