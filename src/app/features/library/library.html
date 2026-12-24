@@ -174,15 +174,19 @@
       @if (list.length) {
         <div class="cards">
           @for (item of list; track item.board.id) {
-            <app-board-card
-              [board]="item.board"
-              [now]="now()"
-              [profiles]="profiles()"
-              [foundWords]="item.words"
-              [choosing]="choosing()"
-              [chosen]="isChosen(item.board.id)"
-              (chosenChange)="toggleChosen(item.board.id)"
-            />
+            @if (isDrawn(item.board.id)) {
+              <app-board-card
+                [board]="item.board"
+                [now]="now()"
+                [profiles]="profiles()"
+                [foundWords]="item.words"
+                [choosing]="choosing()"
+                [chosen]="isChosen(item.board.id)"
+                (chosenChange)="toggleChosen(item.board.id)"
+              />
+            } @else {
+              <div class="later"></div>
+            }
           }
         </div>
       } @else if (boards()?.length) {

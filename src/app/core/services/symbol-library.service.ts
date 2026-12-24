@@ -1,4 +1,13 @@
-import { DOCUMENT, inject, Injectable, type OnDestroy } from '@angular/core';
+import {
+  DestroyRef,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  Injectable,
+  type OnDestroy,
+  signal,
+  type Signal,
+} from '@angular/core';
 import Dexie, { liveQuery } from 'dexie';
 import { inMemory } from '../in-memory';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
@@ -113,6 +122,40 @@ export function pictogramId(pick: SymbolSearchResult): string {
   const skin = params.get('skin');
   const hair = params.get('hair');
   return skin || hair ? [base, skin || 'default', hair || 'default'].join(':') : base;
+}
+
+/** Load a little ahead, so a picture is there before it scrolls into view. */
+const MARGIN = '400px 0px';
+
+const waiting = new WeakMap<Element, () => void>();
+let observer: IntersectionObserver | undefined;
+
+/**
+ * False until the component's host element first comes near the screen, then true for good. A long
+ * list uses it to read only the pictures that can be seen: each one costs a database read and an
+ * object URL. Without IntersectionObserver it is true at once.
+ *
+ * It stands in this file, which all its users load already, because a file of its own would become one
+ * more small file of the build. Call it in an injection context. The host needs a size of its own, also while it is empty.
+ */
+export function nearScreen(): Signal<boolean> {
+  const near = signal(typeof IntersectionObserver === 'undefined');
+  if (near()) return near;
+  const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  // One for all the pictures of the app.
+  const shared = (observer ??= new IntersectionObserver(
+    (entries) => {
+      for (const { isIntersecting, target } of entries) if (isIntersecting) waiting.get(target)?.();
+    },
+    { rootMargin: MARGIN },
+  ));
+  waiting.set(host, () => {
+    shared.unobserve(host);
+    near.set(true);
+  });
+  shared.observe(host);
+  inject(DestroyRef).onDestroy(() => shared.unobserve(host));
+  return near;
 }
 
 @Injectable({ providedIn: 'root' })

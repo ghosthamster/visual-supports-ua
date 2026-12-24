@@ -78,6 +78,7 @@
           </button>
           <button type="button" class="quiet remove" (click)="confirm.showModal()">Видалити</button>
         </div>
+        <app-share-dialog #share [board]="b" />
         @if (profiles().length) {
           <app-copy-for-dialog
             [profiles]="profiles()"
@@ -89,7 +90,6 @@
     }
   </div>
 </article>
-<app-share-dialog #share [board]="b" />
 <dialog
   #confirm
   (cancel)="busy() ? $event.preventDefault() : undefined"

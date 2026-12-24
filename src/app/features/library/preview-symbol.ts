@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
-import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { nearScreen, SymbolLibraryService } from '../../core/services/symbol-library.service';
 
 @Component({
   selector: 'app-preview-symbol',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@if (src()) {
-    <img crossorigin="anonymous" [src]="src()" alt="" (error)="src.set('')" />
+    <img crossorigin="anonymous" decoding="async" [src]="src()" alt="" (error)="src.set('')" />
   }`,
   styles: `
     :host {
@@ -32,12 +32,13 @@ export class PreviewSymbol {
   private readonly library = inject(SymbolLibraryService);
   readonly id = input.required<string | null>();
   protected readonly src = signal('');
+  private readonly near = nearScreen();
 
   constructor() {
     effect((cleanup) => {
       const id = this.id();
       this.src.set('');
-      if (!id) return;
+      if (!id || !this.near()) return;
       let cancelled = false;
       let acquired = false;
       cleanup(() => {

@@ -176,6 +176,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     only when the teacher chooses to.
   - Values stored inside `AppSettings` (for example `numberShapes`) are kept by
     `SettingsService.save`, so the general settings form never overwrites them.
+- **Long lists:** the home page draws 12 cards at once and the rest in steps (`drawMore` in
+  `library.ts`); after Back it draws all of them, so the place in the list is there to return to. A
+  picture in a list of cards waits until it is near the screen (`nearScreen`): an object URL for each
+  of 262 pictures was the largest cost of the page. Its slot needs a size of its own.
 - **Storage failures:** show a save error with `saveErrorMessage(error, fallback)`
   (`core/storage-errors.ts`), never `error.name === 'Error'`. It sees through Dexie's wrapped
   `inner` error and says what to do when the disk is full or the database is closed. A list page
