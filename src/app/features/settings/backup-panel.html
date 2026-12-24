@@ -31,6 +31,12 @@
   @if (status()) {
     <p role="status">{{ status() }}</p>
   }
+  @if (savedFile(); as name) {
+    <p>
+      Файл «{{ name }}» шукайте в завантаженнях. Щоб перейти на інший пристрій, надішліть файл собі,
+      відкрийте на тому пристрої «Налаштування» цього сайту й натисніть «Відновити».
+    </p>
+  }
   @if (error()) {
     <p role="alert">{{ error() }}</p>
   }
@@ -78,14 +84,7 @@
   <h2 id="restore-title">Відновити дані</h2>
   @if (pending(); as backup) {
     <p>{{ backup.file.name }}</p>
-    <strong>
-      Дошок — {{ backup.counts.boards }}, символів — {{ backup.counts.symbols }}, профілів —
-      {{ backup.counts.profiles }}, соціальних історій — {{ backup.counts.stories }}, дошок
-      спілкування — {{ backup.counts.talkBoards }}, шкал — {{ backup.counts.scales }}, паспортів
-      дітей — {{ backup.counts.passports }}, наборів на брелок — {{ backup.counts.keyringSets }},
-      записів голосу — {{ backup.counts.recordings }}, плиток дитячого екрана —
-      {{ backup.counts.kidTiles }}.
-    </strong>
+    <strong>У копії: {{ countsText(backup.counts) || 'лише налаштування' }}.</strong>
     @if (backup.counts.photosMissing) {
       <p role="note">
         Фото, від яких у цьому файлі є лише підписи: {{ backup.counts.photosMissing }}.
@@ -112,12 +111,12 @@
     }
     @if (replacing()) {
       <p>
-        На цьому пристрої буде видалено: дошок — {{ backup.local.boards }}, символів —
-        {{ backup.local.symbols }}, профілів — {{ backup.local.profiles }}, соціальних історій —
-        {{ backup.local.stories }}, дошок спілкування — {{ backup.local.talkBoards }}, шкал —
-        {{ backup.local.scales }}, паспортів дітей — {{ backup.local.passports }}, наборів на брелок
-        — {{ backup.local.keyringSets }}, записів голосу — {{ backup.local.recordings }}. Плитки
-        дитячого екрана
+        @if (countsText(backup.local); as local) {
+          На цьому пристрої буде видалено: {{ local }}.
+        } @else {
+          На цьому пристрої ще нічого не збережено.
+        }
+        Плитки дитячого екрана
         {{
           backup.counts.kidTiles
             ? 'буде замінено плитками з копії'
@@ -148,10 +147,10 @@
       </div>
     } @else {
       <p>
-        Під час об’єднання залишаться новіші версії дошок, соціальних історій, дошок спілкування,
-        шкал, паспортів дітей і наборів на брелок. Поточні налаштування та наявні профілі
-        збережуться. Нові профілі з копії буде додано. Плитки дитячого екрана візьмемо з копії, лише
-        якщо на цьому пристрої їх ще не вибрано.
+        «Об’єднати» додасть дані з копії й нічого не видалить на цьому пристрої. Це підходить і для
+        нового телефону. Якщо та сама дошка чи історія є і там, і тут, залишиться новіша. Ваші
+        налаштування й профілі не зміняться. Плитки дитячого екрана візьмемо з копії, лише якщо тут
+        їх ще не вибрано.
       </p>
       <div class="row">
         <button class="primary" (click)="restore('merge', review)">Об’єднати</button>

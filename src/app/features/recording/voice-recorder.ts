@@ -186,6 +186,8 @@ export const FRAGMENT_QUESTION =
 })
 export class VoiceRecorder implements OnChanges, OnDestroy {
   readonly recordingId = input<string | undefined>();
+  /** Said after a recording. An owner with its own «Зберегти» must not promise more. */
+  readonly storedMessage = input('Запис збережено');
   /** Editors with atomic saves keep new and undoable clips in memory. */
   readonly drafts = input<Map<string, RecordingRecord>>();
   /** What is being recorded, for screen readers. */
@@ -361,7 +363,7 @@ export class VoiceRecorder implements OnChanges, OnDestroy {
       return;
     }
     this.fragment.set(undefined);
-    if (!drafts) this.announce('Запис збережено');
+    if (!drafts) this.announce(this.storedMessage());
     this.recorded.emit(id);
   }
 

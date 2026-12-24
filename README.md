@@ -11,7 +11,7 @@ npm ci
 npm start      # http://localhost:4200
 npm run lint && npx ng test --watch=false && npm run test:scripts && npm run build
 npx playwright install chromium   # once
-npm run test:sw # Chromium updates from a plain Angular build to the production build offline
+npm run test:sw # Chromium updates between two builds offline; a slow install is not called ready
 npm run test:csp # after a build: key pages under the real _headers (wrangler dev), no CSP violations
 npm run e2e    # Playwright smoke + axe a11y + 320px layout; ARASAAC is mocked, runs offline
 ```
@@ -65,7 +65,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   pack needs to work offline: it fetches the images the starter records lack and the few voice
   clips needed by the pack's texts. It keeps these MP3 blobs in IndexedDB (`voiceClips`), so they
   remain playable across app updates. Teacher recordings take priority, and the downloaded MP3s
-  are excluded from backups and cleared by «Видалити всі дані». The hub says «Готово до роботи без інтернету» or «Не все збережено: N». It asks the browser to keep the
+  are excluded from backups and cleared by «Видалити всі дані». The hub says «Готово до роботи без інтернету» only
+  when the service worker has stored the app itself too (`OfflineAppService`); until then it says
+  what is still being stored, or that this browser cannot store it. It asks the browser to keep the
   data, can add its tiles to the child screen, shows as a compact card
   on the home page once there is a pack, and is a web-app shortcut.
 - **Keyring cards (`/keyrings`, «Картки на брелок»):** small picture cards (S/M/L) to carry on

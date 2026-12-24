@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { backCloses } from '../../core/back-closes';
 import type { SymbolRecord } from '../../core/models';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
@@ -29,6 +30,7 @@ import {
 } from '../../core/talk-board';
 import { VoiceRecorder } from '../recording/voice-recorder';
 import { PrintHint } from '../boards/print-hint/print-hint';
+import { MissingPicturesNote } from '../boards/missing-pictures';
 import { SymbolCard } from '../boards/symbol-card/symbol-card';
 import { FITZGERALD_KEY, getFitzgeraldSpecForGroup } from '../card-sets/card-sets.data';
 import { SymbolImage } from '../symbols/symbol-image';
@@ -53,6 +55,7 @@ interface Question {
     RouterLink,
     SymbolCard,
     PrintHint,
+    MissingPicturesNote,
     ShareDialog,
     SymbolPicker,
     SymbolImage,
@@ -67,6 +70,7 @@ interface Question {
     '(window:beforeunload)': 'guardUnload($event)',
     '(window:pagehide)': 'saveTyped()',
     '(document:visibilitychange)': 'onVisibilityChange()',
+    '(document:keydown.escape)': 'onEscape($event)',
   },
 })
 export class TalkEditor {
@@ -100,6 +104,7 @@ export class TalkEditor {
   protected readonly status = signal<'saving' | 'saved' | 'failed'>('saved');
   protected readonly showing = signal(false);
   protected readonly preview = signal(false);
+  private readonly openedOnPreview = signal(false);
   /** The teacher's own choice; until then a wide grid starts in landscape. */
   protected readonly landscapeChoice = signal<boolean | undefined>(undefined);
   protected readonly landscape = computed(
@@ -117,6 +122,15 @@ export class TalkEditor {
   private readonly route = inject(ActivatedRoute);
 
   constructor() {
+    // Back on a phone closes the child's view or the print preview, not the whole editor. A preview
+    // opened from a list goes back to that list.
+    backCloses(
+      () => this.showing() || (this.preview() && !this.openedOnPreview()),
+      () => {
+        this.showing.set(false);
+        this.preview.set(false);
+      },
+    );
     const route = this.route.snapshot;
     // «Друк» in the list of boards opens the editor straight on the print preview.
     void this.load(route.paramMap.get('id')!, route.queryParamMap.get('print') === '1');
@@ -156,6 +170,7 @@ export class TalkEditor {
       this.records.set(records);
       this.board.set(board);
       if (openPrint) {
+        this.openedOnPreview.set(true);
         this.openPreview();
         // Drop `?print=1` from this history entry, so reload or Back returns to the editor.
         void this.router.navigate([], {
@@ -184,6 +199,11 @@ export class TalkEditor {
   protected openPreview() {
     this.preview.set(true);
     this.document.defaultView?.scrollTo?.({ top: 0 });
+  }
+
+  protected closePreview() {
+    this.preview.set(false);
+    this.openedOnPreview.set(false);
   }
 
   protected pick() {
@@ -222,6 +242,37 @@ export class TalkEditor {
   private dropRecording() {
     if (this.draftRecording) void this.recordings.deleteUnreferenced([this.draftRecording]);
     this.draftRecording = undefined;
+  }
+
+  /** «Скасувати» or Escape: asks first when that would lose a recording made in this dialog. */
+  protected async cancelCell(dialog: HTMLDialogElement, event?: Event) {
+    if (!this.hasNewRecording()) {
+      // Escape closes the dialog by itself.
+      if (!event) dialog.close();
+      return;
+    }
+    event?.preventDefault();
+    if (await this.askToDropRecording()) dialog.close();
+  }
+
+  /** Chrome lets a page refuse `cancel` only once in a row, so the key itself is caught as well. */
+  protected onEscape(event: Event) {
+    const target = event.target as Element | null;
+    const dialog = target?.closest?.<HTMLDialogElement>('dialog.cell-dialog');
+    if (dialog?.open) void this.cancelCell(dialog, event);
+  }
+
+  private hasNewRecording(): boolean {
+    return !!this.draftRecording || !!this.recorder()?.fragment() || !!this.pendingStores().length;
+  }
+
+  private askToDropRecording(): Promise<boolean> {
+    return this.ask({
+      title: 'Закрити без запису?',
+      text: 'Новий запис голосу ще не збережено на дошці, і він зникне.',
+      accept: 'Закрити без запису',
+      cancel: 'Залишитись',
+    });
   }
 
   protected dialogClosed(dialog: HTMLDialogElement) {
@@ -418,6 +469,8 @@ export class TalkEditor {
         cancel: 'Залишитись',
       });
       if (!leave) return false;
+    } else if (this.draftRecording && !(await this.askToDropRecording())) {
+      return false;
     }
     return (
       this.status() === 'saved' ||

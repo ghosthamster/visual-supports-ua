@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, signal } from '@angular/core';
 import { announceText, clearAnnouncement } from '../announce';
+import { onDataCleared } from '../data-cleared';
 
 /**
  * The status message a list page shows (in a `role="status"` element) after one of its entries is
@@ -14,17 +15,20 @@ import { announceText, clearAnnouncement } from '../announce';
 @Injectable({ providedIn: 'root' })
 export class RemovalStatus {
   readonly message = signal('');
+  /** Puts the deleted entry back, where the page can; offered beside the message. */
+  readonly undo = signal<(() => Promise<unknown>) | undefined>(undefined);
   private current: object | null = null;
+  private stopWatching?: () => void;
 
   /** Called by a list page when it is created; ends when the page is destroyed. */
   claim(destroyRef: DestroyRef): void {
     const token = {};
     this.current = token;
-    clearAnnouncement(this.message);
+    this.clear();
     destroyRef.onDestroy(() => {
       if (this.current !== token) return;
       this.current = null;
-      clearAnnouncement(this.message);
+      this.clear();
     });
   }
 
@@ -34,12 +38,21 @@ export class RemovalStatus {
   }
 
   /** Shows `text`, unless the page that started the delete (`owner`) is no longer the current one. */
-  announce(text: string, owner: object | null): void {
+  announce(text: string, owner: object | null, undo?: () => Promise<unknown>): void {
     if (owner !== this.current) return;
+    this.offer(undo);
     announceText(this.message, text);
   }
 
   clear(): void {
+    this.offer(undefined);
     clearAnnouncement(this.message);
+  }
+
+  /** The offer ends when another tab deletes all data: a child's board must not come back. */
+  private offer(undo: (() => Promise<unknown>) | undefined): void {
+    this.stopWatching?.();
+    this.stopWatching = undo && onDataCleared(() => this.clear());
+    this.undo.set(undo);
   }
 }

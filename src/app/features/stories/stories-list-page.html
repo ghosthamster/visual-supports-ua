@@ -28,7 +28,7 @@
   <p class="profile-note">Нова історія для профілю «{{ names().get(selected()) }}»</p>
 }
 @if (error()) {
-  <p role="alert">{{ error() }}</p>
+  <p role="alert" appRevealAlert>{{ error() }}</p>
 }
 
 <!-- A teacher who already has stories sees them first; a new teacher starts with the templates. -->

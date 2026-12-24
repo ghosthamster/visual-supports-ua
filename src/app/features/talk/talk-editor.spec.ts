@@ -120,7 +120,7 @@ describe('TalkEditor cell dialog', () => {
   });
 
   it('discards only unused clips on quick reopen, even during a save', async () => {
-    const { dialog, cells, cancel, settle, recorder, discarded, save } = await setup();
+    const { dialog, cells, cancel, settle, recorder, discarded, save, root } = await setup();
     let finish!: (saved: TalkBoard) => void;
     save.mockReturnValueOnce(new Promise<TalkBoard>((resolve) => (finish = resolve)));
     recorder().recorded.emit('kept');
@@ -131,6 +131,10 @@ describe('TalkEditor cell dialog', () => {
     expect(save.mock.calls[0][0].cells[0]?.recordingId).toBe('kept');
     recorder().recorded.emit('cancelled');
     cancel().click();
+    await settle();
+    const confirm = root.querySelector<HTMLDialogElement>('dialog.confirm-dialog')!;
+    button(confirm, 'Закрити без запису').click();
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
     cells()[1].click();
     await settle();
     recorder().recorded.emit('cleared');
@@ -142,6 +146,42 @@ describe('TalkEditor cell dialog', () => {
     expect(dialog.textContent).toContain('Прослухати');
     finish(save.mock.calls[0][0]);
     await settle();
+  });
+
+  it('asks before «Скасувати», Escape or leaving drops a new recording', async () => {
+    const { dialog, cancel, settle, recorder, discarded, editor, root } = await setup();
+    const confirm = root.querySelector<HTMLDialogElement>('dialog.confirm-dialog')!;
+    const escape = () => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      dialog.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(escape()).toBe(false);
+    recorder().recorded.emit('new');
+    await settle();
+    cancel().click();
+    await settle();
+    expect(confirm.open).toBe(true);
+    button(confirm, 'Залишитись').click();
+    await nextTask();
+    expect(dialog.open).toBe(true);
+
+    expect(escape()).toBe(true);
+    await settle();
+    button(confirm, 'Залишитись').click();
+    await nextTask();
+    expect(dialog.open).toBe(true);
+    expect(discarded).toEqual([]);
+
+    const leaving = editor.canLeave();
+    await nextTask();
+    await settle();
+    button(confirm, 'Закрити без запису').click();
+    expect(await leaving).toBe(true);
   });
 
   it('ignores the queued close event of a previous session once the dialog is reopened', async () => {

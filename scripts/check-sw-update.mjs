@@ -12,6 +12,8 @@ import { DEFAULT_OUTPUT_DIR } from './preload-chunks.mjs';
 
 const [buildA = 'dist/sw-before/browser', buildB = DEFAULT_OUTPUT_DIR] = process.argv.slice(2);
 let current = buildA;
+/** While set, one of the app's files does not arrive: a slow network during the first visit. */
+let held;
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -28,6 +30,7 @@ const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
   // Workers static assets redirects /index.html to / and serves the SPA for /about.
   if (pathname === '/index.html') return res.writeHead(307, { Location: '/' }).end();
+  if (held?.file === pathname) await held.released;
   const file = ['/', '/about', '/shelter'].includes(pathname) ? 'index.html' : pathname;
   try {
     const body = await readFile(join(current, file));
@@ -64,12 +67,61 @@ async function checkPage(page, response, digest) {
   );
 }
 
+/**
+ * The shelter page must not promise that the app works offline while the worker still stores it.
+ * One file that the page itself does not use is held back; once it arrives, the promise must be true.
+ *
+ * On plain localhost Angular's worker stores everything before it answers its first request. On
+ * another host, a subdomain included, it answers first and stores later, as on the live site.
+ */
+async function checkSlowInstall(origin) {
+  const { assetGroups } = await (await fetch(origin + '/ngsw.json')).json();
+  let release;
+  held = {
+    file: assetGroups.flatMap(({ urls }) => urls).find((url) => /^\/icons\/.*512/.test(url)),
+    released: new Promise((resolve) => (release = resolve)),
+  };
+  const site = 'http://site.localhost:' + new URL(origin).port;
+  const context = await browser.newContext();
+  try {
+    await context.route(/^https:\/\/(?:api|static)\.arasaac\.org\//, (route) =>
+      route.fulfill({
+        path: 'public/icons/icon-192.png',
+        headers: { 'access-control-allow-origin': '*' },
+      }),
+    );
+    const page = await context.newPage();
+    await page.goto(site + '/shelter');
+    await page.getByRole('button', { name: 'Створити набір' }).click();
+    const readiness = page.getByTestId('readiness');
+    await expect(readiness).toContainText('Ще зберігаємо сам застосунок', { timeout: 45_000 });
+    // The worker is in control long before everything is stored.
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.waitForTimeout(3000);
+    await expect(readiness).toContainText('Ще зберігаємо сам застосунок');
+    release();
+    await expect(readiness).toHaveText(/^\s*Готово до роботи без інтернету\s*$/, {
+      timeout: 45_000,
+    });
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByRole('link', { name: /^Шкала / })).toBeVisible();
+    await expect(readiness).toHaveText(/^\s*Готово до роботи без інтернету\s*$/);
+    console.log('The shelter page waited for the app itself, then opened offline.');
+  } finally {
+    release();
+    held = undefined;
+    await context.close();
+  }
+}
+
 const browser = await chromium.launch();
 try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
   const a = await checkBuild(origin, 'A');
+  await checkSlowInstall(origin);
   const page = await browser.newPage();
   await page.context().route(/^https:\/\/(?:api|static)\.arasaac\.org\//, (route) =>
     route.fulfill({

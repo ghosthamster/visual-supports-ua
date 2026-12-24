@@ -27,7 +27,7 @@ npm run lint                    # ng lint (ESLint + Angular rules)
 npx ng test --watch=false       # Vitest unit tests (~2,200)
 npm run test:scripts            # node --test scripts/*.test.mjs (build scripts, audio, SEO)
 npm run build                   # see "Build pipeline" below
-npm run test:sw                 # two production builds: service-worker update A→B, offline
+npm run test:sw                 # two production builds: slow first install, service-worker update A→B, offline
 npm run test:csp                # after a build: main pages under the built _headers, no CSP violations
 npx playwright test --project=chromium e2e/<spec>.e2e.ts --trace=off   # targeted e2e
 npm run e2e                     # full suite (~720 tests, ~13 min on a CI machine; CI runs 4 shards)
@@ -130,6 +130,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   `inner` error and says what to do when the disk is full or the database is closed. A list page
   reads its live query with `liveQuerySignal` (`core/live-query-signal.ts`), which never throws
   and reports a failure after 2.5 s of silence, and shows a message when `failed()` is true.
+- **«Works offline» promises** need the app's own files, not only the data: ask `OfflineAppService`.
+  Its cache names come from Angular's `ngsw-worker.js`; `npm run test:sw` fails if they change.
+- **A recorder or editor inside a dialog with its own «Зберегти»** must not say «збережено» before
+  that button is pressed (`storedMessage` of `app-voice-recorder`).
 - **ARASAAC requests** go through `ArasaacClient`, which gives up after 9 s
   (`ArasaacTimeoutError`). Code that needs several pictures drops the rest after the first timeout.
 - **Backup import is untrusted input.** Symbol images must be JPEG/PNG/WebP with matching magic

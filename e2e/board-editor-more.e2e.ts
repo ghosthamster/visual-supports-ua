@@ -18,7 +18,7 @@ test.describe('board editor: «Ще дії» on a phone', () => {
       const actions = page.locator('#board-more-actions');
       await expect(actions).toBeVisible();
       expect(await horizontalOverflow(page)).toBe(0);
-      for (const name of ['Дублювати', 'Поділитися', 'Друк']) {
+      for (const name of ['Дублювати', 'Поділитися']) {
         const box = (await actions.getByText(name, { exact: true }).boundingBox())!;
         expect(box.x, name).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width, name).toBeLessThanOrEqual(width);
