@@ -109,7 +109,7 @@ const STORIES: Readonly<Record<string, Readonly<Record<number, readonly number[]
   'new-year': { 5: [32826, 31937] },
   'swimming-pool': { 6: [2593, 2560] },
   'power-outage': { 1: [8027, 26993] },
-  elevator: { 1: [2260] },
+  elevator: { 1: [2260, 5989] },
   library: { 2: [5936, 9037] },
   'getting-dressed': { 5: [34494, 2412] },
   excursion: { 2: [36960, 2456] },

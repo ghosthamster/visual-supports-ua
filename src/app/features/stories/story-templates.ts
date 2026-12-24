@@ -1427,7 +1427,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     preview: ['ліфт', 'чекати', 'сходи', 'навушники'],
     pages: [
       {
-        words: ['ліфт'],
+        words: ['ліфт', 'багатоповерхівка'],
         text: 'Іноді ми їдемо ліфтом. Кабіна ліфта рухається вгору або вниз.',
       },
       {
