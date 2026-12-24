@@ -152,7 +152,16 @@
         }
       </span>
       @if (done()) {
-        <button #nextButton class="vs-btn" type="button" (click)="restart()">Ще раз</button>
+        <app-kid-return />
+        <button
+          #nextButton
+          class="vs-btn"
+          [class.vs-btn--secondary]="kid()"
+          type="button"
+          (click)="restart()"
+        >
+          Ще раз
+        </button>
       }
     </div>
   </div>

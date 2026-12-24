@@ -13,6 +13,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { BoardStyle, SymbolSize } from '../../../core/models';
+import { RepeatedTap } from '../../../core/repeated-tap';
+import { KidReturn } from '../../kid-home/kid-return';
+import { KidSession } from '../../kid-home/kid-session';
 import { reducedMotionSignal } from '../board-motion';
 import { SymbolCard } from '../symbol-card/symbol-card';
 import { VoiceIcon } from '../voice-icon';
@@ -26,7 +29,7 @@ import { ScheduleStep } from './schedule-now-next';
  */
 @Component({
   selector: 'app-schedule-step-mode',
-  imports: [SymbolCard, VoiceIcon],
+  imports: [KidReturn, SymbolCard, VoiceIcon],
   styleUrl: './schedule-step-mode.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -41,8 +44,19 @@ import { ScheduleStep } from './schedule-now-next';
         <div class="step-empty step-finish">
           <p class="step-empty-title" role="status">Усі кроки виконано</p>
           <div class="step-actions step-actions--finish">
-            <button type="button" class="step-btn step-btn--back" (click)="back()">Назад</button>
-            <button #againBtn type="button" class="step-btn step-btn--next" (click)="again()">
+            <!-- Two choices are enough for a child. -->
+            <app-kid-return />
+            @if (!kid()) {
+              <button type="button" class="step-btn step-btn--back" (click)="back()">Назад</button>
+            }
+            <button
+              #againBtn
+              type="button"
+              class="step-btn"
+              [class.step-btn--next]="!kid()"
+              [class.step-btn--back]="kid()"
+              (click)="onAgain($event)"
+            >
               Ще раз
             </button>
           </div>
@@ -107,7 +121,7 @@ import { ScheduleStep } from './schedule-now-next';
         >
           Назад
         </button>
-        <button #nextBtn type="button" class="step-btn step-btn--next" (click)="next()">
+        <button #nextBtn type="button" class="step-btn step-btn--next" (click)="onNext($event)">
           Готово, далі
         </button>
       </div>
@@ -130,6 +144,9 @@ export class ScheduleStepMode {
   /** Play the teacher's recording of this step; null when the view moves to another one. */
   readonly hear = output<number | null>();
 
+  protected readonly kid = inject(KidSession).active;
+  /** One for both: the next step, or «Ще раз», appears under the finger that pressed the button. */
+  private readonly taps = new RepeatedTap();
   protected readonly reducedMotion = reducedMotionSignal();
   private readonly backBtn = viewChild<ElementRef<HTMLButtonElement>>('backBtn');
   private readonly nextBtn = viewChild<ElementRef<HTMLButtonElement>>('nextBtn');
@@ -216,6 +233,14 @@ export class ScheduleStepMode {
     if (this.document.activeElement?.classList.contains('step-hear')) {
       this.nextBtn()?.nativeElement.focus({ preventScroll: true });
     }
+  }
+
+  protected onNext(event: Event): void {
+    if (!this.taps.isRepeat(event)) this.next();
+  }
+
+  protected onAgain(event: Event): void {
+    if (!this.taps.isRepeat(event)) this.again();
   }
 
   protected next(): void {

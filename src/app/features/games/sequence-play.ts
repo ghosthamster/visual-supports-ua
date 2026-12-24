@@ -25,6 +25,8 @@ import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { nextSequenceSeed } from '../activities/generator';
 import { fitsPlace, isRightOrder } from '../activities/sequences';
 import { ShowBoard } from '../boards/show-board/show-board';
+import { KidReturn } from '../kid-home/kid-return';
+import { KidSession } from '../kid-home/kid-session';
 import { RecordingClips } from '../recording/recording-clips';
 import { SymbolImage } from '../symbols/symbol-image';
 import { type CardDrag, dropTarget, startCardDrag } from './drop-target';
@@ -38,7 +40,7 @@ const DRAG_THRESHOLD = 8;
 
 @Component({
   selector: 'app-sequence-play',
-  imports: [FeedbackBurst, ShowBoard, SymbolImage],
+  imports: [FeedbackBurst, KidReturn, ShowBoard, SymbolImage],
   providers: [UkSpeechService],
   templateUrl: './sequence-play.html',
   styleUrl: './sequence-play.scss',
@@ -48,6 +50,7 @@ export class SequencePlay {
   readonly config = input.required<GameConfig>();
   readonly sequences = input.required<SequenceSource[]>();
   readonly exit = output<void>();
+  protected readonly kid = inject(KidSession).active;
   private readonly speech = inject(UkSpeechService);
   protected readonly cues = inject(FeedbackSoundService);
   private readonly sounds = new OneSound();

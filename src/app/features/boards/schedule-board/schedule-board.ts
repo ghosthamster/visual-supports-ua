@@ -12,6 +12,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { Board, ScheduleShowMode } from '../../../core/models';
+import { RepeatedTap } from '../../../core/repeated-tap';
+import { KidReturn } from '../../kid-home/kid-return';
 import { printSafeBoardColor } from '../color-contrast';
 import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
 import { reducedMotionSignal } from '../board-motion';
@@ -41,6 +43,7 @@ import { ScheduleStepMode } from './schedule-step-mode';
     NgTemplateOutlet,
     SymbolCard,
     BoardCelebration,
+    KidReturn,
     ScheduleNowNext,
     ScheduleStepMode,
     VoiceIcon,
@@ -55,6 +58,8 @@ import { ScheduleStepMode } from './schedule-step-mode';
 })
 export class ScheduleBoard {
   private readonly sound = inject(ShowSoundService, { optional: true });
+  /** One for the whole list: it scrolls to the next step, which may then lie under the finger. */
+  private readonly taps = new RepeatedTap();
 
   readonly board = input.required<Board>();
   readonly symbolImages = input<SymbolImageMap>({});
@@ -253,6 +258,12 @@ export class ScheduleBoard {
 
   protected onPick(index: number): void {
     this.itemPick.emit(index);
+  }
+
+  /** In the list a card and its «Готово» field tick the same step. */
+  protected onTapDone(index: number, event: Event): void {
+    if (this.mode() === 'show' && this.taps.isRepeat(event, index)) return;
+    this.onToggleDone(index);
   }
 
   protected onToggleDone(index: number): void {

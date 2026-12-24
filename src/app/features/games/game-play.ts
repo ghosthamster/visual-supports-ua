@@ -19,6 +19,8 @@ import { FeedbackSoundService } from '../../core/services/feedback-sound.service
 import { silentWordsNote } from '../../core/silent-words';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { ShowBoard } from '../boards/show-board/show-board';
+import { KidReturn } from '../kid-home/kid-return';
+import { KidSession } from '../kid-home/kid-session';
 import { SymbolImage } from '../symbols/symbol-image';
 import { buildRound, type GameConfig, GAMES } from './game-config';
 import { type CardDrag, dropTarget, startCardDrag } from './drop-target';
@@ -29,7 +31,7 @@ import { showPrompt } from './show-prompt';
 
 @Component({
   selector: 'app-game-play',
-  imports: [FeedbackBurst, ShowBoard, SymbolImage],
+  imports: [FeedbackBurst, KidReturn, ShowBoard, SymbolImage],
   providers: [UkSpeechService],
   templateUrl: './game-play.html',
   styleUrl: './game-play.scss',
@@ -39,6 +41,7 @@ export class GamePlay implements OnInit {
   readonly config = input.required<GameConfig>();
   readonly pools = input.required<Pool[]>();
   readonly exit = output<void>();
+  protected readonly kid = inject(KidSession).active;
   private readonly speech = inject(UkSpeechService);
   protected readonly cues = inject(FeedbackSoundService);
   private readonly sounds = new OneSound();

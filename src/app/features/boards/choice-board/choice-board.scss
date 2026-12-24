@@ -29,11 +29,13 @@
     flex: 1 1 auto;
     width: 100%;
     height: 100%;
-    justify-content: center;
+    /* The grid takes the free room and centres its cards; centring here would cut the top off. */
+    justify-content: flex-start;
     padding: clamp(0.85rem, 2.2vmin, 2.5rem);
     gap: clamp(0.75rem, 2vh, 2rem);
     border-radius: var(--radius-xl, 28px);
-    overflow: hidden;
+    /* With enlarged text the line and the cards may need more than the screen: scroll, never overlap. */
+    overflow: hidden auto;
   }
 
   &.mode-print {
@@ -66,7 +68,8 @@
   justify-content: center;
   gap: clamp(0.75rem, 2vw, 1.75rem);
   padding: clamp(0.5rem, 1.4vh, 1.25rem) clamp(1rem, 2.5vw, 2.5rem);
-  border-radius: var(--radius-pill, 9999px);
+  /* Not an oval: a line that wraps would leave it at the corners. */
+  border-radius: var(--radius-xl, 28px);
   @include board-theme.color-mix-bg(
     var(--color-surface, #ffffff),
     'var(--color-primary, #1b6b63) 14%, var(--color-surface, #ffffff)'
@@ -75,13 +78,21 @@
   color: var(--color-text, #1c242b);
   text-align: center;
   flex-shrink: 0;
-  max-width: calc(100% - 8rem);
+  /* In px, like the corner buttons it keeps away from; on a phone they have a row of their own. */
+  max-width: calc(100% - 128px);
+
+  @media (max-width: 640px) {
+    max-width: 100%;
+  }
 }
 
 .choice-confirmation-text {
-  font-size: clamp(1.6rem, 4.3vh, 5rem);
+  /* On a phone the line keeps to one or two rows, so that the cards below still fit. */
+  font-size: clamp(1.25rem, min(4.3vh, 6vw), 5rem);
   font-weight: var(--weight-extrabold, 800);
   line-height: 1.15;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .choice-reset-btn {
@@ -116,8 +127,7 @@
   }
 
   .mode-show & {
-    flex: 1 1 auto;
-    min-height: 0;
+    flex: 1 0 auto;
     width: 100%;
     align-content: center;
     justify-content: center;
@@ -181,15 +191,24 @@
 
     &.count-3 {
       grid-template-columns: repeat(2, auto);
-      --show-card-size: clamp(160px, min(44cqi, 34cqb), 620px);
+      --show-card-size: clamp(min(160px, 40cqi), min(44cqi, 34cqb), 620px);
       --show-card-height: min(35cqb, 520px);
     }
 
     &.count-4 {
       grid-template-columns: repeat(2, auto);
-      --show-card-size: clamp(160px, min(44cqi, 34cqb), 620px);
+      --show-card-size: clamp(min(160px, 40cqi), min(44cqi, 34cqb), 620px);
       --show-card-height: min(35cqb, 520px);
     }
+  }
+}
+
+/* A phone on its side: two rows would not fit, and the lower words would be out of sight. */
+@container show-stage (max-height: 480px) and (min-aspect-ratio: 3/2) {
+  .choice-board.mode-show .choice-grid.count-4 {
+    grid-template-columns: repeat(4, auto);
+    --show-card-size: min(21cqi, 56cqb);
+    --show-card-height: min(56cqb, 1050px);
   }
 }
 

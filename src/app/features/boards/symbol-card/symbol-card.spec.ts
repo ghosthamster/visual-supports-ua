@@ -194,3 +194,18 @@ describe('SymbolCard', () => {
     expect(root.querySelector('img')?.src).toContain('/2_500.png');
   });
 });
+
+describe('SymbolCard tapped quickly', () => {
+  it('counts a double tap in show mode once', () => {
+    const fixture = TestBed.createComponent(SymbolCard);
+    let activated = 0;
+    fixture.componentInstance.activate.subscribe(() => activated++);
+    fixture.componentRef.setInput('label', 'вода');
+    fixture.componentRef.setInput('empty', false);
+    fixture.componentRef.setInput('mode', 'show');
+    fixture.detectChanges();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+    for (const detail of [1, 2, 3]) card.dispatchEvent(new MouseEvent('click', { detail }));
+    expect(activated).toBe(1);
+  });
+});

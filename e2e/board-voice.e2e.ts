@@ -95,9 +95,12 @@ test('a step speaks with the teacher’s voice in show mode and in the game, and
   await steps.nth(0).click();
   await expect.poll(voice).toBe(1);
   await page.getByRole('button', { name: 'Вимкнути озвучення' }).click();
-  await steps.nth(0).click();
-  await steps.nth(0).click();
-  await expect(steps.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  // Each tap long enough after the last one to count: the tick goes, then comes back.
+  for (const ticked of ['false', 'true']) {
+    await page.waitForTimeout(600);
+    await steps.nth(0).click();
+    await expect(steps.nth(0)).toHaveAttribute('aria-pressed', ticked);
+  }
   expect(voice()).toBe(1);
 
   // «Що спочатку?» with this schedule.

@@ -63,67 +63,73 @@
 
 <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
 
-<div class="teacher-controls no-print" role="toolbar" aria-label="Керування таймером">
-  @if (!done()) {
+@if (child()) {
+  @if (done()) {
+    <div class="child-end no-print"><app-kid-return /></div>
+  }
+} @else {
+  <div class="teacher-controls no-print" role="toolbar" aria-label="Керування таймером">
+    @if (!done()) {
+      <button
+        type="button"
+        class="tbtn"
+        (click)="togglePause()"
+        (contextmenu)="$event.preventDefault()"
+      >
+        @if (paused()) {
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="currentColor"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          <span>Продовжити</span>
+        } @else {
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="currentColor"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <rect x="6" y="5" width="4" height="14" rx="1" />
+            <rect x="14" y="5" width="4" height="14" rx="1" />
+          </svg>
+          <span>Пауза</span>
+        }
+      </button>
+    }
     <button
       type="button"
       class="tbtn"
-      (click)="togglePause()"
+      aria-label="+1 хв: додати хвилину"
+      (click)="addMinute()"
       (contextmenu)="$event.preventDefault()"
     >
-      @if (paused()) {
-        <svg
-          viewBox="0 0 24 24"
-          width="22"
-          height="22"
-          fill="currentColor"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M8 5v14l11-7z" />
-        </svg>
-        <span>Продовжити</span>
-      } @else {
-        <svg
-          viewBox="0 0 24 24"
-          width="22"
-          height="22"
-          fill="currentColor"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <rect x="6" y="5" width="4" height="14" rx="1" />
-          <rect x="14" y="5" width="4" height="14" rx="1" />
-        </svg>
-        <span>Пауза</span>
-      }
+      <span aria-hidden="true">+1 хв</span>
     </button>
-  }
-  <button
-    type="button"
-    class="tbtn"
-    aria-label="+1 хв: додати хвилину"
-    (click)="addMinute()"
-    (contextmenu)="$event.preventDefault()"
-  >
-    <span aria-hidden="true">+1 хв</span>
-  </button>
-  <button
-    type="button"
-    class="tbtn"
-    [attr.aria-pressed]="digitsShown()"
-    (click)="toggleDigits()"
-    (contextmenu)="$event.preventDefault()"
-  >
-    <span>Цифри</span>
-  </button>
-  <button
-    type="button"
-    class="tbtn"
-    [attr.aria-pressed]="sound.enabled()"
-    (click)="toggleSound()"
-    (contextmenu)="$event.preventDefault()"
-  >
-    <span>Звук</span>
-  </button>
-</div>
+    <button
+      type="button"
+      class="tbtn"
+      [attr.aria-pressed]="digitsShown()"
+      (click)="toggleDigits()"
+      (contextmenu)="$event.preventDefault()"
+    >
+      <span>Цифри</span>
+    </button>
+    <button
+      type="button"
+      class="tbtn"
+      [attr.aria-pressed]="sound.enabled()"
+      (click)="toggleSound()"
+      (contextmenu)="$event.preventDefault()"
+    >
+      <span>Звук</span>
+    </button>
+  </div>
+}

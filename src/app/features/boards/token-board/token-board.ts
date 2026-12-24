@@ -10,6 +10,8 @@ import {
   signal,
 } from '@angular/core';
 import { Board } from '../../../core/models';
+import { RepeatedTap } from '../../../core/repeated-tap';
+import { KidReturn } from '../../kid-home/kid-return';
 import { printSafeBoardColor } from '../color-contrast';
 import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
 import { reducedMotionSignal } from '../board-motion';
@@ -34,7 +36,7 @@ export type TokenPrintSection = 'all' | 'board' | 'cutouts';
 
 @Component({
   selector: 'app-token-board',
-  imports: [SymbolCard, BoardCelebration],
+  imports: [SymbolCard, BoardCelebration, KidReturn],
   templateUrl: './token-board.html',
   styleUrl: './token-board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +59,7 @@ export class TokenBoard implements OnDestroy {
   readonly rewardPick = output<void>();
   readonly resetAll = output<void>();
 
+  private readonly taps = new RepeatedTap();
   private prevEarned: boolean[] = [];
   private initializedEarned = false;
   private popTimer: ReturnType<typeof setTimeout> | null = null;
@@ -175,10 +178,11 @@ export class TokenBoard implements OnDestroy {
     });
   }
 
-  protected onSlotClick(index: number): void {
+  protected onSlotClick(index: number, event: Event): void {
     if (this.mode() === 'print') {
       return;
     }
+    if (this.mode() === 'show' && this.taps.isRepeat(event, index)) return;
     const wasEarned = Boolean(this.slots()[index]?.earned);
     if (this.mode() === 'show' && !wasEarned) {
       if (this.earnedCount() + 1 >= this.tokenCount()) {

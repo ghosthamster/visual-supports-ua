@@ -13,6 +13,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { reducedMotionSignal } from '../boards/board-motion';
 import { ShowSoundService } from '../boards/show-sound.service';
+import { KidReturn } from '../kid-home/kid-return';
 import {
   addTime,
   displaySeconds,
@@ -40,6 +41,7 @@ const WEDGE_RADIUS = 86;
 /** Full-screen visual timer: shrinking disc, optional digits, «Що потім?» picture, end chime. */
 @Component({
   selector: 'app-timer-run',
+  imports: [KidReturn],
   templateUrl: './timer-run.html',
   styleUrl: './timer-run.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +60,11 @@ export class TimerRun implements OnInit {
   readonly settings = input.required<TimerSettings>();
   /** The timer to go on with after a reload; without it a new one starts. */
   readonly resume = input<TimerRunState | null>(null);
+  /**
+   * Opened from the child screen: no controls, because a child would add minutes without end, pause
+   * or mute. The adult leaves with ✕ and starts another timer.
+   */
+  readonly child = input(false);
   /** Everything a reload needs, after each change (never on a mere tick). */
   readonly runChange = output<TimerRunState>();
 
@@ -231,7 +238,7 @@ export class TimerRun implements OnInit {
    * its own Space behaviour. The corner exit button holds focus on open and does nothing with Space.
    */
   private isPauseKey(event: KeyboardEvent): boolean {
-    if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey) return false;
+    if (this.child() || event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey) return false;
     const target = event.target;
     if (!(target instanceof this.document.defaultView!.HTMLElement)) return true;
     if (target.closest('.show-btn--exit')) return true;

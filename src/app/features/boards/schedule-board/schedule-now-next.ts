@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { BoardItem, BoardStyle, SymbolSize } from '../../../core/models';
+import { KidReturn } from '../../kid-home/kid-return';
 import { ScheduleStepStatus } from '../schedule-show';
 import { SymbolCard } from '../symbol-card/symbol-card';
 import { VoiceIcon } from '../voice-icon';
@@ -17,7 +18,7 @@ export interface ScheduleStep {
 
 @Component({
   selector: 'app-schedule-now-next',
-  imports: [SymbolCard, VoiceIcon],
+  imports: [KidReturn, SymbolCard, VoiceIcon],
   styleUrl: './schedule-now-next.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -28,6 +29,7 @@ export interface ScheduleStep {
           <div class="now-next-empty" role="status">
             <p class="now-next-empty-title">Усі кроки виконано</p>
             <div class="board-finished-bar">
+              <app-kid-return />
               <button type="button" class="board-finished-btn" (click)="resetAll.emit()">
                 Ще раз
               </button>
