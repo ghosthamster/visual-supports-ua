@@ -41,6 +41,7 @@ export function ownPictureIds(boards: readonly Board[]): string[] {
 /**
  * The schedule as a sequence, or null while a picture is still loading. A step whose picture is
  * missing is played as a card with its caption; without a caption too, the schedule is left out.
+ * So is one whose cards look the same without their pictures: it has no wrong order.
  */
 export function ownSequence(
   board: Board,
@@ -48,11 +49,12 @@ export function ownSequence(
 ): SequenceSource | null {
   const cards: { label: string; symbol?: SymbolRecord }[] = [];
   for (const item of filledSteps(board)) {
-    const symbol = item.symbolId ? records.get(item.symbolId) : null;
-    if (symbol === undefined) return null;
-    const label = item.label?.trim() || symbol?.labelUk;
+    const record = item.symbolId ? records.get(item.symbolId) : null;
+    if (record === undefined) return null;
+    const label = item.label?.trim() || record?.labelUk;
     if (!label) return null;
-    cards.push({ label, symbol: symbol ?? undefined });
+    // A record without its picture, offline for one, would show as an empty card.
+    cards.push({ label, symbol: record?.imageBlob ? record : undefined });
   }
   const steps = cards.map(({ label, symbol }) => {
     const samePicture = cards.filter((card) => card.symbol?.id === symbol?.id);
@@ -67,6 +69,8 @@ export function ownSequence(
       captioned: !symbol || samePicture.length > equal.length,
     };
   });
+  const [first, ...others] = steps.slice(0, SEQUENCE_MIN_STEPS);
+  if (first.group !== undefined && others.every(({ group }) => group === first.group)) return null;
   return { id: ownSequenceId(board.id), title: board.title, steps };
 }
 

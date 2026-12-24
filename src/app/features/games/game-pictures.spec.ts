@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import type { SymbolRecord } from '../../core/models';
+import { ArasaacClient } from '../../core/services/arasaac-client';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { vocabularyPicture } from '../activities/activity-config';
 import { GamePictures } from './game-pictures';
@@ -44,10 +45,10 @@ describe('GamePictures', () => {
     const first = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
     loader.select([first, ['x', 'y']]);
     expect(Array.from(requests.keys())).toEqual(['a', 'x', 'b', 'y', 'c', 'd']);
-    const apple = vocabularyPicture('word:яблуко')!;
+    const apple = { ...vocabularyPicture('word:яблуко')!, imageBlob: new Blob(['x']) };
     requests.get('a')!(apple);
     await vi.waitFor(() => expect(requests.has('e')).toBe(true));
-    expect(loader.records().get('a')).toBe(apple);
+    expect(loader.records().get('a')).toMatchObject({ id: apple.id });
     loader.select([['a', 'b', 'new']]);
     expect(get).toHaveBeenCalledTimes(7);
     for (const resolve of requests.values()) resolve(apple);
@@ -58,8 +59,30 @@ describe('GamePictures', () => {
     expect(get).toHaveBeenCalledTimes(8);
   });
 
+  it('downloads a stored picture that has only an address, and keeps its label when it cannot', async () => {
+    const address = { ...vocabularyPicture('word:яблуко')!, labelUk: 'моє яблуко' };
+    const picture = new Blob(['x'], { type: 'image/png' });
+    const fetchImageBlob = vi.fn().mockResolvedValueOnce(picture).mockRejectedValue(new Error());
+    TestBed.configureTestingModule({
+      providers: [
+        GamePictures,
+        { provide: SymbolLibraryService, useValue: { get: () => Promise.resolve(address) } },
+        { provide: ArasaacClient, useValue: { fetchImageBlob } },
+      ],
+    });
+    const loader = TestBed.inject(GamePictures);
+    loader.select([['first', 'second']]);
+    await vi.waitFor(() => expect(loader.records().size).toBe(2));
+    expect(loader.records().get('first')).toMatchObject({
+      labelUk: 'моє яблуко',
+      imageBlob: picture,
+    });
+    expect(loader.records().get('second')).toMatchObject({ labelUk: 'моє яблуко' });
+    expect(loader.records().get('second')!.imageBlob).toBeUndefined();
+  });
+
   it('retries failed picks without loading successful ones again', async () => {
-    const apple = vocabularyPicture('word:яблуко')!;
+    const apple = { ...vocabularyPicture('word:яблуко')!, imageBlob: new Blob(['x']) };
     const get = vi
       .fn()
       .mockResolvedValueOnce(apple)
@@ -72,7 +95,7 @@ describe('GamePictures', () => {
     loader.select([['first', 'second']]);
     await vi.waitFor(() => expect(loader.records().get('second')).toBeNull());
     loader.select([['first', 'second']]);
-    await vi.waitFor(() => expect(loader.records().get('second')).toBe(apple));
+    await vi.waitFor(() => expect(loader.records().get('second')).toMatchObject({ id: apple.id }));
     expect(get.mock.calls).toEqual([['first'], ['second'], ['second']]);
   });
 });

@@ -80,6 +80,19 @@ describe('own sequences', () => {
     expect(ownSequence(dishes, new Map([...missing, ['b', null] as const]))).toBeNull();
   });
 
+  it('plays the caption of a picture that could not be downloaded', () => {
+    const address = { ...photo('b', 'мию тарілку'), imageBlob: undefined };
+    const { steps } = ownSequence(dishes, records(photo('a'), address))!;
+    expect(steps[1]).toMatchObject({ label: 'мию тарілку', symbol: undefined, captioned: true });
+  });
+
+  it('leaves out a schedule whose cards are all the same once the pictures are gone', () => {
+    const lessons = schedule([step('a', 'Урок'), step('b', 'Урок'), step('c', 'урок')]);
+    expect(playableSchedules([lessons])).toHaveLength(1);
+    expect(ownSequence(lessons, records(photo('a'), photo('b'), photo('c')))).not.toBeNull();
+    expect(ownSequence(lessons, new Map(['a', 'b', 'c'].map((id) => [id, null])))).toBeNull();
+  });
+
   it('has a strict order, except between cards that look the same', () => {
     const day = schedule([step('a', 'Урок'), step('b', 'Перерва'), step('a'), step('a', 'Іду')]);
     const { steps } = ownSequence(day, records(photo('a', 'урок'), photo('b')))!;

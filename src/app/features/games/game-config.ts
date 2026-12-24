@@ -230,8 +230,8 @@ export const scheduleKeys = (config: GameConfig, boards: readonly Board[]) =>
   ownPictureIds(chosenSchedules(config, boards));
 
 /**
- * Sequences whose pictures have all loaded, the teacher's own first. A built-in one that lacks a picture, or would have fewer than
- * three steps, is left out rather than played with a gap.
+ * Sequences whose pictures have all loaded, the teacher's own first. A built-in one that lacks a
+ * picture, or would have fewer than three steps, is left out rather than played with a gap.
  */
 export function playableSequences(
   config: GameConfig,

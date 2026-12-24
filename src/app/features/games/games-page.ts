@@ -46,7 +46,7 @@ import { OWN_SEQUENCE_MAX_STEPS, ownStepCount, playableSchedules } from './own-s
 import { canAskFrom, distinctPools, SEQUENCE_MIN_STEPS } from './rounds';
 import { SequencePlay } from './sequence-play';
 
-/** How many schedules the setup lists before «Показати всі». */
+/** How many schedules the setup lists before «Показати ще». */
 const LISTED_SCHEDULES = 6;
 
 @Component({
@@ -125,10 +125,16 @@ export class GamesPage {
         .flat()
         .some((key) => !this.images.records().has(key)),
   );
+  private readonly ownUnread = computed(
+    () =>
+      this.game().id === 'sequence' &&
+      this.config().sequence.own.length > 0 &&
+      !this.schedulesReady(),
+  );
   /** The ticked schedules go first, so the game waits for them even when others are ready. */
   private readonly ownPending = computed(() => {
     if (this.game().id !== 'sequence' || !this.config().sequence.own.length) return false;
-    return !this.schedulesReady() || this.keys()[0].some((key) => !this.images.records().has(key));
+    return this.ownUnread() || this.keys()[0].some((key) => !this.images.records().has(key));
   });
   protected readonly missing = computed(
     () =>
@@ -195,13 +201,17 @@ export class GamesPage {
       () => this.playing.set(false),
     );
     effect(() => {
-      const keys = this.keys();
-      untracked(() => this.images.select(keys));
+      this.keys();
+      // Until the schedules are read, only the ready ones' pictures are known: they would go first.
+      if (this.ownUnread()) return;
+      untracked(() => this.reload());
     });
   }
 
   protected reload() {
-    this.images.select(this.keys());
+    const keys = this.keys();
+    // The game waits for the teacher's own pictures, so slow downloads must not hold them up.
+    this.images.select(this.game().id === 'sequence' ? [keys.flat()] : keys);
   }
 
   private storage() {

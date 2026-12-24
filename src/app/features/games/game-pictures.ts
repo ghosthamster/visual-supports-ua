@@ -1,5 +1,6 @@
 import { DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import type { SymbolRecord } from '../../core/models';
+import { readablePicture } from '../../core/in-memory';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { vocabularyPicture } from '../activities/activity-config';
@@ -85,7 +86,7 @@ export class GamePictures {
 
   private async load(key: string, signal: AbortSignal) {
     const word = vocabularyPicture(key);
-    if (!word?.imageUrl) return this.library.get(key);
+    if (!word?.imageUrl) return this.stored(key, signal);
     // Open and trim lazily, once select() has marked all the pictures to keep.
     const cache = await (this.cache ??= firstVisitCache(this.win, this.selected));
     const hit = await cache?.match(word.imageUrl).catch(() => undefined);
@@ -100,5 +101,19 @@ export class GamePictures {
         .catch(() => undefined);
     }
     return { ...word, imageBlob };
+  }
+
+  /**
+   * A record from the library with its picture in memory. One may hold only the picture's address,
+   * or a photo whose file is gone. When it cannot be downloaded either, `imageBlob` is absent.
+   */
+  private async stored(key: string, signal: AbortSignal): Promise<SymbolRecord | undefined> {
+    const record = await this.library.get(key);
+    if (!record) return undefined;
+    const imageBlob = await readablePicture(record, (id) => this.library.get(id));
+    if (imageBlob) return { ...record, imageBlob };
+    const download =
+      record.imageUrl && this.client.fetchImageBlob(record.imageUrl, signal).catch(() => undefined);
+    return { ...record, imageBlob: (await download) || undefined, imageVersion: undefined };
   }
 }
