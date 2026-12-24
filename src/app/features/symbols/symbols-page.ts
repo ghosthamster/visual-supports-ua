@@ -17,15 +17,13 @@ import {
   SymbolLibraryService,
   type SymbolUsage,
 } from '../../core/services/symbol-library.service';
+import { UndoOffer } from '../../core/undo-offer';
+import { ReplacePicture } from './replace-picture';
 import { SymbolImage } from './symbol-image';
 import { SymbolPicker } from './symbol-picker';
+import { usageText } from './symbol-usage-text';
 
 export type LibraryFilter = 'all' | 'favourites' | 'photos';
-
-function joinList(items: string[]): string {
-  if (items.length < 2) return items.join('');
-  return items.slice(0, -1).join(', ') + ' та ' + items.at(-1);
-}
 
 function messageOf(error: unknown): string {
   return error instanceof Error && error.message
@@ -33,10 +31,10 @@ function messageOf(error: unknown): string {
     : 'Щось пішло не так. Спробуйте ще раз.';
 }
 
-/** «Мої символи»: manage the saved library (rename, favourite, delete). */
+/** «Мої символи»: manage the saved library (rename, favourite, replace, delete). */
 @Component({
   selector: 'app-symbols-page',
-  imports: [RouterLink, SymbolImage, SymbolPicker],
+  imports: [RouterLink, ReplacePicture, SymbolImage, SymbolPicker, UndoOffer],
   templateUrl: './symbols-page.html',
   styleUrl: './symbols-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +44,9 @@ export class SymbolsPage {
   private readonly injector = inject(Injector);
   private readonly deleteDialog = viewChild.required<ElementRef<HTMLDialogElement>>('deleteDialog');
   protected readonly picker = viewChild.required(SymbolPicker);
+  private readonly replacePicture = viewChild.required(ReplacePicture);
+  /** The picture whose replacement is being picked. */
+  protected readonly replacing = signal<SymbolRecord | null>(null);
 
   protected readonly filters: { id: LibraryFilter; label: string }[] = [
     { id: 'all', label: 'Усі' },
@@ -72,37 +73,7 @@ export class SymbolsPage {
     passportIds: [],
     keyringSetIds: [],
   });
-  protected readonly usageText = computed(() => {
-    const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds, keyringSetIds } = this.usage();
-    const places: string[] = [];
-    const sources: string[] = [];
-    if (boardIds.length) {
-      places.push(`на ${boardIds.length} ${this.boardsWord(boardIds.length)}`);
-      sources.push('дошок');
-    }
-    if (storyIds.length) {
-      places.push(this.storiesPhrase(storyIds.length));
-      sources.push('історій');
-    }
-    if (talkBoardIds.length) {
-      places.push(`на ${talkBoardIds.length} ${this.boardsWord(talkBoardIds.length)} спілкування`);
-      sources.push('дошок спілкування');
-    }
-    if (scaleIds.length) {
-      places.push(this.scalesPhrase(scaleIds.length));
-      sources.push('шкал');
-    }
-    if (passportIds.length) {
-      places.push(this.passportsPhrase(passportIds.length));
-      sources.push('паспортів');
-    }
-    if (keyringSetIds.length) {
-      places.push(this.keyringSetsPhrase(keyringSetIds.length));
-      sources.push('наборів карток на брелок');
-    }
-    if (!places.length) return null;
-    return { places: joinList(places), sources: joinList(sources) };
-  });
+  protected readonly usageText = computed(() => usageText(this.usage()));
   protected readonly error = signal('');
 
   protected readonly counts = computed(() => ({
@@ -232,6 +203,7 @@ export class SymbolsPage {
         this.closeDelete();
         return;
       }
+      this.replacePicture().forget(record.id);
       await this.reload();
       this.closeDelete();
       swallowClicksBriefly();
@@ -241,36 +213,30 @@ export class SymbolsPage {
     }
   }
 
-  /** «на 1 дошці», «на 2 дошках», «на 21 дошці». */
-  protected boardsWord(count: number): string {
-    return count % 10 === 1 && count % 100 !== 11 ? 'дошці' : 'дошках';
+  /** «Замінити скрізь»: first the new picture, then {@link ReplacePicture} asks once. */
+  protected async startReplace(record: SymbolRecord): Promise<void> {
+    this.error.set('');
+    try {
+      if (!(await this.replacePicture().start(record))) return;
+    } catch (error) {
+      this.error.set(messageOf(error));
+      return;
+    }
+    this.replacing.set(record);
+    void this.picker().open();
   }
 
-  /** «в 1 історії», «у 2 історіях», «у 21 історії». */
-  protected storiesPhrase(count: number): string {
-    const word = count % 10 === 1 && count % 100 !== 11 ? 'історії' : 'історіях';
-    return `${count === 1 ? 'в' : 'у'} ${count} ${word}`;
+  protected onPicked(picked: SymbolRecord): void {
+    const from = this.replacing();
+    if (!from) return;
+    this.replacePicture()
+      .confirm(from, picked)
+      .catch((error) => this.error.set(messageOf(error)));
   }
 
-  /** «в 1 шкалі», «у 2 шкалах», «у 21 шкалі». */
-  protected scalesPhrase(count: number): string {
-    const word = count % 10 === 1 && count % 100 !== 11 ? 'шкалі' : 'шкалах';
-    return `${count === 1 ? 'в' : 'у'} ${count} ${word}`;
-  }
-
-  /** «в 1 паспорті», «у 2 паспортах», «у 21 паспорті». */
-  protected passportsPhrase(count: number): string {
-    const word = count % 10 === 1 && count % 100 !== 11 ? 'паспорті' : 'паспортах';
-    return `${count === 1 ? 'в' : 'у'} ${count} ${word}`;
-  }
-
-  /** «в 1 наборі карток на брелок», «у 2 наборах карток на брелок». */
-  protected keyringSetsPhrase(count: number): string {
-    const word = count % 10 === 1 && count % 100 !== 11 ? 'наборі' : 'наборах';
-    return `${count === 1 ? 'в' : 'у'} ${count} ${word} карток на брелок`;
-  }
-
-  protected onPicked(): void {
+  /** Also after a pick, which may have stored a new picture. */
+  protected onPickerClosed(): void {
+    this.replacing.set(null);
     void this.reload();
   }
 

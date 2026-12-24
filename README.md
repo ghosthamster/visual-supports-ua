@@ -33,6 +33,10 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   recordings and child-screen tile. The offer lasts until the page is left, another item is
   deleted, «Сховати» is pressed or the data is erased or replaced from a backup; the copy is only in
   that tab's memory.
+- **Replace a picture everywhere («Замінити скрізь», `/symbols`):** the teacher picks a new picture or
+  photo, sees where the old one is used and confirms once. Boards, stories, communication boards,
+  scales, keyring sets and passports change together; the words, ticks and voice recordings stay. It
+  can be undone until the page is left; the old picture stays in the library.
 - **Self-regulation scales (`/scales`, «Шкали»):** vertical 3- or 5-level graded scales with
   **13 ready-made templates**, full-screen show mode with read-aloud or teacher voice recordings,
   and A4 poster + cut-out card printing.

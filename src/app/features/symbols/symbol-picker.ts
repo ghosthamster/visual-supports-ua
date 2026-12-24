@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  input,
   type OnDestroy,
   output,
   signal,
@@ -57,6 +58,12 @@ export class SymbolPicker implements OnDestroy {
   private readonly photos = inject(PhotoService);
   private readonly settings = inject(SettingsService);
   private readonly injector = inject(Injector);
+
+  readonly heading = input('Вибір символу');
+  /** The button that takes the picture, where it does not simply add one. */
+  readonly action = input('');
+  /** The label a new photo starts with. */
+  readonly photoLabel = input('');
 
   /** Emits once the chosen symbol is saved locally. The dialog closes right after. */
   readonly picked = output<SymbolRecord>();
@@ -414,7 +421,11 @@ export class SymbolPicker implements OnDestroy {
       this.error.set(problem);
       return;
     }
-    this.startConfirm({ kind: 'photo', file, previewUrl: URL.createObjectURL(file) }, '', false);
+    this.startConfirm(
+      { kind: 'photo', file, previewUrl: URL.createObjectURL(file) },
+      this.photoLabel(),
+      false,
+    );
   }
 
   protected onPreviewError(): void {

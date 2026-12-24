@@ -1,3 +1,5 @@
+import { type PictureSwap, swapPicture } from './picture-swap';
+
 /** Opaque `#rgb` / `#rrggbb` only: what the editor's colour input produces. */
 export function isOpaqueHexColor(color: unknown): color is string {
   return typeof color === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.trim());
@@ -146,6 +148,10 @@ export function clearScaleSymbol(scale: Scale, symbolId: string, now: number): S
     ),
     updatedAt: Math.max(now, scale.updatedAt + 1),
   };
+}
+
+export function swapScalePicture(scale: Scale, swap: PictureSwap): Scale {
+  return { ...scale, levels: scale.levels.map((level) => swapPicture(level, swap)) };
 }
 
 export function validScaleLevel(level: ScaleLevel, expectedNumber: number): boolean {

@@ -1,29 +1,24 @@
 import { DOCUMENT, inject, Injectable, type OnDestroy } from '@angular/core';
 import Dexie from 'dexie';
-import { clearKeyringSymbol, keyringSetUsesSymbol } from '../keyring';
 import { inMemory } from '../in-memory';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
-import { clearPassportSymbol, passportUsesSymbol } from '../passport';
-import { boardRecordingIds, recordingIdsOf } from '../recording';
-import { clearScaleSymbol, scaleUsesSymbol } from '../scale';
-import { clearTalkBoardSymbol, talkBoardUsesSymbol } from '../talk-board';
 import { storageErrorKind } from '../storage-errors';
 import { APP_DB } from './app-db';
 import { ArasaacClient } from './arasaac-client';
-import { boardUsesSymbol, clearBoardSymbol } from './board-repository';
 import { deleteUnreferencedRecordings } from './recording-cleanup';
 import { newId, requiredLabel } from './record-utils';
-import { clearStorySymbol, storyUsesSymbol } from './story-repository';
+import {
+  forEachOwner,
+  type OwnerItem,
+  ownerTables,
+  SYMBOL_OWNERS,
+  SYMBOL_USAGE_KEYS,
+  type SymbolUsage,
+  type SymbolUsageKey,
+} from './symbol-owners';
 import type { SymbolSearchResult } from './symbol-search.service';
 
-export interface SymbolUsage {
-  readonly boardIds: readonly string[];
-  readonly storyIds: readonly string[];
-  readonly talkBoardIds: readonly string[];
-  readonly scaleIds: readonly string[];
-  readonly passportIds: readonly string[];
-  readonly keyringSetIds: readonly string[];
-}
+export type { SymbolUsage } from './symbol-owners';
 
 export class SymbolInUseError extends Error implements SymbolUsage {
   readonly boards: number;
@@ -73,6 +68,19 @@ export interface DeleteSymbolOptions {
   confirmedScaleIds?: readonly string[];
   confirmedPassportIds?: readonly string[];
   confirmedKeyringSetIds?: readonly string[];
+}
+
+/** What was replaced can be undone; nothing here is a picture, so it costs next to no memory. */
+export interface PictureReplacement {
+  /**
+   * Puts the old picture back in the items nobody has changed since. `skipped` counts the others,
+   * which stay as they are; `gone` is true when the old picture itself was deleted meanwhile.
+   */
+  undo: () => Promise<{ restored: number; skipped: number; gone: boolean }>;
+}
+
+function sameUsage(actual: SymbolUsage, confirmed: SymbolUsage): boolean {
+  return SYMBOL_USAGE_KEYS.every((key) => sameIdSet(actual[key], confirmed[key]));
 }
 
 function sameIdSet(actual: readonly string[], expected: readonly string[]): boolean {
@@ -271,103 +279,70 @@ export class SymbolLibraryService implements OnDestroy {
     return this.deleteSafely(id);
   }
 
-  /** Called inside the caller's transaction so the preview and deletion use identical filters. */
+  /** Called inside the caller's transaction so the preview and the change use identical filters. */
   private async readUsage(id: string) {
-    const [boards, stories, talkBoards, scales, passports, keyringSets] = await Promise.all([
-      this.db.boards.filter((board) => boardUsesSymbol(board, id)).toArray(),
-      this.db.stories.filter((story) => storyUsesSymbol(story, id)).toArray(),
-      this.db.talkBoards.filter((board) => talkBoardUsesSymbol(board, id)).toArray(),
-      this.db.scales.filter((scale) => scaleUsesSymbol(scale, id)).toArray(),
-      this.db.passports.filter((passport) => passportUsesSymbol(passport, id)).toArray(),
-      this.db.keyringSets.filter((set) => keyringSetUsesSymbol(set, id)).toArray(),
-    ]);
-    const usage: SymbolUsage = {
-      boardIds: boards.map((board) => board.id),
-      storyIds: stories.map((story) => story.id),
-      talkBoardIds: talkBoards.map((board) => board.id),
-      scaleIds: scales.map((scale) => scale.id),
-      passportIds: passports.map((passport) => passport.id),
-      keyringSetIds: keyringSets.map((set) => set.id),
-    };
-    return { boards, stories, talkBoards, scales, passports, keyringSets, usage };
+    const found = await Promise.all(
+      SYMBOL_USAGE_KEYS.map(async (key) => {
+        const { table, uses } = SYMBOL_OWNERS[key];
+        const items = await table(this.db)
+          .filter((item) => uses(item, id))
+          .toArray();
+        return [key, items] as const;
+      }),
+    );
+    const items = Object.fromEntries(found) as Record<SymbolUsageKey, OwnerItem[]>;
+    const usage: SymbolUsage = forEachOwner((key) => items[key].map((item) => item.id));
+    return { items, usage };
   }
 
   async findUsage(id: string): Promise<SymbolUsage> {
-    const { boards, stories, talkBoards, scales, passports, keyringSets } = this.db;
-    return this.db.transaction(
-      'r',
-      [boards, stories, talkBoards, scales, passports, keyringSets],
-      async () => (await this.readUsage(id)).usage,
+    return (await this.describeUsage(id)).usage;
+  }
+
+  /** Where a picture is used, with the names of the items, the last changed first. */
+  async describeUsage(
+    id: string,
+  ): Promise<{ usage: SymbolUsage; titles: Record<SymbolUsageKey, string[]> }> {
+    const { items, usage } = await this.db.transaction('r', ownerTables(this.db), () =>
+      this.readUsage(id),
     );
+    const titles = forEachOwner((key) =>
+      [...items[key]]
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .map((item) => SYMBOL_OWNERS[key].title(item)),
+    );
+    return { usage, titles };
   }
 
   /** Re-check the confirmed ids, clear references and delete the symbol under one write lock. */
   async deleteSafely(id: string, options: DeleteSymbolOptions = {}): Promise<void> {
-    const {
-      boards,
-      stories,
-      talkBoards,
-      scales,
-      passports,
-      keyringSets,
-      symbols,
-      recordings,
-      childProfiles,
-    } = this.db;
+    const confirmed: SymbolUsage = {
+      boardIds: options.confirmedBoardIds ?? [],
+      storyIds: options.confirmedStoryIds ?? [],
+      talkBoardIds: options.confirmedTalkBoardIds ?? [],
+      scaleIds: options.confirmedScaleIds ?? [],
+      passportIds: options.confirmedPassportIds ?? [],
+      keyringSetIds: options.confirmedKeyringSetIds ?? [],
+    };
+    const { symbols, childProfiles, recordings } = this.db;
     await this.db.transaction(
       'rw',
-      [
-        boards,
-        stories,
-        talkBoards,
-        scales,
-        passports,
-        keyringSets,
-        symbols,
-        recordings,
-        childProfiles,
-      ],
+      [...ownerTables(this.db), symbols, recordings, childProfiles],
       async () => {
-        const affected = await this.readUsage(id);
-        const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds, keyringSetIds } =
-          affected.usage;
-        if (
-          !sameIdSet(boardIds, options.confirmedBoardIds ?? []) ||
-          !sameIdSet(storyIds, options.confirmedStoryIds ?? []) ||
-          !sameIdSet(talkBoardIds, options.confirmedTalkBoardIds ?? []) ||
-          !sameIdSet(scaleIds, options.confirmedScaleIds ?? []) ||
-          !sameIdSet(passportIds, options.confirmedPassportIds ?? []) ||
-          !sameIdSet(keyringSetIds, options.confirmedKeyringSetIds ?? [])
-        ) {
-          throw new SymbolInUseError(affected.usage);
-        }
+        const { items, usage } = await this.readUsage(id);
+        if (!sameUsage(usage, confirmed)) throw new SymbolInUseError(usage);
         const now = Date.now();
-        for (const board of affected.boards) {
-          await boards.put(clearBoardSymbol(board, id, now));
-        }
-        for (const story of affected.stories) {
-          await stories.put(clearStorySymbol(story, id, now));
-        }
-        for (const board of affected.talkBoards) {
-          await talkBoards.put(clearTalkBoardSymbol(board, id, now));
+        const clips: string[] = [];
+        for (const key of SYMBOL_USAGE_KEYS) {
+          const { table, clear, recordings: clipsOf } = SYMBOL_OWNERS[key];
+          for (const item of items[key]) {
+            clips.push(...(clipsOf?.(item) ?? []));
+            await table(this.db).put(clear(item, id, now));
+          }
         }
         // Cleared cells and cards that lose their word take their teacher recordings with them,
         // unless another board shares them.
-        await deleteUnreferencedRecordings(this.db, [
-          ...affected.boards.flatMap(boardRecordingIds),
-          ...affected.talkBoards.flatMap((board) =>
-            recordingIdsOf(board.cells.filter((cell) => cell?.symbolId === id)),
-          ),
-        ]);
-        for (const scale of affected.scales) {
-          await scales.put(clearScaleSymbol(scale, id, now));
-        }
-        for (const passport of affected.passports) {
-          await passports.put(clearPassportSymbol(passport, id, now));
-        }
-        for (const set of affected.keyringSets) {
-          await keyringSets.put(clearKeyringSymbol(set, id, now));
-        }
+        await deleteUnreferencedRecordings(this.db, clips);
         // Nothing in the UI shows a profile's favourite rewards, so no confirmation is asked.
         await childProfiles
           .filter((profile) => profile.favouriteRewardSymbolIds.includes(id))
@@ -379,6 +354,82 @@ export class SymbolLibraryService implements OnDestroy {
         await symbols.delete(id);
       },
     );
+  }
+
+  /**
+   * Shows the picture `to` wherever `from` is shown now, in one transaction: all or nothing. Like
+   * {@link deleteSafely} it first checks that `confirmed` still holds. Both pictures stay in the
+   * library, with their names and stars. Only the items are written, never a picture's record.
+   *
+   * An item's date moves on by the least step: an editor open in another tab notices the change,
+   * and the lists keep their order.
+   */
+  async replaceEverywhere(
+    from: string,
+    to: string,
+    confirmed: SymbolUsage,
+  ): Promise<PictureReplacement> {
+    const { symbols, childProfiles } = this.db;
+    const tables = [...ownerTables(this.db), symbols, childProfiles];
+    if (from === to) throw new Error('Це та сама картинка. Оберіть іншу.');
+    return this.db.transaction('rw', tables, async () => {
+      const [old, next] = [await symbols.get(from), await symbols.get(to)];
+      if (!old || !next) throw new Error('Цю картинку вже видалено. Оберіть її знову.');
+      const { items, usage } = await this.readUsage(from);
+      if (!sameUsage(usage, confirmed)) throw new SymbolInUseError(usage);
+
+      const word = old.labelUk.trim();
+      const swap = { from, to, word: word === next.labelUk.trim() ? undefined : word };
+      const before: { key: SymbolUsageKey; item: OwnerItem }[] = [];
+      for (const key of SYMBOL_USAGE_KEYS) {
+        for (const item of items[key]) {
+          before.push({ key, item });
+          const { table, swap: change } = SYMBOL_OWNERS[key];
+          await table(this.db).put({ ...change(item, swap), updatedAt: item.updatedAt + 1 });
+        }
+      }
+      const rewards = await this.replaceRewards(from, to);
+
+      const undo = () =>
+        this.db.transaction('rw', tables, async () => {
+          const count = { restored: 0, skipped: 0, gone: !(await symbols.get(from)) };
+          if (count.gone) return count;
+          for (const { key, item } of before) {
+            const table = SYMBOL_OWNERS[key].table(this.db);
+            const written = item.updatedAt + 1;
+            // Every write moves the date on, so the same date means the same content.
+            if ((await table.get(item.id))?.updatedAt === written) {
+              await table.put({ ...item, updatedAt: written + 1 });
+              count.restored++;
+            } else count.skipped++;
+          }
+          for (const { id, was, is } of rewards) {
+            const profile = await childProfiles.get(id);
+            if (profile?.favouriteRewardSymbolIds.join() === is.join()) {
+              await childProfiles.update(id, { favouriteRewardSymbolIds: was });
+            }
+          }
+          return count;
+        });
+      return { undo };
+    });
+  }
+
+  /** A profile's favourite rewards follow the picture; nothing in the UI shows them. */
+  private async replaceRewards(from: string, to: string) {
+    const { childProfiles } = this.db;
+    const profiles = await childProfiles
+      .filter((profile) => profile.favouriteRewardSymbolIds.includes(from))
+      .toArray();
+    const changes = profiles.map(({ id, favouriteRewardSymbolIds: was }) => ({
+      id,
+      was,
+      is: [...new Set(was.map((symbolId) => (symbolId === from ? to : symbolId)))],
+    }));
+    for (const { id, is } of changes) {
+      await childProfiles.update(id, { favouriteRewardSymbolIds: is });
+    }
+    return changes;
   }
 
   async photos(): Promise<SymbolRecord[]> {

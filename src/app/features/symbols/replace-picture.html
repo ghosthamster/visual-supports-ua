@@ -1,0 +1,78 @@
+<dialog
+  #dialog
+  aria-labelledby="replace-title"
+  (cancel)="busy() ? $event.preventDefault() : undefined"
+  (close)="onClosed()"
+>
+  @if (request(); as shown) {
+    @if (shown.to; as next) {
+      <!-- Takes the focus, so that a small screen shows the question first, not its end. -->
+      <h2 id="replace-title" tabindex="-1" autofocus>Замінити картинку скрізь?</h2>
+      <div class="swap">
+        <figure>
+          <div class="pic"><app-symbol-image [symbol]="shown.from" /></div>
+          <figcaption><span class="sr-only">Зараз: </span>{{ shown.from.labelUk }}</figcaption>
+        </figure>
+        <span class="arrow" aria-hidden="true">→</span>
+        <figure>
+          <div class="pic"><app-symbol-image [symbol]="next" /></div>
+          <figcaption><span class="sr-only">Буде: </span>{{ next.labelUk }}</figcaption>
+        </figure>
+      </div>
+      <ul class="uses" aria-label="Де змініться картинка">
+        @for (line of lines(); track line.heading) {
+          <li>
+            <strong>{{ line.heading }}:</strong> {{ line.names }}
+          </li>
+        }
+      </ul>
+      <p>
+        Слова на картках і ваші записи голосу не зміняться. Стара картинка залишиться в «Моїх
+        символах».
+      </p>
+      @if (notStored()) {
+        <p class="note" role="status">
+          Нову картинку ще не збережено на пристрої. Без інтернету її не буде видно.
+        </p>
+      }
+      @if (changed()) {
+        <p class="note" role="alert">
+          Матеріали щойно змінилися в іншій вкладці. Перевірте список і натисніть ще раз.
+        </p>
+      }
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      <div class="row">
+        <button
+          type="button"
+          class="vs-btn vs-btn--secondary"
+          [disabled]="busy()"
+          (click)="close()"
+        >
+          Скасувати
+        </button>
+        <!-- Not disabled while it works: a failed try keeps the focus here. -->
+        <button
+          type="button"
+          class="vs-btn"
+          [attr.aria-disabled]="busy() || null"
+          (click)="replace()"
+        >
+          {{ busy() ? 'Замінюю…' : 'Замінити' }}
+        </button>
+      </div>
+    } @else {
+      @if (shown.same) {
+        <h2 id="replace-title">Це та сама картинка</h2>
+        <p>Нічого не змінено. Щоб замінити картинку, оберіть іншу.</p>
+      } @else {
+        <h2 id="replace-title">Замінювати нічого</h2>
+        <p>Картинки «{{ shown.from.labelUk }}» зараз немає в жодному вашому матеріалі.</p>
+      }
+      <div class="row">
+        <button type="button" class="vs-btn" autofocus (click)="close()">Зрозуміло</button>
+      </div>
+    }
+  }
+</dialog>

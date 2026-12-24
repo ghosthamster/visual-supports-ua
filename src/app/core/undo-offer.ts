@@ -15,8 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { swallowClicksBriefly } from './removal-focus';
-import type { UndoDelete } from './services/undo-delete';
-import { RemovalStatus } from './services/removal-status';
+import { RemovalStatus, type Undo } from './services/removal-status';
 import { saveErrorMessage } from './storage-errors';
 
 /** Where the offer stays in the flow of the page; the same query as in undo-offer.scss. */
@@ -71,7 +70,9 @@ const FOCUS_GAP_PX = 12;
 })
 export class UndoOffer {
   /** What is brought back, in the accusative: «Повернути …», «… повернуто.» */
-  readonly thing = input.required<'дошку' | 'історію' | 'шкалу' | 'набір' | 'паспорт'>();
+  readonly thing = input.required<
+    'дошку' | 'історію' | 'шкалу' | 'набір' | 'паспорт' | 'картинку'
+  >();
   /** The id of the list's heading: it gets the focus when the offer goes away. */
   readonly heading = input.required<string>();
 
@@ -97,7 +98,7 @@ export class UndoOffer {
     this.removalStatus.claim(inject(DestroyRef));
     // The message comes a moment after the offer, when the confirm dialog is closed. Once for each
     // offer: a later message (a copy was made) must not take the focus away from the list.
-    let shown: UndoDelete | undefined;
+    let shown: Undo | undefined;
     effect((onCleanup) => {
       const undo = this.undo();
       if (!undo || !this.status() || undo === shown) return;
@@ -137,12 +138,12 @@ export class UndoOffer {
     this.undoing.set(true);
     this.undoError.set('');
     try {
-      await undo();
+      const outcome = await undo();
       // The button is gone: the second tap of a double tap must not open the item under it.
       swallowClicksBriefly();
       // Another item may have been deleted meanwhile: its own offer stays.
       if (this.undo() !== undo) return;
-      this.removalStatus.announce(this.returned(), owner);
+      this.removalStatus.announce(typeof outcome === 'string' ? outcome : this.returned(), owner);
       this.focusList();
     } catch (error) {
       if (this.undo() !== undo) return;
