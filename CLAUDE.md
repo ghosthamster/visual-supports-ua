@@ -161,6 +161,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     grid. The sentence strip (`talk-show.scss`) has a fixed height; a new message or control goes
     inside it. Heights there count from `svh` (`--screen`), never `dvh`: a phone browser's bars come
     and go under the finger. `e2e/talk-steady-grid.e2e.ts` checks five screens, also with 200 % text.
+  - A child finds a scale's level by its place: in show mode every level is in view at once on usual
+    screens, and nothing may move them (`scale-show.scss`). The place of the chosen level's text has
+    the height of the longest one from the start: hidden copies of all texts lie in the same grid cell.
+    A new message there needs such a copy too. `e2e/scale-steady-levels.e2e.ts` checks all ready scales.
   - A horizontal schedule stays in one row where its words fit. On a small screen
     `schedule-fit.ts` splits longer ones into a grid that scrolls; it and the label sizes need the
     `ADVANCES` widths of `label-fit.ts`, so a new board font needs its widths there.

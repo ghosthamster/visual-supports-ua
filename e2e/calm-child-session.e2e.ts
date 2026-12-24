@@ -95,7 +95,6 @@ for (const viewport of [
       await page.waitForURL(/\/scales\/[^/]+/);
       await expect(page.getByText('✓ Збережено')).toBeVisible();
       await page.goto(`/scales/${/\/scales\/([^/?]+)/.exec(page.url())![1]}/show`);
-      // The banner of the first choice moves the levels: the second tap lands higher up the scale.
       const level = page.locator('.level-btn').nth(1);
       await expect(level).toBeVisible();
       await doubleTap(page, level);

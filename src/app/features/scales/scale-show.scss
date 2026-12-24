@@ -1,8 +1,30 @@
+/* The levels lie in rows: always in the vertical layout, and where columns would be too narrow. */
+@mixin rows {
+  .body:not(.is-horizontal) {
+    @content;
+  }
+
+  @media (max-width: 52rem) {
+    .body.is-horizontal {
+      @content;
+    }
+  }
+}
+
 :host {
   display: contents;
+  /* The height left with the browser's bars in view: the levels must not move when these come and go. */
+  --show-max-height: 100svh;
 }
 
 .stage {
+  /* 1 % of that height; a browser without `svh` must still get a size. */
+  --screen: 1vh;
+  @supports (height: 1svh) {
+    --screen: 1svh;
+  }
+  /* The show's corner buttons: three of 44px. */
+  --corner: calc(132px + 1.75rem);
   width: 100%;
   max-width: 72rem;
   min-width: 0;
@@ -10,21 +32,17 @@
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  overflow: auto;
-  padding: var(--space-2);
+  gap: var(--space-1);
 }
 
+/* Beside the corner buttons and outside the part that scrolls, so no level passes under them. */
 .stage-head {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  padding-inline: 5rem;
-  min-height: var(--touch-target-min);
-  /* With a min-height of its own it would shrink to that, and the first level would cover the title. */
-  flex-shrink: 0;
+  min-height: 48px;
+  padding-inline: var(--corner);
 }
 
 h1 {
@@ -32,71 +50,111 @@ h1 {
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: var(--text-board-heading);
+  font-size: min(var(--text-board-heading), 7 * var(--screen));
   font-weight: var(--weight-extrabold);
   line-height: var(--leading-tight);
   text-align: center;
 }
 
-.muted-note {
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
+/* Everything is in view on phones and tablets; it scrolls only for very small screens or large text. */
+.body {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  /* Room for the outlines, which reach outside the levels. */
+  padding: 8px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
 }
 
-.selected-banner {
+/*
+ * What the chosen level says. All its possible contents lie in one cell, so it has the height of the
+ * longest from the start, and a choice never moves the levels.
+ */
+.chosen {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--color-surface);
+  border: var(--border-width-card) solid var(--active-color, var(--color-border-strong));
+  border-radius: var(--radius-lg);
+}
+
+.chosen-content {
+  grid-area: 1 / 1;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: var(--border-width-card) solid var(--active-color, var(--color-primary));
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.is-size {
+  visibility: hidden;
 }
 
 .selected-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: min(2.75rem, 12vw);
+  height: min(2.75rem, 12vw);
   border-radius: var(--radius-md);
-  font-size: var(--text-xl);
+  font-size: min(var(--text-xl), 7vw);
   font-weight: var(--weight-extrabold);
   flex-shrink: 0;
 }
 
 .selected-copy {
+  --text: min(var(--text-sm), 7vw);
+  container-type: inline-size;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
+  line-height: 1.35;
+
+  > * {
+    /* Smaller rather than with a broken word. */
+    font-size: max(12px, min(var(--text), 100cqi / var(--word-ems, 1)));
+  }
 
   strong {
-    font-size: var(--text-lg);
+    --text: min(var(--text-lg), 7vw);
     line-height: var(--leading-tight);
   }
 }
 
 .selected-strategy {
-  font-size: var(--text-base);
-  color: var(--color-text);
-  line-height: var(--leading-normal);
+  font-weight: var(--weight-bold);
+}
+
+.hint {
+  --text: min(var(--text-lg), 7vw);
+  color: var(--color-text-muted);
+}
+
+.muted-note {
+  color: var(--color-text-muted);
+  --text: min(0.875rem, 5vw);
 }
 
 .levels {
+  /* What the title, the place of the choice and the gaps leave to one of the levels in rows. */
+  --row: calc((100 * var(--screen) - 17rem) / var(--count, 5));
+  --pic: clamp(44px, var(--row) - 0.75rem, min(20vw, 8rem));
+  --num: min(3.5rem, 12vw);
+  --label: clamp(1.25rem, 2.4vw, 1.875rem);
   display: grid;
-  /* Rows may grow with their text; the stage scrolls instead of letting text spill into neighbours. */
+  /* Rows may grow with their text; the body scrolls instead of letting text spill into neighbours. */
   flex: 1 0 auto;
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: minmax(min-content, 1fr);
-  gap: var(--space-3);
-  align-content: stretch;
-}
-
-.levels.is-horizontal {
-  grid-template-columns: repeat(var(--count, 5), minmax(0, 1fr));
+  gap: var(--space-2);
 }
 
 .level-btn {
@@ -105,8 +163,8 @@ h1 {
   gap: var(--space-3);
   width: 100%;
   min-width: 0;
-  min-height: 4.5rem;
-  padding: var(--space-3) var(--space-4);
+  min-height: 48px;
+  padding: 4px var(--space-3);
   text-align: left;
   color: var(--color-text);
   background: var(--color-card-bg);
@@ -115,9 +173,7 @@ h1 {
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
   cursor: pointer;
-  overflow-wrap: anywhere;
   transition:
-    transform var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard),
     box-shadow var(--duration-fast) var(--ease-standard);
 
@@ -128,7 +184,7 @@ h1 {
   &.is-selected {
     border-color: var(--level-color, var(--color-primary));
     outline: 4px solid var(--level-color, var(--color-primary));
-    outline-offset: 2px;
+    outline-offset: 0;
     background: var(--color-surface-raised);
   }
 
@@ -140,107 +196,257 @@ h1 {
   /* Selected levels already use the outline for their colour; add a distinct outer focus ring. */
   &.is-selected:focus-visible {
     outline: 4px solid var(--level-color, var(--color-primary));
-    outline-offset: 2px;
+    outline-offset: 0;
     box-shadow:
-      0 0 0 6px var(--color-surface),
-      0 0 0 9px var(--color-focus-ring);
+      0 0 0 5px var(--color-surface),
+      0 0 0 8px var(--color-focus-ring);
   }
-}
-
-.levels.is-horizontal .level-btn {
-  flex-direction: column;
-  justify-content: flex-start;
-  text-align: center;
-  border-left-width: var(--border-width-card);
-  border-top: 0.625rem solid var(--level-color, var(--color-primary));
-  padding: var(--space-3);
 }
 
 .level-num {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3.5rem;
-  height: 3.5rem;
+  width: var(--num);
+  height: var(--num);
   border-radius: var(--radius-md);
-  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-size: calc(0.6 * var(--num));
   font-weight: var(--weight-extrabold);
   flex-shrink: 0;
 }
 
+/* It gives way to a long text: the picture takes no room by itself, only the box does. */
 .level-pic {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: clamp(3.5rem, 8dvh, 5.5rem);
-  height: clamp(3.5rem, 8dvh, 5.5rem);
-  padding: var(--space-1);
-  background: var(--color-pictogram-bg);
-  border-radius: var(--radius-md);
-  flex-shrink: 0;
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: var(--pic);
+  min-height: 40px;
 
   img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
+    max-height: var(--pic);
+    margin: auto;
+    padding: 2px;
     object-fit: contain;
-    display: block;
+    background: var(--color-pictogram-bg);
+    border-radius: var(--radius-md);
   }
 }
 
 .level-copy {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
   flex: 1;
+  overflow-wrap: anywhere;
 }
 
 .level-label {
-  font-size: clamp(1.25rem, 2.4vw, 1.875rem);
+  /* Smaller rather than with a broken word. */
+  font-size: max(12px, min(var(--label), 100cqi / var(--word-ems, 1)));
   font-weight: var(--weight-extrabold);
-  line-height: var(--leading-tight);
+  line-height: 1.15;
 }
 
 .level-desc {
-  font-size: var(--text-base);
+  display: none;
+  font-size: max(12px, min(var(--text-base), 100cqi / var(--desc-ems, 1)));
   color: var(--color-text-muted);
-  line-height: var(--leading-normal);
+  line-height: 1.35;
 }
 
-.level-strategy {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-  color: var(--color-text);
-  line-height: var(--leading-normal);
+@media (min-width: 52.01rem) {
+  .is-horizontal {
+    .levels {
+      grid-template-columns: repeat(var(--count, 5), minmax(0, 1fr));
+    }
+
+    .level-btn {
+      flex-direction: column;
+      gap: var(--space-2);
+      padding: var(--space-2);
+      text-align: center;
+      border-left-width: var(--border-width-card);
+      border-top: 0.625rem solid var(--level-color, var(--color-primary));
+    }
+
+    .level-pic {
+      flex: 1 1 44px;
+      align-self: center;
+      width: min(100%, 10rem);
+      min-height: 44px;
+      max-height: 10rem;
+
+      img {
+        width: auto;
+        max-width: 100%;
+        max-height: none;
+        aspect-ratio: 1;
+      }
+    }
+
+    .level-copy {
+      flex: none;
+      width: 100%;
+    }
+  }
 }
 
-@media (max-width: 52rem) {
-  .levels.is-horizontal {
-    grid-template-columns: minmax(0, 1fr);
+/* A large screen has room for each level's description: the place of the choice need not repeat it. */
+@mixin described {
+  .level-desc {
+    display: block;
   }
 
-  .levels.is-horizontal .level-btn {
-    flex-direction: row;
-    text-align: left;
-    border-top-width: var(--border-width-card);
-    border-left: 0.625rem solid var(--level-color, var(--color-primary));
+  .selected-desc {
+    display: none;
   }
 }
 
-@media (max-width: 40rem) {
+@media (min-width: 44rem) and (min-height: 700px) {
+  .body:not(.is-horizontal) {
+    @include described;
+  }
+}
+
+@media (min-width: 60rem) and (min-height: 700px) {
+  .body.is-horizontal {
+    @include described;
+  }
+}
+
+/* The corner buttons have a row of their own here: the title takes the free part of it. */
+@media (max-width: 640px) {
+  .stage {
+    --above: calc(var(--show-control-size, 44px) + 0.4rem);
+    height: calc(100% + var(--above));
+    margin-top: calc(-1 * var(--above));
+  }
+
   .stage-head {
-    padding-inline: 0;
-    padding-top: 3.5rem;
+    justify-content: flex-start;
+    padding-inline: 8px calc(var(--corner) - 0.65rem);
+  }
+
+  h1 {
+    font-size: min(var(--text-xl), 5.4vw);
+    text-align: left;
+  }
+
+  .body {
+    gap: var(--space-2);
+    padding: 4px;
+  }
+
+  .levels {
+    --num: min(2.75rem, 12vw);
   }
 
   .level-btn {
-    padding: var(--space-2) var(--space-3);
+    padding-inline: var(--space-2);
     gap: var(--space-2);
   }
+}
 
-  .level-num {
-    width: 2.75rem;
-    height: 2.75rem;
+/* A phone on its side: columns have the picture beside the number, not below it. */
+@media (max-height: 500px) and (min-width: 52.01rem) {
+  .is-horizontal {
+    .level-btn {
+      display: grid;
+      grid-template: minmax(40px, 1fr) auto / auto minmax(0, 1fr);
+      align-items: center;
+      gap: 4px var(--space-2);
+    }
+
+    .level-pic {
+      align-self: stretch;
+      width: 100%;
+      min-height: 40px;
+    }
+
+    .level-copy,
+    .level-num:nth-last-child(2) {
+      grid-column: 1 / -1;
+      justify-self: center;
+    }
+  }
+}
+
+/* A phone on its side: rows of levels need all the height, so the choice is told beside them. */
+@media (max-height: 500px) {
+  .levels {
+    --num: 40px;
+  }
+
+  .body {
+    gap: var(--space-2);
+    padding: 4px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 480px) {
+  @include rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+
+    .levels {
+      --row: calc((100 * var(--screen) - 90px) / var(--count, 5));
+      grid-area: 1 / 1;
+      gap: 6px;
+    }
+
+    .chosen {
+      grid-area: 1 / 2;
+      align-self: start;
+    }
+  }
+}
+
+/* A small phone, or one whose browser shows its bars: the border has the colour, the name says the rest. */
+@media (max-width: 640px) and (max-height: 600px) {
+  .chosen-content {
+    padding-block: 4px;
+  }
+
+  .selected-badge {
+    display: none;
+  }
+
+  .selected-copy {
+    --text: min(0.9375rem, 7vw);
+    line-height: 1.25;
+  }
+
+  .levels {
+    --num: min(2.5rem, 12vw);
+    --label: 1.125rem;
+    gap: 6px;
+  }
+
+  .level-btn {
+    padding-block: 1px;
+  }
+}
+
+@media (max-height: 360px) {
+  .levels {
+    --num: 36px;
+    --label: 1.125rem;
+  }
+
+  .level-btn {
+    min-height: 44px;
+    padding-block: 1px;
+  }
+
+  .level-pic {
+    min-height: 36px;
   }
 }
 
@@ -256,7 +462,7 @@ h1 {
     }
   }
 
-  .selected-banner {
+  .chosen {
     background: #000000;
     border-color: #ffea00;
   }
