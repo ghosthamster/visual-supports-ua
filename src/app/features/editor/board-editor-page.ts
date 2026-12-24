@@ -419,8 +419,15 @@ export class BoardEditorPage {
 
   async canLeave(): Promise<boolean> {
     // A clip stopped just now hands its id over once it is ready: only then is there all to save.
-    await this.recorder()?.pendingStore();
-    if (!(await this.session.canLeave())) return false;
+    // It can also be stopped while an earlier change is being saved, so look again after that.
+    let waited: Promise<void> | undefined;
+    let store = this.recorder()?.pendingStore();
+    do {
+      waited = store;
+      await waited;
+      if (!(await this.session.canLeave())) return false;
+      store = this.recorder()?.pendingStore();
+    } while (store && store !== waited);
     return !this.recorder()?.fragment() || confirm(FRAGMENT_QUESTION);
   }
 

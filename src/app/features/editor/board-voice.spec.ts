@@ -16,7 +16,7 @@ import {
 } from '../../core/services/voice-recorder.service';
 import { assertIntegrity } from '../../core/testing/integrity';
 import { audioBlob, PICTOGRAM_ID, pictogramRecord } from '../../core/testing/seed';
-import { FRAGMENT_QUESTION } from '../recording/voice-recorder';
+import { FRAGMENT_QUESTION, VoiceRecorder } from '../recording/voice-recorder';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { BoardEditorPage } from './board-editor-page';
 
@@ -243,6 +243,45 @@ describe('board voice', () => {
       expect(tools().open).toBe(false);
       expect(el('app-voice-recorder')).toBeNull();
       expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('leaving waits for a clip that was stopped while an earlier change was being saved', async () => {
+      const board = await steps();
+      let stopRecording!: (clip: RecordedClip | undefined) => void;
+      record.mockReturnValueOnce(new Promise((resolve) => (stopRecording = resolve)));
+      const page = await edit(board);
+      let finishSave!: () => void;
+      const slow = new Promise<void>((resolve) => (finishSave = resolve));
+      const save = boards.save.bind(boards);
+      vi.spyOn(boards, 'save').mockImplementationOnce(async (...args) => {
+        await slow;
+        return save(...args);
+      });
+      const input = el<HTMLInputElement>('#card-label');
+      input.value = 'Одягаємо куртку';
+      input.dispatchEvent(new Event('input'));
+      button('Записати голос', tools()).click();
+      harness.detectChanges();
+      const recorder = harness.routeDebugElement!.query(By.directive(VoiceRecorder))
+        .componentInstance as VoiceRecorder;
+      const storing = vi.spyOn(recorder, 'pendingStore').mockReturnValue(undefined);
+
+      const left = page.canLeave();
+      await Promise.resolve();
+      // «Зупинити запис» while the caption is still on its way to the disk. The clip takes a while.
+      storing.mockRestore();
+      finishSave();
+      await vi.waitFor(async () =>
+        expect((await stored(board)).items[0].label).toBe('Одягаємо куртку'),
+      );
+      let answer: boolean | undefined;
+      void left.then((value) => (answer = value));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const early = answer;
+      stopRecording(clip);
+      expect(early).toBeUndefined();
+      expect(await left).toBe(true);
+      expect((await stored(board)).items[0].recordingId).toBeDefined();
     });
 
     it('a microphone that is refused changes nothing', async () => {
