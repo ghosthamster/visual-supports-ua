@@ -61,8 +61,46 @@ describe('ScaleShowPage', () => {
     await harness.navigateByUrl('/scales/scale-1/show', ScaleShowPage);
     await harness.fixture.whenStable();
     harness.detectChanges();
-    const note = harness.routeNativeElement!.querySelector('.stage-head [role="status"]');
+    const note = harness.routeNativeElement!.querySelector('.selected-banner .muted-note');
     expect(note?.textContent).toBe('Без звуку: «Крок 2»');
+  });
+
+  it('keeps the place of the choice from the start, as large as its longest text', async () => {
+    const initial = makeScale();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: ScaleRepository,
+          useValue: { get: async () => initial, pictures: async () => new Map() },
+        },
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/scales/scale-1/show', ScaleShowPage);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const root = harness.routeNativeElement!;
+    // Hidden copies of every possible text give the place its size; assistive tech skips them.
+    const copies = [...root.querySelectorAll('.chosen > .is-size')];
+    const sizes = () => copies.map((copy) => copy.textContent!.replace(/\s+/g, ' ').trim());
+    const before = sizes();
+    expect(before.slice(0, 3)).toEqual(
+      initial.levels.map((l) => `${l.number} ${l.label}${l.strategy}`),
+    );
+    expect(copies.every((copy) => copy.getAttribute('aria-hidden') === 'true')).toBe(true);
+    const status = root.querySelector('.selected-banner')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent).toContain('Вибери свій рівень');
+
+    root.querySelectorAll<HTMLButtonElement>('.level-btn')[1].click();
+    harness.detectChanges();
+    // The same element, so a screen reader hears the change.
+    expect(root.querySelector('.selected-banner')).toBe(status);
+    expect(status.textContent).toContain('Крок 2');
+    expect(status.textContent).not.toContain('Вибери');
+    expect([...root.querySelectorAll('.chosen > .is-size')]).toEqual(copies);
+    expect(sizes()).toEqual(before);
   });
 
   it('passes the level number, label and optional strategy separately for dictionary playback', async () => {
