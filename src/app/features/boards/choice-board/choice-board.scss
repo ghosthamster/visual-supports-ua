@@ -203,6 +203,15 @@
   }
 }
 
+/* A phone on its side: two rows would not fit, and the lower words would be out of sight. */
+@container show-stage (max-height: 480px) and (min-aspect-ratio: 3/2) {
+  .choice-board.mode-show .choice-grid.count-4 {
+    grid-template-columns: repeat(4, auto);
+    --show-card-size: min(21cqi, 56cqb);
+    --show-card-height: min(56cqb, 1050px);
+  }
+}
+
 @media (max-width: 640px) {
   .choice-grid.cols-3 {
     grid-template-columns: repeat(2, auto);
