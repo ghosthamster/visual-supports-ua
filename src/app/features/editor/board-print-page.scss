@@ -1,4 +1,5 @@
-app-board-print-page {
+app-board-print-page,
+app-several-boards-print-page {
   display: block;
 
   .print-tools,
@@ -68,5 +69,40 @@ app-board-print-page {
   }
   html:has(app-board-print-page app-print-sheet[data-paper='a3']) {
     page: paper-a3;
+  }
+
+  // Several boards share one page (see `sharedPage` of the sheet), so only the root names it.
+  html:has(app-several-boards-print-page[data-paper='a5']) {
+    page: paper-a5;
+  }
+  html:has(app-several-boards-print-page[data-paper='a3']) {
+    page: paper-a3;
+  }
+  // Each board ends with an unbroken last sheet, so the break belongs to the next one.
+  app-several-boards-print-page .board + .board {
+    break-before: page;
+  }
+}
+
+app-several-boards-print-page {
+  overflow-wrap: anywhere;
+
+  .print-tools {
+    justify-content: flex-start;
+    gap: var(--space-3) var(--space-5);
+  }
+  h1,
+  .print-tools > p {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin: 0;
+  }
+  h1 {
+    font-size: var(--text-2xl);
+  }
+  .board > h2 {
+    max-width: 210mm;
+    margin: var(--space-6) auto var(--space-3);
+    font-size: var(--text-lg);
   }
 }

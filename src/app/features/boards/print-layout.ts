@@ -550,3 +550,18 @@ export function computeBoardPrintLayout(board: Board): BoardPrintLayout {
 export function buildBoardsPrintPages(boards: readonly Board[]): BoardPrintPageSpec[] {
   return boards.flatMap((board) => formatPages(board) ?? computeBoardPrintLayout(board).pages);
 }
+
+/** Weekly boards and the «Для дошки» format print on A4 landscape; everything else is portrait. */
+export function isLandscapeBoard(board: Board): boolean {
+  return board.type === 'week' || board.style.printFormat === 'whiteboard';
+}
+
+/** «1 аркуш», «2 аркуші», «5 аркушів». */
+export function sheetCountLabel(count: number): string {
+  const mod100 = count % 100;
+  const mod10 = count % 10;
+  if (mod100 >= 11 && mod100 <= 14) return `${count} аркушів`;
+  if (mod10 === 1) return `${count} аркуш`;
+  if (mod10 >= 2 && mod10 <= 4) return `${count} аркуші`;
+  return `${count} аркушів`;
+}

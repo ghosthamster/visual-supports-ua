@@ -41,6 +41,11 @@
   page: whiteboard;
 }
 
+/* One paper for the whole job, named on the root by the page that prints it. */
+:host(.shared-page) .sheet {
+  page: auto;
+}
+
 :host-context([data-theme='contrast']) .sheet {
   background: #ffffff;
   color: #000000;
@@ -212,6 +217,32 @@
     height: 188mm;
     min-height: 188mm;
     max-height: 188mm;
+  }
+
+  /*
+   * A landscape sheet lies on its side: the host takes the place of a portrait one, exactly. WebKit
+   * enlarges a job with nothing as wide as the page, and puts what is a little too tall for it on a
+   * sheet of its own, so the turned sheet is 2 mm shorter than on its own page. Its cards need 268.
+   */
+  :host(.shared-page[data-format='whiteboard']) {
+    width: 190mm;
+    height: 275mm;
+    /* Chromium goes by the width before the turn, and would shrink the whole job to fit it. */
+    contain: size;
+    break-inside: avoid;
+    break-after: page;
+
+    .sheet {
+      width: 275mm;
+      max-width: 275mm;
+      break-after: auto;
+      transform: translateX(190mm) rotate(90deg);
+      transform-origin: 0 0;
+    }
+  }
+
+  :host(.shared-page.is-last-sheet) {
+    break-after: auto;
   }
 
   :host(:last-child) .sheet {

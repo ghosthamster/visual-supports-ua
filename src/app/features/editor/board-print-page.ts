@@ -3,8 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
-  ElementRef,
   inject,
   signal,
   ViewEncapsulation,
@@ -22,6 +20,7 @@ import { SettingsService } from '../../core/services/settings.service';
 import {
   BoardPrintPages,
   boardPaper,
+  isLandscapeBoard,
   PAPER_LABEL,
   PAPER_PAGE_MM,
   oneSheetSchedule,
@@ -36,6 +35,7 @@ import { PrintHint } from '../boards/print-hint/print-hint';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
 import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
+import { printWhenReady } from '../boards/print-sheet/print-when-ready';
 
 @Component({
   selector: 'app-board-print-page',
@@ -234,10 +234,7 @@ export class BoardPrintPage {
       a3: 'A3 — на стіну в класі',
     }[value],
   }));
-  protected readonly landscape = computed(() => {
-    const board = this.session.preview()!;
-    return board.type === 'week' || board.style.printFormat === 'whiteboard';
-  });
+  protected readonly landscape = computed(() => isLandscapeBoard(this.session.preview()!));
   protected readonly paperLabel = computed(() => PAPER_LABEL[boardPaper(this.session.preview()!)]);
   protected readonly paperNote = computed(() => {
     const board = this.session.preview()!;
@@ -257,8 +254,7 @@ export class BoardPrintPage {
   protected readonly attribution = signal<string | undefined>(undefined);
   protected readonly cutMarks = signal(true);
   protected readonly velcro = signal(true);
-  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly destroyRef = inject(DestroyRef);
+  protected readonly print = printWhenReady();
 
   constructor() {
     fitPaperToScreen();
@@ -294,13 +290,7 @@ export class BoardPrintPage {
     const board = this.session.board()!;
     this.session.change({ ...board, style: { ...board.style, ...patch } });
   }
-
-  protected async print(): Promise<void> {
-    const images = this.element.nativeElement.querySelectorAll('img');
-    await Promise.allSettled([
-      document.fonts?.ready,
-      ...Array.from(images, (image) => image.decode?.()),
-    ]);
-    if (!this.destroyRef.destroyed) window.print();
-  }
 }
+
+// The page for several boards ships in this chunk: Cloudflare allows no more header rules.
+export { SeveralBoardsPrintPage } from './several-boards-print-page';

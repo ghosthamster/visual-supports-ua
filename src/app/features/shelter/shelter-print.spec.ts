@@ -1,10 +1,6 @@
 import type { Board, Story, SymbolRecord } from '../../core/models';
-import {
-  isLandscapeBoard,
-  sheetCountLabel,
-  shelterPrintBoard,
-  shelterSheetCount,
-} from './shelter-print';
+import { isLandscapeBoard, sheetCountLabel } from '../boards/print-layout';
+import { shelterPrintBoard, shelterSheetCount } from './shelter-print';
 
 const board: Board = {
   id: 'b',

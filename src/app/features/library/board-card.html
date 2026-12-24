@@ -1,5 +1,10 @@
 @let b = board();
-<article class="vs-card" [attr.aria-label]="b.title">
+<article
+  class="vs-card"
+  [class.choosing]="choosing()"
+  [class.is-chosen]="choosing() && chosen()"
+  [attr.aria-label]="b.title"
+>
   <div class="preview" aria-hidden="true">
     @for (id of symbols(); track $index) {
       <app-preview-symbol [id]="id" />
@@ -36,7 +41,17 @@
     @if (error()) {
       <p role="alert">{{ error() }}</p>
     }
-    @if (!editing()) {
+    @if (choosing()) {
+      <label class="choose">
+        <input
+          type="checkbox"
+          [checked]="chosen()"
+          [attr.aria-label]="'Надрукувати «' + b.title + '»'"
+          (change)="chosenChange.emit()"
+        />
+        Надрукувати
+      </label>
+    } @else if (!editing()) {
       <div class="actions">
         <a class="secondary" [routerLink]="['/board', b.id, 'edit']">Відкрити</a>
         <a [routerLink]="['/board', b.id, 'show']">Показати</a>

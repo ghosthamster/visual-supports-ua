@@ -228,6 +228,47 @@ describe('Library', () => {
     expect(root.querySelector('.found')!.textContent).toBe('');
   });
 
+  it('ticks several boards to print, keeps them under another search and forgets a deleted one', async () => {
+    const boxes = () => [
+      ...root.querySelectorAll<HTMLInputElement>('article input[type=checkbox]'),
+    ];
+    const status = () => root.querySelector('.print-bar [role=status]')!.textContent;
+    expect(root.querySelector('.choose-start')).toBeNull();
+    const list = ['Ранок', 'Обід', 'Вечір'].map((title, i) => ({ ...board, title, id: `b${i}` }));
+    boards.next(list);
+    await fixture.whenStable();
+    expect(boxes()).toHaveLength(0);
+    expect(status()).toBe('');
+    button(root, 'Надрукувати кілька').click();
+    await fixture.whenStable();
+    expect(document.activeElement === boxes()[0] || !root.isConnected).toBe(true);
+    // The cards have no other actions meanwhile.
+    expect(root.querySelector('article a')).toBeNull();
+    expect(button(root, 'До друку').disabled).toBe(true);
+    boxes()[2].click();
+    enter(root, 'input[type=search]', 'ранок');
+    await fixture.whenStable();
+    boxes()[0].click();
+    await fixture.whenStable();
+    expect(status()).toBe('Вибрано дошок: 2, зараз не показано: 1');
+    enter(root, 'input[type=search]', '');
+    await fixture.whenStable();
+    expect(boxes().map(({ checked }) => checked)).toEqual([true, false, true]);
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    button(root, 'До друку').click();
+    expect(navigate).toHaveBeenCalledWith(['/board/print'], {
+      queryParams: { id: ['b0', 'b2'] },
+    });
+    boards.next(list.slice(1));
+    await fixture.whenStable();
+    expect(status()).toBe('Вибрано дошок: 1');
+    button(root, 'Скасувати').click();
+    await fixture.whenStable();
+    expect(status()).toBe('');
+    expect(root.querySelectorAll('article a')).toHaveLength(6);
+  });
+
   it('offers the kinds of board only when there are many boards of more than one kind', async () => {
     expect(root.querySelector('.type')).toBeNull();
     const many = Array.from({ length: 10 }, (_, i): Board => ({

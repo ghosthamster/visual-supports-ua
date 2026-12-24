@@ -59,3 +59,36 @@ form {
   flex: 0 0 var(--touch-target-min, 56px);
   padding-inline: var(--space-1);
 }
+
+.choosing {
+  position: relative;
+}
+.is-chosen {
+  border-color: var(--primary);
+  background: var(--color-selected);
+}
+.choose {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target-min, 56px);
+  margin-top: auto;
+  cursor: pointer;
+}
+/* A tap anywhere on the card ticks it. */
+.choose::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.choose input {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: var(--space-6);
+  min-height: 0;
+  height: var(--space-6);
+  accent-color: var(--primary);
+  /* Moving by keyboard, keep it clear of the page header and of the bar with the count. */
+  scroll-margin-block: 7rem 14rem;
+}

@@ -20,18 +20,13 @@ import { SymbolLibraryService } from '../../core/services/symbol-library.service
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { SHELTER_SLOTS, type ShelterSlot, shelterSlotId } from '../../core/shelter-pack';
 import { BoardPrintPages } from '../boards/board-print-pages/board-print-pages';
+import { isLandscapeBoard, sheetCountLabel } from '../boards/print-layout';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { ScalePoster } from '../scales/scale-poster';
 import { STORY_PAGES_PER_SHEET, type StoryPagesPerSheet } from '../stories/story-pages';
 import { StorySheets } from '../stories/story-sheets';
 import { TalkPrint } from '../talk/talk-print';
-import {
-  isLandscapeBoard,
-  sheetCountLabel,
-  shelterPrintBoard,
-  type ShelterPrintItems,
-  shelterSheetCount,
-} from './shelter-print';
+import { shelterPrintBoard, type ShelterPrintItems, shelterSheetCount } from './shelter-print';
 import { shelterSymbolIds } from './shelter-readiness';
 import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
 

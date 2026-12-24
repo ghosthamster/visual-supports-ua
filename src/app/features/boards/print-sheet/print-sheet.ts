@@ -9,6 +9,7 @@ import { paperScale } from '../print-layout';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-last-sheet]': 'isLast()',
+    '[class.shared-page]': 'sharedPage()',
     '[class.match-print-layout]': 'matchPrintLayout()',
     '[attr.data-format]': 'format()',
     '[attr.data-paper]': 'paper()',
@@ -27,6 +28,12 @@ export class PrintSheet {
   readonly format = input<PrintFormat>('a4');
   /** Sheet size: the A4-designed sheet is scaled to it when printing (see `paperScale`). */
   readonly paper = input<PaperSize>('a4');
+  /**
+   * For a print job of different boards: the sheet asks for no page of its own, and a landscape one
+   * prints turned on a portrait page. Safari and many printers take one paper size and orientation
+   * for the whole job.
+   */
+  readonly sharedPage = input<boolean>(false);
   /** When true, screen preview uses the exact inner printable dimensions (186×272mm) and footer box as print. */
   readonly matchPrintLayout = input<boolean>(false);
 
