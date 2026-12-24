@@ -21,8 +21,11 @@ import { pickReadableTextColor } from '../boards/color-contrast';
 import { widestWordEms } from '../boards/label-fit';
 import { ShowBoard } from '../boards/show-board/show-board';
 
-/** As long as `silentWordsNote` gets: the note comes later, and may not move the levels then. */
-const LONGEST_NOTE = `Без звуку: «${'підпис '.repeat(9)}»`;
+/**
+ * As long as `silentWordsNote` gets: the note comes later, and may not move the levels then. In wide
+ * letters, because labels are often written in capitals.
+ */
+const LONGEST_NOTE = `Без звуку: «${'ЩОЖУЮ '.repeat(10)}»`;
 
 @Component({
   selector: 'app-scale-show',

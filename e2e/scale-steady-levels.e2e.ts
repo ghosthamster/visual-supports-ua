@@ -197,6 +197,100 @@ for (const layout of ['vertical', 'horizontal'] as const) {
   });
 }
 
+const LEVEL_TEXTS = ['label', 'description', 'strategy'] as const;
+
+/** Writes a teacher's own texts into the levels: what a level does not name is left empty. */
+async function writeLevels(
+  page: Page,
+  levels: readonly Partial<Record<(typeof LEVEL_TEXTS)[number], string>>[],
+): Promise<void> {
+  for (const [i, level] of levels.entries()) {
+    const fields = {
+      label: page.getByLabel(`Підпис рівня ${i + 1}`, { exact: true }),
+      description: page.getByLabel(new RegExp(`^Опис рівня ${i + 1} `)),
+      strategy: page.getByLabel(new RegExp(`^Що можна зробити на рівні ${i + 1} `)),
+    };
+    for (const text of LEVEL_TEXTS) await fields[text].fill(level[text] ?? '');
+  }
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+}
+
+/** A device that cannot say any word without a voice file. */
+const withoutVoice = (page: Page) =>
+  page.addInitScript(() =>
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: Object.assign(new EventTarget(), {
+        getVoices: () => [],
+        cancel: () => undefined,
+        speak: () => undefined,
+      }),
+    }),
+  );
+
+/** One long name among short ones, and one level with a lot to say. */
+const UNEVEN = [
+  { label: 'Добре' },
+  {
+    label: LONGEST.label,
+    description: 'Думки плутаються, серце калатає',
+    strategy: 'Прошу допомоги.',
+  },
+  { label: 'Погано', strategy: 'Дихаю' },
+  { label: 'Так собі' },
+  { label: 'Криза', description: 'Важко' },
+];
+
+test('one long name does not push the last level out of view', async ({ page }) => {
+  const path = await createScale(page, 'Мій голос');
+  await writeLevels(page, UNEVEN);
+  await openShow(page, path);
+  for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+    await page.setViewportSize(viewport);
+    expect.soft(await hidden(page), `${name}: hidden px`).toBe(0);
+    expect.soft(await problems(page), name).toEqual([]);
+  }
+  // Too low for all five: the targets stay large.
+  await page.setViewportSize({ width: 667, height: 330 });
+  expect.soft(await problems(page), 'a low phone').toEqual([]);
+});
+
+test('on a low phone the text of the last level stays beside it', async ({ page }) => {
+  const path = await createScale(page, 'Мій голос');
+  await writeLevels(
+    page,
+    [1, 2, 3, 4, 5].map(() => ({ label: LONGEST.label })),
+  );
+  await page.setViewportSize({ width: 667, height: 330 });
+  await openShow(page, path);
+  expect(await hidden(page)).toBeGreaterThan(100);
+  await levels(page).last().click();
+  await expect(levels(page).last()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.selected-banner strong')).toBeInViewport({ ratio: 1 });
+});
+
+test('a note about silent words in capitals leaves the levels in place', async ({ page }) => {
+  await withoutVoice(page);
+  const path = await createScale(page, 'Як я себе почуваю');
+  await writeLevels(page, [
+    { label: 'ШУМ ЩЕ ШЕПОЧУ МОЖУ' },
+    { label: 'ЖУЮ ШУМЛЮ ЮШКУ' },
+    { label: 'ЩОЙНО ШВИДКО' },
+  ]);
+  await openShow(page, path);
+  await expect(page.locator('.selected-banner').getByText(/^Без звуку: «ШУМ/)).toBeVisible();
+  const start = new Map<string, string[]>();
+  for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+    await page.setViewportSize(viewport);
+    start.set(name, await places(page));
+  }
+  await levels(page).first().press('Enter');
+  await expect(page.locator('.selected-banner').getByText(/^Без звуку/)).toHaveCount(0);
+  for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+    await page.setViewportSize(viewport);
+    expect(await places(page), name).toEqual(start.get(name));
+  }
+});
+
 test.describe('touch', () => {
   test.use({ viewport: VIEWPORTS['a phone'], hasTouch: true });
 
@@ -217,15 +311,7 @@ test.describe('touch', () => {
   });
 
   test('the note about silent words comes and goes without moving the levels', async ({ page }) => {
-    await page.addInitScript(() =>
-      Object.defineProperty(window, 'speechSynthesis', {
-        value: Object.assign(new EventTarget(), {
-          getVoices: () => [],
-          cancel: () => undefined,
-          speak: () => undefined,
-        }),
-      }),
-    );
+    await withoutVoice(page);
     const show = await openShow(page, await createScale(page, 'Мій голос'));
     const note = show.locator('.selected-banner').getByText(/^Без звуку/);
     await expect(note).toBeVisible();
