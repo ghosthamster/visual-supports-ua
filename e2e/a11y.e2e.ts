@@ -274,7 +274,14 @@ for (const theme of THEMES) {
       await page.keyboard.press('Escape');
       await page.getByLabel('Складати речення').check();
       await page.getByRole('button', { name: 'Показати дитині' }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'читати' }).click();
+      const show = page.getByRole('dialog');
+      await show.getByRole('button', { name: 'читати' }).click();
+      await expectNoSeriousViolations(page);
+      // A sentence longer than its bar, then an erased one.
+      for (const word of await show.locator('.grid button').all()) await word.press('Enter');
+      await expectNoSeriousViolations(page);
+      await show.getByRole('button', { name: 'Стерти', exact: true }).click();
+      await expect(show.getByRole('button', { name: 'Повернути' })).toBeVisible();
       await expectNoSeriousViolations(page);
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Друк на A4' }).click();

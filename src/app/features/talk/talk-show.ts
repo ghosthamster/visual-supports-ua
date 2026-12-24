@@ -1,16 +1,19 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
-  DOCUMENT,
   effect,
+  ElementRef,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { recordingIdsOf } from '../../core/recording';
+import { RepeatedTap } from '../../core/repeated-tap';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { RecordingClips } from '../recording/recording-clips';
 import { silentWordsNote } from '../../core/silent-words';
@@ -30,6 +33,9 @@ export interface SentenceWord {
 
 export class SentenceStrip {
   private readonly entries = signal<SentenceWord[]>([]);
+  /** The erased sentence, until the next word. */
+  private readonly erased = signal<SentenceWord[] | null>(null);
+  readonly canRestore = computed(() => this.erased() !== null);
   /** The words in tapped order, each with its picture and recording. */
   readonly words = this.entries.asReadonly();
   readonly text = computed(() =>
@@ -46,15 +52,27 @@ export class SentenceStrip {
       symbolId: cell.symbolId,
       recordingId: cell.recordingId,
     };
+    this.erased.set(null);
     this.entries.update((words) => (collect ? [...words, word] : [word]));
   }
 
+  /** The only word goes as a whole sentence does, so it can come back too. */
   removeLast() {
+    if (this.entries().length === 1) return this.clear();
     this.entries.update((words) => words.slice(0, -1));
   }
 
   clear() {
+    if (!this.entries().length) return;
+    this.erased.set(this.entries());
     this.entries.set([]);
+  }
+
+  restore() {
+    const words = this.erased();
+    if (!words) return;
+    this.erased.set(null);
+    this.entries.set(words);
   }
 }
 
@@ -70,8 +88,8 @@ export class SentenceStrip {
       (exit)="exit.emit()"
     >
       <div class="stage">
-        <div class="strip">
-          <output aria-label="Слова" #words>
+        <div class="strip" [class.sentence]="board().sentence">
+          <output aria-label="Слова" #words [attr.tabindex]="scrolls() ? 0 : null">
             @for (word of strip.words(); track $index; let first = $first) {
               <span class="word" [class.with-picture]="!!images().get(word.symbolId)">
                 @if (images().get(word.symbolId); as url) {
@@ -85,23 +103,34 @@ export class SentenceStrip {
             <small role="status">{{ note }}</small>
           }
           @if (board().sentence) {
-            <button
-              class="vs-btn"
-              [disabled]="!board().sound || !strip.text()"
-              (click)="saySentence()"
-            >
-              Сказати
-            </button>
-            <button
-              class="vs-btn vs-btn--secondary"
-              [disabled]="!strip.text()"
-              (click)="removeLast()"
-            >
-              Стерти останнє
-            </button>
-            <button class="vs-btn vs-btn--secondary" [disabled]="!strip.text()" (click)="clear()">
-              Стерти
-            </button>
+            <div class="actions">
+              <button
+                class="vs-btn"
+                [disabled]="!board().sound || !strip.text()"
+                (click)="saySentence()"
+              >
+                Сказати
+              </button>
+              <button
+                class="vs-btn vs-btn--secondary"
+                [disabled]="!strip.text()"
+                (click)="removeLast($event, erase)"
+              >
+                Стерти останнє
+              </button>
+              <!-- One button, so that the focus stays on it. -->
+              <button
+                #erase
+                class="vs-btn vs-btn--secondary"
+                [disabled]="!strip.text() && !strip.canRestore()"
+                (click)="clearOrRestore($event)"
+              >
+                {{ strip.canRestore() ? 'Повернути' : 'Стерти' }}
+              </button>
+            </div>
+            <span class="sr-only" role="status">{{
+              strip.canRestore() ? 'Речення стерто. Його можна повернути.' : ''
+            }}</span>
           }
         </div>
         <div class="grid" [style.--columns]="layout().columns" [style.--rows]="layout().rows">
@@ -118,7 +147,7 @@ export class SentenceStrip {
                 [selected]="strip.selected() === i"
                 [class.active]="strip.selected() === i"
                 [class.long]="cell.label.length > 16"
-                (activate)="tap(i, cell, words)"
+                (activate)="tap(i, cell)"
               />
             } @else {
               <div aria-hidden="true"></div>
@@ -129,6 +158,7 @@ export class SentenceStrip {
     </app-show-board>
   `,
   styleUrl: './talk-show.scss',
+  host: { '(window:resize)': 'showNewestWord()', '(keydown.enter)': 'ignoreHeldKey($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TalkShow {
@@ -156,12 +186,26 @@ export class TalkShow {
   );
   protected readonly strip = new SentenceStrip();
   protected readonly color = getFitzgeraldSpecForGroup;
-  private readonly win = inject(DOCUMENT).defaultView;
+  private readonly eraseTaps = new RepeatedTap();
+  private readonly words = viewChild.required<ElementRef<HTMLElement>>('words');
+  /** The sentence is longer than its bar: the keyboard must be able to scroll it. */
+  protected readonly scrolls = signal(false);
 
   constructor() {
     effect(() => this.speech.setEnabled(this.board().sound));
     effect(() => this.clips.load(this.recordings, recordingIdsOf(this.board().cells)));
+    afterRenderEffect(() => {
+      this.strip.words();
+      this.silentNote(); // It takes some of the bar's width.
+      this.showNewestWord();
+    });
     inject(DestroyRef).onDestroy(() => this.clips.dispose());
+  }
+
+  protected showNewestWord() {
+    const bar = this.words().nativeElement;
+    bar.scrollLeft = bar.scrollWidth;
+    this.scrolls.set(bar.scrollWidth > bar.clientWidth);
   }
 
   protected changeSound(enabled: boolean) {
@@ -169,10 +213,9 @@ export class TalkShow {
     this.soundChange.emit(enabled);
   }
 
-  protected tap(index: number, cell: TalkCell, words: HTMLElement) {
+  protected tap(index: number, cell: TalkCell) {
     this.strip.tap(index, cell, this.board().sentence);
     this.speak(cell.label, cell.recordingId);
-    this.win?.requestAnimationFrame(() => (words.scrollTop = words.scrollHeight));
   }
 
   protected speak(text: string, recordingId?: string) {
@@ -195,12 +238,30 @@ export class TalkShow {
     });
   }
 
-  protected removeLast() {
+  protected removeLast(event: Event, erase: HTMLElement) {
+    if (this.eraseTaps.isRepeat(event, 'last')) return;
+    // After the only word this button is off and would lose the focus: «Повернути» takes it.
+    if (this.strip.words().length === 1) erase.focus();
     this.speech.stop();
     this.strip.removeLast();
   }
 
-  protected clear() {
+  /**
+   * A held Enter must not say a word again and again, nor erase the sentence word by word. The corner
+   * buttons are not meant: holding is a way to leave.
+   */
+  protected ignoreHeldKey(event: Event) {
+    const { repeat, target } = event as KeyboardEvent;
+    if (repeat && target instanceof Element && target.closest('.stage')) event.preventDefault();
+  }
+
+  /** «Стерти» turns into «Повернути» until the next word: a slip must not cost the sentence. */
+  protected clearOrRestore(event: Event) {
+    if (this.eraseTaps.isRepeat(event, 'all')) return;
+    if (this.strip.canRestore()) {
+      this.strip.restore();
+      return;
+    }
     this.speech.stop();
     this.strip.clear();
   }

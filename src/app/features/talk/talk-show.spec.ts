@@ -107,9 +107,39 @@ describe('TalkShow sentence', () => {
     expect(root.querySelector('output')?.textContent?.trim()).toBe('');
   });
 
+  it('erases once for a burst of taps, brings the sentence back, and forgets it at the next word', async () => {
+    const { speech, root, fixture, tap } = await setup();
+    await tap('я');
+    await tap('хочу');
+    const text = () => root.querySelector('output')?.textContent?.trim();
+    const erase = [...root.querySelectorAll<HTMLButtonElement>('.actions button')].at(-1)!;
+    const press = (detail: number) => {
+      erase.dispatchEvent(new MouseEvent('click', { detail, bubbles: true }));
+      fixture.detectChanges();
+    };
+    speech.stop.mockClear();
+    press(1);
+    press(2);
+    expect(text()).toBe('');
+    expect(speech.stop).toHaveBeenCalledOnce();
+    expect(erase.textContent?.trim()).toBe('Повернути');
+    expect(erase.disabled).toBe(false);
+    expect(root.querySelector('.sr-only')?.textContent).toBe(
+      'Речення стерто. Його можна повернути.',
+    );
+    // From the keyboard the next press is meant.
+    press(0);
+    expect(text()).toBe('я хочу');
+    expect(root.querySelector('.sr-only')?.textContent).toBe('');
+    press(0);
+    await tap('пити');
+    expect(text()).toBe('пити');
+    expect(erase.textContent?.trim()).toBe('Стерти');
+  });
+
   it('names only the words that have neither a recording nor a voice', async () => {
     const { root, fixture } = await setup();
-    const note = () => root.querySelector('.strip [role="status"]')?.textContent?.trim();
+    const note = () => root.querySelector('.strip small[role="status"]')?.textContent?.trim();
     expect(note()).toBeUndefined();
     // «я» has the teacher's recording, whatever the device can do.
     silentWords.set(['я', 'пити']);
