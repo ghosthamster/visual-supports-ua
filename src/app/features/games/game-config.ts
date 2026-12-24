@@ -4,9 +4,9 @@ import { VOCABULARY_PINS } from '../../data/vocabulary-pins';
 import { shuffled } from '../activities/generator';
 import { BUILTIN_SEQUENCES } from '../activities/sequences';
 import {
-  CARD_SETS_PRESETS,
   getFitzgeraldSpec,
   resolveVocabularyEntry,
+  WORD_CARD_SETS,
 } from '../card-sets/card-sets.data';
 import { DEFAULT_GAME, type Game, GAMES, STORAGE_KEY } from './game-list';
 import { GAME_TOPICS } from './game-topics';
@@ -32,7 +32,7 @@ function isPicture(label: string) {
   return group !== 'requests' && group !== 'emotions';
 }
 
-export const SETS = CARD_SETS_PRESETS.map(({ id, titleUk, labels }) => ({
+export const SETS = WORD_CARD_SETS.map(({ id, titleUk, labels }) => ({
   id: 'set:' + id,
   name: titleUk,
   labels: labels.filter(isPicture),

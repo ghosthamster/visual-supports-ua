@@ -4,6 +4,7 @@ import {
   arasaacImageUrl,
   CARD_SETS_PRESETS,
   CARD_SETS_PRINT_SETTINGS_KEY,
+  cardSetCaptions,
   DEFAULT_CARD_SETS_PRINT_SETTINGS,
   FITZGERALD_GROUP_OVERRIDES,
   FITZGERALD_KEY,
@@ -14,10 +15,11 @@ import {
   saveCardSetsPrintSettings,
   searchVocabularyForCards,
   startsWithInfinitive,
+  WORD_CARD_SETS,
 } from './card-sets.data';
 
 describe('card-sets.data', () => {
-  it('defines all 59 expected preset sets with stable existing ids and valid metadata', () => {
+  it('defines all 63 expected preset sets with stable existing ids and valid metadata', () => {
     const ids = CARD_SETS_PRESETS.map((set) => set.id);
     expect(new Set(ids).size).toBe(CARD_SETS_PRESETS.length);
     expect(ids.slice(0, 7)).toEqual([
@@ -40,6 +42,10 @@ describe('card-sets.data', () => {
       'Одяг і одягання',
       'Тіло і самопочуття',
       'Інструкції на уроці',
+      'Правила класу',
+      'Прохання на уроці',
+      'Предмети НУШ: 1–4 класи',
+      'Підписи для полиць і зон класу',
       'Транспорт',
       'Тварини',
       'Кольори і форми',
@@ -647,6 +653,35 @@ describe('card-sets.data', () => {
       expect(description(id), id).not.toMatch(
         /шкільн|державн|привітанн|покрокові|у класі|дзвоник/i,
       );
+    }
+  });
+
+  it('gives captions and one border colour to the classroom sets, for printing only', () => {
+    const captioned = CARD_SETS_PRESETS.filter((set) => set.captions);
+    expect(captioned.map((set) => [set.id, set.group])).toEqual([
+      ['class-rules', 'actions'],
+      ['desk-cards', 'requests'],
+      ['school-subjects', 'nouns'],
+      ['classroom-labels', 'nouns'],
+    ]);
+    for (const set of captioned) {
+      // Every card has its caption, and no caption is left without a card.
+      expect(Object.keys(set.captions!).sort(), set.id).toEqual([...set.labels].sort());
+      const cards = resolvePresetCards(set);
+      expect(cards.map((card) => card.word)).toEqual(set.labels);
+      expect(cards.map((card) => card.label)).toEqual(cardSetCaptions(set));
+      expect(new Set(cardSetCaptions(set)).size, set.id).toBe(cards.length);
+      expect(new Set(cards.map((card) => card.fitzgeraldGroup))).toEqual(new Set([set.group]));
+    }
+    expect(WORD_CARD_SETS.some((set) => set.captions)).toBe(false);
+    expect(WORD_CARD_SETS).toHaveLength(CARD_SETS_PRESETS.length - captioned.length);
+  });
+
+  it('words the class rules kindly: what we do, without «не» or demands on the body', () => {
+    const rules = cardSetCaptions(CARD_SETS_PRESETS.find((set) => set.id === 'class-rules')!);
+    expect(rules).toContain('Можна зробити перерву');
+    for (const rule of rules) {
+      expect(rule).not.toMatch(/^не |заборон|сид(и|ж)|тихо|дивимося|в очі|спокійні руки/iu);
     }
   });
 

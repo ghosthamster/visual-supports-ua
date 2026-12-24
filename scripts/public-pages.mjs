@@ -85,6 +85,7 @@ export async function publicPages() {
   });
   const {
     CARD_SETS_PRESETS,
+    cardSetCaptions,
     cardSetPageTitle,
     formatCardCountUk,
     STORY_TEMPLATES,
@@ -106,9 +107,9 @@ export async function publicPages() {
     title: cardSetPageTitle(preset),
     description: listWithin(
       `${preset.descriptionUk} ${formatCardCountUk(preset.labels.length)}: `,
-      preset.labels,
+      cardSetCaptions(preset),
     ),
-    items: preset.labels,
+    items: cardSetCaptions(preset),
     parent: section('/sets'),
   }));
   const stories = STORY_TEMPLATES.map((template) => ({

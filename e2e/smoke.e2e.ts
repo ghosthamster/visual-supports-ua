@@ -156,7 +156,7 @@ test.describe('boards', () => {
 test.describe('card sets', () => {
   test('«Прохання» opens a print view with sheets', async ({ page }) => {
     await page.goto('/sets');
-    await page.getByRole('link', { name: /Прохання/ }).click();
+    await page.getByRole('link', { name: /Прохання 12 карток/ }).click();
     await page.waitForURL('**/sets/requests');
     await expect(page.getByRole('heading', { level: 1, name: 'Прохання' })).toBeVisible();
 

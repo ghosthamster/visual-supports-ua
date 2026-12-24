@@ -211,7 +211,7 @@
     gap: var(--space-4);
   }
 
-  /* 59 full-width tiles made the list ~36 000 px tall on a phone. A compact row — small
+  /* 63 full-width tiles made the list ~36 000 px tall on a phone. A compact row — small
      picture grid on the left, text on the right — shows about three sets per screen. */
   .set-tile {
     display: grid;

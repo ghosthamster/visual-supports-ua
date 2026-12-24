@@ -56,11 +56,24 @@ test('every ready board, scale and topic has a page with its own content', () =>
   const items = (path) => pages.find((page) => page.path === path).items;
   assert.deepEqual(items('/templates/tokens-3-tablet'), ['Жетони: 3 зірочки', 'Нагорода: планшет']);
   assert.match(description('/scales/ready/voice'), /Тиша, Шепіт/);
+  // A card set lists what its cards say, not the dictionary words of the pictures.
+  assert.ok(items('/sets/classroom-labels').includes('Книги'));
+  assert.match(description('/sets/class-rules'), /Слухаємо одне одного/);
   assert.match(description('/talk/ready/canteen'), /я хочу, їсти/);
 });
 
 // These addresses are public: links and search results point at them. Add new ones; never rename one.
 const LIVE_IDS = {
+  '/sets/': `
+    requests emotions school-day hygiene food play-rewards safety clothing body-health
+    classroom-instructions class-rules desk-cards school-subjects classroom-labels
+    transport animals colors-shapes numbers weather-seasons sensory-needs polite-words
+    holidays ukrainian-cuisine pets-farm wild-animals birds-insects sea-life nature
+    body-parts professions instruments fruit-veg descriptors time-calendar sport toys
+    holidays-dates professions-2 city emotions-2 food-2 chores favorite-activities
+    sensory-break kitchen cooking cleaning-home bathroom school-supplies shapes-patterns
+    positions quantity soups-porridge snacks drinks doctors-health family phrases
+    body-feelings pe-moves birthday school-people school-places`,
   '/templates/': `
     morning lesson-break tokens snack shelter after-school school-week leisure-week
     wash-hands brush-teeth toilet shower comb-hair wash-face blow-nose dress-winter
@@ -80,7 +93,7 @@ const LIVE_IDS = {
     playing-with-friends drawing music clothes bathroom sleep kitchen library travel`,
 };
 
-test('no address of a ready board, scale or topic has gone', () => {
+test('no address of a ready card set, board, scale or topic has gone', () => {
   const paths = new Set(pages.map((page) => page.path));
   for (const [prefix, ids] of Object.entries(LIVE_IDS))
     for (const id of ids.trim().split(/\s+/)) assert.ok(paths.has(prefix + id), prefix + id);
