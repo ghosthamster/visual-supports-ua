@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { KidSession } from '../../features/kid-home/kid-session';
 import type { AppDb } from '../db';
 import { STORAGE_MANAGER, StorageHealthService } from './storage-health.service';
 import { setupTestDb } from './test-db';
@@ -138,6 +139,23 @@ describe('StorageHealthService', () => {
     await settle();
     expect(storage.persist).toHaveBeenCalledOnce();
     expect(service.persisted()).toBe(true);
+  });
+
+  it('asks nothing by itself during a child session, then again after it', async () => {
+    const storage = manager();
+    const service = create(storage);
+    const session = TestBed.inject(KidSession);
+    session.start();
+    await TestBed.inject(BoardRepository).create('schedule');
+    service.start();
+    await vi.waitFor(() => expect(service.usage()).toBeDefined());
+    await TestBed.inject(BoardRepository).create('schedule');
+    await settle();
+    expect(storage.persist).not.toHaveBeenCalled();
+    session.end();
+    await TestBed.inject(BoardRepository).create('schedule');
+    await settle();
+    expect(storage.persist).toHaveBeenCalledOnce();
   });
 
   it('asks right after the first thing a teacher saves', async () => {

@@ -89,19 +89,8 @@ fieldset {
   }
 }
 
-/*
- * Every part names its page, because a landscape schedule can stand next to portrait parts. The
- * root takes the first part's page in styles.scss.
- */
+/* The whole pack is portrait: a landscape schedule prints turned (`sharedPage` of the sheet). */
 @media print {
-  .part {
-    page: shelter-portrait;
-  }
-
-  .part.landscape {
-    page: whiteboard;
-  }
-
   /* Each part ends with an unbroken last sheet, so the break belongs to the next part. */
   .part + .part {
     break-before: page;

@@ -53,6 +53,24 @@
 }
 
 /*
+ * Firefox raises the `@page` margin to what the printer cannot print, often 12–14 mm at the bottom,
+ * and splits a sheet that no longer fits over two pages. Only there the sheets are shorter, so they
+ * fit with up to 16 mm. The cards of boards and all text keep their size; only rows that fill a sheet
+ * (scales, communication boards) get a little lower.
+ */
+$firefox: '(-moz-appearance: none)';
+$firefox-portrait: 269mm;
+$firefox-landscape: 184mm;
+/* A turned landscape sheet has its cards along this side: 268 mm and room for the step numbers. */
+$firefox-turned: 271mm;
+
+@mixin sheet-height($height) {
+  height: $height;
+  min-height: $height;
+  max-height: $height;
+}
+
+/*
  * Match the exact printable A4 content box on screen so overflow measurement reflects real print:
  * @media print gives .sheet 190×275mm with padding 2mm 2mm 1mm -> inner area 186×272mm,
  * plus .print-attribution with margin-inline 4.5mm and padding-bottom 1.5mm.
@@ -76,6 +94,13 @@
     .print-attribution {
       margin-inline: 4.5mm;
       padding-bottom: 1.5mm;
+    }
+
+    /* The preview says when a text does not fit, so it is as short as the printed sheet. */
+    @supports #{$firefox} {
+      .sheet {
+        padding-bottom: calc(13mm + 275mm - #{$firefox-portrait});
+      }
     }
   }
 
@@ -243,6 +268,26 @@
 
   :host(.shared-page.is-last-sheet) {
     break-after: auto;
+  }
+
+  @supports #{$firefox} {
+    .sheet {
+      @include sheet-height($firefox-portrait);
+    }
+
+    .sheet--landscape {
+      @include sheet-height($firefox-landscape);
+    }
+
+    :host(.shared-page[data-format='whiteboard']) {
+      height: $firefox-turned;
+
+      .sheet {
+        width: $firefox-turned;
+        max-width: $firefox-turned;
+        padding-inline: 0;
+      }
+    }
   }
 
   :host(:last-child) .sheet {

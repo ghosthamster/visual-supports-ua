@@ -89,6 +89,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     landscape sheet): Safari cannot mix orientations. The turned sheet fills
     the 190 × 275 mm of a portrait one exactly: WebKit prints a taller one on an extra sheet and
     enlarges a job narrower than the page;
+  - Firefox raises the `@page` margin to what the printer cannot print and splits a sheet that no longer
+    fits, so only there (`@supports (-moz-appearance: none)` in `print-sheet.scss`) sheets are shorter.
+    A job has one page name: a second one, or a flex column with a gap, gives blank pages there;
   - content too wide for the page adds no page: Chromium shrinks the whole job. A page count does not
     show it, so check the scale in the PDF as `pdfPages` in `e2e/print-several.e2e.ts` does.
 - **Stored data:**

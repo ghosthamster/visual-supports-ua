@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackupService } from '../../core/services/backup.service';
 import { STORAGE_MANAGER } from '../../core/services/storage-health.service';
 import { STORAGE_FULL_MESSAGE } from '../../core/storage-errors';
-import { BackupPanel, DOWNLOAD_URL_LIFETIME_MS } from './backup-panel';
+import { BackupPanel, DOWNLOAD_URL_LIFETIME_MS, PROTECT_WAIT_MS } from './backup-panel';
 
 describe('BackupPanel: protection of the data in the browser', () => {
   const backup = {
@@ -67,6 +67,72 @@ describe('BackupPanel: protection of the data in the browser', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(text(root)).toContain('Браузер поки не дав такого дозволу');
+  });
+
+  describe('in Firefox, which first puts the question to the teacher', () => {
+    async function ask() {
+      let answer!: (granted: boolean) => void;
+      const storage = {
+        ...manager(false),
+        persist: vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve))),
+      };
+      const fixture = await render(storage);
+      const root: HTMLElement = fixture.nativeElement;
+      document.body.append(root);
+      const button = root.querySelector<HTMLButtonElement>('.storage-note button')!;
+      const status = root.querySelector<HTMLElement>('.storage-note [role=status]')!;
+      expect(status.textContent).toBe('');
+      const wait = async (ms: number) => {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        fixture.detectChanges();
+        await fixture.whenStable();
+      };
+      button.focus();
+      button.click();
+      await wait(PROTECT_WAIT_MS / 2);
+      expect(status.textContent).toBe('');
+      await wait(PROTECT_WAIT_MS / 2 + 100);
+      expect(status.textContent).toBe('Дайте відповідь на запит браузера біля адресного рядка.');
+      return {
+        answer: (granted: boolean) => answer(granted),
+        button,
+        fixture,
+        status,
+        storage,
+        wait,
+      };
+    }
+
+    it('says where to answer, then that the data is protected', async () => {
+      const { answer, button, fixture, status, storage, wait } = await ask();
+      button.click();
+      await wait(0);
+      expect(status.textContent).toContain('Дайте відповідь');
+      expect(storage.persist).toHaveBeenCalledOnce();
+      answer(true);
+      await wait(20);
+      expect(status.textContent).toBe('Дані захищено.');
+      expect(fixture.nativeElement.querySelector('.storage-note button')).toBeNull();
+      expect(document.activeElement).toBe(status);
+    });
+
+    it('says where to answer, then that the browser said no', async () => {
+      const { answer, button, status, storage, wait } = await ask();
+      answer(false);
+      await wait(20);
+      expect(status.textContent).toContain('Браузер поки не дав такого дозволу');
+      button.click();
+      await wait(0);
+      expect(storage.persist).toHaveBeenCalledTimes(2);
+    });
+
+    it('an answer after the page is left changes nothing', async () => {
+      const { answer, fixture, status } = await ask();
+      fixture.destroy();
+      answer(true);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(status.textContent).toContain('Дайте відповідь');
+    });
   });
 
   it('shows the space the data takes', async () => {

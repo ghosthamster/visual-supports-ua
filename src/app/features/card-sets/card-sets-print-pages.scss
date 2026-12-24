@@ -236,6 +236,13 @@
     color: #000000 !important;
   }
 
+  /* Firefox prints a lower sheet (see print-sheet.scss): the cards keep the size the page names. */
+  @supports (-moz-appearance: none) {
+    .print-sheet-content {
+      padding-block: 0.6mm 0.4mm;
+    }
+  }
+
   .print-card-cell {
     border-color: #334155 !important;
   }

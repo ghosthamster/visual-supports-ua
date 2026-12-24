@@ -52,7 +52,6 @@ interface PrintPart {
   templateUrl: './shelter-print-page.html',
   styleUrl: './shelter-print-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[attr.data-first]': 'firstOrientation()' },
 })
 export class ShelterPrintPage {
   private readonly packs = inject(ShelterPackService);
@@ -102,12 +101,10 @@ export class ShelterPrintPage {
     const board = this.items().board;
     return !!board && isLandscapeBoard(board);
   });
-  /** The document starts on the first sheet's named page, or Chromium adds a blank one before it. */
-  protected readonly firstOrientation = computed(() => {
-    const first = this.printed()[0];
-    if (!first) return null;
-    return first.slot === 'board' && this.boardLandscape() ? 'landscape' : 'portrait';
-  });
+  /** The landscape schedule is printed, on its side. */
+  protected readonly turned = computed(
+    () => this.boardLandscape() && this.printed().some((part) => part.slot === 'board'),
+  );
   /** Stories whose text would be cut off, with the page numbers. */
   protected readonly overflow = computed(() =>
     this.storySheets().flatMap((sheets) => {

@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { damagedLabels, expect, horizontalOverflow, test } from './fixtures';
 import { launchKidScreen } from './kid-helpers';
+import { asFirefox } from './print-boards';
 
 async function checkAccessibility(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -172,6 +173,9 @@ test('gallery and A4 landscape preview keep all 56 cards on one sheet', async ({
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
   expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
   expect(pdf).toMatch(/\/MediaBox\s*\[0 0 84\d[^ ]* 59\d/);
+  // The lower sheet of Firefox holds the same cards.
+  expect(await asFirefox(page)).toBeGreaterThan(0);
+  expect(await sheetFits(page)).toBe(true);
 });
 
 test('print wraps labels and drops the note row when there are no notes', async ({ page }) => {

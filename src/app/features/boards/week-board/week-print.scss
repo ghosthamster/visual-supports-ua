@@ -99,6 +99,15 @@ span {
   border-radius: 50%;
 }
 
+/* Firefox prints a lower sheet (see print-sheet.scss): the room comes from the margins, not the cards. */
+@media print {
+  @supports (-moz-appearance: none) {
+    section {
+      margin-block: 0;
+    }
+  }
+}
+
 /* CVI high contrast, like the other boards: white paper, thick solid black lines. */
 :host-context([data-theme='contrast']) {
   section {

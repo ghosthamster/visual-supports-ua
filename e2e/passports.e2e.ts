@@ -216,6 +216,8 @@ for (const template of PASSPORT_TEMPLATES) {
     ).toBe(true);
     const pdf = await page.pdf({ format: 'A4', printBackground: true });
     expect(countPdfPages(pdf), 'PDF pages').toBe(count);
+    // Firefox adds a blank page after each sheet of a flex column with a gap.
+    await expect(page.locator('.sheets-preview')).toHaveCSS('display', 'block');
   });
 }
 
