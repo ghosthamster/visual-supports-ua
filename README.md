@@ -28,6 +28,12 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   boards): the child hears it on a tap in show mode, and a schedule's steps also in the game «Що
   спочатку?». Supports board sharing by file or short link (`/import`), plus A4, A5, A3,
   workbook-strip, and classroom-board print layouts.
+- **How to begin (`/start`, «Візуальний розклад: як почати»):** a short guide for adults new to visual
+  schedules, with buttons to the ready thing each part speaks of. Prints on one A4 sheet. Linked from
+  «Більше», the welcome banner and `/about`.
+- **Pages of ready things:** `/templates/<id>`, `/scales/ready/<id>` and `/talk/ready/<id>` show a ready
+  board, scale or topic before «Створити свою копію». They are also what search engines index, like
+  the ready stories and card sets.
 - **Several boards in one print job:** with two boards or more, «Надрукувати кілька» on the home page
   turns the cards into checkboxes; the ticks stay when the search or the child changes. «До друку»
   opens `/board/print?id=…&id=…`: every board from a new sheet, laid out as on its own print page,

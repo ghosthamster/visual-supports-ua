@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { MAX_DESCRIPTION, publicPages, renderPage, renderSitemap } from './public-pages.mjs';
+import { escapeHtml, MAX_DESCRIPTION, publicPages, renderPage, renderSitemap } from './public-pages.mjs';
 
 const read = (file) => readFileSync(file, 'utf8');
 const html = read('src/index.html');
@@ -28,6 +28,69 @@ test('every public page has its own title and a description that fits a search r
     assert.ok(title.length <= 60, `${path}: long title`);
     assert.ok(description.length <= MAX_DESCRIPTION, `${path}: long description`);
   }
+});
+
+test('every ready board, scale and topic has a page with its own content', () => {
+  const under = (prefix) => pages.filter((page) => page.path.startsWith(prefix));
+  const ids = (file) => read(`src/app/features/${file}`).match(/^ {4}id: '/gm).length;
+  const boards = read('src/app/features/library/board-templates.ts').match(
+    /TEMPLATE_COUNT = (\d+)/,
+  );
+  assert.equal(under('/templates/').length, Number(boards[1]));
+  assert.equal(under('/scales/ready/').length, ids('scales/scale-templates.ts'));
+  assert.equal(under('/talk/ready/').length, ids('talk/topics.ts'));
+  for (const page of pages.filter((entry) => entry.parent)) {
+    const { path, title, description, text = [], items } = page;
+    const all = [...text, ...items];
+    assert.match(path, /^\/[a-z-]+(\/[a-z0-9-]+)+$/, path);
+    assert.ok(title && description.length >= 60, `${path}: «${description}» says too little`);
+    assert.ok(items.length > 1 && all.every((item) => item.trim()), path);
+    assert.doesNotMatch([title, description, ...all].join(' '), /undefined|null/, path);
+    const out = renderPage(html, page, []);
+    for (const item of all) assert.ok(out.includes(escapeHtml(item)), path);
+  }
+  // Described by their own cards, not by a phrase that fits every page.
+  const description = (path) => pages.find((page) => page.path === path).description;
+  assert.match(description('/templates/morning'), /прокинутися, туалет/);
+  assert.match(description('/templates/lesson-break'), /спочатку урок, потім перерва/);
+  const items = (path) => pages.find((page) => page.path === path).items;
+  assert.deepEqual(items('/templates/tokens-3-tablet'), ['Жетони: 3 зірочки', 'Нагорода: планшет']);
+  assert.match(description('/scales/ready/voice'), /Тиша, Шепіт/);
+  assert.match(description('/talk/ready/canteen'), /я хочу, їсти/);
+});
+
+// These addresses are public: links and search results point at them. Add new ones; never rename one.
+const LIVE_IDS = {
+  '/templates/': `
+    morning lesson-break tokens snack shelter after-school school-week leisure-week
+    wash-hands brush-teeth toilet shower comb-hair wash-face blow-nose dress-winter
+    dress-summer dress-rain undress-school change-shoes lesson-start pack-backpack
+    school-break canteen pe-lesson excursion fire-alarm end-of-school-day minute-of-silence
+    evening go-to-bed tidy-toys set-table make-sandwich back-from-walk night-alarm easter
+    doctor shop bus-ride playground crossing lost unknown-object choice-break choice-calm
+    choice-playground choice-drinks choice-fruit choice-feelings choice-feelings-more
+    choice-needs choice-needs-more choice-pain ft-task-tablet ft-lunch-walk ft-dress-walk
+    ft-tidy-cartoon ft-teeth-story tokens-3-tablet tokens-10-gift`,
+  '/scales/ready/': `
+    voice emotions noise pain energy feeling anxiety fatigue problem-size hunger
+    personal-space task-difficulty break-need`,
+  '/talk/ready/': `
+    canteen lesson toilet playground feelings core-words morning walk shop doctor
+    celebration sensory-break hairdresser swimming-pool shelter transport
+    playing-with-friends drawing music clothes bathroom sleep kitchen library travel`,
+};
+
+test('no address of a ready board, scale or topic has gone', () => {
+  const paths = new Set(pages.map((page) => page.path));
+  for (const [prefix, ids] of Object.entries(LIVE_IDS))
+    for (const id of ids.trim().split(/\s+/)) assert.ok(paths.has(prefix + id), prefix + id);
+});
+
+test('the page of the guide holds the whole guide without JavaScript', () => {
+  const page = pages.find((entry) => entry.path === '/start');
+  assert.ok(page.text.length >= 9);
+  const out = renderPage(html, page, []);
+  for (const text of page.text) assert.ok(out.includes(`<p>${escapeHtml(text)}</p>`));
 });
 
 test('a page names itself everywhere index.html names the home page', () => {

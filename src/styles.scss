@@ -336,7 +336,16 @@ app-root:has(
   margin: 12mm;
 }
 
+/* The guide «як почати»: one A4 sheet. */
+@page start-guide {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
 @media print {
+  html:has(app-start-page) {
+    page: start-guide;
+  }
   html:has(app-number-shape-page) {
     page: number-shapes;
   }
