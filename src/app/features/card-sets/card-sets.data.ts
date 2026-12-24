@@ -92,10 +92,20 @@ export interface CardSetPreset {
   readonly descriptionUk: string;
   /** Exact `uk` labels from `VOCABULARY_UK`, resolved to `arasaacId` at runtime. */
   readonly labels: readonly string[];
+  /**
+   * What cards say instead of their dictionary word, by word: «Книги» under «книжкова полиця». Such
+   * a set is only for printing: games and worksheets show and say the word itself.
+   */
+  readonly captions?: Readonly<Record<string, string>>;
+  /** Border colour of the ready cards of a set with captions: the word no longer tells their type. */
+  readonly group?: FitzgeraldGroup;
 }
 
 export interface CardSetItem {
   readonly id: string;
+  /** The dictionary word of the picture. */
+  readonly word: string;
+  /** What the card says: the word, or the caption the set gives it. */
   readonly label: string;
   readonly arasaacId: number;
   readonly category: VocabularyCategory;
@@ -716,6 +726,161 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
       'правильно',
       'готово',
     ],
+  },
+  {
+    id: 'class-rules',
+    titleUk: 'Правила класу',
+    descriptionUk: 'Добрі правила класу в картинках: що ми робимо на уроці й коли можна відпочити.',
+    group: 'actions',
+    labels: [
+      'слухати',
+      'підняти руку',
+      'моя черга',
+      'питати',
+      'допоможи',
+      'допомагати',
+      'прибирати',
+      'мені потрібна перерва',
+    ],
+    captions: {
+      слухати: 'Слухаємо одне одного',
+      'підняти руку': 'Піднімаємо руку, щоб сказати',
+      'моя черга': 'Чекаємо своєї черги',
+      питати: 'Питаємо, коли не розуміємо',
+      допоможи: 'Просимо допомоги',
+      допомагати: 'Допомагаємо одне одному',
+      прибирати: 'Прибираємо за собою',
+      'мені потрібна перерва': 'Можна зробити перерву',
+    },
+  },
+  {
+    id: 'desk-cards',
+    titleUk: 'Прохання на уроці',
+    descriptionUk:
+      'Картки на парту: дитина показує, що їй потрібно на уроці, і говорити не обов’язково.',
+    group: 'requests',
+    labels: [
+      'мені потрібна перерва',
+      'допоможи',
+      'не розумію',
+      'ще раз',
+      'повільно',
+      'питати',
+      'готовий',
+      'готово',
+      'занадто голосно',
+      'навушники',
+      'мені потрібно в туалет',
+      'мені боляче',
+    ],
+    captions: {
+      'мені потрібна перерва': 'Мені потрібна перерва',
+      допоможи: 'Допоможіть, будь ласка',
+      'не розумію': 'Не розумію',
+      'ще раз': 'Повторіть, будь ласка',
+      повільно: 'Повільніше, будь ласка',
+      питати: 'Маю запитання',
+      готовий: 'Я готовий / готова',
+      готово: 'Завдання зроблено',
+      'занадто голосно': 'Занадто голосно',
+      навушники: 'Мені потрібні навушники',
+      'мені потрібно в туалет': 'Мені потрібно в туалет',
+      'мені боляче': 'Мені боляче',
+    },
+  },
+  {
+    id: 'school-subjects',
+    titleUk: 'Предмети НУШ: 1–4 класи',
+    descriptionUk: 'Картки уроків Нової української школи для розкладу в класі.',
+    group: 'nouns',
+    labels: [
+      'українська мова',
+      'читати',
+      'математика',
+      'природознавство',
+      'англійська',
+      'інформатика',
+      'трудове навчання',
+      'образотворче мистецтво',
+      'малювати',
+      'музичне мистецтво',
+      'фізкультура',
+      'танцювати',
+    ],
+    captions: {
+      'українська мова': 'Українська мова',
+      читати: 'Літературне читання',
+      математика: 'Математика',
+      природознавство: 'Я досліджую світ',
+      англійська: 'Англійська мова',
+      інформатика: 'Інформатика',
+      'трудове навчання': 'Дизайн і технології',
+      // Its picture has notes, a drawing and ballet shoes: the whole integrated course.
+      'образотворче мистецтво': 'Мистецтво',
+      малювати: 'Образотворче мистецтво',
+      'музичне мистецтво': 'Музичне мистецтво',
+      фізкультура: 'Фізична культура',
+      танцювати: 'Хореографія',
+    },
+  },
+  {
+    id: 'classroom-labels',
+    titleUk: 'Підписи для полиць і зон класу',
+    descriptionUk:
+      'Картки для класу: підпишіть полиці, коробки й куточки, щоб було видно, де що є.',
+    group: 'nouns',
+    labels: [
+      'я хочу іграшку',
+      'книжкова полиця',
+      'настільна гра',
+      'конструктор',
+      'пазл',
+      'кубики',
+      "м'яч",
+      'музичний інструмент',
+      'зошит',
+      'кольорові олівці',
+      'фломастери',
+      'фарби',
+      'папір',
+      'ножиці',
+      'клей',
+      'пластилін',
+      'малювати',
+      'куточок читання',
+      'куточок спокою',
+      'роздягальня',
+      'рюкзак',
+      'умивальник',
+      'туалет',
+      'смітник',
+    ],
+    captions: {
+      'я хочу іграшку': 'Іграшки',
+      'книжкова полиця': 'Книги',
+      'настільна гра': 'Настільні ігри',
+      конструктор: 'Конструктор',
+      пазл: 'Пазли',
+      кубики: 'Кубики',
+      "м'яч": 'М’ячі',
+      'музичний інструмент': 'Музичні інструменти',
+      зошит: 'Зошити',
+      'кольорові олівці': 'Кольорові олівці',
+      фломастери: 'Фломастери',
+      фарби: 'Фарби',
+      папір: 'Папір',
+      ножиці: 'Ножиці',
+      клей: 'Клей',
+      пластилін: 'Пластилін',
+      малювати: 'Куточок творчості',
+      'куточок читання': 'Куточок читання',
+      'куточок спокою': 'Куточок спокою',
+      роздягальня: 'Роздягальня',
+      рюкзак: 'Рюкзаки',
+      умивальник: 'Умивальник',
+      туалет: 'Туалет',
+      смітник: 'Смітник',
+    },
   },
   {
     id: 'transport',
@@ -2054,6 +2219,11 @@ export const CARD_SETS_PRESETS: readonly CardSetPreset[] = [
   },
 ];
 
+/** The sets whose cards say their dictionary words: only these fit games and worksheets. */
+export const WORD_CARD_SETS: readonly CardSetPreset[] = CARD_SETS_PRESETS.filter(
+  (preset) => !preset.captions,
+);
+
 /** Resolves an exact Ukrainian label to its pinned picture, without loading the full dictionary. */
 export function resolveVocabularyEntry(
   ukLabel: string,
@@ -2074,6 +2244,7 @@ export function createCardItemFromEntry(
   }
   return {
     id: `${entry.uk}:${entry.arasaacId}`,
+    word: entry.uk,
     label: entry.uk,
     arasaacId: entry.arasaacId,
     category: entry.category,
@@ -2096,10 +2267,19 @@ export function resolvePresetCards(
     }
     const item = createCardItemFromEntry(entry, false);
     if (item) {
-      cards.push(item);
+      cards.push({
+        ...item,
+        label: preset.captions?.[label] ?? label,
+        fitzgeraldGroup: preset.group ?? item.fitzgeraldGroup,
+      });
     }
   }
   return cards;
+}
+
+/** What the cards of a set say, in their order. */
+export function cardSetCaptions(preset: CardSetPreset): string[] {
+  return preset.labels.map((label) => preset.captions?.[label] ?? label);
 }
 
 /** The set's title in the browser tab, search results and link previews. */

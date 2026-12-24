@@ -265,6 +265,25 @@ describe('Card sets feature', () => {
     expect(reset.classList).toContain('is-idle');
   });
 
+  it('keeps changes of a set with captions by the dictionary word', async () => {
+    const rules = CARD_SETS_PRESETS.find((set) => set.id === 'class-rules')!;
+    await harness.navigateByUrl('/sets/class-rules');
+    const el = harness.routeNativeElement as HTMLElement;
+    const first = el.querySelector<HTMLButtonElement>('.card-tile')!;
+    expect(first.getAttribute('aria-label')).toContain('Слухаємо одне одного');
+    expect(el.querySelector('.print-only .print-card-label')?.textContent?.trim()).toBe(
+      'СЛУХАЄМО ОДНЕ ОДНОГО',
+    );
+    first.click();
+    expect(JSON.parse(localStorage.getItem(CARD_SET_CHANGES_KEY)!)).toEqual({
+      'class-rules': { added: [], off: ['слухати'] },
+    });
+    expect(loadCardSet(rules, localStorage)[0]).toMatchObject({
+      label: 'Слухаємо одне одного',
+      enabled: false,
+    });
+  });
+
   it('opens a set in spite of damaged or foreign stored changes', async () => {
     const { requests } = Object.fromEntries(CARD_SETS_PRESETS.map((set) => [set.id, set]));
     const ready = resolvePresetCards(requests);

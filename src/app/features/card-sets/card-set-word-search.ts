@@ -323,14 +323,14 @@ export class CardSetWordSearch {
     if (!normalized || !vocabulary) {
       return [];
     }
-    const existingByLabel = new Map(this.existingCards().map((card) => [card.label, card]));
+    const existingByWord = new Map(this.existingCards().map((card) => [card.word, card]));
     return searchVocabularyForCards(raw, vocabulary).map((entry) => {
       const ukMatches = normalizeUkSearch(entry.uk).includes(normalized);
       const matchedAlias = ukMatches
         ? null
         : (shownAliases(entry).find((alias) => normalizeUkSearch(alias).includes(normalized)) ??
           null);
-      const existing = existingByLabel.get(entry.uk);
+      const existing = existingByWord.get(entry.uk);
       const existingState: SearchResultView['existingState'] = !existing
         ? 'none'
         : existing.enabled

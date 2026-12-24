@@ -141,9 +141,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   line along each pen stroke (`stroke-letters.ts`), with capitals of about 15 mm and never below 9.
   Each type keeps its own pictures, title and settings on the device; an empty one can take the
   pictures of another, and «Очистити» can be taken back.
-- **Card sets (`/sets`, «Набори карток»):** **59 ready-made printable card sets** with S/M/L
+- **Card sets (`/sets`, «Набори карток»):** **63 ready-made printable card sets** with S/M/L
   sizes, borders coloured by word type (Fitzgerald key), and cut/key-ring guides. Words added to a
   set or switched off in it are remembered on the device; «Повернути початковий набір» resets it.
+  For a classroom: «Правила класу», «Прохання на уроці» (desk cards), «Предмети НУШ: 1–4 класи» and «Підписи для
+  полиць і зон класу».
 - **Classroom & child tools:** visual timer (`/timer`, goes on after a reload), child-facing home screen (`/kid`,
   «Дитячий екран», where a finished item leads back to the tiles) with guarded exit that the installed app reopens after a relaunch (its tiles go
   into backups, schema 10; an empty setup page offers games, the timer and ready boards and stories
@@ -196,14 +198,16 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
   picture by picture, on the `/vocabulary` page.
 - It is a lazy chunk: the home page does not download it. Search over it is a linear scan
   (about 1 ms per query at this size), so no index is needed.
-- `src/app/features/card-sets/card-sets.data.ts` defines **59 ready-made card sets** (`/sets`)
+- `src/app/features/card-sets/card-sets.data.ts` defines **63 ready-made card sets** (`/sets`)
   built from dictionary labels, including animals, birds and insects, sea life, nature, body parts,
   professions, instruments, fruit and vegetables, opposites, time and calendar, sport, toys, and
   household chores, plus favourite activities for choice and token boards, sensory breaks, the
   kitchen and cooking, cleaning, the bathroom, school supplies, shapes and patterns, positions
   and quantities, soups and snacks, drinks, doctors and health, family, phrases, body feelings,
-  PE moves, birthdays, and the people and places in a school. Every label in a set needs a pinned
-  pictogram, and every set must fit the tracing worksheet's row width (`worksheets.spec.ts`).
+  PE moves, birthdays, and the people and places in a school. A set may give its cards `captions`
+  that differ from the words («Книги» with the picture of «книжкова полиця»); such a set is only for
+  printing, not a source for games and worksheets, and needs no voice files. Every label in a set needs a pinned
+  pictogram, and every set without captions must fit the tracing worksheet's row width (`worksheets.spec.ts`).
 - `vocabulary-uk.spec.ts` enforces unique ids and forms, lower-case Ukrainian letters only, and an
   English term on every entry. Run it after editing the dictionary.
 - The 2,093 round 3–6 words (1,335 hand-curated ones plus these make the 3,428 total) live in `src/app/data/vocabulary-uk-round3.ts`, a generated file

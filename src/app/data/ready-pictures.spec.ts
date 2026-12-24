@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_SEQUENCES } from '../features/activities/sequences';
-import { CARD_SETS_PRESETS } from '../features/card-sets/card-sets.data';
+import { CARD_SETS_PRESETS, cardSetCaptions } from '../features/card-sets/card-sets.data';
 import { KEYRING_PRESETS } from '../features/keyrings/keyring-presets';
 import { BOARD_TEMPLATES } from '../features/library/board-templates.gallery';
 import { SCALE_TEMPLATES } from '../features/scales/scale-templates';
@@ -88,6 +88,73 @@ const SCALES: Pairs = {
   'task-difficulty': { Зрозуміло: 21381 },
   'shelter-feelings': { 'Легке хвилювання': 2352 },
 };
+/** Every card that says something else than its dictionary word. */
+const CARD_SETS: Pairs = {
+  'class-rules': {
+    'Слухаємо одне одного': 2381,
+    'Піднімаємо руку, щоб сказати': 9034,
+    'Чекаємо своєї черги': 7158,
+    'Питаємо, коли не розуміємо': 9844,
+    'Просимо допомоги': 32648,
+    'Допомагаємо одне одному': 4570,
+    'Прибираємо за собою': 8680,
+    'Можна зробити перерву': 31937,
+  },
+  'desk-cards': {
+    'Мені потрібна перерва': 31937,
+    'Допоможіть, будь ласка': 32648,
+    'Не розумію': 31855,
+    'Повторіть, будь ласка': 37163,
+    'Повільніше, будь ласка': 4676,
+    'Маю запитання': 9844,
+    'Я готовий / готова': 32820,
+    'Завдання зроблено': 32814,
+    'Занадто голосно': 7157,
+    'Мені потрібні навушники': 36357,
+    'Мені потрібно в туалет': 28614,
+    'Мені боляче': 2367,
+  },
+  'school-subjects': {
+    'Українська мова': 32546,
+    'Літературне читання': 31680,
+    Математика: 10260,
+    'Я досліджую світ': 32542,
+    'Англійська мова': 32705,
+    Інформатика: 9915,
+    'Дизайн і технології': 16339,
+    Мистецтво: 11245,
+    'Образотворче мистецтво': 8088,
+    'Музичне мистецтво': 35433,
+    'Фізична культура': 10258,
+    Хореографія: 35747,
+  },
+  'classroom-labels': {
+    Іграшки: 9813,
+    Книги: 3279,
+    'Настільні ігри': 9810,
+    Конструктор: 8508,
+    Пазли: 2540,
+    Кубики: 4930,
+    'М’ячі': 2269,
+    'Музичні інструменти': 8608,
+    Зошити: 2359,
+    'Кольорові олівці': 16855,
+    Фломастери: 39103,
+    Фарби: 6881,
+    Папір: 8349,
+    Ножиці: 2591,
+    Клей: 2709,
+    Пластилін: 2529,
+    'Куточок творчості': 8088,
+    'Куточок читання': 6645,
+    'Куточок спокою': 32826,
+    Роздягальня: 34183,
+    Рюкзаки: 2475,
+    Умивальник: 2441,
+    Туалет: 2430,
+    Смітник: 2724,
+  },
+};
 /** Story → page number → its pictures. */
 const STORIES: Readonly<Record<string, Readonly<Record<number, readonly number[]>>>> = {
   haircut: { 2: [2850, 2512], 5: [32814, 31937] },
@@ -150,9 +217,9 @@ const ITEMS: readonly { item: string; pictures: readonly Picture[] }[] = [
     item: `keyring:${id}`,
     pictures: cards.map((card) => picture(card.word, card.label)),
   })),
-  ...CARD_SETS_PRESETS.map(({ id, labels }) => ({
-    item: `cards:${id}`,
-    pictures: labels.map((label) => picture(label)),
+  ...CARD_SETS_PRESETS.map((set) => ({
+    item: `cards:${set.id}`,
+    pictures: cardSetCaptions(set).map((caption, i) => picture(set.labels[i], caption)),
   })),
 ];
 
@@ -183,6 +250,15 @@ describe('pictures of the ready content', () => {
     expectPairs('board', BOARDS);
     expectPairs('sequence', SEQUENCES);
     expectPairs('scale', SCALES);
+  });
+
+  it('pairs every caption of a card set with the picture that was looked at', () => {
+    expectPairs('cards', CARD_SETS);
+    const captioned = CARD_SETS_PRESETS.filter((set) => set.captions);
+    expect(captioned.map((set) => set.id).sort()).toEqual(Object.keys(CARD_SETS).sort());
+    for (const set of captioned) {
+      expect(Object.keys(CARD_SETS[set.id]).sort(), set.id).toEqual(cardSetCaptions(set).sort());
+    }
   });
 
   it('keeps the corrected pictures of the stories', () => {

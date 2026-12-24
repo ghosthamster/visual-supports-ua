@@ -18,11 +18,7 @@ import { AppSettings, SymbolRecord } from '../../core/models';
 import { swallowClicksBriefly } from '../../core/removal-focus';
 import { SettingsService } from '../../core/services/settings.service';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
-import {
-  CARD_SETS_PRESETS,
-  findCardSetPreset,
-  resolvePresetCards,
-} from '../card-sets/card-sets.data';
+import { findCardSetPreset, resolvePresetCards, WORD_CARD_SETS } from '../card-sets/card-sets.data';
 import { PrintHint } from '../boards/print-hint/print-hint';
 import { SymbolImage } from '../symbols/symbol-image';
 import { SymbolPicker } from '../symbols/symbol-picker';
@@ -157,7 +153,7 @@ export class ActivitiesPage {
   protected readonly minSequenceSteps = SEQUENCING_MIN_STEPS;
   protected readonly maxSequenceSteps = SEQUENCING_MAX_STEPS;
   protected readonly sequenceLabelMax = SEQUENCING_LABEL_MAX;
-  protected readonly presets = CARD_SETS_PRESETS;
+  protected readonly presets = WORD_CARD_SETS;
   protected readonly symbols = signal(new Map<string, SymbolRecord>());
   protected readonly config = signal(loadConfig(this.storage));
   /** The settings as last loaded or stored: only what differs from them is this tab's change. */
