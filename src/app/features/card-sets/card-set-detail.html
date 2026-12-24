@@ -212,6 +212,14 @@
           >
             Зняти всі
           </button>
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary bulk-btn reset-btn"
+            [class.is-idle]="!changed() && !replaced()"
+            (click)="resetOrRestore()"
+          >
+            {{ replaced() ? 'Повернути мої зміни' : 'Повернути початковий набір' }}
+          </button>
         </div>
       </div>
 

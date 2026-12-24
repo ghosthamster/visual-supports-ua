@@ -458,8 +458,8 @@
                 [attr.aria-label]="'Вибрати малюнок для категорії ' + (i + 1)"
                 (click)="pick(i)"
               >
-                @if (category.image) {
-                  <app-symbol-image [symbol]="symbols().get(category.image)!" />
+                @if (category.image && symbols().get(category.image); as picture) {
+                  <app-symbol-image [symbol]="picture" />
                 } @else {
                   <span aria-hidden="true">+</span>
                 }
@@ -506,7 +506,7 @@
               </button>
             </div>
           } @else {
-            <h2>
+            <h2 #listTitle tabindex="-1">
               Кроки послідовності ({{ state.sequencing.customSteps.length }} /
               {{ maxSequenceSteps }})
             </h2>
@@ -528,8 +528,19 @@
                   Очистити
                 </button>
               }
+              @if (undo()) {
+                <button
+                  #restoreButton
+                  class="vs-btn vs-btn--secondary"
+                  type="button"
+                  aria-describedby="list-status"
+                  (click)="takeBack()"
+                >
+                  Повернути
+                </button>
+              }
             </div>
-            <p role="status">{{ notice() }}</p>
+            <p id="list-status" role="status">{{ notice() }}</p>
             <p>
               Додайте від {{ minSequenceSteps }} до {{ maxSequenceSteps }} кроків у правильному
               порядку. Картки для вирізання на аркуші будуть перемішані.
@@ -586,7 +597,7 @@
         </section>
       } @else if (!sortsTopics()) {
         <section>
-          <h2>Малюнки ({{ state.pictures.length }})</h2>
+          <h2 #listTitle tabindex="-1">Малюнки ({{ pictures().length }})</h2>
           <div class="preset">
             <label
               >Замінити малюнки набором
@@ -608,24 +619,36 @@
           </div>
           <div class="actions">
             <button class="vs-btn" type="button" (click)="pick()">+ Додати малюнок</button>
-            @if (state.pictures.length) {
-              <button
-                class="vs-btn vs-btn--secondary"
-                type="button"
-                (click)="update({ pictures: [] }); notice.set('')"
-              >
+            @if (pictures().length) {
+              <button class="vs-btn vs-btn--secondary" type="button" (click)="clearPictures()">
                 Очистити
               </button>
             }
+            @if (undo()) {
+              <button
+                #restoreButton
+                class="vs-btn vs-btn--secondary"
+                type="button"
+                aria-describedby="list-status"
+                (click)="takeBack()"
+              >
+                Повернути
+              </button>
+            }
+            @if (source(); as other) {
+              <button class="vs-btn vs-btn--secondary" type="button" (click)="takePictures(other)">
+                Взяти малюнки з «{{ other.title }}»
+              </button>
+            }
           </div>
-          <p role="status">{{ notice() }}</p>
-          @if (state.kind === 'colour' && state.pictures.length > available()) {
+          <p id="list-status" role="status">{{ notice() }}</p>
+          @if (state.kind === 'colour' && pictures().length > available()) {
             <p>
               Фото в розмальовку не потрапляють: доступно {{ available() }} із
-              {{ state.pictures.length }}.
+              {{ pictures().length }}.
             </p>
           }
-          @if (state.pictures.length) {
+          @if (pictures().length) {
             <p>
               @if (state.kind === 'same') {
                 Зразки беремо з початку списку, а варіанти — з усіх малюнків.
@@ -633,7 +656,7 @@
                 Для полів вибираємо малюнки з початку списку. На картках для ведучого — лише малюнки
                 з полів.
               } @else if (
-                state.pictures.length > count() &&
+                pictures().length > count() &&
                 (state.kind !== 'trace' || state.tracing.source === 'pictures')
               ) {
                 Для завдання беремо перші {{ count() }}.
@@ -641,7 +664,7 @@
               Натисніть на малюнок, щоб прибрати його.
             </p>
             <div class="pictures">
-              @for (key of state.pictures; track key) {
+              @for (key of pictures(); track key) {
                 @let picture = symbols().get(key)!;
                 <button
                   type="button"
