@@ -52,14 +52,10 @@
         <button type="button" class="quiet" (click)="protect()">
           Захистити дані від видалення
         </button>
-        @if (protectDenied()) {
-          <p role="status">
-            Браузер поки не дав такого дозволу. Спробуйте пізніше або додайте застосунок на головний
-            екран.
-          </p>
-        }
       }
     }
+    <!-- Always here, so that a screen reader reads each new message. -->
+    <p #protectStatus class="status-note" role="status" tabindex="-1">{{ protectNote() }}</p>
     @if (usage(); as space) {
       <p>
         Дані займають у браузері {{ megabytes(space.used) }} МБ із доступних

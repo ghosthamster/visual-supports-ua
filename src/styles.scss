@@ -336,12 +336,6 @@ app-root:has(
   margin: 12mm;
 }
 
-/* The shelter pack mixes orientations, so its portrait sheets need a page name of their own. */
-@page shelter-portrait {
-  size: A4 portrait;
-  margin: 10mm;
-}
-
 @media print {
   html:has(app-number-shape-page) {
     page: number-shapes;
@@ -351,12 +345,6 @@ app-root:has(
   }
   html:has(app-syllables-page) {
     page: syllables;
-  }
-  html:has(app-shelter-print-page[data-first='portrait']) {
-    page: shelter-portrait;
-  }
-  html:has(app-shelter-print-page[data-first='landscape']) {
-    page: whiteboard;
   }
 }
 

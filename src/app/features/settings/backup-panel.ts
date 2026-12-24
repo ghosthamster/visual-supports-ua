@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  type ElementRef,
+  inject,
+  Injector,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { MAX_BACKUP_RECORDING_BYTES } from '../../core/recording';
 import {
   BackupService,
@@ -32,6 +43,13 @@ export function confirmed(typed: string, word: string): boolean {
 
 /** How long a backup download link stays valid: a large file can take the browser a while to save. */
 export const DOWNLOAD_URL_LIFETIME_MS = 30_000;
+
+/** Firefox asks the person before it answers; the other browsers answer at once. */
+export const PROTECT_WAIT_MS = 1000;
+const PROTECT_WAITING = 'Дайте відповідь на запит браузера біля адресного рядка.';
+const PROTECT_GRANTED = 'Дані захищено.';
+const PROTECT_DENIED =
+  'Браузер поки не дав такого дозволу. Спробуйте пізніше або додайте застосунок на головний екран.';
 
 const KID_HOME_NOTE: Readonly<Record<KidHomeOutcome, string>> = {
   none: '',
@@ -107,8 +125,12 @@ export class BackupPanel {
   protected readonly persisted = this.storageHealth.persisted;
   protected readonly usage = this.storageHealth.usage;
   protected readonly canPersist = this.storageHealth.canPersist;
-  /** Set when the last «Захистити дані» request was turned down by the browser. */
-  protected readonly protectDenied = signal(false);
+  /** What became of the last «Захистити дані» request. */
+  protected readonly protectNote = signal('');
+  private readonly protectStatus = viewChild.required<ElementRef<HTMLElement>>('protectStatus');
+  private protecting = false;
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly limitBytes = MAX_BACKUP_RECORDING_BYTES;
   /** Set while the user is asked what to do with recordings that do not fit into the file. */
   protected readonly tooLarge = signal<(RecordingExportInfo & { reason?: string }) | undefined>(
@@ -186,9 +208,25 @@ export class BackupPanel {
   }
 
   protected async protect(): Promise<void> {
-    this.protectDenied.set(false);
+    // Firefox may still be waiting for an answer: the note about it stays.
+    if (this.protecting) return;
+    this.protecting = true;
+    this.protectNote.set('');
+    const waiting = setTimeout(() => this.protectNote.set(PROTECT_WAITING), PROTECT_WAIT_MS);
+    this.destroyRef.onDestroy(() => clearTimeout(waiting));
     const kept = await this.storageHealth.requestPersistence(true);
-    this.protectDenied.set(kept === false);
+    clearTimeout(waiting);
+    this.protecting = false;
+    if (this.destroyRef.destroyed) return;
+    this.protectNote.set(kept ? PROTECT_GRANTED : kept === false ? PROTECT_DENIED : '');
+    if (!kept) return;
+    // The button is gone now, and the focus with it.
+    afterNextRender(
+      () => {
+        if (document.activeElement === document.body) this.protectStatus().nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private async save(recordings: 'include' | 'omit', info: RecordingExportInfo) {
