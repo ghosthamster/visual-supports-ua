@@ -105,11 +105,11 @@ export function boardTemplateCards(template: BoardTemplate): ReadyBoardCard[] {
       );
       return template.steps.map((step, i) => card(step, days[i]));
     }
-    case 'token':
-      return [
-        card({ word: 'зірка' }, `Жетони: ${template.tokenCount ?? 5}`),
-        card(template.reward!, 'Нагорода'),
-      ];
+    case 'token': {
+      const count = template.tokenCount ?? 5;
+      const label = `${count} ${count === 3 ? 'зірочки' : 'зірочок'}`;
+      return [card({ word: 'зірка', label }, 'Жетони'), card(template.reward!, 'Нагорода')];
+    }
     default:
       return template.steps.map((step) => card(step));
   }

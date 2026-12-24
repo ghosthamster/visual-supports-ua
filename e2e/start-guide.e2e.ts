@@ -2,6 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, horizontalOverflow, test } from './fixtures';
+import { KID_SESSION_KEY } from './kid-helpers';
 
 const TITLE = 'Візуальний розклад: як почати';
 const guide = (page: Page) => page.getByRole('heading', { level: 1, name: TITLE });
@@ -149,6 +150,16 @@ test('a wrong address says so and offers the ready ones', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Сторінку не знайдено' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Створити свою копію' })).toHaveCount(0);
     await expect(page.locator('.others a')).toHaveCount(6);
+  }
+});
+
+test('a child session keeps the child away from the guide and the ready pages', async ({
+  page,
+}) => {
+  await page.addInitScript((key) => sessionStorage.setItem(key, '1'), KID_SESSION_KEY);
+  for (const path of ['/start', '/templates/tokens', '/scales/ready/voice', '/talk/ready/shop']) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/kid$/);
   }
 });
 

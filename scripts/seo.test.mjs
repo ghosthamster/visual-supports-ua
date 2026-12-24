@@ -53,6 +53,8 @@ test('every ready board, scale and topic has a page with its own content', () =>
   const description = (path) => pages.find((page) => page.path === path).description;
   assert.match(description('/templates/morning'), /прокинутися, туалет/);
   assert.match(description('/templates/lesson-break'), /спочатку урок, потім перерва/);
+  const items = (path) => pages.find((page) => page.path === path).items;
+  assert.deepEqual(items('/templates/tokens-3-tablet'), ['Жетони: 3 зірочки', 'Нагорода: планшет']);
   assert.match(description('/scales/ready/voice'), /Тиша, Шепіт/);
   assert.match(description('/talk/ready/canteen'), /я хочу, їсти/);
 });
