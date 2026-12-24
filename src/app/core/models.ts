@@ -49,6 +49,8 @@ export interface BoardItem {
   /** Per-step colour (CSS colour). */
   color?: string;
   done: boolean;
+  /** The teacher's own recording of this card (id in the `recordings` table); never shared. */
+  recordingId?: string;
 }
 
 export type SymbolSize = 'S' | 'M' | 'L' | 'XL';
@@ -194,9 +196,13 @@ export const ARASAAC_ATTRIBUTION =
 /**
  * The newest schema this app reads. Version 6 added «Тиждень» (`week`) boards; version 7 added
  * teacher recordings on story pages (`pages[].recordingId`); version 8 added `passports`;
- * version 9 added `keyringSets`; version 10 added `kidHome`.
+ * version 9 added `keyringSets`; version 10 added `kidHome`; version 11 added teacher recordings on
+ * board cards (`items[].recordingId`).
  */
-export const BACKUP_SCHEMA_VERSION = 10;
+export const BACKUP_SCHEMA_VERSION = 11;
+
+/** The first schema that has teacher recordings on board cards. */
+export const BACKUP_BOARD_RECORDING_SCHEMA_VERSION = 11;
 
 /** The first schema that has the child screen's setup (`kidHome`). */
 export const BACKUP_KID_HOME_SCHEMA_VERSION = 10;
@@ -221,18 +227,25 @@ export const BACKUP_BASE_SCHEMA_VERSION = 5;
 
 /**
  * The schema version a file with these boards, stories, passports, keyring sets and child-screen
- * tiles needs. Older apps would import story recordings as unreachable clips, and would drop
- * passports, keyring sets or the child screen without a word if the number did not make them refuse
- * the file as «newer». So a file only gets version 7 to 10 when it really carries them; every other
+ * tiles needs. Older apps would import story and board recordings as unreachable clips, and would
+ * drop passports, keyring sets or the child screen without a word if the number did not make them
+ * refuse the file as «newer». So a file only gets version 7 to 11 when it really carries them; every other
  * file keeps its old number and stays restorable on older apps.
  */
 export function backupSchemaVersionFor(
-  boards: readonly { type: string }[],
+  boards: readonly {
+    type: string;
+    items?: readonly { recordingId?: string }[];
+    reward?: { recordingId?: string };
+  }[],
   stories: readonly { pages: readonly { recordingId?: string }[] }[] = [],
   passports: readonly unknown[] = [],
   keyringSets: readonly unknown[] = [],
   kidTiles: readonly unknown[] = [],
 ): number {
+  if (boards.some(({ items = [], reward }) => [...items, reward].some((i) => i?.recordingId))) {
+    return BACKUP_BOARD_RECORDING_SCHEMA_VERSION;
+  }
   if (kidTiles.length) return BACKUP_KID_HOME_SCHEMA_VERSION;
   if (keyringSets.length) return BACKUP_KEYRING_SCHEMA_VERSION;
   if (passports.length) return BACKUP_PASSPORT_SCHEMA_VERSION;
@@ -274,7 +287,7 @@ export interface BackupFile {
   kidHome?: KidHomeConfig;
   childProfiles: ChildProfile[];
   settings?: AppSettings;
-  /** Teacher voice recordings used by talk cells, scale levels and story pages (since schema 5). */
+  /** Teacher voice recordings used by talk cells, scale levels, story pages and board cards (since schema 5). */
   recordings?: BackupRecording[];
   /** False when the exporter left the voice recordings out (they did not fit, or by choice). */
   recordingsIncluded?: boolean;

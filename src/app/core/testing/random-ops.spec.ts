@@ -554,8 +554,31 @@ const deleteBoard: Op = {
   weight: 6,
   async run(c) {
     const id = (await pickId(c, 'boards'))!;
-    await c.boards.delete(id);
+    const board = await c.boards.get(id);
+    const clips = await c.boards.delete(id);
+    // «Повернути дошку»
+    if (board && c.rnd.chance(0.4)) await c.boards.restore(board, clips);
     return id;
+  },
+};
+/** Board editor: record a card or remove its recording, and sometimes press Undo. */
+const recordOnBoard: Op = {
+  name: 'board.record',
+  weight: 8,
+  async run(c) {
+    const board = await c.boards.get((await pickId(c, 'boards', 0))!);
+    if (!board?.items.length) return 'no board';
+    const drafts = new Map<string, RecordingRecord>();
+    const index = c.rnd.int(board.items.length);
+    const items = structuredClone(board.items);
+    if (items[index].recordingId && c.rnd.chance(0.5)) delete items[index].recordingId;
+    else items[index].recordingId = await c.recordings.add(clip(), 1100, drafts);
+    const saved = await c.boards.save({ ...board, items }, board.updatedAt, drafts);
+    if (c.rnd.chance(0.3)) await c.boards.duplicate(saved.id);
+    if (c.rnd.chance(0.5)) {
+      await c.boards.save({ ...saved, items: board.items }, saved.updatedAt, drafts);
+    }
+    return board.id;
   },
 };
 const boardFromTemplate: Op = {
@@ -1343,6 +1366,7 @@ const OPS: readonly Op[] = [
   renameBoard,
   deleteBoard,
   boardFromTemplate,
+  recordOnBoard,
   shareBoard,
   shareStory,
   shareTalk,

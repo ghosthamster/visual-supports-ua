@@ -1,3 +1,5 @@
+@use '../voice-sign';
+
 :host {
   flex: 1 1 auto;
   min-height: 0;
@@ -116,6 +118,7 @@
 }
 
 .step-slot {
+  position: relative;
   --show-media-min-height: min(3rem, 25cqb);
   --show-card-min-height: min-content;
   --show-card-height: max(6rem, calc(100cqb - 1rem));
@@ -125,6 +128,30 @@
   flex: 0 0 auto;
   margin: auto;
   animation: stepIn 260ms ease-out both;
+}
+
+.step-hear {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-lg, 20px);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &:focus-visible {
+    outline: var(--focus-ring-width, 4px) solid var(--color-focus-ring, #125fc3);
+    outline-offset: 4px;
+  }
+
+  app-voice-icon {
+    @include voice-sign.voice-sign;
+  }
 }
 
 .is-reduced-motion .step-slot {

@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { Board, BoardItem, SymbolRecord } from '../../core/models';
+import { boardRecordingIds, MAX_RECORDING_MS, withoutRecording } from '../../core/recording';
 import {
   copyDay,
   DAY_NAMES,
@@ -38,6 +39,8 @@ import {
   resolveItemLabel,
   type TokenSymbolOption,
 } from '../boards';
+import { VoiceIcon } from '../boards/voice-icon';
+import { FRAGMENT_QUESTION, VoiceRecorder } from '../recording/voice-recorder';
 import { ShareDialog } from '../share/share-dialog';
 import { MissingPicturesNote } from '../boards/missing-pictures';
 import { SymbolPicker } from '../symbols/symbol-picker';
@@ -64,6 +67,8 @@ const limits = {
     RouterLink,
     NgTemplateOutlet,
     ShareDialog,
+    VoiceIcon,
+    VoiceRecorder,
   ],
   providers: [BoardSession],
   templateUrl: './board-editor-page.html',
@@ -72,11 +77,11 @@ const limits = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'onKey($event)',
-    '(document:keydown.escape)': 'onMoreEscape($event)',
+    '(document:keydown.escape)': 'onEscape($event)',
     '(document:click)': 'onDocumentClick($event)',
     '(window:pagehide)': 'session.flush()',
     '(document:visibilitychange)': 'onVisibilityChange()',
-    '(window:beforeunload)': 'session.guardUnload($event)',
+    '(window:beforeunload)': 'guardUnload($event)',
   },
 })
 export class BoardEditorPage {
@@ -90,12 +95,21 @@ export class BoardEditorPage {
   private readonly injector = inject(Injector);
   private readonly cards = viewChildren<ElementRef<HTMLButtonElement>>('card');
   private readonly addCard = viewChild<ElementRef<HTMLButtonElement>>('addCard');
+  /** In the card's dialog, only while that is open: closing it frees the microphone. */
+  protected readonly recorder = viewChild(VoiceRecorder);
+  private readonly tools = viewChild<ElementRef<HTMLDialogElement>>('tools');
   private readonly moreToggle = viewChild<ElementRef<HTMLButtonElement>>('moreToggle');
   private lastTyping?: { field: string; at: number };
   /** The title field is empty: that is not saved, and the last title comes back on leaving it. */
   protected readonly titleEmpty = signal(false);
   protected readonly moveStatus = signal('');
   protected readonly cardStatus = signal('');
+  /** Why a card has lost its recording; shown until the next change. */
+  protected readonly voiceNote = signal('');
+  /** The card's dialog is open. */
+  protected readonly editing = signal(false);
+  protected readonly recordingBusy = computed(() => !!this.recorder()?.busy());
+  protected readonly maxRecordingSeconds = MAX_RECORDING_MS / 1000;
   protected readonly history = linkedSignal<Board[]>(() => {
     this.session.revision();
     return [];
@@ -138,6 +152,19 @@ export class BoardEditorPage {
       media.addEventListener('change', resize);
       this.destroyRef.onDestroy(() => media.removeEventListener('change', resize));
     }
+    this.session.recordingBusy = this.recordingBusy;
+    // Let go of audio that neither the board nor «Скасувати» can use any more.
+    effect(() => {
+      if (this.session.status() !== 'saved') return;
+      const drafts = this.session.recordingDrafts();
+      const history = this.history();
+      const board = this.session.board();
+      if (!drafts.size || !board) return;
+      const retained = new Set([...history, board].flatMap(boardRecordingIds));
+      for (const id of drafts.keys()) {
+        if (!retained.has(id)) drafts.delete(id);
+      }
+    });
     effect(() => {
       if (this.boardType() === 'token') {
         void this.loadTokenOptions();
@@ -167,7 +194,8 @@ export class BoardEditorPage {
     this.change(next, field);
   }
 
-  private change(next: Board, field?: string, picked?: SymbolRecord): void {
+  private change(next: Board, field?: string, picked?: SymbolRecord, debounce = 500): void {
+    this.voiceNote.set('');
     const board = this.session.board()!;
     const now = Date.now();
     if (
@@ -179,7 +207,7 @@ export class BoardEditorPage {
       this.history.update((entries) => [...entries.slice(-19), board]);
     }
     this.lastTyping = field ? { field, at: now } : undefined;
-    this.session.change(next, 500, picked);
+    this.session.change(next, debounce, picked);
   }
 
   protected setWeekLength(length: 5 | 7): void {
@@ -211,12 +239,18 @@ export class BoardEditorPage {
     this.cardStatus.set('Картки скопійовано');
   }
 
-  private changeItems(items: BoardItem[], field?: string, picked?: SymbolRecord): void {
+  private changeItems(
+    items: BoardItem[],
+    field?: string,
+    picked?: SymbolRecord,
+    debounce?: number,
+  ): void {
     const board = this.session.board()!;
     this.change(
       board.type === 'week' ? replaceDay(board, this.day(), items) : { ...board, items },
       field,
       picked,
+      debounce,
     );
   }
 
@@ -227,13 +261,20 @@ export class BoardEditorPage {
 
   protected undo(): void {
     const previous = this.history().at(-1);
-    if (!previous) return;
+    if (!previous || this.recordingBusy()) return;
+    this.voiceNote.set('');
     this.lastTyping = undefined;
     this.history.update((entries) => entries.slice(0, -1));
     this.session.change(previous, 500);
   }
 
-  protected onMoreEscape(event: Event): void {
+  protected onEscape(event: Event): void {
+    const tools = this.tools()?.nativeElement;
+    // Before the browser's own Escape: it may close a dialog without asking a second time.
+    if (tools?.open && !event.defaultPrevented) {
+      void this.closeTools(tools, event);
+      return;
+    }
     if (
       event.defaultPrevented ||
       (event.target instanceof Element && event.target.closest('dialog[open]'))
@@ -274,7 +315,7 @@ export class BoardEditorPage {
         ))
     )
       return;
-    if (this.history().length) {
+    if (this.history().length && !this.recordingBusy()) {
       event.preventDefault();
       this.undo();
     }
@@ -285,24 +326,109 @@ export class BoardEditorPage {
     void this.picker().open();
   }
 
+  /**
+   * Another picture brings its own word, so the caption and the recording of the old word go. The
+   * recording stays when the word is the same (a better picture of the same thing).
+   */
   protected assign(record?: SymbolRecord): void {
-    this.patch({ symbolId: record?.id ?? null, done: false, label: undefined }, record);
+    const { recordingId } = this.item() ?? {};
+    const word = (text: string) => text.trim().toLowerCase();
+    const old = resolveItemLabel(this.item() ?? undefined, this.session.labels());
+    const keep = !!recordingId && !!record && word(record.labelUk) === word(old);
+    const next: BoardItem = {
+      ...createEmptyBoardItem(),
+      ...this.item(),
+      symbolId: record?.id ?? null,
+      done: false,
+      label: undefined,
+    };
+    this.write(keep ? next : withoutRecording(next), undefined, record);
+    if (recordingId && record && !keep) {
+      this.voiceNote.set(
+        'Слово на картці змінилося, тому запис голосу прибрано. Щоб повернути все, як було, натисніть «Скасувати».',
+      );
+    }
     if (record && this.session.board()?.type === 'token') void this.loadTokenOptions();
   }
 
-  protected patch(patch: Partial<BoardItem>, picked?: SymbolRecord): void {
+  /** Typing keeps the recording: it stays in sight right below, and a phrase may differ from it. */
+  protected setLabel(label: string | undefined): void {
+    this.write(
+      { ...createEmptyBoardItem(), ...this.item(), label },
+      `label:${this.day()}:${this.target()}`,
+    );
+  }
+
+  private write(
+    updated: BoardItem,
+    field?: string,
+    picked?: SymbolRecord,
+    debounce?: number,
+  ): void {
     const board = this.session.board()!;
     const index = this.target();
-    const updated = { ...createEmptyBoardItem(), ...this.item(), ...patch };
-    const field =
-      'label' in patch && !('symbolId' in patch) ? `label:${this.day()}:${index}` : undefined;
-    if (index === 'reward') this.change({ ...board, reward: updated }, field, picked);
+    if (index === 'reward') this.change({ ...board, reward: updated }, field, picked, debounce);
     else
       this.changeItems(
         this.entries().map((item, i) => (i === index ? updated : item)),
         field,
         picked,
+        debounce,
       );
+  }
+
+  /** Saved at once: a new clip is only in memory until its card is stored. */
+  protected onRecorded(recordingId: string): void {
+    const item = this.item();
+    if (!item) return;
+    this.write({ ...item, recordingId }, undefined, undefined, 0);
+    this.moveStatus.set(`До картки ${+this.target() + 1} додано запис голосу.`);
+  }
+
+  protected onRecordingRemoved(): void {
+    const item = this.item();
+    if (!item) return;
+    this.write(withoutRecording(item), undefined, undefined, 0);
+    this.moveStatus.set(`З картки ${+this.target() + 1} видалено запис голосу.`);
+  }
+
+  /** «Готово», Enter or Escape. A clip being stored is waited for; an interrupted one is asked about. */
+  protected async closeTools(dialog: HTMLDialogElement, event?: Event): Promise<void> {
+    const recorder = this.recorder();
+    const storing = recorder?.pendingStore();
+    if (!storing && !recorder?.fragment()) {
+      // Escape closes the dialog by itself, and drops a recording that is still running.
+      if (!event && !this.recordingBusy()) dialog.close();
+      return;
+    }
+    event?.preventDefault();
+    await storing;
+    if (this.recorder()?.fragment() && !confirm(FRAGMENT_QUESTION)) return;
+    dialog.close();
+  }
+
+  protected toolsClosed(dialog: HTMLDialogElement): void {
+    // A queued close event may belong to a previous session.
+    if (!dialog.open) this.editing.set(false);
+  }
+
+  protected guardUnload(event: BeforeUnloadEvent): void {
+    if (this.recorder()?.pendingStore() || this.recorder()?.fragment()) event.preventDefault();
+    this.session.guardUnload(event);
+  }
+
+  async canLeave(): Promise<boolean> {
+    // A clip stopped just now hands its id over once it is ready: only then is there all to save.
+    // It can also be stopped while an earlier change is being saved, so look again after that.
+    let waited: Promise<void> | undefined;
+    let store = this.recorder()?.pendingStore();
+    do {
+      waited = store;
+      await waited;
+      if (!(await this.session.canLeave())) return false;
+      store = this.recorder()?.pendingStore();
+    } while (store && store !== waited);
+    return !this.recorder()?.fragment() || confirm(FRAGMENT_QUESTION);
   }
 
   protected label(item: BoardItem): string {
@@ -315,6 +441,7 @@ export class BoardEditorPage {
     this.target.set(index);
     this.moveStatus.set('');
     this.cardStatus.set('');
+    this.editing.set(true);
     dialog.showModal();
   }
 

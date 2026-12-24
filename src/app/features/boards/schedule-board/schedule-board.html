@@ -33,6 +33,7 @@
         [filledSteps]="filledSteps()"
         [showCelebration]="showCelebration()"
         (toggleDone)="onToggleDone($event)"
+        (hear)="hear.emit($event)"
         (resetAll)="resetAllDone()"
       />
     } @else if (isNowNextMode()) {
@@ -45,6 +46,7 @@
         [allDone]="allDone()"
         [showCelebration]="showCelebration()"
         (toggleDone)="onToggleDone($event)"
+        (hear)="hear.emit($event)"
         (resetAll)="resetAllDone()"
       />
     } @else if (orientation() === 'vertical') {

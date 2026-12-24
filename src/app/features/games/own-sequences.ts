@@ -47,22 +47,27 @@ export function ownSequence(
   board: Board,
   records: ReadonlyMap<string, SymbolRecord | null>,
 ): SequenceSource | null {
-  const cards: { label: string; symbol?: SymbolRecord }[] = [];
+  const cards: { label: string; symbol?: SymbolRecord; recordingId?: string }[] = [];
   for (const item of filledSteps(board)) {
     const record = item.symbolId ? records.get(item.symbolId) : null;
     if (record === undefined) return null;
     const label = item.label?.trim() || record?.labelUk;
     if (!label) return null;
     // A record without its picture, offline for one, would show as an empty card.
-    cards.push({ label, symbol: record?.imageBlob ? record : undefined });
+    cards.push({
+      label,
+      symbol: record?.imageBlob ? record : undefined,
+      recordingId: item.recordingId,
+    });
   }
-  const steps = cards.map(({ label, symbol }) => {
+  const steps = cards.map(({ label, symbol, recordingId }) => {
     const samePicture = cards.filter((card) => card.symbol?.id === symbol?.id);
     const equal = samePicture.filter((card) => card.label.toLowerCase() === label.toLowerCase());
     return {
       word: label,
       label,
       symbol,
+      recordingId,
       // The order is strict, but two equal cards («Урок», «Перерва», «Урок») fit each other's places.
       group: equal.length > 1 ? (symbol?.id ?? '') + '|' + label.toLowerCase() : undefined,
       // Without its caption this card would be blank, or equal to another step's card.

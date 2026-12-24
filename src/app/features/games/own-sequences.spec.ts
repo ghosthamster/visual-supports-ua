@@ -65,6 +65,16 @@ describe('own sequences', () => {
     expect(ownPictureIds([dishes])).toEqual(['a', 'b']);
   });
 
+  it('takes the recordings of the steps along, and an equal card keeps its own', () => {
+    const board = schedule([
+      { ...step('a', 'Урок'), recordingId: 'one' },
+      step('b'),
+      { ...step('a', 'Урок'), recordingId: 'two' },
+    ]);
+    const { steps } = ownSequence(board, records(photo('a'), photo('b')))!;
+    expect(steps.map(({ recordingId }) => recordingId)).toEqual(['one', undefined, 'two']);
+  });
+
   it('waits for a loading picture, and plays the caption when one is gone', () => {
     expect(ownSequence(dishes, records(photo('a')))).toBeNull();
     const missing = new Map<string, SymbolRecord | null>([

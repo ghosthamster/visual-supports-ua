@@ -66,8 +66,12 @@ export async function findIntegrityViolations(
 
   for (const b of boards) {
     const w = `board ${b.id}`;
-    b.items.forEach((item, i) => sym(`${w} item ${i}`, item.symbolId));
+    b.items.forEach((item, i) => {
+      sym(`${w} item ${i}`, item.symbolId);
+      rec(`${w} item ${i}`, item.recordingId);
+    });
     sym(`${w} reward`, b.reward?.symbolId);
+    rec(`${w} reward`, b.reward?.recordingId);
     const token = b.style.tokenShape;
     if (token && !TOKEN_SENTINELS.has(token)) sym(`${w} tokenShape`, token);
     prof(w, b.childProfileId);

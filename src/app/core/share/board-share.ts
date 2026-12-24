@@ -136,8 +136,12 @@ export interface SharedSymbol {
   imageBase64?: string;
 }
 
-/** A board without anything personal or local: no id, dates or child profile. */
-export type SharedBoard = Omit<Board, 'id' | 'createdAt' | 'updatedAt' | 'childProfileId'>;
+export type SharedBoardItem = Omit<BoardItem, 'recordingId'>;
+/** A board without anything personal or local: no id, dates, child profile or voice recordings. */
+export type SharedBoard = Omit<
+  Board,
+  'id' | 'createdAt' | 'updatedAt' | 'childProfileId' | 'items' | 'reward'
+> & { items: SharedBoardItem[]; reward?: SharedBoardItem };
 
 export interface SharePayload {
   app: typeof SHARE_APP;
@@ -256,8 +260,8 @@ export function buildSharePayload(
   const used = new Map<string, SharedSymbol>();
   let photoSlots = 0;
 
-  const share = (item: BoardItem): BoardItem => {
-    const out: BoardItem = { symbolId: null, done: false };
+  const share = (item: BoardItem): SharedBoardItem => {
+    const out: SharedBoardItem = { symbolId: null, done: false };
     if (item.heading !== undefined) out.heading = item.heading;
     if (item.color !== undefined) out.color = item.color;
     const symbol = item.symbolId ? known.get(item.symbolId) : undefined;
@@ -601,11 +605,11 @@ function symbol(value: unknown, allowPhotos: boolean): SharedSymbol {
   return out;
 }
 
-function item(value: unknown, symbolIds: ReadonlySet<string>): BoardItem {
+function item(value: unknown, symbolIds: ReadonlySet<string>): SharedBoardItem {
   const raw = obj(value);
   const symbolId = raw['symbolId'];
   if (symbolId !== null && (typeof symbolId !== 'string' || !symbolIds.has(symbolId))) fail();
-  const out: BoardItem = { symbolId: symbolId as string | null, done: false };
+  const out: SharedBoardItem = { symbolId: symbolId as string | null, done: false };
   const label = optText(raw['label']);
   const heading = optText(raw['heading']);
   if (label !== undefined) out.label = label;

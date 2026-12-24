@@ -60,6 +60,7 @@ import { TokenBoard } from '../token-board/token-board';
           [mode]="mode()"
           (itemPick)="itemPick.emit($event)"
           (toggleDone)="toggleDone.emit($event)"
+          (hear)="hear.emit($event)"
           (resetAll)="resetAll.emit()"
         />
       }
@@ -98,6 +99,8 @@ export class BoardView {
   readonly day = model(0);
   readonly itemPick = output<number>();
   readonly toggleDone = output<number>();
+  /** Play the teacher's recording of this card; its progress stays as it is. Null: be quiet. */
+  readonly hear = output<number | null>();
   readonly rewardPick = output<void>();
   readonly resetAll = output<void>();
   readonly choiceSelect = output<number | null>();

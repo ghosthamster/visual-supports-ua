@@ -1,20 +1,24 @@
+import Dexie from 'dexie';
 import type { AppDb } from '../db';
-import { recordingIdsOf } from '../recording';
+import { inMemory } from '../in-memory';
+import { boardRecordingIds, recordingIdsOf, type RecordingRecord } from '../recording';
 
 /** The tables a recording clean-up reads and writes; open transactions with at least these. */
 export function recordingCleanupTables(db: AppDb) {
-  return [db.talkBoards, db.scales, db.stories, db.recordings] as const;
+  return [db.boards, db.talkBoards, db.scales, db.stories, db.recordings] as const;
 }
 
-/** Ids of recordings that a talk cell, a scale level or a story page still uses. */
+/** Ids of recordings that a board card, a talk cell, a scale level or a story page still uses. */
 export async function referencedRecordingIds(db: AppDb): Promise<Set<string>> {
-  const [boards, scales, stories] = await Promise.all([
+  const [boards, talkBoards, scales, stories] = await Promise.all([
+    db.boards.toArray(),
     db.talkBoards.toArray(),
     db.scales.toArray(),
     db.stories.toArray(),
   ]);
   return new Set([
-    ...boards.flatMap((board) => recordingIdsOf(board.cells)),
+    ...boards.flatMap(boardRecordingIds),
+    ...talkBoards.flatMap((board) => recordingIdsOf(board.cells)),
     ...scales.flatMap((scale) => recordingIdsOf(scale.levels)),
     ...stories.flatMap((story) => recordingIdsOf(story.pages)),
   ]);
@@ -35,6 +39,50 @@ export async function deleteUnreferencedRecordings(
   const orphans = candidates.filter((id) => !used.has(id));
   if (orphans.length) await db.recordings.bulkDelete(orphans);
   return orphans;
+}
+
+/**
+ * For an owner about to be saved with the clips `ids`: stores those that are so far only in the
+ * editor's memory (`drafts`) and returns the ids that exist nowhere any more, which the owner must
+ * drop. Call it inside a transaction on {@link recordingCleanupTables}.
+ */
+export async function storeDraftRecordings(
+  db: AppDb,
+  ids: readonly string[],
+  drafts?: ReadonlyMap<string, RecordingRecord>,
+): Promise<Set<string>> {
+  const lost = new Set<string>();
+  if (!ids.length) return lost;
+  const found = new Set(await db.recordings.where('id').anyOf(ids).primaryKeys());
+  for (const id of ids) {
+    if (found.has(id)) continue;
+    const staged = drafts?.get(id);
+    if (staged) await db.recordings.add(staged);
+    else lost.add(id);
+  }
+  return lost;
+}
+
+/**
+ * Deletes clips an owner no longer uses (unless another one does) and first puts a copy of each in
+ * `drafts`, so Undo can bring it back. Call it as {@link deleteUnreferencedRecordings}.
+ */
+export async function retireRecordings(
+  db: AppDb,
+  ids: readonly string[],
+  drafts?: Map<string, RecordingRecord>,
+): Promise<void> {
+  if (!ids.length) return;
+  if (drafts) {
+    // Even a shared clip can lose its last other owner before the teacher presses Undo.
+    for (const record of await db.recordings.bulkGet([...ids])) {
+      if (!record) continue;
+      // Deleting the record below would take a clip read from it along.
+      const blob = await Dexie.waitFor(inMemory(record.blob).catch(() => record.blob));
+      drafts.set(record.id, { ...record, blob });
+    }
+  }
+  await deleteUnreferencedRecordings(db, ids);
 }
 
 /** A clip is only swept once it is this old: an editor open now (or a draft) may still own it. */

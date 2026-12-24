@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
+import { RecordingRepository } from '../../core/services/recording-repository';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { vocabularyPicture } from '../activities/activity-config';
 import { BUILTIN_SEQUENCES } from '../activities/sequences';
@@ -52,6 +53,8 @@ describe('SequencePlay', () => {
       labels?: boolean;
       steps?: number;
       ids?: string[];
+      /** The clip of the first step, as on a teacher's own schedule. */
+      recordingId?: string;
     } = {},
   ) {
     const { errorless = true, speech = false, labels = true, steps = 0, ids = [wash.id] } = changes;
@@ -65,7 +68,12 @@ describe('SequencePlay', () => {
     };
     const fixture = TestBed.createComponent(SequencePlay);
     fixture.componentRef.setInput('config', config);
-    fixture.componentRef.setInput('sequences', playableSequences(config, records));
+    const { recordingId } = changes;
+    const sequences = playableSequences(config, records).map((source) => ({
+      ...source,
+      steps: source.steps.map((step, i) => (i || !recordingId ? step : { ...step, recordingId })),
+    }));
+    fixture.componentRef.setInput('sequences', sequences);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const list = (selector: string) =>
@@ -170,6 +178,24 @@ describe('SequencePlay', () => {
     silentWords.set([first.label]);
     expect(start().text()).not.toContain('Без звуку');
     expect(start({ speech: true }).text()).toContain('Без звуку: «' + first.label + '»');
+  });
+
+  it('plays the recording of a step, says the others, and calls no recorded step silent', async () => {
+    const blob = new Blob(['voice']);
+    vi.spyOn(TestBed.inject(RecordingRepository), 'blobs').mockResolvedValue(
+      new Map([['clip', blob]]),
+    );
+    silentWords.set([wash.steps[0].label]);
+    const { fixture, card, click, settle, text } = start({ speech: true, recordingId: 'clip' });
+    await fixture.whenStable();
+    settle();
+    click(card(0));
+    const request = speak.mock.lastCall![0];
+    expect(request.text).toBe('відкрити кран');
+    expect(await request.recording).toBe(blob);
+    expect(text()).not.toContain('Без звуку');
+    click(card(1));
+    expect(speak).toHaveBeenLastCalledWith('намилити руки');
   });
 
   it('returns a card from a wrong place with a neutral wiggle and a polite announcement', () => {

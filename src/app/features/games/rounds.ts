@@ -120,6 +120,8 @@ export interface SequenceStepCard {
   word: string;
   /** Caption shown under the picture and read aloud. */
   label: string;
+  /** The teacher's own recording of this step, on a schedule of theirs. */
+  recordingId?: string;
   /** Absent only for a step of the teacher's own schedule that has no picture. */
   symbol?: SymbolRecord;
   /** Show the caption even when captions are off: the picture alone does not tell the step. */

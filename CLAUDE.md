@@ -90,7 +90,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - `voiceClips` stores re-downloadable shelter MP3 blobs by file name. Backups exclude it,
     and «Видалити всі дані» clears it.
   - Backups carry a schema number chosen by content (`backupSchemaVersionFor`: 8 when passports
-    exist, 9 when keyrings exist, 10 when child-screen tiles are chosen).
+    exist, 9 when keyrings exist, 10 when child-screen tiles are chosen, 11 when a board card has a
+    recording).
   - `kidHome` in a backup holds only the child screen's tiles, each rebuilt from known fields; tiles
     whose item is missing are dropped. A merge keeps this device's own tiles when it has any; a full
     restore takes the file's. Session state, and any PIN added later, must never go into a file.
@@ -110,7 +111,15 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - An import prunes picture ids that neither the file nor (on merge) this device has, except
     on talk cells: those keep their label and recording and show as a label-only tile.
   - A file exported without recordings never deletes a local clip. A merge gives each incoming
-    item a local clip by its words (never by position); a clip left unused waits for the sweep.
+    item a local clip by its words (never by position); a clip left unused waits for the sweep. For
+    board cards this holds for every file below schema 11: it knows of no board recordings.
+  - A board card's own voice is `BoardItem.recordingId` (not on token boards). The board and story
+    editors keep new and undoable clips in a `drafts` map, stored together with the owner. Typing a
+    caption keeps the clip; a picture of another word drops it and says so. A copy shares the clip;
+    `BoardRepository.delete` hands back the clips that `restore` needs.
+  - Boards are silent in show mode: a recorded card plays on a tap, never by itself. «Зараз і далі»
+    and «По одному кроку» have a listen button, because a tap there moves on. The voice service is
+    created only for a board with recordings; its corner button then replaces the chime.
   - One unreadable photo or recording never stops an export, a merge or a shared file. The backup
     keeps such a photo's record without a picture, leaves the clip out with
     `recordingsIncluded: false`, and the page says what to add again (`onUnreadable`).

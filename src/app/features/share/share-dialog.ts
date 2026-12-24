@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Board, Story } from '../../core/models';
+import { boardRecordingIds } from '../../core/recording';
 import {
   BoardShareService,
   type Shareable,
@@ -117,6 +118,11 @@ export class ShareDialog {
     const item = this.story() ?? this.talkBoard() ?? this.scale() ?? this.keyring() ?? this.board();
     if (!item) throw new Error('ShareDialog needs something to share.');
     return item;
+  });
+  /** Boards without recordings say nothing about them: most teachers never record any. */
+  protected readonly boardVoices = computed(() => {
+    const board = this.board();
+    return !!board && boardRecordingIds(board).length > 0;
   });
   protected readonly title = computed(() => this.item().title);
   protected readonly words = computed(() => {

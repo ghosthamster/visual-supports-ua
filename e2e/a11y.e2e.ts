@@ -6,6 +6,7 @@ import {
   STORAGE_KEY as GAMES_STORAGE_KEY,
 } from '../src/app/features/games/game-config';
 import { GAME_TOPICS } from '../src/app/features/games/game-topics';
+import { mockMedia } from './fake-media';
 import { expect, test } from './fixtures';
 import { storeSchedule } from './own-schedule';
 
@@ -122,6 +123,43 @@ for (const theme of THEMES) {
       await board.getByRole('button', { name: 'Перевірити' }).click();
       await expect(board.locator('.slot.look').first()).toBeVisible();
       await expectNoSeriousViolations(page);
+    });
+
+    test('board voice: the card dialog, the marked card and the views to listen', async ({
+      page,
+    }) => {
+      await mockMedia(page);
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1, name: 'Мої дошки' })).toBeVisible();
+      await storeSchedule(page, 'walk', 'Прогулянка', [
+        { label: 'Одягаємо куртку', photo: true },
+        { label: 'Взуваємо чоботи', photo: true },
+        { label: 'Йдемо гуляти', photo: true },
+      ]);
+      await page.goto('/board/walk/edit');
+      await page.getByRole('button', { name: /^Картка 1\b/ }).click();
+      const dialog = page.getByRole('dialog', { name: 'Картка 1' });
+      await expectNoSeriousViolations(page);
+      await dialog.getByRole('button', { name: /^Записати голос/ }).click();
+      await expectNoSeriousViolations(page);
+      await dialog.getByRole('button', { name: 'Зупинити запис' }).click();
+      await expect(dialog.getByRole('button', { name: 'Прослухати' })).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await dialog.getByRole('button', { name: 'Готово' }).click();
+      await expect(page.getByText('✓ Збережено')).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await page.getByRole('link', { name: 'Показати дитині' }).click();
+      await expect(page.locator('app-board-view button.symbol-card')).toHaveCount(3);
+      await expectNoSeriousViolations(page);
+      for (const view of ['Зараз і далі', 'По одному кроку']) {
+        await page.locator('app-schedule-view-switch .trigger').click();
+        await page
+          .getByRole('group', { name: 'Вигляд розкладу' })
+          .getByRole('button', { name: view })
+          .click();
+        await expect(page.getByRole('button', { name: /^Прослухати/ })).toBeVisible();
+        await expectNoSeriousViolations(page);
+      }
     });
 
     test('games: Що спочатку? with a teacher’s schedule', async ({ page }) => {

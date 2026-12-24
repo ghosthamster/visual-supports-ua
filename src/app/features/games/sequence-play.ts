@@ -3,7 +3,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -15,12 +17,15 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { recordingIdsOf } from '../../core/recording';
+import { RecordingRepository } from '../../core/services/recording-repository';
 import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
 import { silentWordsNote } from '../../core/silent-words';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { nextSequenceSeed } from '../activities/generator';
 import { fitsPlace, isRightOrder } from '../activities/sequences';
 import { ShowBoard } from '../boards/show-board/show-board';
+import { RecordingClips } from '../recording/recording-clips';
 import { SymbolImage } from '../symbols/symbol-image';
 import { type CardDrag, dropTarget, startCardDrag } from './drop-target';
 import { FeedbackBurst } from './feedback-burst';
@@ -46,6 +51,9 @@ export class SequencePlay {
   private readonly speech = inject(UkSpeechService);
   protected readonly cues = inject(FeedbackSoundService);
   private readonly sounds = new OneSound();
+  private readonly recordings = inject(RecordingRepository);
+  /** The teacher's recordings of the steps of their own schedule. */
+  private readonly clips = new RecordingClips();
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly slotButtons = viewChildren<ElementRef<HTMLButtonElement>>('slotButton');
@@ -72,10 +80,16 @@ export class SequencePlay {
       this.seed(),
     );
   });
-  /** Captions that nothing can say: no voice file and no device voice. */
+  /** Captions that nothing can say: no recording, no voice file and no device voice. */
   protected readonly silentNote = computed(() =>
     this.config().speech
-      ? silentWordsNote(this.speech.silent(this.round().steps.map((step) => step.label)))
+      ? silentWordsNote(
+          this.speech.silent(
+            this.round().steps.flatMap((step) =>
+              this.clips.has(step.recordingId) ? [] : [step.label],
+            ),
+          ),
+        )
       : '',
   );
   protected readonly several = computed(() => this.sequences().length > 1);
@@ -115,6 +129,11 @@ export class SequencePlay {
     if (!this.errorless() && this.full()) return 'Натисни «Перевірити»';
     return 'Що спочатку? Натисни картку, потім місце';
   });
+
+  constructor() {
+    effect(() => this.clips.load(this.recordings, recordingIdsOf(this.round().steps)));
+    inject(DestroyRef).onDestroy(() => this.clips.dispose());
+  }
 
   protected stepAt(slot: number): SequenceStepCard | undefined {
     const step = this.placed()[slot];
@@ -306,10 +325,14 @@ export class SequencePlay {
     if (this.feedback() === 'look') this.feedback.set(null);
   }
 
-  /** Every built-in caption has its own voice file, so the child hears exactly what the card says. */
-  private say({ label }: SequenceStepCard) {
+  /**
+   * The teacher's recording of the step, else its caption. Every built-in caption has its own voice
+   * file, so the child hears exactly what the card says.
+   */
+  private say({ label, recordingId }: SequenceStepCard) {
     if (!this.config().speech) return;
-    this.sounds.speak(label);
+    const recording = this.clips.get(recordingId);
+    this.sounds.speak(recording ? { text: label, recording } : label);
   }
 
   private focusSlot(slot: number) {
