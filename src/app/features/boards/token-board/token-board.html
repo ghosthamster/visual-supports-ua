@@ -13,7 +13,7 @@
       [attr.aria-label]="board().title || 'Жетонна дошка'"
     >
       <div class="token-board-inner" [attr.inert]="showCelebration() ? '' : null">
-        <div class="reward-zone">
+        <div class="reward-zone" [class.long-reward]="rewardLabel().length > 10">
           <h2 class="reward-heading">{{ headerText() }}</h2>
           <app-symbol-card
             [imageUrl]="rewardImageUrl()"

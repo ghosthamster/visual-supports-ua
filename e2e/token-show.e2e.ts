@@ -15,14 +15,16 @@ const SIZES = [
   [1024, 768],
 ];
 
-async function show(page: Page, count: number, done: number, kid = false) {
+const LONG = 'Дивитися мультфільми разом';
+
+async function show(page: Page, count: number, done: number, kid = false, name = LONG) {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Мої дошки' })).toBeVisible();
   // A stored schedule brings the picture; then the same record becomes a token board.
   const steps = Array.from({ length: count }, (_, i) => ({ photo: i === 0, done: i < done }));
   await storeSchedule(page, 'tokens', 'Жетони', steps);
   await page.evaluate(
-    () =>
+    (label) =>
       new Promise<void>((resolve, reject) => {
         const open = indexedDB.open('visual-supports-ua');
         open.onerror = () => reject(open.error);
@@ -32,13 +34,14 @@ async function show(page: Page, count: number, done: number, kid = false) {
           const get = boards.get('tokens');
           get.onsuccess = () => {
             const board: Board = get.result;
-            const reward = { symbolId: 'photo:tokens-0', label: 'Дивитися мультфільми разом' };
+            const reward = { symbolId: 'photo:tokens-0', label };
             boards.put({ ...board, type: 'token', reward });
           };
           tx.oncomplete = () => (open.result.close(), resolve());
           tx.onerror = () => reject(tx.error);
         };
       }),
+    name,
   );
   await setStyle(page, 'tokens', { tokenCount: count });
   if (kid) await page.evaluate(() => sessionStorage.setItem('vs-ua-kid-session', '1'));
@@ -138,6 +141,23 @@ for (const count of [3, 5, 10]) {
       await page.locator('.token-slot').last().click();
       await expect(page.getByText('Молодець!')).toBeVisible();
       await page.reload();
+    }
+  });
+}
+
+for (const count of [5, 10]) {
+  test(`a short name of the reward stays large on a phone, ${count} tokens`, async ({ page }) => {
+    await show(page, count, count, true, 'Мультик');
+    for (const [width, height, size] of [
+      [320, 568, 28],
+      [390, 844, 34],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const at = `${width}×${height}`;
+      await expect.poll(() => problems(page), { message: at }).toEqual([]);
+      const label = page.locator('.reward-zone .card-label');
+      const font = await label.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(font, at).toBeGreaterThanOrEqual(size);
     }
   });
 }

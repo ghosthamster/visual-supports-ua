@@ -248,7 +248,9 @@
     /* A line at the bottom is always kept for «Ще раз» and «До вибору». */
     .token-board-inner { flex-direction: column; justify-content: center; gap: clamp(0.6rem, 2.5cqb, 2.5rem); padding-bottom: calc(clamp(3rem, 9vh, 5.5rem) + 0.5rem); }
     .board-finished-bar { inset-inline: 0; }
-    .reward-zone { --show-card-size: clamp(200px, min(72cqi, 38cqb), 680px); --show-card-height: min(38cqb, 560px); --show-card-font: clamp(1.2rem, min(4.4vh, 7cqi), 9.5rem); }
+    .reward-zone { --show-card-size: clamp(200px, min(72cqi, 38cqb), 680px); --show-card-height: min(38cqb, 560px); }
+    /* A short word keeps its size; a long one needs the room of a narrow screen. */
+    .long-reward { --show-card-font: clamp(1.2rem, min(4.4vh, 7cqi), 9.5rem); }
     .token-grid {
       flex: 0 0 auto;
       max-width: 100%;
