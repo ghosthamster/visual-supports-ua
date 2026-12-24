@@ -154,7 +154,7 @@ describe('BackupService', () => {
       await backups.clearAll();
       const scaleRepo = TestBed.inject(ScaleRepository);
       const localScale = await scaleRepo.create({ title: 'Локальна шкала' });
-      expect(await backups.inspectBackup(old)).toEqual({
+      expect(await backups.inspectBackup(old)).toMatchObject({
         boards: 1,
         stories: story ? 1 : 0,
         talkBoards: talk ? 1 : 0,
@@ -269,7 +269,7 @@ describe('BackupService', () => {
       symbols: 1,
       profiles: 0,
     };
-    expect(await backups.inspectBackup(file)).toEqual({
+    expect(await backups.inspectBackup(file)).toMatchObject({
       ...counts,
       recordings: 0,
       passports: 0,
@@ -440,7 +440,7 @@ describe('BackupService', () => {
     const file = await backups.exportBackup();
     expect(JSON.parse(await file.text())).not.toHaveProperty('voiceClips');
     await backups.clearAll();
-    expect(await backups.inspectBackup(file)).toEqual({
+    expect(await backups.inspectBackup(file)).toMatchObject({
       boards: 1,
       stories: 0,
       talkBoards: 0,
@@ -453,6 +453,7 @@ describe('BackupService', () => {
       recordingsOmitted: 0,
       photosMissing: 1,
       kidTiles: 0,
+      merge: { fresh: 1, differing: [] },
     });
     await expect(backups.inspectBackup(new Blob(['{']))).rejects.toThrow('пошкоджено');
     for (const table of db.tables) expect(await table.count()).toBe(0);
@@ -768,7 +769,7 @@ describe('BackupService', () => {
       }),
     ]);
 
-    expect(await backups.inspectBackup(v1)).toEqual({
+    expect(await backups.inspectBackup(v1)).toMatchObject({
       boards: 1,
       stories: 0,
       talkBoards: 0,

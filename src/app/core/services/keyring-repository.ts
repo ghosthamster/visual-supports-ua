@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
+import { stamped, withoutContentEdit } from '../content-edit';
 import {
   clearKeyringSymbol,
   KEYRING_SET_DEFAULTS,
@@ -106,11 +107,11 @@ export class KeyringRepository {
           .map((card) =>
             card.symbolId && missing.has(card.symbolId) ? { ...card, symbolId: null } : card,
           ),
-        updatedAt: Math.max(Date.now(), current.updatedAt + 1),
       };
       if (!validKeyringSet(normalized)) throw new Error(invalidMessage);
-      await keyringSets.put(normalized);
-      return normalized;
+      const saved = stamped(current, normalized);
+      await keyringSets.put(saved);
+      return saved;
     });
   }
 
@@ -122,7 +123,7 @@ export class KeyringRepository {
       if (!set) throw new Error('Набір вже видалено.');
       const now = Date.now();
       const copy: KeyringSet = {
-        ...set,
+        ...withoutContentEdit(set),
         id: newId(),
         title: copyTitle(set.title, MAX_KEYRING_TITLE_LENGTH),
         createdAt: now,

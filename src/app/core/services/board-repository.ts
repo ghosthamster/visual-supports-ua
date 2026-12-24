@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
+import { stamped, withoutContentEdit } from '../content-edit';
 import type { Board, BoardItem, BoardType, ScheduleShowMode, SymbolRecord } from '../models';
 import { type PictureSwap, swapPicture } from '../picture-swap';
 import { parseDays, resetProgress, resizeWeek } from '../week';
@@ -304,7 +305,7 @@ export class BoardRepository {
       const stored = await this.requireBoard(id);
       let next = patch(stored);
       if (dropDeadReferences) next = await this.withoutDeadReferences(next, drafts);
-      const saved = { ...next, updatedAt: Math.max(Date.now(), stored.updatedAt + 1) };
+      const saved = stamped(stored, next);
       await boards.put(saved);
       if (dropDeadReferences) {
         const kept = new Set(boardRecordingIds(saved));
@@ -376,7 +377,7 @@ export class BoardRepository {
         .toArray();
       const now = Date.now();
       const copy: Board = {
-        ...board,
+        ...withoutContentEdit(board),
         id: newId(),
         title: copyTitleFor(board, childProfileId, siblings),
         items: resetProgress(board),

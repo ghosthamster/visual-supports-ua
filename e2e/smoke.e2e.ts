@@ -191,7 +191,7 @@ test.describe('app shell', () => {
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Зберегти резервну копію' }).click();
     const file = await download;
-    expect(file.suggestedFilename()).toMatch(/^vizualni-pidtrymky-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(file.suggestedFilename()).toMatch(/^vizualni-pidtrymky-\d{4}-\d{2}-\d{2}-\d{4}\.json$/);
 
     const backup = JSON.parse(await readFile((await file.path())!, 'utf8')) as {
       app: string;

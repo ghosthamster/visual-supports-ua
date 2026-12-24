@@ -28,3 +28,53 @@ h2 svg {
   border-top: var(--line);
   padding-top: var(--space-4, 16px);
 }
+/* Large text on a phone: the space around the words must not grow with them. */
+dialog {
+  max-width: calc(100vw - 16px);
+  padding: min(var(--space-6, 24px), 6vw);
+}
+/* The question before a merge: a short list that scrolls by itself, and one choice for all. */
+.differing {
+  max-height: 11rem;
+  overflow-y: auto;
+  border: var(--line);
+  border-radius: var(--radius-md, 12px);
+  padding: min(var(--space-3, 12px), 4vw);
+}
+.differing ul {
+  display: grid;
+  gap: var(--space-2, 8px);
+  margin: 0;
+  padding-inline-start: min(var(--space-5, 20px), 6vw);
+}
+.merge-choice {
+  display: grid;
+  gap: var(--space-2, 8px);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.merge-choice legend {
+  margin-bottom: var(--space-2, 8px);
+  padding: 0;
+  font-weight: 700;
+}
+.merge-choice label {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: min(var(--space-3, 12px), 4vw);
+  min-height: var(--touch-target-min, 56px);
+  cursor: pointer;
+}
+.merge-choice input {
+  width: min(1.5rem, 9vw);
+  height: min(1.5rem, 9vw);
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--primary);
+}
+.merge-choice small {
+  display: block;
+  font-weight: 400;
+}

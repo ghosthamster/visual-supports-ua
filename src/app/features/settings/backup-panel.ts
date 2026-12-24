@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   type ElementRef,
   inject,
@@ -16,9 +17,11 @@ import {
   RecordingExportError,
   megabytes,
   type KidHomeOutcome,
+  type MergeOutcome,
   type RecordingExportInfo,
   type UnreadableFiles,
 } from '../../core/services/backup.service';
+import type { MergeChoice, MergeKindKey } from '../../core/services/backup-merge';
 import { StorageHealthService } from '../../core/services/storage-health.service';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
@@ -98,9 +101,44 @@ const COUNTED = {
   kidTiles: 'плиток дитячого екрана',
 } as const;
 
-function localDate() {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+/** What the list of differing items calls each kind. */
+const KIND_NAME: Readonly<Record<MergeKindKey, string>> = {
+  boards: 'дошка',
+  stories: 'історія',
+  talkBoards: 'дошка спілкування',
+  scales: 'шкала',
+  passports: 'паспорт',
+  keyringSets: 'набір на брелок',
+};
+
+/** At most this many replaced items are named; the number says how many there are. */
+const NAMED_REPLACED = 5;
+
+/** What a merge did, so that no version gives way without a word. */
+export function mergedNote({ added, replaced, kept, copies }: MergeOutcome): string {
+  const names = replaced.slice(0, NAMED_REPLACED).map((title) => `«${title}»`);
+  if (replaced.length > names.length) names.push('…');
+  return [
+    `Дані об’єднано. Додано нових: ${added}.`,
+    ...(replaced.length
+      ? [`Замінено новішими з копії: ${replaced.length} (${names.join(', ')}).`]
+      : []),
+    ...(copies ? [`Додано поруч із вашими, з позначкою «(з файлу)»: ${copies}.`] : []),
+    ...(kept ? [`Залишено ваших, що відрізнялися: ${kept}.`] : []),
+  ].join(' ');
+}
+
+/** `2026-12-24-1435`: two copies of one day, or of two devices, have different names. */
+export function fileStamp(now = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const date = [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join('-');
+  return `${date}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+}
+
+/** Asks the browser to confirm closing the tab. */
+function warnOnUnload(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+  event.returnValue = true;
 }
 
 @Component({
@@ -140,6 +178,15 @@ export class BackupPanel {
   readonly resetSettings = output<void>();
   protected readonly pending = signal<PendingBackup | undefined>(undefined);
   protected readonly replacing = signal(false);
+  /** What a merge does with the items that differ. */
+  protected readonly choice = signal<MergeChoice>('newer');
+  protected readonly kindName = KIND_NAME;
+  /** How many versions of this device «Залишити новіші» replaces. */
+  protected readonly olderHere = computed(
+    () => this.pending()?.counts.merge.differing.filter(({ newer }) => newer === 'file').length,
+  );
+  /** While a file is being restored or merged; the dialog stays open and busy until the end. */
+  protected readonly restoring = signal(false);
   protected readonly typed = signal('');
   protected readonly busy = signal(false);
   protected readonly status = signal('');
@@ -188,8 +235,19 @@ export class BackupPanel {
 
   // `close` is a queued task: once a dialog was reopened, a late event belongs to its previous
   // session and must not wipe the new one's state.
-  protected reviewClosed(dialog: HTMLDialogElement) {
-    if (!dialog.open) this.pending.set(undefined);
+  protected reviewClosed(dialog: HTMLDialogElement, opener: HTMLButtonElement) {
+    if (dialog.open) return;
+    // A second Escape closes a dialog whatever the page says.
+    if (this.restoring()) dialog.showModal();
+    else {
+      this.pending.set(undefined);
+      // The button was disabled while the file was read, so the browser cannot return to it.
+      if (document.activeElement === document.body) opener.focus();
+    }
+  }
+
+  protected cancelReview(event: Event) {
+    if (this.restoring()) event.preventDefault();
   }
 
   protected voiceChoiceClosed(dialog: HTMLDialogElement) {
@@ -239,7 +297,7 @@ export class BackupPanel {
     const url = URL.createObjectURL(file);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'vizualni-pidtrymky-' + localDate() + '.json';
+    link.download = 'vizualni-pidtrymky-' + fileStamp() + '.json';
     try {
       link.click();
     } finally {
@@ -267,25 +325,46 @@ export class BackupPanel {
       const local = await this.service.localCounts();
       this.pending.set({ file, counts, local });
       this.replacing.set(false);
+      this.choice.set('newer');
       this.typedReplace.set('');
       dialog.showModal();
     });
   }
 
-  protected restore(mode: 'merge' | 'replace', dialog: HTMLDialogElement) {
+  protected async restore(mode: 'merge' | 'replace', dialog: HTMLDialogElement) {
     const backup = this.pending();
     if (
       !backup ||
+      this.busy() ||
       (mode === 'replace' && (!this.replacing() || !confirmed(this.typedReplace(), 'ЗАМІНИТИ')))
     )
       return;
-    dialog.close();
-    return this.run(async () => {
-      const kidHome = await this.service.importBackup(backup.file, mode);
+    this.restoring.set(true);
+    // On the window, not on this component: the work goes on when the teacher leaves the page.
+    window.addEventListener('beforeunload', warnOnUnload);
+    let done = '';
+    await this.run(async () => {
+      const { kidHome, merged } = await this.service.importBackup(backup.file, mode, this.choice());
+      if (this.destroyRef.destroyed) return;
       if (mode === 'replace') this.resetSettings.emit();
       void this.storageHealth.refresh();
-      this.status.set('Дані відновлено.' + KID_HOME_NOTE[kidHome]);
+      done = (merged ? mergedNote(merged) : 'Дані відновлено.') + KID_HOME_NOTE[kidHome];
     });
+    window.removeEventListener('beforeunload', warnOnUnload);
+    this.restoring.set(false);
+    if (this.destroyRef.destroyed) return;
+    const failed = this.error();
+    this.error.set('');
+    // Once the buttons of the page work again, so that the focus can return to one of them. The
+    // message comes last: a screen reader does not hear what appears behind an open dialog.
+    afterNextRender(
+      () => {
+        dialog.close();
+        this.status.set(done);
+        this.error.set(failed);
+      },
+      { injector: this.injector },
+    );
   }
 
   protected clear(dialog: HTMLDialogElement) {

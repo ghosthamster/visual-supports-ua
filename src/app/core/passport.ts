@@ -1,3 +1,4 @@
+import type { ContentEdit } from './content-edit';
 import { type PictureSwap, swapPicture } from './picture-swap';
 
 /**
@@ -120,6 +121,7 @@ export interface Passport {
   sections: PassportSections;
   createdAt: number;
   updatedAt: number;
+  contentEdit?: ContentEdit;
 }
 
 export function emptyPassportSections(): PassportSections {

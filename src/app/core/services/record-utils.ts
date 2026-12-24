@@ -53,3 +53,15 @@ export function copyTitleFor(
     original.childProfileId === childProfileId || siblings.some((other) => other.title === title);
   return taken ? title + COPY_SUFFIX : title;
 }
+
+const FROM_FILE_SUFFIX = ' (з файлу)';
+
+/** The title of the file's version of an item when both versions are kept. */
+export function titleFromFile(title: string, maxLength = Infinity): string {
+  const base = title
+    .trimEnd()
+    .replace(/(?:\s+\(з файлу\))+$/, '')
+    .slice(0, maxLength - FROM_FILE_SUFFIX.length)
+    .trimEnd();
+  return base + FROM_FILE_SUFFIX;
+}

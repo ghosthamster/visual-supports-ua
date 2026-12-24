@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
+import { stamped, withoutContentEdit } from '../content-edit';
 import type { SymbolRecord } from '../models';
 import {
   clearPassportSymbol,
@@ -54,7 +55,7 @@ function copyOf(passport: Passport, now: number): Passport {
     .replace(/(?:\s+\(копія\))+$/, '')
     .slice(0, MAX_PASSPORT_NAME_LENGTH - COPY_SUFFIX.length);
   return {
-    ...passport,
+    ...withoutContentEdit(passport),
     id: newId(),
     name: base ? base + COPY_SUFFIX : '',
     sections: normalizeSections(passport.sections),
@@ -143,12 +144,12 @@ export class PassportRepository {
             .filter((item) => item.text || item.symbolId);
         }
       }
-      normalized.updatedAt = Math.max(Date.now(), current.updatedAt + 1);
       if (!validPassport(normalized)) {
         throw new Error('Перевірте ім’я та тексти паспорта: деякі з них задовгі.');
       }
-      await passports.put(normalized);
-      return normalized;
+      const saved = stamped(current, normalized);
+      await passports.put(saved);
+      return saved;
     });
   }
 
