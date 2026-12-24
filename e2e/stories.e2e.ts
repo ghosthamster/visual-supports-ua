@@ -682,7 +682,7 @@ test.describe('finding a story on a phone', () => {
 
   test('a board search that finds nothing leads to the ready stories', async ({ page }) => {
     for (const [url, name] of [
-      ['/', /^Пошук дошок/],
+      ['/', 'Пошук дошок'],
       ['/templates', 'Пошук готових дошок'],
     ]) {
       await page.goto(url);
