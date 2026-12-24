@@ -169,6 +169,32 @@ export function pictureSource(config: ActivityConfig): Kind | undefined {
   );
 }
 
+/**
+ * The settings to store when another tab may have stored its own meanwhile: what this tab changed
+ * since `base` goes over what is stored, kind by kind.
+ */
+export function mergeConfig(
+  stored: ActivityConfig,
+  base: ActivityConfig,
+  own: ActivityConfig,
+): ActivityConfig {
+  const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+  const changesOf = <T extends object>(from: T, to: T) =>
+    Object.fromEntries(
+      Object.entries(to).filter(([key, value]) => differs(from[key as keyof T], value)),
+    ) as Partial<T>;
+  const listOf = ({ lists }: ActivityConfig, kind: Kind) =>
+    lists.find((list) => list.kind === kind)?.pictures;
+  const isOwn = ({ kind }: PictureList) => differs(listOf(base, kind), listOf(own, kind));
+  return {
+    ...stored,
+    ...changesOf(base, own),
+    kind: own.kind,
+    options: { ...stored.options, ...changesOf(base.options, own.options) },
+    lists: [...own.lists.filter(isOwn), ...stored.lists.filter((list) => !isOwn(list))],
+  };
+}
+
 // Vocabulary keys resolve against the pinned dictionary. Other keys point into IndexedDB.
 // Neither photo bytes nor arbitrary URLs are ever saved in the worksheet settings.
 export function vocabularyPicture(key: string): SymbolRecord | undefined {

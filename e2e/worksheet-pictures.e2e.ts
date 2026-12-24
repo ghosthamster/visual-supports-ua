@@ -41,11 +41,28 @@ test('each worksheet keeps its own pictures, title and settings', async ({ page 
   }
 
   // The pictures of the worksheet changed last are one tap away.
-  await page.getByRole('button', { name: 'Взяти картинки з «Знайди пару»' }).click();
+  await page.getByRole('button', { name: 'Взяти малюнки з «Знайди пару»' }).click();
   await expect(heading(page, animals.length)).toBeFocused();
   expect(await thumbs(page)).toEqual(animals);
   await expect(page.locator('#list-status')).toHaveText('Додано малюнки з «Знайди пару».');
-  await expect(page.getByRole('button', { name: /^Взяти картинки/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Взяти малюнки/ })).toHaveCount(0);
+});
+
+test('two tabs keep the changes of different worksheets', async ({ page, context }) => {
+  await page.goto('/activities');
+  await expect(heading(page, 8)).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('/activities');
+  await kind(other, 'Лото').click();
+  await clear(other).click();
+  await expect(heading(other, 0)).toBeVisible();
+
+  await usePreset(page, 'Тварини');
+  const animals = await thumbs(page);
+  await page.reload();
+  expect(await thumbs(page)).toEqual(animals);
+  await kind(page, 'Лото').click();
+  await expect(heading(page, 0)).toBeVisible();
 });
 
 test('an update from one common list loses nothing', async ({ page }) => {
@@ -192,7 +209,7 @@ for (const [width, percent] of [
     await usePreset(page, 'Тварини');
     await kind(page, 'Лото').click();
     await clear(page).click();
-    await fits('Взяти картинки з «Знайди такий самий»');
+    await fits('Взяти малюнки з «Знайди такий самий»');
     await fits('Повернути');
     expect(await horizontalOverflow(page)).toBe(0);
     await back(page).click();

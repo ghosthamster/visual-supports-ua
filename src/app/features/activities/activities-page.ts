@@ -36,6 +36,7 @@ import {
   COLOURING_PER_PAGE,
   Kind,
   loadConfig,
+  mergeConfig,
   Options,
   picturesOf,
   pictureSource,
@@ -159,16 +160,22 @@ export class ActivitiesPage {
   protected readonly presets = CARD_SETS_PRESETS;
   protected readonly symbols = signal(new Map<string, SymbolRecord>());
   protected readonly config = signal(loadConfig(this.storage));
+  /** The settings as last loaded or stored: only what differs from them is this tab's change. */
+  private saved = this.config();
+  /** Pictures the library could not read now. They stay in the lists, but are not shown. */
+  private unread: ReadonlySet<string> = new Set();
   protected readonly settings = signal<AppSettings | undefined>(undefined);
   protected readonly ready = signal(false);
   protected readonly notice = signal('');
   /** Brings back what «Очистити» removed, until the list is changed or left. */
   protected readonly undo = signal<(() => void) | null>(null);
-  protected readonly pictures = computed(() => picturesOf(this.config()));
+  protected readonly pictures = computed(() =>
+    picturesOf(this.config()).filter((key) => this.symbols().has(key)),
+  );
   /** An empty list can take the pictures of this worksheet. */
   protected readonly source = computed(() => {
     const kind = pictureSource(this.config());
-    return this.pictures().length ? undefined : TYPES.find(({ id }) => id === kind);
+    return picturesOf(this.config()).length ? undefined : TYPES.find(({ id }) => id === kind);
   });
   protected readonly type = computed(() => TYPES.find((t) => t.id === this.config().kind)!);
   protected readonly options = computed(() => this.config().options[this.config().kind]);
@@ -216,8 +223,12 @@ export class ActivitiesPage {
     inject(DestroyRef).onDestroy(onDataCleared(() => this.undo.set(null)));
     effect(() => {
       if (!this.ready()) return;
+      const config = this.config();
       try {
-        this.storage?.setItem(STORAGE_KEY, JSON.stringify(this.config()));
+        // Read again: another tab may have changed another worksheet.
+        const merged = mergeConfig(loadConfig(this.storage), this.saved, config);
+        this.storage?.setItem(STORAGE_KEY, JSON.stringify(merged));
+        this.saved = config;
       } catch {
         this.notice.set('Не вдалося запам’ятати налаштування на цьому пристрої.');
       }
@@ -241,36 +252,51 @@ export class ActivitiesPage {
       ...sequencing.customSteps.map((step) => step.key),
     ]);
     const records = new Map<string, SymbolRecord>();
+    const unread = new Set<string>();
     await Promise.all(
       [...keys].map(async (key) => {
-        const record =
-          vocabularyPicture(key) ?? (await this.library.get(key).catch(() => undefined));
-        if (record) records.set(key, record);
+        try {
+          const record = vocabularyPicture(key) ?? (await this.library.get(key));
+          if (record) records.set(key, record);
+        } catch {
+          unread.add(key);
+        }
       }),
     );
-    if (records.size < keys.size)
+    this.unread = unread;
+    if (unread.size)
+      this.notice.set(
+        'Не вдалося прочитати деякі малюнки з бібліотеки. Вони залишилися в завданні: ' +
+          'оновіть сторінку, щоб спробувати ще раз.',
+      );
+    else if (records.size < keys.size)
       this.notice.set('Деяких малюнків уже немає в бібліотеці. Перевірте завдання.');
     this.symbols.set(records);
     this.update({
       pictures: this.distinct(pictures),
       lists: lists.map((list) => ({ ...list, pictures: this.distinct(list.pictures) })),
       categories: categories.map((c) =>
-        c.image && !records.has(c.image) ? { ...c, image: null } : c,
+        c.image && !this.isKept(c.image) ? { ...c, image: null } : c,
       ),
       sequencing: {
         ...sequencing,
-        customSteps: sequencing.customSteps.filter((step) => records.has(step.key)),
+        customSteps: sequencing.customSteps.filter((step) => this.isKept(step.key)),
       },
     });
     this.ready.set(true);
   }
 
+  /** False only for a picture that is certainly gone. */
+  private isKept(key: string) {
+    return this.symbols().has(key) || this.unread.has(key);
+  }
+
   private distinct(keys: string[]) {
     const seen = new Set<string>();
     return keys.filter((key) => {
-      const record = this.symbols().get(key);
-      if (!record || seen.has(record.id)) return false;
-      seen.add(record.id);
+      const id = this.symbols().get(key)?.id ?? key;
+      if (!this.isKept(key) || seen.has(id)) return false;
+      seen.add(id);
       return true;
     });
   }
@@ -482,12 +508,12 @@ export class ActivitiesPage {
       this.notice.set('Додано крок «' + record.labelUk + '».');
       return;
     }
-    this.setPictures(this.distinct([record.id, ...this.pictures()]));
+    this.setPictures(this.distinct([record.id, ...picturesOf(this.config())]));
     this.notice.set('«' + record.labelUk + '» на початку списку.');
   }
 
   protected remove(key: string) {
-    this.setPictures(this.pictures().filter((item) => item !== key));
+    this.setPictures(picturesOf(this.config()).filter((item) => item !== key));
     this.notice.set('Малюнок «' + this.symbols().get(key)?.labelUk + '» вилучено із завдання.');
   }
 

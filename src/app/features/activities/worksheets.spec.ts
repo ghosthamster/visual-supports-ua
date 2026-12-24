@@ -4,6 +4,7 @@ import {
   ActivityConfig,
   Kind,
   loadConfig,
+  mergeConfig,
   picturesOf,
   pictureSource,
   STARTER,
@@ -102,6 +103,33 @@ describe('worksheet settings and page composition', () => {
       'sort',
     );
     expect(pictureSource({ ...defaults, pictures: [] })).toBeUndefined();
+  });
+
+  it('keeps what another tab stored for another worksheet', () => {
+    const base = { ...defaults, lists: [{ kind: 'same' as const, pictures: ['word:суп'] }] };
+    const titled = (config: ActivityConfig, kind: Kind, title: string): ActivityConfig => ({
+      ...config,
+      options: { ...config.options, [kind]: { ...config.options[kind], title } },
+    });
+    const change = (kind: Kind, pictures: string[], title: string) => {
+      const open = titled({ ...base, kind }, kind, title);
+      return { ...open, lists: withPictures(open, pictures) };
+    };
+    const other = change('pairs', ['word:кіт'], 'Пари');
+    const own = change('lotto', ['word:пес'], 'Лото групи');
+    const merged = mergeConfig(other, base, own);
+    expect(picturesOf(merged, 'pairs')).toEqual(['word:кіт']);
+    expect(picturesOf(merged, 'lotto')).toEqual(['word:пес']);
+    expect(picturesOf(merged, 'same')).toEqual(['word:суп']);
+    expect(merged.options.pairs.title).toBe('Пари');
+    expect(merged.options.lotto.title).toBe('Лото групи');
+    expect(merged.kind).toBe('lotto');
+    // Taking «Очистити» back can also remove a list: the kind has the common pictures again.
+    expect(mergeConfig(merged, own, { ...own, lists: base.lists }).lists).toEqual([
+      { kind: 'pairs', pictures: ['word:кіт'] },
+      { kind: 'same', pictures: ['word:суп'] },
+    ]);
+    expect(mergeConfig(own, own, own)).toEqual(own);
   });
 
   it('reports insufficient pictures instead of generating a partial board', () => {

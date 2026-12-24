@@ -146,6 +146,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     for games and worksheets (browser storage) are not part of it.
   - Read a worksheet kind's pictures with `picturesOf` (`activities/activity-config.ts`), never
     `config.pictures`: that is the common list of older versions, kept unchanged as the start list.
+    The page stores through `mergeConfig`, so two tabs keep each other's worksheets. A picture that
+    could not be read stays in its list and is not shown; only one that is surely gone is dropped.
     The changes of a ready card set are stored as words (`card-sets/card-set-changes.ts`), so a set
     still gets its new words and pictures. Both live in browser storage and are not in a backup.
   - A child-screen tile's picture is worked out from the stored item (`kid-home/tile-picture.ts`), so
