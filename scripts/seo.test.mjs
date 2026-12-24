@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { MAX_DESCRIPTION, publicPages, renderPage, renderSitemap } from './public-pages.mjs';
+import { escapeHtml, MAX_DESCRIPTION, publicPages, renderPage, renderSitemap } from './public-pages.mjs';
 
 const read = (file) => readFileSync(file, 'utf8');
 const html = read('src/index.html');
@@ -28,6 +28,40 @@ test('every public page has its own title and a description that fits a search r
     assert.ok(title.length <= 60, `${path}: long title`);
     assert.ok(description.length <= MAX_DESCRIPTION, `${path}: long description`);
   }
+});
+
+test('every ready board, scale and topic has a page with its own content', () => {
+  const under = (prefix) => pages.filter((page) => page.path.startsWith(prefix));
+  const ids = (file) => read(`src/app/features/${file}`).match(/^ {4}id: '/gm).length;
+  const boards = read('src/app/features/library/board-templates.ts').match(
+    /TEMPLATE_COUNT = (\d+)/,
+  );
+  assert.equal(under('/templates/').length, Number(boards[1]));
+  assert.equal(under('/scales/ready/').length, ids('scales/scale-templates.ts'));
+  assert.equal(under('/talk/ready/').length, ids('talk/topics.ts'));
+  for (const page of pages.filter((entry) => entry.parent)) {
+    const { path, title, description, text = [], items } = page;
+    const all = [...text, ...items];
+    assert.match(path, /^\/[a-z-]+(\/[a-z0-9-]+)+$/, path);
+    assert.ok(title && description.length >= 60, `${path}: «${description}» says too little`);
+    assert.ok(items.length > 1 && all.every((item) => item.trim()), path);
+    assert.doesNotMatch([title, description, ...all].join(' '), /undefined|null/, path);
+    const out = renderPage(html, page, []);
+    for (const item of all) assert.ok(out.includes(escapeHtml(item)), path);
+  }
+  // Described by their own cards, not by a phrase that fits every page.
+  const description = (path) => pages.find((page) => page.path === path).description;
+  assert.match(description('/templates/morning'), /прокинутися, туалет/);
+  assert.match(description('/templates/lesson-break'), /спочатку урок, потім перерва/);
+  assert.match(description('/scales/ready/voice'), /Тиша, Шепіт/);
+  assert.match(description('/talk/ready/canteen'), /я хочу, їсти/);
+});
+
+test('the page of the guide holds the whole guide without JavaScript', () => {
+  const page = pages.find((entry) => entry.path === '/start');
+  assert.ok(page.text.length >= 9);
+  const out = renderPage(html, page, []);
+  for (const text of page.text) assert.ok(out.includes(`<p>${escapeHtml(text)}</p>`));
 });
 
 test('a page names itself everywhere index.html names the home page', () => {

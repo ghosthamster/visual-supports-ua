@@ -1,0 +1,66 @@
+<header class="page-head">
+  <div class="page-head__text">
+    <h1>Візуальний розклад: як почати</h1>
+    <p class="page-head__sub">{{ lead }}</p>
+  </div>
+  <div class="page-head__actions no-print">
+    <button type="button" class="vs-btn" aria-describedby="print-hint" (click)="print()">
+      Надрукувати пам’ятку
+    </button>
+  </div>
+</header>
+
+<section aria-labelledby="guide-steps">
+  <h2 id="guide-steps">П’ять кроків</h2>
+  <ol class="parts steps">
+    @for (part of steps; track part.title) {
+      <li class="vs-card">
+        <ng-container *ngTemplateOutlet="body; context: { $implicit: part }" />
+      </li>
+    }
+  </ol>
+</section>
+
+<section aria-labelledby="guide-more">
+  <h2 id="guide-more">Що ще важливо</h2>
+  <ul class="parts more">
+    @for (part of more; track part.title) {
+      <li class="vs-card" [class.wide]="part.points">
+        <ng-container *ngTemplateOutlet="body; context: { $implicit: part }" />
+      </li>
+    }
+  </ul>
+</section>
+
+<p class="note">
+  <strong>{{ note }}</strong>
+</p>
+
+<section class="sources" aria-labelledby="guide-sources">
+  <h2 id="guide-sources">Джерела (англійською)</h2>
+  <ul>
+    @for (source of sources; track source.href) {
+      <li>
+        <a [href]="source.href" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>
+      </li>
+    }
+  </ul>
+</section>
+<app-print-hint />
+
+<ng-template #body let-part>
+  <h3>{{ part.title }}</h3>
+  <p>{{ part.text }}</p>
+  @if (part.points) {
+    <ul class="points">
+      @for (point of part.points; track point) {
+        <li>{{ point }}</li>
+      }
+    </ul>
+  }
+  <div class="links no-print">
+    @for (link of part.links; track link.path) {
+      <a class="vs-btn vs-btn--secondary" [routerLink]="link.path">{{ link.label }}</a>
+    }
+  </div>
+</ng-template>

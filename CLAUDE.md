@@ -242,8 +242,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
    (add a new section there, or its first visit loads in steps). It follows **static imports only**
    (so lazy chunks stay lazy) and re-hashes `index.html` in `ngsw.json`. If that hash is wrong,
    service-worker updates break; `npm run test:sw` checks it.
-4. `public-pages.mjs` writes one HTML file per section, built-in card set and ready story
-   (`stories.html`, `sets/emotions.html`, `stories/ready/haircut.html`) with its own title, description, canonical link and no-JavaScript text, and
+4. `public-pages.mjs` writes one HTML file per section, built-in card set and ready story, board, scale
+   and topic (`stories.html`, `sets/emotions.html`, `templates/morning.html`, `scales/ready/voice.html`)
+   from the app's own data, so their ids are public addresses: never change a live one.
+   Each has its own title, description, canonical link and no-JavaScript text. It also writes
    `sitemap.xml`. Without it search engines and link previews see the home page at every address.
    It expects exactly one of each tag in `index.html`, else the build fails.
 5. `csp-headers.mjs` adds the sha256 hashes of `index.html`'s inline scripts to `script-src` in
