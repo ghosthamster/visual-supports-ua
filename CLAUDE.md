@@ -156,12 +156,24 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     is erased or replaced, in any tab. A message about something else (a copy was made) goes
     through `RemovalStatus.note`, which keeps the offer. A new kind of item does the same and joins
     `undo-delete.spec.ts` and `e2e/undo-delete.e2e.ts`.
+  - On a small screen (under 640 px wide or up to 600 px high) that offer is a bar fixed above the
+    bottom navigation. The page never scrolls to it: it takes the focus without scrolling, and
+    `--undo-room` makes the page longer, so that the last card and the footer can be scrolled clear of
+    it. Anything else fixed or sticky at the bottom of a list page adds `--undo-room` to its `bottom`.
+    When the offer goes away, the focus returns to the place in the list (`takeRemovalPlace`), and
+    after an undo to the returned item, never to the heading of a long list.
   - Every kind of item that shows pictures is in `SYMBOL_OWNERS` (`core/services/symbol-owners.ts`).
     Counting the uses of a picture, deleting it and «Замінити скрізь» (`replaceEverywhere`) go
     through it, so a new kind joins there and in `seedRichData`. A replacement writes only the
     items, never a picture's record; a card without its own caption gets the old word. It moves
     `updatedAt` on by 1, so open editors notice and the lists keep their order. The pictures picked
     for games and worksheets (browser storage) are not part of it.
+  - Deleting a picture (`deleteSafely`) returns the way back too: the picture with its star, and every
+    item nobody has changed since. A communication board is not written at all: its cell keeps the word,
+    the recording and the id of the missing picture (a label-only tile, as after an import). A board card
+    without its own caption still becomes empty and loses its recording. The question says how many
+    (`places` and `loses` of `SYMBOL_OWNERS`), so a new kind fills these in.
+    The delete and its undo both store an item with `stampedAside`: neither is an edit for a merge.
   - Read a worksheet kind's pictures with `picturesOf` (`activities/activity-config.ts`), never
     `config.pictures`: that is the common list of older versions, kept unchanged as the start list.
     The page stores through `mergeConfig`, so two tabs keep each other's worksheets. A picture that

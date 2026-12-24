@@ -485,7 +485,7 @@ describe('teacher recordings', () => {
       expect((await talk.get(board.id))?.cells[0]?.recordingId).toBe(next);
     });
 
-    it('deleting a library symbol clears its cells and their recordings, unless another board shares them', async () => {
+    it('deleting a library symbol leaves the cells their words and recordings', async () => {
       const library = TestBed.inject(SymbolLibraryService);
       const shared = await recordings.add(audio(), 10);
       const solo = await recordings.add(audio(1600), 10);
@@ -495,9 +495,10 @@ describe('teacher recordings', () => {
         { symbolId: 'kept', label: 'в', recordingId: shared },
       ]);
       await library.deleteSafely('gone', { confirmedTalkBoardIds: [a.id, b.id] });
-      expect(await recordings.get(solo)).toBeUndefined();
+      expect(await recordings.get(solo)).toBeDefined();
       expect(await recordings.get(shared)).toBeDefined();
-      expect((await talk.get(b.id))?.cells[1]?.recordingId).toBe(shared);
+      expect(await talk.get(a.id)).toEqual(a);
+      expect(await talk.get(b.id)).toEqual(b);
     });
 
     it('replacing everything on import leaves only the imported recordings', async () => {

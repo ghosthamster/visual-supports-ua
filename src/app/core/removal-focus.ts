@@ -97,6 +97,109 @@ export function swallowClicksBriefly(
   return stop;
 }
 
+/** The place in a list that an entry was deleted from. */
+export interface RemovalPlace {
+  /** Focuses the entry beside it, without moving the page. False when there is none. */
+  focus(): boolean;
+  /**
+   * For a focus that goes elsewhere: once the deleted entry is gone, scrolls to the one beside it if
+   * that is out of sight (entries can be higher than the screen).
+   */
+  keepInSight(): void;
+  /**
+   * Call it before the entry is brought back. The returned function moves the focus to the entry as
+   * soon as the list shows it, and brings it into sight, unless the focus has left `from` meanwhile.
+   */
+  expectReturn(): (from: Element | null) => void;
+}
+
+let lastPlace: RemovalPlace | undefined;
+
+/** The place of the last delete, once: the offer to undo that delete goes back to it. */
+export function takeRemovalPlace(): RemovalPlace | undefined {
+  const place = lastPlace;
+  lastPlace = undefined;
+  return place;
+}
+
+/** Room for the page's header above and the navigation below, in rem. */
+const EDGE_REM = 6;
+
+/** Scrolls as little as needed; of an entry higher than the screen it shows the focused control. */
+function reveal(row: Element, control: Element | null): void {
+  const { defaultView: win, documentElement: root } = row.ownerDocument;
+  if (!win) return;
+  const rem = parseFloat(win.getComputedStyle(root).fontSize);
+  const edge = Math.min(EDGE_REM * rem, win.innerHeight / 4);
+  const room = win.innerHeight - 2 * edge;
+  const target = control && row.getBoundingClientRect().height > room ? control : row;
+  const { top, bottom } = target.getBoundingClientRect();
+  const by = Math.min(top - edge, Math.max(0, bottom - (win.innerHeight - edge)));
+  if (by) win.scrollBy({ top: by, behavior: 'instant' });
+}
+
+/** Calls `then` as soon as `row` has left the page, unless that takes too long. */
+export function whenGone(row: Element, then: () => void): void {
+  if (!row.isConnected) return then();
+  const observer = new MutationObserver(() => {
+    if (row.isConnected) return;
+    observer.disconnect();
+    clearTimeout(timer);
+    then();
+  });
+  const timer = setTimeout(() => observer.disconnect(), WAIT_MS);
+  observer.observe(row.ownerDocument.body, { childList: true, subtree: true });
+}
+
+function placeBeside(
+  neighbour: Element,
+  deleted: Element,
+  sameKind: (el: Element) => boolean,
+): RemovalPlace {
+  const rows = () => [...(neighbour.parentElement?.children ?? [])].filter(sameKind);
+  const focus = (row: Element): boolean => {
+    const control = row.isConnected
+      ? row.matches(FOCUSABLE)
+        ? (row as HTMLElement)
+        : row.querySelector<HTMLElement>(FOCUSABLE)
+      : null;
+    control?.focus({ preventScroll: true });
+    return !!control && row.ownerDocument.activeElement === control;
+  };
+  return {
+    focus: () => focus(neighbour),
+    keepInSight: () =>
+      whenGone(deleted, () => {
+        if (!neighbour.isConnected) return;
+        const { top, bottom } = neighbour.getBoundingClientRect();
+        const height = neighbour.ownerDocument.defaultView?.innerHeight ?? 0;
+        if (bottom < height / 4 || top > height / 2) {
+          reveal(neighbour, neighbour.querySelector(FOCUSABLE));
+        }
+      }),
+    expectReturn() {
+      const before = new Set(rows());
+      return (from) => {
+        const doc = neighbour.ownerDocument;
+        const arrived = (): boolean => {
+          const row = rows().find((el) => !before.has(el));
+          // The teacher has gone on to something else meanwhile.
+          if (row && doc.activeElement === from && focus(row)) reveal(row, doc.activeElement);
+          return !!row;
+        };
+        if (arrived() || !neighbour.isConnected) return;
+        const observer = new MutationObserver(() => {
+          if (!arrived()) return;
+          observer.disconnect();
+          clearTimeout(timer);
+        });
+        const timer = setTimeout(() => observer.disconnect(), WAIT_MS);
+        observer.observe(neighbour.parentElement!, { childList: true });
+      };
+    },
+  };
+}
+
 /**
  * @param trigger the control that started the delete (or anything inside the row)
  * @param rowSelector CSS selector of one list entry, matched with `closest` from `trigger`
@@ -108,21 +211,23 @@ export function rememberRemovalFocus(
   rowSelector: string,
   fallbackSelector: string,
 ): () => void {
+  lastPlace = undefined;
   const row = trigger instanceof Element ? trigger.closest(rowSelector) : null;
   if (!row) return () => undefined;
-  const doc = row.ownerDocument;
-  const active = doc.activeElement;
-  if (!active || (!row.contains(active) && !active.closest('dialog'))) return () => undefined;
-
-  // Keep the original fallback. Another page may reuse its selector if the user navigates away.
-  const fallback = doc.querySelector<HTMLElement>(fallbackSelector);
-
   // Entries of the same kind only: a heading or a header row above the list is not an entry.
   const sameKind = (el: Element): boolean =>
     el.localName === row.localName && [...row.classList].every((c) => el.classList.contains(c));
   const entries = [...(row.parentElement?.children ?? [])].filter(sameKind);
   const index = entries.indexOf(row);
   const neighbour = entries[index + 1] ?? entries[index - 1] ?? null;
+  if (neighbour) lastPlace = placeBeside(neighbour, row, sameKind);
+
+  const doc = row.ownerDocument;
+  const active = doc.activeElement;
+  if (!active || (!row.contains(active) && !active.closest('dialog'))) return () => undefined;
+
+  // Keep the original fallback. Another page may reuse its selector if the user navigates away.
+  const fallback = doc.querySelector<HTMLElement>(fallbackSelector);
 
   const move = (): void => {
     // Respect a focus the user has already placed somewhere else.
@@ -143,18 +248,5 @@ export function rememberRemovalFocus(
     target.focus();
   };
 
-  return () => {
-    if (!row.isConnected) {
-      move();
-      return;
-    }
-    const observer = new MutationObserver(() => {
-      if (row.isConnected) return;
-      observer.disconnect();
-      clearTimeout(timer);
-      move();
-    });
-    const timer = setTimeout(() => observer.disconnect(), WAIT_MS);
-    observer.observe(doc.body, { childList: true, subtree: true });
-  };
+  return () => whenGone(row, move);
 }

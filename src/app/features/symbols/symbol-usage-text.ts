@@ -1,8 +1,10 @@
+import type { PictureUsage } from '../../core/services/symbol-library.service';
 import {
   SYMBOL_USAGE_KEYS,
   type SymbolUsage,
   type SymbolUsageKey,
 } from '../../core/services/symbol-owners';
+import { plural } from '../timer/timer-clock';
 
 const isOne = (count: number) => count % 10 === 1 && count % 100 !== 11;
 
@@ -19,34 +21,43 @@ interface KindWords {
   /** «прибрати з …» */
   from: string;
   heading: string;
+  /** One place of the picture in an item, for {@link plural}. */
+  part: readonly [one: string, few: string, many: string];
 }
 
+const CARD = ['картка', 'картки', 'карток'] as const;
+
 const KIND_WORDS: Readonly<Record<SymbolUsageKey, KindWords>> = {
-  boardIds: { place: on, from: 'дошок', heading: 'Дошки' },
+  boardIds: { place: on, from: 'дошок', heading: 'Дошки', part: CARD },
   storyIds: {
     place: (count) => inside(count, 'історії', 'історіях'),
     from: 'історій',
     heading: 'Історії',
+    part: ['сторінка', 'сторінки', 'сторінок'],
   },
   talkBoardIds: {
     place: (count) => `${on(count)} спілкування`,
     from: 'дошок спілкування',
     heading: 'Дошки спілкування',
+    part: CARD,
   },
   scaleIds: {
     place: (count) => inside(count, 'шкалі', 'шкалах'),
     from: 'шкал',
     heading: 'Шкали',
+    part: ['рівень', 'рівні', 'рівнів'],
   },
   passportIds: {
     place: (count) => inside(count, 'паспорті', 'паспортах'),
     from: 'паспортів',
     heading: 'Паспорти',
+    part: ['місце', 'місця', 'місць'],
   },
   keyringSetIds: {
     place: (count) => `${inside(count, 'наборі', 'наборах')} карток на брелок`,
     from: 'наборів карток на брелок',
     heading: 'Набори карток на брелок',
+    part: CARD,
   },
 };
 
@@ -67,17 +78,44 @@ export function usageText(usage: SymbolUsage): { places: string; sources: string
 
 const MAX_NAMES = 3;
 
-/** One line for each kind: «Дошки (5)» and the names of the last changed items. */
-export function usageLines(titles: Record<SymbolUsageKey, readonly string[]>) {
+/**
+ * One line for each kind: «Дошки (5)» and the names of the last changed items; with `places` also
+ * how many cards there are: «Дошки (5), 7 карток».
+ */
+export function usageLines(
+  titles: Record<SymbolUsageKey, readonly string[]>,
+  places?: Readonly<Record<SymbolUsageKey, number>>,
+) {
   return SYMBOL_USAGE_KEYS.filter((key) => titles[key].length).map((key) => {
     const all = titles[key];
     // Never «та ще 1»: that name fits in its place.
     const shown = all.length <= MAX_NAMES + 1 ? all : all.slice(0, MAX_NAMES);
     const names = shown.map((title) => `«${title}»`).join(', ');
     const rest = all.length - shown.length;
+    const { heading, part } = KIND_WORDS[key];
+    // None on a board that has the picture only as its token.
+    const parts = places?.[key] ? `, ${places[key]} ${plural(places[key], ...part)}` : '';
     return {
-      heading: `${KIND_WORDS[key].heading} (${all.length})`,
+      heading: `${heading} (${all.length})${parts}`,
       names: rest ? `${names} та ще ${rest}` : names,
     };
   });
+}
+
+/** What a delete of the picture changes besides the picture, and what stays. */
+export function lossLines({ usage, loss }: PictureUsage): string[] {
+  const lines: string[] = [];
+  const add = (count: number, text: string) => count && lines.push(`${text}: ${count}.`);
+  add(loss.blankCards, 'Карток без підпису, які стануть порожніми');
+  add(loss.voices, 'Записів голосу, які зникнуть разом із ними');
+  add(loss.passportItems, 'Пунктів паспорта без тексту, які зникнуть');
+  add(loss.tokenBoards, 'Дошок, де жетони стануть зірочками');
+  if (SYMBOL_USAGE_KEYS.some((key) => usage[key].length)) {
+    lines.push(
+      lines.length
+        ? 'Решта слів і записів голосу залишиться.'
+        : 'Слова на картках і записи голосу залишаться.',
+    );
+  }
+  return lines;
 }

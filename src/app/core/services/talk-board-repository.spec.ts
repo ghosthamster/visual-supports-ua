@@ -114,7 +114,7 @@ describe('TalkBoardRepository', () => {
     expect(await repo.get(board.id)).toBeUndefined();
   });
 
-  it('preserves local symbol edits and guards deletion of hidden symbols', async () => {
+  it('preserves local symbol edits, and a hidden cell keeps its word without its picture', async () => {
     const record = {
       id: 'arasaac:123',
       source: 'arasaac' as const,
@@ -137,7 +137,7 @@ describe('TalkBoardRepository', () => {
     const library = TestBed.inject(SymbolLibraryService);
     expect((await library.findUsage(record.id)).talkBoardIds).toEqual([board.id]);
     await library.deleteSafely(record.id, { confirmedTalkBoardIds: [board.id] });
-    expect((await repo.get(board.id))?.cells[4]).toBeNull();
+    expect((await repo.get(board.id))?.cells[4]).toEqual({ symbolId: record.id, label: 'пити' });
   });
   describe('save with missing references', () => {
     const clip = (id: string) => ({

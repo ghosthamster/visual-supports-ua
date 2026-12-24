@@ -345,7 +345,10 @@ describe('merging two devices that both went on', () => {
       expect(await snapshot(db)).toEqual(before);
     });
 
-    it('a deleted picture does not make its items newer than an edit made there', async () => {
+    it.each([
+      ['a deleted picture does', false],
+      ['a deleted picture and its undo do', true],
+    ])('%s not make its items newer than an edit made there', async (_, undone) => {
       const { boards: seeded } = await seedRichData(db);
       const library = TestBed.inject(SymbolLibraryService);
       const file = await diverge(
@@ -353,7 +356,7 @@ describe('merging two devices that both went on', () => {
         async () => {
           await boards.setDone(seeded.schedule, 0, true);
           const usage = await library.findUsage('photo:p');
-          await library.deleteSafely('photo:p', {
+          const undo = await library.deleteSafely('photo:p', {
             confirmedBoardIds: usage.boardIds,
             confirmedStoryIds: usage.storyIds,
             confirmedTalkBoardIds: usage.talkBoardIds,
@@ -361,6 +364,7 @@ describe('merging two devices that both went on', () => {
             confirmedPassportIds: usage.passportIds,
             confirmedKeyringSetIds: usage.keyringSetIds,
           });
+          if (undone) expect((await undo!()).skipped).toBe(0);
         },
       );
       await merge(file);

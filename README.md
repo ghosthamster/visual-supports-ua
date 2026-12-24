@@ -42,8 +42,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   child's name stands over each preview; «Надрукувати ім’я дитини» (off by default) prints it small
   at the bottom of every sheet, also for one board.
 - **Undo a delete:** a board, story, communication board, scale, keyring set or child passport
-  deleted by mistake comes back with «Повернути …» above the list: with its pictures, teacher
-  recordings and child-screen tile. The offer lasts until the page is left, another item is
+  deleted by mistake comes back with «Повернути …» above the list (on a phone in a bar at the bottom,
+  so the teacher stays at the same place): with its pictures, teacher recordings and child-screen tile.
+  A picture deleted in «Мої символи» comes back with its star, everywhere it was. The offer lasts until the page is left, another item is
   deleted, «Сховати» is pressed or the data is erased or replaced from a backup; the copy is only in
   that tab's memory.
 - **Replace a picture everywhere («Замінити скрізь», `/symbols`):** the teacher picks a new picture or

@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { announceDataCleared } from './data-cleared';
+import { rememberRemovalFocus } from './removal-focus';
 import { RemovalStatus } from './services/removal-status';
 import { STORAGE_FULL_MESSAGE } from './storage-errors';
 import { UndoOffer } from './undo-offer';
@@ -151,7 +152,92 @@ describe('UndoOffer', () => {
     expect(scrollBy).toHaveBeenCalledTimes(2);
   });
 
-  it('takes the focus on a small screen only, where the offer does not follow the list', async () => {
+  describe('the place in the list', () => {
+    const row = (name: string) => {
+      const item = document.createElement('div');
+      item.className = 'row';
+      item.innerHTML = `<button id="${name}">${name}</button>`;
+      return item;
+    };
+    let list: HTMLElement;
+    const get = (id: string) => el().querySelector<HTMLElement>('#' + id);
+    /** Deletes «b» of a, b, c as a card does, on a small screen. */
+    async function removeB(undo: () => Promise<boolean | string>, listIsLate = false) {
+      smallScreen(true);
+      vi.stubGlobal('scrollBy', vi.fn());
+      list = document.createElement('div');
+      list.append(row('a'), row('b'), row('c'));
+      el().append(list);
+      get('b')!.focus();
+      const restoreFocus = rememberRemovalFocus(get('b'), '.row', '#list');
+      const goes = get('b')!.parentElement!;
+      if (!listIsLate) goes.remove();
+      restoreFocus();
+      const { status } = fixture.componentInstance;
+      status.announce('Видалено.', status.owner(), undo);
+      await vi.waitFor(() => expect(document.activeElement).toBe(button('Повернути')));
+      goes.remove();
+    }
+
+    it('«Сховати» goes back to it', async () => {
+      await removeB(async () => true);
+      const focus = vi.spyOn(get('c')!, 'focus');
+      button('Сховати')!.click();
+      expect(document.activeElement?.id).toBe('c');
+      // The page stays where it is.
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    });
+
+    it('«Сховати» finds it also when the list showed the delete later than the offer', async () => {
+      await removeB(async () => true, true);
+      button('Сховати')!.click();
+      expect(document.activeElement?.id).toBe('c');
+    });
+
+    it('goes to the item that came back, also when the list shows it later', async () => {
+      await removeB(async () => true);
+      button('Повернути')!.click();
+      await vi.waitFor(() => expect(document.activeElement?.id).toBe('c'));
+      list.insertBefore(row('b'), list.lastElementChild);
+      await vi.waitFor(() => expect(document.activeElement?.id).toBe('b'));
+    });
+
+    it('goes on from the heading when what had the focus goes away with the undo', async () => {
+      await removeB(async () => true);
+      const nothingFound = document.createElement('h2');
+      nothingFound.tabIndex = -1;
+      el().append(nothingFound);
+      nothingFound.focus();
+      button('Повернути')!.focus();
+      button('Повернути')!.click();
+      await vi.waitFor(() => expect(document.activeElement).toBe(nothingFound));
+      get('c')!.parentElement!.remove();
+      nothingFound.remove();
+      await vi.waitFor(() => expect(document.activeElement?.id).toBe('list'));
+    });
+
+    it('leaves the focus alone when the teacher has moved it meanwhile', async () => {
+      await removeB(async () => true);
+      // At once, before the message is on the page.
+      get('c')!.addEventListener('focus', () => queueMicrotask(() => get('a')!.focus()));
+      button('Повернути')!.click();
+      await vi.waitFor(() => expect(document.activeElement?.id).toBe('a'));
+      list.insertBefore(row('b'), list.lastElementChild);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(document.activeElement?.id).toBe('a');
+    });
+
+    it('shows a message that has more to say', async () => {
+      await removeB(async () => 'Повернуто не все.');
+      button('Повернути')!.click();
+      await vi.waitFor(() => expect(line()).toBe('Повернуто не все.'));
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(el().querySelector('[role="status"]')),
+      );
+    });
+  });
+
+  it('takes the focus on a small screen only, where it is a bar', async () => {
     await offer(async () => true);
     expect(document.activeElement).not.toBe(button('Повернути'));
     smallScreen(true);

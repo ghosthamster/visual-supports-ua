@@ -227,7 +227,8 @@ test('replaces a picture in items of every kind, and takes it back', async ({ pa
 
   await undoButton(page).click();
   await expect(status(page)).toHaveText('Картинку повернуто.');
-  await expect(page.getByRole('heading', { name: 'Мої символи' })).toBeFocused();
+  // Back where the teacher was in the library.
+  await expect(replaceButton(page)).toBeFocused();
   expect(await stored(page)).toEqual(before);
 });
 
@@ -327,7 +328,7 @@ test('double taps ask, replace and take back once', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('deleting the old picture ends the offer', async ({ page }) => {
+test('deleting the old picture offers to bring back that one instead', async ({ page }) => {
   await seed(page);
   await askToReplace(page);
   await confirm(page);
@@ -335,7 +336,11 @@ test('deleting the old picture ends the offer', async ({ page }) => {
   await page.getByRole('button', { name: 'Видалити: чашка', exact: true }).click();
   await page.locator('dialog[open]').getByRole('button', { name: 'Видалити', exact: true }).click();
   await expect(page.locator('li.tile')).toHaveCount(1);
-  await expect(undoButton(page)).toHaveCount(0);
+  await expect(status(page)).toHaveText('Картинку «чашка» видалено.');
+  const replaced = await stored(page);
+  await undoButton(page).click();
+  await expect(page.locator('li.tile')).toHaveCount(2);
+  expect(await stored(page)).toEqual(replaced);
 });
 
 for (const [width, height, theme] of [
