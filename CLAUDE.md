@@ -153,7 +153,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 1. `audio-size.mjs` sums the distinct MP3s for the offline-download UI.
 2. `stamp-build.mjs` runs `ng build` itself, injecting the Kyiv build date and commit shown on
    `/about`. It writes no tracked files.
-3. `preload-chunks.mjs` adds per-route `modulepreload` hints. It follows **static imports only**
+3. `preload-chunks.mjs` adds per-route `modulepreload` hints for the routes in its `ROUTE_ENTRIES`
+   (add a new section there, or its first visit loads in steps). It follows **static imports only**
    (so lazy chunks stay lazy) and re-hashes `index.html` in `ngsw.json`. If that hash is wrong,
    service-worker updates break; `npm run test:sw` checks it.
 4. `public-pages.mjs` writes one HTML file per section, built-in card set and ready story
@@ -169,7 +170,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
    and the build is at about 94. Lazy sections should share one chunk per section, not one chunk
    per page.
 
-Bundle budgets are set in `angular.json`: initial is about 360 kB, warning at 500 kB.
+Bundle budgets are set in `angular.json`: initial is about 374 kB, warning at 390 kB. The database
+library (about 110 kB) is not part of it: eager code (`app.config.ts`, `app.ts` and what they
+import) must not import `db.ts`, `app-db.ts` or a repository. Start-up work that needs the database
+goes into `core/services/start-up-storage.ts`, which loads by itself.
 
 ## Voice files (read-aloud)
 
