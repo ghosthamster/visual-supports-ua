@@ -12,6 +12,7 @@ import {
   untracked,
   ViewEncapsulation,
 } from '@angular/core';
+import { isAssistiveClick } from '../../core/assistive-click';
 import { recordingIdsOf } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
@@ -20,6 +21,9 @@ import { BoardView, resolveItemLabel, ScheduleViewSwitch, ShowBoard } from '../b
 import { RecordingClips } from '../recording/recording-clips';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
+
+/** A tap this soon after the cards were rearranged was meant for what was there before. */
+const REARRANGED_MS = 400;
 
 @Component({
   selector: 'app-board-show-page',
@@ -105,6 +109,26 @@ export class BoardShowPage {
     effect(() => this.speech()?.setEnabled(this.voiceOn()));
     inject(DestroyRef).onDestroy(() => this.clips.dispose());
     this.keepFocus();
+    this.guardRearranged();
+  }
+
+  /**
+   * An edit in another tab may put another card under a finger that is already on its way. That tap
+   * does nothing, rather than tick a card the child has not seen there.
+   */
+  private guardRearranged(): void {
+    let until = 0;
+    effect(() => {
+      if (this.session.rearranged()) until = performance.now() + REARRANGED_MS;
+    });
+    const onClick = (event: Event) => {
+      if (performance.now() >= until || isAssistiveClick(event)) return;
+      if (!(event.target as Element | null)?.closest?.('.presentation')) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+    };
+    this.document.addEventListener('click', onClick, true);
+    inject(DestroyRef).onDestroy(() => this.document.removeEventListener('click', onClick, true));
   }
 
   /**

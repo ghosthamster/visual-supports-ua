@@ -33,6 +33,18 @@ function sameContent(a: Board, b: Board): boolean {
   return content(a) === content(b);
 }
 
+/** What decides which card lies where on the child's screen: a new title or voice does not. */
+function layoutOf({ type, items, days, style }: Board): string {
+  // One tick moves these on to another card, or moves the cards.
+  const ticksMove =
+    type === 'choice' || (type === 'schedule' && (style.showMode ?? 'all') !== 'all');
+  return JSON.stringify([
+    items.map(({ symbolId, label, done }) => [symbolId, label, ticksMove && !!done]),
+    days?.map(({ count }) => count),
+    style,
+  ]);
+}
+
 interface Picture {
   url: string;
   label: string;
@@ -62,6 +74,8 @@ export class BoardSession {
   private followRequest = 0;
   /** Counts the versions from other tabs that Show took over. */
   readonly followed = signal(0);
+  /** Counts those of them that put other cards under the child's finger. */
+  readonly rearranged = signal(0);
 
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -168,7 +182,11 @@ export class BoardSession {
 
   /** Show mode: watches the stored board from its first loading on. */
   private watch(id: string): void {
-    if (this.watching?.id === id) return;
+    if (this.watching?.id === id) {
+      // A newer version may have been stored while this one was loading.
+      void this.follow();
+      return;
+    }
     this.watching?.unsubscribe();
     const subscription = liveQuery(() => this.repository.get(id)).subscribe({
       next: (stored) => {
@@ -211,7 +229,9 @@ export class BoardSession {
         if (outdated()) return;
         if (saving !== this.saving) continue;
         this.commitPictures(ids, fetched);
+        const moved = layoutOf(stored) !== layoutOf(this.board()!);
         this.board.set(stored);
+        if (moved) this.rearranged.update((count) => count + 1);
         this.followed.update((count) => count + 1);
         return;
       }
@@ -296,6 +316,11 @@ export class BoardSession {
     // Reloading the board already on screen keeps it visible until the fresh copy is
     // ready, so Show stays in fullscreen; commitPictures releases unused images.
     const keep = this.board()?.id === id;
+    // Another board is opened: news of the last one must not bring it back.
+    if (this.watching && this.watching.id !== id) {
+      this.watching.unsubscribe();
+      this.watching = undefined;
+    }
     // The editor stays in use meanwhile: what is typed or recorded belongs to the old card.
     const editing = keep && !this.reloadOnConflict;
     const edited = () => editing && (editSeq !== this.editSeq || this.recordingBusy());

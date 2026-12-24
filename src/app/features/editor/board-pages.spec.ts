@@ -556,6 +556,27 @@ describe('Board routes', () => {
       expect(cards()[1].getAttribute('aria-pressed')).toBe('true');
     });
 
+    it('ignores a tap that lands just after the cards were rearranged', async () => {
+      const tap = (index: number) =>
+        cards()[index].dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+      await editElsewhere({ title: 'Лише назва' });
+      tap(1);
+      await followed();
+      expect(repo.setDone).toHaveBeenCalledTimes(1);
+      const start = performance.now() + 10_000;
+      const now = vi.spyOn(performance, 'now').mockReturnValue(start);
+      await editElsewhere({ items: [step('Новий'), ...board.items] });
+      now.mockReturnValue(start + 300);
+      tap(3);
+      await followed();
+      expect(repo.setDone).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(start + 1000);
+      tap(3);
+      await followed();
+      expect(repo.setDone).toHaveBeenCalledTimes(2);
+      now.mockRestore();
+    });
+
     it('does not draw the board again after its own tap', async () => {
       const title = el('.schedule-title');
       const reads = repo.get.mock.calls.length;
