@@ -1715,9 +1715,16 @@ const BASE_VOCABULARY: VocabularyEntry[] = [
   },
   {
     uk: 'говорити',
-    aliases: ['сказати', 'розмовляти', 'скажи', 'говори', 'сказати слово'],
+    aliases: ['сказати', 'скажи', 'говори', 'сказати слово'],
     en: ['say'],
     arasaacId: 9693,
+    category: 'actions',
+  },
+  {
+    uk: 'розмовляти',
+    aliases: ['розмова', 'поговорити', 'розмовляють'],
+    en: ['talk', 'speak'],
+    arasaacId: 36544,
     category: 'actions',
   },
   {
@@ -4899,9 +4906,16 @@ const BASE_VOCABULARY: VocabularyEntry[] = [
   },
   {
     uk: 'продавець',
-    aliases: ['продавчиня', 'касир'],
+    aliases: ['продавчиня'],
     en: ['shopkeeper', 'shop assistant'],
     arasaacId: 20123,
+    category: 'people',
+  },
+  {
+    uk: 'касир',
+    aliases: ['касирка'],
+    en: ['cashier'],
+    arasaacId: 11197,
     category: 'people',
   },
   {

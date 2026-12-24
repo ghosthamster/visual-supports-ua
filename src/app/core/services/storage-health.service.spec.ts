@@ -125,10 +125,9 @@ describe('StorageHealthService', () => {
     const storage = manager();
     const service = create(storage);
     service.start();
-    await settle();
+    // The space used is still shown. It is read last, so nothing was asked before it either.
+    await vi.waitFor(() => expect(service.usage()).toBeDefined());
     expect(storage.persist).not.toHaveBeenCalled();
-    // The space used is still shown.
-    expect(service.usage()).toBeDefined();
   });
 
   it('asks on start-up when there is already saved content', async () => {

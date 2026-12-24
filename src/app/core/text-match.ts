@@ -36,9 +36,15 @@ export function sameWord(keyword: string, term: string): boolean {
 
 const edges = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
 
-/** What a list is searched by: apostrophes are left out, so «мяч» finds «м’яч». */
+/**
+ * What a list is searched by: apostrophes are left out, so «мяч» finds «м’яч»; «є» counts as «е»; a
+ * hyphen between letters is a space, so «будь-ласка» finds «будь ласка».
+ */
 export function searchKey(text: string): string {
-  return dictionaryKey(text).replaceAll("'", '');
+  return dictionaryKey(text)
+    .replaceAll("'", '')
+    .replaceAll('є', 'е')
+    .replace(/(\p{L})[-‐‑](?=\p{L})/gu, '$1 ');
 }
 
 /**
