@@ -171,8 +171,8 @@ export class ScheduleBoard {
 
   private readonly reducedMotion = reducedMotionSignal();
   private readonly showList = viewChild<ElementRef<HTMLElement>>('showList');
-  /** Null on a large screen or whiteboard, where the steps stay in one row. */
-  private readonly room = signal<ScheduleRoom | null>(null, {
+  /** Null until the list is on the screen. */
+  protected readonly room = signal<ScheduleRoom | null>(null, {
     equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
   private readonly shownLabels = computed(() => {
@@ -181,7 +181,7 @@ export class ScheduleBoard {
       labelPosition === 'none' ? '' : formatLabelCase(step.label.trim(), letterCase),
     );
   });
-  /** On a small screen no word is wider than its card. */
+  /** No word is wider than its card. */
   protected readonly fitsWords = computed(() => this.mode() === 'show' && this.room() !== null);
   /** The rows of a horizontal schedule whose steps would be too narrow in one. */
   protected readonly grid = computed(() => {
@@ -289,10 +289,17 @@ export class ScheduleBoard {
 
 function measureRoom(list: HTMLElement): ScheduleRoom | null {
   const { innerWidth, innerHeight } = window;
-  if (!list.offsetWidth || (innerWidth > 1366 && innerHeight > 500)) return null;
+  if (!list.offsetWidth) return null;
   const style = getComputedStyle(list);
   const px = (value: string) => parseFloat(value) || 0;
   const rem = px(getComputedStyle(document.documentElement).fontSize) || 16;
+  // As in show-board.scss, symbol-card.scss and schedule-board.scss.
+  const vmin = Math.min(innerWidth, innerHeight) / 100;
+  const clamp = (min: number, value: number, max: number) => Math.min(Math.max(min, value), max);
+  const sides = 2 * (clamp(0.45 * rem, 1.2 * vmin, 1.4 * rem) + clamp(3, 0.45 * vmin, 6));
+  const cardGap = clamp(0.35 * rem, vmin, 1.1 * rem);
+  // A whiteboard is read from the back of the room.
+  const large = innerWidth > 1366 && innerHeight > 500;
   return {
     // Not `clientWidth`: a scrollbar must not change the number of columns.
     width: list.offsetWidth - px(style.paddingLeft) - px(style.paddingRight),
@@ -300,6 +307,9 @@ function measureRoom(list: HTMLElement): ScheduleRoom | null {
     gap: px(style.columnGap),
     font: Math.max(1.4 * rem, 0.041 * innerHeight),
     rem,
+    smallest: large ? Math.max(rem, 0.026 * innerHeight) : rem,
+    sides: Math.max(30, sides),
+    ends: Math.max(44, sides + cardGap + 0.45 * rem),
     meta: Math.max(3 * rem, 0.042 * innerHeight),
   };
 }

@@ -9,6 +9,12 @@ export interface ScheduleRoom {
   /** The label size on a card with plenty of room. */
   readonly font: number;
   readonly rem: number;
+  /** Smallest label size in one row; smaller ones make the steps stand in rows. */
+  readonly smallest: number;
+  /** Border and padding on both sides of a card's label. */
+  readonly sides: number;
+  /** The gaps, padding and border over and under a card's picture and label. */
+  readonly ends: number;
   /** Height of the line over a card: its number, the listen button and «Зараз». */
   readonly meta: number;
 }
@@ -19,17 +25,13 @@ export interface ScheduleGrid {
   readonly picture: number;
 }
 
-/** Border and padding on both sides of a card's label. */
-const CARD_SIDES = 30;
-/** The gaps, padding and border over and under a card's picture and label. */
-const CARD_ENDS = 44;
 /** Label size in rem that `schedule-fit.scss` never goes below. */
 const MIN_FONT = 0.7;
 /** A smaller picture is hard to recognise: from here on the list scrolls instead. */
 const MIN_PICTURE = 88;
 
 /**
- * Splits the steps into rows when one row would make the words smaller than the interface text.
+ * Splits the steps into rows when one row would make the words smaller than `room.smallest`.
  * Null: one row will do. The grid with the largest pictures wins; when no grid fits the height, the
  * list scrolls and the one with the fewest rows does.
  */
@@ -41,25 +43,27 @@ export function scheduleGrid(
   const font = normalizeFontName(fontFamily);
   const count = labels.length;
   const word = Math.max(0, ...labels.map((label) => widestWordEms(label, font)));
-  const minWidth = Math.max(MIN_PICTURE, word * room.rem) + CARD_SIDES;
-  const inOneRow = Math.floor((room.width + room.gap) / (minWidth + room.gap));
-  if (count <= inOneRow) return null;
+  const inOneRow = (size: number) => {
+    const minWidth = Math.max(MIN_PICTURE, word * size) + room.sides;
+    return Math.floor((room.width + room.gap) / (minWidth + room.gap));
+  };
+  if (count <= inOneRow(room.smallest)) return null;
 
   // Two columns even on the narrowest phone, unless they would break a word in the middle. Phone
   // cards have less padding (`schedule-fit.scss`).
   const half = (room.width - room.gap) / 2 - (0.6 * room.rem + 12);
   const single = word * MIN_FONT * room.rem > half;
-  const most = single ? 1 : Math.max(2, inOneRow);
+  const most = single ? 1 : Math.max(2, Math.min(count - 1, inOneRow(room.rem)));
 
   let best: (ScheduleGrid & { rows: number; score: number }) | undefined;
   for (let columns = single ? 1 : 2; columns <= most; columns++) {
     const rows = Math.ceil(count / columns);
-    const inner = (room.width - (columns - 1) * room.gap) / columns - CARD_SIDES;
+    const inner = (room.width - (columns - 1) * room.gap) / columns - room.sides;
     const size = Math.min(room.font, inner / Math.max(1, word));
     // `inner / size` alone may round to just under the widest word, which then would not fit.
     const ems = Math.max(word, inner / size);
     const lines = Math.max(0, ...labels.map((label) => textLines(label, font, ems)));
-    const extras = room.meta + CARD_ENDS + lines * size * 1.15;
+    const extras = room.meta + room.ends + lines * size * 1.15;
     const share = (room.height - (rows - 1) * room.gap) / rows - extras;
     const fits = share >= MIN_PICTURE;
     const score = Math.min(inner, Math.max(share, MIN_PICTURE));

@@ -13,7 +13,7 @@
       [attr.aria-label]="board().title || 'Жетонна дошка'"
     >
       <div class="token-board-inner" [attr.inert]="showCelebration() ? '' : null">
-        <div class="reward-zone">
+        <div class="reward-zone" [class.long-reward]="rewardLabel().length > 10">
           <h2 class="reward-heading">{{ headerText() }}</h2>
           <app-symbol-card
             [imageUrl]="rewardImageUrl()"
@@ -35,7 +35,10 @@
           />
           @if (mode() === 'show') {
             <p class="token-progress" aria-live="polite">
-              Зібрано: {{ earnedCount() }} з {{ tokenCount() }}
+              Зібрано:
+              <!-- The place of two digits from the start, or the reward would move with the tenth. -->
+              <span class="token-count" [style.min-width.ch]="('' + tokenCount()).length">{{ earnedCount() }}</span>
+              з {{ tokenCount() }}
             </p>
             @if (allEarned() && !showCelebration()) {
               <div class="board-finished-bar">

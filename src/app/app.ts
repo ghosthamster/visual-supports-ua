@@ -270,6 +270,7 @@ export class App {
           // Ignore if already open or unsupported in test environment.
         }
       }
+      this.updateMorePopoverPosition(); // Now its width is known.
       this.focusActiveMoreItem();
     }
   }
@@ -550,7 +551,10 @@ export class App {
     const rect = trigger.getBoundingClientRect();
     this.moreSheetBottom.set(null);
     this.morePopoverTop.set(Math.round(rect.bottom + 8));
-    this.morePopoverRight.set(Math.max(8, Math.round(win.innerWidth - rect.right)));
+    // With large text the button may stand at the left; the menu must not go off the page there.
+    const menuWidth = this.morePopover()?.nativeElement.offsetWidth ?? 0;
+    const right = Math.min(win.innerWidth - rect.right, win.innerWidth - menuWidth - 8);
+    this.morePopoverRight.set(Math.max(8, Math.round(right)));
   }
 
   private getMenuItems(): HTMLButtonElement[] {
