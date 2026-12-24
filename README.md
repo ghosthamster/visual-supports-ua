@@ -23,7 +23,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Visual boards (`/`, `/templates`):** first-then («Спочатку → Потім»), daily schedules
   («Розклад дня», with check-off and step-by-step «По одному кроку» show modes), 5- or 7-day
   weekly schedules («Тиждень»), token boards («Жетони»), and choice boards («Вибір»). The
-  «Готові дошки» gallery (`/templates`) provides **56 ready-made board templates** in 9 groups
+  «Готові дошки» gallery (`/templates`) provides **61 ready-made board templates** in 9 groups
   (6 featured on `/`). A teacher or parent can record their own voice for a card (not on token
   boards): the child hears it on a tap in show mode, and a schedule's steps also in the game «Що
   спочатку?». Supports board sharing by file or short link (`/import`), plus A4, A5, A3,

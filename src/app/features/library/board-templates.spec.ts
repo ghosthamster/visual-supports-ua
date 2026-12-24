@@ -143,6 +143,16 @@ describe('BOARD_TEMPLATES', () => {
     }
   });
 
+  it('pins the pictures of the safety boards that were looked at one by one', () => {
+    const pictures = (id: string) =>
+      BOARD_TEMPLATES.find((t) => t.id === id)!.steps.map((s) => pinnedId(s.word));
+    expect(pictures('lost')).toEqual([7195, 13368, 11197, 2824, 9693, 39062]);
+    expect(pictures('night-alarm')).toEqual([31857, 39026, 34494, 4945, 13024, 27482, 4553]);
+    expect(pictures('minute-of-silence')).toEqual([29518, 7195, 13368, 5936, 37374, 40029]);
+    expect(pictures('unknown-object')).toEqual([7195, 11595, 31748, 36544, 4691]);
+    expect(pictures('easter')).toEqual([37466, 37213, 3012, 3118, 39520, 37517]);
+  });
+
   it('names every step, and a rename is never empty or the same as the word', () => {
     for (const template of BOARD_TEMPLATES) {
       for (const s of [...template.steps, ...(template.reward ? [template.reward] : [])]) {
