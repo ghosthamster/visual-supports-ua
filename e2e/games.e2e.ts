@@ -7,7 +7,7 @@ import {
 } from '../src/app/features/card-sets/card-sets.data';
 import { BUILTIN_SEQUENCES } from '../src/app/features/activities/sequences';
 import { GAME_TOPICS } from '../src/app/features/games/game-topics';
-import { COLOUR_PNG, expect, test } from './fixtures';
+import { COLOUR_PNG, expect, mockArasaac, test } from './fixtures';
 
 const defaults = DEFAULT_CONFIG.groups.map(
   (group) => GAME_TOPICS.find((topic) => topic.id === group.source)!.labels,
@@ -230,6 +230,16 @@ test('kid tile starts the prepared game without revealing setup and exits to kid
   await expect(page.getByRole('link', { name: 'Змінити гру' })).toHaveAttribute('href', '/games');
   await page.getByRole('button', { name: 'Додати ігри' }).click();
   await expect(page.locator('.selected-item .item-meta')).toHaveText('Гра «Що зайве?»');
+  // Another tab changes the game, and back.
+  const other = await page.context().newPage();
+  await mockArasaac(other);
+  await other.goto('/games');
+  await other.getByRole('button', { name: 'Покажи…', exact: true }).click();
+  await expect(page.locator('.option-title')).toHaveText('Гра «Покажи…»');
+  await expect(page.locator('.selected-item .item-meta')).toHaveText('Гра «Покажи…»');
+  await other.getByRole('button', { name: 'Що зайве?', exact: true }).click();
+  await expect(page.locator('.option-title')).toHaveText('Гра «Що зайве?»');
+  await other.close();
   await page.getByRole('button', { name: 'Відкрити дитячий екран' }).click();
   await page.getByRole('button', { name: 'Ігри', exact: true }).click();
   await expect(dialog(page).getByRole('heading')).toHaveText('Що зайве?');

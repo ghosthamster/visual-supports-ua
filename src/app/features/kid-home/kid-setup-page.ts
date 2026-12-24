@@ -67,6 +67,8 @@ interface FreshItem {
   templateUrl: './kid-setup-page.html',
   styleUrls: ['../library/controls.scss', './kid-setup-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Another tab may have changed the game.
+  host: { '(window:storage)': 'gameTitle.set(readGameTitle())' },
 })
 export class KidSetupPage {
   private readonly document = inject(DOCUMENT);
@@ -88,7 +90,9 @@ export class KidSetupPage {
 
   protected readonly maxTiles = MAX_KID_TILES;
   /** What the «Ігри» tile opens: the game chosen on `/games`. */
-  protected readonly gameTitle = chosenGameTitle(() => this.document.defaultView?.localStorage);
+  protected readonly readGameTitle = () =>
+    chosenGameTitle(() => this.document.defaultView?.localStorage);
+  protected readonly gameTitle = signal(this.readGameTitle());
   protected readonly timerPresets = PRESET_MINUTES;
   protected readonly timerMinutes = signal<number>(5);
   protected readonly boardsFailed = signal(false);
@@ -171,7 +175,7 @@ export class KidSetupPage {
     talkBoards: this.talkBoards() ?? [],
     scales: this.scales() ?? [],
     shelterPack: this.pack(),
-    gameTitle: this.gameTitle,
+    gameTitle: this.gameTitle(),
   }));
   /** What the «Укриття» tile would open: the pack's items that still exist. */
   protected readonly shelterItems = computed(() => resolveShelterTiles(this.sources()));
