@@ -1,10 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import type { BackupFile, Board } from '../src/app/core/models';
+import type { BackupFile } from '../src/app/core/models';
 import { mockMedia } from './fake-media';
 import { brokenWords, expect, horizontalOverflow, test } from './fixtures';
-import { type ScheduleStep, storeSchedule } from './own-schedule';
+import { type ScheduleStep, setStyle, storeSchedule } from './own-schedule';
 
 // The teacher's own voice on the cards of a board.
 
@@ -34,27 +34,6 @@ async function record(page: Page, number: number, label: string) {
   await expect(dialog).toBeHidden();
   await expect(card(page, number)).toBeFocused();
   await expect(card(page, number)).toHaveAccessibleName(/є запис голосу/);
-}
-
-/** Changes how a stored board looks, as «Налаштування дошки» would. */
-async function setStyle(page: Page, id: string, style: Partial<Board['style']>) {
-  await page.evaluate(
-    ([id, style]) =>
-      new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open('visual-supports-ua');
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const tx = open.result.transaction('boards', 'readwrite');
-          const boards = tx.objectStore('boards');
-          const get = boards.get(id);
-          get.onsuccess = () =>
-            boards.put({ ...get.result, style: { ...get.result.style, ...style } });
-          tx.oncomplete = () => (open.result.close(), resolve());
-          tx.onerror = () => reject(tx.error);
-        };
-      }),
-    [id, style] as const,
-  );
 }
 
 async function download(page: Page, name: string): Promise<{ path: string; text: string }> {

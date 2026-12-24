@@ -96,14 +96,18 @@ function textEms(text: string, font: BoardFontName): number {
   return sum / 100;
 }
 
+/** A no-break space joins its words; a hyphen or a slash allows a new line after it. */
+const wordsOf = (text: string) => text.split(/[^\S\u00a0\u202f]+/u).filter(Boolean);
+const partsOf = (word: string) => word.split(/(?<=\p{L}[-/])(?=\p{L})/u);
+const unbreakableParts = (text: string) => wordsOf(text).flatMap(partsOf);
+
 /** Lines the text wraps onto in a box this wide, or Infinity when a word is wider than the box. */
 function lineCount(text: string, font: BoardFontName, widthEms: number): number {
   const space = textEms(' ', font);
   let lines = 1;
   let used = 0;
-  // A no-break space joins its words; a hyphen or a slash allows a new line after it.
-  for (const word of text.split(/[^\S\u00a0\u202f]+/u).filter(Boolean)) {
-    word.split(/(?<=\p{L}[-/])(?=\p{L})/u).forEach((part, index) => {
+  for (const word of wordsOf(text)) {
+    partsOf(word).forEach((part, index) => {
       const width = textEms(part, font);
       if (width > widthEms) lines = Infinity;
       const gap = used && index === 0 ? space : 0;
@@ -117,6 +121,14 @@ function lineCount(text: string, font: BoardFontName, widthEms: number): number 
   }
   return lines;
 }
+
+/** The widest word that cannot be split at a space, a hyphen or a slash, in ems. */
+export function widestWordEms(text: string, font: BoardFontName): number {
+  return Math.max(0, ...unbreakableParts(text).map((part) => textEms(part, font)));
+}
+
+/** Lines the text takes in a box this many ems wide, or Infinity when a word is wider than it. */
+export { lineCount as textLines };
 
 /** Lines a label takes at one size, or Infinity when a word is wider than the box. */
 export function labelLines(text: string, font: BoardFontName, widthMm: number, pt: number): number {

@@ -6,6 +6,9 @@ export interface ScheduleStep {
   label?: string;
   /** A photo of the teacher's own: any picture will do. */
   photo?: boolean;
+  /** The step has the teacher's voice (the recording itself is not stored). */
+  recorded?: boolean;
+  done?: boolean;
 }
 
 /** Stores a schedule with photos, as the board editor would. Open a page of the app first. */
@@ -20,10 +23,11 @@ export async function storeSchedule(
     id,
     type: 'schedule',
     title,
-    items: steps.map(({ label, photo }, i) => ({
+    items: steps.map(({ label, photo, recorded, done }, i) => ({
       symbolId: photo ? `photo:${id}-${i}` : null,
       label,
-      done: false,
+      done: !!done,
+      ...(recorded && { recordingId: `voice-${i}` }),
     })),
     style: {
       symbolSize: 'M',
@@ -63,5 +67,26 @@ export async function storeSchedule(
         };
       }),
     { board, png: COLOUR_PNG.toString('base64') },
+  );
+}
+
+/** Changes how a stored board looks, as «Налаштування дошки» would. */
+export async function setStyle(page: Page, id: string, style: Partial<Board['style']>) {
+  await page.evaluate(
+    ([id, style]) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('boards', 'readwrite');
+          const boards = tx.objectStore('boards');
+          const get = boards.get(id);
+          get.onsuccess = () =>
+            boards.put({ ...get.result, style: { ...get.result.style, ...style } });
+          tx.oncomplete = () => (open.result.close(), resolve());
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    [id, style] as const,
   );
 }
