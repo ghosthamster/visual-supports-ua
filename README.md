@@ -28,6 +28,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   boards): the child hears it on a tap in show mode, and a schedule's steps also in the game «Що
   спочатку?». Supports board sharing by file or short link (`/import`), plus A4, A5, A3,
   workbook-strip, and classroom-board print layouts.
+- **Several boards in one print job:** with two boards or more, «Надрукувати кілька» on the home page
+  turns the cards into checkboxes; the ticks stay when the search or the child changes. «До друку»
+  opens `/board/print?id=…&id=…`: every board from a new sheet, laid out as on its own print page,
+  with the number of sheets. The job has one paper: the boards' own when they agree, else A4
+  portrait (A5 sheets keep their size, A3 ones are reduced, landscape ones lie on their side).
 - **Undo a delete:** a board, story, communication board, scale, keyring set or child passport
   deleted by mistake comes back with «Повернути …» above the list: with its pictures, teacher
   recordings and child-screen tile. The offer lasts until the page is left, another item is

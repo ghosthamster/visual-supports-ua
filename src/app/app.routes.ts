@@ -53,6 +53,12 @@ export const routes: Routes = [
         data: { title: 'Друк' },
       },
       {
+        path: 'board/print',
+        loadComponent: () =>
+          import('./features/editor/board-print-page').then((m) => m.SeveralBoardsPrintPage),
+        data: { title: 'Друк кількох дошок' },
+      },
+      {
         path: 'import',
         loadComponent: () => import('./features/share/import-page').then((m) => m.ImportPage),
         data: { title: 'Відкрити надіслане' },

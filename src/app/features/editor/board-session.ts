@@ -21,6 +21,7 @@ import {
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { openingDay, resetProgress } from '../../core/week';
 import { KidSession, kidReturnQuery } from '../kid-home/kid-session';
+import { boardSymbolIds, withEmptySlots } from './board-pictures';
 
 export const RELOAD_ON_CONFLICT = new InjectionToken<boolean>('RELOAD_ON_CONFLICT');
 
@@ -110,9 +111,7 @@ export class BoardSession {
   readonly preview = computed(() => {
     const board = this.board();
     if (!board) return;
-    const slot = (item: BoardItem) =>
-      this.missing(item) ? { ...item, symbolId: null, label: undefined, done: false } : item;
-    return { ...board, items: board.items.map(slot), reward: board.reward && slot(board.reward) };
+    return withEmptySlots(board, (item) => this.missing(item));
   });
 
   constructor() {
@@ -236,7 +235,7 @@ export class BoardSession {
         }
         return;
       }
-      const ids = this.collectSymbolIds(board);
+      const ids = boardSymbolIds(board);
       const fetched = await this.fetchPictures(ids);
       if (generation !== this.generation) return;
       if (edited()) {
@@ -261,16 +260,6 @@ export class BoardSession {
       if (!ids.has(id) && picture?.cached) this.library.releaseObjectUrl(id);
     }
     if (!ids.size) this.pictures.set(new Map());
-  }
-
-  private collectSymbolIds(board: Board): Set<string> {
-    const ids = new Set<string>();
-    for (const item of [...board.items, board.reward]) {
-      if (item?.symbolId) ids.add(item.symbolId);
-    }
-    const shape = board.style.tokenShape;
-    if (shape && shape !== 'star' && shape !== 'smiley') ids.add(shape);
-    return ids;
   }
 
   private fetchPictures(
@@ -310,7 +299,7 @@ export class BoardSession {
   private async resolvePictures(board: Board, picked?: SymbolRecord): Promise<void> {
     const request = ++this.pictureRequest;
     const generation = this.generation;
-    const ids = this.collectSymbolIds(board);
+    const ids = boardSymbolIds(board);
     const fetched = await this.fetchPictures(ids, picked);
     if (generation !== this.generation || request !== this.pictureRequest) return;
     this.commitPictures(ids, fetched);

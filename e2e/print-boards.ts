@@ -7,6 +7,7 @@ export interface PrintedBoard {
   type: Exclude<Board['type'], 'week'>;
   count: number;
   style?: Partial<Board['style']>;
+  title?: string;
   header?: string;
   /** Used in turn, instead of the pictures' own words. */
   labels?: string[];
@@ -48,7 +49,7 @@ export async function storePrintedBoards(page: Page, boards: PrintedBoard[]): Pr
               store.put({
                 id: spec.id,
                 type: spec.type,
-                title: 'Мій день',
+                title: spec.title ?? 'Мій день',
                 ...(spec.header ? { header: spec.header } : {}),
                 items: Array.from({ length: spec.count }, (_, i) =>
                   token ? { symbolId: null, done: false } : item(spec, i),

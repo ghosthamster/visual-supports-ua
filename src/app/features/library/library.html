@@ -158,6 +158,11 @@
           </select>
         </label>
       }
+      @if (!choosing() && (boards()?.length ?? 0) > 1) {
+        <button type="button" class="quiet choose-start" (click)="startChoosing()">
+          Надрукувати кілька
+        </button>
+      }
     </div>
     <p class="found" role="status">{{ foundText() }}</p>
     @if (loadFailed()) {
@@ -174,6 +179,9 @@
               [now]="now()"
               [profiles]="profiles()"
               [foundWords]="item.words"
+              [choosing]="choosing()"
+              [chosen]="isChosen(item.board.id)"
+              (chosenChange)="toggleChosen(item.board.id)"
             />
           }
         </div>
@@ -222,6 +230,17 @@
     @if (query().trim() && visible()?.length === 0) {
       <app-ready-stories-link [query]="query()" />
     }
+    <!-- After the cards, so the keyboard comes to «До друку» from the last ticked one. The live region
+         is there before its first message. -->
+    <div class="print-bar" [class.is-open]="choosing()">
+      <p role="status">{{ choiceText() }}</p>
+      @if (choosing()) {
+        <button type="button" (click)="stopChoosing()">Скасувати</button>
+        <button type="button" class="primary" [disabled]="!chosenCount()" (click)="printChosen()">
+          До друку
+        </button>
+      }
+    </div>
     <p class="open-file">
       <button type="button" class="quiet" (click)="chooser.click()">Відкрити файл дошки</button>
       <input

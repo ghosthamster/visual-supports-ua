@@ -49,6 +49,7 @@ import { TokenBoard } from '../token-board/token-board';
         [showVelcroDots]="showVelcroDots()"
         [highContrast]="page.board.style.highContrast"
         [isLast]="last"
+        [sharedPage]="sharedPage()"
         [format]="page.kind === 'week' ? 'whiteboard' : (page.board.style.printFormat ?? 'a4')"
         [paper]="paperOf(page.board)"
       >
@@ -135,6 +136,8 @@ export class BoardPrintPages {
   readonly attribution = input<string>(ARASAAC_ATTRIBUTION);
   readonly showCutMarks = input<boolean>(true);
   readonly showVelcroDots = input<boolean>(true);
+  /** See the same input of `PrintSheet`. */
+  readonly sharedPage = input<boolean>(false);
 
   protected readonly pages = computed(() => buildBoardsPrintPages(this.boards()));
   protected readonly paperOf = boardPaper;

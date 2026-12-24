@@ -189,3 +189,52 @@ small {
     display: contents;
   }
 }
+
+/* Boards ticked to be printed together: the count and the buttons stay in sight, above the phone menu. */
+.print-bar:not(.is-open) {
+  position: absolute;
+}
+.print-bar.is-open {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+
+  p {
+    flex: 1 1 100%;
+    color: var(--ink);
+    font-weight: 700;
+  }
+  button {
+    flex: 1 1 auto;
+    padding-inline: var(--space-3);
+  }
+}
+@media (max-width: 37rem) {
+  /* In line with the search field and the cards. */
+  .choose-start {
+    margin-inline-start: calc(-1 * var(--space-4));
+  }
+}
+@media (min-width: 640px) {
+  .print-bar.is-open p {
+    flex: 1 1 12rem;
+  }
+  .print-bar.is-open button {
+    flex: 0 0 auto;
+  }
+}
+/* Below 640px the main menu is a fixed bar at the bottom of the screen. */
+@media (max-width: 639.98px) {
+  .print-bar.is-open {
+    bottom: calc(var(--touch-target-min) + var(--space-4) + env(safe-area-inset-bottom, 0px));
+  }
+}

@@ -1,0 +1,234 @@
+import { inflateSync } from 'node:zlib';
+import type { Page } from '@playwright/test';
+import { seedChildren } from './children-helpers';
+import { damagedLabels, expect, horizontalOverflow, test } from './fixtures';
+import { type PrintedBoard, storePrintedBoards } from './print-boards';
+
+const A4 = [210, 297];
+
+/** Every page of a Chromium PDF, in order: its size in mm, and the scale of what is drawn on it. */
+async function pdfPages(page: Page): Promise<{ mm: number[]; scale: number }[]> {
+  await page.emulateMedia({ media: 'print' });
+  const file = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  await page.emulateMedia({ media: 'screen' });
+  const pdf = file.toString('latin1');
+  const boxes = [...pdf.matchAll(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/g)];
+  // A sheet too wide for its page does not add a page: the browser shrinks all of them. The drawing
+  // of a page first goes to 300 dpi, then from CSS pixels (96 dpi) by a factor of 3.125.
+  const scales = [...pdf.matchAll(/stream\r?\n([\s\S]*?)endstream/g)].flatMap(([, data]) => {
+    const bytes = Buffer.from(data, 'latin1');
+    if (bytes[0] !== 0x78) return [];
+    const drawing = inflateSync(bytes).toString('latin1');
+    const factor = /^\.2\d* 0 0 -\.2\d* 0 [\d.]+ cm[\s\S]*?([\d.]+) 0 0 \1 [-\d.]+ [-\d.]+ cm/.exec(
+      drawing,
+    );
+    return factor ? [Math.round((Number(factor[1]) / 3.125) * 100) / 100] : [];
+  });
+  expect(scales).toHaveLength(boxes.length);
+  return boxes.map(([, ...size], i) => ({
+    mm: size.map((pt) => Math.round((Number(pt) / 72) * 25.4)),
+    scale: scales[i],
+  }));
+}
+
+const pages = (count: number, mm: number[]) => Array(count).fill({ mm, scale: 1 });
+
+const BOARDS: PrintedBoard[] = [
+  { id: 'first', type: 'firstThen', count: 2, title: 'Спершу зошит' },
+  {
+    id: 'wide',
+    type: 'schedule',
+    count: 4,
+    title: 'Ранок на дошку',
+    style: { printFormat: 'whiteboard' },
+  },
+  { id: 'long', type: 'schedule', count: 9, title: 'Миття рук' },
+  { id: 'other', type: 'choice', count: 2, title: 'Перерва' },
+];
+
+const start = (page: Page) => page.getByRole('button', { name: 'Надрукувати кілька' });
+const tick = (page: Page, title: string) =>
+  page.getByRole('checkbox', { name: `Надрукувати «${title}»` });
+const next = (page: Page) => page.getByRole('button', { name: 'До друку' });
+const count = (page: Page) => page.locator('.print-bar [role=status]');
+const sheets = (page: Page) => page.locator('app-print-sheet');
+
+/** Sheets that each board takes on its own print page. */
+async function ownSheets(page: Page, id: string): Promise<number> {
+  await page.goto(`/board/${id}/print`);
+  await expect(sheets(page).first()).toBeVisible();
+  return sheets(page).count();
+}
+
+test('three boards of both orientations print as one job, each from a new sheet', async ({
+  page,
+}) => {
+  await storePrintedBoards(page, BOARDS);
+  let expected = 0;
+  for (const id of ['first', 'wide', 'long']) expected += await ownSheets(page, id);
+  expect(expected).toBeGreaterThan(3);
+
+  await page.goto('/');
+  await start(page).click();
+  await expect(count(page)).toHaveText('Торкніться дошок, які треба надрукувати.');
+  await expect(next(page)).toBeDisabled();
+  await tick(page, 'Спершу зошит').check();
+  // Anywhere on the card, and the choice stays when the search changes.
+  await page.getByRole('searchbox').fill('ранок');
+  await page.getByRole('article', { name: 'Ранок на дошку' }).click({ position: { x: 20, y: 20 } });
+  await expect(count(page)).toHaveText('Вибрано дошок: 2, зараз не показано: 1');
+  await page.getByRole('searchbox').fill('миття');
+  await tick(page, 'Миття рук').check();
+  await page.getByRole('searchbox').fill('');
+  await expect(count(page)).toHaveText('Вибрано дошок: 3');
+  await expect(tick(page, 'Перерва')).not.toBeChecked();
+  await next(page).click();
+
+  await expect(page).toHaveURL(/\/board\/print\?id=[a-z]+&id=[a-z]+&id=[a-z]+$/);
+  await expect(page).toHaveTitle(/^Друк кількох дошок — /);
+  await expect(sheets(page)).toHaveCount(expected);
+  await expect(page.getByText(`Дошок: 3, разом ${expected} арк`)).toBeVisible();
+  await expect(page.locator('app-print-hint')).toContainText('формат A4, книжкову орієнтацію');
+  // One paper for the whole job at 100%, no blank page, and no two sheets on one page.
+  expect(await pdfPages(page)).toEqual(pages(expected, A4));
+
+  // The landscape sheet lies on its side at its real size, whole on the page.
+  await page.emulateMedia({ media: 'print' });
+  const [sheet, host] = await page
+    .locator('app-print-sheet[data-format=whiteboard]')
+    .evaluate((element) =>
+      [element.querySelector('.sheet')!, element].map((el) => {
+        const { width, height } = el.getBoundingClientRect();
+        return [width, height].map((px) => Math.round((px * 25.4) / 96));
+      }),
+    );
+  expect(sheet).toEqual([188, 277]);
+  expect(host).toEqual([188, 275]);
+  expect(await damagedLabels(page, '.card-label')).toEqual([]);
+  await page.emulateMedia({ media: 'screen' });
+
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-printed', 'yes');
+  });
+  await page.getByRole('button', { name: 'Друкувати' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes');
+
+  // After a reload the same boards are here, and the way back has them ticked.
+  await page.reload();
+  await expect(sheets(page)).toHaveCount(expected);
+  await page.getByRole('button', { name: 'Назад' }).click();
+  await expect(count(page)).toHaveText('Вибрано дошок: 3');
+  await expect(tick(page, 'Миття рук')).toBeChecked();
+  await page.getByRole('button', { name: 'Скасувати' }).click();
+  await expect(start(page)).toBeFocused();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(count(page)).toHaveText('');
+});
+
+test('boards of one paper print on it; of several, on A4 with their cards kept', async ({
+  page,
+}) => {
+  const board = (id: string, paperSize: 'a4' | 'a5' | 'a3'): PrintedBoard => ({
+    id,
+    title: id,
+    type: 'choice',
+    count: 4,
+    style: { paperSize },
+  });
+  await storePrintedBoards(page, [
+    board('small', 'a5'),
+    board('small2', 'a5'),
+    board('plain', 'a4'),
+    board('big', 'a3'),
+    board('big2', 'a3'),
+  ]);
+  await page.goto('/board/print?id=small&id=small2');
+  await expect(page.locator('app-print-hint')).toContainText('формат A5');
+  expect(await pdfPages(page)).toEqual(pages(2, [148, 210]));
+
+  await page.goto('/board/print?id=big&id=big2');
+  await expect(page.locator('app-print-hint')).toContainText('формат A3');
+  expect(await pdfPages(page)).toEqual(pages(2, [297, 420]));
+
+  await page.goto('/board/print?id=small&id=plain&id=big');
+  await expect(page.getByText('Дошки для A3 тут зменшено до A4: «big».')).toBeVisible();
+  await expect(page.getByText('Дошки для A5 надрукуються на A4')).toContainText('«small»');
+  await expect(sheets(page).first()).toHaveAttribute('data-paper', 'a5');
+  expect(await pdfPages(page)).toEqual(pages(3, A4));
+});
+
+test('a deleted board and one without cards are left out, and it says so', async ({ page }) => {
+  await seedChildren(page, {
+    pictures: { p1: 'чистити зуби' },
+    boards: [
+      { id: 'a', title: 'Ранок', symbols: ['p1'] },
+      { id: 'b', title: 'Вечір', symbols: ['p1', 'gone'] },
+      { id: 'c', title: 'Порожня' },
+    ],
+  });
+  await page.goto('/board/print?id=a&id=b&id=c&id=<b>x</b>&id=a');
+  await expect(sheets(page)).toHaveCount(2);
+  await expect(page.getByText('Дошок, яких уже немає на цьому пристрої: 1.')).toBeVisible();
+  await expect(page.getByText('Ще немає карток, тому пропущено: «Порожня».')).toBeVisible();
+  // Ticks print as on the board's own page.
+  await expect(page.locator('.symbol-card.is-done')).toHaveCount(2);
+  expect(await pdfPages(page)).toHaveLength(2);
+
+  await page.goto('/board/print?id=nothing');
+  await expect(page.getByText('Немає що друкувати.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Друкувати' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'До моїх дошок' }).click();
+  await expect(start(page)).toBeVisible();
+});
+
+test('works from the keyboard alone', async ({ page }) => {
+  await seedChildren(page, {
+    pictures: { p1: 'чистити зуби' },
+    boards: ['Ранок', 'Обід', 'Вечір'].map((title) => ({ id: title, title, symbols: ['p1'] })),
+  });
+  await start(page).press('Enter');
+  // The newest board comes first.
+  await expect(tick(page, 'Вечір')).toBeFocused();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Tab');
+  await expect(tick(page, 'Обід')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  await expect(count(page)).toHaveText('Вибрано дошок: 2');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Скасувати' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(next(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(sheets(page)).toHaveCount(2);
+});
+
+test('one board alone is not worth the button', async ({ page }) => {
+  await seedChildren(page, { boards: [{ id: 'a', title: 'Ранок' }] });
+  await expect(page.locator('app-board-card')).toHaveCount(1);
+  await expect(start(page)).toHaveCount(0);
+});
+
+test.describe('320 px', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test('nothing scrolls sideways, and a double tap ticks nothing', async ({ page }) => {
+    await storePrintedBoards(page, BOARDS);
+    await page.goto('/');
+    await start(page).dblclick();
+    await expect(count(page)).toHaveText('Торкніться дошок, які треба надрукувати.');
+    expect(await horizontalOverflow(page)).toBe(0);
+    const boxes = page.locator('app-board-card').getByRole('checkbox');
+    await boxes.nth(0).check();
+    await boxes.nth(2).focus();
+    // The bar with the count does not cover the card in focus.
+    const bar = (await page.locator('.print-bar').boundingBox())!;
+    const box = (await boxes.nth(2).boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+    await page.keyboard.press('Space');
+    expect(await horizontalOverflow(page)).toBe(0);
+    await next(page).click();
+    await expect(sheets(page).first()).toBeVisible();
+    await expect.poll(() => horizontalOverflow(page)).toBe(0);
+  });
+});

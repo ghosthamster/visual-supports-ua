@@ -674,3 +674,29 @@ for (const theme of ['day', 'night', 'contrast']) {
     await expectNoSeriousViolations(page);
   });
 }
+
+for (const theme of [...THEMES, 'contrast']) {
+  test(`axe, ${theme} theme: choosing several boards, and their print page`, async ({ page }) => {
+    await page.addInitScript(
+      ([key, value]) => localStorage.setItem(key, value),
+      [THEME_STORAGE_KEY, theme],
+    );
+    await seedChildren(page, {
+      pictures: { p1: 'чистити зуби' },
+      boards: [
+        { id: 'a', title: 'Ранок', symbols: ['p1'] },
+        { id: 'b', title: 'Вечір', symbols: ['p1'] },
+        { id: 'c', title: 'Порожня' },
+      ],
+    });
+    await page.getByRole('button', { name: 'Надрукувати кілька' }).click();
+    await expectNoSeriousViolations(page);
+    for (const box of await page.locator('app-board-card').getByRole('checkbox').all())
+      await box.check();
+    await expectNoSeriousViolations(page);
+    await page.getByRole('button', { name: 'До друку' }).click();
+    await expect(page.locator('app-print-sheet')).toHaveCount(2);
+    await expect(page.getByText('Ще немає карток')).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+}

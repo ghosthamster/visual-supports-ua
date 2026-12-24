@@ -85,6 +85,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - keep content away from the paper edge;
   - a preview shrinks to the screen with `fitPaperToScreen()` (`print-sheet/fit-paper.ts`) and unitless
     `calc()`: older browsers cannot divide a length by a length.
+  - a job of different boards has one paper and is all portrait (`sharedPage` of `PrintSheet` turns a
+    landscape sheet): Safari cannot mix orientations;
+  - content too wide for the page adds no page: Chromium shrinks the whole job. A page count does not
+    show it, so check the scale in the PDF as `pdfPages` in `e2e/print-several.e2e.ts` does.
 - **Stored data:**
   - Dexie schema is at **v8**. Add a new table with a new `version()`.
   - `voiceClips` stores re-downloadable shelter MP3 blobs by file name. Backups exclude it,

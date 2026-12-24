@@ -8,6 +8,8 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
+  output,
   signal,
   viewChild,
   afterRenderEffect,
@@ -74,8 +76,13 @@ export class BoardCard {
       (_, i) => ids[i] ?? null,
     );
   });
-  protected readonly editing = signal(false);
-  protected readonly more = signal(false);
+  /** The teacher ticks boards to print together: the whole card is one checkbox. */
+  readonly choosing = input(false);
+  readonly chosen = input(false);
+  readonly chosenChange = output<void>();
+  // An open form or menu closes when the choosing starts.
+  protected readonly editing = linkedSignal({ source: this.choosing, computation: () => false });
+  protected readonly more = linkedSignal({ source: this.choosing, computation: () => false });
   protected readonly busy = signal(false);
   protected readonly error = signal('');
 

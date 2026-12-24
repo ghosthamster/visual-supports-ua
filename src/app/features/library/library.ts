@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -32,12 +33,14 @@ import {
   templatePreview,
   type BoardTemplate,
 } from './board-templates';
+import { boardsChosenBefore } from './print-several';
 import { templates } from './templates';
 import { TemplateIllustration } from './template-illustration';
 import { TemplateTile } from './template-tile';
 import { WelcomeHero } from './welcome-hero';
 import { shouldShowWelcome, WelcomeState } from './welcome-state';
 import { RevealAlert } from '../../core/reveal-alert';
+import { swallowClicksBriefly } from '../../core/removal-focus';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { UndoOffer } from '../../core/undo-offer';
@@ -47,6 +50,8 @@ export const BOARDS_TIMEOUT_MS = LIVE_QUERY_TIMEOUT_MS;
 
 /** From this many boards on, the list can be narrowed to one kind of board. */
 const MANY_BOARDS = 10;
+
+const chosenSet = (ids: string[] | undefined) => ids && new Set(ids);
 
 @Component({
   selector: 'app-library',
@@ -193,6 +198,58 @@ export class Library {
     if (!filtering || count === undefined || this.loadFailed()) return '';
     return `Знайдено дошок: ${count}`;
   });
+
+  /** Boards ticked to be printed together; undefined while the teacher is not choosing. */
+  private readonly chosenIds = signal<ReadonlySet<string> | undefined>(
+    chosenSet(boardsChosenBefore(this.router)),
+  );
+  protected readonly choosing = computed(() => !!this.chosenIds());
+  /** In the order of the list, whatever the search shows; a deleted board drops out. */
+  private readonly chosen = computed(() =>
+    (this.boards() ?? []).filter(({ id }) => this.chosenIds()?.has(id)).map(({ id }) => id),
+  );
+  protected readonly chosenCount = computed(() => this.chosen().length);
+  protected readonly choiceText = computed(() => {
+    if (!this.choosing()) return '';
+    const count = this.chosenCount();
+    if (!count) return 'Торкніться дошок, які треба надрукувати.';
+    const shown = new Set(this.visible()?.map(({ board }) => board.id));
+    const hidden = this.chosen().filter((id) => !shown.has(id)).length;
+    return `Вибрано дошок: ${count}${hidden ? `, зараз не показано: ${hidden}` : ''}`;
+  });
+
+  protected startChoosing(): void {
+    this.chosenIds.set(new Set());
+    // The list moves up under the finger: the second click of a double click must not tick a board.
+    swallowClicksBriefly();
+    this.focusAfterRender('app-board-card input[type=checkbox]');
+  }
+
+  protected stopChoosing(): void {
+    this.chosenIds.set(undefined);
+    swallowClicksBriefly();
+    this.focusAfterRender('.choose-start');
+  }
+
+  protected isChosen(id: string): boolean {
+    return !!this.chosenIds()?.has(id);
+  }
+
+  protected toggleChosen(id: string): void {
+    const next = new Set(this.chosenIds());
+    if (!next.delete(id)) next.add(id);
+    this.chosenIds.set(next);
+  }
+
+  protected printChosen(): void {
+    void this.router.navigate(['/board/print'], { queryParams: { id: this.chosen() } });
+  }
+
+  private focusAfterRender(selector: string): void {
+    afterNextRender(() => this.document.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
+  }
 
   protected dismissWelcome(): void {
     this.welcomeDismissed.set(true);
