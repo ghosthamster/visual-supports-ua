@@ -18,6 +18,22 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { Board, BoardItem, SymbolRecord } from '../../core/models';
+import {
+  CANCELLED_WORD,
+  cancelStep,
+  hasPlanChange,
+  isCancelled,
+  isReplacement,
+  MAX_SCHEDULE_CARDS,
+  MIN_SCHEDULE_CARDS,
+  moveStep,
+  placeStep,
+  removeStep,
+  restoreStep,
+  stepBlock,
+  tidyPlan,
+  usualPlan,
+} from '../../core/plan-change';
 import { boardRecordingIds, MAX_RECORDING_MS, withoutRecording } from '../../core/recording';
 import {
   copyDay,
@@ -56,7 +72,7 @@ import { BoardSession } from './board-session';
 type Target = number | 'reward';
 const limits = {
   firstThen: [2, 3],
-  schedule: [3, 10],
+  schedule: [MIN_SCHEDULE_CARDS, MAX_SCHEDULE_CARDS],
   week: [0, MAX_DAY_CARDS],
   choice: [2, 4],
   token: [0, 0], // Tokens are resized in sets of 3, 5 or 10 by BoardStyleControls.
@@ -154,6 +170,24 @@ export class BoardEditorPage {
     const board = this.session.preview();
     return board ? emptyCardsNote(board) : '';
   });
+  /** Only a schedule and a week are plans that can change. */
+  protected readonly isPlan = computed(() => ['schedule', 'week'].includes(this.boardType() ?? ''));
+  protected readonly planChanged = computed(() => this.isPlan() && hasPlanChange(this.entries()));
+  protected readonly isFull = computed(() => {
+    const type = this.boardType();
+    return !!type && this.entries().length >= limits[type][1];
+  });
+  /** The open card and what moves with it: a cancelled step and its replacement stay together. */
+  protected readonly block = computed(() => stepBlock(this.entries(), +this.target()));
+  /** The card that stands in for the open one, when that is cancelled. */
+  protected readonly replacement = computed(() => {
+    const next = +this.target() + 1;
+    return isReplacement(this.entries(), next) ? this.entries()[next] : undefined;
+  });
+  /** The picker is open for a new step: in the stead of the card, or after it. */
+  private readonly placing = signal<'instead' | 'after' | null>(null);
+  protected readonly isCancelled = isCancelled;
+  protected readonly cancelledWord = CANCELLED_WORD;
   protected readonly item = computed(() => {
     const board = this.session.board();
     const index = this.target();
@@ -278,6 +312,7 @@ export class BoardEditorPage {
     debounce?: number,
   ): void {
     const board = this.session.board()!;
+    if (this.isPlan()) items = tidyPlan(items);
     this.change(
       board.type === 'week' ? replaceDay(board, this.day(), items) : { ...board, items },
       field,
@@ -354,8 +389,48 @@ export class BoardEditorPage {
   }
 
   protected pick(target: Target): void {
+    this.placing.set(null);
     this.target.set(target);
     void this.picker().open();
+  }
+
+  protected cancelStep(): void {
+    this.changeItems(cancelStep(this.entries(), +this.target()));
+    this.moveStatus.set('Крок скасовано. Дитина побачить його перекресленим.');
+  }
+
+  protected restoreStep(): void {
+    const replaced = !!this.replacement();
+    this.changeItems(
+      restoreStep(this.entries(), +this.target(), limits[this.session.board()!.type][0]),
+    );
+    this.moveStatus.set(replaced ? 'Крок повернуто, заміну прибрано.' : 'Крок повернуто.');
+  }
+
+  /** Nothing changes until a picture is chosen. */
+  protected pickStep(place: 'instead' | 'after'): void {
+    this.pick(this.target());
+    this.placing.set(place);
+  }
+
+  protected picked(record: SymbolRecord): void {
+    const place = this.placing();
+    if (!place) return this.assign(record);
+    this.placing.set(null);
+    const step = { ...createEmptyBoardItem(), symbolId: record.id };
+    const { items, index } = placeStep(this.entries(), +this.target(), step, place === 'instead');
+    this.changeItems(items, undefined, record);
+    this.target.set(index);
+    this.cardStatus.set(
+      place === 'instead' ? 'Крок замінено' : `Крок додано на позицію ${index + 1}`,
+    );
+  }
+
+  /** For a new day. «Скасувати» brings the changes back. */
+  protected usualPlan(): void {
+    this.changeItems(usualPlan(this.entries(), limits[this.session.board()!.type][0]));
+    this.cardStatus.set('Звичайний план повернуто');
+    afterNextRender(() => this.cards()[0]?.nativeElement.focus(), { injector: this.injector });
   }
 
   /**
@@ -496,14 +571,14 @@ export class BoardEditorPage {
 
   protected move(direction: number, opposite: HTMLButtonElement): void {
     const index = this.target();
-    if (index === 'reward' || !this.entries()[index + direction]) return;
-    const items = [...this.entries()];
-    const next = index + direction;
-    [items[index], items[next]] = [items[next], items[index]];
+    if (index === 'reward') return;
+    const moved = moveStep(this.entries(), index, direction);
+    if (!moved) return;
+    const { items, index: next } = moved;
     this.changeItems(items);
     this.target.set(next);
     this.moveStatus.set(`Картку переміщено на позицію ${next + 1} з ${items.length}`);
-    if (!items[next + direction]) {
+    if (!moveStep(items, next, direction)) {
       afterNextRender(() => opposite.focus(), { injector: this.injector });
     }
   }
@@ -512,7 +587,7 @@ export class BoardEditorPage {
     const index = this.target();
     const board = this.session.board()!;
     if (index === 'reward' || this.entries().length <= limits[board.type][0]) return;
-    this.changeItems(this.entries().filter((_, i) => i !== index));
+    this.changeItems(removeStep(this.entries(), index));
     this.cardStatus.set('Картку видалено');
     afterNextRender(
       () => {

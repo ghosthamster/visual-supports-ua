@@ -8,6 +8,7 @@ import {
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
+import { isCancelled } from '../../../core/plan-change';
 import { FormatPageSpec, STRIP_GAP_MM, STRIP_WIDTH_MM, WB_BODY_WIDTH_MM } from '../print-formats';
 import { SymbolCard } from '../symbol-card/symbol-card';
 import { PrintToken } from './print-token';
@@ -59,6 +60,7 @@ export class PrintFormatSheet {
               : item?.heading?.trim() || (firstThen ? DEFAULT_FIRST_THEN_HEADINGS[index] : ''),
           color: color ?? '',
           empty: !item?.symbolId,
+          cancelled: isCancelled(item),
         };
       }),
     })),

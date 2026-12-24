@@ -1,14 +1,20 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { CancelMark } from '../boards/cancel-mark';
 import { nearScreen, SymbolLibraryService } from '../../core/services/symbol-library.service';
 
 @Component({
   selector: 'app-preview-symbol',
+  imports: [CancelMark],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@if (src()) {
     <img crossorigin="anonymous" decoding="async" [src]="src()" alt="" (error)="src.set('')" />
+    @if (cancelled()) {
+      <app-cancel-mark />
+    }
   }`,
   styles: `
     :host {
+      position: relative;
       width: 22%;
       max-width: 5rem;
       aspect-ratio: 1;
@@ -31,6 +37,8 @@ import { nearScreen, SymbolLibraryService } from '../../core/services/symbol-lib
 export class PreviewSymbol {
   private readonly library = inject(SymbolLibraryService);
   readonly id = input.required<string | null>();
+  /** The step is cancelled: its picture is crossed out. */
+  readonly cancelled = input(false);
   protected readonly src = signal('');
   private readonly near = nearScreen();
 

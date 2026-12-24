@@ -53,6 +53,18 @@ describe('the same step in a newer version of a board', () => {
     expect(findStep(tokens(5), 3, tokens(3))).toBeUndefined();
   });
 
+  it('finds a step whose neighbour was replaced, and gives nothing for a cancelled one', () => {
+    const now = board([
+      item('a'),
+      { ...item('b'), cancelled: true },
+      { ...item('x'), replaces: true },
+      item('c'),
+    ]);
+    expect(findStep(board(row('abc')), 2, now)).toBe(3);
+    expect(findStep(board(row('abc')), 1, now)).toBeUndefined();
+    expect(sameSteps(row('abc'), now.items)).toEqual([0, 1, undefined, 2]);
+  });
+
   it('pairs every card at most once', () => {
     expect(sameSteps(row('aab'), row('baaa'))).toEqual([2, 0, 1, undefined]);
   });

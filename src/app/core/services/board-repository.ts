@@ -3,7 +3,8 @@ import { liveQuery } from 'dexie';
 import { stamped, withoutContentEdit } from '../content-edit';
 import type { Board, BoardItem, BoardType, ScheduleShowMode, SymbolRecord } from '../models';
 import { type PictureSwap, swapPicture } from '../picture-swap';
-import { parseDays, resetProgress, resizeWeek } from '../week';
+import { isCancelled, tidyPlan } from '../plan-change';
+import { parseDays, resetProgress, resizeWeek, usualBoard } from '../week';
 import { boardRecordingIds, type RecordingRecord, withoutRecording } from '../recording';
 import { APP_DB } from './app-db';
 import { type CopyFor, copyTitleFor, newId } from './record-utils';
@@ -83,7 +84,8 @@ export function clearBoardSymbols(
   const shape = board.style.tokenShape;
   const cleared: Board = {
     ...board,
-    items: board.items.map(clear),
+    // An empty place is not cancelled, and nothing stands in for it.
+    items: tidyPlan(board.items.map(clear)),
     style: {
       ...board.style,
       ...(shape && symbolIds.has(shape) ? { tokenShape: 'star' } : {}),
@@ -277,7 +279,8 @@ export class BoardRepository {
             item.symbolId !== expected.symbolId ||
             item.label !== expected.label ||
             item.heading !== expected.heading ||
-            item.color !== expected.color
+            item.color !== expected.color ||
+            isCancelled(item) !== isCancelled(expected)
           );
         })
       ) {
@@ -364,12 +367,12 @@ export class BoardRepository {
 
   /**
    * A copy with the same content, for the same child or another one, without ticks, tokens or a
-   * choice; the teacher's recordings, if any, are shared with it.
+   * choice, and with the usual plan; the teacher's recordings, if any, are shared with it.
    */
   async duplicate(id: string, copyFor?: CopyFor): Promise<Board> {
     const { boards, childProfiles } = this.db;
     return this.db.transaction('rw', this.referenceTables(), async () => {
-      const board = await this.withoutDeadReferences(await this.requireBoard(id));
+      const board = usualBoard(await this.withoutDeadReferences(await this.requireBoard(id)));
       if (copyFor && !(await childProfiles.get(copyFor))) throw new Error('Профіль не знайдено.');
       const childProfileId = copyFor === undefined ? board.childProfileId : (copyFor ?? undefined);
       const siblings = await boards

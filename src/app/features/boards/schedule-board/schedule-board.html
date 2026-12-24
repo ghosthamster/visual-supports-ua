@@ -19,7 +19,7 @@
         @if (pageBadge()) {
           <span class="page-badge">{{ pageBadge() }}</span>
         }
-        @if (mode() === 'show' && !isStepMode()) {
+        @if (mode() === 'show' && !isStepMode() && !nothingToDo()) {
           <span class="progress-badge" aria-live="polite">
             Готово: {{ doneCount() }} / {{ filledCount() }}
           </span>
@@ -31,6 +31,7 @@
       <app-schedule-step-mode
         [style]="style()"
         [cardSize]="cardSize()"
+        [steps]="shownSteps()"
         [filledSteps]="filledSteps()"
         [showCelebration]="showCelebration()"
         (toggleDone)="onToggleDone($event)"
@@ -41,7 +42,7 @@
       <app-schedule-now-next
         [style]="style()"
         [cardSize]="cardSize()"
-        [filledSteps]="filledSteps()"
+        [steps]="shownSteps()"
         [currentStep]="currentStep()"
         [nextStep]="nextStep()"
         [allDone]="allDone()"
@@ -64,28 +65,44 @@
             @if (mode() !== 'show' || !step.isEmpty) {
               <li
                 class="schedule-row"
+                [class.is-cancelled]="step.status === 'cancelled'"
                 [class.is-current]="mode() === 'show' && step.status === 'current'"
                 [class.is-done-step]="mode() === 'show' && step.status === 'done'"
-                [class.is-upcoming]="mode() === 'show' && (step.status === 'next' || step.status === 'upcoming')"
+                [class.is-upcoming]="
+                  mode() === 'show' && (step.status === 'next' || step.status === 'upcoming')
+                "
               >
                 <div class="step-side">
                   <span class="step-index" aria-hidden="true">
                     @if (mode() === 'show' && step.status === 'done') {
                       ✓
                     } @else {
-                      {{ mode() === 'show' ? step.filledNumber : step.index + 1 }}
+                      {{ mode() === 'show' ? (step.filledNumber ?? '–') : step.index + 1 }}
                     }
                   </span>
                   @if (mode() === 'show' && step.item.recordingId) {
-                    <ng-container
-                      *ngTemplateOutlet="listen; context: { $implicit: step }"
-                    />
+                    <ng-container *ngTemplateOutlet="listen; context: { $implicit: step }" />
                   }
                 </div>
 
                 <div class="step-card-wrap">
-                  @if (mode() === 'show' && step.status === 'current') {
-                    <span class="step-now-tag">Зараз</span>
+                  @if (
+                    mode() === 'show' &&
+                    (step.status === 'current' || step.status === 'cancelled' || step.instead)
+                  ) {
+                    <span class="step-tags">
+                      @if (step.status === 'current') {
+                        <span class="step-now-tag">Зараз</span>
+                      } @else if (step.status === 'cancelled') {
+                        <span class="step-now-tag step-cancelled-tag">{{ cancelledWord }}</span>
+                      }
+                      @if (step.instead) {
+                        <!-- The button under it says the whole sentence. -->
+                        <span class="step-instead" aria-hidden="true"
+                          >Замість «{{ step.instead }}»</span
+                        >
+                      }
+                    </span>
                   }
                   <app-symbol-card
                     [imageUrl]="step.imageUrl"
@@ -97,6 +114,8 @@
                     [heading]="step.item.heading ?? ''"
                     [stepColor]="step.item.color ?? ''"
                     [done]="step.item.done"
+                    [cancelled]="step.status === 'cancelled'"
+                    [instead]="step.instead"
                     [highlighted]="mode() === 'show' && step.status === 'current'"
                     [layout]="mode() === 'show' ? 'horizontal' : 'vertical'"
                     [empty]="step.isEmpty"
@@ -111,15 +130,15 @@
 
                 @if (showDoneColumn()) {
                   <div class="done-slot" [class.is-filled]="!step.isEmpty && step.item.done">
-                    @if (mode() === 'show' && !step.isEmpty) {
+                    @if (mode() === 'show' && step.filledNumber) {
                       <button
                         type="button"
                         class="done-slot-btn"
                         [attr.aria-pressed]="step.item.done"
                         [attr.aria-label]="
                           step.item.done
-                            ? 'Зняти позначку Готово для кроку ' + (step.filledNumber ?? step.index + 1)
-                            : 'Позначити Готово для кроку ' + (step.filledNumber ?? step.index + 1)
+                            ? 'Зняти позначку Готово для кроку ' + step.filledNumber
+                            : 'Позначити Готово для кроку ' + step.filledNumber
                         "
                         (click)="onTapDone(step.index, $event)"
                       >
@@ -170,6 +189,8 @@
                       [heading]="step.item.heading ?? ''"
                       [stepColor]="step.item.color ?? ''"
                       [done]="step.item.done"
+                      [cancelled]="step.status === 'cancelled'"
+                      [instead]="step.instead"
                       [empty]="step.isEmpty"
                       [highContrast]="style().highContrast"
                       mode="print"
@@ -210,17 +231,19 @@
               @if (mode() !== 'show' || !step.isEmpty) {
                 <li
                   class="schedule-col"
-                  [style.--word-ems]="fitsWords() ? wordEms()[step.filledNumber! - 1] : null"
+                  [style.--word-ems]="fitsWords() ? wordEms().get(step.index) : null"
                   [class.is-current]="mode() === 'show' && step.status === 'current'"
                   [class.is-done-step]="mode() === 'show' && step.status === 'done'"
-                  [class.is-upcoming]="mode() === 'show' && (step.status === 'next' || step.status === 'upcoming')"
+                  [class.is-upcoming]="
+                    mode() === 'show' && (step.status === 'next' || step.status === 'upcoming')
+                  "
                 >
                   <div class="col-meta">
                     <span class="step-index" aria-hidden="true">
                       @if (mode() === 'show' && step.status === 'done') {
                         ✓
                       } @else {
-                        {{ mode() === 'show' ? step.filledNumber : step.index + 1 }}
+                        {{ mode() === 'show' ? (step.filledNumber ?? '–') : step.index + 1 }}
                       }
                     </span>
                     @if (mode() === 'show' && step.item.recordingId) {
@@ -239,6 +262,8 @@
                     [heading]="step.item.heading ?? ''"
                     [stepColor]="step.item.color ?? ''"
                     [done]="step.item.done"
+                    [cancelled]="step.status === 'cancelled'"
+                    [instead]="step.instead"
                     [highlighted]="mode() === 'show' && step.status === 'current'"
                     [empty]="step.isEmpty"
                     [highContrast]="style().highContrast"

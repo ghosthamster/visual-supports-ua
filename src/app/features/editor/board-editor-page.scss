@@ -142,6 +142,40 @@ app-board-editor-page {
       flex-shrink: 0;
     }
   }
+  .cancelled-tag {
+    padding: 0 var(--space-2);
+    border: var(--border-width) solid currentColor;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-sm);
+  }
+  .plan-changed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+    p {
+      flex: 1 1 16rem;
+      margin: 0;
+    }
+  }
+  .plan-change {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-block: var(--space-4);
+    h3,
+    p {
+      flex: 1 0 100%;
+      margin: 0;
+    }
+    h3 {
+      font-size: var(--text-base);
+    }
+    button {
+      flex: auto;
+    }
+  }
   .index {
     display: grid;
     place-items: center;

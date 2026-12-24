@@ -294,6 +294,20 @@ describe('board card recordings', () => {
       },
     );
 
+    it('a file with a cancelled step but no recordings says nothing about them', async () => {
+      const id = await clip();
+      const board = await schedule(card(id), card(), card());
+      const data = await json();
+      delete data.boards[0].items[0].recordingId;
+      data.boards[0].items[1].cancelled = true;
+      data.boards[0].updatedAt += 10;
+      const patch = { schemaVersion: 12, recordings: [] };
+      await backups.importBackup(file({ ...data, ...patch }), 'merge');
+      const { items } = await stored(board.id);
+      expect(items[0].recordingId).toBe(id);
+      expect(items[1].cancelled).toBe(true);
+    });
+
     it('a merge of a file without recordings keeps the clip a copied day shares', async () => {
       const [shared, own] = [await clip(1), await clip(2)];
       const week = await boards.create('week', {}, (board) => ({

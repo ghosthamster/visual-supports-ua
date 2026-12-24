@@ -9,6 +9,9 @@ export interface ScheduleStep {
   /** The step has the teacher's voice (the recording itself is not stored). */
   recorded?: boolean;
   done?: boolean;
+  cancelled?: true;
+  /** Stands in for the cancelled step before it. */
+  replaces?: true;
 }
 
 /** Stores a schedule with photos, as the board editor would. Open a page of the app first. */
@@ -23,11 +26,13 @@ export async function storeSchedule(
     id,
     type: 'schedule',
     title,
-    items: steps.map(({ label, photo, recorded, done }, i) => ({
+    items: steps.map(({ label, photo, recorded, done, cancelled, replaces }, i) => ({
       symbolId: photo ? `photo:${id}-${i}` : null,
       label,
       done: !!done,
       ...(recorded && { recordingId: `voice-${i}` }),
+      ...(cancelled && { cancelled }),
+      ...(replaces && { replaces }),
     })),
     style: {
       symbolSize: 'M',

@@ -17,6 +17,8 @@ import { RepeatedTap } from '../../../core/repeated-tap';
 import { KidReturn } from '../../kid-home/kid-return';
 import { KidSession } from '../../kid-home/kid-session';
 import { reducedMotionSignal } from '../board-motion';
+import { insteadText } from '../../../core/plan-change';
+import { PlanChangeNote } from './plan-change-note';
 import { SymbolCard } from '../symbol-card/symbol-card';
 import { VoiceIcon } from '../voice-icon';
 import { nextPosition, resolvePosition, stepKeyAction, stepProgressLabel } from '../schedule-step';
@@ -29,7 +31,7 @@ import { ScheduleStep } from './schedule-now-next';
  */
 @Component({
   selector: 'app-schedule-step-mode',
-  imports: [KidReturn, SymbolCard, VoiceIcon],
+  imports: [KidReturn, PlanChangeNote, SymbolCard, VoiceIcon],
   styleUrl: './schedule-step-mode.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -77,6 +79,13 @@ import { ScheduleStep } from './schedule-now-next';
           }
         </ol>
       </div>
+
+      @if (off().length) {
+        <app-plan-change-note [cancelled]="off()" />
+      }
+      @if (replaced(); as old) {
+        <app-plan-change-note [cancelled]="[old]" [next]="shown()[0].label" />
+      }
 
       <div class="step-stage">
         @for (step of shown(); track step.index) {
@@ -133,7 +142,9 @@ export class ScheduleStepMode {
 
   readonly style = input.required<BoardStyle>();
   readonly cardSize = input.required<SymbolSize>();
-  /** Filled steps only, in schedule order. */
+  /** Every step with a picture, the cancelled ones too. */
+  readonly steps = input<readonly ScheduleStep[]>([]);
+  /** The steps to do, in schedule order. */
   readonly filledSteps = input.required<readonly ScheduleStep[]>();
   /** While the shared celebration overlay is up it owns the keyboard. */
   readonly showCelebration = input<boolean>(false);
@@ -188,7 +199,31 @@ export class ScheduleStepMode {
   protected readonly currentSuffix = computed(() => {
     const step = this.shown()[0];
     const text = step?.label.trim() || step?.item.heading?.trim();
-    return text ? `: ${text}` : '';
+    if (!text) return '';
+    return `: ${step.instead ? insteadText(step.instead, text) : text}`;
+  });
+
+  /** The cancelled step this one stands in for. */
+  protected readonly replaced = computed(() => {
+    const [step] = this.shown();
+    return step?.instead ? this.steps().find(({ index }) => index === step.index - 1) : undefined;
+  });
+  /**
+   * The other cancelled steps between the step before and this one, so that none leaves the plan
+   * unseen. After the last step there is no other place to tell of them.
+   */
+  protected readonly off = computed(() => {
+    const todo = this.filledSteps();
+    const at = this.position();
+    const from = todo[at - 1]?.index ?? -1;
+    const to = todo[at + 1] ? todo[at].index : Infinity;
+    return this.steps().filter(
+      (step) =>
+        step.status === 'cancelled' &&
+        step.index > from &&
+        step.index < to &&
+        step !== this.replaced(),
+    );
   });
 
   constructor() {

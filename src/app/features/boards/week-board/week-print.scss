@@ -70,11 +70,21 @@ p {
     flex-direction: column-reverse;
   }
 }
-img {
+.picture {
+  position: relative;
   width: 100%;
   min-height: 0;
   flex: 1 1 0;
+}
+img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  .cancelled & {
+    opacity: 0.5;
+  }
 }
 /* The font size and the number of lines come from `fitLabel`, so whole words fit. */
 span {
