@@ -107,6 +107,21 @@ describe('ScheduleStepMode', () => {
     }
   });
 
+  it('stays on its step when another tab puts a new one before it', () => {
+    setup([false, false, false]);
+    button('Готово, далі').click();
+    fixture.detectChanges();
+    expect(label()).toBe('КРОК 2');
+    const [first, ...rest] = makeSteps([true, false, false]);
+    const added = { ...makeSteps([true])[0], key: 9, label: 'Новий' };
+    const steps = [added, first, ...rest].map((step, index) => ({ ...step, index }));
+    fixture.componentRef.setInput('filledSteps', steps);
+    fixture.detectChanges();
+    expect(label()).toBe('КРОК 2');
+    button('Готово, далі').click();
+    expect(toggled).toEqual([0, 2]);
+  });
+
   it('shows one big card with «Крок 1 з 3» and a dot per step', () => {
     setup([false, false, false]);
     expect(progress()).toBe('Крок 1 з 3');

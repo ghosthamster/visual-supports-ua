@@ -152,8 +152,11 @@ export class ScheduleStepMode {
   private readonly nextBtn = viewChild<ElementRef<HTMLButtonElement>>('nextBtn');
   private readonly againBtn = viewChild<ElementRef<HTMLButtonElement>>('againBtn');
 
-  /** Where the teacher moved to; null follows the board's done state (start or resume). */
-  private readonly chosen = signal<number | null>(null);
+  /**
+   * Where the teacher moved to; null follows the board's done state (start or resume). An edit in
+   * another tab may move the step, so it is found by its key; the finish screen has none.
+   */
+  private readonly chosen = signal<{ position: number; key?: number } | null>(null);
   private previousDone = 0;
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
 
@@ -163,9 +166,12 @@ export class ScheduleStepMode {
 
   /** 0-based index among the filled steps; `total` is the finish screen. */
   protected readonly position = computed(() => {
+    const steps = this.filledSteps();
+    const chosen = this.chosen();
+    const at = chosen ? steps.findIndex(({ key }) => key === chosen.key) : -1;
     return resolvePosition(
-      this.chosen(),
-      this.filledSteps().map((step) => !!step.item.done),
+      at >= 0 ? at : (chosen?.position ?? null),
+      steps.map((step) => !!step.item.done),
     );
   });
   protected readonly finished = computed(
@@ -252,13 +258,17 @@ export class ScheduleStepMode {
     const done = steps.map((entry) => !!entry.item.done);
     done[position] = true;
     this.leaveStep();
-    this.chosen.set(nextPosition(done, position));
+    this.choose(nextPosition(done, position));
+  }
+
+  private choose(position: number): void {
+    this.chosen.set({ position, key: this.filledSteps()[position]?.key });
   }
 
   protected back(): void {
     const target = Math.max(0, this.position() - 1);
     this.leaveStep();
-    this.chosen.set(target);
+    this.choose(target);
     // «Назад» is disabled on the first step; do not leave the keyboard on a dead button.
     const back = this.backBtn()?.nativeElement;
     if (target === 0 && back && this.document.activeElement === back) {
