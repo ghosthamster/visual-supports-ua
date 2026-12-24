@@ -225,6 +225,32 @@ test('two deletes in a row offer to bring back the last board only', async ({ pa
   await expect(page.getByText('Дошку повернуто.')).toBeVisible();
 });
 
+test('«Видалити всі дані» in another tab ends the offer to bring a board back', async ({
+  page,
+  context,
+}) => {
+  await newBoard(page);
+  await page.goto('/');
+  const card = page.locator('app-board-card').first();
+  await card.getByRole('button', { name: /^Інші дії/ }).click();
+  await card.getByRole('button', { name: 'Видалити', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Видалити дошку' })
+    .getByRole('button', { name: 'Видалити', exact: true })
+    .click();
+  const undo = page.getByRole('button', { name: 'Повернути дошку' });
+  await expect(undo).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto('/settings');
+  await other.getByRole('button', { name: 'Видалити всі дані' }).first().click();
+  const dialog = other.getByRole('dialog', { name: /Видалити/ });
+  await dialog.getByRole('textbox').fill('ВИДАЛИТИ');
+  await dialog.getByRole('button', { name: /^Видалити/ }).click();
+  await expect(other.getByText('Усі локальні дані видалено.')).toBeVisible();
+  await expect(undo).toHaveCount(0);
+});
+
 test('without a network a ready board says why it has no pictures, then shows them', async ({
   page,
 }) => {
