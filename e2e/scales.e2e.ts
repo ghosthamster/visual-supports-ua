@@ -160,7 +160,7 @@ test('backup round-trip preserves scales across delete-all and restore', async (
   const restoreDialog = page.getByRole('dialog', { name: 'Відновити дані' });
   await expect(restoreDialog).toContainText('шкал — 1');
   await restoreDialog.getByRole('button', { name: 'Об’єднати' }).click();
-  await expect(page.getByText('Дані відновлено.')).toBeVisible();
+  await expect(page.getByText('Дані об’єднано.')).toBeVisible();
 
   // Confirm restored scale is back in /scales.
   await page.goto('/scales');

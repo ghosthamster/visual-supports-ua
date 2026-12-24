@@ -3,6 +3,8 @@ import { TalkCell } from '../../core/talk-board';
 import { createCardItemFromEntry, resolveVocabularyEntry } from '../card-sets/card-sets.data';
 
 export interface Topic {
+  /** The address of its public page, `/talk/ready/<id>`: never change one that is live. */
+  id: string;
   title: string;
   words: string[];
   preview: number;
@@ -10,6 +12,7 @@ export interface Topic {
 
 export const TOPICS: Topic[] = [
   {
+    id: 'canteen',
     title: 'Їдальня',
     preview: 4,
     words: [
@@ -28,6 +31,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'lesson',
     title: 'Урок',
     preview: 4,
     words: [
@@ -46,6 +50,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'toilet',
     title: 'Туалет і гігієна',
     preview: 8,
     words: [
@@ -64,6 +69,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'playground',
     title: 'Майданчик',
     preview: 4,
     words: [
@@ -82,6 +88,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'feelings',
     title: 'Мої почуття',
     preview: 0,
     words: [
@@ -100,6 +107,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'core-words',
     title: 'Базові слова',
     preview: 6,
     words: [
@@ -118,6 +126,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'morning',
     title: 'Ранок удома',
     preview: 8,
     words: [
@@ -140,6 +149,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'walk',
     title: 'Прогулянка',
     preview: 4,
     words: [
@@ -162,6 +172,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'shop',
     title: 'Магазин',
     preview: 6,
     words: [
@@ -192,6 +203,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'doctor',
     title: 'Лікар',
     preview: 6,
     words: [
@@ -222,6 +234,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'celebration',
     title: 'Свято',
     preview: 4,
     words: [
@@ -244,6 +257,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'sensory-break',
     title: 'Сенсорна перерва',
     preview: 7,
     words: [
@@ -266,6 +280,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'hairdresser',
     title: 'Перукарня',
     preview: 4,
     words: [
@@ -284,6 +299,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'swimming-pool',
     title: 'Басейн',
     preview: 4,
     words: [
@@ -306,6 +322,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'shelter',
     title: 'Укриття',
     preview: 4,
     words: [
@@ -328,6 +345,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'transport',
     title: 'Транспорт',
     preview: 5,
     words: [
@@ -350,6 +368,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'playing-with-friends',
     title: 'Ігри з друзями',
     preview: 4,
     words: [
@@ -372,6 +391,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'drawing',
     title: 'Малювання',
     preview: 4,
     words: [
@@ -394,6 +414,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'music',
     title: 'Музика',
     preview: 4,
     words: [
@@ -416,6 +437,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'clothes',
     title: 'Одяг',
     preview: 4,
     words: [
@@ -438,6 +460,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'bathroom',
     title: 'Ванна',
     preview: 4,
     words: [
@@ -460,6 +483,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'sleep',
     title: 'Сон',
     preview: 4,
     words: [
@@ -478,6 +502,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'kitchen',
     title: 'Кухня',
     preview: 4,
     words: [
@@ -500,6 +525,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'library',
     title: 'Бібліотека',
     preview: 4,
     words: [
@@ -518,6 +544,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'travel',
     title: 'Подорож',
     preview: 4,
     words: [
@@ -540,6 +567,15 @@ export const TOPICS: Topic[] = [
     ],
   },
 ];
+
+export function findTopic(id: string | null | undefined): Topic | undefined {
+  return TOPICS.find((topic) => topic.id === id);
+}
+
+/** The title of a ready topic's own page in the browser tab, search results and link previews. */
+export function topicPageTitle(topic: Topic): string {
+  return `Дошка спілкування «${topic.title}»`;
+}
 
 export function starter(topic: Topic) {
   const pictures: SymbolRecord[] = [];

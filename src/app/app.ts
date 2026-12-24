@@ -41,6 +41,7 @@ export type NavIcon =
   | 'timer'
   | 'kid'
   | 'shelter'
+  | 'start'
   | 'settings'
   | 'about';
 
@@ -96,6 +97,7 @@ export const MORE_NAV_ITEMS: readonly NavItem[] = [
     matchPrefixes: ['/vocabulary'],
     group: 'cards',
   },
+  { path: '/start', label: 'Як почати', icon: 'start', group: 'app' },
   { path: '/settings', label: 'Налаштування', icon: 'settings', group: 'app' },
   { path: '/about', label: 'Про проєкт', icon: 'about', group: 'app' },
 ];

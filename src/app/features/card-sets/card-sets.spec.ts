@@ -3,7 +3,12 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
-import { CARD_SETS_PRESETS, CARD_SETS_PRINT_SETTINGS_KEY } from './card-sets.data';
+import { CARD_SET_CHANGES_KEY, loadCardSet, saveCardSet } from './card-set-changes';
+import {
+  CARD_SETS_PRESETS,
+  CARD_SETS_PRINT_SETTINGS_KEY,
+  resolvePresetCards,
+} from './card-sets.data';
 import { CARD_SETS_ROUTES } from './card-sets.routes';
 
 describe('Card sets feature', () => {
@@ -196,7 +201,7 @@ describe('Card sets feature', () => {
     expect(legend?.textContent).toContain('Прохання');
   });
 
-  it('remembers print settings between visits but not the card selection', async () => {
+  it('remembers print settings between visits and the changed cards of each set', async () => {
     await harness.navigateByUrl('/sets/requests');
     const el = harness.routeNativeElement as HTMLElement;
 
@@ -211,14 +216,76 @@ describe('Card sets feature', () => {
     expect(stored.size).toBe('L');
     expect(stored.coloredBorder).toBe(true);
 
-    // A fresh visit restores the settings, while every card is selected again.
+    // A fresh visit restores the settings and the cards; another set is as it was.
     await harness.navigateByUrl('/sets');
     await harness.navigateByUrl('/sets/requests');
     const fresh = harness.routeNativeElement as HTMLElement;
     const active = fresh.querySelector('.seg-btn.is-active .seg-main');
     expect(active?.textContent).toContain('L (2×3)');
     expect(fresh.querySelector('.fitzgerald-legend')).not.toBeNull();
-    expect(fresh.querySelectorAll('.card-tile[aria-pressed="true"]')).toHaveLength(12);
+    expect(fresh.querySelectorAll('.card-tile[aria-pressed="true"]')).toHaveLength(11);
+    expect(fresh.querySelectorAll('.print-only .print-card')).toHaveLength(11);
+    await harness.navigateByUrl('/sets/emotions');
+    const other = harness.routeNativeElement as HTMLElement;
+    expect(other.querySelectorAll('.card-tile[aria-pressed="false"]')).toHaveLength(0);
+  });
+
+  it('brings the ready set back, and the changes too after a wrong tap', async () => {
+    localStorage.setItem(
+      CARD_SET_CHANGES_KEY,
+      JSON.stringify({ requests: { added: ['кіт'], off: ['ще', 'кіт'] } }),
+    );
+    await harness.navigateByUrl('/sets/requests');
+    const el = harness.routeNativeElement as HTMLElement;
+    const reset = el.querySelector<HTMLButtonElement>('.reset-btn')!;
+    const badge = () => el.querySelector('.summary-badge')?.textContent;
+    expect(badge()).toContain('Обрано 11 із 13');
+    expect(reset.textContent).toContain('Повернути початковий набір');
+
+    reset.click();
+    harness.detectChanges();
+    expect(badge()).toContain('Обрано 12 із 12');
+    expect(localStorage.getItem(CARD_SET_CHANGES_KEY)).toBeNull();
+    expect(reset.textContent).toContain('Повернути мої зміни');
+
+    reset.click();
+    harness.detectChanges();
+    expect(badge()).toContain('Обрано 11 із 13');
+    expect(JSON.parse(localStorage.getItem(CARD_SET_CHANGES_KEY)!)).toEqual({
+      requests: { added: ['кіт'], off: ['ще', 'кіт'] },
+    });
+
+    // The way back ends with the next change.
+    reset.click();
+    harness.detectChanges();
+    const first = el.querySelector<HTMLButtonElement>('.card-tile')!;
+    first.click();
+    first.click();
+    harness.detectChanges();
+    expect(reset.classList).toContain('is-idle');
+  });
+
+  it('opens a set in spite of damaged or foreign stored changes', async () => {
+    const { requests } = Object.fromEntries(CARD_SETS_PRESETS.map((set) => [set.id, set]));
+    const ready = resolvePresetCards(requests);
+    for (const stored of [
+      '{',
+      'null',
+      '[]',
+      '5',
+      '{"requests":null}',
+      '{"requests":[1]}',
+      '{"requests":{"added":"кіт","off":7}}',
+      '{"requests":{"added":[null,{},"немає такого слова","ще"],"off":[3,"кіт"]}}',
+    ]) {
+      localStorage.setItem(CARD_SET_CHANGES_KEY, stored);
+      expect(loadCardSet(requests, localStorage), stored).toEqual(ready);
+    }
+    expect(loadCardSet(requests, null)).toEqual(ready);
+    // Saving over a damaged value works too.
+    localStorage.setItem(CARD_SET_CHANGES_KEY, '{');
+    saveCardSet(requests, [{ ...ready[0], enabled: false }, ...ready.slice(1)], localStorage);
+    expect(loadCardSet(requests, localStorage)[0].enabled).toBe(false);
   });
 
   it('shows a not-found state for an unknown set id', async () => {

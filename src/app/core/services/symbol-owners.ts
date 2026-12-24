@@ -1,4 +1,5 @@
 import type { EntityTable } from 'dexie';
+import type { DatedItem } from '../content-edit';
 import type { AppDb } from '../db';
 import {
   clearKeyringSymbol,
@@ -38,10 +39,7 @@ export interface SymbolUsage {
 
 export type SymbolUsageKey = keyof SymbolUsage;
 
-export interface OwnerItem {
-  id: string;
-  updatedAt: number;
-}
+export type OwnerItem = DatedItem;
 
 /** One kind of item that shows pictures of the library. */
 export interface SymbolOwner<T extends OwnerItem = OwnerItem> {

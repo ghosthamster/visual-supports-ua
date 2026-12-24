@@ -1,0 +1,73 @@
+<a class="back-link" [routerLink]="back().path">← {{ back().title }}</a>
+
+@if (found()) {
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>{{ heading() }}</h1>
+      <p class="page-head__sub">{{ summary() }}</p>
+    </div>
+    <div class="page-head__actions">
+      <button
+        type="button"
+        class="primary"
+        [attr.aria-disabled]="creating()"
+        aria-describedby="copy-hint"
+        (click)="create()"
+      >
+        {{ creating() ? 'Створюємо…' : 'Створити свою копію' }}
+      </button>
+    </div>
+  </header>
+  <p id="copy-hint">
+    У своїй копії можна змінити картинки й підписи, показати її дитині на екрані або надрукувати.
+  </p>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+
+  <ol class="cards" aria-label="Картки">
+    <!-- A new picture gets a new <img>: one hidden after a failed load must not stay hidden. -->
+    @for (card of cards(); track $index + card.src) {
+      <li class="vs-card" [class.wide]="card.text" [style.border-inline-start-color]="card.color">
+        <img
+          crossorigin="anonymous"
+          [src]="card.src"
+          alt=""
+          width="300"
+          height="300"
+          loading="lazy"
+          (error)="hide($event)"
+        />
+        <span class="copy">
+          @if (card.place) {
+            <small>{{ card.place }}</small>
+          }
+          <strong>{{ card.label }}</strong>
+          @if (card.text) {
+            <span>{{ card.text }}</span>
+          }
+        </span>
+      </li>
+    }
+  </ol>
+  <p>{{ use() }}</p>
+  <p>
+    Пам’ятка для дорослих:
+    <a class="inline" routerLink="/start">Візуальний розклад: як почати</a>
+  </p>
+  <small>{{ attribution }}</small>
+} @else {
+  <h1>Сторінку не знайдено</h1>
+  <p>Можливо, адресу скопійовано не повністю.</p>
+}
+
+<section aria-labelledby="others">
+  <h2 id="others">{{ othersTitle() }}</h2>
+  <ul class="others">
+    @for (item of others(); track item.path) {
+      <li>
+        <a [routerLink]="item.path">{{ item.title }}</a>
+      </li>
+    }
+  </ul>
+</section>

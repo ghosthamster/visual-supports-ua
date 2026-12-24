@@ -1,0 +1,86 @@
+:host {
+  max-width: 60rem;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4, 16px);
+}
+
+.back-link {
+  justify-self: start;
+  padding-inline: 0;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--space-3, 12px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards li {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: var(--space-2, 8px);
+  padding: var(--space-3, 12px);
+  text-align: center;
+}
+
+/* A scale's level: the picture beside its text, one level in a row, with its colour at the edge. */
+.cards li.wide {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--space-2, 8px) var(--space-4, 16px);
+  border-inline-start-width: 0.75rem;
+  text-align: start;
+
+  /* With large text on a phone the words go under the picture. */
+  .copy {
+    flex: 1 1 11rem;
+  }
+}
+
+.cards img {
+  width: 100%;
+  max-width: 7rem;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--color-pictogram-bg, white);
+}
+
+.cards li.wide img {
+  width: 6rem;
+}
+
+.copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.inline {
+  min-height: 0;
+  padding: 0.6rem 0;
+  text-decoration: underline;
+}
+
+.others {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 0 var(--space-4, 16px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.others a {
+  justify-content: flex-start;
+  padding-inline: 0;
+}

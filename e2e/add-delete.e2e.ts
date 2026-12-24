@@ -1738,7 +1738,9 @@ async function importBackup(page: Page, file: string, mode: 'merge' | 'replace')
     await dialog.getByLabel('Введіть ЗАМІНИТИ для підтвердження').fill('ЗАМІНИТИ');
     await dialog.getByRole('button', { name: 'Підтвердити заміну' }).click();
   }
-  await expect(page.getByText('Дані відновлено.')).toBeVisible();
+  await expect(
+    page.getByText(mode === 'merge' ? 'Дані об’єднано.' : 'Дані відновлено.'),
+  ).toBeVisible();
 }
 
 test.describe('restoring a backup', () => {

@@ -30,6 +30,7 @@ import {
   resolveKidTiles,
 } from '../../features/kid-home/kid-home-config';
 import { KidHomeStore } from '../../features/kid-home/kid-home-store';
+import { type DatedItem, stampedOver, withSafeContentEdit } from '../content-edit';
 import { announceDataCleared } from '../data-cleared';
 import { inMemory, readablePicture } from '../in-memory';
 import { normalizeNumberShapeSettings } from '../number-shapes';
@@ -54,11 +55,22 @@ import {
   SYMBOL_IMAGE_TYPES,
 } from '../safe-values';
 import { PASSPORT_SECTION_IDS, validPassport } from '../passport';
-import { validKeyringSet, type KeyringSet } from '../keyring';
+import { validKeyringSet } from '../keyring';
 import { clearScaleSymbol, validScale, type Scale } from '../scale';
 import { parseDays } from '../week';
-import { validTalkBoard, type TalkBoard, type TalkCell } from '../talk-board';
+import { validTalkBoard, type TalkBoard } from '../talk-board';
 import { APP_DB } from './app-db';
+import {
+  MERGE_KIND_KEYS,
+  MERGE_KINDS,
+  type MergeChoice,
+  type MergeKindKey,
+  type MergePreview,
+  type MergeRow,
+  newerSide,
+  silentKey,
+  withSpokenWords,
+} from './backup-merge';
 import { clearBoardSymbol } from './board-repository';
 import { newId } from './record-utils';
 import { deleteUnreferencedRecordings } from './recording-cleanup';
@@ -497,12 +509,12 @@ function parseBackup(text: string) {
     );
     return {
       symbols,
-      boards: clean.boards,
-      stories: clean.stories,
-      talkBoards: clean.talkBoards,
-      scales: clean.scales,
-      passports,
-      keyringSets,
+      boards: clean.boards.map(withSafeContentEdit),
+      stories: clean.stories.map(withSafeContentEdit),
+      talkBoards: clean.talkBoards.map(withSafeContentEdit),
+      scales: clean.scales.map(withSafeContentEdit),
+      passports: passports.map(withSafeContentEdit),
+      keyringSets: keyringSets.map(withSafeContentEdit),
       childProfiles,
       settings: cleanSettings(settings),
       // Like the shelter pack, never a reason to reject a file: each tile is rebuilt from the
@@ -639,47 +651,6 @@ function pruneMissingSymbols<
   };
 }
 
-/**
- * A file exported without recordings carries no clip ids at all, and says nothing about them: it
- * never means «the teacher removed the recording». When one of its rows wins a merge, each item
- * gets back a local clip by what it says, never by where it sits: a reordered page or a resized
- * board keeps every clip. `key` is the spoken text of an item. Each local item gives its clip to at
- * most one incoming item, in order, so items share a clip only where they did here (a copied day of
- * a week). An item whose words changed gets none (the old clip would voice the wrong words); that
- * clip stays stored, unused, for the start-up sweep to remove (see the caller).
- */
-function keepLocalClips<T extends { recordingId?: string }>(
-  incoming: readonly (T | null)[],
-  local: readonly (T | null)[],
-  key: (item: T) => string,
-): (T | null)[] {
-  const available = new Map<string, string[]>();
-  for (const item of local) {
-    if (!item?.recordingId) continue;
-    const content = key(item);
-    const clips = available.get(content) ?? [];
-    clips.push(item.recordingId);
-    available.set(content, clips);
-  }
-  // A file that left out only some clips says itself where the others belong.
-  const carried = new Set(recordingIdsOf(incoming));
-  return incoming.map((item) => {
-    if (!item || item.recordingId) return item;
-    const clips = available.get(key(item));
-    while (clips?.length) {
-      const recordingId = clips.shift()!;
-      if (!carried.has(recordingId)) return { ...item, recordingId };
-    }
-    return item;
-  });
-}
-
-const cardKey = (item: BoardItem) => JSON.stringify([item.label?.trim() ?? '', item.symbolId]);
-const cellKey = (cell: TalkCell) => JSON.stringify([cell.label, cell.symbolId]);
-const levelKey = (level: Scale['levels'][number]) =>
-  JSON.stringify([level.label, level.strategy ?? '']);
-const pageKey = (page: StoryPage) => page.text;
-
 async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
   if (a.size !== b.size) return false;
   const [left, right] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]);
@@ -710,6 +681,57 @@ function mergeSymbol(incoming: SymbolRecord, local?: SymbolRecord): SymbolRecord
  * (it lasts until the app is closed), kept this device's own instead, or had nothing to decide.
  */
 export type KidHomeOutcome = 'restored' | 'unsaved' | 'kept' | 'none';
+
+/** What a merge did with the boards, stories and other items of the file. */
+export interface MergeOutcome {
+  /** New here. */
+  added: number;
+  /** The names of this device's older versions that gave way to the file's. */
+  replaced: string[];
+  /** Differed, and this device's version stayed. */
+  kept: number;
+  /** Differed, and the file's version was added next to this device's. */
+  copies: number;
+}
+
+export interface ImportOutcome {
+  kidHome: KidHomeOutcome;
+  /** Absent after a full restore. */
+  merged?: MergeOutcome;
+}
+
+/** A recording of the file next to the one this device has under the same id. */
+type ClipState = 'absent' | 'same' | 'different' | 'unreadable';
+
+interface MergePlan {
+  symbols: { incoming: SymbolRecord; existing?: SymbolRecord }[];
+  rows: MergeRow[];
+  newProfiles: ChildProfile[];
+  recordings: RecordingRecord[];
+  clips: ReadonlyMap<string, ClipState>;
+}
+
+/** An item of the file and one of this device, to compare by their recordings. */
+type VoicePair = Pick<MergeRow, 'kind' | 'incoming'> & { local: DatedItem };
+
+type ParsedBackup = ReturnType<typeof parseBackup>;
+
+/** Whether the file says nothing about the recordings of this kind of item. */
+function silentAbout(kind: MergeKindKey, parsed: ParsedBackup): boolean {
+  return kind === 'boards' ? parsed.withoutBoardRecordings : parsed.withoutRecordings;
+}
+
+/** A board or story may reference a profile that was deleted on the exporting device. */
+function withKnownProfile<T extends { childProfileId?: string }>(
+  known: ReadonlySet<string>,
+): (record: T) => T {
+  return (record) => {
+    if (!record.childProfileId || known.has(record.childProfileId)) return record;
+    const copy = { ...record };
+    delete copy.childProfileId;
+    return copy;
+  };
+}
 
 @Injectable({ providedIn: 'root' })
 export class BackupService {
@@ -906,8 +928,10 @@ export class BackupService {
     );
   }
 
+  /** What is in the file, and how it compares with what is on this device. Changes nothing. */
   async inspectBackup(file: Blob) {
     assertBackupSize(file);
+    const parsed = parseBackup(await file.text());
     const {
       boards,
       stories,
@@ -920,8 +944,9 @@ export class BackupService {
       recordings,
       recordingsOmitted,
       kidTiles,
-    } = parseBackup(await file.text());
-    return {
+    } = parsed;
+    // Counted first: the plan moves and drops references of the parsed records.
+    const counts = {
       boards: boards.length,
       stories: stories.length,
       talkBoards: talkBoards.length,
@@ -937,6 +962,16 @@ export class BackupService {
       recordingsOmitted,
       kidTiles: kidTiles.length,
     };
+    const { rows } = await this.db.transaction('r', this.db.tables, () => this.planMerge(parsed));
+    const merge: MergePreview = {
+      fresh: rows.filter(({ state }) => state === 'fresh').length,
+      differing: rows.flatMap(({ state, kind, local, newer }) =>
+        state === 'differs' && local
+          ? [{ kind, title: MERGE_KINDS[kind].title(local), newer }]
+          : [],
+      ),
+    };
+    return { ...counts, merge };
   }
 
   /** What a full replace would delete on this device. */
@@ -983,12 +1018,15 @@ export class BackupService {
     announceDataCleared();
   }
 
-  /** Keep both photos if the same id refers to different images on the two devices. */
-  private async mergeSymbols(symbols: SymbolRecord[]) {
+  /**
+   * Keep both photos if the same id refers to different images on the two devices: the file's then
+   * gets another id. Only reads; {@link writeSymbols} stores the result.
+   */
+  private async resolveSymbols(symbols: SymbolRecord[]) {
     const local = await this.db.symbols.bulkGet(symbols.map(({ id }) => id));
     const reserved = new Set(symbols.map(({ id }) => id));
     const remap = new Map<string, string>();
-    const merged: SymbolRecord[] = [];
+    const pairs: MergePlan['symbols'] = [];
     for (const [index, incoming] of symbols.entries()) {
       const original = incoming.id;
       let existing = local[index];
@@ -1020,6 +1058,14 @@ export class BackupService {
         reserved.add(incoming.id);
         remap.set(original, incoming.id);
       }
+      pairs.push({ incoming, existing });
+    }
+    return { pairs, remap };
+  }
+
+  private async writeSymbols(pairs: MergePlan['symbols']): Promise<void> {
+    const merged: SymbolRecord[] = [];
+    for (const { incoming, existing } of pairs) {
       const next = mergeSymbol(incoming, existing);
       if (existing?.imageBlob && next.imageBlob === existing.imageBlob) {
         try {
@@ -1035,47 +1081,161 @@ export class BackupService {
       merged.push(next);
     }
     await this.db.symbols.bulkPut(merged);
-    return remap;
   }
 
-  /** Resolve collisions once per clip, touching only the incoming owners that won the merge. */
-  private async mergeRecordings(
-    records: RecordingRecord[],
-    boards: Board[],
-    talkBoards: TalkBoard[],
-    scales: Scale[],
-    stories: Story[],
-  ) {
-    const owners = [
-      ...boards.flatMap((board) => [...board.items, board.reward]),
-      ...talkBoards.flatMap((board) => board.cells),
-      ...scales.flatMap((scale) => scale.levels),
-      ...stories.flatMap((story) => story.pages),
-    ];
-    const used = new Set(recordingIdsOf(owners));
-    const incoming = records.filter(({ id }) => used.has(id));
-    const local = await this.db.recordings.bulkGet(incoming.map(({ id }) => id));
-    const remap = new Map<string, string>();
-    const additions: RecordingRecord[] = [];
-    for (const [i, clip] of incoming.entries()) {
+  private async compareClips(records: readonly RecordingRecord[]) {
+    const local = await this.db.recordings.bulkGet(records.map(({ id }) => id));
+    const states = new Map<string, ClipState>();
+    for (const [i, { id, blob }] of records.entries()) {
       const existing = local[i];
       if (!existing) {
-        additions.push(clip);
+        states.set(id, 'absent');
         continue;
       }
-      // Blob reads are asynchronous outside IndexedDB. Keep the write transaction alive.
-      const same = await Dexie.waitFor(
-        sameBytes(existing.blob, clip.blob).catch(() => 'unreadable' as const),
-      );
-      if (same === true) continue;
-      if (same === 'unreadable') {
-        // Same id and size, but the local file is gone (see inMemory): the backup restores it.
-        additions.push(clip);
-        continue;
+      // Blob reads are asynchronous outside IndexedDB. Keep the transaction alive.
+      const same = await Dexie.waitFor(sameBytes(existing.blob, blob).catch(() => undefined));
+      // Unreadable: same id and size, but the local file is gone (see inMemory).
+      states.set(id, same === undefined ? 'unreadable' : same ? 'same' : 'different');
+    }
+    return states;
+  }
+
+  /**
+   * Which of these pairs with equal words and pictures also have the same recording in every place.
+   * Where the file knows nothing of recordings, it agrees.
+   *
+   * All of them at once, with one read: over a long chain of `await`s that touch no table Dexie
+   * forgets its transaction, and what follows would run outside it.
+   */
+  private async soundAlike(
+    pairs: readonly VoicePair[],
+    { recordings, clips }: Pick<MergePlan, 'recordings' | 'clips'>,
+    parsed: ParsedBackup,
+  ): Promise<ReadonlySet<VoicePair>> {
+    const voicesOf = ({ kind, incoming, local }: VoicePair) => {
+      const { voices } = MERGE_KINDS[kind];
+      const here = voices(local);
+      return voices(incoming).map((item, i) => [item?.recordingId, here[i]?.recordingId] as const);
+    };
+    const keyOf = (theirs: string, mine: string) => JSON.stringify([theirs, mine]);
+    const asked = new Map<string, readonly [string, string]>();
+    for (const [theirs, mine] of pairs.flatMap(voicesOf)) {
+      if (theirs && mine && theirs !== mine) asked.set(keyOf(theirs, mine), [theirs, mine]);
+    }
+    const equal = new Set<string>();
+    if (asked.size) {
+      const byId = new Map(recordings.map((clip) => [clip.id, clip]));
+      const stored = await this.db.recordings.bulkGet([...asked.values()].map(([, mine]) => mine));
+      const compare = [...asked].map(async ([key, [theirs]], i) => {
+        const [clip, own] = [byId.get(theirs), stored[i]];
+        if (clip && own && (await sameBytes(own.blob, clip.blob).catch(() => false)))
+          equal.add(key);
+      });
+      await Dexie.waitFor(Promise.all(compare));
+    }
+    return new Set(
+      pairs.filter((pair) =>
+        voicesOf(pair).every(([theirs, mine]) => {
+          if (theirs === mine) return !theirs || clips.get(theirs) !== 'different';
+          if (!theirs) return silentAbout(pair.kind, parsed);
+          return !!mine && equal.has(keyOf(theirs, mine));
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Compares the file with this device, item by item. Only reads, so the question before a merge
+   * and the merge itself go by the same rules. Call it inside a transaction over all tables: a
+   * merge plans again under its write lock, because another tab may have saved something since.
+   */
+  private async planMerge(parsed: ParsedBackup): Promise<MergePlan> {
+    const db = this.db;
+    // Pictures count as present when the file or this device has them (a pictogram id means the
+    // same picture everywhere; photos are only trusted from the file).
+    const knownSymbols = new Set(parsed.symbols.map(({ id }) => id));
+    for (const id of await db.symbols.where('source').notEqual('photo').primaryKeys()) {
+      knownSymbols.add(id);
+    }
+    const file = pruneMissingSymbols(parsed, knownSymbols);
+    const { pairs, remap } = await this.resolveSymbols(parsed.symbols);
+    const mapId = (id: string) => remap.get(id) ?? id;
+    for (const profile of file.childProfiles) {
+      profile.favouriteRewardSymbolIds = profile.favouriteRewardSymbolIds.map(mapId);
+    }
+    // Profiles have no date, so local profiles win and only new ones are added.
+    const localProfiles = new Set(await db.childProfiles.toCollection().primaryKeys());
+    const newProfiles = file.childProfiles.filter(({ id }) => !localProfiles.has(id));
+    const knownProfiles = new Set([...localProfiles, ...newProfiles.map(({ id }) => id)]);
+    const items: Record<MergeKindKey, DatedItem[]> = {
+      ...file,
+      boards: file.boards.map(withKnownProfile(knownProfiles)),
+      stories: file.stories.map(withKnownProfile(knownProfiles)),
+    };
+    // The file may carry clips nothing uses; take only the ones a card, cell, level or page does.
+    const recordings = usedRecordings(
+      parsed.recordings,
+      file.boards,
+      file.talkBoards,
+      file.scales,
+      file.stories,
+    );
+    const clips = await this.compareClips(recordings);
+    const there = new Map(pairs.map(({ incoming }) => [incoming.id, incoming.labelUk]));
+    const here = new Map(
+      pairs.map(({ incoming, existing }) => [
+        incoming.id,
+        existing?.labelUk.trim() ? existing.labelUk : incoming.labelUk,
+      ]),
+    );
+
+    const rows: MergeRow[] = [];
+    const alike: VoicePair[] = [];
+    for (const kind of MERGE_KIND_KEYS) {
+      const { table, mapPictures } = MERGE_KINDS[kind];
+      const locals = await table(db).bulkGet(items[kind].map(({ id }) => id));
+      for (const [i, item] of items[kind].entries()) {
+        // Parsed objects only. This device's rows keep their picture ids.
+        if (remap.size) mapPictures(item, mapId);
+        const incoming =
+          kind === 'boards' ? withSpokenWords(item as unknown as Board, there, here) : item;
+        const local = locals[i];
+        if (!local) {
+          rows.push({ kind, incoming, state: 'fresh', newer: 'file' });
+          continue;
+        }
+        const key = silentKey(local);
+        const row: MergeRow & VoicePair = {
+          kind,
+          incoming,
+          local,
+          state: 'differs',
+          newer: newerSide(incoming, local),
+        };
+        rows.push(row);
+        if (silentKey(item) === key || silentKey(incoming) === key) alike.push(row);
       }
-      const id = newId();
-      remap.set(clip.id, id);
-      additions.push({ ...clip, id });
+    }
+    const same = await this.soundAlike(alike, { recordings, clips }, parsed);
+    for (const row of rows) if (same.has(row as VoicePair)) row.state = 'same';
+    return { symbols: pairs, rows, newProfiles, recordings, clips };
+  }
+
+  /** Stores the clips of the items taken from the file; one whose id is taken here gets a new id. */
+  private async mergeRecordings(taken: readonly MergeRow[], { recordings, clips }: MergePlan) {
+    const owners = taken.flatMap(({ kind, incoming }) => MERGE_KINDS[kind].voices(incoming));
+    const used = new Set(recordingIdsOf(owners));
+    const remap = new Map<string, string>();
+    const additions: RecordingRecord[] = [];
+    for (const clip of recordings) {
+      const state = clips.get(clip.id);
+      // The backup restores a lost file, also for an item that stays as it is.
+      if (state === 'unreadable' || (used.has(clip.id) && state === 'absent')) additions.push(clip);
+      else if (used.has(clip.id) && state === 'different') {
+        const id = newId();
+        remap.set(clip.id, id);
+        additions.push({ ...clip, id });
+      }
     }
     await this.db.recordings.bulkPut(additions);
     for (const item of owners) {
@@ -1083,189 +1243,146 @@ export class BackupService {
     }
   }
 
+  /** Those of `copies` that an earlier merge has already added next to this device's version. */
+  private async alreadyAdded(
+    copies: readonly MergeRow[],
+    plan: MergePlan,
+    parsed: ParsedBackup,
+  ): Promise<ReadonlySet<DatedItem>> {
+    const pairs: VoicePair[] = [];
+    for (const key of new Set(copies.map(({ kind }) => kind))) {
+      const byContent = new Map<string, DatedItem[]>();
+      for (const local of await MERGE_KINDS[key].table(this.db).toArray()) {
+        const content = silentKey(local);
+        byContent.set(content, [...(byContent.get(content) ?? []), local]);
+      }
+      for (const { kind, incoming } of copies) {
+        if (kind !== key) continue;
+        for (const local of byContent.get(silentKey(incoming)) ?? []) {
+          pairs.push({ kind, incoming, local });
+        }
+      }
+    }
+    return new Set([...(await this.soundAlike(pairs, plan, parsed))].map((pair) => pair.incoming));
+  }
+
+  /** Call inside a write transaction over all tables. */
+  private async merge(parsed: ParsedBackup, choice: MergeChoice): Promise<MergeOutcome> {
+    const db = this.db;
+    const plan = await this.planMerge(parsed);
+    const outcome: MergeOutcome = { added: 0, replaced: [], kept: 0, copies: 0 };
+    const taken: MergeRow[] = [];
+    const replaced: MergeRow[] = [];
+    const copies: MergeRow[] = [];
+    for (const row of plan.rows) {
+      const { title, markFromFile } = MERGE_KINDS[row.kind];
+      if (row.state === 'same') continue;
+      if (!row.local) {
+        outcome.added++;
+        taken.push(row);
+      } else if (choice === 'newer' && row.newer === 'file') {
+        outcome.replaced.push(title(row.local));
+        taken.push(row);
+        replaced.push(row);
+      } else if (choice === 'both') {
+        row.incoming.id = newId();
+        markFromFile(row.incoming);
+        copies.push(row);
+      } else outcome.kept++;
+    }
+    const added = await this.alreadyAdded(copies, plan, parsed);
+    for (const row of copies) {
+      if (added.has(row.incoming)) outcome.kept++;
+      else {
+        outcome.copies++;
+        taken.push(row);
+      }
+    }
+    await this.writeSymbols(plan.symbols);
+    await db.childProfiles.bulkAdd(plan.newProfiles);
+    await this.mergeRecordings(taken, plan);
+    for (const { kind, incoming, local } of taken) {
+      // After the pictures and clips of the file have their final ids.
+      if (local && silentAbout(kind, parsed)) MERGE_KINDS[kind].keepLocalClips(incoming, local);
+    }
+    for (const key of MERGE_KIND_KEYS) {
+      const rows = taken
+        .filter(({ kind }) => kind === key)
+        .map((row) =>
+          row.local && row.incoming.id === row.local.id
+            ? stampedOver(row.local, row.incoming)
+            : row.incoming,
+        );
+      await MERGE_KINDS[key].table(db).bulkPut(rows);
+    }
+    // The recordings of local versions that gave way may now be unused. This runs after every owner
+    // has been written, and an item that stayed keeps its clips. A file exported without recordings
+    // never deletes one here: it says nothing about them, so a clip whose words changed stays
+    // stored and the start-up sweep removes it later (a day after it was made).
+    await deleteUnreferencedRecordings(
+      db,
+      replaced
+        .filter(({ kind }) => !silentAbout(kind, parsed))
+        .flatMap(({ kind, local }) => recordingIdsOf(MERGE_KINDS[kind].voices(local!))),
+    );
+    return outcome;
+  }
+
   /**
-   * Says what became of the child screen the file carries (see {@link restoreKidHome}).
+   * Restores or merges a file in one transaction: when it is interrupted at any moment (the tab is
+   * closed, the disk is full), the browser keeps everything as it was before.
+   *
+   * `choice` is for the items that differ (see {@link inspectBackup}). By default the version whose
+   * content was edited last stays. An item with the same content is never written: this device keeps
+   * its own ticks, tokens and choices.
    */
-  async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<KidHomeOutcome> {
+  async importBackup(
+    file: Blob,
+    mode: 'merge' | 'replace',
+    choice: MergeChoice = 'newer',
+  ): Promise<ImportOutcome> {
     assertBackupSize(file);
     const parsed = parseBackup(await file.text());
-    const { symbols, settings, withoutRecordings, withoutBoardRecordings } = parsed;
     const db = this.db;
-    const kidTiles = await db.transaction('rw', db.tables, async () => {
-      // Pictures count as present when the file has them or, on merge, this device has them
-      // (a pictogram id means the same picture everywhere; photos are only trusted from the file).
-      const knownSymbols = new Set(symbols.map(({ id }) => id));
-      if (mode === 'merge') {
-        for (const id of await db.symbols.where('source').notEqual('photo').primaryKeys()) {
-          knownSymbols.add(id);
-        }
-      }
-      const { boards, stories, talkBoards, scales, passports, keyringSets, childProfiles } =
-        pruneMissingSymbols(parsed, knownSymbols);
-      // The file may carry clips nothing uses; restore only the ones a card, cell, level or page does.
-      const recordings = usedRecordings(parsed.recordings, boards, talkBoards, scales, stories);
-      // A board or story may reference a profile that was deleted on the exporting device.
-      const withKnownProfile =
-        <T extends { childProfileId?: string }>(known: Set<string>) =>
-        (record: T): T => {
-          if (!record.childProfileId || known.has(record.childProfileId)) return record;
-          const copy = { ...record };
-          delete copy.childProfileId;
-          return copy;
-        };
-      if (mode === 'replace') {
-        // Downloaded clips are device-local assets and carry no backup data.
-        await Promise.all(
-          db.tables
-            .filter((table) => table.name !== db.voiceClips.name)
-            .map((table) => table.clear()),
-        );
-        const known = new Set(childProfiles.map((p) => p.id));
-        await db.symbols.bulkPut(symbols);
-        await db.boards.bulkPut(boards.map(withKnownProfile(known)));
-        await db.stories.bulkPut(stories.map(withKnownProfile(known)));
-        await db.talkBoards.bulkPut(talkBoards);
-        await db.scales.bulkPut(scales);
-        await db.passports.bulkPut(passports);
-        await db.keyringSets.bulkPut(keyringSets);
-        await db.recordings.bulkPut(recordings);
-        if (settings) await db.settings.put(settings);
-        await db.childProfiles.bulkPut(childProfiles);
-      } else {
-        // Read and resolve conflicts under the same write lock. Local settings
-        // (including implicit defaults) are only changed by a full restore.
-        const localBoards = await db.boards.bulkGet(boards.map(({ id }) => id));
-        const newBoards = boards.filter(
-          (board, i) => !localBoards[i] || board.updatedAt > localBoards[i].updatedAt,
-        );
-        const localTalk = await db.talkBoards.bulkGet(talkBoards.map(({ id }) => id));
-        const newTalk = talkBoards.filter(
-          (board, i) => !localTalk[i] || board.updatedAt > localTalk[i].updatedAt,
-        );
-        const localScales = await db.scales.bulkGet(scales.map(({ id }) => id));
-        const newScales = scales.filter(
-          (scale, i) => !localScales[i] || scale.updatedAt > localScales[i].updatedAt,
-        );
-        const localStories = await db.stories.bulkGet(stories.map(({ id }) => id));
-        const newStories = stories.filter(
-          (story, i) => !localStories[i] || story.updatedAt > localStories[i].updatedAt,
-        );
-        const localPassports = await db.passports.bulkGet(passports.map(({ id }) => id));
-        const newPassports = passports.filter(
-          (passport, i) => !localPassports[i] || passport.updatedAt > localPassports[i].updatedAt,
-        );
-        const localKeyring = await db.keyringSets.bulkGet(keyringSets.map(({ id }) => id));
-        const newKeyring: KeyringSet[] = keyringSets.filter(
-          (set, i) => !localKeyring[i] || set.updatedAt > localKeyring[i].updatedAt,
-        );
-        const remap = await this.mergeSymbols(symbols);
-        if (remap.size) {
-          // These are parsed backup objects only. Local rows that win a tie keep their ids.
-          const mapId = (id: string) => remap.get(id) ?? id;
-          const mapPicture = (item: { symbolId: string | null } | null) => {
-            if (item?.symbolId) item.symbolId = mapId(item.symbolId);
-          };
-          for (const passport of newPassports) {
-            if (passport.photoId) passport.photoId = mapId(passport.photoId);
-            for (const section of PASSPORT_SECTION_IDS)
-              passport.sections[section].forEach(mapPicture);
-          }
-          for (const set of newKeyring) {
-            for (const card of set.cards) {
-              if (card.symbolId) card.symbolId = mapId(card.symbolId);
-            }
-          }
-          for (const board of newBoards) {
-            board.items.forEach(mapPicture);
-            if (board.reward) mapPicture(board.reward);
-            if (board.style.tokenShape) board.style.tokenShape = mapId(board.style.tokenShape);
-          }
-          for (const board of newTalk) board.cells.forEach(mapPicture);
-          for (const scale of newScales) scale.levels.forEach(mapPicture);
-          for (const story of newStories) {
-            for (const page of story.pages) page.symbolIds = page.symbolIds.map(mapId);
-          }
-          for (const profile of childProfiles) {
-            profile.favouriteRewardSymbolIds = profile.favouriteRewardSymbolIds.map(mapId);
-          }
-        }
-        await db.passports.bulkPut(newPassports);
-        await db.keyringSets.bulkPut(newKeyring);
-        await this.mergeRecordings(recordings, newBoards, newTalk, newScales, newStories);
-        // Compare stored ids after photo remapping, and attach local clips after import remapping.
-        if (withoutBoardRecordings) {
-          for (const board of newBoards) {
-            const local = localBoards[boards.indexOf(board)];
-            if (local)
-              board.items = keepLocalClips(board.items, local.items, cardKey) as BoardItem[];
-          }
-        }
-        if (withoutRecordings) {
-          for (const board of newTalk) {
-            const local = localTalk[talkBoards.indexOf(board)];
-            if (local) board.cells = keepLocalClips(board.cells, local.cells, cellKey);
-          }
-          for (const scale of newScales) {
-            const local = localScales[scales.indexOf(scale)];
-            if (local)
-              scale.levels = keepLocalClips(
-                scale.levels,
-                local.levels,
-                levelKey,
-              ) as typeof scale.levels;
-          }
-          for (const story of newStories) {
-            const local = localStories[stories.indexOf(story)];
-            if (local)
-              story.pages = keepLocalClips(story.pages, local.pages, pageKey) as typeof story.pages;
-          }
-        }
-        await db.talkBoards.bulkPut(newTalk);
-        await db.scales.bulkPut(newScales);
-        // Profiles have no updatedAt, so local profiles win and only new ones are added.
-        const localProfileIds = new Set((await db.childProfiles.toArray()).map((p) => p.id));
-        const newProfiles = childProfiles.filter((p) => !localProfileIds.has(p.id));
-        await db.childProfiles.bulkAdd(newProfiles);
-        const known = new Set([...localProfileIds, ...newProfiles.map((p) => p.id)]);
-        await db.boards.bulkPut(newBoards.map(withKnownProfile(known)));
-        await db.stories.bulkPut(newStories.map(withKnownProfile(known)));
-        // The recordings of local boards, scales and stories that the import replaced may now be
-        // unused. This runs after every owner has been written. A file exported without
-        // recordings never deletes one here: it says nothing about them, so a clip whose words
-        // changed stays stored and the start-up sweep removes it later (a day after it was made).
-        if (!withoutBoardRecordings) {
-          await deleteUnreferencedRecordings(
-            db,
-            newBoards.flatMap((board) => {
-              const local = localBoards[boards.indexOf(board)];
-              return local ? boardRecordingIds(local) : [];
-            }),
-          );
-        }
-        if (!withoutRecordings) {
-          await deleteUnreferencedRecordings(db, [
-            ...newTalk.flatMap((board) => {
-              const local = localTalk[talkBoards.indexOf(board)];
-              return local ? recordingIdsOf(local.cells) : [];
-            }),
-            ...newScales.flatMap((scale) => {
-              const local = localScales[scales.indexOf(scale)];
-              return local ? recordingIdsOf(local.levels) : [];
-            }),
-            ...newStories.flatMap((story) => {
-              const local = localStories[stories.indexOf(story)];
-              return local ? recordingIdsOf(local.pages) : [];
-            }),
-          ]);
-        }
-      }
+    const { merged, incoming, local } = await db.transaction('rw', db.tables, async () => {
+      // Local settings (including implicit defaults) are only changed by a full restore.
+      const merged = mode === 'merge' ? await this.merge(parsed, choice) : undefined;
+      if (mode === 'replace') await this.replaceAll(parsed);
       return {
+        merged,
         incoming: await this.usableTiles(parsed.kidTiles),
         local: await this.usableTiles(this.kidHome.tiles()),
       };
     });
     if (mode === 'replace') announceDataCleared();
-    return this.restoreKidHome(kidTiles.incoming, kidTiles.local, mode);
+    const kidHome = this.restoreKidHome(incoming, local, mode);
+    return merged ? { kidHome, merged } : { kidHome };
+  }
+
+  /** Call inside a write transaction over all tables. */
+  private async replaceAll(parsed: ParsedBackup): Promise<void> {
+    const db = this.db;
+    const { symbols, settings } = parsed;
+    const { boards, stories, talkBoards, scales, passports, keyringSets, childProfiles } =
+      pruneMissingSymbols(parsed, new Set(symbols.map(({ id }) => id)));
+    // Downloaded clips are device-local assets and carry no backup data.
+    await Promise.all(
+      db.tables.filter((table) => table.name !== db.voiceClips.name).map((table) => table.clear()),
+    );
+    const known = new Set(childProfiles.map((p) => p.id));
+    await db.symbols.bulkPut(symbols);
+    await db.boards.bulkPut(boards.map(withKnownProfile(known)));
+    await db.stories.bulkPut(stories.map(withKnownProfile(known)));
+    await db.talkBoards.bulkPut(talkBoards);
+    await db.scales.bulkPut(scales);
+    await db.passports.bulkPut(passports);
+    await db.keyringSets.bulkPut(keyringSets);
+    // The file may carry clips nothing uses; restore only the ones a card, cell, level or page does.
+    await db.recordings.bulkPut(
+      usedRecordings(parsed.recordings, boards, talkBoards, scales, stories),
+    );
+    if (settings) await db.settings.put(settings);
+    await db.childProfiles.bulkPut(childProfiles);
   }
 
   /**

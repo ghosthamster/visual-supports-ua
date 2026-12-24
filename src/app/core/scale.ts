@@ -1,3 +1,4 @@
+import type { ContentEdit } from './content-edit';
 import { type PictureSwap, swapPicture } from './picture-swap';
 
 /** Opaque `#rgb` / `#rrggbb` only: what the editor's colour input produces. */
@@ -93,6 +94,7 @@ export interface Scale {
   sound: boolean;
   createdAt: number;
   updatedAt: number;
+  contentEdit?: ContentEdit;
 }
 
 export function defaultScaleColors(levelCount: ScaleLevelCount): readonly string[] {

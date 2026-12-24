@@ -81,7 +81,7 @@ test('a step speaks with the teacher’s voice in show mode and in the game, and
     .setInputFiles(backup.path);
   const restore = page.getByRole('dialog', { name: 'Відновити дані' });
   await restore.getByRole('button', { name: 'Об’єднати' }).click();
-  await expect(page.getByText('Дані відновлено.')).toBeVisible();
+  await expect(page.getByText('Дані об’єднано.')).toBeVisible();
 
   // The child hears it on a tap, and only then.
   await page.goto('/board/walk/show');

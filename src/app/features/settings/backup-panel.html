@@ -15,7 +15,7 @@
     <button type="button" [disabled]="busy()" (click)="download(voiceChoice)">
       Зберегти резервну копію
     </button>
-    <button [disabled]="busy()" (click)="picker.click()">Відновити</button>
+    <button #restoreButton [disabled]="busy()" (click)="picker.click()">Відновити</button>
     <input
       #picker
       hidden
@@ -76,7 +76,13 @@
   </div>
 </section>
 
-<dialog #review aria-labelledby="restore-title" (close)="reviewClosed(review)">
+<dialog
+  #review
+  aria-labelledby="restore-title"
+  [attr.aria-busy]="restoring()"
+  (cancel)="cancelReview($event)"
+  (close)="reviewClosed(review, restoreButton)"
+>
   <h2 id="restore-title">Відновити дані</h2>
   @if (pending(); as backup) {
     <p>{{ backup.file.name }}</p>
@@ -127,12 +133,13 @@
         <input
           #replaceWord
           autocomplete="off"
+          [disabled]="restoring()"
           [value]="typedReplace()"
           (input)="typedReplace.set(replaceWord.value)"
         />
       </label>
       <div class="row">
-        <button (click)="replacing.set(false)">Назад</button>
+        <button [disabled]="restoring()" (click)="replacing.set(false)">Назад</button>
         <button
           class="danger"
           [disabled]="!confirmed(typedReplace(), 'ЗАМІНИТИ') || busy()"
@@ -142,19 +149,89 @@
         </button>
       </div>
     } @else {
+      @if (backup.counts.merge.differing; as differing) {
+        @if (differing.length) {
+          <p id="differing-title">
+            Нових у копії: {{ backup.counts.merge.fresh }}. Відрізняються від ваших:
+            {{ differing.length }}.
+          </p>
+          <!-- Focusable, so that the arrow keys scroll it. -->
+          <div class="differing" role="region" aria-labelledby="differing-title" tabindex="0">
+            <ul>
+              @for (item of differing; track $index) {
+                <li>
+                  «{{ item.title }}», {{ kindName[item.kind] }}:
+                  {{ item.newer === 'file' ? 'новіше в копії' : 'новіше тут' }}
+                </li>
+              }
+            </ul>
+          </div>
+          <fieldset class="merge-choice" [disabled]="restoring()">
+            <legend>Що зробити з тими, що відрізняються?</legend>
+            <label>
+              <input
+                type="radio"
+                name="merge-choice"
+                [checked]="choice() === 'newer'"
+                (change)="choice.set('newer')"
+              />
+              <span>
+                Залишити новіші
+                <small>
+                  @if (olderHere(); as count) {
+                    Ваших старіших версій буде замінено: {{ count }}, разом із їхніми записами
+                    голосу.
+                  } @else {
+                    Ваші версії новіші, тож вони залишаться.
+                  }
+                </small>
+              </span>
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="merge-choice"
+                [checked]="choice() === 'mine'"
+                (change)="choice.set('mine')"
+              />
+              <span>Залишити мої</span>
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="merge-choice"
+                [checked]="choice() === 'both'"
+                (change)="choice.set('both')"
+              />
+              <span>
+                Залишити обидві
+                <small>Версії з копії додамо поруч, з позначкою «(з файлу)».</small>
+              </span>
+            </label>
+          </fieldset>
+        }
+      }
       <p>
-        «Об’єднати» додасть дані з копії й нічого не видалить на цьому пристрої. Це підходить і для
-        нового телефону. Якщо та сама дошка чи історія є і там, і тут, залишиться новіша. Ваші
-        налаштування й профілі не зміняться. Плитки дитячого екрана візьмемо з копії, лише якщо тут
-        їх ще не вибрано.
+        «Об’єднати» додасть із копії те, чого тут немає{{
+          backup.counts.merge.differing.length ? '' : ', і нічого не видалить на цьому пристрої'
+        }}. Це підходить і для нового телефону. Ваші налаштування, профілі дітей і назви картинок не
+        зміняться. Плитки дитячого екрана візьмемо з копії, лише якщо тут їх ще не вибрано.
       </p>
       <div class="row">
-        <button class="primary" (click)="restore('merge', review)">Об’єднати</button>
-        <button class="remove" (click)="replacing.set(true)">Замінити все</button>
+        <button class="primary" [disabled]="busy()" (click)="restore('merge', review)">
+          Об’єднати
+        </button>
+        <button class="remove" [disabled]="busy()" (click)="replacing.set(true)">
+          Замінити все
+        </button>
       </div>
     }
   }
-  <button (click)="review.close()">Скасувати</button>
+  <!-- Always here, so that a screen reader reads the message. -->
+  <p class="status-note" role="status">
+    {{ restoring() ? 'Обробляємо дані. Не закривайте сторінку.' : '' }}
+  </p>
+  <button [disabled]="restoring()" (click)="review.close()">Скасувати</button>
 </dialog>
 
 <dialog #erase aria-labelledby="erase-title">

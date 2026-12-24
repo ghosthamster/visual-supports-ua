@@ -679,6 +679,15 @@ export function resolveScaleTemplateSymbol(
   };
 }
 
+export function findScaleTemplate(id: string | null | undefined): ScaleTemplate | undefined {
+  return SCALE_TEMPLATES.find((template) => template.id === id);
+}
+
+/** The title of a ready scale's own page in the browser tab, search results and link previews. */
+export function scaleTemplatePageTitle(template: ScaleTemplate): string {
+  return `Шкала для дітей «${template.title}»`;
+}
+
 export function buildScaleFromTemplate(
   template: ScaleTemplate,
   dictionary?: ScaleAliasSource,

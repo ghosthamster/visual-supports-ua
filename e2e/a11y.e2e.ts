@@ -69,6 +69,10 @@ for (const theme of THEMES) {
       ['card set «Прохання»', '/sets/requests', 'Прохання'],
       ['social stories', '/stories', 'Соціальні історії'],
       ['a ready story', '/stories/ready/haircut', 'Я йду до перукаря'],
+      ['the guide for a start', '/start', 'Візуальний розклад: як почати'],
+      ['a ready board', '/templates/lesson-break', 'Спочатку — потім: урок → перерва'],
+      ['a ready scale', '/scales/ready/emotions', 'Термометр емоцій'],
+      ['a ready topic', '/talk/ready/canteen', 'Їдальня'],
       ['themes', '/themes', 'Порівняння тем оформлення'],
       ['timer', '/timer', 'Таймер'],
       ['kid home setup', '/kid/setup', 'Дитячий екран'],
@@ -353,6 +357,24 @@ for (const theme of THEMES) {
       await page.getByLabel('Аркуш із відповідями').check();
       await page.getByRole('button', { name: 'Редагувати як власну' }).click();
       await expect(page.locator('.print-sheet')).toHaveCount(2);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    });
+
+    test('activities: a cleared list and the ways back', async ({ page }) => {
+      await page.goto('/activities');
+      await page.getByRole('button', { name: 'Лото', exact: true }).click();
+      await page.getByRole('button', { name: 'Очистити', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Повернути', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Взяти малюнки з/ })).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    });
+
+    test('card set changed by the teacher', async ({ page }) => {
+      await page.goto('/sets/requests');
+      await page.locator('.card-tile').first().click();
+      await expect(page.getByRole('button', { name: 'Повернути початковий набір' })).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expectNoSeriousViolations(page);
     });
@@ -745,3 +767,16 @@ for (const theme of [...THEMES, 'contrast']) {
     await expectNoSeriousViolations(page);
   });
 }
+
+test('axe, contrast theme: a cleared worksheet and a changed card set', async ({ page }) => {
+  await page.addInitScript((key) => localStorage.setItem(key, 'contrast'), THEME_STORAGE_KEY);
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Очистити', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Взяти малюнки з/ })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast');
+  await expectNoSeriousViolations(page);
+  await page.goto('/sets/requests');
+  await page.locator('.card-tile').first().click();
+  await expect(page.getByRole('button', { name: 'Повернути початковий набір' })).toBeVisible();
+  await expectNoSeriousViolations(page);
+});

@@ -31,6 +31,8 @@ h1 {
 }
 h2 {
   font-size: var(--text-xl);
+  /* It can get the focus: not under the sticky header. */
+  scroll-margin-top: 6rem;
 }
 
 p {

@@ -132,7 +132,7 @@
         <div class="switch-card">
           <div class="switch-copy">
             <span class="switch-title" id="fitzgerald-border-label">Колір рамки за типом слова</span>
-            <span class="switch-hint">Допомагає швидко знайти слово очима (ключ Фіцджеральд)</span>
+            <span class="switch-hint">Колір показує тип слова: людина, дія, предмет тощо (ключ Фіцджеральд)</span>
           </div>
           <button
             type="button"
@@ -211,6 +211,14 @@
             (click)="setAllEnabled(false)"
           >
             Зняти всі
+          </button>
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary bulk-btn reset-btn"
+            [class.is-idle]="!changed() && !replaced()"
+            (click)="resetOrRestore()"
+          >
+            {{ replaced() ? 'Повернути мої зміни' : 'Повернути початковий набір' }}
           </button>
         </div>
       </div>

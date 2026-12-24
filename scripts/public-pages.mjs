@@ -9,7 +9,8 @@
 // starts exactly as before. The service worker does not cache these files: it answers with
 // index.html, which the app then titles itself.
 //
-// Titles: src/app/core/section-titles.json (the app uses them too), card sets and ready stories.
+// Titles: src/app/core/section-titles.json (the app uses them too), card sets and ready stories,
+// boards, scales and communication topics.
 // Descriptions: scripts/section-descriptions.json. Runs after preload-chunks (it copies the final
 // inline scripts, so the CSP hashes stay valid) and before immutable-headers (see package.json).
 //
@@ -48,12 +49,15 @@ export function shorten(text, max = MAX_DESCRIPTION) {
   return `${text.slice(0, max).replace(/[\s,.:;—–-]*\s\S*$/, '')}…`;
 }
 
-/** The built-in card sets and ready stories, straight from the app's own source files. */
+/** The built-in card sets, stories, boards, scales, topics and the guide, straight from the app's own source files. */
 async function builtIns() {
   const { outputFiles } = await build({
     stdin: {
       contents:
-        "export * from './card-sets/card-sets.data'; export * from './stories/story-templates';",
+        "export * from './card-sets/card-sets.data'; export * from './stories/story-templates';" +
+        "export * from './library/board-templates.gallery'; export * from './library/ready-boards';" +
+        "export * from './scales/scale-templates'; export * from './talk/topics';" +
+        "export * from './start/start-guide';",
       resolveDir: join(root, 'src/app/features'),
     },
     bundle: true,
@@ -66,7 +70,12 @@ async function builtIns() {
   return import(`data:text/javascript;base64,${code}`);
 }
 
-/** Every public page except the home page: `{ path, title, description, items?, parent? }`. */
+/** Adds a sentence to a description that has room for it. */
+const withMore = (text, more) =>
+  text.length + 1 + more.length <= MAX_DESCRIPTION ? `${text} ${more}` : text;
+const ADAPT = 'Змініть під дитину, покажіть на екрані або надрукуйте на A4.';
+
+/** Every public page except the home page: `{ path, title, description, text?, items?, parent? }`. */
 export async function publicPages() {
   const titles = json('src/app/core/section-titles.json');
   const descriptions = json('scripts/section-descriptions.json');
@@ -80,6 +89,16 @@ export async function publicPages() {
     formatCardCountUk,
     STORY_TEMPLATES,
     storyTemplatePageTitle,
+    BOARD_TEMPLATES,
+    boardTemplateCards,
+    boardTemplateLine,
+    boardTemplatePageTitle,
+    boardTemplateUse,
+    SCALE_TEMPLATES,
+    scaleTemplatePageTitle,
+    TOPICS,
+    topicPageTitle,
+    guideParagraphs,
   } = await builtIns();
   const section = (path) => sections.find((page) => page.path === path);
   const sets = CARD_SETS_PRESETS.map((preset) => ({
@@ -101,7 +120,44 @@ export async function publicPages() {
     items: template.pages.map((page) => page.text),
     parent: section('/stories'),
   }));
-  return [...sections, ...sets, ...stories];
+  const boards = BOARD_TEMPLATES.map((template) => {
+    const { start, words } = boardTemplateLine(template);
+    return {
+      path: `/templates/${template.id}`,
+      title: boardTemplatePageTitle(template),
+      description: withMore(listWithin(start, words), ADAPT),
+      text: [boardTemplateUse(template)],
+      items: boardTemplateCards(template).map(({ place, label }) =>
+        place ? `${place}: ${label}` : label,
+      ),
+      parent: section('/templates'),
+    };
+  });
+  const scales = SCALE_TEMPLATES.map((template) => ({
+    path: `/scales/ready/${template.id}`,
+    title: scaleTemplatePageTitle(template),
+    description: listWithin(
+      `${template.summary} Рівні: `,
+      template.levels.map((level) => level.label),
+    ),
+    items: template.levels.map((level) => `${level.label}. ${level.description} ${level.strategy}`),
+    parent: section('/scales'),
+  }));
+  const topics = TOPICS.map((topic) => ({
+    path: `/talk/ready/${topic.id}`,
+    title: topicPageTitle(topic),
+    description: withMore(
+      listWithin(
+        `Готова дошка спілкування «${topic.title}» з піктограмами, слів: ${topic.words.length}. На ній: `,
+        topic.words,
+      ),
+      ADAPT,
+    ),
+    items: topic.words,
+    parent: section('/talk'),
+  }));
+  section('/start').text = guideParagraphs();
+  return [...sections, ...sets, ...stories, ...boards, ...scales, ...topics];
 }
 
 const link = (page) => `<li><a href="${page.path}">${escapeHtml(page.title)}</a></li>`;
@@ -113,7 +169,7 @@ function structuredData(page) {
     '@context': 'https://schema.org',
     '@graph': [
       {
-        '@type': page.items ? 'LearningResource' : 'WebPage',
+        '@type': page.items || page.text ? 'LearningResource' : 'WebPage',
         name: page.title,
         description: page.description,
         url: ORIGIN + page.path,
@@ -172,6 +228,7 @@ export function renderPage(html, page, links) {
     /(<noscript>\s*<h1>)[\s\S]*?(<\/noscript>)/,
     ([, , close]) =>
       `<noscript><h1>${escapeHtml(page.title)}</h1><p>${escapeHtml(page.description)}</p>` +
+      (page.text ?? []).map((text) => `<p>${escapeHtml(text)}</p>`).join('') +
       (page.items ? list(page.items.map((item) => `<li>${escapeHtml(item)}</li>`)) : '') +
       '<p>Для роботи застосунку потрібен JavaScript. Увімкніть його в налаштуваннях браузера.</p>' +
       `<p><a href="/">${SITE}</a></p>${list(links.map(link))}${close}`,

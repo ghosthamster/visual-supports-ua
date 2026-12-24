@@ -17,6 +17,10 @@ const ROUTES = [
   '/kid/setup',
   '/settings',
   '/about',
+  '/start',
+  '/templates/wash-hands',
+  '/scales/ready/emotions',
+  '/talk/ready/canteen',
   '/import',
 ];
 

@@ -23,6 +23,8 @@ export const APP_LOCAL_STORAGE_KEYS = {
   games: 'vs.games.v1',
   activities: 'vs.activities.v1',
   cardSetsPrintSettings: 'vs.cardSets.printSettings',
+  /** Words a teacher added to a ready card set or switched off in it. */
+  cardSetChanges: 'vs.cardSets.changes.v1',
   welcomeDismissed: 'vs-ua-welcome-dismissed',
   syllables: 'vs.syllables.v1',
   /** The short «right» / «try again» / «done» sounds in the games; on unless set to `off`. */

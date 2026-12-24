@@ -9,6 +9,7 @@ import {
   type Signal,
 } from '@angular/core';
 import Dexie, { liveQuery } from 'dexie';
+import { stampedAside } from '../content-edit';
 import { inMemory } from '../in-memory';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
 import { storageErrorKind } from '../storage-errors';
@@ -388,7 +389,8 @@ export class SymbolLibraryService implements OnDestroy {
           const { table, clear, recordings: clipsOf } = SYMBOL_OWNERS[key];
           for (const item of items[key]) {
             clips.push(...(clipsOf?.(item) ?? []));
-            await table(this.db).put(clear(item, id, now));
+            const cleared = clear(item, id, now);
+            await table(this.db).put(stampedAside(item, cleared, cleared.updatedAt));
           }
         }
         // Cleared cells and cards that lose their word take their teacher recordings with them,
@@ -435,7 +437,7 @@ export class SymbolLibraryService implements OnDestroy {
       for (const key of SYMBOL_USAGE_KEYS) {
         for (const item of items[key]) {
           const { table, swap: change } = SYMBOL_OWNERS[key];
-          const written = { ...change(item, swap), updatedAt: item.updatedAt + 1 };
+          const written = stampedAside(item, change(item, swap), item.updatedAt + 1);
           changes.push({ key, item, written });
           await table(this.db).put(written);
         }
@@ -451,7 +453,7 @@ export class SymbolLibraryService implements OnDestroy {
             // The date alone is not enough: an item that was deleted and brought back keeps its
             // date, but not the pictures, child or recordings that were deleted in between.
             if (JSON.stringify(await table.get(item.id)) === JSON.stringify(written)) {
-              await table.put({ ...item, updatedAt: written.updatedAt + 1 });
+              await table.put(stampedAside(written, item, written.updatedAt + 1));
               count.restored++;
             } else count.skipped++;
           }

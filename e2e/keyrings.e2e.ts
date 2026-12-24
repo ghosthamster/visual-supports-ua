@@ -115,7 +115,7 @@ test('create a set from a preset, edit it, print it to PDF and restore it from a
   const restore = page.getByRole('dialog', { name: 'Відновити дані' });
   await expect(restore).toContainText('наборів на брелок — 1');
   await restore.getByRole('button', { name: 'Об’єднати' }).click();
-  await expect(page.getByText('Дані відновлено.')).toBeVisible();
+  await expect(page.getByText('Дані об’єднано.')).toBeVisible();
   await page.goto('/keyrings');
   await expect(page.getByRole('link', { name: 'Друк набору «Мої прохання»' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Показати набір «Мої прохання»' })).toBeVisible();

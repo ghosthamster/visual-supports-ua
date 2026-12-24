@@ -282,7 +282,7 @@ test('backup keeps passports across delete-all and restore, and old backups stil
   const restore = page.getByRole('dialog', { name: 'Відновити дані' });
   await expect(restore).toContainText('паспортів дітей — 1');
   await restore.getByRole('button', { name: 'Об’єднати' }).click();
-  await expect(page.getByText('Дані відновлено.')).toBeVisible();
+  await expect(page.getByText('Дані об’єднано.')).toBeVisible();
   await page.goto('/passports');
   await expect(page.getByRole('link', { name: 'Марійка', exact: true })).toBeVisible();
 
@@ -299,7 +299,7 @@ test('backup keeps passports across delete-all and restore, and old backups stil
   await expect(oldRestore).toContainText('У копії: ');
   await expect(oldRestore).not.toContainText('паспортів дітей —');
   await oldRestore.getByRole('button', { name: 'Об’єднати' }).click();
-  await expect(page.getByText('Дані відновлено.')).toBeVisible();
+  await expect(page.getByText('Дані об’єднано.')).toBeVisible();
   await page.goto('/passports');
   await expect(page.locator('.saved-card')).toHaveCount(1);
 });

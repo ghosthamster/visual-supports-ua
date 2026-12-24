@@ -20,9 +20,14 @@ export const routes: Routes = [
       },
       {
         path: 'templates',
-        loadComponent: () =>
-          import('./features/library/templates-page').then((m) => m.TemplatesPage),
+        loadChildren: () =>
+          import('./features/library/templates.routes').then((m) => m.TEMPLATES_ROUTES),
         data: { title: 'Готові дошки' },
+      },
+      {
+        path: 'start',
+        loadComponent: () => import('./features/start/start-page').then((m) => m.StartPage),
+        data: { title: 'Як почати' },
       },
       {
         path: 'board/new/:type',

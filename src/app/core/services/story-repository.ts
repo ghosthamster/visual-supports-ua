@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
+import { stamped, withoutContentEdit } from '../content-edit';
 import type { Story, StoryPage, SymbolRecord } from '../models';
 import type { PictureSwap } from '../picture-swap';
 import { recordingIdsOf, type RecordingRecord } from '../recording';
@@ -185,7 +186,7 @@ export class StoryRepository {
       .toArray();
     const now = Date.now();
     const copy: Story = {
-      ...story,
+      ...withoutContentEdit(story),
       id: newId(),
       title: copyTitleFor(story, childProfileId, siblings),
       pages: clonePages(story.pages),
@@ -250,7 +251,7 @@ export class StoryRepository {
         // Likewise for a recording that another owner's clean-up deleted since the last save.
         const clips = recordingIdsOf(next.pages);
         const lostClips = await storeDraftRecordings(this.db, clips, options.drafts);
-        const saved: Story = {
+        const saved: Story = stamped(stored, {
           ...next,
           pages:
             gone.size || lostClips.size
@@ -263,8 +264,7 @@ export class StoryRepository {
                   };
                 })
               : next.pages,
-          updatedAt: Math.max(Date.now(), stored.updatedAt + 1),
-        };
+        });
         // The child may have been deleted in another tab since the editor opened.
         if (saved.childProfileId && !(await childProfiles.get(saved.childProfileId))) {
           delete saved.childProfileId;

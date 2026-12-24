@@ -489,7 +489,7 @@ test('a restored board whose pictures are missing keeps every word as a label-on
     .setInputFiles(withoutPictures);
   const restore = page.getByRole('dialog', { name: 'Відновити дані' });
   await restore.getByRole('button', { name: 'Об’єднати' }).click();
-  await expect(page.getByText('Дані відновлено.')).toBeVisible();
+  await expect(page.getByText('Дані об’єднано.')).toBeVisible();
 
   // The editor lists every word, as text only.
   await page.goto(editorUrl);
