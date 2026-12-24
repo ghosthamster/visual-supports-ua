@@ -410,7 +410,7 @@
     }
   </dialog>
   <app-share-dialog #share [board]="board" />
-  <app-symbol-picker (picked)="assign($event)" />
+  <app-symbol-picker (picked)="assign($event)" (closed)="keepFocus()" />
 } @else {
   <app-board-load-state />
 }

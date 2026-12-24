@@ -416,6 +416,23 @@ export class BoardEditorPage {
   protected toolsClosed(dialog: HTMLDialogElement): void {
     // A queued close event may belong to a previous session.
     if (!dialog.open) this.editing.set(false);
+    this.keepFocus();
+  }
+
+  /** The «⋯» button that opened a dialog goes when its card gets a picture: then focus the card. */
+  protected keepFocus(): void {
+    afterNextRender(
+      () => {
+        const { activeElement, body } = document;
+        // For a moment the focus can still be on a button of the dialog that has just closed.
+        const lost =
+          !activeElement || activeElement === body || !!activeElement.closest('dialog:not([open])');
+        if (!lost) return;
+        const target = this.target();
+        this.cards()[target === 'reward' ? 0 : target]?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected guardUnload(event: BeforeUnloadEvent): void {

@@ -178,6 +178,20 @@ for (const width of [320, 390]) {
       .click();
     await page.keyboard.press('Escape');
     await expect(note).toHaveText('Картка 1 порожня: дитина побачить порожнє місце.');
+    // The button that opened the dialog has gone with the empty card.
+    await expect(first).toBeFocused();
+    await page.getByRole('button', { name: 'Перемістити або видалити картку 1' }).press('Enter');
+    await page
+      .getByRole('dialog', { name: 'Картка 1' })
+      .getByRole('button', { name: 'Обрати символ' })
+      .press('Enter');
+    await picker.getByRole('searchbox', { name: 'Що шукати' }).fill('їсти');
+    await picker.locator('[data-tile^="search:"]').last().click();
+    await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+    await expect(first).toBeFocused();
+    await expect(note).toBeHidden();
+    await page.getByRole('button', { name: 'Скасувати останню зміну' }).click();
+    await expect(note).toHaveText('Картка 1 порожня: дитина побачить порожнє місце.');
     expect(await horizontalOverflow(page)).toBe(0);
 
     // The adult is told in the editor only.
