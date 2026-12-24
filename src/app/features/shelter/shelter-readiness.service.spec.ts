@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../../core/db';
 import { ArasaacClient } from '../../core/services/arasaac-client';
@@ -5,6 +6,7 @@ import { setupTestDb } from '../../core/services/test-db';
 import { StorageHealthService } from '../../core/services/storage-health.service';
 import { DictionaryAudioService } from '../../core/services/dictionary-audio.service';
 import { VOCABULARY_LOADER } from '../../core/services/vocabulary.service';
+import { OfflineAppService, type OfflineAppState } from '../../core/services/offline-app.service';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { ShelterPackBuilder } from './shelter-pack-builder';
 import { ShelterReadiness } from './shelter-readiness.service';
@@ -23,6 +25,8 @@ describe('ShelterReadiness', () => {
   const mp3 = (blob = 'ID3voice') =>
     new Response(blob, { headers: { 'content-type': 'audio/mpeg' } });
   const requestPersistence = vi.fn(async () => true);
+  const appState = signal<OfflineAppState | undefined>('stored');
+  const prepareApp = vi.fn(async () => undefined);
   let online = true;
 
   const packSymbols = async () => {
@@ -41,6 +45,7 @@ describe('ShelterReadiness', () => {
 
   beforeEach(async () => {
     online = true;
+    appState.set('stored');
     vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
     dictionary.ready = true;
     dictionary.fileFor.mockReset().mockImplementation((text: string) => `${text.length}.mp3`);
@@ -62,6 +67,7 @@ describe('ShelterReadiness', () => {
         { provide: VOCABULARY_LOADER, useValue: async () => [] },
         { provide: DictionaryAudioService, useValue: dictionary },
         { provide: StorageHealthService, useValue: { requestPersistence } },
+        { provide: OfflineAppService, useValue: { state: appState, prepare: prepareApp } },
       ],
     });
     await TestBed.inject(ShelterPackBuilder).createAll();
@@ -99,6 +105,20 @@ describe('ShelterReadiness', () => {
     expect(readiness.status()).toEqual({ kind: 'ready' });
     expect(readiness.phase()).toBe('done');
     expect(requestPersistence).toHaveBeenCalled();
+  });
+
+  it('is not ready before the app itself is stored', async () => {
+    appState.set(undefined);
+    const readiness = TestBed.inject(ShelterReadiness);
+    await readiness.prepare();
+    expect(prepareApp).toHaveBeenCalled();
+    expect(readiness.status()).toBeUndefined();
+    for (const state of ['saving', 'failed', 'unsupported'] as const) {
+      appState.set(state);
+      expect(readiness.status()).toEqual({ kind: `app-${state}` });
+    }
+    appState.set('stored');
+    expect(readiness.status()).toEqual({ kind: 'ready' });
   });
 
   it("asks only for the files of the pack's own texts, not the dictionary", async () => {

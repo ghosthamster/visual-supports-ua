@@ -112,6 +112,7 @@
         Натисніть на клітинку, щоб змінити малюнок, підпис або колір. Стрілками можна поміняти
         клітинки місцями.
       </p>
+      <app-missing-pictures-note />
       <div class="scroll">
         <div class="grid" [style.--columns]="layout().columns">
           @for (cell of visible(); track $index; let i = $index) {
@@ -173,6 +174,7 @@
         <app-voice-recorder
           [recordingId]="cell.recordingId"
           [label]="cell.label"
+          storedMessage="Запис готовий. Щоб він лишився на дошці, натисніть «Зберегти»."
           (recorded)="recorded($event)"
           (removed)="recordingRemoved()"
         />
@@ -187,7 +189,7 @@
           </button>
         }
       </div>
-      <div class="row">
+      <div class="row dialog-end">
         <button class="vs-btn vs-btn--secondary" (click)="dialog.close()">Скасувати</button>
         @if (draft(); as cell) {
           <button

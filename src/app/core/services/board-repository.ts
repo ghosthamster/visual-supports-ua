@@ -328,6 +328,16 @@ export class BoardRepository {
     await this.db.transaction('rw', boards, () => boards.delete(id));
   }
 
+  /** Puts a deleted board back as it was; what was deleted meanwhile (a picture) stays away. */
+  async restore(board: Board): Promise<void> {
+    const { boards, symbols, childProfiles } = this.db;
+    await this.db.transaction('rw', boards, symbols, childProfiles, async () => {
+      // Already back, from another tab or a backup: that one may be newer.
+      if (await boards.get(board.id)) return;
+      await boards.add(await this.withoutDeadReferences(board));
+    });
+  }
+
   private async requireBoard(id: string): Promise<Board> {
     const board = await this.get(id);
     if (!board) throw new BoardDeletedError('Дошку не знайдено.');

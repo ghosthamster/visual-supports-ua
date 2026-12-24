@@ -129,6 +129,8 @@
 }
 
 .card-image { width: 100%; height: 100%; object-fit: contain; display: block; .is-done & { filter: grayscale(100%); opacity: 0.35; } }
+/* The picture did not load: an empty tile over the label, which says the word. */
+.picture-missing { width: 100%; height: 100%; }
 .pictogram-placeholder { font-size: calc(var(--card-size) * 0.25); font-weight: 700; color: var(--color-text-muted, #5c7088); }
 
 /* No picture: the label is the whole card, centred and larger. */

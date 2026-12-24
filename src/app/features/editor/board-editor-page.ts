@@ -39,6 +39,7 @@ import {
   type TokenSymbolOption,
 } from '../boards';
 import { ShareDialog } from '../share/share-dialog';
+import { MissingPicturesNote } from '../boards/missing-pictures';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
@@ -58,6 +59,7 @@ const limits = {
     BoardLoadState,
     BoardStyleControls,
     BoardView,
+    MissingPicturesNote,
     SymbolPicker,
     RouterLink,
     NgTemplateOutlet,
@@ -99,7 +101,7 @@ export class BoardEditorPage {
     return [];
   });
   protected readonly compact = signal(false);
-  /** On a phone the duplicate, share and print actions sit behind one «Ще дії» button. */
+  /** On a phone the duplicate and share actions sit behind one «Ще дії» button. */
   protected readonly moreActions = signal(false);
   protected readonly tokenOptions = signal<TokenSymbolOption[]>([]);
   protected readonly copying = signal(false);

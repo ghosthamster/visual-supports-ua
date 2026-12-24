@@ -193,7 +193,12 @@ test.describe('the shelter pack', () => {
       };
     });
     await createPack(page);
-    await expect(page.getByTestId('readiness')).toHaveText('Готово до роботи без інтернету');
+    // The dev server has no service worker, so the app is honest: the pack is stored, the app is
+    // not. `npm run test:sw` and `test:csp` check the ready state.
+    await expect(page.getByTestId('readiness')).toContainText(
+      'Набір збережено, але без інтернету він тут не відкриється',
+    );
+    await expect(page.getByText('Готово до роботи без інтернету')).toHaveCount(0);
     expect(await count(page, 'voiceClips')).toBeGreaterThan(0);
     const withoutImage = await page.evaluate(
       () =>

@@ -201,7 +201,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Я йду до стоматолога',
     summary: 'Огляд зубів і домовленість про паузу',
     categories: ['health'],
-    keywords: ['зуби', 'зубний', 'лікар'],
+    keywords: ['зуби', 'зубний', 'лікар', 'дантист'],
     preview: ['стоматолог', 'зуби', 'рот', 'навушники'],
     pages: [
       {

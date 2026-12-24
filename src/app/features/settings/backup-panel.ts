@@ -59,6 +59,27 @@ function unreadableNote({ photos, recordings }: UnreadableFiles): string {
   );
 }
 
+/** The counts that are not zero: a new device has nothing, a file seldom has everything. */
+function countsText(counts: Readonly<Partial<Record<keyof typeof COUNTED, number>>>): string {
+  return (Object.keys(COUNTED) as (keyof typeof COUNTED)[])
+    .filter((key) => counts[key])
+    .map((key) => `${COUNTED[key]} — ${counts[key]}`)
+    .join(', ');
+}
+
+const COUNTED = {
+  boards: 'дошок',
+  symbols: 'символів',
+  profiles: 'профілів',
+  stories: 'соціальних історій',
+  talkBoards: 'дошок спілкування',
+  scales: 'шкал',
+  passports: 'паспортів дітей',
+  keyringSets: 'наборів на брелок',
+  recordings: 'записів голосу',
+  kidTiles: 'плиток дитячого екрана',
+} as const;
+
 function localDate() {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -81,6 +102,7 @@ export class BackupPanel {
   private readonly kidSession = inject(KidSession);
   private readonly welcome = inject(WelcomeState);
   protected readonly confirmed = confirmed;
+  protected readonly countsText = countsText;
   protected readonly megabytes = megabytes;
   protected readonly persisted = this.storageHealth.persisted;
   protected readonly usage = this.storageHealth.usage;
@@ -99,12 +121,15 @@ export class BackupPanel {
   protected readonly typed = signal('');
   protected readonly busy = signal(false);
   protected readonly status = signal('');
+  /** The name of the copy just saved, for the note on where it is and what to do with it. */
+  protected readonly savedFile = signal('');
   protected readonly error = signal('');
 
   private async run(action: () => Promise<void>) {
     if (this.busy()) return;
     this.busy.set(true);
     this.status.set('');
+    this.savedFile.set('');
     this.error.set('');
     try {
       await action();
@@ -192,6 +217,7 @@ export class BackupPanel {
             ? 'Резервну копію збережено.'
             : 'Резервну копію збережено. Записів голосу немає.') + unreadableNote(lost),
     );
+    this.savedFile.set(link.download);
   }
 
   protected inspect(input: HTMLInputElement, dialog: HTMLDialogElement) {

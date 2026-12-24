@@ -140,4 +140,20 @@ describe('SymbolCard', () => {
       });
     }
   });
+
+  it('shows the label without a broken picture, and asks for it again when online', () => {
+    const fixture = TestBed.createComponent(SymbolCard);
+    fixture.componentRef.setInput('imageUrl', 'https://static.arasaac.org/pictograms/1/1_500.png');
+    fixture.componentRef.setInput('label', 'вода');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    root.querySelector('img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(root.querySelector('img')).toBeNull();
+    expect(root.querySelector('.card-label')?.textContent?.toLowerCase()).toBe('вода');
+
+    window.dispatchEvent(new Event('online'));
+    fixture.detectChanges();
+    expect(root.querySelector('img')).not.toBeNull();
+  });
 });

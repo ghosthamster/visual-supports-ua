@@ -94,7 +94,8 @@ export class BoardCard {
   ) {
     if (this.busy()) return;
     this.error.set('');
-    const { id, title: boardTitle } = this.board();
+    const board = this.board();
+    const { id, title: boardTitle } = board;
     const restoreFocus =
       action === 'delete'
         ? rememberRemovalFocus(this.host.nativeElement, 'app-board-card', '#saved')
@@ -115,7 +116,9 @@ export class BoardCard {
         await this.repo[action](id);
         if (action === 'delete') {
           deleted = true;
-          this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner);
+          this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner, () =>
+            this.repo.restore(board),
+          );
         }
         if (action === 'duplicate') {
           swallowClicksBriefly(); // The menu closes under the pointer.

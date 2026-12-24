@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { backCloses } from '../../core/back-closes';
 import type { SymbolRecord } from '../../core/models';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
@@ -29,6 +30,7 @@ import {
 } from '../../core/talk-board';
 import { VoiceRecorder } from '../recording/voice-recorder';
 import { PrintHint } from '../boards/print-hint/print-hint';
+import { MissingPicturesNote } from '../boards/missing-pictures';
 import { SymbolCard } from '../boards/symbol-card/symbol-card';
 import { FITZGERALD_KEY, getFitzgeraldSpecForGroup } from '../card-sets/card-sets.data';
 import { SymbolImage } from '../symbols/symbol-image';
@@ -53,6 +55,7 @@ interface Question {
     RouterLink,
     SymbolCard,
     PrintHint,
+    MissingPicturesNote,
     ShareDialog,
     SymbolPicker,
     SymbolImage,
@@ -117,6 +120,11 @@ export class TalkEditor {
   private readonly route = inject(ActivatedRoute);
 
   constructor() {
+    // Back on a phone closes the child's view, not the whole editor.
+    backCloses(
+      () => this.showing(),
+      () => this.showing.set(false),
+    );
     const route = this.route.snapshot;
     // «Друк» in the list of boards opens the editor straight on the print preview.
     void this.load(route.paramMap.get('id')!, route.queryParamMap.get('print') === '1');

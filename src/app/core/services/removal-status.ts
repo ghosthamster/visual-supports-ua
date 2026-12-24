@@ -14,17 +14,19 @@ import { announceText, clearAnnouncement } from '../announce';
 @Injectable({ providedIn: 'root' })
 export class RemovalStatus {
   readonly message = signal('');
+  /** Puts the deleted entry back, where the page can; offered beside the message. */
+  readonly undo = signal<(() => Promise<unknown>) | undefined>(undefined);
   private current: object | null = null;
 
   /** Called by a list page when it is created; ends when the page is destroyed. */
   claim(destroyRef: DestroyRef): void {
     const token = {};
     this.current = token;
-    clearAnnouncement(this.message);
+    this.clear();
     destroyRef.onDestroy(() => {
       if (this.current !== token) return;
       this.current = null;
-      clearAnnouncement(this.message);
+      this.clear();
     });
   }
 
@@ -34,12 +36,14 @@ export class RemovalStatus {
   }
 
   /** Shows `text`, unless the page that started the delete (`owner`) is no longer the current one. */
-  announce(text: string, owner: object | null): void {
+  announce(text: string, owner: object | null, undo?: () => Promise<unknown>): void {
     if (owner !== this.current) return;
+    this.undo.set(undo);
     announceText(this.message, text);
   }
 
   clear(): void {
+    this.undo.set(undefined);
     clearAnnouncement(this.message);
   }
 }

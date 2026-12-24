@@ -3,12 +3,14 @@ import {
   Component,
   computed,
   effect,
+  inject,
   input,
   OnDestroy,
   output,
   signal,
 } from '@angular/core';
 import { LabelPosition, LetterCase, SymbolSize } from '../../../core/models';
+import { MissingPictures } from '../missing-pictures';
 import { reducedMotionSignal } from '../board-motion';
 import {
   BoardMode,
@@ -26,6 +28,7 @@ import { filledCardText, smallPaperLabel } from '../small-paper-label';
   styleUrl: './symbol-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
+    '(window:online)': 'retryPicture()',
     '[class.size-s]': 'size() === "S"',
     '[class.size-m]': 'size() === "M"',
     '[class.size-l]': 'size() === "L"',
@@ -45,6 +48,7 @@ import { filledCardText, smallPaperLabel } from '../small-paper-label';
   },
 })
 export class SymbolCard implements OnDestroy {
+  private readonly missing = inject(MissingPictures);
   readonly imageUrl = input<string | null>(null);
   readonly label = input<string>('');
   readonly labelPosition = input<LabelPosition>('below');
@@ -133,6 +137,24 @@ export class SymbolCard implements OnDestroy {
     }
     return !this.imageUrl() && !this.label().trim();
   });
+
+  /**
+   * The address that did not load, mostly for want of a network. The label stands in for the
+   * picture, not the browser's broken-image sign; it is asked for again once the device is online.
+   */
+  private readonly failedUrl = signal<string | null>(null);
+  protected readonly pictureFailed = computed(
+    () => !!this.imageUrl() && this.failedUrl() === this.imageUrl(),
+  );
+
+  protected onPictureError(): void {
+    this.failedUrl.set(this.imageUrl());
+    this.missing.report();
+  }
+
+  protected retryPicture(): void {
+    this.failedUrl.set(null);
+  }
 
   protected readonly showsPicture = computed(() => this.isEmpty() || !this.labelOnly());
 

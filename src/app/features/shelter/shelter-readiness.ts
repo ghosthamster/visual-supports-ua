@@ -1,5 +1,6 @@
 import type { Board, Story } from '../../core/models';
 import { scaleLevelSpeech, type Scale } from '../../core/scale';
+import type { OfflineAppState } from '../../core/services/offline-app.service';
 import { grid, type TalkBoard } from '../../core/talk-board';
 import { shelterScaleSpeech, shelterStorySpeech, shelterTalkSpeech } from './shelter-data';
 
@@ -88,7 +89,9 @@ export type ShelterStatus =
   /** `count` pictures and voice files are still to be stored. */
   | { readonly kind: 'incomplete'; readonly count: number }
   /** Pictures and voice files are stored; `count` phrases have none, so the device voice reads them. */
-  | { readonly kind: 'device-voice'; readonly count: number };
+  | { readonly kind: 'device-voice'; readonly count: number }
+  /** The pack is stored; the app itself is still being stored, could not be, or never will be. */
+  | { readonly kind: 'app-saving' | 'app-failed' | 'app-unsupported' };
 
 /** Turns a check into the one line the hub shows. */
 export function shelterStatus({
@@ -102,6 +105,18 @@ export function shelterStatus({
   return { kind: 'ready' };
 }
 
+/**
+ * What the hub says about the pack and the app together. A stored pack is of no use when the app
+ * does not open, so «ready» needs both. Undefined while either is unknown.
+ */
+export function shelterStatusWithApp(
+  pack: ShelterStatus | undefined,
+  app: OfflineAppState | undefined,
+): ShelterStatus | undefined {
+  if (!pack || pack.kind === 'incomplete' || app === 'stored') return pack;
+  return app && { kind: `app-${app}` };
+}
+
 export function shelterStatusText(status: ShelterStatus): string {
   switch (status.kind) {
     case 'ready':
@@ -110,5 +125,11 @@ export function shelterStatusText(status: ShelterStatus): string {
       return `Не все збережено: ${status.count}`;
     case 'device-voice':
       return `Картинки збережено. Деякі фрази читатиме голос пристрою (${status.count}).`;
+    case 'app-saving':
+      return 'Набір збережено. Ще зберігаємо сам застосунок. Не закривайте сторінку й не вимикайте інтернет.';
+    case 'app-failed':
+      return 'Набір збережено, а сам застосунок ще не весь. Без інтернету він може не відкритися. Перевірте інтернет і вільне місце на пристрої.';
+    case 'app-unsupported':
+      return 'Набір збережено, але без інтернету він тут не відкриється: цей браузер або приватне вікно не зберігає сайти. Відкрийте сайт у звичайному вікні іншого браузера і створіть набір там або надрукуйте його.';
   }
 }

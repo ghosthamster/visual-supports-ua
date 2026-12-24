@@ -272,7 +272,7 @@ app-board-editor-page {
       font-size: var(--text-lg);
     }
   }
-  /* Phone: «Показати дитині» is the one main action; the rest wait behind «Ще дії». */
+  /* Phone: showing and printing stay in sight; the rest wait behind «Ще дії». */
   @media (max-width: 37.5rem) {
     .more-toggle {
       display: inline-flex;
@@ -291,15 +291,15 @@ app-board-editor-page {
     .editor-bar .bar-actions .vs-btn {
       flex: 1 1 auto;
       min-width: 0;
+    }
+    /* All three fit one row at 390 px; on a narrower phone the main one takes the next row. */
+    .editor-bar .vs-btn:not(.undo) {
       padding-inline: var(--space-2);
     }
-    .more-toggle {
-      flex: 1 1 0;
+    .show svg {
+      display: none;
     }
-    .show {
-      flex: 2 1 0;
-    }
-    /* The open menu makes the bar two rows taller, so the sticky «Налаштування дошки» button
+    /* The open menu makes the bar taller, so the sticky «Налаштування дошки» button
        would sit over the first cards. It scrolls with the page while the menu is open. */
     .workspace.menu-open .open-sheet {
       position: static;

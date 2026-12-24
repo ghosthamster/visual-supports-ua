@@ -293,7 +293,9 @@ test('backup keeps passports across delete-all and restore, and old backups stil
     buffer: Buffer.from(JSON.stringify(old)),
   });
   const oldRestore = page.getByRole('dialog', { name: 'Відновити дані' });
-  await expect(oldRestore).toContainText('паспортів дітей — 0');
+  // Only what the file holds is listed.
+  await expect(oldRestore).toContainText('У копії: ');
+  await expect(oldRestore).not.toContainText('паспортів дітей —');
   await oldRestore.getByRole('button', { name: 'Об’єднати' }).click();
   await expect(page.getByText('Дані відновлено.')).toBeVisible();
   await page.goto('/passports');

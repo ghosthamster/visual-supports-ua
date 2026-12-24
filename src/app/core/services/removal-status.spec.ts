@@ -45,6 +45,19 @@ describe('RemovalStatus', () => {
     expect(status.message()).toBe('');
   });
 
+  it('offers to undo only the last delete, and only on its own page', () => {
+    const status = TestBed.inject(RemovalStatus);
+    const first = page(status);
+    const undo = async () => undefined;
+    status.announce('Дошку видалено.', status.owner(), undo);
+    expect(status.undo()).toBe(undo);
+    status.announce('Копію дошки створено.', status.owner());
+    expect(status.undo()).toBeUndefined();
+    status.announce('Дошку видалено.', status.owner(), undo);
+    first.destroy();
+    expect(status.undo()).toBeUndefined();
+  });
+
   it('changes the text again for an identical message (clear, then set)', async () => {
     vi.useFakeTimers();
     const status = TestBed.inject(RemovalStatus);

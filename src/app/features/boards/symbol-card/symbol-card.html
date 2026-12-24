@@ -37,11 +37,14 @@
             </span>
           } @else {
             <span class="pictogram-tile">
-              @if (imageUrl()) {
+              @if (pictureFailed()) {
+                <span class="picture-missing" aria-hidden="true"></span>
+              } @else if (imageUrl()) {
                 <img
                   crossorigin="anonymous"
                   class="card-image"
                   [src]="imageUrl()!"
+                  (error)="onPictureError()"
                   [alt]="label().trim() || heading().trim() || 'Символ'"
                 />
               } @else {
@@ -98,11 +101,14 @@
             </span>
           } @else {
             <span class="pictogram-tile">
-              @if (imageUrl()) {
+              @if (pictureFailed()) {
+                <span class="picture-missing" aria-hidden="true"></span>
+              } @else if (imageUrl()) {
                 <img
                   crossorigin="anonymous"
                   class="card-image"
                   [src]="imageUrl()!"
+                  (error)="onPictureError()"
                   [alt]="label().trim() || heading().trim() || 'Символ'"
                 />
               } @else {

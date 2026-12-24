@@ -408,7 +408,9 @@ test('talk: a failed save never deletes the saved recording, and an abandoned ne
   await page.getByRole('button', { name: 'Клітинка 1, я' }).click();
   await dialog.getByRole('button', { name: 'Перезаписати' }).click();
   await dialog.getByRole('button', { name: 'Зупинити запис' }).click();
-  await expect(dialog.getByRole('status')).toHaveText('Запис збережено');
+  await expect(dialog.getByRole('status')).toHaveText(
+    'Запис готовий. Щоб він лишився на дошці, натисніть «Зберегти».',
+  );
   await touchBoards(page, 'talkBoards');
   await dialog.getByRole('button', { name: 'Зберегти' }).click();
   await expect(page.getByRole('alert').first()).toContainText('вже змінено');

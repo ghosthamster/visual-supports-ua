@@ -129,6 +129,9 @@ export class Library {
   /** Announced to screen readers after a board is deleted (set by the board card). */
   private readonly removalStatus = inject(RemovalStatus);
   protected readonly status = this.removalStatus.message;
+  protected readonly undo = this.removalStatus.undo;
+  protected readonly undoing = signal(false);
+  protected readonly undoError = signal('');
   protected readonly now = toSignal(interval(60000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
   });
@@ -146,6 +149,39 @@ export class Library {
     // A message left over from an earlier visit must not be announced again, and a delete
     // started on another page must not announce here.
     this.removalStatus.claim(inject(DestroyRef));
+  }
+
+  protected async undoDelete(): Promise<void> {
+    const undo = this.undo();
+    if (!undo || this.undoing()) return;
+    const owner = this.removalStatus.owner();
+    this.undoing.set(true);
+    this.undoError.set('');
+    try {
+      await undo();
+      // Another board may have been deleted meanwhile: its own offer stays.
+      if (this.undo() !== undo) return;
+      this.removalStatus.announce('Дошку повернуто.', owner);
+      this.focusSaved();
+    } catch (error) {
+      this.undoError.set(saveErrorMessage(error, 'Не вдалося повернути дошку. Спробуйте ще раз.'));
+    } finally {
+      this.undoing.set(false);
+    }
+  }
+
+  /** «Сховати»: the teacher does not want the board back. */
+  protected dropUndo(): void {
+    this.removalStatus.clear();
+    this.undoError.set('');
+    this.focusSaved();
+  }
+
+  /** The pressed button is gone: go on from the list. */
+  private focusSaved(): void {
+    const heading = this.document.getElementById('saved');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
   }
 
   protected dismissWelcome(): void {

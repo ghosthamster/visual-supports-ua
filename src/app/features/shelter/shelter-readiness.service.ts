@@ -1,4 +1,4 @@
-import { DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import { APP_DB } from '../../core/services/app-db';
 import {
   bytesMatchMimeType,
@@ -7,6 +7,7 @@ import {
   validRecordingSize,
 } from '../../core/recording';
 import { AUDIO_FOLDER, DictionaryAudioService } from '../../core/services/dictionary-audio.service';
+import { OfflineAppService } from '../../core/services/offline-app.service';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { StorageHealthService } from '../../core/services/storage-health.service';
 import { ArasaacTimeoutError } from '../../core/services/arasaac-client';
@@ -19,6 +20,7 @@ import {
   type ShelterItems,
   shelterRecordedTexts,
   shelterStatus,
+  shelterStatusWithApp,
   type ShelterStatus,
   shelterSymbolIds,
   shelterVoiceTexts,
@@ -32,7 +34,8 @@ const PICTURE_CONCURRENCY = 4;
  * Makes the shelter pack work without a network, and says whether it does. «Ready» means:
  *
  * - every picture the pack uses is stored with its image in the database (a plain Dexie check), and
- * - each spoken text has a teacher recording or its dictionary clip stored in IndexedDB.
+ * - each spoken text has a teacher recording or its dictionary clip stored in IndexedDB, and
+ * - the service worker has stored the app itself ({@link OfflineAppService}).
  *
  * Nothing here throws or blocks the page: a failure only shows up as «Не все збережено», or as a
  * message about what to do (`error`). Phrases that have no voice file are not hidden either: the
@@ -45,6 +48,7 @@ export class ShelterReadiness {
   private readonly library = inject(SymbolLibraryService);
   private readonly dictionary = inject(DictionaryAudioService);
   private readonly storage = inject(StorageHealthService);
+  private readonly app = inject(OfflineAppService);
   private readonly doc = inject(DOCUMENT);
   private readonly stop = new AbortController();
   private running: Promise<void> | undefined;
@@ -52,7 +56,8 @@ export class ShelterReadiness {
 
   readonly phase = signal<ShelterReadinessPhase>('idle');
   /** The last result; undefined until the first check is done. */
-  readonly status = signal<ShelterStatus | undefined>(undefined);
+  readonly status = computed(() => shelterStatusWithApp(this.packStatus(), this.app.state()));
+  private readonly packStatus = signal<ShelterStatus | undefined>(undefined);
   /**
    * What to do about a storage problem the last pass met (a full disk, a closed database), or ''.
    * While it is set the status is unknown or incomplete, never «ready».
@@ -99,8 +104,10 @@ export class ShelterReadiness {
 
   private async run(mode: 'check' | 'prepare'): Promise<void> {
     this.phase.set('working');
+    // Not awaited: storing the app can take long, and the pack must not wait for it.
+    void this.app.prepare();
     // The old result describes the old state of the pack: never show it while a new one is made.
-    this.status.set(undefined);
+    this.packStatus.set(undefined);
     this.error.set('');
     try {
       const items = await this.items();
@@ -110,10 +117,10 @@ export class ShelterReadiness {
         this.error.set(await this.storePictures(items));
       }
       const check = await this.inspect(items, mode === 'prepare');
-      this.status.set(shelterStatus(check));
+      this.packStatus.set(shelterStatus(check));
     } catch (error) {
       // Unknown, not «ready»: a failed check must never leave an earlier «ready» on the screen.
-      this.status.set(undefined);
+      this.packStatus.set(undefined);
       this.error.set(
         saveErrorMessage(error, 'Не вдалося перевірити, чи все збережено. Спробуйте ще раз.'),
       );

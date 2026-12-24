@@ -239,10 +239,15 @@ export class ShelterPage {
   protected readonly readinessText = computed(() => {
     const status = this.readiness.status();
     if (status) return shelterStatusText(status);
-    return this.readiness.phase() === 'working' ? 'Перевіряємо, чи все збережено…' : '';
+    // Nothing is known yet, unless the check itself failed (then the error says so).
+    return this.readiness.phase() === 'idle' || this.readiness.error()
+      ? ''
+      : 'Перевіряємо, чи все збережено…';
   });
   protected readonly canRetry = computed(
-    () => this.readiness.status()?.kind === 'incomplete' || !!this.readiness.error(),
+    () =>
+      ['incomplete', 'app-failed'].includes(this.readiness.status()?.kind ?? '') ||
+      !!this.readiness.error(),
   );
 
   // --- «Вибрати наявну…» -------------------------------------------------------------------
