@@ -16,6 +16,7 @@ const STYLE: BoardStyle = {
 function makeSteps(done: boolean[]): ScheduleStep[] {
   return done.map((isDone, i) => ({
     index: i,
+    key: i,
     filledNumber: i + 1,
     item: { symbolId: `sym:${i}`, done: isDone },
     imageUrl: null,

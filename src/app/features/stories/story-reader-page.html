@@ -50,7 +50,7 @@
             <div class="pictures" [class.pictures--pair]="visibleSymbols().length === 2">
               @for (item of visibleSymbols(); track item.id + '-' + $index) {
                 <div class="picture-card">
-                  <img crossorigin="anonymous" [src]="item.src" [alt]="item.alt" />
+                  <img appHideBroken crossorigin="anonymous" [src]="item.src" [alt]="item.alt" />
                 </div>
               }
             </div>

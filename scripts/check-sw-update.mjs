@@ -108,6 +108,26 @@ async function checkSlowInstall(origin) {
     await expect(page.getByRole('link', { name: /^Шкала / })).toBeVisible();
     await expect(readiness).toHaveText(/^\s*Готово до роботи без інтернету\s*$/);
     console.log('The shelter page waited for the app itself, then opened offline.');
+
+    // The pictures of the calming scales come with the app, though this visitor never opened one.
+    const pictograms = assetGroups
+      .flatMap(({ urls }) => urls)
+      .filter((url) => /pictograms/.test(url));
+    assert.ok(pictograms.length > 0, 'no pictograms in ngsw.json');
+    const missing = await page.evaluate(
+      (urls) =>
+        Promise.all(
+          urls.map((url) =>
+            fetch(url).then(
+              (response) => (response.ok ? '' : url),
+              () => url,
+            ),
+          ),
+        ),
+      pictograms,
+    );
+    assert.deepEqual(missing.filter(Boolean), []);
+    console.log(pictograms.length + ' pictures of the ready scales opened offline.');
   } finally {
     release();
     held = undefined;

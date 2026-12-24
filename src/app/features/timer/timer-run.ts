@@ -11,6 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { HideBrokenPicture } from '../../core/hide-broken-picture';
 import { reducedMotionSignal } from '../boards/board-motion';
 import { ShowSoundService } from '../boards/show-sound.service';
 import { KidReturn } from '../kid-home/kid-return';
@@ -41,7 +42,7 @@ const WEDGE_RADIUS = 86;
 /** Full-screen visual timer: shrinking disc, optional digits, «Що потім?» picture, end chime. */
 @Component({
   selector: 'app-timer-run',
-  imports: [KidReturn],
+  imports: [HideBrokenPicture, KidReturn],
   templateUrl: './timer-run.html',
   styleUrl: './timer-run.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -238,7 +239,8 @@ export class TimerRun implements OnInit {
    * its own Space behaviour. The corner exit button holds focus on open and does nothing with Space.
    */
   private isPauseKey(event: KeyboardEvent): boolean {
-    if (this.child() || event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey) return false;
+    if (this.child() || event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey)
+      return false;
     const target = event.target;
     if (!(target instanceof this.document.defaultView!.HTMLElement)) return true;
     if (target.closest('.show-btn--exit')) return true;

@@ -160,6 +160,7 @@ $firefox-turned: 271mm;
 }
 
 .print-attribution {
+  position: relative;
   flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
@@ -177,6 +178,35 @@ $firefox-turned: 271mm;
   border-top: 0.6mm solid #000000;
   color: #000000;
   font-weight: 700;
+}
+
+/*
+ * The child's name lies on the line above the attribution. The gap over the line and the padding under
+ * it are 4.5 mm that no board uses, so the name moves nothing. It gets shorter, never a second line.
+ */
+.owner {
+  position: absolute;
+  right: 8mm;
+  bottom: 2.5mm;
+  box-sizing: border-box;
+  max-width: 100mm;
+  padding-inline: 1.5mm;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #ffffff;
+  color: #000000;
+  /* As large on A5 as the line has room for: the whole sheet is made smaller there. */
+  font-size: max(9pt, calc(7.5pt / var(--paper-scale, 1)));
+  font-weight: 700;
+  line-height: 1.1;
+
+  .print-attribution > & {
+    right: 3mm;
+    bottom: auto;
+    top: -0.25mm;
+    transform: translateY(-50%);
+  }
 }
 
 .velcro-legend {

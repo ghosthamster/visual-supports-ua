@@ -2,6 +2,7 @@ export * from './board-ui.types';
 export * from './board-motion';
 export * from './color-contrast';
 export * from './schedule-show';
+export * from './same-step';
 export * from './show-sound.service';
 export * from './print-layout';
 export * from './print-formats';

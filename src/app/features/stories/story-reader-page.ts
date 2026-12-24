@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { HideBrokenPicture } from '../../core/hide-broken-picture';
 import { recordingIdsOf } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
@@ -28,7 +29,7 @@ const SWIPE_THRESHOLD_PX = 50;
 
 @Component({
   selector: 'app-story-reader-page',
-  imports: [KidReturn, RouterLink, ShowBoard, StoryLoadState],
+  imports: [HideBrokenPicture, KidReturn, RouterLink, ShowBoard, StoryLoadState],
   providers: [StorySession, UkSpeechService],
   templateUrl: './story-reader-page.html',
   styleUrl: './story-reader-page.scss',

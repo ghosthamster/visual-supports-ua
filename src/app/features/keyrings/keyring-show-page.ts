@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { HideBrokenPicture } from '../../core/hide-broken-picture';
 import type { KeyringCard, KeyringSet } from '../../core/keyring';
 import type { SymbolRecord } from '../../core/models';
 import { KeyringRepository } from '../../core/services/keyring-repository';
@@ -11,7 +12,7 @@ import { symbolImageUrls } from './keyring-images';
 /** Show mode: the cards big on the screen, a tap reads the label aloud. */
 @Component({
   selector: 'app-keyring-show-page',
-  imports: [RouterLink],
+  imports: [HideBrokenPicture, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="bar">
@@ -32,7 +33,7 @@ import { symbolImageUrls } from './keyring-images';
           <li>
             <button type="button" class="card" (click)="speak(card)">
               @if (image(card); as url) {
-                <img crossorigin="anonymous" [src]="url" alt="" />
+                <img appHideBroken crossorigin="anonymous" [src]="url" alt="" />
               }
               <span class="label">{{ text(current, card) }}</span>
             </button>

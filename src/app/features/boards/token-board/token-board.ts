@@ -41,6 +41,7 @@ export type TokenPrintSection = 'all' | 'board' | 'cutouts';
   styleUrl: './token-board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
+    '(window:online)': 'failedTokenUrl.set(null)',
     '[class.mode-show]': 'mode() === "show"',
     '[attr.data-theme]': 'style().highContrast ? "contrast" : null',
   },
@@ -94,12 +95,16 @@ export class TokenBoard implements OnDestroy {
 
   protected readonly tokenShape = computed(() => this.style().tokenShape || 'star');
 
+  /** The address of the token picture that did not load: a star stands in for it. */
+  protected readonly failedTokenUrl = signal<string | null>(null);
+
   protected readonly tokenImageUrl = computed(() => {
     const shape = this.tokenShape();
     if (shape === 'star' || shape === 'smiley') {
       return null;
     }
-    return this.symbolImages()[shape] ?? null;
+    const url = this.symbolImages()[shape] ?? null;
+    return url === this.failedTokenUrl() ? null : url;
   });
 
   protected readonly tokenShapeLabel = computed(() => {
