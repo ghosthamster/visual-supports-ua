@@ -100,7 +100,7 @@ const STORIES: Readonly<Record<string, Readonly<Record<number, readonly number[]
   'in-shelter': { 4: [32140, 28614] },
   'visiting-grandparents': { 5: [25191, 32826] },
   'riding-train': { 2: [13024, 38978], 3: [7282, 25082], 6: [8562, 38979] },
-  vaccination: { 3: [25082, 2977] },
+  vaccination: { 3: [25082, 31390] },
   'bath-washing-hair': { 2: [2964, 32683], 4: [10146, 2593], 6: [16887, 36357] },
   'brushing-teeth': { 4: [2663, 8560], 6: [17271, 3250] },
   'school-toilet': { 1: [28614, 9034], 5: [2443, 33921] },

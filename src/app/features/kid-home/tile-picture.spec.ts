@@ -107,6 +107,10 @@ describe('tile pictures', () => {
     expect(tileOf('scale', 'Мій біль')).toBe(pin('мені боляче'));
   });
 
+  it('the evening board and the bedtime board have different pictures', () => {
+    expect(tileOf('board', 'Лягти спати')).not.toBe(tileOf('board', 'Вечірня рутина'));
+  });
+
   it('the shelter pack has five different pictures', () => {
     const tiles = [
       tileOf('board', 'Укриття під час тривоги'),
