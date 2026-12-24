@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, horizontalOverflow, test } from './fixtures';
+import { encodePng, expect, horizontalOverflow, test } from './fixtures';
 import { exitAsAdult, expectNoAdultShell, launchKidScreen } from './kid-helpers';
 
 const KID_HOME_KEY = 'vs-ua-kid-home';
@@ -59,6 +59,85 @@ test.describe('the shelter pack', () => {
     await page.reload();
     await expect(page.getByRole('link', { name: /^Шкала Як я почуваюся/ })).toBeVisible();
     expect(await count(page, 'boards')).toBe(1);
+  });
+
+  test('no word on a tile is broken at any width', async ({ page }) => {
+    await createPack(page);
+    for (const [width, text] of [
+      [320, 100],
+      [390, 100],
+      [768, 100],
+      [1024, 100],
+      [1280, 100],
+      [320, 200],
+      [390, 200],
+      [1280, 200],
+    ]) {
+      const at = `${width} px, text ${text}%`;
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = `${size}%`;
+      }, text);
+      const broken = () =>
+        page.locator('.tile-role').evaluateAll((roles) =>
+          roles.flatMap((role) => {
+            const words: string[] = [];
+            const walker = document.createTreeWalker(role, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              for (const match of (node.textContent ?? '').matchAll(/\S+/g)) {
+                const range = document.createRange();
+                range.setStart(node, match.index);
+                range.setEnd(node, match.index + match[0].length);
+                const lines = new Set([...range.getClientRects()].map(({ top }) => top));
+                if (lines.size > 1) words.push(match[0]);
+              }
+            }
+            return words;
+          }),
+        );
+      await expect(page.locator('.tile-role')).toHaveCount(5);
+      await expect.poll(broken, at).toEqual([]);
+      const spilled = await page
+        .locator('a.tile')
+        .evaluateAll((tiles) => tiles.filter((tile) => tile.scrollWidth > tile.clientWidth).length);
+      expect(spilled, at).toBe(0);
+      // The app's own header does not fit at 200% yet.
+      if (text === 100) expect(await horizontalOverflow(page), at).toBe(0);
+    }
+  });
+
+  test('each item of the pack has its own telling picture on the child screen', async ({
+    page,
+  }) => {
+    // Pictures are stored as files, so each expected one gets a width of its own to be told by.
+    const widths = new Map([
+      ['27482', 21], // the shelter
+      ['13024', 22], // holding hands
+      ['37828', 23], // a calm face
+      ['6891', 24], // the siren
+      ['12260', 25], // safe with an adult
+    ]);
+    await page.route('https://static.arasaac.org/**', (route) => {
+      const id = /pictograms\/(\d+)\//.exec(route.request().url())?.[1] ?? '';
+      return route.fulfill({
+        body: encodePng(widths.get(id) ?? 64, 0, () => [128]),
+        contentType: 'image/png',
+        headers: { 'access-control-allow-origin': '*' },
+      });
+    });
+    await createPack(page);
+    await page.evaluate(
+      (key) => localStorage.setItem(key, JSON.stringify({ tiles: [{ kind: 'shelter' }] })),
+      KID_HOME_KEY,
+    );
+    await page.goto('/kid?group=shelter');
+    await expect
+      .poll(() =>
+        page
+          .locator('.kid-shell .tile-img')
+          .evaluateAll((images) => images.map((image) => (image as HTMLImageElement).naturalWidth)),
+      )
+      .toEqual([21, 22, 23, 24, 25]);
   });
 
   test('a double click makes one set', async ({ page }) => {

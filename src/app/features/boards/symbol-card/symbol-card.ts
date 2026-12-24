@@ -58,6 +58,8 @@ export class SymbolCard implements OnDestroy {
   readonly stepColor = input<string>('');
   readonly done = input<boolean>(false);
   readonly selected = input<boolean>(false);
+  /** A card to choose, not a step to tick off: only changes what a screen reader hears. */
+  readonly choice = input<boolean>(false);
   readonly highlighted = input<boolean>(false);
   readonly pulseOnce = input<boolean>(false);
   readonly layout = input<'vertical' | 'horizontal'>('vertical');
@@ -229,8 +231,12 @@ export class SymbolCard implements OnDestroy {
       } else if (this.mode() === 'show') {
         parts.push(
           this.done() || this.selected()
-            ? 'натисніть, щоб зняти позначку'
-            : 'натисніть, щоб позначити виконаним',
+            ? this.choice()
+              ? 'натисніть, щоб скасувати вибір'
+              : 'натисніть, щоб зняти позначку'
+            : this.choice()
+              ? 'натисніть, щоб вибрати'
+              : 'натисніть, щоб позначити виконаним',
         );
       }
     }

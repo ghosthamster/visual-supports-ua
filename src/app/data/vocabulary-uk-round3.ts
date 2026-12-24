@@ -3604,7 +3604,7 @@ const REQUESTS: VocabularyEntry[] = [
     uk: 'мені страшно',
     aliases: ['я боюся'],
     en: ['I am scared', 'scared', 'fear'],
-    arasaacId: 10261,
+    arasaacId: 39668,
     category: 'requests',
   },
   {

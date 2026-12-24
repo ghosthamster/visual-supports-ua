@@ -70,7 +70,7 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
         color: ORANGE_4,
         label: 'Гучний голос',
         description: 'Мене чути здалеку — зручно надворі чи на майданчику.',
-        vocabularyKey: 'занадто голосно',
+        vocabularyKey: 'гучний',
         strategy: 'У приміщенні пробую стишити голос на один крок.',
       },
       {
@@ -190,6 +190,8 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
     levelCount: 5,
     orientation: 'vertical',
     previewIndex: 3,
+    // One picture for every level with pain: a head, a belly or a doctor would say where it hurts,
+    // not how much. The number and the colour carry the strength.
     levels: [
       {
         number: 1,
@@ -204,7 +206,7 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
         color: GREEN_2,
         label: 'Ледь відчутно',
         description: 'Легкий дискомфорт, але ще можна гратися й розмовляти.',
-        vocabularyKey: 'градусник',
+        vocabularyKey: 'мені боляче',
         strategy: 'Показую дорослому, де саме відчуваю незручність.',
       },
       {
@@ -212,7 +214,7 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
         color: AMBER_3,
         label: 'Помірно болить',
         description: 'Біль помітний і заважає зосередитися.',
-        vocabularyKey: 'болить голова',
+        vocabularyKey: 'мені боляче',
         strategy: 'Відпочиваю, п’ю воду і кажу дорослому або лікарю.',
       },
       {
@@ -228,7 +230,7 @@ export const SCALE_TEMPLATES: readonly ScaleTemplate[] = [
         color: RED_5,
         label: 'Дуже сильний біль',
         description: 'Біль дуже сильний, потрібна швидка турбота.',
-        vocabularyKey: 'лікар',
+        vocabularyKey: 'мені боляче',
         strategy: 'Прошу покликати лікаря, тримаю дорослого за руку і спокійно дихаю.',
       },
     ],
