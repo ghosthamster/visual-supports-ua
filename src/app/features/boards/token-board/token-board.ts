@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { Board } from '../../../core/models';
 import { RepeatedTap } from '../../../core/repeated-tap';
+import { KidReturn } from '../../kid-home/kid-return';
 import { printSafeBoardColor } from '../color-contrast';
 import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
 import { reducedMotionSignal } from '../board-motion';
@@ -35,7 +36,7 @@ export type TokenPrintSection = 'all' | 'board' | 'cutouts';
 
 @Component({
   selector: 'app-token-board',
-  imports: [SymbolCard, BoardCelebration],
+  imports: [SymbolCard, BoardCelebration, KidReturn],
   templateUrl: './token-board.html',
   styleUrl: './token-board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

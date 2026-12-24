@@ -53,6 +53,7 @@
 
   @if (allDone() && !showCelebration()) {
     <div class="board-finished-bar">
+      <app-kid-return />
       <button type="button" class="board-finished-btn" (click)="resetAllDone()">Ще раз</button>
     </div>
   }

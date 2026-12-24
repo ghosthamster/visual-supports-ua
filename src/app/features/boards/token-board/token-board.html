@@ -39,6 +39,7 @@
             </p>
             @if (allEarned() && !showCelebration()) {
               <div class="board-finished-bar">
+                <app-kid-return />
                 <button type="button" class="board-finished-btn" (click)="resetTokens()">Ще раз</button>
               </div>
             }
