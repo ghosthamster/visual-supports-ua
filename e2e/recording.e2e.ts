@@ -301,7 +301,19 @@ test('talk: a recording made in a cancelled dialog is thrown away', async ({ pag
   await dialog.getByRole('button', { name: 'Зупинити запис' }).click();
   await expect(dialog.getByRole('button', { name: 'Прослухати' })).toBeVisible();
   expect(await recordingCount(page)).toBe(1);
+  // It is asked about first, also when Escape is pressed again and again.
+  const ask = page.getByRole('dialog', { name: 'Закрити без запису?' });
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('Escape');
+    await expect(ask).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(ask).toBeHidden();
+    await expect(dialog).toBeVisible();
+  }
+  expect(await recordingCount(page)).toBe(1);
   await dialog.getByRole('button', { name: 'Скасувати' }).click();
+  await ask.getByRole('button', { name: 'Закрити без запису' }).click();
+  await expect(dialog).toBeHidden();
   await expect.poll(() => recordingCount(page)).toBe(0);
 });
 
