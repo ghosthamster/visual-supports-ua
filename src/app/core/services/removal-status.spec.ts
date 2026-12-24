@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { announceDataCleared } from '../data-cleared';
 import { RemovalStatus } from './removal-status';
 
 describe('RemovalStatus', () => {
@@ -56,6 +57,15 @@ describe('RemovalStatus', () => {
     status.announce('Дошку видалено.', status.owner(), undo);
     first.destroy();
     expect(status.undo()).toBeUndefined();
+  });
+
+  it('forgets a deleted board when another tab deletes all data', async () => {
+    const status = TestBed.inject(RemovalStatus);
+    const first = page(status);
+    status.announce('Дошку видалено.', status.owner(), async () => undefined);
+    announceDataCleared();
+    await vi.waitFor(() => expect(status.undo()).toBeUndefined());
+    first.destroy();
   });
 
   it('changes the text again for an identical message (clear, then set)', async () => {
