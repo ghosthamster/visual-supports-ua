@@ -104,7 +104,15 @@ export class UndoOffer {
       if (!undo || !this.status() || undo === shown) return;
       shown = undo;
       if (this.document.defaultView?.matchMedia?.(SMALL_SCREEN).matches) {
-        afterNextRender(() => this.restore()?.nativeElement.focus(), { injector: this.injector });
+        afterNextRender(
+          () => {
+            const button = this.restore()?.nativeElement;
+            button?.focus();
+            // Safari sometimes leaves the page where it was while the list below is changing.
+            button?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+          },
+          { injector: this.injector },
+        );
         return;
       }
       let last: EventTarget | null = null;
