@@ -3,7 +3,7 @@ import { liveQuery } from 'dexie';
 import type { Story, StoryPage, SymbolRecord } from '../models';
 import { recordingIdsOf, type RecordingRecord } from '../recording';
 import { APP_DB } from './app-db';
-import { newId } from './record-utils';
+import { type CopyFor, copyTitleFor, newId } from './record-utils';
 import {
   recordingCleanupTables,
   retireRecordings,
@@ -152,23 +152,34 @@ export class StoryRepository {
     );
   }
 
-  async duplicate(id: string): Promise<Story> {
-    return this.db.transaction('rw', this.db.stories, async () => this.duplicateInTransaction(id));
+  /** A copy for the same child or another one; the teacher's recordings are shared with it. */
+  async duplicate(id: string, copyFor?: CopyFor): Promise<Story> {
+    return this.db.transaction('rw', this.db.stories, this.db.childProfiles, () =>
+      this.duplicateInTransaction(id, copyFor),
+    );
   }
 
-  private async duplicateInTransaction(id: string): Promise<Story> {
+  private async duplicateInTransaction(id: string, copyFor: CopyFor): Promise<Story> {
+    const { stories, childProfiles } = this.db;
     const story = await this.requireStory(id);
+    if (copyFor && !(await childProfiles.get(copyFor))) throw new Error('Профіль не знайдено.');
+    const childProfileId = copyFor === undefined ? story.childProfileId : (copyFor ?? undefined);
+    const siblings = await stories
+      .filter((other) => other.childProfileId === childProfileId)
+      .toArray();
     const now = Date.now();
     const copy: Story = {
       ...story,
       id: newId(),
-      title: story.title.trimEnd().replace(/(?:\s+\(копія\))+$/, '') + ' (копія)',
+      title: copyTitleFor(story, childProfileId, siblings),
       pages: clonePages(story.pages),
       style: { ...story.style },
       createdAt: now,
       updatedAt: now,
     };
-    await this.db.stories.add(copy);
+    if (childProfileId) copy.childProfileId = childProfileId;
+    else delete copy.childProfileId;
+    await stories.add(copy);
     return copy;
   }
 

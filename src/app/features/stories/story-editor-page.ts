@@ -1,6 +1,7 @@
 import { RowDeleteGuard } from '../../core/removal-focus';
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -34,6 +35,10 @@ import {
   setPageText,
 } from './story-pages';
 import { StorySession } from './story-session';
+import { liveQuerySignal } from '../../core/live-query-signal';
+import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { CopyForDialog } from '../child-profile/copy-for-dialog';
+import { ProfileField, withChild } from '../child-profile/profile-field';
 import { ShareDialog } from '../share/share-dialog';
 
 interface PickTarget {
@@ -43,7 +48,15 @@ interface PickTarget {
 
 @Component({
   selector: 'app-story-editor-page',
-  imports: [RouterLink, StoryLoadState, ShareDialog, SymbolPicker, VoiceRecorder],
+  imports: [
+    CopyForDialog,
+    ProfileField,
+    RouterLink,
+    StoryLoadState,
+    ShareDialog,
+    SymbolPicker,
+    VoiceRecorder,
+  ],
   providers: [StorySession],
   templateUrl: './story-editor-page.html',
   styleUrl: './story-editor-page.scss',
@@ -67,6 +80,14 @@ export class StoryEditorPage {
     });
   private readonly repository = inject(StoryRepository);
   private readonly injector = inject(Injector);
+  private readonly profilesQuery = liveQuerySignal(inject(ChildProfileRepository).profiles, {
+    fallback: [],
+  });
+  protected readonly profiles = computed(() => this.profilesQuery.value() ?? []);
+  private readonly copyFor = viewChild(CopyForDialog);
+  private readonly profileField = viewChild(ProfileField);
+  /** A copy being opened: its child gets the focus, which the page of the original has lost. */
+  private readonly openedCopy = signal('');
   private readonly picker = viewChild.required(SymbolPicker);
   private readonly pageCards = viewChildren<ElementRef<HTMLElement>>('pageCard');
   private readonly recorders = viewChildren(VoiceRecorder);
@@ -109,6 +130,13 @@ export class StoryEditorPage {
   });
 
   constructor() {
+    afterRenderEffect(() => {
+      const field = this.profileField();
+      if (!field || !this.openedCopy() || this.session.story()?.id !== this.openedCopy()) return;
+      this.openedCopy.set('');
+      const { activeElement, body } = document;
+      if (!activeElement || activeElement === body) field.focus();
+    });
     this.session.recordingBusy = this.recordingBusy;
     // Release audio once it has fallen out of the bounded undo history and the save has settled.
     effect(() => {
@@ -230,6 +258,10 @@ export class StoryEditorPage {
     this.change({ ...story, title: value }, 'title');
   }
 
+  protected setChild(id?: string): void {
+    this.change(withChild(this.session.story()!, id));
+  }
+
   protected setFontSize(fontSize: StoryFontSize): void {
     const story = this.session.story();
     if (!story || story.style.fontSize === fontSize) return;
@@ -330,7 +362,14 @@ export class StoryEditorPage {
     );
   }
 
-  protected async duplicate(): Promise<void> {
+  /** With child profiles the copy may be for another child; without them it is made at once. */
+  protected startCopy(): void {
+    const copyFor = this.copyFor();
+    if (copyFor) copyFor.open();
+    else void this.duplicate();
+  }
+
+  protected async duplicate(copyFor?: string | null): Promise<void> {
     this.copying.set(true);
     this.copyError.set(false);
     try {
@@ -342,8 +381,9 @@ export class StoryEditorPage {
         this.navigationGeneration === navGen &&
         this.session.story()?.id === story.id;
       if (!stillHere()) return;
-      const copy = await this.repository.duplicate(story.id);
+      const copy = await this.repository.duplicate(story.id, copyFor);
       if (stillHere()) {
+        this.openedCopy.set(copy.id);
         await this.router.navigate(['/stories', copy.id, 'edit']);
       }
     } catch {

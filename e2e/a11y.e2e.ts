@@ -8,6 +8,7 @@ import {
 import { GAME_TOPICS } from '../src/app/features/games/game-topics';
 import { mockMedia } from './fake-media';
 import { expect, test } from './fixtures';
+import { seedChildren } from './children-helpers';
 import { storeSchedule } from './own-schedule';
 
 const THEME_STORAGE_KEY = 'vs-ua-theme';
@@ -639,5 +640,37 @@ for (const theme of [...THEMES, 'calm', 'contrast']) {
       await expect(group.locator('.right .badge--right')).toBeVisible();
       await expectNoSeriousViolations(page);
     });
+  });
+}
+
+for (const theme of ['day', 'night', 'contrast']) {
+  test(`axe, ${theme} theme: a copy for another child, the child field and a search`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ([key, value]) => localStorage.setItem(key, value),
+      [THEME_STORAGE_KEY, theme],
+    );
+    await seedChildren(page, {
+      children: { m: 'Максим', s: 'Соня' },
+      boards: Array.from({ length: 10 }, (_, i) => ({
+        id: `b${i}`,
+        title: `Дошка ${i}`,
+        child: 'm',
+        words: ['м’яч'],
+        type: i ? 'schedule' : 'choice',
+      })),
+    });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await page.getByRole('searchbox').fill('мяч');
+    await expect(page.getByText('Знайдено дошок: 10')).toBeVisible();
+    await expectNoSeriousViolations(page);
+    await page.getByRole('button', { name: 'Інші дії для «Дошка 1»' }).click();
+    await page.getByRole('button', { name: 'Дублювати' }).click();
+    await expect(page.getByRole('dialog', { name: 'Для кого копія?' })).toBeVisible();
+    await expectNoSeriousViolations(page);
+    await page.goto('/board/b1/edit');
+    await expect(page.getByLabel('Профіль дитини')).toHaveValue('m');
+    await expectNoSeriousViolations(page);
   });
 }

@@ -46,7 +46,7 @@
       type="button"
       class="vs-btn vs-btn--secondary"
       [disabled]="copying()"
-      (click)="duplicate()"
+      (click)="startCopy()"
     >
       Дублювати
     </button>
@@ -61,6 +61,13 @@
   </div>
 
   <app-share-dialog #share [story]="story" />
+  @if (profiles().length) {
+    <app-copy-for-dialog
+      [profiles]="profiles()"
+      [current]="story.childProfileId"
+      (picked)="duplicate($event)"
+    />
+  }
 
   @if (session.status() === 'conflict') {
     <div class="conflict" role="alert">
@@ -102,6 +109,14 @@
         </p>
       }
     </div>
+
+    @if (profiles().length) {
+      <app-profile-field
+        [profiles]="profiles()"
+        [value]="story.childProfileId"
+        (picked)="setChild($event)"
+      />
+    }
 
     <div class="style-controls" role="region" aria-label="Стиль тексту">
       <div class="style-group">

@@ -116,6 +116,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - A board card's own voice is `BoardItem.recordingId` (not on token boards). The board and story
     editors keep new and undoable clips in a `drafts` map, stored together with the owner. Typing a
     caption keeps the clip; a picture of another word drops it and says so. A copy shares the clip.
+  - A copy of a board or story may be for another child (`duplicate(id, copyFor)`, asked by
+    `<app-copy-for-dialog>` only where profiles exist). It starts without ticks, tokens or a choice.
+    The app never puts a child's name into a title: titles are shared, names are not.
   - Every repository deletes through `deleteWithUndo` (`core/services/undo-delete.ts`), which returns
     the way back: a function holding the only copy, with in-memory clips. It never overwrites an item
     that is back already and drops ids of what was deleted meanwhile. The list page shows it with
@@ -174,6 +177,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - Received files and links are untrusted: rebuild every field, never spread the input.
   - Recordings are never shared, and photos only in a file, when the teacher ticks the box.
   - Child passports have no sharing on purpose: they hold a child's personal details.
+- **A search over a list** compares with `searchKey`, `searchTerms` and `hasTerm`
+  (`core/text-match.ts`): every typed word must be there, in any order, with any apostrophe or none; a
+  number matches only a whole number. Saved and ready stories add ranking (`story-search.ts`).
 - **Vocabulary is lazy.** Never statically import `src/app/data/vocabulary-uk.ts` from eager or
   shared code.
   - Built-in datasets use the slim pin index (`vocabulary-pins.ts`, from

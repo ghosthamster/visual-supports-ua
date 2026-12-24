@@ -4,7 +4,7 @@ import type { Board, BoardItem, BoardType, ScheduleShowMode, SymbolRecord } from
 import { parseDays, resetProgress, resizeWeek } from '../week';
 import { boardRecordingIds, type RecordingRecord, withoutRecording } from '../recording';
 import { APP_DB } from './app-db';
-import { newId } from './record-utils';
+import { type CopyFor, copyTitleFor, newId } from './record-utils';
 import {
   recordingCleanupTables,
   retireRecordings,
@@ -346,19 +346,31 @@ export class BoardRepository {
     return next;
   }
 
-  /** A copy with the same content; the teacher's recordings, if any, are shared with it. */
-  async duplicate(id: string): Promise<Board> {
-    const { boards } = this.db;
+  /**
+   * A copy with the same content, for the same child or another one, without ticks, tokens or a
+   * choice; the teacher's recordings, if any, are shared with it.
+   */
+  async duplicate(id: string, copyFor?: CopyFor): Promise<Board> {
+    const { boards, childProfiles } = this.db;
     return this.db.transaction('rw', this.referenceTables(), async () => {
-      const board = await this.requireBoard(id);
+      const board = await this.withoutDeadReferences(await this.requireBoard(id));
+      if (copyFor && !(await childProfiles.get(copyFor))) throw new Error('Профіль не знайдено.');
+      const childProfileId = copyFor === undefined ? board.childProfileId : (copyFor ?? undefined);
+      const siblings = await boards
+        .filter((other) => other.childProfileId === childProfileId)
+        .toArray();
       const now = Date.now();
       const copy: Board = {
-        ...(await this.withoutDeadReferences(board)),
+        ...board,
         id: newId(),
-        title: board.title.trimEnd().replace(/(?:\s+\(копія\))+$/, '') + ' (копія)',
+        title: copyTitleFor(board, childProfileId, siblings),
+        items: resetProgress(board),
         createdAt: now,
         updatedAt: now,
       };
+      if (board.reward) copy.reward = { ...board.reward, done: false };
+      if (childProfileId) copy.childProfileId = childProfileId;
+      else delete copy.childProfileId;
       await boards.add(copy);
       return copy;
     });

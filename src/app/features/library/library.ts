@@ -8,9 +8,9 @@ import {
   Injector,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { interval, map } from 'rxjs';
+import { catchError, filter, interval, map, of, switchMap, take } from 'rxjs';
 import { LIVE_QUERY_TIMEOUT_MS, liveQuerySignal } from '../../core/live-query-signal';
 import type { Board, BoardType } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
@@ -18,10 +18,12 @@ import { BoardRepository } from '../../core/services/board-repository';
 import { BoardShareService } from '../../core/services/board-share.service';
 import { shareErrorMessage } from '../../core/share/board-share';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { hasShelterPack, type ShelterPack } from '../../core/shelter-pack';
 import { ReadyStoriesLink } from '../stories/ready-stories-link';
 import { BoardCard } from './board-card';
+import { findBoards, searchableBoards } from './board-search';
 import {
   BOARD_TYPE_BADGE,
   FEATURED_TEMPLATES,
@@ -42,6 +44,9 @@ import { UndoOffer } from '../../core/undo-offer';
 
 /** How long the first read of the saved boards may take before it counts as a storage failure. */
 export const BOARDS_TIMEOUT_MS = LIVE_QUERY_TIMEOUT_MS;
+
+/** From this many boards on, the list can be narrowed to one kind of board. */
+const MANY_BOARDS = 10;
 
 @Component({
   selector: 'app-library',
@@ -74,6 +79,7 @@ export class Library {
   private readonly arasaac = inject(ArasaacClient);
   private readonly share = inject(BoardShareService);
   private readonly welcomeState = inject(WelcomeState);
+  private readonly symbols = inject(SymbolLibraryService);
   protected readonly templates = templates;
   /** All ready boards, for the «Усі готові дошки» link; only the featured ones are drawn here. */
   protected readonly templateCount = TEMPLATE_COUNT;
@@ -138,14 +144,53 @@ export class Library {
   protected readonly now = toSignal(interval(60000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
   });
+  protected readonly typeId = signal('');
+  /** The kinds the teacher has, once there are many boards of more than one kind. */
+  protected readonly typeOptions = computed(() => {
+    const boards = this.boards() ?? [];
+    // A filter in use stays in sight when a delete brings the number down.
+    if (boards.length < MANY_BOARDS && !this.typeId()) return [];
+    const used = new Set(boards.map(({ type }) => type));
+    if (used.size < 2) return [];
+    return templates
+      .filter(({ type }) => used.has(type))
+      .map(({ type }) => ({ id: type, title: BOARD_TYPE_BADGE[type] }));
+  });
+  protected readonly selectedType = computed(
+    () => this.typeOptions().find(({ id }) => id === this.typeId())?.id,
+  );
+  private readonly searching = computed(() => !!this.query().trim());
+  /** The words of the pictures, read only once the teacher searches. */
+  private readonly pictureWords = toSignal(
+    toObservable(this.searching).pipe(
+      filter(Boolean),
+      take(1),
+      switchMap(() => this.symbols.pictureWords),
+      // Titles, captions and names are still searched.
+      catchError(() => of(new Map<string, string>())),
+    ),
+    { initialValue: new Map<string, string>() },
+  );
+  private readonly searchable = computed(() =>
+    searchableBoards(this.boards() ?? [], this.names(), this.pictureWords()),
+  );
   protected readonly visible = computed(() => {
-    const term = this.query().trim().toLocaleLowerCase('uk');
+    const boards = this.boards();
+    if (!boards) return undefined;
     const profile = this.selected();
-    return this.boards()?.filter(
-      (b) =>
-        (!profile || b.childProfileId === profile) &&
-        b.title.toLocaleLowerCase('uk').includes(term),
+    const type = this.selectedType();
+    const found = this.searching()
+      ? findBoards(this.searchable(), this.query())
+      : boards.map((board) => ({ board, words: '' }));
+    return found.filter(
+      ({ board }) =>
+        (!profile || board.childProfileId === profile) && (!type || board.type === type),
     );
+  });
+  protected readonly foundText = computed(() => {
+    const count = this.visible()?.length;
+    const filtering = this.searching() || !!this.selectedType();
+    return filtering && count && !this.loadFailed() ? `Знайдено дошок: ${count}` : '';
   });
 
   protected dismissWelcome(): void {

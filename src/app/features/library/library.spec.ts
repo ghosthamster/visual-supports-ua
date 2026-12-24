@@ -19,7 +19,12 @@ describe('Library', () => {
   const boards = new BehaviorSubject<Board[]>([]);
   const repo = { boards, create: vi.fn(), rename: vi.fn(), duplicate: vi.fn(), delete: vi.fn() };
   const templateService = { create: vi.fn() };
-  const symbols = { get: vi.fn(), acquireObjectUrl: vi.fn(), releaseObjectUrl: vi.fn() };
+  const symbols = {
+    pictureWords: of(new Map([['a', 'чистити зуби']])),
+    get: vi.fn(),
+    acquireObjectUrl: vi.fn(),
+    releaseObjectUrl: vi.fn(),
+  };
   const board: Board = {
     id: 'one',
     title: 'Мій ранок',
@@ -52,7 +57,12 @@ describe('Library', () => {
         { provide: BoardRepository, useValue: repo },
         {
           provide: ChildProfileRepository,
-          useValue: { profiles: of([{ id: 'p', displayName: 'Лев' }]) },
+          useValue: {
+            profiles: of([
+              { id: 'p', displayName: 'Лев' },
+              { id: 's', displayName: 'Соня' },
+            ]),
+          },
         },
         { provide: SymbolLibraryService, useValue: symbols },
         { provide: BoardTemplateService, useValue: templateService },
@@ -188,6 +198,57 @@ describe('Library', () => {
     expect(root.textContent).toContain('Тут будуть ваші дошки');
   });
 
+  it('finds words in any order in the title, the cards and the child’s name, and says why', async () => {
+    const extra = (id: string, title: string, label?: string): Board => ({
+      ...board,
+      id,
+      title,
+      childProfileId: 's',
+      items: [{ symbolId: null, done: false, ...(label ? { label } : {}) }],
+    });
+    boards.next([board, extra('two', 'Дошка 2'), extra('twelve', 'Дошка 12', 'М’яч')]);
+    const search = async (query: string) => {
+      enter(root, 'input[type=search]', query);
+      await fixture.whenStable();
+      return [...root.querySelectorAll('article')].map((a) => a.getAttribute('aria-label'));
+    };
+    expect(await search('соня 2')).toEqual(['Дошка 2']);
+    expect(root.querySelector('.found')!.textContent).toBe('Знайдено дошок: 1');
+    expect(root.textContent).not.toContain('На картках');
+    expect(await search('соня дошка')).toEqual(['Дошка 2', 'Дошка 12']);
+    expect(await search("м'яч Соня")).toEqual(['Дошка 12']);
+    expect(root.textContent).toContain('На картках: М’яч');
+    // The word of a picture without a caption of its own.
+    expect(await search('ранок зуби')).toEqual(['Мій ранок']);
+    expect(root.textContent).toContain('На картках: чистити зуби');
+    expect(await search('ранок соня')).toEqual([]);
+    expect(await search('')).toHaveLength(3);
+    expect(root.querySelector('.found')!.textContent).toBe('');
+  });
+
+  it('offers the kinds of board only when there are many boards of more than one kind', async () => {
+    expect(root.querySelector('.type')).toBeNull();
+    const many = Array.from({ length: 10 }, (_, i): Board => ({
+      ...board,
+      id: `b${i}`,
+      type: i < 7 ? 'schedule' : 'choice',
+    }));
+    boards.next(many);
+    await fixture.whenStable();
+    expect([...root.querySelectorAll('.type option')].map((o) => o.textContent?.trim())).toEqual([
+      'Усі',
+      'Розклад',
+      'Вибір',
+    ]);
+    enter(root, '.type select', 'choice');
+    await fixture.whenStable();
+    expect(root.querySelectorAll('article')).toHaveLength(3);
+    // In use, it stays when a delete brings the number down.
+    boards.next(many.slice(1));
+    await fixture.whenStable();
+    expect(root.querySelectorAll('article')).toHaveLength(3);
+  });
+
   it('acquires at most four pictures and releases each one on teardown', () => {
     expect(
       Array.from(root.querySelectorAll<HTMLImageElement>('article img'), (image) => image.src),
@@ -219,7 +280,15 @@ describe('Library', () => {
     };
     await click('•••');
     await click('Дублювати');
-    expect(repo.duplicate).toHaveBeenCalledWith('one');
+    expect(repo.duplicate).not.toHaveBeenCalled();
+    const choices = [...root.querySelectorAll('app-copy-for-dialog .choices button')];
+    expect(choices.map((choice) => choice.textContent)).toEqual([
+      'Соня',
+      'Лев (ще одна копія)',
+      'Без профілю',
+    ]);
+    await click('Соня');
+    expect(repo.duplicate).toHaveBeenCalledWith('one', 's');
     await click('•••');
     await click('Перейменувати');
     enter(root, 'article input', ' ');

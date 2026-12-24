@@ -13,12 +13,13 @@ import {
   afterRenderEffect,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Board } from '../../core/models';
+import type { Board, ChildProfile } from '../../core/models';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { BoardRepository } from '../../core/services/board-repository';
 import { createBoardTile } from '../kid-home/kid-home-config';
 import { KidHomeStore } from '../kid-home/kid-home-store';
+import { copyMadeText, CopyForDialog } from '../child-profile/copy-for-dialog';
 import { ShareDialog } from '../share/share-dialog';
 import { PreviewSymbol } from './preview-symbol';
 import { templates } from './templates';
@@ -42,7 +43,7 @@ function relativeTime(ms: number) {
 
 @Component({
   selector: 'app-board-card',
-  imports: [RouterLink, PreviewSymbol, ShareDialog],
+  imports: [CopyForDialog, RouterLink, PreviewSymbol, ShareDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './board-card.html',
   styleUrls: ['./controls.scss', './board-card.scss'],
@@ -51,7 +52,12 @@ export class BoardCard {
   private readonly repo = inject(BoardRepository);
   private readonly kidHome = inject(KidHomeStore);
   readonly board = input.required<Board>();
-  readonly profileName = input<string>();
+  readonly profiles = input<readonly ChildProfile[]>([]);
+  protected readonly profileName = computed(
+    () => this.profiles().find(({ id }) => id === this.board().childProfileId)?.displayName,
+  );
+  /** The card words a search found, when the title does not show why the board is here. */
+  readonly foundWords = input('');
   readonly now = input.required<number>();
   private readonly status = inject(RemovalStatus);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -76,6 +82,7 @@ export class BoardCard {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
+  private readonly copyFor = viewChild(CopyForDialog);
   private readonly title = viewChild<ElementRef<HTMLInputElement>>('title');
 
   constructor() {
@@ -86,6 +93,14 @@ export class BoardCard {
     });
   }
 
+  /** With child profiles the copy may be for another child; without them it is made at once. */
+  protected startCopy(): void {
+    if (this.busy()) return;
+    const copyFor = this.copyFor();
+    if (copyFor) copyFor.open();
+    else void this.act('duplicate');
+  }
+
   /**
    * `dialog` is the confirm dialog of a delete: it stays open (its button disabled) until the
    * delete is done, so a double click cannot reach what lies under it.
@@ -94,6 +109,7 @@ export class BoardCard {
     action: 'duplicate' | 'rename' | 'delete',
     title = '',
     dialog?: HTMLDialogElement,
+    copyFor?: string | null,
   ) {
     if (this.busy()) return;
     this.error.set('');
@@ -121,9 +137,12 @@ export class BoardCard {
           deleted = true;
           this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner, undo);
         } else {
-          await this.repo.duplicate(id);
+          await this.repo.duplicate(id, copyFor);
           swallowClicksBriefly(); // The menu closes under the pointer.
-          this.status.note(`Копію дошки «${boardTitle}» створено.`, statusOwner);
+          this.status.note(
+            copyMadeText('дошки', this.board(), this.profiles(), copyFor),
+            statusOwner,
+          );
         }
       }
       this.more.set(false);

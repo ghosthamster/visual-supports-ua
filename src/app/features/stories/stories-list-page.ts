@@ -185,7 +185,7 @@ export class StoriesListPage {
 
   private readonly savedMatches = computed(() => {
     const stories = this.stories();
-    return stories && searchSavedStories(stories, this.query());
+    return stories && searchSavedStories(stories, this.query(), this.names());
   });
   protected readonly visible = computed(() => {
     const profile = this.selected();

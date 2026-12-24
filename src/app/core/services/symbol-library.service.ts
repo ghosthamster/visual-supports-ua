@@ -1,5 +1,5 @@
 import { DOCUMENT, inject, Injectable, type OnDestroy } from '@angular/core';
-import Dexie from 'dexie';
+import Dexie, { liveQuery } from 'dexie';
 import { clearKeyringSymbol, keyringSetUsesSymbol } from '../keyring';
 import { inMemory } from '../in-memory';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
@@ -113,6 +113,14 @@ export class SymbolLibraryService implements OnDestroy {
   private readonly client = inject(ArasaacClient);
   private readonly document = inject(DOCUMENT);
   private readonly urls = new Map<string, CachedUrl>();
+  /** Every picture's word by its id, read from the index alone: the image files stay unread. */
+  readonly pictureWords = liveQuery(async () => {
+    const words = new Map<string, string>();
+    await this.db.symbols
+      .orderBy('labelUk')
+      .eachKey((label, { primaryKey }) => words.set(primaryKey, String(label)));
+    return words;
+  });
 
   constructor() {
     // Error events do not bubble. Capturing them here covers every view that shows a picture.
