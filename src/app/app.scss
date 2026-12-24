@@ -331,14 +331,6 @@
   }
 }
 
-// Enlarged text: the menu goes to a second line instead of leaving the screen.
-@media (min-width: 640px) {
-  .header-inner,
-  .main-nav {
-    flex-wrap: wrap;
-  }
-}
-
 @media (max-width: 1023.98px) and (min-width: 640px) {
   .brand-text {
     position: absolute;
