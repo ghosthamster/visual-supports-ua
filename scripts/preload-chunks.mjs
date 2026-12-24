@@ -26,7 +26,8 @@ export const DEFAULT_STATS_FILE = 'dist/visual-supports-ua/browser-stats.json';
  */
 export const ROUTE_ENTRIES = {
   '/': ['src/app/features/library/library.ts'],
-  '/templates': ['src/app/features/library/templates-page.ts'],
+  '/templates': ['src/app/features/library/templates.routes.ts'],
+  '/start': ['src/app/features/start/start-page.ts'],
   '/activities': ['src/app/features/activities/activities-page.ts'],
   '/stories': [
     'src/app/features/stories/stories.routes.ts',

@@ -328,7 +328,11 @@ test('public pages are served with their own title, and the app starts on them',
 }) => {
   for (const [path, title] of [
     ['/stories', 'Соціальні історії для дітей з аутизмом'],
-    ['/sets', 'Набори карток для друку українською'],
+    ['/sets', 'Картки для друку з піктограмами українською'],
+    ['/start', 'Візуальний розклад: як почати'],
+    ['/templates/wash-hands', 'Алгоритм миття рук у картинках'],
+    ['/scales/ready/emotions', 'Шкала для дітей «Термометр емоцій»'],
+    ['/talk/ready/canteen', 'Дошка спілкування «Їдальня»'],
     ['/sets/emotions', 'Картки «Емоції» для друку'],
     ['/stories/ready/haircut', 'Соціальна історія «Я йду до перукаря»'],
   ]) {

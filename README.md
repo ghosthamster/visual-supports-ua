@@ -28,6 +28,12 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   boards): the child hears it on a tap in show mode, and a schedule's steps also in the game «Що
   спочатку?». Supports board sharing by file or short link (`/import`), plus A4, A5, A3,
   workbook-strip, and classroom-board print layouts.
+- **How to begin (`/start`, «Візуальний розклад: як почати»):** a short guide for adults new to visual
+  schedules, with buttons to the ready thing each part speaks of. Prints on one A4 sheet. Linked from
+  «Більше», the welcome banner and `/about`.
+- **Pages of ready things:** `/templates/<id>`, `/scales/ready/<id>` and `/talk/ready/<id>` show a ready
+  board, scale or topic before «Створити свою копію». They are also what search engines index, like
+  the ready stories and card sets.
 - **Several boards in one print job:** with two boards or more, «Надрукувати кілька» on the home page
   turns the cards into checkboxes; the ticks stay when the search or the child changes. «До друку»
   opens `/board/print?id=…&id=…`: every board from a new sheet, laid out as on its own print page,
@@ -128,8 +134,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   «Сортування» fills its columns and cards from 2–3 ready topics, or takes the teacher's own. A
   sheet waits for its pictures and names any that did not load. «Пиши по пунктиру» draws one dashed
   line along each pen stroke (`stroke-letters.ts`), with capitals of about 15 mm and never below 9.
+  Each type keeps its own pictures, title and settings on the device; an empty one can take the
+  pictures of another, and «Очистити» can be taken back.
 - **Card sets (`/sets`, «Набори карток»):** **59 ready-made printable card sets** with S/M/L
-  sizes, borders coloured by word type (Fitzgerald key), and cut/key-ring guides.
+  sizes, borders coloured by word type (Fitzgerald key), and cut/key-ring guides. Words added to a
+  set or switched off in it are remembered on the device; «Повернути початковий набір» resets it.
 - **Classroom & child tools:** visual timer (`/timer`, goes on after a reload), child-facing home screen (`/kid`,
   «Дитячий екран», where a finished item leads back to the tiles) with guarded exit that the installed app reopens after a relaunch (its tiles go
   into backups, schema 10; an empty setup page offers games, the timer and ready boards and stories

@@ -5,9 +5,9 @@ import { brokenWords, COLOUR_PNG, expect, horizontalOverflow, test } from './fix
 
 async function start(page: Page, activity: string) {
   await page.goto('/activities');
+  await page.getByRole('button', { name: activity, exact: true }).click();
   await page.getByLabel('Замінити малюнки набором').selectOption('school-day');
   await page.getByRole('button', { name: 'Застосувати' }).click();
-  await page.getByRole('button', { name: activity, exact: true }).click();
 }
 
 async function order(page: Page) {
@@ -653,9 +653,9 @@ test('tracing writes the labels of the chosen pictures next to the pictures', as
   await page.getByRole('button', { name: 'Зберегти налаштування' }).click();
   await expect(page.getByText('Налаштування збережено.')).toBeVisible();
   await page.getByRole('link', { name: 'Завдання' }).click();
+  await page.getByRole('button', { name: 'Пиши по пунктиру', exact: true }).click();
   await page.getByLabel('Замінити малюнки набором').selectOption('food');
   await page.getByRole('button', { name: 'Застосувати' }).click();
-  await page.getByRole('button', { name: 'Пиши по пунктиру', exact: true }).click();
   await page.getByLabel('Що писати').selectOption('pictures');
   await page.getByLabel('Кількість малюнків').selectOption({ label: '6' });
   await page.getByLabel('Рядків на аркуші').selectOption({ label: '3' });
@@ -767,9 +767,9 @@ test('tracing: dates and numbers with hyphens stay inside the line', async ({ pa
 
 test('tracing: long labels of a card set are wrapped, in capitals too', async ({ page }) => {
   await page.goto('/activities');
+  await page.getByRole('button', { name: 'Пиши по пунктиру', exact: true }).click();
   await page.getByLabel('Замінити малюнки набором').selectOption('requests');
   await page.getByRole('button', { name: 'Застосувати' }).click();
-  await page.getByRole('button', { name: 'Пиши по пунктиру', exact: true }).click();
   await page.getByLabel('Що писати').selectOption('pictures');
   await page.getByLabel('Кількість малюнків').selectOption({ label: '12' });
   const print = page.getByRole('button', { name: 'Друкувати' });

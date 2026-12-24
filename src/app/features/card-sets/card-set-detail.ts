@@ -4,7 +4,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { ARASAAC_ATTRIBUTION, LabelPosition, LetterCase } from '../../core/models';
 import { VocabularyEntry } from '../../data/vocabulary-uk';
+import { swallowClicksBriefly } from '../../core/removal-focus';
 import { PrintHint } from '../boards/print-hint/print-hint';
+import { isChangedSet, loadCardSet, saveCardSet } from './card-set-changes';
 import { CardSetWordSearch } from './card-set-word-search';
 import { CardSetsPrintPages } from './card-sets-print-pages';
 import {
@@ -46,7 +48,7 @@ export class CardSetDetail {
 
   protected readonly cards = signal<CardSetItem[]>([]);
 
-  // Print settings are remembered between visits; the card selection stays per-visit.
+  // Print settings and the changed cards of each set are remembered between visits.
   private readonly storage = this.resolveStorage();
   private readonly savedSettings = loadCardSetsPrintSettings(this.storage);
 
@@ -56,6 +58,10 @@ export class CardSetDetail {
   protected readonly font = signal<CardFont>(this.savedSettings.font);
   protected readonly coloredBorder = signal<boolean>(this.savedSettings.coloredBorder);
   protected readonly keyring = signal<boolean>(this.savedSettings.keyring);
+
+  protected readonly changed = computed(() => isChangedSet(this.cards()));
+  /** The teacher's cards from before «Повернути початковий набір», until the next change. */
+  protected readonly replaced = signal<CardSetItem[] | null>(null);
 
   protected readonly statusMessage = signal<string>('');
 
@@ -95,7 +101,8 @@ export class CardSetDetail {
   constructor() {
     effect(() => {
       const currentPreset = this.preset();
-      this.cards.set(currentPreset ? resolvePresetCards(currentPreset) : []);
+      this.cards.set(currentPreset ? loadCardSet(currentPreset, this.storage) : []);
+      this.replaced.set(null);
       this.statusMessage.set('');
     });
 
@@ -123,14 +130,40 @@ export class CardSetDetail {
     }
   }
 
+  private change(update: (cards: CardSetItem[]) => CardSetItem[]): void {
+    const preset = this.preset();
+    if (!preset) return;
+    this.replaced.set(null);
+    this.cards.update(update);
+    saveCardSet(preset, this.cards(), this.storage);
+  }
+
+  /** One button does both, so a wrong tap on it is taken back in the same place. */
+  protected resetOrRestore(): void {
+    const preset = this.preset();
+    if (!preset) return;
+    const before = this.replaced();
+    if (before) {
+      this.change(() => before);
+      this.statusMessage.set('Ваші зміни повернуто.');
+    } else {
+      const own = this.cards();
+      this.change(() => resolvePresetCards(preset));
+      this.replaced.set(own);
+      this.statusMessage.set('Початковий набір повернуто.');
+    }
+    // The second click of a double click would undo the first.
+    swallowClicksBriefly();
+  }
+
   protected toggleCard(cardId: string): void {
-    this.cards.update((list) =>
+    this.change((list) =>
       list.map((card) => (card.id === cardId ? { ...card, enabled: !card.enabled } : card)),
     );
   }
 
   protected setAllEnabled(enabled: boolean): void {
-    this.cards.update((list) => list.map((card) => ({ ...card, enabled })));
+    this.change((list) => list.map((card) => ({ ...card, enabled })));
     this.statusMessage.set(
       enabled
         ? `Обрано всі картки (${formatCardCountUk(this.cards().length)}).`
@@ -140,7 +173,7 @@ export class CardSetDetail {
 
   protected removeCustomCard(cardId: string): void {
     const removed = this.cards().find((card) => card.id === cardId);
-    this.cards.update((list) => list.filter((card) => card.id !== cardId));
+    this.change((list) => list.filter((card) => card.id !== cardId));
     if (removed) {
       this.statusMessage.set(`Картку «${removed.label}» прибрано з набору.`);
     }
@@ -150,7 +183,7 @@ export class CardSetDetail {
     const existing = this.cards().find((card) => card.label === entry.uk);
     if (existing) {
       if (!existing.enabled) {
-        this.cards.update((list) =>
+        this.change((list) =>
           list.map((card) => (card.id === existing.id ? { ...card, enabled: true } : card)),
         );
         this.statusMessage.set(`Картку «${entry.uk}» знову увімкнено для друку.`);
@@ -164,7 +197,7 @@ export class CardSetDetail {
     if (!item) {
       return;
     }
-    this.cards.update((list) => [...list, item]);
+    this.change((list) => [...list, item]);
     this.statusMessage.set(`Додано картку «${entry.uk}».`);
   }
 

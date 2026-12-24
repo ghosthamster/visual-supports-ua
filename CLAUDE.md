@@ -159,6 +159,12 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     items, never a picture's record; a card without its own caption gets the old word. It moves
     `updatedAt` on by 1, so open editors notice and the lists keep their order. The pictures picked
     for games and worksheets (browser storage) are not part of it.
+  - Read a worksheet kind's pictures with `picturesOf` (`activities/activity-config.ts`), never
+    `config.pictures`: that is the common list of older versions, kept unchanged as the start list.
+    The page stores through `mergeConfig`, so two tabs keep each other's worksheets. A picture that
+    could not be read stays in its list and is not shown; only one that is surely gone is dropped.
+    The changes of a ready card set are stored as words (`card-sets/card-set-changes.ts`), so a set
+    still gets its new words and pictures. Both live in browser storage and are not in a backup.
   - A child-screen tile's picture is worked out from the stored item (`kid-home/tile-picture.ts`), so
     it is never stored. A new ready item whose first picture says little («я хочу») or frightens gets
     a line in `READY_PICTURES`.
@@ -257,8 +263,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
    (add a new section there, or its first visit loads in steps). It follows **static imports only**
    (so lazy chunks stay lazy) and re-hashes `index.html` in `ngsw.json`. If that hash is wrong,
    service-worker updates break; `npm run test:sw` checks it.
-4. `public-pages.mjs` writes one HTML file per section, built-in card set and ready story
-   (`stories.html`, `sets/emotions.html`, `stories/ready/haircut.html`) with its own title, description, canonical link and no-JavaScript text, and
+4. `public-pages.mjs` writes one HTML file per section, built-in card set and ready story, board, scale
+   and topic (`stories.html`, `sets/emotions.html`, `templates/morning.html`, `scales/ready/voice.html`)
+   from the app's own data, so their ids are public addresses: never change a live one.
+   Each has its own title, description, canonical link and no-JavaScript text. It also writes
    `sitemap.xml`. Without it search engines and link previews see the home page at every address.
    It expects exactly one of each tag in `index.html`, else the build fails.
 5. `csp-headers.mjs` adds the sha256 hashes of `index.html`'s inline scripts to `script-src` in
@@ -267,10 +275,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
    fetch, audio) must be added to the policy in `public/_headers`; `npm run test:csp` checks the
    main pages against the built policy.
 6. `immutable-headers.mjs` writes Cloudflare `_headers`. Cloudflare allows at most **100 rules**,
-   and the build is at about 94. Lazy sections should share one chunk per section, not one chunk
+   and the build has about 147 hashed files, so only the 94 largest get one. Lazy sections should share one chunk per section, not one chunk
    per page.
 
-Bundle budgets are set in `angular.json`: initial is about 374 kB, warning at 390 kB. The database
+Bundle budgets are set in `angular.json`: initial is about 377 kB, warning at 390 kB. The database
 library (about 110 kB) is not part of it: eager code (`app.config.ts`, `app.ts` and what they
 import) must not import `db.ts`, `app-db.ts` or a repository, else `preload-chunks.mjs` fails the
 build. Start-up work that needs the database goes into `core/services/start-up-storage.ts`, which

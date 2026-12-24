@@ -191,6 +191,12 @@
   }
 }
 
+.welcome-guide {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
 .welcome-privacy {
   display: flex;
   align-items: center;
