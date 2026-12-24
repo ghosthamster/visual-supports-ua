@@ -364,12 +364,39 @@ describe('ScheduleBoard', () => {
       );
     });
 
+    it.each(['all', 'nowNext', 'step'] as const)(
+      'does not celebrate when the last open step is cancelled (%s), only when it is done',
+      (showMode) => {
+        const fixture = TestBed.createComponent(ScheduleBoard);
+        const board = makeScheduleBoard(2, { showMode });
+        const set = (...items: Board['items']) => {
+          fixture.componentRef.setInput('board', { ...board, items });
+          fixture.detectChanges();
+          fixture.detectChanges();
+        };
+        const party = () => fixture.nativeElement.querySelector('app-board-celebration');
+        fixture.componentRef.setInput('mode', 'show');
+        const [a, b] = [
+          { symbolId: 'a', done: true },
+          { symbolId: 'b', done: false },
+        ];
+        set(a, b);
+        set(a, { ...b, cancelled: true });
+        expect(party()).toBeNull();
+        expect(fixture.nativeElement.textContent).toContain('Ще раз');
+        set(a, b);
+        set(a, { ...b, done: true });
+        expect(party()).not.toBeNull();
+      },
+    );
+
     it('shows the list when every step is cancelled', () => {
       const { el } = show({ showMode: 'nowNext' }, [
         { symbolId: 'a', done: false, cancelled: true },
         { symbolId: 'b', done: false, cancelled: true },
       ]);
       expect(el.querySelectorAll('app-cancel-mark').length).toBe(2);
+      expect(el.querySelector('.progress-badge')).toBeNull();
       expect(el.querySelector('app-board-celebration')).toBeNull();
     });
   });

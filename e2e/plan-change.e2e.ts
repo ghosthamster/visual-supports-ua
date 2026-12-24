@@ -137,6 +137,49 @@ test('a step is cancelled, moved with its replacement, returned; a new one is pu
   await expect(page.locator('.cancelled-tag')).toHaveCount(0);
 });
 
+test('the very step on the screen is cancelled: the next one comes, and nothing is celebrated', async ({
+  page,
+}) => {
+  await store(page, [{ ...PLAIN[0], done: true }, PLAIN[1], PLAIN[2]]);
+  await setStyle(page, 'day', { showMode: 'step' });
+  await page.goto('/board/day/show');
+  const progress = page.locator('.step-progress-label');
+  await expect(progress).toContainText('Крок 2 з 3: Прогулянка');
+  const editor = await page.context().newPage();
+  await mockArasaac(editor);
+  await editor.goto('/board/day/edit');
+  for (const number of [2, 3]) {
+    await card(editor, number).click();
+    await tools(editor).getByRole('button', { name: 'Скасувати крок' }).click();
+    await tools(editor).getByRole('button', { name: 'Готово' }).click();
+    if (number === 2) {
+      await expect(progress).toContainText('Крок 2 з 2: Малювання');
+      await expect(page.locator('app-plan-change-note')).toContainText('Скасовано: Прогулянка');
+    }
+  }
+  // The adult cancelled the last step to do, the child has done nothing just now.
+  await expect(page.getByText('Усі кроки виконано')).toBeVisible();
+  await expect(page.locator('app-board-celebration')).toHaveCount(0);
+});
+
+test('a tap on a step that was cancelled meanwhile does not tick it', async ({ page }) => {
+  await store(page, PLAIN);
+  await page.goto('/board/day/show');
+  await expect(step(page, 'Прогулянка')).toBeVisible();
+  // Written past the app, so this tab hears of it only with the tap.
+  await storeSchedule(
+    page,
+    'day',
+    'Мій день',
+    PLAIN.map((entry, i) => (i === 1 ? { ...entry, cancelled: true } : entry)),
+  );
+  await step(page, 'Прогулянка').click();
+  await expect(page.locator('.schedule-row.is-cancelled')).toHaveCount(1);
+  await expect(page.getByText('Готово: 0 / 4')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Готово: 0 / 4')).toBeVisible();
+});
+
 test('a day of a week takes a change of its own', async ({ page }) => {
   await page.goto('/templates');
   await page.locator('.template-tile').filter({ hasText: 'Шкільний тиждень' }).click();

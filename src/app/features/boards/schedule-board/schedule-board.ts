@@ -97,7 +97,7 @@ export class ScheduleBoard {
     () => this.style().showMode ?? 'all',
   );
   /** With every step cancelled there is none to single out: the list shows them all. */
-  private readonly nothingToDo = computed(
+  protected readonly nothingToDo = computed(
     () => !this.focusState().filledCount && this.shownSteps().length > 0,
   );
   protected readonly isNowNextMode = computed(
@@ -194,6 +194,7 @@ export class ScheduleBoard {
     computed(() => this.board().id),
     this.mode,
     this.allDone,
+    computed(() => this.focusState().doneCount),
   );
 
   protected readonly horizontalPrintRows = computed<ScheduleStep[][]>(() => {

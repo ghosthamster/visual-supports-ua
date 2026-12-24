@@ -19,7 +19,7 @@
         @if (pageBadge()) {
           <span class="page-badge">{{ pageBadge() }}</span>
         }
-        @if (mode() === 'show' && !isStepMode()) {
+        @if (mode() === 'show' && !isStepMode() && !nothingToDo()) {
           <span class="progress-badge" aria-live="polite">
             Готово: {{ doneCount() }} / {{ filledCount() }}
           </span>
