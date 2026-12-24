@@ -158,6 +158,42 @@ describe('deleting a picture', () => {
     expect(await snapshot(db)).toEqual(after);
   });
 
+  it('gives a shared voice back to the board nobody changed, and does not take it from a copy', async () => {
+    const boards = TestBed.inject(BoardRepository);
+    const { week } = world.boards;
+    const copy = await boards.duplicate(week.id);
+    const undo = (await remove())!;
+    expect(await db.recordings.get(VOICE)).toBeUndefined();
+    const edited = await boards.save({ ...(await boards.get(week.id))!, title: 'Інша назва' });
+    expect((await undo()).skipped).toBe(1);
+    expect(await boards.get(week.id)).toEqual(edited);
+    expect((await boards.get(copy.id))!.items[0]).toMatchObject({
+      symbolId: PHOTO_ID,
+      recordingId: VOICE,
+    });
+    expect(await db.recordings.get(VOICE)).toBeDefined();
+  });
+
+  it('two pictures deleted one after the other come back, the last one first', async () => {
+    const second = { ...photoRecord(3), id: 'photo:second' };
+    await db.symbols.add(second);
+    const { week } = world.boards;
+    const items = [(await db.boards.get(week.id))!.items[0], { symbolId: second.id, done: true }];
+    await db.boards.update(week.id, { items });
+    const before = await all();
+    const undoFirst = (await remove())!;
+    const undoSecond = (await remove(second.id))!;
+    // The board has changed since the first delete: that undo gives back only the picture there.
+    const between = await db.boards.get(week.id);
+    expect(await undoSecond()).toEqual({ restored: 1, skipped: 0 });
+    expect((await db.boards.get(week.id))!.items[1]).toEqual(items[1]);
+    expect(between!.items[1].symbolId).toBeNull();
+    // Its date has moved on, so the first undo leaves it alone rather than guess.
+    expect((await undoFirst()).skipped).toBe(1);
+    expect(await db.symbols.count()).toBe(before['symbols'].length);
+    expect((await db.boards.get(week.id))!.items[1]).toEqual(items[1]);
+  });
+
   it('never replaces a picture that is back already, but fills the places', async () => {
     const undo = (await remove())!;
     const newer = { ...photoRecord(1), labelUk: 'нове' };
