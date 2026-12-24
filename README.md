@@ -44,7 +44,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   can be undone until the page is left; the old picture stays in the library.
 - **Self-regulation scales (`/scales`, «Шкали»):** vertical 3- or 5-level graded scales with
   **13 ready-made templates**, full-screen show mode with read-aloud or teacher voice recordings,
-  and A4 poster + cut-out card printing.
+  and A4 poster + cut-out card printing. In show mode all levels are in view at once, also on a
+  phone, and stay in place when the child chooses one; what helps at that level shows beside them.
 - **Boards for several children:** where there are child profiles, «Дублювати» on a board or a story
   asks for whom the copy is: one tap on a child makes it, without the old ticks, tokens or choice.
   Both editors show the child and can change it. The search on the home page takes words in any

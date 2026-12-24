@@ -281,7 +281,7 @@ app-board-editor-page .title-note {
 
 /* A swipe on a communication board must not scroll the page behind it: that hides or brings back a
    phone browser's bars, and the words would move under the finger. */
-html:has(app-talk-show .show-dialog[open]) {
+html:has(:is(app-talk-show, app-scale-show) .show-dialog[open]) {
   overflow: hidden;
 }
 

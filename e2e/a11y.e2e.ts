@@ -264,6 +264,30 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('scale child view, before and after a choice, upright and on its side', async ({
+      page,
+    }) => {
+      await page.goto('/scales');
+      await page.getByRole('button', { name: /^Термометр емоцій/ }).click();
+      await page.getByRole('link', { name: 'Показати дитині' }).click();
+      const show = page.getByRole('dialog', { name: /Термометр емоцій/ });
+      await expect(show.getByRole('status').getByText('Вибери свій рівень')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      for (const [width, height] of [
+        [390, 844],
+        [844, 390],
+        [1180, 820],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await expectNoSeriousViolations(page);
+      }
+      await show.getByRole('button', { name: /Хвилювання/ }).click();
+      await expect(show.getByRole('status').getByText(/^Повільно дихаю/)).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expectNoSeriousViolations(page);
+    });
+
     test('talk editor, cell dialog, child view and print preview', async ({ page }) => {
       await page.goto('/talk');
       await page.getByRole('button', { name: 'Урок' }).click();

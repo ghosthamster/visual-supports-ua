@@ -289,7 +289,8 @@ for (const viewport of [
       await button.scrollIntoViewIfNeeded();
       const box = (await button.boundingBox())!;
       const copyBoxes = await button
-        .locator('.level-label, .level-desc, .level-strategy')
+        .locator('.level-label, .level-desc')
+        .filter({ visible: true })
         .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
       for (const text of copyBoxes) {
         expect(text.top, `level ${i + 1} text top`).toBeGreaterThanOrEqual(box.y - 1);
@@ -300,11 +301,9 @@ for (const viewport of [
       }
 
       // Click the last line of the level's own text: it must select this level, not a neighbour.
-      const last = button.locator('.level-strategy, .level-desc, .level-label').last();
+      const last = button.locator('.level-desc, .level-label').filter({ visible: true }).last();
       await last.scrollIntoViewIfNeeded();
       const lastBox = (await last.boundingBox())!;
-      // The page scrolls each level to about the same spot, where a quick second tap is ignored.
-      await page.waitForTimeout(550);
       await page.mouse.click(lastBox.x + 6, lastBox.y + lastBox.height - 3);
       for (let j = 0; j < count; j++) {
         await expect(buttons.nth(j), `tap on level ${i + 1} → level ${j + 1}`).toHaveAttribute(

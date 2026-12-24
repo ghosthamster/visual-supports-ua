@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,11 +18,18 @@ import { RecordingClips } from '../recording/recording-clips';
 import { silentWordsNote } from '../../core/silent-words';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { pickReadableTextColor } from '../boards/color-contrast';
+import { widestWordEms } from '../boards/label-fit';
 import { ShowBoard } from '../boards/show-board/show-board';
+
+/**
+ * As long as `silentWordsNote` gets: the note comes later, and may not move the levels then. In wide
+ * letters, because labels are often written in capitals.
+ */
+const LONGEST_NOTE = `Без звуку: «${'ЩОЖУЮ '.repeat(10)}»`;
 
 @Component({
   selector: 'app-scale-show',
-  imports: [ShowBoard],
+  imports: [NgTemplateOutlet, ShowBoard],
   providers: [UkSpeechService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './scale-show.scss',
@@ -35,79 +43,114 @@ import { ShowBoard } from '../boards/show-board/show-board';
       <div class="stage">
         <header class="stage-head">
           <h1>{{ scale().title }}</h1>
-          @if (silentNote(); as note) {
-            <small class="muted-note" role="status">{{ note }}</small>
-          }
         </header>
 
-        @if (selectedLevel(); as active) {
-          <div
-            class="selected-banner"
-            role="status"
-            aria-live="polite"
-            [style.--active-color]="active.color"
-          >
-            <span
-              class="selected-badge"
-              [style.background]="active.color"
-              [style.color]="badgeTextColor(active.color)"
-            >
-              {{ active.number }}
-            </span>
-            <div class="selected-copy">
-              <strong>{{ active.label }}</strong>
-              @if (active.strategy) {
-                <span class="selected-strategy">{{ active.strategy }}</span>
+        <div class="body" [class.is-horizontal]="scale().orientation === 'horizontal'">
+          <!-- Hidden copies of all it can show: the place is as large as the longest one needs. -->
+          <div class="chosen" [style.--active-color]="selectedLevel()?.color">
+            @for (level of scale().levels; track level.number) {
+              <div class="chosen-content is-size" aria-hidden="true">
+                <ng-container
+                  [ngTemplateOutlet]="levelText"
+                  [ngTemplateOutletContext]="{ level }"
+                />
+              </div>
+            }
+            <div class="chosen-content is-size" aria-hidden="true">
+              <ng-container
+                [ngTemplateOutlet]="hint"
+                [ngTemplateOutletContext]="{ note: longestNote }"
+              />
+            </div>
+            <div class="chosen-content selected-banner" role="status">
+              @if (selectedLevel(); as level) {
+                <ng-container
+                  [ngTemplateOutlet]="levelText"
+                  [ngTemplateOutletContext]="{ level }"
+                />
+              } @else {
+                <ng-container
+                  [ngTemplateOutlet]="hint"
+                  [ngTemplateOutletContext]="{ note: silentNote() }"
+                />
               }
             </div>
           </div>
-        }
 
-        <div
-          class="levels"
-          [class.is-horizontal]="scale().orientation === 'horizontal'"
-          [style.--count]="scale().levels.length"
-        >
-          @for (level of scale().levels; track level.number) {
-            @let active = selectedNumber() === level.number;
-            <button
-              type="button"
-              class="level-btn"
-              [class.is-selected]="active"
-              [attr.aria-pressed]="active"
-              [style.--level-color]="level.color"
-              (click)="selectLevel(level, $event)"
-            >
-              <span
-                class="level-num"
-                aria-hidden="true"
-                [style.background]="level.color"
-                [style.color]="badgeTextColor(level.color)"
+          <div class="levels" [style.--count]="scale().levels.length">
+            @for (level of scale().levels; track level.number) {
+              @let active = selectedNumber() === level.number;
+              <button
+                type="button"
+                class="level-btn"
+                [class.is-selected]="active"
+                [attr.aria-pressed]="active"
+                [style.--level-color]="level.color"
+                (click)="selectLevel(level, $event)"
               >
-                {{ level.number }}
-              </span>
-
-              @if (level.symbolId && images().get(level.symbolId); as url) {
-                <span class="level-pic" aria-hidden="true">
-                  <img crossorigin="anonymous" [src]="url" alt="" />
+                <span
+                  class="level-num"
+                  aria-hidden="true"
+                  [style.background]="level.color"
+                  [style.color]="badgeTextColor(level.color)"
+                >
+                  {{ level.number }}
                 </span>
-              }
 
-              <span class="level-copy">
-                <span class="level-label">
-                  <span class="sr-only">Рівень {{ level.number }}: </span>{{ level.label }}
+                @if (level.symbolId && images().get(level.symbolId); as url) {
+                  <span class="level-pic" aria-hidden="true">
+                    <img crossorigin="anonymous" [src]="url" alt="" />
+                  </span>
+                }
+
+                <span
+                  class="level-copy"
+                  [style.--word-ems]="wordEms(level.label)"
+                  [style.--desc-ems]="wordEms(level.description ?? '')"
+                >
+                  <span class="level-label">
+                    <span class="sr-only">Рівень {{ level.number }}: </span>{{ level.label }}
+                  </span>
+                  @if (level.description) {
+                    <span class="level-desc">{{ level.description }}</span>
+                  }
                 </span>
-                @if (level.description) {
-                  <span class="level-desc">{{ level.description }}</span>
-                }
-                @if (level.strategy) {
-                  <span class="level-strategy">{{ level.strategy }}</span>
-                }
-              </span>
-            </button>
-          }
+              </button>
+            }
+          </div>
         </div>
       </div>
+
+      <ng-template #hint let-note="note">
+        <div class="selected-copy">
+          <span class="hint">Вибери свій рівень</span>
+          @if (note) {
+            <small class="muted-note">{{ note }}</small>
+          }
+        </div>
+      </ng-template>
+
+      <ng-template #levelText let-level="level">
+        <span
+          class="selected-badge"
+          [style.background]="level.color"
+          [style.color]="badgeTextColor(level.color)"
+        >
+          {{ level.number }}
+        </span>
+        <div
+          class="selected-copy"
+          [style.--word-ems]="wordEms([level.label, level.description, level.strategy].join(' '))"
+        >
+          <strong>{{ level.label }}</strong>
+          @if (level.description) {
+            <span class="selected-desc">{{ level.description }}</span>
+          }
+          @if (level.strategy) {
+            <span class="selected-strategy">{{ level.strategy }}</span>
+          }
+        </div>
+      </ng-template>
     </app-show-board>
   `,
 })
@@ -133,10 +176,7 @@ export class ScaleShow {
         )
       : '',
   );
-  /**
-   * One for the whole scale: the banner of the first choice moves the levels down, so the second tap
-   * of a double tap may land on another level.
-   */
+  /** One for the whole scale: the second tap of a double tap may land on a neighbour's edge. */
   private readonly taps = new RepeatedTap();
   protected readonly selectedNumber = signal<number | null>(null);
 
@@ -146,6 +186,8 @@ export class ScaleShow {
     return this.scale().levels.find((level) => level.number === num) ?? null;
   });
 
+  protected readonly longestNote = LONGEST_NOTE;
+
   constructor() {
     effect(() => this.speech.setEnabled(this.scale().sound));
     effect(() => this.clips.load(this.recordings, recordingIdsOf(this.scale().levels)));
@@ -154,6 +196,11 @@ export class ScaleShow {
 
   protected badgeTextColor(hex: string): string {
     return pickReadableTextColor(hex) ?? '#ffffff';
+  }
+
+  /** The width of the longest word: the text gets smaller before that word is broken. */
+  protected wordEms(text: string): number {
+    return Math.max(1, widestWordEms(text, 'Nunito'));
   }
 
   protected changeSound(enabled: boolean): void {
