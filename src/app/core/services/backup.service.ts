@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { Dexie } from 'dexie';
 import {
+  BACKUP_BOARD_RECORDING_SCHEMA_VERSION,
   BACKUP_SCHEMA_VERSION,
   backupSchemaVersionFor,
   HAIR_OPTIONS,
@@ -35,6 +36,7 @@ import { normalizeNumberShapeSettings } from '../number-shapes';
 import { normalizeShelterPack } from '../shelter-pack';
 import {
   baseMimeType,
+  boardRecordingIds,
   bytesMatchMimeType,
   MAX_BACKUP_FILE_BYTES,
   MAX_BACKUP_RECORDING_BYTES,
@@ -42,6 +44,7 @@ import {
   recordingIdsOf,
   validRecordingMeta,
   validRecordingSize,
+  withoutRecording,
   type RecordingRecord,
 } from '../recording';
 import {
@@ -136,7 +139,7 @@ export class RecordingsTooLargeError extends RecordingExportError {
 
 /** What exporting the teacher's recordings would involve. */
 export interface RecordingExportInfo {
-  /** Recordings still used by a talk cell, scale level or story page. */
+  /** Recordings still used by a board card, talk cell, scale level or story page. */
   count: number;
   bytes: number;
   /** True when all of them fit into a backup. */
@@ -203,18 +206,20 @@ function validBackupRecordings(items: BackupRecording[]): boolean {
 
 /** Drops references to recordings that are not in the file, so nothing dangles after import. */
 function withoutMissingRecordings(
+  boards: Board[],
   talkBoards: TalkBoard[],
   scales: Scale[],
   stories: Story[],
   known: ReadonlySet<string>,
 ) {
-  const cleanCell = <T extends { recordingId?: string }>(item: T): T => {
-    if (!item.recordingId || known.has(item.recordingId)) return item;
-    const copy = { ...item };
-    delete copy.recordingId;
-    return copy;
-  };
+  const cleanCell = <T extends { recordingId?: string }>(item: T): T =>
+    item.recordingId && known.has(item.recordingId) ? item : withoutRecording(item);
   return {
+    boards: boards.map((board) => ({
+      ...board,
+      items: board.items.map(cleanCell),
+      ...(board.reward ? { reward: cleanCell(board.reward) } : {}),
+    })),
     talkBoards: talkBoards.map((board) => ({
       ...board,
       cells: board.cells.map((cell) => (cell ? cleanCell(cell) : cell)),
@@ -240,6 +245,8 @@ function validItem(item: BoardItem): boolean {
     typeof item.done === 'boolean' &&
     optionalString(item.label) &&
     optionalString(item.heading) &&
+    optionalString(item.recordingId) &&
+    item.recordingId !== '' &&
     isOptionalHexColor(item.color)
   );
 }
@@ -387,6 +394,8 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   [8, (file) => ({ ...file, schemaVersion: 9 })],
   // Version 10 only adds `kidHome`; older files simply have none.
   [9, (file) => ({ ...file, schemaVersion: 10 })],
+  // Version 11 only adds the optional `recordingId` of board cards.
+  [10, (file) => ({ ...file, schemaVersion: 11 })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -401,11 +410,13 @@ function migrate(backup: BackupFile): BackupFile {
 /** The recordings a backup would carry (those a card, level or page still uses), newest first. */
 function usedRecordings(
   recordings: RecordingRecord[],
+  boards: Board[],
   talkBoards: TalkBoard[],
   scales: Scale[],
   stories: Story[],
 ) {
   const used = new Set([
+    ...boards.flatMap(boardRecordingIds),
     ...talkBoards.flatMap((board) => recordingIdsOf(board.cells)),
     ...scales.flatMap((scale) => recordingIdsOf(scale.levels)),
     ...stories.flatMap((story) => recordingIdsOf(story.pages)),
@@ -429,6 +440,9 @@ function parseBackup(text: string) {
   if (backup.schemaVersion > BACKUP_SCHEMA_VERSION) {
     throw new Error('Файл створено новішою версією застосунку.');
   }
+  // Such a file never says «this card has no recording»: the app that wrote it either did not know
+  // of them, or had none on any board.
+  const withoutBoardRecordings = backup.schemaVersion < BACKUP_BOARD_RECORDING_SCHEMA_VERSION;
   try {
     backup = migrate(backup);
     const { settings, boards, stories, talkBoards = [], scales, childProfiles } = backup;
@@ -475,6 +489,7 @@ function parseBackup(text: string) {
       createdAt: item.createdAt,
     }));
     const clean = withoutMissingRecordings(
+      boards,
       talkBoards,
       scales,
       stories,
@@ -482,7 +497,7 @@ function parseBackup(text: string) {
     );
     return {
       symbols,
-      boards,
+      boards: clean.boards,
       stories: clean.stories,
       talkBoards: clean.talkBoards,
       scales: clean.scales,
@@ -493,13 +508,20 @@ function parseBackup(text: string) {
       // Like the shelter pack, never a reason to reject a file: each tile is rebuilt from the
       // fields it may have, and one that is invalid is dropped.
       kidTiles: parseKidHomeConfig(backup.kidHome).tiles,
-      recordings: usedRecordings(recordings, clean.talkBoards, clean.scales, clean.stories),
+      recordings: usedRecordings(
+        recordings,
+        clean.boards,
+        clean.talkBoards,
+        clean.scales,
+        clean.stories,
+      ),
       recordingsOmitted:
         backup.recordingsIncluded === false && Number.isInteger(backup.recordingsOmitted)
           ? Math.max(0, backup.recordingsOmitted!)
           : 0,
       /** The exporting device left recordings out, all or some, so absent clips mean «unknown». */
       withoutRecordings: backup.recordingsIncluded === false,
+      withoutBoardRecordings: withoutBoardRecordings || backup.recordingsIncluded === false,
     };
   } catch {
     throw new Error(invalidBackup);
@@ -654,6 +676,7 @@ function keepLocalClips<T extends { recordingId?: string }>(
   });
 }
 
+const cardKey = (item: BoardItem) => JSON.stringify([item.label?.trim() ?? '', item.symbolId]);
 const cellKey = (cell: TalkCell) => JSON.stringify([cell.label, cell.symbolId]);
 const levelKey = (level: Scale['levels'][number]) =>
   JSON.stringify([level.label, level.strategy ?? '']);
@@ -730,15 +753,19 @@ export class BackupService {
   /** How many recordings (and how much) an export would carry, and whether they all fit. */
   async recordingExportInfo(): Promise<RecordingExportInfo> {
     const db = this.db;
-    const [recordings, talkBoards, scales, stories] = await db.transaction('r', db.tables, () =>
-      Promise.all([
-        db.recordings.orderBy('createdAt').reverse().toArray(),
-        db.talkBoards.toArray(),
-        db.scales.toArray(),
-        db.stories.toArray(),
-      ]),
+    const [recordings, boards, talkBoards, scales, stories] = await db.transaction(
+      'r',
+      db.tables,
+      () =>
+        Promise.all([
+          db.recordings.orderBy('createdAt').reverse().toArray(),
+          db.boards.toArray(),
+          db.talkBoards.toArray(),
+          db.scales.toArray(),
+          db.stories.toArray(),
+        ]),
     );
-    return this.infoOf(usedRecordings(recordings, talkBoards, scales, stories));
+    return this.infoOf(usedRecordings(recordings, boards, talkBoards, scales, stories));
   }
 
   /**
@@ -784,7 +811,7 @@ export class BackupService {
         this.usableTiles(this.kidHome.tiles()),
       ]),
     );
-    const used = usedRecordings(recordings, talkBoards, scales, stories);
+    const used = usedRecordings(recordings, boards, talkBoards, scales, stories);
     const info = this.infoOf(used);
     const omit = options.recordings === 'omit';
     if (!omit && !info.fits) throw new RecordingsTooLargeError(info, this.recordingLimits.bytes);
@@ -831,6 +858,7 @@ export class BackupService {
     const exportedAt = new Date().toISOString();
     const build = (carried: BackupRecording[], omitted: boolean): Blob => {
       const clean = withoutMissingRecordings(
+        boards,
         talkBoards,
         scales,
         stories,
@@ -839,7 +867,7 @@ export class BackupService {
       const backup: BackupFile = {
         app: 'visual-supports-ua',
         schemaVersion: backupSchemaVersionFor(
-          boards,
+          clean.boards,
           clean.stories,
           passports,
           keyringSets,
@@ -847,7 +875,7 @@ export class BackupService {
         ),
         exportedAt,
         symbols: backupSymbols,
-        boards,
+        boards: clean.boards,
         stories: clean.stories,
         talkBoards: clean.talkBoards,
         scales: clean.scales,
@@ -1015,12 +1043,14 @@ export class BackupService {
   /** Resolve collisions once per clip, touching only the incoming owners that won the merge. */
   private async mergeRecordings(
     records: RecordingRecord[],
-    boards: TalkBoard[],
+    boards: Board[],
+    talkBoards: TalkBoard[],
     scales: Scale[],
     stories: Story[],
   ) {
     const owners = [
-      ...boards.flatMap((board) => board.cells),
+      ...boards.flatMap((board) => [...board.items, board.reward]),
+      ...talkBoards.flatMap((board) => board.cells),
       ...scales.flatMap((scale) => scale.levels),
       ...stories.flatMap((story) => story.pages),
     ];
@@ -1061,7 +1091,7 @@ export class BackupService {
   async importBackup(file: Blob, mode: 'merge' | 'replace'): Promise<KidHomeOutcome> {
     assertBackupSize(file);
     const parsed = parseBackup(await file.text());
-    const { symbols, settings, withoutRecordings } = parsed;
+    const { symbols, settings, withoutRecordings, withoutBoardRecordings } = parsed;
     const db = this.db;
     const kidTiles = await db.transaction('rw', db.tables, async () => {
       // Pictures count as present when the file has them or, on merge, this device has them
@@ -1074,8 +1104,8 @@ export class BackupService {
       }
       const { boards, stories, talkBoards, scales, passports, keyringSets, childProfiles } =
         pruneMissingSymbols(parsed, knownSymbols);
-      // The file may carry clips nothing uses; restore only the ones a cell, level or page does.
-      const recordings = usedRecordings(parsed.recordings, talkBoards, scales, stories);
+      // The file may carry clips nothing uses; restore only the ones a card, cell, level or page does.
+      const recordings = usedRecordings(parsed.recordings, boards, talkBoards, scales, stories);
       // A board or story may reference a profile that was deleted on the exporting device.
       const withKnownProfile =
         <T extends { childProfileId?: string }>(known: Set<string>) =>
@@ -1106,6 +1136,10 @@ export class BackupService {
       } else {
         // Read and resolve conflicts under the same write lock. Local settings
         // (including implicit defaults) are only changed by a full restore.
+        const localBoards = await db.boards.bulkGet(boards.map(({ id }) => id));
+        const newBoards = boards.filter(
+          (board, i) => !localBoards[i] || board.updatedAt > localBoards[i].updatedAt,
+        );
         const localTalk = await db.talkBoards.bulkGet(talkBoards.map(({ id }) => id));
         const newTalk = talkBoards.filter(
           (board, i) => !localTalk[i] || board.updatedAt > localTalk[i].updatedAt,
@@ -1143,7 +1177,7 @@ export class BackupService {
               if (card.symbolId) card.symbolId = mapId(card.symbolId);
             }
           }
-          for (const board of boards) {
+          for (const board of newBoards) {
             board.items.forEach(mapPicture);
             if (board.reward) mapPicture(board.reward);
             if (board.style.tokenShape) board.style.tokenShape = mapId(board.style.tokenShape);
@@ -1159,9 +1193,16 @@ export class BackupService {
         }
         await db.passports.bulkPut(newPassports);
         await db.keyringSets.bulkPut(newKeyring);
-        await this.mergeRecordings(recordings, newTalk, newScales, newStories);
+        await this.mergeRecordings(recordings, newBoards, newTalk, newScales, newStories);
+        // Compare stored ids after photo remapping, and attach local clips after import remapping.
+        if (withoutBoardRecordings) {
+          for (const board of newBoards) {
+            const local = localBoards[boards.indexOf(board)];
+            if (local)
+              board.items = keepLocalClips(board.items, local.items, cardKey) as BoardItem[];
+          }
+        }
         if (withoutRecordings) {
-          // Compare stored ids after photo remapping, and attach local clips after import remapping.
           for (const board of newTalk) {
             const local = localTalk[talkBoards.indexOf(board)];
             if (local) board.cells = keepLocalClips(board.cells, local.cells, cellKey);
@@ -1183,25 +1224,26 @@ export class BackupService {
         }
         await db.talkBoards.bulkPut(newTalk);
         await db.scales.bulkPut(newScales);
-        const localBoards = await db.boards.bulkGet(boards.map(({ id }) => id));
         // Profiles have no updatedAt, so local profiles win and only new ones are added.
         const localProfileIds = new Set((await db.childProfiles.toArray()).map((p) => p.id));
         const newProfiles = childProfiles.filter((p) => !localProfileIds.has(p.id));
         await db.childProfiles.bulkAdd(newProfiles);
         const known = new Set([...localProfileIds, ...newProfiles.map((p) => p.id)]);
-        await db.boards.bulkPut(
-          boards
-            .filter((board, i) => {
-              const local = localBoards[i];
-              return !local || board.updatedAt > local.updatedAt;
-            })
-            .map(withKnownProfile(known)),
-        );
+        await db.boards.bulkPut(newBoards.map(withKnownProfile(known)));
         await db.stories.bulkPut(newStories.map(withKnownProfile(known)));
         // The recordings of local boards, scales and stories that the import replaced may now be
         // unused. This runs after every owner has been written. A file exported without
         // recordings never deletes one here: it says nothing about them, so a clip whose words
         // changed stays stored and the start-up sweep removes it later (a day after it was made).
+        if (!withoutBoardRecordings) {
+          await deleteUnreferencedRecordings(
+            db,
+            newBoards.flatMap((board) => {
+              const local = localBoards[boards.indexOf(board)];
+              return local ? boardRecordingIds(local) : [];
+            }),
+          );
+        }
         if (!withoutRecordings) {
           await deleteUnreferencedRecordings(db, [
             ...newTalk.flatMap((board) => {

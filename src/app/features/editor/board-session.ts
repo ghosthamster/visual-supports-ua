@@ -12,6 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { Board, BoardItem, ScheduleShowMode, SymbolRecord } from '../../core/models';
+import { boardRecordingIds, type RecordingRecord } from '../../core/recording';
 import {
   BoardConflictError,
   BoardDeletedError,
@@ -85,6 +86,13 @@ export class BoardSession {
   /** Polite announcement after a save removes a missing picture or child profile. */
   readonly syncNote = signal('');
   readonly status = signal<'saved' | 'saving' | 'failed' | 'conflict'>('saved');
+  /** The editor records: a change from another tab must not replace the card under the microphone. */
+  recordingBusy: () => boolean = () => false;
+  /** New and undoable clips, kept in memory until a saved card refers to them. */
+  readonly recordingDrafts = computed(() => {
+    this.revision();
+    return new Map<string, RecordingRecord>();
+  });
   readonly images = computed(() =>
     Object.fromEntries(Array.from(this.pictures(), ([id, picture]) => [id, picture?.url ?? ''])),
   );
@@ -158,7 +166,7 @@ export class BoardSession {
       } while (this.saving !== saving);
       if (!stored) this.deleted();
       else if (stored.updatedAt > this.lastSavedAt) {
-        if (this.pending.length) await this.conflict();
+        if (this.pending.length || this.recordingBusy()) await this.conflict();
         else await this.load(board.id, stored);
       }
     } catch {
@@ -274,7 +282,8 @@ export class BoardSession {
     });
     // An editor snapshot supersedes earlier edits. Never derive the version from
     // a draft or an undo snapshot, whose timestamp can differ from the last write.
-    this.pending = [() => this.repository.save(board, this.lastSavedAt)];
+    const drafts = this.recordingDrafts();
+    this.pending = [() => this.repository.save(board, this.lastSavedAt, drafts)];
     if (this.status() === 'conflict') return;
     this.status.set('saving');
     clearTimeout(this.timer);
@@ -374,6 +383,10 @@ export class BoardSession {
     }
     if (board.childProfileId && !saved.childProfileId) {
       notes.push('Профіль дитини видалено в іншій вкладці — його від’єднано від дошки.');
+    }
+    const kept = new Set(boardRecordingIds(saved));
+    if (!droppedPicture && boardRecordingIds(board).some((id) => !kept.has(id))) {
+      notes.push('Запис голосу не знайдено на цьому пристрої. За потреби запишіть голос знову.');
     }
     this.board.set(next);
     if (notes.length) this.syncNote.set(notes.join(' '));

@@ -1,11 +1,15 @@
 import { inject, Injectable } from '@angular/core';
-import Dexie, { liveQuery } from 'dexie';
-import { inMemory } from '../in-memory';
+import { liveQuery } from 'dexie';
 import type { Story, StoryPage, SymbolRecord } from '../models';
 import { recordingIdsOf, type RecordingRecord } from '../recording';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
-import { deleteUnreferencedRecordings, recordingCleanupTables } from './recording-cleanup';
+import {
+  deleteUnreferencedRecordings,
+  recordingCleanupTables,
+  retireRecordings,
+  storeDraftRecordings,
+} from './recording-cleanup';
 import { SettingsService } from './settings.service';
 
 export class StoryDeletedError extends Error {}
@@ -216,16 +220,7 @@ export class StoryRepository {
         const gone = new Set(added.filter((_, index) => !present[index]));
         // Likewise for a recording that another owner's clean-up deleted since the last save.
         const clips = recordingIdsOf(next.pages);
-        const found = clips.length
-          ? new Set(await this.db.recordings.where('id').anyOf(clips).primaryKeys())
-          : new Set<string>();
-        const lostClips = new Set<string>();
-        for (const id of clips) {
-          if (found.has(id)) continue;
-          const staged = options.drafts?.get(id);
-          if (staged) await this.db.recordings.add(staged);
-          else lostClips.add(id);
-        }
+        const lostClips = await storeDraftRecordings(this.db, clips, options.drafts);
         const saved: Story = {
           ...next,
           pages:
@@ -247,16 +242,7 @@ export class StoryRepository {
         }
         await this.db.stories.put(saved);
         const removed = recordingIdsOf(stored.pages).filter((clip) => !clips.includes(clip));
-        if (options.drafts && removed.length) {
-          // Even a shared clip can lose its last other owner before the teacher presses Undo.
-          for (const record of await this.db.recordings.bulkGet(removed)) {
-            if (!record) continue;
-            // Deleting the record below would take a clip read from it along.
-            const blob = await Dexie.waitFor(inMemory(record.blob).catch(() => record.blob));
-            options.drafts.set(record.id, { ...record, blob });
-          }
-        }
-        await deleteUnreferencedRecordings(this.db, removed);
+        await retireRecordings(this.db, removed, options.drafts);
         return saved;
       },
     );

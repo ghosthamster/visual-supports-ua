@@ -4,7 +4,7 @@ import { clearKeyringSymbol, keyringSetUsesSymbol } from '../keyring';
 import { inMemory } from '../in-memory';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
 import { clearPassportSymbol, passportUsesSymbol } from '../passport';
-import { recordingIdsOf } from '../recording';
+import { boardRecordingIds, recordingIdsOf } from '../recording';
 import { clearScaleSymbol, scaleUsesSymbol } from '../scale';
 import { clearTalkBoardSymbol, talkBoardUsesSymbol } from '../talk-board';
 import { storageErrorKind } from '../storage-errors';
@@ -351,13 +351,14 @@ export class SymbolLibraryService implements OnDestroy {
         for (const board of affected.talkBoards) {
           await talkBoards.put(clearTalkBoardSymbol(board, id, now));
         }
-        // Cleared cells take their teacher recordings with them, unless another board shares them.
-        await deleteUnreferencedRecordings(
-          this.db,
-          affected.talkBoards.flatMap((board) =>
+        // Cleared cells and cards that lose their word take their teacher recordings with them,
+        // unless another board shares them.
+        await deleteUnreferencedRecordings(this.db, [
+          ...affected.boards.flatMap(boardRecordingIds),
+          ...affected.talkBoards.flatMap((board) =>
             recordingIdsOf(board.cells.filter((cell) => cell?.symbolId === id)),
           ),
-        );
+        ]);
         for (const scale of affected.scales) {
           await scales.put(clearScaleSymbol(scale, id, now));
         }

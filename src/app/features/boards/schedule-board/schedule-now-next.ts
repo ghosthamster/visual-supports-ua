@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { BoardItem, BoardStyle, SymbolSize } from '../../../core/models';
 import { ScheduleStepStatus } from '../schedule-show';
 import { SymbolCard } from '../symbol-card/symbol-card';
+import { VoiceIcon } from '../voice-icon';
 
 export interface ScheduleStep {
   index: number;
@@ -16,7 +17,7 @@ export interface ScheduleStep {
 
 @Component({
   selector: 'app-schedule-now-next',
-  imports: [SymbolCard],
+  imports: [SymbolCard, VoiceIcon],
   styleUrl: './schedule-now-next.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -40,8 +41,24 @@ export interface ScheduleStep {
           </div>
         } @else {
           @if (currentStep(); as nowStep) {
-            <div class="now-next-slot now-next-slot--now">
-              <span class="now-next-pill now-next-pill--now">Зараз</span>
+            <div
+              class="now-next-slot now-next-slot--now"
+              [class.has-voice]="nowStep.item.recordingId"
+            >
+              <div class="now-next-head">
+                <span class="now-next-pill now-next-pill--now">Зараз</span>
+                @if (nowStep.item.recordingId) {
+                  <!-- A tap on the card itself moves on to the next step. -->
+                  <button
+                    type="button"
+                    class="now-next-hear"
+                    [attr.aria-label]="'Прослухати: ' + nowStep.label"
+                    (click)="hear.emit(nowStep.index)"
+                  >
+                    <app-voice-icon />
+                  </button>
+                }
+              </div>
               <app-symbol-card
                 [imageUrl]="nowStep.imageUrl"
                 [label]="nowStep.label"
@@ -124,4 +141,5 @@ export class ScheduleNowNext {
 
   readonly toggleDone = output<number>();
   readonly resetAll = output<void>();
+  readonly hear = output<number>();
 }

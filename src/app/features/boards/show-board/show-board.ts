@@ -130,6 +130,10 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   });
 
   constructor() {
+    // A host that speaks owns the sound button: a chime switched on before would join its voice.
+    effect(() => {
+      if (this.speechEnabled() !== undefined) this.sound.setEnabled(false);
+    });
     effect(() => {
       if (this.showReset()) return;
       // Removing the button can skip pointerup. Its gesture must not affect new progress.

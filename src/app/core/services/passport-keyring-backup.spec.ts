@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDb } from '../db';
 import {
   BACKUP_BASE_SCHEMA_VERSION,
+  BACKUP_BOARD_RECORDING_SCHEMA_VERSION,
   BACKUP_KEYRING_SCHEMA_VERSION,
+  BACKUP_KID_HOME_SCHEMA_VERSION,
   BACKUP_PASSPORT_SCHEMA_VERSION,
   BACKUP_SCHEMA_VERSION,
   BACKUP_STORY_RECORDING_SCHEMA_VERSION,
@@ -48,7 +50,9 @@ describe('schema version with passports and keyring sets', () => {
     expect(BACKUP_STORY_RECORDING_SCHEMA_VERSION).toBe(7);
     expect(BACKUP_PASSPORT_SCHEMA_VERSION).toBe(8);
     expect(BACKUP_KEYRING_SCHEMA_VERSION).toBe(9);
-    expect(BACKUP_SCHEMA_VERSION).toBe(10);
+    expect(BACKUP_KID_HOME_SCHEMA_VERSION).toBe(10);
+    expect(BACKUP_BOARD_RECORDING_SCHEMA_VERSION).toBe(11);
+    expect(BACKUP_SCHEMA_VERSION).toBe(11);
 
     expect(backupSchemaVersionFor([], [], [], [])).toBe(5);
     expect(backupSchemaVersionFor(week, [], [], [])).toBe(6);
@@ -58,6 +62,9 @@ describe('schema version with passports and keyring sets', () => {
     expect(backupSchemaVersionFor([], [], [], [{}])).toBe(9);
     expect(backupSchemaVersionFor(week, recorded, [], [{}])).toBe(9);
     expect(backupSchemaVersionFor(week, recorded, [{}], [{}])).toBe(9);
+    const voices = [{ type: 'schedule', items: [{}, { recordingId: 'r' }] }];
+    expect(backupSchemaVersionFor(voices, [], [], [])).toBe(11);
+    expect(backupSchemaVersionFor([...voices, ...week], recorded, [{}], [{}])).toBe(11);
     // The keyring schema is newer than the passport one, so an app that only knows passports
     // (BACKUP_SCHEMA_VERSION 8) rejects such a file as «newer» instead of dropping the sets.
     expect(BACKUP_KEYRING_SCHEMA_VERSION).toBeGreaterThan(BACKUP_PASSPORT_SCHEMA_VERSION);

@@ -102,6 +102,17 @@ describe('ShareDialog', () => {
     expect(link.labels?.[0].textContent).toContain('Посилання на дошку');
   });
 
+  it('tells the sender that recordings stay here, only when the board has any', async () => {
+    await open();
+    expect(root.textContent).not.toContain('записи голосу');
+    fixture = TestBed.createComponent(Host);
+    root = fixture.nativeElement;
+    for (const item of fixture.componentInstance.board.items) item.recordingId = 'clip';
+    fixture.detectChanges();
+    await open();
+    expect(root.textContent).toContain('Ваші записи голосу на картках не передаються.');
+  });
+
   it('ignores a late close event from a previous session after the dialog was reopened', async () => {
     await open();
     const dialog = root.querySelector('dialog')!;

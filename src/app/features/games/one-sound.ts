@@ -1,4 +1,5 @@
 import { DestroyRef, effect, inject, untracked } from '@angular/core';
+import { MAX_RECORDING_MS } from '../../core/recording';
 import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
 import { type SpeechRequest, UkSpeechService } from '../../core/services/uk-speech.service';
 
@@ -8,6 +9,8 @@ type Cue = 'right' | 'again' | 'done';
 export const WORD_START_MS = 1000;
 /** Longer than any caption; some devices never report the end of speech. */
 export const WORD_LIMIT_MS = 6000;
+/** A teacher's recording may be longer than a caption: the cue must not cut it off. */
+export const RECORDING_LIMIT_MS = MAX_RECORDING_MS + 1500;
 
 /**
  * Lets a game make one sound at a time: a cue waits until the word is spoken, and a new word drops
@@ -20,6 +23,7 @@ export class OneSound {
   private waiting?: Cue;
   private timer?: ReturnType<typeof setTimeout>;
   private spokenAt = 0;
+  private limit = WORD_LIMIT_MS;
 
   constructor() {
     effect(() => {
@@ -35,6 +39,8 @@ export class OneSound {
     this.forget();
     this.cues.stop();
     this.spokenAt = Date.now();
+    const recorded = typeof request !== 'string' && !!request.recording;
+    this.limit = recorded ? RECORDING_LIMIT_MS : WORD_LIMIT_MS;
     this.speech.speak(request);
   }
 
@@ -69,14 +75,14 @@ export class OneSound {
   /** Looks again at each limit while the word is starting or sounding. */
   private check(): void {
     const age = Date.now() - this.spokenAt;
-    const limit = this.speech.phase() === 'starting' ? WORD_START_MS : WORD_LIMIT_MS;
+    const limit = this.speech.phase() === 'starting' ? WORD_START_MS : this.limit;
     if (age >= limit) {
       // Stopped, so that a late voice cannot join the cue.
       this.speech.stop();
       this.release();
       return;
     }
-    const next = age < WORD_START_MS ? WORD_START_MS : WORD_LIMIT_MS;
+    const next = age < WORD_START_MS ? WORD_START_MS : this.limit;
     this.timer = setTimeout(() => this.check(), next - age);
   }
 

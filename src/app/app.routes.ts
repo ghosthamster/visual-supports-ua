@@ -2,7 +2,10 @@ import { type CanDeactivateFn, Routes } from '@angular/router';
 import type { BoardSession } from './features/editor/board-session';
 import { kidSessionGuard, noMatrixParamsMatch } from './features/kid-home/kid-session';
 
-const saveBoard: CanDeactivateFn<{ session: BoardSession }> = (page) => page.session.canLeave();
+/** The editor first waits for a voice recording that is still being stored. */
+const saveBoard: CanDeactivateFn<{ session: BoardSession; canLeave?(): Promise<boolean> }> = (
+  page,
+) => (page.canLeave ? page.canLeave() : page.session.canLeave());
 
 export const routes: Routes = [
   {

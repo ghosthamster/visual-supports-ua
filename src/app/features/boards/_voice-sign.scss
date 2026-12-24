@@ -1,0 +1,11 @@
+/* The round speaker sign on the child's screen. */
+@mixin voice-sign {
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--color-primary, #1b6b63);
+  border-radius: 50%;
+  background: var(--color-surface, #ffffff);
+  color: var(--color-primary, #1b6b63);
+}

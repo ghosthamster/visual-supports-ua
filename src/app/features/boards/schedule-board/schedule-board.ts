@@ -42,6 +42,9 @@ export class ScheduleBoard {
 
   readonly itemPick = output<number>();
   readonly toggleDone = output<number>();
+  /** Play the teacher's recording of this step (only the views where a tap on the card cannot);
+   * null when the view has moved to another step. */
+  readonly hear = output<number | null>();
   readonly resetAll = output<void>();
 
   protected readonly style = computed(() => this.board().style);

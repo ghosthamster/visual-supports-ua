@@ -198,6 +198,7 @@
         }
       </div>
       <span class="sr-only" role="status">{{ cardStatus() }}</span>
+      <p class="sync-note" role="status">{{ voiceNote() }}</p>
       <div class="card-list">
         @for (
           entry of board.type === 'token' ? [board.reward] : entries();
@@ -220,6 +221,10 @@
               <span class="sr-only">Нагорода: </span>
             }
             <span>{{ caption }}</span>
+            @if (entry?.recordingId) {
+              <app-voice-icon />
+              <span class="sr-only">, є запис голосу</span>
+            }
             <span class="sr-only">. Редагувати</span>
             <svg
               width="20"
@@ -268,10 +273,18 @@
     }
   </div>
 
-  <dialog #tools class="item-tools" aria-labelledby="edit-card">
+  <dialog
+    #tools
+    class="item-tools"
+    aria-labelledby="edit-card"
+    (cancel)="closeTools(tools, $event)"
+    (close)="toolsClosed(tools)"
+  >
     <div class="cards-bar">
       <h2 id="edit-card">{{ target() === 'reward' ? 'Нагорода' : 'Картка ' + (+target() + 1) }}</h2>
-      <button type="button" class="vs-btn" (click)="tools.close()">Готово</button>
+      <button type="button" class="vs-btn" [disabled]="recordingBusy()" (click)="closeTools(tools)">
+        Готово
+      </button>
     </div>
     <span class="sr-only" role="status">{{ moveStatus() }}</span>
     @if (item(); as current) {
@@ -283,20 +296,43 @@
           #caption
           [value]="current.label ?? ''"
           [placeholder]="session.labels()[current.symbolId]"
-          (input)="patch({ label: caption.value || undefined })"
-          (keydown.enter)="tools.close()"
+          (input)="setLabel(caption.value || undefined)"
+          (keydown.enter)="closeTools(tools)"
         />
+        @if (editing() && target() !== 'reward') {
+          <app-voice-recorder
+            [recordingId]="current.recordingId"
+            [drafts]="session.recordingDrafts()"
+            [label]="label(current)"
+            [showHint]="false"
+            (recorded)="onRecorded($event)"
+            (removed)="onRecordingRemoved()"
+          />
+          @if (!current.recordingId) {
+            <p class="sync-note">
+              Дитина почує ваш голос, коли натисне цю картку
+              {{ board.type === 'schedule' ? 'в показі або в грі «Що спочатку?»' : 'в показі' }}.
+              Запис до {{ maxRecordingSeconds }} с. Коли ви ділитеся дошкою, він не передається.
+            </p>
+          }
+        }
       }
       <div class="actions">
         <button
           type="button"
           class="vs-btn vs-btn--secondary"
+          [disabled]="recordingBusy()"
           (click)="tools.close(); pick(target())"
         >
           {{ current.symbolId ? 'Змінити символ' : 'Обрати символ' }}
         </button>
         @if (current.symbolId) {
-          <button type="button" class="vs-btn vs-btn--secondary" (click)="assign(); tools.close()">
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary"
+            [disabled]="recordingBusy()"
+            (click)="assign(); tools.close()"
+          >
             Очистити
           </button>
         }
@@ -310,7 +346,7 @@
             type="button"
             class="vs-btn vs-btn--secondary"
             #earlier
-            [disabled]="target() === 0"
+            [disabled]="target() === 0 || recordingBusy()"
             (click)="move(-1, later)"
           >
             {{ vertical ? '↑ Раніше' : '← Раніше' }}
@@ -319,7 +355,7 @@
             type="button"
             class="vs-btn vs-btn--secondary"
             #later
-            [disabled]="target() === entries().length - 1"
+            [disabled]="target() === entries().length - 1 || recordingBusy()"
             (click)="move(1, earlier)"
           >
             {{ vertical ? 'Пізніше ↓' : 'Пізніше →' }}
@@ -328,7 +364,7 @@
         <button
           type="button"
           class="vs-btn vs-btn--danger"
-          [disabled]="entries().length <= limits[board.type][0]"
+          [disabled]="entries().length <= limits[board.type][0] || recordingBusy()"
           (click)="remove(); tools.close()"
         >
           Видалити картку

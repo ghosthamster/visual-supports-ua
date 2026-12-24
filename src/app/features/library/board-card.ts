@@ -113,14 +113,14 @@ export class BoardCard {
         await this.repo.rename(id, title.trim());
         this.editing.set(false);
       } else {
-        await this.repo[action](id);
         if (action === 'delete') {
+          const clips = await this.repo.delete(id);
           deleted = true;
           this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner, () =>
-            this.repo.restore(board),
+            this.repo.restore(board, clips),
           );
-        }
-        if (action === 'duplicate') {
+        } else {
+          await this.repo.duplicate(id);
           swallowClicksBriefly(); // The menu closes under the pointer.
           this.status.announce(`Копію дошки «${boardTitle}» створено.`, statusOwner);
         }

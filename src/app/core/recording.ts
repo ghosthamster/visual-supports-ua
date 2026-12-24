@@ -55,6 +55,22 @@ export function recordingIdsOf(items: readonly ({ recordingId?: string } | null 
   return [...new Set(items.flatMap((item) => (item?.recordingId ? [item.recordingId] : [])))];
 }
 
+/** Ids of the recordings on a board's cards. */
+export function boardRecordingIds(board: {
+  items: readonly { recordingId?: string }[];
+  reward?: { recordingId?: string };
+}): string[] {
+  return recordingIdsOf([...board.items, board.reward]);
+}
+
+/** The item without its recording; the same object when it has none. */
+export function withoutRecording<T extends { recordingId?: string }>(item: T): T {
+  if (!('recordingId' in item)) return item;
+  const copy = { ...item };
+  delete copy.recordingId;
+  return copy;
+}
+
 /**
  * Whether the first bytes of a file look like audio of the declared (base) MIME type. Guards
  * imported backups against files that merely claim to be audio.

@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FeedbackSoundService } from '../../core/services/feedback-sound.service';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
-import { OneSound, WORD_LIMIT_MS, WORD_START_MS } from './one-sound';
+import { OneSound, RECORDING_LIMIT_MS, WORD_LIMIT_MS, WORD_START_MS } from './one-sound';
 
 describe('OneSound', () => {
   const phase = signal<'idle' | 'starting' | 'sounding'>('idle');
@@ -75,6 +75,21 @@ describe('OneSound', () => {
     vi.advanceTimersByTime(1);
     expect(speech.stop).toHaveBeenCalledOnce();
     expect(cues.right).toHaveBeenCalledOnce();
+  });
+
+  it('waits longer for a recording of the teacher, and not for the word after it', () => {
+    sounds.speak({ text: 'Одягаємо синю куртку', recording: new Blob(['x']) });
+    phase.set('sounding');
+    sounds.cue('right');
+    vi.advanceTimersByTime(RECORDING_LIMIT_MS - 1);
+    expect(cues.right).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(cues.right).toHaveBeenCalledOnce();
+    sounds.speak('яблуко');
+    phase.set('sounding');
+    sounds.cue('done');
+    vi.advanceTimersByTime(WORD_LIMIT_MS);
+    expect(cues.done).toHaveBeenCalledOnce();
   });
 
   it('drops a waiting cue and silences a playing one when a new word starts', () => {

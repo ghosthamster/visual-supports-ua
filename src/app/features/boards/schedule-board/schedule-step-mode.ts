@@ -15,6 +15,7 @@ import {
 import { BoardStyle, SymbolSize } from '../../../core/models';
 import { reducedMotionSignal } from '../board-motion';
 import { SymbolCard } from '../symbol-card/symbol-card';
+import { VoiceIcon } from '../voice-icon';
 import { nextPosition, resolvePosition, stepKeyAction, stepProgressLabel } from '../schedule-step';
 import { ScheduleStep } from './schedule-now-next';
 
@@ -25,7 +26,7 @@ import { ScheduleStep } from './schedule-now-next';
  */
 @Component({
   selector: 'app-schedule-step-mode',
-  imports: [SymbolCard],
+  imports: [SymbolCard, VoiceIcon],
   styleUrl: './schedule-step-mode.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -85,6 +86,17 @@ import { ScheduleStep } from './schedule-now-next';
               mode="show"
               [fontFamily]="style().fontFamily"
             />
+            @if (step.item.recordingId) {
+              <!-- Covers the card: a tap anywhere on it plays the teacher's voice. -->
+              <button
+                type="button"
+                class="step-hear"
+                [attr.aria-label]="'Прослухати: ' + step.label"
+                (click)="hear.emit(step.index)"
+              >
+                <app-voice-icon />
+              </button>
+            }
           </div>
         }
       </div>
@@ -119,6 +131,8 @@ export class ScheduleStepMode {
   /** The step's done state is toggled by the host, which also plays the chime. */
   readonly toggleDone = output<number>();
   readonly resetAll = output<void>();
+  /** Play the teacher's recording of this step; null when the view moves to another one. */
+  readonly hear = output<number | null>();
 
   protected readonly reducedMotion = reducedMotionSignal();
   private readonly backBtn = viewChild<ElementRef<HTMLButtonElement>>('backBtn');
@@ -208,11 +222,13 @@ export class ScheduleStepMode {
     if (!step.item.done) this.toggleDone.emit(step.index);
     const done = steps.map((entry) => !!entry.item.done);
     done[position] = true;
+    this.hear.emit(null);
     this.chosen.set(nextPosition(done, position));
   }
 
   protected back(): void {
     const target = Math.max(0, this.position() - 1);
+    this.hear.emit(null);
     this.chosen.set(target);
     // «Назад» is disabled on the first step; do not leave the keyboard on a dead button.
     const back = this.backBtn()?.nativeElement;

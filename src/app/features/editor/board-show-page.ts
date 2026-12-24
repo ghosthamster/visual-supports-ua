@@ -2,18 +2,27 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
   inject,
+  Injector,
+  signal,
+  untracked,
   ViewEncapsulation,
 } from '@angular/core';
+import { recordingIdsOf } from '../../core/recording';
+import { RecordingRepository } from '../../core/services/recording-repository';
+import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { weekColumns } from '../../core/week';
-import { BoardView, ScheduleViewSwitch, ShowBoard } from '../boards';
+import { BoardView, resolveItemLabel, ScheduleViewSwitch, ShowBoard } from '../boards';
+import { RecordingClips } from '../recording/recording-clips';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
 
 @Component({
   selector: 'app-board-show-page',
   imports: [BoardLoadState, BoardView, ScheduleViewSwitch, ShowBoard],
-  providers: [BoardSession, { provide: RELOAD_ON_CONFLICT, useValue: true }],
+  providers: [BoardSession, UkSpeechService, { provide: RELOAD_ON_CONFLICT, useValue: true }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   styleUrl: './board-show-page.scss',
@@ -29,8 +38,10 @@ import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
         [boardColor]="board.style.boardColor"
         [closeOnExit]="false"
         [showReset]="hasDone()"
-        (exit)="session.goBack()"
-        (resetBoard)="session.resetDone()"
+        [speechEnabled]="hasVoice() ? voiceOn() : undefined"
+        (speechEnabledChange)="setVoice($event)"
+        (exit)="speech()?.stop(); session.goBack()"
+        (resetBoard)="reset()"
       >
         <!-- The adult can change how a schedule is shown; the child's screen has no such button. -->
         @if (board.type === 'schedule' && !session.fromKid()) {
@@ -53,9 +64,11 @@ import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
             [symbolLabels]="session.labels()"
             mode="show"
             [(day)]="session.day"
-            (toggleDone)="session.toggle($event)"
-            (resetAll)="session.resetDone()"
-            (choiceSelect)="session.selectChoice($event)"
+            (dayChange)="speech()?.stop()"
+            (toggleDone)="toggle($event)"
+            (hear)="say($event)"
+            (resetAll)="reset()"
+            (choiceSelect)="choose($event)"
           />
         </div>
       </app-show-board>
@@ -66,6 +79,71 @@ import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
 })
 export class BoardShowPage {
   readonly session = inject(BoardSession);
+  private readonly injector = inject(Injector);
+  private readonly recordings = inject(RecordingRepository);
+  /** The teacher's recordings on this board, preloaded when it opens. */
+  private readonly clips = new RecordingClips();
+  private readonly voices = computed(() => {
+    const board = this.session.preview();
+    // Tokens and the reward are not words the child taps.
+    if (!board || board.type === 'token') return [];
+    return recordingIdsOf(board.items.filter((item) => item.symbolId));
+  });
+  /** Boards are silent, except for the cards the teacher has recorded. */
+  protected readonly hasVoice = computed(() => this.voices().length > 0);
+  protected readonly voiceOn = signal(true);
+  /** Created only for a board with recordings: it loads the list of voice files. */
+  protected readonly speech = computed(() =>
+    this.hasVoice() ? untracked(() => this.injector.get(UkSpeechService)) : undefined,
+  );
+
+  constructor() {
+    effect(() => this.clips.load(this.recordings, this.voices()));
+    effect(() => this.speech()?.setEnabled(this.voiceOn()));
+    inject(DestroyRef).onDestroy(() => this.clips.dispose());
+  }
+
+  protected setVoice(on: boolean): void {
+    this.voiceOn.set(on);
+    // At once: the child must not hear the rest.
+    this.speech()?.setEnabled(on);
+  }
+
+  protected toggle(index: number): void {
+    const board = this.session.preview();
+    // «Зараз і далі» and «По одному кроку» move on to another picture: the voice of the finished
+    // step would sound over it. They have a button of their own to listen.
+    if (board?.type === 'schedule' && (board.style.showMode ?? 'all') !== 'all') {
+      this.speech()?.stop();
+    } else {
+      this.say(index);
+    }
+    this.session.toggle(index);
+  }
+
+  protected choose(index: number | null): void {
+    this.say(index);
+    this.session.selectChoice(index);
+  }
+
+  protected reset(): void {
+    this.speech()?.stop();
+    this.session.resetDone();
+  }
+
+  /** Only on a tap, never by itself. A card without a recording just ends the one before it. */
+  protected say(index: number | null): void {
+    const speech = this.speech();
+    if (index === null) return speech?.stop();
+    const item = this.session.preview()?.items[index];
+    if (!speech || !item?.symbolId) return;
+    if (!item.recordingId) return speech.stop();
+    speech.speak({
+      text: resolveItemLabel(item, this.session.labels()),
+      recording: this.clips.get(item.recordingId),
+    });
+  }
+
   protected readonly hasDone = computed(() => {
     const board = this.session.preview();
     const items =

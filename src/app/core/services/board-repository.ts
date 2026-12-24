@@ -2,8 +2,14 @@ import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import type { Board, BoardItem, BoardType, ScheduleShowMode, SymbolRecord } from '../models';
 import { parseDays, resetProgress, resizeWeek } from '../week';
+import { boardRecordingIds, type RecordingRecord, withoutRecording } from '../recording';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
+import {
+  recordingCleanupTables,
+  retireRecordings,
+  storeDraftRecordings,
+} from './recording-cleanup';
 import { SettingsService } from './settings.service';
 
 export class BoardDeletedError extends Error {}
@@ -56,14 +62,21 @@ function boardSymbolIds(board: Board): string[] {
   return [...new Set(ids.filter((id): id is string => !!id))];
 }
 
-/** Clears every listed picture from the board in one pass, with one new timestamp. */
+/**
+ * Clears every listed picture from the board in one pass, with one new timestamp. A card with a
+ * caption of its own keeps it and its recording; without one the word is gone, so its recording
+ * goes too and never voices the next picture put there.
+ */
 export function clearBoardSymbols(
   board: Board,
   symbolIds: ReadonlySet<string>,
   now: number,
 ): Board {
-  const clear = (item: BoardItem): BoardItem =>
-    item.symbolId && symbolIds.has(item.symbolId) ? { ...item, symbolId: null, done: false } : item;
+  const clear = (item: BoardItem): BoardItem => {
+    if (!item.symbolId || !symbolIds.has(item.symbolId)) return item;
+    const empty = { ...item, symbolId: null, done: false };
+    return item.label?.trim() ? empty : withoutRecording(empty);
+  };
   const shape = board.style.tokenShape;
   const cleared: Board = {
     ...board,
@@ -182,7 +195,12 @@ export class BoardRepository {
     return this.db.boards.orderBy('updatedAt').reverse().toArray();
   }
 
-  async save(board: Board, expectedUpdatedAt = board.updatedAt): Promise<Board> {
+  /** `drafts`: new and undoable clips live in the editor until a saved card refers to them. */
+  async save(
+    board: Board,
+    expectedUpdatedAt = board.updatedAt,
+    drafts?: Map<string, RecordingRecord>,
+  ): Promise<Board> {
     checkWeek(board);
     const title = board.title.trim();
     if (!title) throw new Error('Введіть назву дошки.');
@@ -193,7 +211,7 @@ export class BoardRepository {
         if (stored.updatedAt !== expectedUpdatedAt) throw new BoardConflictError();
         return { ...board, title };
       },
-      true,
+      { dropDeadReferences: true, drafts },
     );
   }
 
@@ -253,32 +271,55 @@ export class BoardRepository {
   }
 
   /**
-   * Writes the patched board. With `dropDeadReferences`, a picture or child deleted in another
-   * tab since the editor loaded is dropped inside the same transaction instead of being stored.
+   * Writes the patched board. With `dropDeadReferences`, a picture, child or recording deleted in
+   * another tab since the editor loaded is dropped inside the same transaction instead of being
+   * stored, and recordings the board no longer uses are deleted (their copies go to `drafts`).
    */
   private update(
     id: string,
     patch: (stored: Board) => Board,
-    dropDeadReferences = false,
+    {
+      dropDeadReferences = false,
+      drafts,
+    }: { dropDeadReferences?: boolean; drafts?: Map<string, RecordingRecord> } = {},
   ): Promise<Board> {
-    const { boards, symbols, childProfiles } = this.db;
+    const { boards } = this.db;
     const write = async () => {
       const stored = await this.requireBoard(id);
       let next = patch(stored);
-      if (dropDeadReferences) next = await this.withoutDeadReferences(next);
+      if (dropDeadReferences) next = await this.withoutDeadReferences(next, drafts);
       const saved = { ...next, updatedAt: Math.max(Date.now(), stored.updatedAt + 1) };
       await boards.put(saved);
+      if (dropDeadReferences) {
+        const kept = new Set(boardRecordingIds(saved));
+        await retireRecordings(
+          this.db,
+          boardRecordingIds(stored).filter((clip) => !kept.has(clip)),
+          drafts,
+        );
+      }
       return saved;
     };
     // Progress taps (done, reset, show mode) need no picture or child checks, so they must not
     // wait for, or block, writes to those tables.
     return dropDeadReferences
-      ? this.db.transaction('rw', boards, symbols, childProfiles, write)
+      ? this.db.transaction('rw', this.referenceTables(), write)
       : this.db.transaction('rw', boards, write);
   }
 
-  /** Call inside a transaction on boards' symbol and child tables. Reads primary keys only. */
-  private async withoutDeadReferences(board: Board): Promise<Board> {
+  /** What a write that checks a board's pictures, child and recordings needs. */
+  private referenceTables() {
+    return [...recordingCleanupTables(this.db), this.db.symbols, this.db.childProfiles];
+  }
+
+  /**
+   * Call inside a transaction on {@link referenceTables}. Reads primary keys only. A clip that is
+   * only in `drafts` is stored.
+   */
+  private async withoutDeadReferences(
+    board: Board,
+    drafts?: ReadonlyMap<string, RecordingRecord>,
+  ): Promise<Board> {
     const { symbols, childProfiles } = this.db;
     let next = board;
     const ids = boardSymbolIds(board);
@@ -294,12 +335,20 @@ export class BoardRepository {
         delete next.childProfileId;
       }
     }
+    const lost = await storeDraftRecordings(this.db, boardRecordingIds(next), drafts);
+    if (lost.size) {
+      const clean = (item: BoardItem) =>
+        item.recordingId && lost.has(item.recordingId) ? withoutRecording(item) : item;
+      next = { ...next, items: next.items.map(clean) };
+      if (next.reward) next.reward = clean(next.reward);
+    }
     return next;
   }
 
+  /** A copy with the same content; the teacher's recordings, if any, are shared with it. */
   async duplicate(id: string): Promise<Board> {
-    const { boards, symbols, childProfiles } = this.db;
-    return this.db.transaction('rw', boards, symbols, childProfiles, async () => {
+    const { boards } = this.db;
+    return this.db.transaction('rw', this.referenceTables(), async () => {
       const board = await this.requireBoard(id);
       const now = Date.now();
       const copy: Board = {
@@ -315,26 +364,38 @@ export class BoardRepository {
   }
 
   async rename(id: string, title: string): Promise<Board> {
-    const { boards, symbols, childProfiles } = this.db;
-    return this.db.transaction('rw', boards, symbols, childProfiles, async () => {
+    return this.db.transaction('rw', this.referenceTables(), async () => {
       const board = await this.requireBoard(id);
       return this.save({ ...board, title });
     });
   }
 
-  async delete(id: string): Promise<void> {
+  /**
+   * Deletes the board together with the teacher recordings only it uses. Returns copies of its
+   * recordings: `restore` needs them to bring the board back with its voice.
+   */
+  async delete(id: string): Promise<ReadonlyMap<string, RecordingRecord>> {
     const { boards } = this.db;
+    const clips = new Map<string, RecordingRecord>();
     // Wait for commit before the live list drops the row that owns the confirm dialog.
-    await this.db.transaction('rw', boards, () => boards.delete(id));
+    await this.db.transaction('rw', recordingCleanupTables(this.db), async () => {
+      const board = await boards.get(id);
+      await boards.delete(id);
+      if (board) await retireRecordings(this.db, boardRecordingIds(board), clips);
+    });
+    return clips;
   }
 
-  /** Puts a deleted board back as it was; what was deleted meanwhile (a picture) stays away. */
-  async restore(board: Board): Promise<void> {
-    const { boards, symbols, childProfiles } = this.db;
-    await this.db.transaction('rw', boards, symbols, childProfiles, async () => {
+  /**
+   * Puts a deleted board back as it was, with the recordings `delete` returned; what was deleted
+   * meanwhile (a picture) stays away.
+   */
+  async restore(board: Board, clips?: ReadonlyMap<string, RecordingRecord>): Promise<void> {
+    const { boards } = this.db;
+    await this.db.transaction('rw', this.referenceTables(), async () => {
       // Already back, from another tab or a backup: that one may be newer.
       if (await boards.get(board.id)) return;
-      await boards.add(await this.withoutDeadReferences(board));
+      await boards.add(await this.withoutDeadReferences(board, clips));
     });
   }
 
