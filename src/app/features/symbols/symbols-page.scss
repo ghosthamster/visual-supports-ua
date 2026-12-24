@@ -195,6 +195,16 @@
   }
   h2 {
     margin-top: 0;
+    outline: none;
+    overflow-wrap: anywhere;
+  }
+  .uses {
+    margin: 0.75rem 0;
+    padding-left: 1.25rem;
+    overflow-wrap: anywhere;
+  }
+  .loss {
+    margin: 0.25rem 0;
   }
   .row {
     justify-content: flex-end;

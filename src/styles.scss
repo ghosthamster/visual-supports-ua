@@ -30,6 +30,11 @@ body {
     color var(--duration-normal) var(--ease-standard);
 }
 
+/* Room for the offer to undo a delete, a bar at the bottom of a small screen (app-undo-offer). */
+body {
+  padding-bottom: var(--undo-room, 0px);
+}
+
 button,
 input,
 select,

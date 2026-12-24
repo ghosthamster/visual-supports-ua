@@ -7,7 +7,7 @@ import {
   keyringSetUsesSymbol,
   swapKeyringPicture,
 } from '../keyring';
-import type { Board, Story } from '../models';
+import type { Board, BoardItem, Story } from '../models';
 import {
   clearPassportSymbol,
   type Passport,
@@ -16,7 +16,7 @@ import {
   swapPassportPicture,
 } from '../passport';
 import type { PictureSwap } from '../picture-swap';
-import { boardRecordingIds, recordingIdsOf } from '../recording';
+import { boardRecordingIds } from '../recording';
 import { clearScaleSymbol, type Scale, scaleUsesSymbol, swapScalePicture } from '../scale';
 import {
   clearTalkBoardSymbol,
@@ -24,6 +24,7 @@ import {
   type TalkBoard,
   talkBoardUsesSymbol,
 } from '../talk-board';
+import type { ItemReferences } from './undo-delete';
 import { boardUsesSymbol, clearBoardSymbol, swapBoardPicture } from './board-repository';
 import { clearStorySymbol, storyUsesSymbol, swapStoryPicture } from './story-repository';
 
@@ -47,13 +48,40 @@ export interface SymbolOwner<T extends OwnerItem = OwnerItem> {
   /** What the teacher calls the item. */
   title: (item: T) => string;
   uses: (item: T, symbolId: string) => boolean;
-  /** Without the picture, and with a new date. */
+  /** In how many places (cards, pages, levels) the item shows the picture. */
+  places: (item: T, symbolId: string) => number;
+  /** Without the picture, and with a new date; the same object when nothing in it has to change. */
   clear: (item: T, symbolId: string, now: number) => T;
   /** With another picture in every place of the old one. The caller sets the date. */
   swap: (item: T, swap: PictureSwap) => T;
-  /** Teacher recordings, for the kinds that lose some together with a picture. */
-  recordings?: (item: T) => readonly string[];
+  /** What goes away together with the picture, for the kinds that lose more than that. */
+  loses?: (item: T, symbolId: string) => PictureLoss;
+  /** For the kinds that lose teacher recordings together with a picture. */
+  recordings?: ItemReferences<T>['recordings'];
 }
+
+/** What a teacher loses besides the picture itself. */
+export interface PictureLoss {
+  /** Cards without a caption of their own: nothing is left on them. */
+  blankCards?: number;
+  /** Recordings on those cards. */
+  voices?: number;
+  /** Lines of a passport that are only this picture. */
+  passportItems?: number;
+  /** Boards whose tokens are this picture; they become stars. */
+  tokenBoards?: number;
+}
+
+const boardCards = (board: Board, symbolId: string): BoardItem[] =>
+  [...board.items, ...(board.reward ? [board.reward] : [])].filter(
+    (card) => card.symbolId === symbolId,
+  );
+const passportItems = (passport: Passport, symbolId: string) =>
+  Object.values(passport.sections)
+    .flat()
+    .filter((item) => item.symbolId === symbolId);
+const count = (list: readonly { symbolId: string | null }[], symbolId: string) =>
+  list.filter((item) => item.symbolId === symbolId).length;
 
 /** The loops over all kinds only hand an item back to the owner it came from. */
 function owner<T extends OwnerItem>(definition: SymbolOwner<T>): SymbolOwner {
@@ -69,14 +97,31 @@ export const SYMBOL_OWNERS: Readonly<Record<SymbolUsageKey, SymbolOwner>> = {
     table: (db) => db.boards,
     title: (board) => board.title,
     uses: boardUsesSymbol,
+    places: (board, id) => boardCards(board, id).length,
     clear: clearBoardSymbol,
     swap: swapBoardPicture,
-    recordings: boardRecordingIds,
+    loses: (board, id) => {
+      const blank = boardCards(board, id).filter((card) => !card.label?.trim());
+      return {
+        blankCards: blank.length,
+        voices: blank.filter((card) => card.recordingId).length,
+        tokenBoards: board.style.tokenShape === id ? 1 : 0,
+      };
+    },
+    recordings: {
+      ids: boardRecordingIds,
+      map: (board, change) => ({
+        ...board,
+        items: board.items.map(change),
+        ...(board.reward && { reward: change(board.reward) }),
+      }),
+    },
   }),
   storyIds: owner<Story>({
     table: (db) => db.stories,
     title: (story) => story.title,
     uses: storyUsesSymbol,
+    places: (story, id) => story.pages.filter((page) => page.symbolIds.includes(id)).length,
     clear: clearStorySymbol,
     swap: swapStoryPicture,
   }),
@@ -84,14 +129,15 @@ export const SYMBOL_OWNERS: Readonly<Record<SymbolUsageKey, SymbolOwner>> = {
     table: (db) => db.talkBoards,
     title: (board) => board.title,
     uses: talkBoardUsesSymbol,
+    places: (board, id) => board.cells.filter((cell) => cell?.symbolId === id).length,
     clear: clearTalkBoardSymbol,
     swap: swapTalkBoardPicture,
-    recordings: (board) => recordingIdsOf(board.cells),
   }),
   scaleIds: owner<Scale>({
     table: (db) => db.scales,
     title: (scale) => scale.title,
     uses: scaleUsesSymbol,
+    places: (scale, id) => count(scale.levels, id),
     clear: clearScaleSymbol,
     swap: swapScalePicture,
   }),
@@ -99,13 +145,19 @@ export const SYMBOL_OWNERS: Readonly<Record<SymbolUsageKey, SymbolOwner>> = {
     table: (db) => db.passports,
     title: passportLabel,
     uses: passportUsesSymbol,
+    places: (passport, id) =>
+      passportItems(passport, id).length + (passport.photoId === id ? 1 : 0),
     clear: clearPassportSymbol,
     swap: swapPassportPicture,
+    loses: (passport, id) => ({
+      passportItems: passportItems(passport, id).filter((item) => !item.text.trim()).length,
+    }),
   }),
   keyringSetIds: owner<KeyringSet>({
     table: (db) => db.keyringSets,
     title: (set) => set.title,
     uses: keyringSetUsesSymbol,
+    places: (set, id) => count(set.cards, id),
     clear: clearKeyringSymbol,
     swap: swapKeyringPicture,
   }),

@@ -200,7 +200,8 @@ small {
 }
 .print-bar.is-open {
   position: sticky;
-  bottom: var(--space-3);
+  /* Above the offer to undo a delete, too. */
+  bottom: calc(var(--space-3) + var(--undo-room, 0px));
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
@@ -239,7 +240,10 @@ small {
 /* Below 640px the main menu is a fixed bar at the bottom of the screen. */
 @media (max-width: 639.98px) {
   .print-bar.is-open {
-    bottom: calc(var(--touch-target-min) + var(--space-4) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(
+      var(--touch-target-min) + var(--space-4) + env(safe-area-inset-bottom, 0px) +
+        var(--undo-room, 0px)
+    );
   }
 }
 /* With enlarged text on a phone a floating bar would cover the cards: it stands after them. */

@@ -12,15 +12,17 @@ import Dexie, { liveQuery } from 'dexie';
 import { stampedAside } from '../content-edit';
 import { inMemory } from '../in-memory';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
+import { type RecordingRecord, withoutRecording } from '../recording';
 import { storageErrorKind } from '../storage-errors';
 import { APP_DB } from './app-db';
 import { ArasaacClient } from './arasaac-client';
-import { deleteUnreferencedRecordings } from './recording-cleanup';
+import { retireRecordings, storeDraftRecordings } from './recording-cleanup';
 import { newId, requiredLabel } from './record-utils';
 import {
   forEachOwner,
   type OwnerItem,
   ownerTables,
+  type PictureLoss,
   SYMBOL_OWNERS,
   SYMBOL_USAGE_KEYS,
   type SymbolUsage,
@@ -89,6 +91,37 @@ export interface PictureReplacement {
   undo: () => Promise<{ restored: number; skipped: number; gone: boolean }>;
 }
 
+/** Where a picture is, by kind, and what goes away with it. */
+export interface PictureUsage {
+  usage: SymbolUsage;
+  /** The names of the items, the last changed first. */
+  titles: Record<SymbolUsageKey, string[]>;
+  /** How many cards, pages or levels show the picture. */
+  places: Record<SymbolUsageKey, number>;
+  loss: Required<PictureLoss>;
+}
+
+/**
+ * Brings a deleted picture back with its star, into every item nobody has changed since. `skipped`
+ * counts the others, which stay as they are. It holds the only copy of the picture, in this tab's
+ * memory: forget the function and the copy is gone.
+ */
+export type UndoPictureDelete = () => Promise<{ restored: number; skipped: number }>;
+
+/** An item before and after a change of its pictures. */
+interface OwnerChange {
+  key: SymbolUsageKey;
+  item: OwnerItem;
+  written: OwnerItem;
+}
+
+/** The same for a profile's favourite rewards. */
+interface RewardChange {
+  id: string;
+  was: string[];
+  is: string[];
+}
+
 function sameUsage(actual: SymbolUsage, confirmed: SymbolUsage): boolean {
   return SYMBOL_USAGE_KEYS.every((key) => sameIdSet(actual[key], confirmed[key]));
 }
@@ -111,6 +144,22 @@ interface CachedUrl {
   reread?: Promise<string | undefined>;
   /** True when {@link reread} has ended. */
   settled?: boolean;
+}
+
+/**
+ * The record of a picture with its image in memory, so that it can be stored again after a delete.
+ * An image whose file is gone cannot: with its address left, it is downloaded again.
+ */
+async function keptInMemory(record: SymbolRecord): Promise<SymbolRecord> {
+  if (!record.imageBlob) return record;
+  try {
+    return { ...record, imageBlob: await inMemory(record.imageBlob) };
+  } catch {
+    const kept = { ...record };
+    delete kept.imageBlob;
+    delete kept.imageVersion;
+    return kept;
+  }
 }
 
 /** How often a picture that cannot be read is read from the database again. */
@@ -327,7 +376,7 @@ export class SymbolLibraryService implements OnDestroy {
   }
 
   /** Without an explicit confirmation only unused symbols may be deleted. */
-  delete(id: string): Promise<void> {
+  delete(id: string): Promise<UndoPictureDelete | undefined> {
     return this.deleteSafely(id);
   }
 
@@ -351,10 +400,8 @@ export class SymbolLibraryService implements OnDestroy {
     return (await this.describeUsage(id)).usage;
   }
 
-  /** Where a picture is used, with the names of the items, the last changed first. */
-  async describeUsage(
-    id: string,
-  ): Promise<{ usage: SymbolUsage; titles: Record<SymbolUsageKey, string[]> }> {
+  /** Where a picture is used, and what a delete of it would change. */
+  async describeUsage(id: string): Promise<PictureUsage> {
     const { items, usage } = await this.db.transaction('r', ownerTables(this.db), () =>
       this.readUsage(id),
     );
@@ -363,11 +410,30 @@ export class SymbolLibraryService implements OnDestroy {
         .sort((a, b) => b.updatedAt - a.updatedAt)
         .map((item) => SYMBOL_OWNERS[key].title(item)),
     );
-    return { usage, titles };
+    const places = forEachOwner((key) =>
+      items[key].reduce((sum, item) => sum + SYMBOL_OWNERS[key].places(item, id), 0),
+    );
+    const loss = { blankCards: 0, voices: 0, passportItems: 0, tokenBoards: 0 };
+    for (const key of SYMBOL_USAGE_KEYS) {
+      for (const item of items[key]) {
+        const lost = SYMBOL_OWNERS[key].loses?.(item, id) ?? {};
+        for (const part of Object.keys(loss) as (keyof PictureLoss)[]) {
+          loss[part] += lost[part] ?? 0;
+        }
+      }
+    }
+    return { usage, titles, places, loss };
   }
 
-  /** Re-check the confirmed ids, clear references and delete the symbol under one write lock. */
-  async deleteSafely(id: string, options: DeleteSymbolOptions = {}): Promise<void> {
+  /**
+   * Re-checks the confirmed ids, clears the references and deletes the picture under one write lock.
+   * Returns the way back, or nothing when there was no such picture. As in {@link replaceEverywhere},
+   * an item's date moves on by the least step.
+   */
+  async deleteSafely(
+    id: string,
+    options: DeleteSymbolOptions = {},
+  ): Promise<UndoPictureDelete | undefined> {
     const confirmed: SymbolUsage = {
       boardIds: options.confirmedBoardIds ?? [],
       storyIds: options.confirmedStoryIds ?? [],
@@ -377,36 +443,83 @@ export class SymbolLibraryService implements OnDestroy {
       keyringSetIds: options.confirmedKeyringSetIds ?? [],
     };
     const { symbols, childProfiles, recordings } = this.db;
-    await this.db.transaction(
-      'rw',
-      [...ownerTables(this.db), symbols, recordings, childProfiles],
-      async () => {
-        const { items, usage } = await this.readUsage(id);
-        if (!sameUsage(usage, confirmed)) throw new SymbolInUseError(usage);
-        const now = Date.now();
-        const clips: string[] = [];
-        for (const key of SYMBOL_USAGE_KEYS) {
-          const { table, clear, recordings: clipsOf } = SYMBOL_OWNERS[key];
-          for (const item of items[key]) {
-            clips.push(...(clipsOf?.(item) ?? []));
-            const cleared = clear(item, id, now);
-            await table(this.db).put(stampedAside(item, cleared, cleared.updatedAt));
-          }
+    const tables = [...ownerTables(this.db), symbols, recordings, childProfiles];
+    return this.db.transaction('rw', tables, async () => {
+      const { items, usage } = await this.readUsage(id);
+      if (!sameUsage(usage, confirmed)) throw new SymbolInUseError(usage);
+      const picture = await symbols.get(id);
+      const kept = picture && (await Dexie.waitFor(keptInMemory(picture)));
+      const clips = new Map<string, RecordingRecord>();
+      const changes: OwnerChange[] = [];
+      for (const key of SYMBOL_USAGE_KEYS) {
+        const { table, clear, recordings: voices } = SYMBOL_OWNERS[key];
+        for (const item of items[key]) {
+          const cleared = clear(item, id, 0);
+          if (cleared === item) continue;
+          const written = stampedAside(item, cleared, cleared.updatedAt);
+          changes.push({ key, item, written });
+          await table(this.db).put(written);
+          if (!voices) continue;
+          // A card that loses its word takes its teacher recording with it, unless another one
+          // shares it.
+          const still = new Set(voices.ids(written));
+          const lost = voices.ids(item).filter((clip) => !still.has(clip));
+          await retireRecordings(this.db, lost, clips);
         }
-        // Cleared cells and cards that lose their word take their teacher recordings with them,
-        // unless another board shares them.
-        await deleteUnreferencedRecordings(this.db, clips);
-        // Nothing in the UI shows a profile's favourite rewards, so no confirmation is asked.
-        await childProfiles
-          .filter((profile) => profile.favouriteRewardSymbolIds.includes(id))
-          .modify((profile) => {
-            profile.favouriteRewardSymbolIds = profile.favouriteRewardSymbolIds.filter(
-              (favourite) => favourite !== id,
-            );
-          });
-        await symbols.delete(id);
-      },
-    );
+      }
+      // Nothing in the UI shows a profile's favourite rewards, so no confirmation is asked.
+      const rewards = await this.replaceRewards(id);
+      await symbols.delete(id);
+      if (!kept) return undefined;
+
+      return () =>
+        this.db.transaction('rw', tables, async () => {
+          // Already back, from another tab or a backup: that one may be newer.
+          if (!(await symbols.get(id))) await symbols.add(kept);
+          const count = await this.takeBack(changes, clips);
+          await this.takeRewardsBack(rewards);
+          return count;
+        });
+    });
+  }
+
+  /** Puts back the items that nobody has changed since; `clips` are recordings deleted with them. */
+  private async takeBack(
+    changes: readonly OwnerChange[],
+    clips?: ReadonlyMap<string, RecordingRecord>,
+  ): Promise<{ restored: number; skipped: number }> {
+    const count = { restored: 0, skipped: 0 };
+    for (const { key, item, written } of changes) {
+      const { table, recordings } = SYMBOL_OWNERS[key];
+      // The date alone is not enough: an item that was deleted and brought back keeps its
+      // date, but not the pictures, child or recordings that were deleted in between.
+      if (JSON.stringify(await table(this.db).get(item.id)) !== JSON.stringify(written)) {
+        count.skipped++;
+        continue;
+      }
+      let next = stampedAside(written, item, written.updatedAt + 1);
+      if (clips && recordings) {
+        const lost = await storeDraftRecordings(this.db, recordings.ids(next), clips);
+        if (lost.size) {
+          next = recordings.map(next, (owner) =>
+            owner.recordingId && lost.has(owner.recordingId) ? withoutRecording(owner) : owner,
+          );
+        }
+      }
+      await table(this.db).put(next);
+      count.restored++;
+    }
+    return count;
+  }
+
+  private async takeRewardsBack(rewards: readonly RewardChange[]): Promise<void> {
+    const { childProfiles } = this.db;
+    for (const { id, was, is } of rewards) {
+      const profile = await childProfiles.get(id);
+      if (profile?.favouriteRewardSymbolIds.join() === is.join()) {
+        await childProfiles.update(id, { favouriteRewardSymbolIds: was });
+      }
+    }
   }
 
   /**
@@ -433,7 +546,7 @@ export class SymbolLibraryService implements OnDestroy {
 
       const word = old.labelUk.trim();
       const swap = { from, to, word: word === next.labelUk.trim() ? undefined : word };
-      const changes: { key: SymbolUsageKey; item: OwnerItem; written: OwnerItem }[] = [];
+      const changes: OwnerChange[] = [];
       for (const key of SYMBOL_USAGE_KEYS) {
         for (const item of items[key]) {
           const { table, swap: change } = SYMBOL_OWNERS[key];
@@ -446,31 +559,17 @@ export class SymbolLibraryService implements OnDestroy {
 
       const undo = () =>
         this.db.transaction('rw', tables, async () => {
-          const count = { restored: 0, skipped: 0, gone: !(await symbols.get(from)) };
-          if (count.gone) return count;
-          for (const { key, item, written } of changes) {
-            const table = SYMBOL_OWNERS[key].table(this.db);
-            // The date alone is not enough: an item that was deleted and brought back keeps its
-            // date, but not the pictures, child or recordings that were deleted in between.
-            if (JSON.stringify(await table.get(item.id)) === JSON.stringify(written)) {
-              await table.put(stampedAside(written, item, written.updatedAt + 1));
-              count.restored++;
-            } else count.skipped++;
-          }
-          for (const { id, was, is } of rewards) {
-            const profile = await childProfiles.get(id);
-            if (profile?.favouriteRewardSymbolIds.join() === is.join()) {
-              await childProfiles.update(id, { favouriteRewardSymbolIds: was });
-            }
-          }
-          return count;
+          if (!(await symbols.get(from))) return { restored: 0, skipped: 0, gone: true };
+          const count = await this.takeBack(changes);
+          await this.takeRewardsBack(rewards);
+          return { ...count, gone: false };
         });
       return { undo };
     });
   }
 
-  /** A profile's favourite rewards follow the picture; nothing in the UI shows them. */
-  private async replaceRewards(from: string, to: string) {
+  /** A profile's favourite rewards follow the picture, or lose it; nothing in the UI shows them. */
+  private async replaceRewards(from: string, to?: string): Promise<RewardChange[]> {
     const { childProfiles } = this.db;
     const profiles = await childProfiles
       .filter((profile) => profile.favouriteRewardSymbolIds.includes(from))
@@ -478,7 +577,7 @@ export class SymbolLibraryService implements OnDestroy {
     const changes = profiles.map(({ id, favouriteRewardSymbolIds: was }) => ({
       id,
       was,
-      is: [...new Set(was.map((symbolId) => (symbolId === from ? to : symbolId)))],
+      is: [...new Set(was.flatMap((symbolId) => (symbolId === from ? (to ?? []) : symbolId)))],
     }));
     for (const { id, is } of changes) {
       await childProfiles.update(id, { favouriteRewardSymbolIds: is });
