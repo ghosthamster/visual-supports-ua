@@ -31,7 +31,7 @@ runs:
         install() {
           sudo env "PATH=$PATH" timeout --kill-after=10 "$1" npx playwright install-deps "$BROWSER"
         }
-        if ! install 180; then
+        if ! install 12; then
           sudo dpkg --configure -a || true # In case the installing itself was stopped.
           echo 'http://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt
           install 600
