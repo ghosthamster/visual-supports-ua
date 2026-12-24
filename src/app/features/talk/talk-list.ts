@@ -10,11 +10,12 @@ import { TalkBoard } from '../../core/talk-board';
 import { ShareDialog } from '../share/share-dialog';
 import { SymbolImage } from '../symbols/symbol-image';
 import { starter, Topic, TOPICS } from './topics';
+import { RevealAlert } from '../../core/reveal-alert';
 import { savedFirst } from '../../core/saved-first';
 
 @Component({
   selector: 'app-talk-list',
-  imports: [NgTemplateOutlet, RouterLink, ShareDialog, SymbolImage],
+  imports: [NgTemplateOutlet, RevealAlert, RouterLink, ShareDialog, SymbolImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './talk.scss',
   template: `
@@ -41,7 +42,7 @@ import { savedFirst } from '../../core/saved-first';
       </p>
     }
     @if (error()) {
-      <p role="alert">{{ error() }}</p>
+      <p role="alert" appRevealAlert>{{ error() }}</p>
     }
     <!-- Saved boards come first once there are some; a new teacher starts with the topics. -->
     <!-- The topics are rendered once, in one place, so they keep their elements (and focus) when the

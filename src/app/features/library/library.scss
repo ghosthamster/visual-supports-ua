@@ -180,3 +180,22 @@ small {
     display: contents;
   }
 }
+/* The offer to undo a delete stays under the header: the deleted board may be far down the list. */
+.status-line.has-undo {
+  position: sticky;
+  top: 6rem;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  > p {
+    flex: 1 1 12rem;
+    margin: 0;
+  }
+}

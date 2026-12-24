@@ -140,4 +140,57 @@ describe('SymbolCard', () => {
       });
     }
   });
+
+  it('shows the label without a broken picture, and asks for it again when online', () => {
+    const fixture = TestBed.createComponent(SymbolCard);
+    fixture.componentRef.setInput('imageUrl', 'https://static.arasaac.org/pictograms/1/1_500.png');
+    fixture.componentRef.setInput('label', 'вода');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    root.querySelector('img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(root.querySelector('img')).toBeNull();
+    expect(root.querySelector('.card-label')?.textContent?.toLowerCase()).toBe('вода');
+
+    window.dispatchEvent(new Event('online'));
+    fixture.detectChanges();
+    expect(root.querySelector('img')).not.toBeNull();
+  });
+
+  const failed = (inputs: Record<string, unknown>) => {
+    const fixture = TestBed.createComponent(SymbolCard);
+    fixture.componentRef.setInput('imageUrl', 'https://static.arasaac.org/pictograms/1/1_500.png');
+    fixture.componentRef.setInput('label', 'вода');
+    fixture.componentRef.setInput('letterCase', 'asTyped');
+    for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    root.querySelector('img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    return root;
+  };
+
+  it('says the word in place of a missing picture on a card without a label', () => {
+    const root = failed({ labelPosition: 'none', interactive: false });
+    expect(root.textContent?.trim()).toBe('вода');
+  });
+
+  it('prints the label alone, without an empty box over it', () => {
+    const root = failed({ mode: 'print' });
+    expect(root.querySelector('.pictogram-tile')).toBeNull();
+    expect(root.querySelector('.is-label-only .card-label')?.textContent).toBe('вода');
+  });
+
+  it('a late error of the old picture does not hide the new one', () => {
+    const fixture = TestBed.createComponent(SymbolCard);
+    fixture.componentRef.setInput('imageUrl', 'https://static.arasaac.org/pictograms/1/1_500.png');
+    fixture.componentRef.setInput('label', 'вода');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    // The new picture is set, but not drawn yet.
+    fixture.componentRef.setInput('imageUrl', 'https://static.arasaac.org/pictograms/2/2_500.png');
+    root.querySelector('img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(root.querySelector('img')?.src).toContain('/2_500.png');
+  });
 });

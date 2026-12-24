@@ -296,11 +296,11 @@ describe('Settings', () => {
   it('shows validated counts before merging and keeps local defaults', async () => {
     await pickFile();
     expect(backup.inspectBackup).toHaveBeenCalledWith(file);
-    expect(dialog().textContent).toMatch(/Дошок — 3, символів — 45, профілів —\s*2/);
+    expect(dialog().textContent).toMatch(/дошок — 3, символів — 45, профілів —\s*2/);
     expect(dialog().textContent).toMatch(
       /соціальних історій —\s*4, дошок спілкування —\s*5, шкал —\s*6, паспортів дітей —\s*2, наборів на брелок —\s*4/,
     );
-    expect(dialog().textContent).toContain('соціальних історій, дошок спілкування,');
+    expect(dialog().textContent).toContain('нічого не видалить на цьому пристрої');
     expect(backup.importBackup).not.toHaveBeenCalled();
     await click('Об’єднати');
     expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
@@ -327,7 +327,7 @@ describe('Settings', () => {
     review.dispatchEvent(new Event('close'));
     await fixture.whenStable();
     expect(dialog()).toBe(review);
-    expect(review.textContent).toMatch(/Дошок — 3, символів — 45/);
+    expect(review.textContent).toMatch(/дошок — 3, символів — 45/);
     await click('Об’єднати');
     expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
   });

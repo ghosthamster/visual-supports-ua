@@ -58,7 +58,18 @@
   <!-- The create and ready sections are rendered once, in one place, so they keep their elements
        (and focus) when the first board arrives; only the saved section moves in front of them. -->
   <!-- Outside the moving sections, so the live region exists before any message. -->
-  <p class="status-note" role="status">{{ status() }}</p>
+  <div class="status-line" [class.has-undo]="undo()">
+    <p class="status-note" role="status">{{ status() }}</p>
+    @if (undo()) {
+      <button type="button" [disabled]="undoing()" (click)="undoDelete()">Повернути дошку</button>
+      <button type="button" class="quiet" [disabled]="undoing()" (click)="dropUndo()">
+        Сховати
+      </button>
+    }
+    @if (undoError()) {
+      <p role="alert">{{ undoError() }}</p>
+    }
+  </div>
   @if (savedFirst()) {
     <ng-container *ngTemplateOutlet="savedSection" />
   }
@@ -93,7 +104,7 @@
       }
     </div>
     @if (error()) {
-      <p role="alert">{{ error() }}</p>
+      <p role="alert" appRevealAlert>{{ error() }}</p>
     }
   </section>
 </ng-template>

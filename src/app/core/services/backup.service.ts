@@ -29,6 +29,7 @@ import {
   resolveKidTiles,
 } from '../../features/kid-home/kid-home-config';
 import { KidHomeStore } from '../../features/kid-home/kid-home-store';
+import { announceDataCleared } from '../data-cleared';
 import { inMemory, readablePicture } from '../in-memory';
 import { normalizeNumberShapeSettings } from '../number-shapes';
 import { normalizeShelterPack } from '../shelter-pack';
@@ -953,6 +954,7 @@ export class BackupService {
     await this.db.transaction('rw', tables, () =>
       Promise.all(tables.map((table) => table.clear())),
     );
+    announceDataCleared();
   }
 
   /** Keep both photos if the same id refers to different images on the two devices. */
@@ -1222,6 +1224,7 @@ export class BackupService {
         local: await this.usableTiles(this.kidHome.tiles()),
       };
     });
+    if (mode === 'replace') announceDataCleared();
     return this.restoreKidHome(kidTiles.incoming, kidTiles.local, mode);
   }
 

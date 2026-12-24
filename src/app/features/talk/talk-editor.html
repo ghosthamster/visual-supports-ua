@@ -1,9 +1,7 @@
 <div class="no-print">
   <div class="row">
     @if (preview()) {
-      <button class="vs-btn vs-btn--secondary" (click)="preview.set(false)">
-        ← До редагування
-      </button>
+      <button class="vs-btn vs-btn--secondary" (click)="closePreview()">← До редагування</button>
     } @else {
       <a class="back-link" routerLink="/talk">← Усі дошки спілкування</a>
     }
@@ -112,6 +110,7 @@
         Натисніть на клітинку, щоб змінити малюнок, підпис або колір. Стрілками можна поміняти
         клітинки місцями.
       </p>
+      <app-missing-pictures-note />
       <div class="scroll">
         <div class="grid" [style.--columns]="layout().columns">
           @for (cell of visible(); track $index; let i = $index) {
@@ -148,7 +147,13 @@
         </div>
       </div>
     }
-    <dialog #dialog aria-labelledby="cell-title" (close)="dialogClosed(dialog)">
+    <dialog
+      #dialog
+      class="cell-dialog"
+      aria-labelledby="cell-title"
+      (cancel)="cancelCell(dialog, $event)"
+      (close)="dialogClosed(dialog)"
+    >
       <h2 id="cell-title">Клітинка {{ index() + 1 }}</h2>
       @if (draft(); as cell) {
         @if (records().get(cell.symbolId); as record) {
@@ -173,6 +178,7 @@
         <app-voice-recorder
           [recordingId]="cell.recordingId"
           [label]="cell.label"
+          storedMessage="Запис готовий. Щоб він лишився на дошці, натисніть «Зберегти»."
           (recorded)="recorded($event)"
           (removed)="recordingRemoved()"
         />
@@ -187,8 +193,8 @@
           </button>
         }
       </div>
-      <div class="row">
-        <button class="vs-btn vs-btn--secondary" (click)="dialog.close()">Скасувати</button>
+      <div class="row dialog-end">
+        <button class="vs-btn vs-btn--secondary" (click)="cancelCell(dialog)">Скасувати</button>
         @if (draft(); as cell) {
           <button
             class="vs-btn"

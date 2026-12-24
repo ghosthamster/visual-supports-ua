@@ -58,7 +58,7 @@ import { pictureDeadline, PictureState, retryAddress, SheetPicture } from './pic
       object-fit: contain;
     }
     /* Printed without its picture, a card shows its words and no broken-image icon. */
-    :host(.missing) ::ng-deep img {
+    :host(.missing) ::ng-deep :is(img, .picture-missing) {
       visibility: hidden;
     }
     .long {

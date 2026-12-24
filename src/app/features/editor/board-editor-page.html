@@ -42,7 +42,8 @@
         <path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2" />
       </svg>
     </button>
-    <!-- On a phone these three share one «Ще дії» menu; on a wider screen they stay in the bar. -->
+    <a class="vs-btn vs-btn--quiet print" [routerLink]="['/board', board.id, 'print']">Друк</a>
+    <!-- On a phone these two share one «Ще дії» menu; on a wider screen they stay in the bar. -->
     <button
       #moreToggle
       type="button"
@@ -63,7 +64,6 @@
         Дублювати
       </button>
       <button type="button" class="vs-btn vs-btn--quiet" (click)="share.open()">Поділитися</button>
-      <a class="vs-btn vs-btn--quiet" [routerLink]="['/board', board.id, 'print']">Друк</a>
     </div>
     <a class="vs-btn show" [routerLink]="['/board', board.id, 'show']">
       <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -126,6 +126,7 @@
       @if (board.type !== 'token' && board.type !== 'week' && hasNoSymbols()) {
         <p class="empty-board-hint">Натисніть на картку й оберіть символ.</p>
       }
+      <app-missing-pictures-note />
       <app-board-view
         [(day)]="day"
         [board]="session.preview()!"

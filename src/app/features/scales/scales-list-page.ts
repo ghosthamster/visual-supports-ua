@@ -10,12 +10,13 @@ import { VocabularyService } from '../../core/services/vocabulary.service';
 import { ShareDialog } from '../share/share-dialog';
 import { SymbolImage } from '../symbols/symbol-image';
 import { buildScaleFromTemplate, SCALE_TEMPLATES, type ScaleTemplate } from './scale-templates';
+import { RevealAlert } from '../../core/reveal-alert';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
 
 @Component({
   selector: 'app-scales-list-page',
-  imports: [NgTemplateOutlet, RouterLink, ShareDialog, SymbolImage],
+  imports: [NgTemplateOutlet, RevealAlert, RouterLink, ShareDialog, SymbolImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './scales-list-page.html',
   styleUrl: './scales-list-page.scss',

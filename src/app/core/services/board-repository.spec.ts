@@ -405,4 +405,29 @@ describe('BoardRepository', () => {
       expect(saved.childProfileId).toBeUndefined();
     });
   });
+
+  describe('restore', () => {
+    it('puts a deleted board back as it was', async () => {
+      await addSymbols('a');
+      const made = await repo.create('choice');
+      const board = await repo.save({ ...made, items: [{ symbolId: 'a', done: true }] });
+      await repo.delete(board.id);
+      await repo.restore(board);
+      expect(await repo.get(board.id)).toEqual(board);
+    });
+
+    it('leaves out a picture deleted meanwhile, and never replaces a board that is back', async () => {
+      await addSymbols('a');
+      const made = await repo.create('choice');
+      const board = await repo.save({ ...made, items: [{ symbolId: 'a', done: false }] });
+      await repo.delete(board.id);
+      await db.symbols.delete('a');
+      await repo.restore(board);
+      expect((await repo.get(board.id))?.items[0].symbolId).toBeNull();
+
+      const renamed = await repo.rename(board.id, 'Нова назва');
+      await repo.restore(board);
+      expect(await repo.get(board.id)).toEqual(renamed);
+    });
+  });
 });

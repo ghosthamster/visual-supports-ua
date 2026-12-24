@@ -1446,6 +1446,10 @@ test.describe('voice clips', () => {
     await dialog.getByRole('button', { name: 'Зупинити запис' }).click();
     await expect(dialog.getByRole('button', { name: 'Прослухати' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Скасувати' }).click();
+    await page
+      .getByRole('dialog', { name: 'Закрити без запису?' })
+      .getByRole('button', { name: 'Закрити без запису' })
+      .click();
     await expect.poll(() => recordedClips(page)).toBe(1);
     expect(await integrity(page)).toEqual([]);
   });

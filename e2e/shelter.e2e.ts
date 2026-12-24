@@ -193,7 +193,12 @@ test.describe('the shelter pack', () => {
       };
     });
     await createPack(page);
-    await expect(page.getByTestId('readiness')).toHaveText('Готово до роботи без інтернету');
+    // The dev server has no service worker, so the app is honest: the pack is stored, the app is
+    // not. `npm run test:sw` and `test:csp` check the ready state.
+    await expect(page.getByTestId('readiness')).toContainText(
+      'Набір збережено, але без інтернету він тут не відкриється',
+    );
+    await expect(page.getByText('Готово до роботи без інтернету')).toHaveCount(0);
     expect(await count(page, 'voiceClips')).toBeGreaterThan(0);
     const withoutImage = await page.evaluate(
       () =>
@@ -325,8 +330,8 @@ test.describe('the shelter pack', () => {
     await expect(dialog.getByRole('checkbox', { name: /^Дошка спілкування:/ })).toBeChecked();
     await expect(dialog.getByRole('checkbox', { name: /^Шкала:/ })).not.toBeChecked();
     await expect(dialog).toContainText('Вільних місць на дитячому екрані: 6 з 6.');
-    await expect(dialog).toContainText('лише на цьому пристрої');
-    await expect(dialog).toContainText('не потрапляє в резервну копію');
+    await expect(dialog).toContainText('на цьому пристрої');
+    await expect(dialog).toContainText('потрапляють у резервну копію');
     await dialog.getByRole('button', { name: 'Додати', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(

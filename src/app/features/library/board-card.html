@@ -65,7 +65,7 @@
   aria-label="Видалити дошку"
 >
   <h2>Видалити дошку «{{ b.title }}»?</h2>
-  <p>Цю дію неможливо скасувати.</p>
+  <p>Повернути її можна буде лише одразу, поки відкрита ця сторінка.</p>
   <div class="row">
     <button [disabled]="busy()" (click)="confirm.close()">Скасувати</button>
     <button class="danger" [disabled]="busy()" (click)="act('delete', '', confirm)">

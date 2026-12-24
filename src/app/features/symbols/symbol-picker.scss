@@ -222,6 +222,11 @@ input[type='search'] {
   .confirm {
     grid-template-columns: 1fr;
     align-items: start;
+    /* Rows as tall as their content: on a short phone the form scrolls. Stretched into the
+       screen's height, it was drawn over the picture. */
+    align-content: start;
+    grid-auto-rows: max-content;
+    gap: 1rem;
   }
 }
 .big {
@@ -234,6 +239,12 @@ input[type='search'] {
   overflow: hidden;
   &.square img {
     object-fit: cover;
+  }
+}
+@media (max-width: 40rem) {
+  /* The caption under the picture is in sight, also on a short phone. */
+  .big {
+    width: min(100%, 24rem, 40dvh);
   }
 }
 .big img {
