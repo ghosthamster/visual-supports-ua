@@ -12,10 +12,11 @@ const DAY = [
   'Малюємо',
   'Повертаємося додому',
 ];
-const phone: ScheduleRoom = { width: 330, height: 660, gap: 8, font: 34, rem: 16, meta: 44 };
-const narrow: ScheduleRoom = { width: 244, height: 470, gap: 8, font: 26, rem: 16, meta: 44 };
-const tablet: ScheduleRoom = { width: 930, height: 620, gap: 14, font: 31, rem: 16, meta: 44 };
-const sideways: ScheduleRoom = { width: 790, height: 280, gap: 12, font: 22, rem: 16, meta: 44 };
+const text = { rem: 16, smallest: 16, sides: 30, ends: 44, meta: 44 };
+const phone: ScheduleRoom = { width: 330, height: 660, gap: 8, font: 34, ...text };
+const narrow: ScheduleRoom = { width: 244, height: 470, gap: 8, font: 26, ...text };
+const tablet: ScheduleRoom = { width: 930, height: 620, gap: 14, font: 31, ...text };
+const sideways: ScheduleRoom = { width: 790, height: 280, gap: 12, font: 22, ...text };
 
 const grid = (count: number, room: ScheduleRoom) =>
   scheduleGrid(DAY.slice(0, count), 'Nunito', room);
@@ -39,6 +40,17 @@ describe('scheduleGrid', () => {
     }
   });
 
+  it('splits earlier on a whiteboard, but never into more rows than the screen has room for', () => {
+    const board = { ...text, rem: 18, smallest: 23, sides: 36, ends: 55, meta: 54 };
+    const wide: ScheduleRoom = { ...board, width: 1350, height: 700, gap: 20, font: 37 };
+    expect(scheduleGrid(['Їмо', 'Гра', 'Сон', 'Чай', 'Дім'], 'Nunito', wide)).toBeNull();
+    const day = [...DAY.slice(1), 'Самообслуговування'];
+    expect(scheduleGrid(day, 'Nunito', wide)?.columns).toBe(5);
+    // In one row the words would be too small for the back of the room.
+    expect(grid(6, wide)?.columns).toBeLessThan(6);
+    expect(grid(6, { ...wide, smallest: 14, rem: 14 })).toBeNull();
+  });
+
   it('has two columns on a phone, however long the words are', () => {
     expect(grid(8, phone)?.columns).toBe(2);
     expect(grid(8, narrow)?.columns).toBe(2);
@@ -53,7 +65,7 @@ describe('scheduleGrid', () => {
     expect(2 * (single.picture + narrow.meta + 44)).toBeLessThan(narrow.height);
     expect(single.picture).toBeGreaterThanOrEqual(88);
     // The app's root size is 18 px.
-    const real = { ...phone, width: 314, rem: 18 };
+    const real = { ...phone, width: 314, rem: 18, smallest: 18 };
     expect(scheduleGrid(['ФІЗКУЛЬТХВИЛИНКА', 'ГРА'], 'Nunito', real)?.columns).toBe(1);
   });
 
