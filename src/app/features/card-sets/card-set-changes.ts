@@ -48,13 +48,13 @@ export function loadCardSet(preset: CardSetPreset, storage: Storage | null): Car
   const stored = readAll(storage)[preset.id];
   if (!isObject(stored)) return cards;
   for (const word of words(stored['added'])) {
-    if (cards.some((card) => card.label === word)) continue;
+    if (cards.some((card) => card.word === word)) continue;
     const entry = resolveVocabularyEntry(word);
     const card = entry && createCardItemFromEntry(entry, true);
     if (card) cards.push(card);
   }
   const off = new Set(words(stored['off']));
-  return cards.map((card) => (off.has(card.label) ? { ...card, enabled: false } : card));
+  return cards.map((card) => (off.has(card.word) ? { ...card, enabled: false } : card));
 }
 
 /** Remembers the changes of one set; a set without any leaves nothing behind. */
@@ -67,8 +67,8 @@ export function saveCardSet(
   const { [preset.id]: _old, ...others } = readAll(storage);
   void _old;
   const changes: CardSetChanges = {
-    added: cards.filter((card) => card.isCustom).map((card) => card.label),
-    off: cards.filter((card) => !card.enabled).map((card) => card.label),
+    added: cards.filter((card) => card.isCustom).map((card) => card.word),
+    off: cards.filter((card) => !card.enabled).map((card) => card.word),
   };
   const all = isChangedSet(cards) ? { ...others, [preset.id]: changes } : others;
   try {

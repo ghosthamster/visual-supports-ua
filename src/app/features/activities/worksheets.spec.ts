@@ -13,7 +13,7 @@ import {
   vocabularyPicture,
   withPictures,
 } from './activity-config';
-import { CARD_SETS_PRESETS, resolvePresetCards } from '../card-sets/card-sets.data';
+import { resolvePresetCards, WORD_CARD_SETS } from '../card-sets/card-sets.data';
 import { nextSequenceSeed } from './generator';
 import { BUILTIN_SEQUENCES, isRightOrder } from './sequences';
 import { worksheets } from './worksheets';
@@ -474,11 +474,11 @@ describe('tracing worksheets', () => {
   });
 });
 
-describe('tracing the labels of every built-in card set', () => {
+describe('tracing the labels of every card set that worksheets offer', () => {
   const defaults = loadConfig(null);
   const key = (label: string) => 'word:' + label;
 
-  it.each(CARD_SETS_PRESETS.map((preset) => [preset.id, preset] as const))(
+  it.each(WORD_CARD_SETS.map((preset) => [preset.id, preset] as const))(
     '«%s» makes a sheet in pictures mode, in both letter cases, with and without pictures',
     (_id, preset) => {
       const labels = resolvePresetCards(preset).map((item) => item.label);

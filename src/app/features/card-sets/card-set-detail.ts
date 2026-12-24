@@ -180,7 +180,7 @@ export class CardSetDetail {
   }
 
   protected addWord(entry: VocabularyEntry): void {
-    const existing = this.cards().find((card) => card.label === entry.uk);
+    const existing = this.cards().find((card) => card.word === entry.uk);
     if (existing) {
       if (!existing.enabled) {
         this.change((list) =>
