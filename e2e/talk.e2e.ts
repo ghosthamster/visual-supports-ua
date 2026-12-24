@@ -334,6 +334,8 @@ test('loads voices on open, speaks the first queued tap once, and saves mute wit
   await expect(show.getByText('без звуку')).toHaveCount(0);
   await show.getByRole('button', { name: 'Вимкнути озвучення' }).click();
   await expect(show.getByRole('button', { name: 'Увімкнути озвучення' })).toBeVisible();
+  // Not an echo of the first tap, which would be silent anyway.
+  await page.waitForTimeout(600);
   await word.click();
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Озвучувати слова')).not.toBeChecked();

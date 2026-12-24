@@ -39,9 +39,9 @@ async function expectAccessible(page: Page): Promise<void> {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
   const blocking = violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
-  expect(blocking.map(({ id, nodes }) => [id, nodes.map(({ target }) => target.join(' '))])).toEqual(
-    [],
-  );
+  expect(
+    blocking.map(({ id, nodes }) => [id, nodes.map(({ target }) => target.join(' '))]),
+  ).toEqual([]);
 }
 
 async function expectInside(page: Page, target: Locator): Promise<void> {
@@ -103,6 +103,47 @@ for (const viewport of [
       await expect(level).toHaveAttribute('aria-pressed', 'true');
     });
 
+    test('a double tap ticks one step in every view of a schedule', async ({ page }) => {
+      await showBoard(page, /Ранкова рутина/);
+      const cards = page.locator('.schedule-list button.symbol-card');
+      const count = await cards.count();
+      expect(count).toBeGreaterThan(3);
+      // The list scrolls to the next step, which may then lie under the finger.
+      for (let i = 0; i < count - 1; i++) {
+        await cards.nth(i).scrollIntoViewIfNeeded();
+        await doubleTap(page, cards.nth(i));
+        await deliberate(page);
+        await expect(
+          page.locator('.schedule-list button[aria-pressed="true"].symbol-card'),
+        ).toHaveCount(i + 1);
+      }
+      const setView = async (name: string) => {
+        await page.getByRole('button', { name: /^Вигляд розкладу/ }).click();
+        await page.getByRole('button', { name, exact: true }).click();
+        await deliberate(page);
+      };
+      // One step is left; take the last tick back to have two.
+      await cards.nth(count - 2).tap();
+      await setView('Зараз і далі');
+      const ticked = page.locator('.strip-dot.is-done');
+      await expect(ticked).toHaveCount(count - 2);
+      await doubleTap(page, page.locator('.now-next-slot--now button.symbol-card'));
+      await deliberate(page);
+      await expect(ticked).toHaveCount(count - 1);
+      await page.locator('.now-next-slot--now button.symbol-card').tap();
+      const again = page.locator('.celebration-reset-btn');
+      await expect(again).toBeVisible();
+      await deliberate(page);
+      await again.tap();
+      await setView('По одному кроку');
+      const next = page.getByRole('button', { name: 'Готово, далі' });
+      for (const step of [2, 3]) {
+        await doubleTap(page, next);
+        await deliberate(page);
+        await expect(page.locator('.step-progress-label')).toContainText(`Крок ${step} з ${count}`);
+      }
+    });
+
     test('the end of a story leads back to the tiles, still in the child session', async ({
       page,
     }) => {
@@ -113,7 +154,9 @@ for (const viewport of [
       await openTile(page, /^Додати історію/, /Я мию руки/);
       const last = page.locator('.dot-btn').last();
       await last.tap();
-      await page.getByRole('button', { name: 'Далі' }).tap();
+      // «Читати ще раз» may come under the finger: the second tap must not start the story anew.
+      await doubleTap(page, page.getByRole('button', { name: 'Далі' }));
+      await deliberate(page);
       const back = page.getByRole('button', { name: 'До вибору' });
       await expect(back).toBeVisible();
       await expect(page.locator('.end-actions button')).toHaveCount(2);
@@ -160,6 +203,20 @@ for (const viewport of [
       await deliberate(page);
       await back.tap();
       await page.waitForURL(/\/kid$/);
+      // The tokens are kept: the board is finished when the child opens it again.
+      await deliberate(page);
+      await page
+        .locator('.kid-tile')
+        .filter({ hasText: /зірочок/ })
+        .tap();
+      await expect(page.locator('.board-finished-btn')).toBeVisible();
+      await expect(page.locator('.celebration-overlay')).toHaveCount(0);
+      await expectInside(page, back);
+      await expectInside(page, page.locator('.board-finished-btn'));
+      await expectAccessible(page);
+      await deliberate(page);
+      await back.tap();
+      await page.waitForURL(/\/kid$/);
     });
   });
 }
@@ -169,6 +226,20 @@ test('outside a child session nothing offers the way to the tiles', async ({ pag
   for (let i = 0; i < 5; i++) await page.locator('.token-slot').nth(i).click();
   await expect(page.getByRole('button', { name: 'Ще раз' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'До вибору' })).toHaveCount(0);
+});
+
+test('four choices fit a phone on its side, above and below the line', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await showBoard(page, /Вибір: перекус/);
+  const cards = page.locator('button.symbol-card');
+  await expect(cards).toHaveCount(4);
+  for (const chosen of [false, true]) {
+    if (chosen) await cards.first().click();
+    await expect(page.locator('.choice-confirmation')).toHaveCount(chosen ? 1 : 0);
+    for (let i = 0; i < 4; i++) await expectInside(page, cards.nth(i));
+    const board = page.locator('.choice-board');
+    expect(await board.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  }
 });
 
 for (const [width, height] of [
@@ -192,7 +263,9 @@ for (const [width, height] of [
         const cards = [...document.querySelectorAll('button.symbol-card')];
         const inside = [...el.children].every((child) => {
           const c = child.getBoundingClientRect();
-          return c.left >= box.left && c.right <= box.right && c.top >= box.top && c.bottom <= box.bottom;
+          return (
+            c.left >= box.left && c.right <= box.right && c.top >= box.top && c.bottom <= box.bottom
+          );
         });
         return {
           inside,
@@ -214,11 +287,11 @@ for (const [width, height] of [
     const nav = page.locator('.app-header a, .app-header button:visible');
     await expect
       .poll(() =>
-        nav.evaluateAll((items) =>
-          items
-            .map((item) => item.getBoundingClientRect())
-            .filter((box) => box.width && (box.left < 0 || box.right > innerWidth))
-            .length,
+        nav.evaluateAll(
+          (items) =>
+            items
+              .map((item) => item.getBoundingClientRect())
+              .filter((box) => box.width && (box.left < 0 || box.right > innerWidth)).length,
         ),
       )
       .toBe(0);
