@@ -122,6 +122,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - A board card's own voice is `BoardItem.recordingId` (not on token boards). The board and story
     editors keep new and undoable clips in a `drafts` map, stored together with the owner. Typing a
     caption keeps the clip; a picture of another word drops it and says so. A copy shares the clip.
+    The talk editor's cell dialog does the same, except that a caption the teacher typed is kept
+    with a new picture, and then so is the clip.
   - A copy of a board or story may be for another child (`duplicate(id, copyFor)`, asked by
     `<app-copy-for-dialog>` only where profiles exist). It starts without ticks, tokens or a choice.
     The app never puts a child's name into a title: titles are shared, names are not.
@@ -269,8 +271,10 @@ pages, sequence captions, preset labels, prompts.
   - The repo script has not yet made a live API call. Its request matches the one that generated
     the existing clips, except the key now goes in a header.
 
-- `scripts/audio-manifest.test.mjs` fails when a built-in sequence caption, story page or keyring
-  preset label has no clip. Extend it when you add a new kind of fixed spoken text.
+- `scripts/audio-manifest.test.mjs` fails when a built-in sequence caption, story page, keyring
+  preset label or word of a ready talk topic has no clip. `TALK_WORDS_WITHOUT_CLIP` there lists the
+  known gaps; take a word off it when its clip is made. Extend the test when you add a new kind of
+  fixed spoken text.
 - When you change a caption, generate the new clip and delete clips that nothing uses any more.
 
 ## Testing traps

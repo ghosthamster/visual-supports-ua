@@ -47,6 +47,24 @@ test('every keyring preset label has a voice file', () => {
   assert.deepEqual(missing, []);
 });
 
+/** Words of the ready talk topics that have no clip yet: making one needs the owner's key. */
+const TALK_WORDS_WITHOUT_CLIP = ['хочу'];
+
+test('every word of the ready talk topics has a voice file, except the known ones', () => {
+  const source = read('src/app/features/talk/topics.ts');
+  const lists = [...source.matchAll(/\bwords: \[([^\]]*)\]/g)].map((m) => m[1]);
+  assert.equal(lists.length, source.match(/^ {4}title: /gm)?.length, 'read every topic');
+  const words = lists.flatMap((list) =>
+    [...list.matchAll(/'((?:[^'\\]|\\.)*)'|"([^"]*)"/g)].map((m) =>
+      (m[1] ?? m[2]).replace(/\\'/g, "'"),
+    ),
+  );
+  assert.ok(words.length > 300, `found only ${words.length} words`);
+  const missing = [...new Set(words.filter((word) => !manifest[normalize(word)]))];
+  // Equal, not a subset: once a listed word gets its clip, take it off the list.
+  assert.deepEqual(missing.sort(), [...TALK_WORDS_WITHOUT_CLIP].sort());
+});
+
 // --- «Набір для укриття» (src/app/features/shelter) -----------------------------------------------
 // The pack stores the teacher's own copies of the shelter supports and keeps their voice files for
 // offline use, so everything it says aloud needs a clip. What each part says:

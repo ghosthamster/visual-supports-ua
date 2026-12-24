@@ -123,7 +123,7 @@ test('the talk board: «Зберегти» of a cell is in sight, and Back close
   await page.goBack();
   await expect(show).toBeHidden();
   await expect(page).toHaveURL(editor);
-  await expect(page.getByLabel('Назва дошки')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Показати дитині' })).toBeVisible();
   // Closed by its own button, the view leaves no extra step for Back.
   await page.getByRole('button', { name: 'Показати дитині' }).click();
   await expect(show).toBeVisible();
@@ -136,7 +136,7 @@ test('the talk board: «Зберегти» of a cell is in sight, and Back close
   await page.goBack();
   await expect(preview).toHaveCount(0);
   await expect(page).toHaveURL(editor);
-  await expect(page.getByLabel('Назва дошки')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Показати дитині' })).toBeVisible();
   await page.goBack();
   await page.waitForURL(/\/talk$/);
 });
@@ -144,7 +144,7 @@ test('the talk board: «Зберегти» of a cell is in sight, and Back close
 test('talk print opened from the list: Back returns to the list', async ({ page }) => {
   await page.goto('/talk');
   await page.getByRole('button', { name: 'Базові слова' }).click();
-  await expect(page.getByLabel('Назва дошки')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Показати дитині' })).toBeVisible();
   await page.getByRole('link', { name: '← Усі дошки спілкування' }).click();
   await page.getByRole('link', { name: /^Друк дошки/ }).click();
   await expect(page.getByRole('heading', { name: 'Друк на A4' })).toBeVisible();

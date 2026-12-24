@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Browser, Page } from '@playwright/test';
-import { expect, horizontalOverflow, mockArasaac, test } from './fixtures';
+import { expect, horizontalOverflow, mockArasaac, openTalkSettings, test } from './fixtures';
 
 /** Creates a «Спочатку → Потім» board with one card and returns the editor path. */
 async function boardWithCard(page: Page, title: string): Promise<string> {
@@ -524,6 +524,7 @@ for (const editor of [
     await page.goto(editor.path);
     await page.locator(editor.start).first().click();
     const title = page.getByLabel(editor.title);
+    if (editor.path === '/talk') await openTalkSettings(page);
     await title.fill('Для колеги');
     const share = page.getByRole('button', { name: 'Поділитися' });
     await share.click();

@@ -215,7 +215,7 @@ test.describe('a device without a Ukrainian voice', () => {
     );
     await page.goto('/talk');
     await page.getByRole('button', { name: 'Базові слова' }).click();
-    await expect(page.getByLabel('Назва дошки')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Клітинка 1,/ })).toBeVisible();
     const labels = (
       await page
         .getByRole('button', { name: /^Клітинка \d+, / })

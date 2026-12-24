@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, horizontalOverflow, test } from './fixtures';
+import { expect, horizontalOverflow, openTalkSettings, test } from './fixtures';
 
 /** The child finds a word by its place, so nothing may move the grid while a sentence grows. */
 
@@ -14,7 +14,10 @@ const VIEWPORTS = {
 async function openShow(page: Page, topic = 'Базові слова', sentence = true) {
   await page.goto('/talk');
   await page.locator('.topics').getByRole('button', { name: topic }).click();
-  if (sentence) await page.getByLabel('Складати речення').check();
+  if (sentence) {
+    await openTalkSettings(page);
+    await page.getByLabel('Складати речення').check();
+  }
   await expect(page.getByText('✓ Збережено')).toBeVisible();
   await page.getByRole('button', { name: 'Показати дитині' }).click();
   const show = page.getByRole('dialog', { name: /Режим показу/ });

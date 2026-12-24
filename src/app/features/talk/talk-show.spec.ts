@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { SpeechRequest, UkSpeechService } from '../../core/services/uk-speech.service';
+import { VoicePrefetch } from '../../core/services/voice-prefetch.service';
 import type { TalkBoard } from '../../core/talk-board';
 import { button } from '../library/test-controls';
 import { TalkShow } from './talk-show';
@@ -28,7 +29,10 @@ describe('TalkShow sentence', () => {
 
   const silentWords = signal<string[]>([]);
 
-  async function setup() {
+  const keep = vi.fn<(texts: readonly string[]) => void>();
+
+  async function setup(clips = [['rec-1', new Blob(['mine'])]] as [string, Blob][]) {
+    keep.mockClear();
     silentWords.set([]);
     const speech = {
       speak: vi.fn<(request: string | SpeechRequest) => void>(),
@@ -38,13 +42,14 @@ describe('TalkShow sentence', () => {
         texts.filter((text) => silentWords().includes(text)),
       ),
     };
-    const clip = new Blob(['mine']);
+    const clip = clips[0]?.[1];
     TestBed.configureTestingModule({
       providers: [
         {
           provide: RecordingRepository,
-          useValue: { blobs: async () => new Map([['rec-1', clip]]) },
+          useValue: { blobs: async () => new Map(clips) },
         },
+        { provide: VoicePrefetch, useValue: { keep } },
       ],
     });
     TestBed.overrideComponent(TalkShow, {
@@ -71,6 +76,24 @@ describe('TalkShow sentence', () => {
     };
     return { speech, clip, root, tap, fixture };
   }
+
+  it('fetches the ready voices of the words, but not of a recorded one', async () => {
+    const { fixture } = await setup();
+    expect(new Set(keep.mock.calls.flat(2))).toEqual(new Set(['хочу', 'пити']));
+    keep.mockClear();
+    fixture.componentRef.setInput('board', {
+      ...board,
+      sound: false,
+      cells: [{ symbolId: 'arasaac:3', label: 'ще' }],
+    });
+    await fixture.whenStable();
+    expect(keep).not.toHaveBeenCalled();
+  });
+
+  it('fetches the ready voice of a word whose recording is gone from the device', async () => {
+    await setup([]);
+    expect(keep.mock.calls.at(-1)![0]).toEqual(['я', 'хочу', 'пити']);
+  });
 
   it('says the sentence word by word, each with its recording or voice file', async () => {
     const { speech, clip, root, fixture, tap } = await setup();

@@ -1,12 +1,21 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { TOPICS } from '../src/app/features/talk/topics';
-import { damagedLabels, expect, horizontalOverflow, test } from './fixtures';
+import { mockMedia } from './fake-media';
+import {
+  brokenWords,
+  damagedLabels,
+  expect,
+  expectInsideViewport,
+  horizontalOverflow,
+  openTalkSettings,
+  test,
+} from './fixtures';
 
 async function start(page: Page, title = 'Базові слова') {
   await page.goto('/talk');
   await page.getByRole('button', { name: title }).click();
-  await expect(page.getByLabel('Назва дошки')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Показати дитині' })).toBeVisible();
 }
 
 async function mockSpeech(page: Page, language = 'uk-UA') {
@@ -539,6 +548,7 @@ test('the sentence bar shows a picture with every word and stays inside the page
   await page.setViewportSize({ width: 320, height: 640 });
   await mockSpeech(page);
   await start(page);
+  await openTalkSettings(page);
   await page.getByLabel('Складати речення').check();
   await page.getByRole('button', { name: 'Показати дитині' }).click();
   const show = page.getByRole('dialog', { name: /Режим показу/ });
@@ -592,4 +602,150 @@ test('talk: a new title is stored without leaving the field', async ({ page }) =
   await title.fill('Четвертий клас');
   await page.goBack();
   await expect(page.locator('.saved', { hasText: 'Четвертий клас' })).toBeVisible();
+});
+
+test('a picture of another word takes the old recording away and says so; Cancel brings it back', async ({
+  page,
+}) => {
+  await mockMedia(page);
+  await start(page, 'Їдальня');
+  await page.getByRole('button', { name: 'Клітинка 8, вода' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Клітинка 8' });
+  await dialog.getByRole('button', { name: 'Записати голос: вода' }).click();
+  await dialog.getByRole('button', { name: 'Зупинити запис' }).click();
+  await expect(dialog.getByRole('button', { name: 'Прослухати' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Зберегти' }).click();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+
+  const pickAnother = async () => {
+    await page.getByRole('button', { name: 'Клітинка 8, вода' }).click();
+    await dialog.getByRole('button', { name: 'Змінити символ' }).click();
+    const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+    await picker.getByRole('searchbox').fill('їсти');
+    await picker.locator('[data-tile^="search:"]').first().click();
+    await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+    await expect(dialog.getByLabel('Підпис')).toHaveValue('їсти');
+    await expect(
+      dialog.getByRole('status').filter({ hasText: 'тому запис голосу прибрано' }),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole('button', { name: 'Прослухати' })).toHaveCount(0);
+  };
+  await pickAnother();
+  await dialog.getByRole('button', { name: 'Скасувати' }).click();
+  await page.getByRole('button', { name: 'Клітинка 8, вода' }).click();
+  await expect(dialog.getByRole('button', { name: 'Прослухати' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Скасувати' }).click();
+
+  await pickAnother();
+  await dialog.getByRole('button', { name: 'Зберегти' }).click();
+  await expect(page.getByRole('button', { name: 'Клітинка 8, їсти' })).toBeVisible();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Клітинка 8, їсти' }).click();
+  await expect(dialog.getByRole('button', { name: 'Записати голос: їсти' })).toBeVisible();
+});
+
+test('the voice files of a board are fetched before the first tap, two at a time', async ({
+  page,
+}) => {
+  // The dev server has no service worker: pretend that one controls the page.
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator.serviceWorker, 'controller', { get: () => ({}) }),
+  );
+  const words = TOPICS.find((topic) => topic.title === 'Їдальня')!.words;
+  const files = words.map((_, i) => `f${i}.mp3`);
+  await page.route('**/audio/manifest.json', (route) =>
+    route.fulfill({ json: Object.fromEntries(words.map((word, i) => [word, files[i]])) }),
+  );
+  const requested: string[] = [];
+  let inFlight = 0;
+  let peak = 0;
+  await page.route('**/audio/uk/*.mp3', async (route) => {
+    requested.push(new URL(route.request().url()).pathname.split('/').pop()!);
+    peak = Math.max(peak, ++inFlight);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    inFlight--;
+    await route.fulfill({ body: Buffer.alloc(300, 1), contentType: 'audio/mpeg' });
+  });
+  await start(page, 'Їдальня');
+  await expect.poll(() => requested.length).toBe(files.length);
+  expect([...requested].sort()).toEqual([...files].sort());
+  expect(peak).toBe(2);
+
+  // The child's view and another save ask for nothing twice.
+  await page.getByLabel('Складати речення').check();
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  await page.getByRole('button', { name: 'Показати дитині' }).click();
+  await expect(page.getByRole('dialog', { name: /Режим показу/ })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(requested).toHaveLength(files.length);
+});
+
+for (const [width, height, scale, cellsBy] of [
+  [320, 568, 100, 560],
+  [390, 844, 100, 560],
+  [320, 568, 200, 1400],
+  [390, 844, 200, 1400],
+]) {
+  test(`editor at ${width}×${height}, text ${scale} %: cells near the top, a whole cell dialog`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await start(page, 'Урок');
+    await page.addStyleTag({ content: `html { font-size: ${scale}% !important }` });
+    await page.evaluate(() => document.fonts.ready);
+    const cell = page.locator('#talk-cell-0');
+    const top = await cell.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    expect(top).toBeLessThan(cellsBy);
+    expect(await horizontalOverflow(page)).toBe(0);
+
+    // The settings are one key press away, and stay open over a change.
+    const summary = page.locator('summary', { hasText: 'Налаштування дошки' });
+    const title = page.getByLabel('Назва дошки');
+    await expect(title).toBeHidden();
+    await summary.press('Enter');
+    await expect(title).toBeVisible();
+    await page.getByLabel('Складати речення').check();
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    await expect(title).toBeVisible();
+    expect(await horizontalOverflow(page)).toBe(0);
+    await summary.press('Enter');
+    await expect(title).toBeHidden();
+
+    await page.getByRole('button', { name: /^Клітинка 1,/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Клітинка 1' });
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    expect(await brokenWords(dialog.getByRole('button'))).toEqual([]);
+    const bar = dialog.locator('.dialog-end');
+    const change = dialog.getByRole('button', { name: 'Змінити символ' });
+    if (scale === 100) await expectInsideViewport(page, change);
+    // Every control can be reached above the bar that stays in sight.
+    for (const control of await dialog.locator(':is(input, select, button)').all()) {
+      if (await control.evaluate((el) => !!el.closest('.dialog-end'))) continue;
+      await control.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const box = (await control.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual((await dialog.boundingBox())!.y);
+      expect(box.y + box.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+    }
+    await expectInsideViewport(page, dialog.getByRole('button', { name: 'Зберегти' }));
+  });
+}
+
+test('on a wide screen the board settings are always open', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await start(page);
+  await expect(page.getByLabel('Сітка')).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByLabel('Сітка')).toBeVisible();
+  await expect(page.locator('.settings summary')).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByLabel('Сітка')).toBeHidden();
+
+  // The keyboard of a tablet makes the page low: the field being typed in stays.
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.getByLabel('Назва дошки').click();
+  await page.setViewportSize({ width: 1180, height: 400 });
+  await expect(page.locator('.settings summary')).toBeVisible();
+  await expect(page.getByLabel('Назва дошки')).toBeFocused();
 });
