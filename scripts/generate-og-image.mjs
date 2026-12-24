@@ -46,7 +46,7 @@ h1 { font-size: 62px; line-height: 1.08; font-weight: 800; letter-spacing: -0.5p
   <h1>Дошки й картки для дітей з аутизмом</h1>
   <p class="sub">Розклади, «Спочатку → Потім» і жетони українською — для друку чи показу.</p>
 </div>
-<div class="chips"><span class="chip">Безкоштовно</span><span class="chip">Без реєстрації</span><span class="chip">Працює офлайн</span></div>
+<div class="chips"><span class="chip">Безкоштовно</span><span class="chip">Без реєстрації</span><span class="chip">Без інтернету</span></div>
 <div class="url">visualhelp.party</div>
 <svg class="art" viewBox="0 0 460 400" fill="none" stroke="#1c242b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
   <rect x="6" y="6" width="448" height="388" rx="36" fill="#ffffff" stroke="#d8d2c4"/>
