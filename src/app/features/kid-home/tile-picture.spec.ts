@@ -152,6 +152,21 @@ describe('tile pictures', () => {
     expect(talkPicture(talk('Мої слова', [cell('так'), photo]))).toBe('photo:1');
   });
 
+  it('a title that also has a generic word shows the other one', () => {
+    const cells = [cell('я хочу'), cell('вода'), cell('гратися')];
+    expect(talkPicture(talk('Я хочу гратися', cells))).toBe(pin('гратися'));
+    // Nothing else is named: the title is about the word itself.
+    expect(talkPicture(talk('Я кажу «стоп»', [cell('вода'), cell('стоп')]))).toBe(pin('стоп'));
+  });
+
+  it("the teacher's photo of what the title names wins over the chosen picture", () => {
+    const photo = { symbolId: 'photo:1', label: 'Їдальня' };
+    expect(talkPicture(talk('Їдальня', [cell('суп'), photo]))).toBe('photo:1');
+    expect(talkPicture(talk('Їдальня', [{ ...photo, label: 'Оля' }, cell('суп')]))).toBe(
+      pin('суп'),
+    );
+  });
+
   it('never uses a cell the board does not show', () => {
     const cells = [cell('так'), null, null, null, cell('лікар')];
     expect(talkPicture(talk('Лікар', cells, '2×2'))).toBe(pin('так'));

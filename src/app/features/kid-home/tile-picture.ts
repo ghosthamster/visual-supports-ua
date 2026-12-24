@@ -6,9 +6,10 @@ import { grid, type TalkBoard } from '../../core/talk-board';
  * The one picture that stands for a whole item on a tile. It is worked out from the stored item each
  * time, so tiles chosen long ago get it too and nothing about it is stored or backed up.
  *
- * 1. An item made from a ready one has a chosen picture, found by its title (READY_PICTURES).
- * 2. Else a picture that the title names: «Лікар» shows the doctor.
- * 3. Else the first picture that says something about the topic, past «я хочу», «так», «стоп».
+ * 1. The teacher's own photo, when its label is in the title.
+ * 2. An item made from a ready one has a chosen picture, found by its title (READY_PICTURES).
+ * 3. Else a picture that the title names: «Лікар» shows the doctor.
+ * 4. Else the first picture that says something about the topic, past «я хочу», «так», «стоп».
  *
  * Only a picture the item itself shows is ever used, so a tile never needs the network.
  */
@@ -154,6 +155,11 @@ function tilePicture(
   const calm = all.filter(({ number }) => number === null || !FRIGHTENING.has(number));
   const usable = calm.length ? calm : all;
 
+  const words = ` ${plain(title)} `;
+  const named = usable.filter(({ label }) => label.length > 2 && words.includes(` ${label} `));
+  const photo = named.find(({ number }) => number === null);
+  if (photo) return photo.symbolId;
+
   const ready = READY_PICTURES[kind];
   const original = originalTitle(title);
   if (Object.hasOwn(ready, original)) {
@@ -163,10 +169,9 @@ function tilePicture(
     }
   }
 
-  const words = ` ${plain(title)} `;
-  const named = usable.find(({ label }) => label.length > 2 && words.includes(` ${label} `));
-  const telling = usable.find(({ number }) => number === null || !GENERIC.has(number));
-  return (named ?? telling ?? usable[0])?.symbolId ?? null;
+  const telling = ({ number }: (typeof all)[number]) => number === null || !GENERIC.has(number);
+  const best = named.find(telling) ?? named[0] ?? usable.find(telling) ?? usable[0];
+  return best?.symbolId ?? null;
 }
 
 export function boardPicture(board: Board): string | null {
