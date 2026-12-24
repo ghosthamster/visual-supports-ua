@@ -3,7 +3,7 @@ import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShowSoundService } from '../show-sound.service';
-import { SHOW_EXIT_HOLD_MS, ShowBoard } from './show-board';
+import { SHOW_EXIT_ASSISTIVE_MS, SHOW_EXIT_HOLD_MS, ShowBoard } from './show-board';
 
 describe('ShowBoard', () => {
   beforeEach(async () => {
@@ -47,7 +47,7 @@ describe('ShowBoard', () => {
     expect(ctxEvent.defaultPrevented).toBe(true);
 
     // Single quick tap must NOT exit and must reveal the Ukrainian hint including Esc / Enter.
-    exitBtn.click();
+    exitBtn.dispatchEvent(new MouseEvent('click', { detail: 1 }));
     fixture.detectChanges();
     expect(onExit).not.toHaveBeenCalled();
     const hint = fixture.nativeElement.querySelector('.exit-hint') as HTMLElement;
@@ -121,6 +121,50 @@ describe('ShowBoard', () => {
     fixture.detectChanges();
 
     expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  describe('without holding', () => {
+    function setup() {
+      vi.useFakeTimers();
+      const fixture = TestBed.createComponent(ShowBoard);
+      const onExit = vi.fn();
+      fixture.componentInstance.exit.subscribe(onExit);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const button = root.querySelector<HTMLButtonElement>('.show-btn--exit')!;
+      const hint = () => {
+        fixture.detectChanges();
+        return root.querySelector('.exit-hint')!.textContent!.trim();
+      };
+      const finger = () => button.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+      return { button, finger, hint, onExit };
+    }
+
+    it('a key, a switch or a screen reader leaves with a second press within 8 s', () => {
+      const { button, hint, onExit } = setup();
+      button.click();
+      expect(hint()).toBe('Натисніть ще раз, щоб вийти');
+      vi.advanceTimersByTime(SHOW_EXIT_ASSISTIVE_MS + 1);
+      expect(hint()).toContain('Утримуйте, щоб вийти');
+      button.click();
+      expect(onExit).not.toHaveBeenCalled();
+      // Some screen readers send a pointer press before the click.
+      vi.advanceTimersByTime(3000);
+      button.dispatchEvent(new Event('pointerdown'));
+      button.dispatchEvent(new Event('pointerup'));
+      button.click();
+      expect(onExit).toHaveBeenCalledTimes(1);
+    });
+
+    it('slow taps of a finger never leave, not even after a key press', () => {
+      const { button, finger, onExit } = setup();
+      button.click();
+      vi.advanceTimersByTime(1200);
+      finger();
+      vi.advanceTimersByTime(1200);
+      finger();
+      expect(onExit).not.toHaveBeenCalled();
+    });
   });
 
   it('hides the corner sound button when the host owns the sound setting', () => {

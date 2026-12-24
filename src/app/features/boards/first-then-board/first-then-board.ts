@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { Board, BoardItem } from '../../../core/models';
+import { KidReturn } from '../../kid-home/kid-return';
 import { printSafeBoardColor } from '../color-contrast';
 import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
 import { reducedMotionSignal } from '../board-motion';
@@ -39,7 +40,7 @@ interface FirstThenStep {
 
 @Component({
   selector: 'app-first-then-board',
-  imports: [SymbolCard, BoardCelebration],
+  imports: [SymbolCard, BoardCelebration, KidReturn],
   templateUrl: './first-then-board.html',
   styleUrl: './first-then-board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

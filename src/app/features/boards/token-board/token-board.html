@@ -39,6 +39,7 @@
             </p>
             @if (allEarned() && !showCelebration()) {
               <div class="board-finished-bar">
+                <app-kid-return />
                 <button type="button" class="board-finished-btn" (click)="resetTokens()">Ще раз</button>
               </div>
             }
@@ -71,7 +72,7 @@
                   (slot.index + 1) +
                   (slot.earned ? ', отримано, натисніть, щоб зняти' : ', порожній, натисніть, щоб додати')
                 "
-                (click)="onSlotClick(slot.index)"
+                (click)="onSlotClick(slot.index, $event)"
               >
                 @if (slot.earned) {
                   <span class="token-piece">

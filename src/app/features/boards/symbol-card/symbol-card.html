@@ -15,7 +15,7 @@
     [style.--step-on-color]="stepOnColor()"
     [attr.aria-label]="computedAriaLabel()"
     [attr.aria-pressed]="mode() === 'show' && !isEmpty() ? done() || selected() : null"
-    (click)="handleClick()"
+    (click)="handleClick($event)"
   >
     @if (heading().trim()) {
       <span class="card-heading">{{ formattedHeading() }}</span>

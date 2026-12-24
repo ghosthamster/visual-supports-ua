@@ -46,6 +46,13 @@ $contrast-card: ":is([data-theme='contrast'] app-symbol-card, app-symbol-card[da
   &:active {
     transform: scale(0.97);
   }
+
+  /* In a child session the way back to the tiles is the main button. */
+  app-kid-return.is-active + & {
+    background: var(--color-surface, #ffffff);
+    color: var(--color-primary, #1b6b63);
+    box-shadow: none;
+  }
 }
 
 // Keep physical dimensions independent of the UI font and border weight.

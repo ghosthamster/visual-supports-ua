@@ -334,6 +334,8 @@ test('loads voices on open, speaks the first queued tap once, and saves mute wit
   await expect(show.getByText('без звуку')).toHaveCount(0);
   await show.getByRole('button', { name: 'Вимкнути озвучення' }).click();
   await expect(show.getByRole('button', { name: 'Увімкнути озвучення' })).toBeVisible();
+  // Not an echo of the first tap, which would be silent anyway.
+  await page.waitForTimeout(600);
   await word.click();
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Озвучувати слова')).not.toBeChecked();
@@ -540,10 +542,15 @@ test('the sentence bar shows a picture with every word and stays inside the page
   await page.getByLabel('Складати речення').check();
   await page.getByRole('button', { name: 'Показати дитині' }).click();
   const show = page.getByRole('dialog', { name: /Режим показу/ });
-  for (const word of ['я', 'хочу', 'ще', 'ще', 'я', 'хочу']) {
-    await show.getByRole('button', { name: word, exact: true }).first().click();
-  }
   const bar = show.getByRole('status', { name: 'Слова' });
+  const say = (word: string) =>
+    show.getByRole('button', { name: word, exact: true }).first().click();
+  for (const word of ['я', 'хочу', 'ще']) await say(word);
+  // A quick second tap adds nothing; the same word again needs a short pause.
+  await say('ще');
+  await expect(bar).toHaveText('я хочу ще');
+  await page.waitForTimeout(600);
+  for (const word of ['ще', 'я', 'хочу']) await say(word);
   await expect(bar).toHaveText('я хочу ще ще я хочу');
   await expect(bar.locator('.word')).toHaveCount(6);
   await expect(bar.locator('.word img')).toHaveCount(6);

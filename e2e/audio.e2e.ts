@@ -246,6 +246,8 @@ test.describe('a device without a Ukrainian voice', () => {
     await show.getByRole('button', { name: labels[0], exact: true }).click();
     await expect(note).toHaveText(`Без звуку: «${labels[0]}»`);
     broken = false;
+    // A second tap within half a second counts as the first one's echo.
+    await page.waitForTimeout(600);
     await show.getByRole('button', { name: labels[0], exact: true }).click();
     await expect(note).toHaveCount(0);
   });

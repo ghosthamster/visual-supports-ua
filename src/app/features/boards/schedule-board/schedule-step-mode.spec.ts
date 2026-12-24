@@ -78,6 +78,34 @@ describe('ScheduleStepMode', () => {
     TestBed.configureTestingModule({ imports: [ScheduleStepMode] });
   });
 
+  it('moves one step on a double tap, and «Ще раз» under the finger waits', () => {
+    vi.useFakeTimers();
+    try {
+      const tap = (text: string) => {
+        button(text).dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+        fixture.detectChanges();
+      };
+      setup([false, false, false]);
+      tap('Готово, далі');
+      vi.advanceTimersByTime(150);
+      tap('Готово, далі');
+      expect(toggled).toEqual([0]);
+      for (let i = 0; i < 2; i++) {
+        vi.advanceTimersByTime(600);
+        tap('Готово, далі');
+      }
+      expect(toggled).toEqual([0, 1, 2]);
+      vi.advanceTimersByTime(150);
+      tap('Ще раз');
+      expect(resets).toBe(0);
+      vi.advanceTimersByTime(600);
+      tap('Ще раз');
+      expect(resets).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows one big card with «Крок 1 з 3» and a dot per step', () => {
     setup([false, false, false]);
     expect(progress()).toBe('Крок 1 з 3');

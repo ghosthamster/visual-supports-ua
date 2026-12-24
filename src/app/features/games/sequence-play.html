@@ -128,11 +128,33 @@
         <button #checkButton class="vs-btn" type="button" (click)="check()">Перевірити</button>
       }
       @if (finished()) {
+        <app-kid-return />
         @if (several()) {
-          <button #advanceButton class="vs-btn" type="button" (click)="next()">Наступна</button>
-          <button class="vs-btn vs-btn--secondary" type="button" (click)="restart()">Ще раз</button>
+          <button
+            #advanceButton
+            class="vs-btn"
+            [class.vs-btn--secondary]="kid()"
+            type="button"
+            (click)="next()"
+          >
+            Наступна
+          </button>
+          <!-- Two choices are enough for a child. -->
+          @if (!kid()) {
+            <button class="vs-btn vs-btn--secondary" type="button" (click)="restart()">
+              Ще раз
+            </button>
+          }
         } @else {
-          <button #advanceButton class="vs-btn" type="button" (click)="restart()">Ще раз</button>
+          <button
+            #advanceButton
+            class="vs-btn"
+            [class.vs-btn--secondary]="kid()"
+            type="button"
+            (click)="restart()"
+          >
+            Ще раз
+          </button>
         }
       }
     </div>

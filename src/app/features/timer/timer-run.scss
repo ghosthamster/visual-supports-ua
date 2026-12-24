@@ -281,6 +281,11 @@ figcaption {
   max-width: 100%;
 }
 
+.child-end {
+  display: flex;
+  justify-content: center;
+}
+
 .tbtn {
   appearance: none;
   display: inline-flex;

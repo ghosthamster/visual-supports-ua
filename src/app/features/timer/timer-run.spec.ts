@@ -361,4 +361,17 @@ describe('TimerRun', () => {
       expect(sound.playTimerChime).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('gives a child no controls: Space does not pause either', () => {
+    create({ durationSec: 60 });
+    fixture.componentRef.setInput('child', true);
+    fixture.detectChanges();
+    expect(root.querySelector('button')).toBeNull();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    advance(1000);
+    expect(root.querySelector('.paused-badge')).toBeNull();
+    // The session decides about the way back; without one there is none at the end either.
+    advance(60_000);
+    expect(root.querySelector('button')).toBeNull();
+  });
 });
