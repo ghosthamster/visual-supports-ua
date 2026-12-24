@@ -124,6 +124,7 @@ export const FEATURED_TEMPLATES: readonly BoardTemplate[] = [
       step('чекати'),
     ],
     preview: ['повітряна тривога', 'навушники', 'укриття', 'чекати'],
+    keywords: ['сирена', 'бомбосховище'],
   },
   {
     id: 'after-school',

@@ -414,9 +414,10 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       "м'яка іграшка|беру іграшку",
       'тримати за руку|іду з дорослим',
       'укриття|сиджу або лежу в укритті',
-      'лягти спати|знову лягаю в ліжко',
+      // Says when: a child who takes words literally must not leave the shelter before the all-clear.
+      'лягти спати|після відбою лягаю в ліжко',
     ),
-    keywords: ['повітряна тривога', 'сирена', 'вночі', 'ніч', 'бомбосховище', 'ковдра'],
+    keywords: ['повітряна тривога', 'сирена', 'відбій', 'вночі', 'ніч', 'бомбосховище'],
   },
   {
     // Families differ: the church and the visit are two cards, so either is easy to take out.
@@ -501,7 +502,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
 
   {
     id: 'lost',
-    title: 'Якщо я загубився',
+    title: 'Якщо я загублюся',
     type: 'schedule',
     group: 'outside',
     steps: steps(
@@ -512,7 +513,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       "говорити|кажу або показую ім'я",
       'чекати|чекаю свого дорослого',
     ),
-    keywords: ['загубилася', 'загубилась', 'загубитися', 'загублюся', 'заблукав', 'заблукала'],
+    keywords: ['загубився', 'загубилася', 'загубилась', 'загубитися', 'заблукав', 'заблукала'],
   },
   {
     // The order and the wording follow UNICEF Ukraine: do not come near, do not touch, go back the

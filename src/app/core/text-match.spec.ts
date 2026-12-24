@@ -28,6 +28,11 @@ describe('list search', () => {
       expect(found('Скажи «будь-ласка»', query), query).toBe(true);
     }
     expect(found('Літери а-б-в', 'а-б-в')).toBe(true);
+    // Half a word typed: the hyphen is the last sign so far.
+    expect(found('Скажи будь ласка', 'будь-')).toBe(true);
+    expect(found('Говорю по-українськи', 'по-')).toBe(true);
+    expect(found('Говорю по-українськи', 'по-укр')).toBe(true);
+    expect(found('Ранок Анна-Марія', 'анна марія')).toBe(true);
     // Between numbers it stays: a range is not two numbers.
     expect(searchTerms('5-7')).toEqual(['5-7']);
   });

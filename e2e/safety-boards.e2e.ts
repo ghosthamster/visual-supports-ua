@@ -1,7 +1,7 @@
 import { damagedLabels, expect, horizontalOverflow, test } from './fixtures';
 
 const BOARDS = [
-  { search: 'загубилася', title: 'Якщо я загубився', steps: 6 },
+  { search: 'загубилася', title: 'Якщо я загублюся', steps: 6 },
   { search: 'сирена вночі', title: 'Нічна тривога', steps: 7 },
   { search: 'хвилина мовчання', title: 'Хвилина мовчання', steps: 6 },
   { search: 'міна', title: 'Незнайомий предмет', steps: 5 },
