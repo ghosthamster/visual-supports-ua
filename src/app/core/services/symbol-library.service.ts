@@ -380,12 +380,13 @@ export class SymbolLibraryService implements OnDestroy {
 
       const word = old.labelUk.trim();
       const swap = { from, to, word: word === next.labelUk.trim() ? undefined : word };
-      const before: { key: SymbolUsageKey; item: OwnerItem }[] = [];
+      const changes: { key: SymbolUsageKey; item: OwnerItem; written: OwnerItem }[] = [];
       for (const key of SYMBOL_USAGE_KEYS) {
         for (const item of items[key]) {
-          before.push({ key, item });
           const { table, swap: change } = SYMBOL_OWNERS[key];
-          await table(this.db).put({ ...change(item, swap), updatedAt: item.updatedAt + 1 });
+          const written = { ...change(item, swap), updatedAt: item.updatedAt + 1 };
+          changes.push({ key, item, written });
+          await table(this.db).put(written);
         }
       }
       const rewards = await this.replaceRewards(from, to);
@@ -394,12 +395,12 @@ export class SymbolLibraryService implements OnDestroy {
         this.db.transaction('rw', tables, async () => {
           const count = { restored: 0, skipped: 0, gone: !(await symbols.get(from)) };
           if (count.gone) return count;
-          for (const { key, item } of before) {
+          for (const { key, item, written } of changes) {
             const table = SYMBOL_OWNERS[key].table(this.db);
-            const written = item.updatedAt + 1;
-            // Every write moves the date on, so the same date means the same content.
-            if ((await table.get(item.id))?.updatedAt === written) {
-              await table.put({ ...item, updatedAt: written + 1 });
+            // The date alone is not enough: an item that was deleted and brought back keeps its
+            // date, but not the pictures, child or recordings that were deleted in between.
+            if (JSON.stringify(await table.get(item.id)) === JSON.stringify(written)) {
+              await table.put({ ...item, updatedAt: written.updatedAt + 1 });
               count.restored++;
             } else count.skipped++;
           }

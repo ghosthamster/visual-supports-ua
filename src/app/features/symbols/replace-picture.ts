@@ -118,7 +118,9 @@ export class ReplacePicture {
     // Open only once the content exists: the browser then focuses what has `autofocus`.
     afterNextRender(
       () => {
-        this.dialog().nativeElement.showModal();
+        // A double tap on «Замінити скрізь» can ask twice; older browsers throw for an open dialog.
+        const dialog = this.dialog().nativeElement;
+        if (!dialog.open) dialog.showModal();
         // «Далі» in the picker was here a moment ago: its double tap must not confirm this.
         swallowClicksBriefly();
       },

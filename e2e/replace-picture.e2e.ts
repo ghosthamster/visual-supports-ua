@@ -300,6 +300,33 @@ test('says so when the picture is used nowhere, or is the same one', async ({ pa
   await expect(page.getByRole('dialog', { name: 'Це та сама картинка' })).toBeVisible();
 });
 
+test('double taps ask, replace and take back once', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', ({ message }) => errors.push(message));
+  await seed(page);
+  const before = await stored(page);
+  const nothing = page.getByRole('dialog', { name: 'Замінювати нічого' });
+  await replaceButton(page, 'моя чашка').evaluate((button: HTMLElement) => {
+    button.click();
+    button.click();
+  });
+  await nothing.getByRole('button', { name: 'Зрозуміло' }).click();
+  await expect(nothing).toBeHidden();
+
+  await replaceButton(page).click();
+  await picker(page).getByRole('tab', { name: 'Мої фото' }).click();
+  await picker(page).getByRole('button', { name: 'моя чашка' }).click();
+  await picker(page).getByRole('button', { name: 'Далі' }).dblclick();
+  await expect(confirmDialog(page)).toBeVisible();
+  expect(await stored(page)).toEqual(before);
+  await confirmDialog(page).getByRole('button', { name: 'Замінити', exact: true }).dblclick();
+  await undoButton(page).dblclick();
+  await expect(status(page)).toHaveText('Картинку повернуто.');
+  expect(await stored(page)).toEqual(before);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('deleting the old picture ends the offer', async ({ page }) => {
   await seed(page);
   await askToReplace(page);

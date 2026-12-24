@@ -39,12 +39,17 @@
 }
 .top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--color-border, #d9dee5);
   h2 {
+    /* Beside the button while a word fits there, above it with big text. */
+    flex: 1 1 8rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
     margin: 0;
     font-size: var(--text-xl, 1.5rem);
   }

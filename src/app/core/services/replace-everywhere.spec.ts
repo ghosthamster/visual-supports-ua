@@ -18,6 +18,17 @@ describe('replacing a picture everywhere', () => {
   let library: SymbolLibraryService;
   const replace = async (from = PHOTO_ID, to = NEW_ID) =>
     library.replaceEverywhere(from, to, await library.findUsage(from));
+  const confirmedFor = async (id: string) => {
+    const usage = await library.findUsage(id);
+    return {
+      confirmedBoardIds: usage.boardIds,
+      confirmedStoryIds: usage.storyIds,
+      confirmedTalkBoardIds: usage.talkBoardIds,
+      confirmedScaleIds: usage.scaleIds,
+      confirmedPassportIds: usage.passportIds,
+      confirmedKeyringSetIds: usage.keyringSetIds,
+    };
+  };
   /** Everything but the library itself, without dates. */
   const items = async () => {
     const { symbols, ...rest } = await snapshot(db, ['updatedAt']);
@@ -192,6 +203,21 @@ describe('replacing a picture everywhere', () => {
       expect(await boards.get(schedule.id)).toEqual(edited);
       expect(await boards.get(week.id)).toBeUndefined();
       expect((await db.stories.get(world.story.id))!.pages).toEqual(world.story.pages);
+    });
+
+    it('leaves alone an item that came back without what was deleted meanwhile', async () => {
+      const boards = TestBed.inject(BoardRepository);
+      const { schedule } = world.boards;
+      const { undo } = await replace();
+      // Another tab: the board is deleted, then a picture on it, then the board is brought back
+      // with its old date.
+      const bringBack = (await boards.delete(schedule.id))!;
+      await library.deleteSafely(PICTOGRAM_ID, await confirmedFor(PICTOGRAM_ID));
+      await bringBack();
+      const returned = await boards.get(schedule.id);
+      expect(JSON.stringify(returned)).not.toContain(PICTOGRAM_ID);
+      await undo();
+      expect(await boards.get(schedule.id)).toEqual(returned);
     });
 
     it('changes nothing when the old picture was deleted', async () => {
