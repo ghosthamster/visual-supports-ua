@@ -78,6 +78,31 @@ export function chunksFor(outputs, entries) {
   return [...seen];
 }
 
+/**
+ * Fails when code that every page starts with imports the database library: it is about a quarter
+ * of the first download, and one careless import in the shell would bring it back.
+ */
+export function assertNoEagerDatabase(outputs) {
+  const main = Object.keys(outputs).find((name) => /^main-.+\.js$/.test(name));
+  if (!main) throw new Error('no main chunk in the build stats');
+  const seen = new Set();
+  const visit = (name) => {
+    if (seen.has(name) || !outputs[name]) return;
+    seen.add(name);
+    if (
+      Object.keys(outputs[name].inputs ?? {}).some((file) => file.includes('node_modules/dexie/'))
+    )
+      throw new Error(
+        `the first download contains the database library (${name}): eager code must not import ` +
+          'db.ts, app-db.ts or a repository (see CLAUDE.md, «Bundle budgets»)',
+      );
+    for (const dep of outputs[name].imports ?? []) {
+      if (dep.kind === 'import-statement') visit(dep.path);
+    }
+  };
+  visit(main);
+}
+
 /** The inline script for a `{ path: [chunk, ...] }` plan. Runs before main.js executes. */
 export function snippet(plan) {
   return (
@@ -105,6 +130,7 @@ export function run(dir = DEFAULT_OUTPUT_DIR, statsFile = DEFAULT_STATS_FILE) {
     return false;
   }
   const { outputs } = JSON.parse(readFileSync(statsFile, 'utf8'));
+  assertNoEagerDatabase(outputs);
   const plan = Object.fromEntries(
     Object.entries(ROUTE_ENTRIES).map(([path, entries]) => [path, chunksFor(outputs, entries)]),
   );

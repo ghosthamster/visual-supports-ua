@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { chunksFor, inject, ROUTE_ENTRIES, run } from './preload-chunks.mjs';
+import { assertNoEagerDatabase, chunksFor, inject, ROUTE_ENTRIES, run } from './preload-chunks.mjs';
 
 const outputs = {
   'main-AAA.js': { imports: [{ path: 'chunk-lib.js', kind: 'dynamic-import' }] },
@@ -42,6 +42,17 @@ test('chunksFor follows static imports only, skips main and survives cycles', ()
 
 test('chunksFor fails loudly when a route entry disappears from the build', () => {
   assert.throws(() => chunksFor(outputs, ['src/app/nope.ts']), /no chunk for entry point/);
+});
+
+test('the build fails when the first download contains the database library', () => {
+  const dexie = { imports: [], inputs: { 'node_modules/dexie/dist/dexie.js': {} } };
+  const build = (kind) => ({
+    'main-AAA.js': { imports: [{ path: 'chunk-a.js', kind: 'import-statement' }] },
+    'chunk-a.js': { imports: [{ path: 'chunk-db.js', kind }] },
+    'chunk-db.js': dexie,
+  });
+  assertNoEagerDatabase(build('dynamic-import'));
+  assert.throws(() => assertNoEagerDatabase(build('import-statement')), /database library/);
 });
 
 test('every route entry exists in the source tree', async () => {
@@ -158,7 +169,7 @@ test('run skips quietly without a stats file', () => {
 });
 
 function allEntries() {
-  const result = {};
+  const result = { 'main-AAA.js': { imports: [] } };
   let n = 0;
   for (const entries of Object.values(ROUTE_ENTRIES)) {
     for (const entryPoint of entries) result[`chunk-${n++}.js`] = { entryPoint, imports: [] };
