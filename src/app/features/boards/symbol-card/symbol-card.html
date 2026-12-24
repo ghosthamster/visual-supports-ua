@@ -38,13 +38,13 @@
           } @else {
             <span class="pictogram-tile">
               @if (pictureFailed()) {
-                <span class="picture-missing" aria-hidden="true"></span>
-              } @else if (imageUrl()) {
+                <span class="picture-missing" lang="uk">{{ missingWord() }}</span>
+              } @else if (imageUrl(); as url) {
                 <img
                   crossorigin="anonymous"
                   class="card-image"
-                  [src]="imageUrl()!"
-                  (error)="onPictureError()"
+                  [src]="url"
+                  (error)="onPictureError(url)"
                   [alt]="label().trim() || heading().trim() || 'Символ'"
                 />
               } @else {
@@ -102,13 +102,13 @@
           } @else {
             <span class="pictogram-tile">
               @if (pictureFailed()) {
-                <span class="picture-missing" aria-hidden="true"></span>
-              } @else if (imageUrl()) {
+                <span class="picture-missing" lang="uk">{{ missingWord() }}</span>
+              } @else if (imageUrl(); as url) {
                 <img
                   crossorigin="anonymous"
                   class="card-image"
-                  [src]="imageUrl()!"
-                  (error)="onPictureError()"
+                  [src]="url"
+                  (error)="onPictureError(url)"
                   [alt]="label().trim() || heading().trim() || 'Символ'"
                 />
               } @else {

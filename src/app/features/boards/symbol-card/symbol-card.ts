@@ -147,8 +147,9 @@ export class SymbolCard implements OnDestroy {
     () => !!this.imageUrl() && this.failedUrl() === this.imageUrl(),
   );
 
-  protected onPictureError(): void {
-    this.failedUrl.set(this.imageUrl());
+  /** `url` is the address the picture was drawn with: a late error must not hide a newer picture. */
+  protected onPictureError(url: string): void {
+    this.failedUrl.set(url);
     this.missing.report();
   }
 
@@ -156,7 +157,19 @@ export class SymbolCard implements OnDestroy {
     this.failedUrl.set(null);
   }
 
-  protected readonly showsPicture = computed(() => this.isEmpty() || !this.labelOnly());
+  private readonly hasLabel = computed(
+    () => this.labelPosition() !== 'none' && !!this.label().trim(),
+  );
+
+  /** Stands in for the picture where the card shows no label. */
+  protected readonly missingWord = computed(() => (this.hasLabel() ? '' : this.formattedLabel()));
+
+  /** On paper a card without its picture is its label alone, not a label under an empty box. */
+  protected readonly showsPicture = computed(
+    () =>
+      this.isEmpty() ||
+      !(this.labelOnly() || (this.mode() === 'print' && this.hasLabel() && this.pictureFailed())),
+  );
 
   protected readonly isInteractive = computed(
     () =>
