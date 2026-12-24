@@ -1,4 +1,5 @@
 import type { Board, BoardItem } from '../../core/models';
+import { isCancelled } from '../../core/plan-change';
 import { weekColumns } from '../../core/week';
 
 /**
@@ -67,6 +68,6 @@ export function findStep(shown: Board, index: number, now: Board): number | unde
     to = target;
   }
   const at = sameSteps(from.items, to.items).indexOf(index - from.start);
-  // A step that lost its picture is an empty place: nothing to tick.
-  return at >= 0 && to.items[at].symbolId ? to.start + at : undefined;
+  // Nothing to tick: a step that lost its picture is an empty place, a cancelled one is off.
+  return at >= 0 && to.items[at].symbolId && !isCancelled(to.items[at]) ? to.start + at : undefined;
 }

@@ -161,6 +161,11 @@
 
 .step-card-wrap { position: relative; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
 
+/* The words shrink to the line rather than be cut: a row is narrow on a phone with 200 % text. */
+.step-tags { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+
+.step-instead { font-size: min(clamp(0.95rem, 2.2vh, 2.2rem), 13cqi); font-weight: var(--weight-bold, 700); overflow-wrap: anywhere; }
+
 .step-now-tag {
   align-self: flex-start;
   padding: 0.15em 0.65em;
@@ -171,6 +176,14 @@
   font-weight: var(--weight-extrabold, 800);
   letter-spacing: 0.03em;
   text-transform: uppercase;
+}
+
+.step-tags .step-now-tag { font-size: min(clamp(0.95rem, 2.2vh, 2.2rem), 11.5cqi); }
+
+.step-cancelled-tag {
+  border: 1.5px solid var(--color-border-strong, #756d60);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #1c242b);
 }
 
 .schedule-col {
@@ -237,6 +250,9 @@
   .mode-show & { min-width: 0; min-height: 0; }
   .mode-print & { min-width: 30mm; min-height: 28mm; border-radius: 3mm; }
 }
+
+/* A cancelled step has nothing to tick; the place stays, so that the rows are alike. */
+.is-cancelled .done-slot { visibility: hidden; }
 
 .done-slot-btn { appearance: none; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 56px; border: 0; background: transparent; cursor: pointer; color: inherit; }
 .done-badge { font-size: clamp(2rem, 4vh, 4rem); font-weight: 800; color: var(--color-success, #2f8f5b); }

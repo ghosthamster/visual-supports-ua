@@ -20,6 +20,7 @@ import {
   BoardRepository,
 } from '../../core/services/board-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { isCancelled } from '../../core/plan-change';
 import { openingDay, resetProgress } from '../../core/week';
 import { findStep } from '../boards/same-step';
 import { KidSession, kidReturnQuery } from '../kid-home/kid-session';
@@ -39,7 +40,13 @@ function layoutOf({ type, items, days, style }: Board): string {
   const ticksMove =
     type === 'choice' || (type === 'schedule' && (style.showMode ?? 'all') !== 'all');
   return JSON.stringify([
-    items.map(({ symbolId, label, done }) => [symbolId, label, ticksMove && !!done]),
+    items.map((item) => [
+      item.symbolId,
+      item.label,
+      ticksMove && item.done,
+      // Cancelled, a card stops being a button.
+      isCancelled(item),
+    ]),
     days?.map(({ count }) => count),
     style,
   ]);
@@ -444,7 +451,7 @@ export class BoardSession {
   toggle(index: number): void {
     const board = this.board()!;
     const item = this.preview()!.items[index];
-    if (!item || (board.type !== 'token' && !item.symbolId)) return;
+    if (!item || (board.type !== 'token' && !item.symbolId) || isCancelled(item)) return;
     const done = !item.done;
     const items = board.items.map((entry, i) => (i === index ? { ...entry, done } : entry));
     this.board.set({ ...board, items });

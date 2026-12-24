@@ -291,4 +291,86 @@ describe('ScheduleBoard', () => {
       );
     });
   });
+
+  describe('with a changed plan', () => {
+    function show(style: Partial<Board['style']>, items?: Board['items']) {
+      const fixture = TestBed.createComponent(ScheduleBoard);
+      const board = makeScheduleBoard(4, style);
+      board.items = items ?? [
+        { symbolId: 'a', done: true },
+        { symbolId: 'b', done: false, cancelled: true },
+        { symbolId: 'c', done: false, replaces: true },
+        { symbolId: 'd', done: false },
+      ];
+      fixture.componentRef.setInput('board', board);
+      fixture.componentRef.setInput('symbolLabels', {
+        a: 'Коло',
+        b: 'Прогулянка',
+        c: 'Кіно',
+        d: 'Обід',
+      });
+      fixture.componentRef.setInput('mode', 'show');
+      const toggled: number[] = [];
+      fixture.componentInstance.toggleDone.subscribe((index) => toggled.push(index));
+      fixture.detectChanges();
+      return { el: fixture.nativeElement as HTMLElement, toggled };
+    }
+    const names = (el: HTMLElement) =>
+      [...el.querySelectorAll('button.symbol-card')].map((b) => b.getAttribute('aria-label'));
+
+    it.each(['vertical', 'horizontal'] as const)(
+      'crosses the step out in the %s list, without a button',
+      (orientation) => {
+        const { el, toggled } = show({ orientation });
+        expect(el.querySelectorAll('app-symbol-card').length).toBe(4);
+        expect(el.querySelectorAll('app-cancel-mark').length).toBe(1);
+        expect(
+          el.querySelector('.is-cancelled')?.closest('li')?.textContent?.toUpperCase(),
+        ).toContain('СКАСОВАНО');
+        expect(names(el).length).toBe(3);
+        expect(names(el)[1]).toContain('Замість «Прогулянка» буде «Кіно»');
+        expect(el.querySelector('.progress-badge')?.textContent).toContain('1 / 3');
+        const buttons = [...el.querySelectorAll<HTMLButtonElement>('.done-slot-btn')];
+        expect(buttons.length).toBe(orientation === 'vertical' ? 3 : 0);
+        el.querySelectorAll<HTMLElement>('.symbol-card.is-cancelled')[0].click();
+        expect(toggled).toEqual([]);
+      },
+    );
+
+    it('skips it in «Зараз і далі», and says what is instead of what', () => {
+      const { el } = show({ showMode: 'nowNext' });
+      expect(names(el).length).toBe(2);
+      expect(names(el)[0]).toContain('Кіно');
+      expect(names(el)[1]).toContain('Обід');
+      expect(el.querySelector('app-plan-change-note')?.textContent).toContain(
+        'Замість «Прогулянка» буде «Кіно»',
+      );
+      expect(el.querySelector('.strip-dot.is-cancelled')?.textContent).toContain('Скасовано');
+    });
+
+    it('skips it in «По одному кроку», and tells of it before the next step', () => {
+      const { el } = show({ showMode: 'step' });
+      expect(el.querySelector('.step-progress-label')?.textContent).toContain(
+        'Крок 2 з 3: Замість «Прогулянка» буде «Кіно»',
+      );
+      expect(el.querySelectorAll('app-plan-change-note').length).toBe(1);
+      const last = show({ showMode: 'step' }, [
+        { symbolId: 'a', done: true },
+        { symbolId: 'd', done: false },
+        { symbolId: 'b', done: false, cancelled: true },
+      ]).el;
+      expect(last.querySelector('app-plan-change-note')?.textContent).toContain(
+        'Скасовано: Прогулянка',
+      );
+    });
+
+    it('shows the list when every step is cancelled', () => {
+      const { el } = show({ showMode: 'nowNext' }, [
+        { symbolId: 'a', done: false, cancelled: true },
+        { symbolId: 'b', done: false, cancelled: true },
+      ]);
+      expect(el.querySelectorAll('app-cancel-mark').length).toBe(2);
+      expect(el.querySelector('app-board-celebration')).toBeNull();
+    });
+  });
 });

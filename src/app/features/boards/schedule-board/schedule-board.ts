@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Board, ScheduleShowMode } from '../../../core/models';
+import { CANCELLED_WORD, isCancelled, isReplacement } from '../../../core/plan-change';
 import { RepeatedTap } from '../../../core/repeated-tap';
 import { KidReturn } from '../../kid-home/kid-return';
 import { printSafeBoardColor } from '../color-contrast';
@@ -95,12 +96,17 @@ export class ScheduleBoard {
   protected readonly scheduleShowMode = computed<ScheduleShowMode>(
     () => this.style().showMode ?? 'all',
   );
+  /** With every step cancelled there is none to single out: the list shows them all. */
+  private readonly nothingToDo = computed(
+    () => !this.focusState().filledCount && this.shownSteps().length > 0,
+  );
   protected readonly isNowNextMode = computed(
-    () => this.mode() === 'show' && this.scheduleShowMode() === 'nowNext',
+    () => this.mode() === 'show' && this.scheduleShowMode() === 'nowNext' && !this.nothingToDo(),
   );
   protected readonly isStepMode = computed(
-    () => this.mode() === 'show' && this.scheduleShowMode() === 'step',
+    () => this.mode() === 'show' && this.scheduleShowMode() === 'step' && !this.nothingToDo(),
   );
+  protected readonly cancelledWord = CANCELLED_WORD;
   protected readonly printLayout = computed(() => computeBoardPrintLayout(this.board()));
   protected readonly cardSize = computed(() =>
     this.mode() === 'print' ? this.printLayout().effectiveSize : this.style().symbolSize,
@@ -134,17 +140,19 @@ export class ScheduleBoard {
     const statuses = this.focusState().statuses;
     const { keys } = this.stepKeys();
     let filledRank = 0;
-    return this.board().items.map((item, index) => {
+    return this.board().items.map((item, index, items) => {
       const isEmpty = !item.symbolId;
+      const label = resolveItemLabel(item, labels);
       return {
         index,
         key: keys[index],
-        filledNumber: isEmpty ? null : ++filledRank,
+        filledNumber: isEmpty || isCancelled(item) ? null : ++filledRank,
         item,
         imageUrl: resolveItemImage(item, images),
-        label: resolveItemLabel(item, labels),
+        label,
         isEmpty,
         status: statuses[index] ?? 'empty',
+        instead: isReplacement(items, index) ? resolveItemLabel(items[index - 1], labels) : '',
       };
     });
   });
@@ -160,10 +168,15 @@ export class ScheduleBoard {
 
   /** Every row of the full list then keeps a place for the listen button. */
   protected readonly hasVoice = computed(
-    () => this.mode() === 'show' && this.filledSteps().some((step) => step.item.recordingId),
+    () => this.mode() === 'show' && this.shownSteps().some((step) => step.item.recordingId),
   );
 
-  protected readonly filledSteps = computed(() => this.allSteps().filter((step) => !step.isEmpty));
+  /** What the child sees: the steps with a picture. */
+  protected readonly shownSteps = computed(() => this.allSteps().filter((step) => !step.isEmpty));
+  /** What the child does: those of them that are not cancelled. */
+  protected readonly filledSteps = computed(() =>
+    this.shownSteps().filter((step) => step.status !== 'cancelled'),
+  );
 
   protected readonly currentStep = computed<ScheduleStep | null>(() => {
     const idx = this.focusState().currentIndex;
@@ -201,7 +214,7 @@ export class ScheduleBoard {
   });
   private readonly shownLabels = computed(() => {
     const { labelPosition, letterCase } = this.style();
-    return this.filledSteps().map((step) =>
+    return this.shownSteps().map((step) =>
       labelPosition === 'none' ? '' : formatLabelCase(step.label.trim(), letterCase),
     );
   });
@@ -213,11 +226,14 @@ export class ScheduleBoard {
     if (!room || this.mode() !== 'show') return null;
     return scheduleGrid(this.shownLabels(), this.style().fontFamily, room);
   });
-  /** The widest word of a step, in ems. In rows all labels have one size. */
+  /** The widest word of each step by its index, in ems. In rows all labels have one size. */
   protected readonly wordEms = computed(() => {
     const font = normalizeFontName(this.style().fontFamily);
     const words = this.shownLabels().map((label) => Math.max(1, widestWordEms(label, font)));
-    return this.grid() ? words.map(() => Math.max(...words)) : words;
+    const widest = Math.max(...words);
+    return new Map(
+      this.shownSteps().map(({ index }, i) => [index, this.grid() ? widest : words[i]]),
+    );
   });
 
   private readonly currentIndex = computed(() => this.focusState().currentIndex);
@@ -292,7 +308,7 @@ export class ScheduleBoard {
 
   protected onToggleDone(index: number): void {
     const target = this.board().items[index];
-    if (!target?.symbolId) {
+    if (!target?.symbolId || isCancelled(target)) {
       return;
     }
     if (this.mode() === 'show' && !target.done) {

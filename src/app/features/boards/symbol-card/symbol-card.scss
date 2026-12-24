@@ -236,6 +236,9 @@
     filter: grayscale(100%);
     opacity: 0.35;
   }
+  .is-cancelled & {
+    opacity: 0.5;
+  }
 }
 /* The picture did not load: an empty tile over the label, or the word itself on a card without one. */
 .picture-missing {
@@ -252,6 +255,14 @@
   font-size: calc(var(--card-size) * 0.25);
   font-weight: 700;
   color: var(--color-text-muted, #5c7088);
+}
+
+/* A cancelled card without a picture has no place for the mark. */
+.cancel-word {
+  padding: 0.05em 0.35em;
+  border: 0.08em solid currentColor;
+  border-radius: 0.3em;
+  font-weight: var(--weight-bold, 700);
 }
 
 /* No picture: the label is the whole card, centred and larger. */

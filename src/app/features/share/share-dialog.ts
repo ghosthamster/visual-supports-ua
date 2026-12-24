@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Board, Story } from '../../core/models';
+import { hasPlanChange } from '../../core/plan-change';
 import { boardRecordingIds } from '../../core/recording';
 import {
   BoardShareService,
@@ -119,6 +120,7 @@ export class ShareDialog {
     if (!item) throw new Error('ShareDialog needs something to share.');
     return item;
   });
+  protected readonly planChanged = computed(() => hasPlanChange(this.board()?.items ?? []));
   /** Boards without recordings say nothing about them: most teachers never record any. */
   protected readonly boardVoices = computed(() => {
     const board = this.board();

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { Board } from '../../../core/models';
+import { CANCELLED_WORD, isCancelled } from '../../../core/plan-change';
 import { DAY_NAMES, weekColumns } from '../../../core/week';
 import {
   formatLabelCase,
@@ -10,6 +11,7 @@ import {
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
+import { CancelMark } from '../cancel-mark';
 import { fitLabel, type LabelBox, type LabelFit } from '../label-fit';
 
 /**
@@ -23,6 +25,7 @@ function labelWidthMm(days: number, highContrast: boolean): number {
 
 @Component({
   selector: 'app-week-print',
+  imports: [CancelMark],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './week-print.scss',
   template: `
@@ -43,7 +46,12 @@ function labelWidthMm(days: number, highContrast: boolean): number {
               @let caption = label(item, symbolLabels());
               <div class="week-card" [class.above]="style.labelPosition === 'above'">
                 @if (image(item, symbolImages()); as src) {
-                  <img crossorigin="anonymous" [src]="src" [alt]="caption || 'Символ'" />
+                  <div class="picture" [class.cancelled]="isCancelled(item)">
+                    <img crossorigin="anonymous" [src]="src" [alt]="caption || 'Символ'" />
+                    @if (isCancelled(item)) {
+                      <app-cancel-mark [word]="format(cancelledWord, style.letterCase)" />
+                    }
+                  </div>
                 }
                 @if (caption && style.labelPosition !== 'none') {
                   @let text = format(caption, style.letterCase);
@@ -69,6 +77,8 @@ export class WeekPrint {
   protected readonly label = resolveItemLabel;
   protected readonly image = resolveItemImage;
   protected readonly format = formatLabelCase;
+  protected readonly isCancelled = isCancelled;
+  protected readonly cancelledWord = CANCELLED_WORD;
   protected readonly font = computed(() => resolveBoardFontStack(this.board().style.fontFamily));
   protected readonly columns = computed(() => weekColumns(this.board()));
   /** The note row takes space only when some day has a note. */

@@ -1,4 +1,5 @@
 import type { Board, BoardItem, WeekDay } from './models';
+import { MIN_SCHEDULE_CARDS, usualPlan } from './plan-change';
 
 export const DAY_NAMES = [
   'Понеділок',
@@ -69,10 +70,11 @@ export function replaceDay(board: Board, index: number, cards: BoardItem[]): Boa
   };
 }
 
-/** Copy cards only. Notes belong to the destination and progress starts afresh. */
+/** Copy cards only. Notes belong to the destination; progress starts afresh and the plan is the usual one. */
 export function copyDay(board: Board, source: number, targets: readonly number[]): Board {
-  const cards = weekColumns(board)[source]?.items;
-  if (!cards) return board;
+  const day = weekColumns(board)[source]?.items;
+  if (!day) return board;
+  const cards = usualPlan(day);
   return targets.reduce(
     (next, index) =>
       index === source
@@ -96,6 +98,17 @@ export function resizeWeek(board: Board, length: 5 | 7): Board {
       days.reduce((sum, day) => sum + day.count, 0),
     ),
   };
+}
+
+/** The board without its changes of plan: they are for one day and one child. */
+export function usualBoard(board: Board): Board {
+  if (board.type === 'schedule') {
+    return { ...board, items: usualPlan(board.items, MIN_SCHEDULE_CARDS) };
+  }
+  return weekColumns(board).reduce(
+    (next, { index, items }) => replaceDay(next, index, usualPlan(items)),
+    board,
+  );
 }
 
 export function resetProgress(board: Board, day?: number): BoardItem[] {

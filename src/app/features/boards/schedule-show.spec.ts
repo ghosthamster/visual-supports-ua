@@ -73,4 +73,19 @@ describe('computeScheduleFocusState', () => {
     expect(state.doneCount).toBe(0);
     expect(state.allDone).toBe(false);
   });
+
+  it('skips a cancelled step, does not count it and lets the plan be finished without it', () => {
+    const steps: BoardItem[] = [
+      { symbolId: 'a', done: true },
+      { symbolId: 'b', done: false, cancelled: true },
+      { symbolId: 'c', done: false },
+    ];
+    const state = computeScheduleFocusState(steps);
+    expect(state).toMatchObject({ currentIndex: 2, nextIndex: null, filledCount: 2, doneCount: 1 });
+    expect(state.statuses).toEqual(['done', 'cancelled', 'current']);
+    steps[2].done = true;
+    expect(computeScheduleFocusState(steps).allDone).toBe(true);
+    const off = computeScheduleFocusState([steps[1]]);
+    expect([off.allDone, off.filledCount]).toEqual([false, 0]);
+  });
 });

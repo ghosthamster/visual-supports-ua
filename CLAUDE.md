@@ -104,7 +104,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     and «Видалити всі дані» clears it.
   - Backups carry a schema number chosen by content (`backupSchemaVersionFor`: 8 when passports
     exist, 9 when keyrings exist, 10 when child-screen tiles are chosen, 11 when a board card has a
-    recording).
+    recording, 12 when a step is cancelled).
   - `kidHome` in a backup holds only the child screen's tiles, each rebuilt from known fields; tiles
     whose item is missing are dropped. A merge keeps this device's own tiles when it has any; a full
     restore takes the file's. Session state, and any PIN added later, must never go into a file.
@@ -192,6 +192,13 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     its new place (`boards/same-step.ts`: cards have no id), or not at all when the step is gone. A
     schedule keeps the element of a step (`step.key`), and with it the focus. For 400 ms after an edit
     has put other cards on the screen a finger's tap does nothing (`rearranged`).
+  - A change of plan (`core/plan-change.ts`, schedules and weeks only) is two marks on `BoardItem`:
+    `cancelled`, and `replaces` on the card right after it. The word is always «Скасовано»: «Не
+    сьогодні» would be wrong on another day of a week. A cancelled step is seen in every view, but is no
+    step to do: use `isCancelled` wherever steps are counted, ticked or skipped. The pair moves as one
+    (`moveStep`), and the editor drops marks that lost their pair (`tidyPlan`). It is an edit of the
+    teacher (`contentEdit`), and «Скинути» keeps it. A copy, a copied day and a shared board get the
+    usual plan (`usualBoard`), so the share format stays the same.
   - A plain `<img>` in a show view gets `appHideBroken` (`core/hide-broken-picture.ts`): a picture that
     does not load is hidden, keeps its place and is asked for again when online. The pictures of the
     calming scales ship with the app (`public/pictograms`, `core/bundled-pictures.ts`, about 200 kB); a

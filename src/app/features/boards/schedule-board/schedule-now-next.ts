@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { BoardItem, BoardStyle, SymbolSize } from '../../../core/models';
+import { CANCELLED_WORD } from '../../../core/plan-change';
 import { KidReturn } from '../../kid-home/kid-return';
 import { ScheduleStepStatus } from '../schedule-show';
+import { PlanChangeNote } from './plan-change-note';
 import { SymbolCard } from '../symbol-card/symbol-card';
 import { VoiceIcon } from '../voice-icon';
 
@@ -9,23 +11,28 @@ export interface ScheduleStep {
   index: number;
   /** Stays with the step when an edit in another tab moves it (show mode). */
   key: number;
-  /** 1-based position among filled steps, or null when the slot is empty. */
+  /** 1-based position among the steps to do, or null for an empty slot or a cancelled step. */
   filledNumber: number | null;
   item: BoardItem;
   imageUrl: string | null;
   label: string;
   isEmpty: boolean;
   status: ScheduleStepStatus;
+  /** The word of the cancelled step this one stands in for, or ''. */
+  instead: string;
 }
 
 @Component({
   selector: 'app-schedule-now-next',
-  imports: [KidReturn, SymbolCard, VoiceIcon],
+  imports: [KidReturn, PlanChangeNote, SymbolCard, VoiceIcon],
   styleUrl: './schedule-now-next.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- The editor tells the teacher about an empty schedule; the child's screen stays empty. -->
-    @if (filledSteps().length) {
+    @if (steps().length) {
+      @if (change(); as change) {
+        <app-plan-change-note [cancelled]="[change.old]" [next]="change.next" />
+      }
       <div class="now-next-stage">
         @if (allDone() && !showCelebration()) {
           <div class="now-next-empty" role="status">
@@ -66,6 +73,7 @@ export interface ScheduleStep {
                 [heading]="nowStep.item.heading ?? ''"
                 [stepColor]="nowStep.item.color || '#1b6b63'"
                 [done]="nowStep.item.done"
+                [instead]="nowStep.instead"
                 [highlighted]="true"
                 [empty]="nowStep.isEmpty"
                 [highContrast]="style().highContrast"
@@ -94,6 +102,7 @@ export interface ScheduleStep {
                 [heading]="upcomingStep.item.heading ?? ''"
                 [stepColor]="upcomingStep.item.color ?? ''"
                 [done]="upcomingStep.item.done"
+                [instead]="upcomingStep.instead"
                 [empty]="upcomingStep.isEmpty"
                 [highContrast]="style().highContrast"
                 mode="show"
@@ -106,22 +115,28 @@ export interface ScheduleStep {
       </div>
 
       <ol class="now-next-strip" aria-label="Прогрес розкладу">
-        @for (step of filledSteps(); track step.index) {
+        @for (step of steps(); track step.index) {
           <li
             class="strip-dot"
             [class.is-done]="step.status === 'done'"
             [class.is-current]="step.status === 'current'"
             [class.is-next]="step.status === 'next'"
+            [class.is-cancelled]="step.status === 'cancelled'"
             [attr.title]="step.label"
           >
             <span class="strip-dot-marker" aria-hidden="true">
               @if (step.status === 'done') {
                 ✓
+              } @else if (step.status === 'cancelled') {
+                –
               } @else {
                 {{ step.filledNumber }}
               }
             </span>
             <span class="strip-dot-label">{{ step.label }}</span>
+            @if (step.status === 'cancelled') {
+              &ngsp;<span>{{ cancelledWord }}</span>
+            }
           </li>
         }
       </ol>
@@ -131,7 +146,8 @@ export interface ScheduleStep {
 export class ScheduleNowNext {
   readonly style = input.required<BoardStyle>();
   readonly cardSize = input.required<SymbolSize>();
-  readonly filledSteps = input.required<readonly ScheduleStep[]>();
+  /** Every step with a picture, the cancelled ones too. */
+  readonly steps = input.required<readonly ScheduleStep[]>();
   readonly currentStep = input<ScheduleStep | null>(null);
   readonly nextStep = input<ScheduleStep | null>(null);
   readonly allDone = input<boolean>(false);
@@ -140,4 +156,12 @@ export class ScheduleNowNext {
   readonly toggleDone = output<number>();
   readonly resetAll = output<void>();
   readonly hear = output<number>();
+
+  protected readonly cancelledWord = CANCELLED_WORD;
+  /** The cards show only what is to do, so a step that takes the place of another says so above them. */
+  protected readonly change = computed(() => {
+    const step = [this.currentStep(), this.nextStep()].find((step) => step?.instead);
+    const old = step && this.steps().find(({ index }) => index === step.index - 1);
+    return old && { old, next: step.label };
+  });
 }

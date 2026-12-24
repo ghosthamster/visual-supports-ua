@@ -6,8 +6,8 @@
   [attr.aria-label]="b.title"
 >
   <div class="preview" aria-hidden="true">
-    @for (id of symbols(); track $index) {
-      <app-preview-symbol [id]="id" />
+    @for (symbol of symbols(); track $index) {
+      <app-preview-symbol [id]="symbol.id" [cancelled]="symbol.cancelled" />
     }
   </div>
   <div class="body">

@@ -1,12 +1,15 @@
 import type { Board, BoardItem, SymbolRecord } from '../../core/models';
+import { isCancelled } from '../../core/plan-change';
 import { SEQUENCE_MIN_STEPS, type SequenceSource } from './rounds';
 
 /** More cards than this do not fit a phone at a size a child can use. */
 export const OWN_SEQUENCE_MAX_STEPS = 8;
 
-/** Steps with something on them. A new schedule has empty places, which are not steps. */
+/** Steps with something on them. Empty places of a new schedule and cancelled steps are not steps. */
 function filledSteps(board: Board): BoardItem[] {
-  return board.items.filter((item) => item.symbolId || item.label?.trim());
+  return board.items.filter(
+    (item) => (item.symbolId || item.label?.trim()) && !isCancelled(item),
+  );
 }
 
 /** Tells cards that a child cannot tell apart: the same picture and the same caption. */
