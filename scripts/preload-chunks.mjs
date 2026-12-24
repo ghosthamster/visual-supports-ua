@@ -5,8 +5,8 @@
 // phone the home page waited three round trips after main.js before it could paint. This script
 // reads the build's stats file, works out which chunks each first-screen route needs, and adds a
 // tiny inline script to index.html that adds <link rel="modulepreload"> for exactly that route's
-// chunks, so they all download in parallel with (and right after) main.js. Other paths are
-// untouched. It runs after `ng build` and before immutable-headers (see package.json).
+// chunks, so they all download in parallel with (and right after) main.js. Other paths only get the
+// database library. It runs after `ng build` and before immutable-headers (see package.json).
 //
 // index.html is part of the service worker's hash table, so the new hash is written to ngsw.json
 // too; otherwise the worker would treat the file as corrupted and fall back to the network.
@@ -20,7 +20,10 @@ import { fileURLToPath } from 'node:url';
 export const DEFAULT_OUTPUT_DIR = 'dist/visual-supports-ua/browser';
 export const DEFAULT_STATS_FILE = 'dist/visual-supports-ua/browser-stats.json';
 
-/** Public path → source files of the lazy chunks that page needs (suffix match on the entry point). */
+/**
+ * Public path → source files of the lazy chunks that page needs (suffix match on the entry point).
+ * `*` stands for every path that is not listed.
+ */
 export const ROUTE_ENTRIES = {
   '/': ['src/app/features/library/library.ts'],
   '/templates': ['src/app/features/library/templates-page.ts'],
@@ -30,6 +33,25 @@ export const ROUTE_ENTRIES = {
     'src/app/features/stories/stories-list-page.ts',
   ],
   '/sets': ['src/app/features/card-sets/card-sets.routes.ts'],
+  '/games': ['src/app/features/games/games-page.ts'],
+  '/kid': [
+    'src/app/features/kid-home/kid-home.routes.ts',
+    'src/app/features/kid-home/kid-screen-page.ts',
+  ],
+  '/talk': ['src/app/features/talk/talk.routes.ts'],
+  '/scales': ['src/app/features/scales/scales.routes.ts'],
+  '/shelter': ['src/app/features/shelter/shelter.routes.ts'],
+  '/passports': ['src/app/features/passports/passports.routes.ts'],
+  '/keyrings': ['src/app/features/keyrings/keyrings.routes.ts'],
+  '/number-shapes': ['src/app/features/math/number-shapes.routes.ts'],
+  '/paper': ['src/app/features/paper/paper-page.ts'],
+  '/syllables': ['src/app/features/syllables/syllables-page.ts'],
+  '/timer': ['src/app/features/timer/timer-page.ts'],
+  '/vocabulary': ['src/app/features/symbols/vocabulary-page.ts'],
+  '/about': ['src/app/features/about/about-page.ts'],
+  // Every other path (a board, an editor, the settings): the start-up storage jobs with the
+  // database library, which these pages need too and would only discover after their own code.
+  '*': ['src/app/core/services/start-up-storage.ts'],
 };
 
 const MARKER = 'data-preload-chunks';
@@ -56,11 +78,36 @@ export function chunksFor(outputs, entries) {
   return [...seen];
 }
 
+/**
+ * Fails when code that every page starts with imports the database library: it is about a quarter
+ * of the first download, and one careless import in the shell would bring it back.
+ */
+export function assertNoEagerDatabase(outputs) {
+  const main = Object.keys(outputs).find((name) => /^main-.+\.js$/.test(name));
+  if (!main) throw new Error('no main chunk in the build stats');
+  const seen = new Set();
+  const visit = (name) => {
+    if (seen.has(name) || !outputs[name]) return;
+    seen.add(name);
+    if (
+      Object.keys(outputs[name].inputs ?? {}).some((file) => file.includes('node_modules/dexie/'))
+    )
+      throw new Error(
+        `the first download contains the database library (${name}): eager code must not import ` +
+          'db.ts, app-db.ts or a repository (see CLAUDE.md, «Bundle budgets»)',
+      );
+    for (const dep of outputs[name].imports ?? []) {
+      if (dep.kind === 'import-statement') visit(dep.path);
+    }
+  };
+  visit(main);
+}
+
 /** The inline script for a `{ path: [chunk, ...] }` plan. Runs before main.js executes. */
 export function snippet(plan) {
   return (
     `<script ${MARKER}>(function(){var m=${JSON.stringify(plan)};` +
-    `var p=location.pathname.replace(/\\/+$/,'')||'/';var l=m[p];if(!l)return;` +
+    `var p=location.pathname.replace(/\\/+$/,'')||'/';var l=m[p]||m['*'];if(!l)return;` +
     `for(var i=0;i<l.length;i++){var e=document.createElement('link');e.rel='modulepreload';` +
     `e.href='/'+l[i];document.head.appendChild(e)}})()</script>`
   );
@@ -83,6 +130,7 @@ export function run(dir = DEFAULT_OUTPUT_DIR, statsFile = DEFAULT_STATS_FILE) {
     return false;
   }
   const { outputs } = JSON.parse(readFileSync(statsFile, 'utf8'));
+  assertNoEagerDatabase(outputs);
   const plan = Object.fromEntries(
     Object.entries(ROUTE_ENTRIES).map(([path, entries]) => [path, chunksFor(outputs, entries)]),
   );

@@ -183,12 +183,13 @@ test.describe('the shelter pack', () => {
   }) => {
     await page.unroute('**/audio/manifest.json');
     await page.addInitScript(() => {
-      const storage = navigator.storage;
       Reflect.set(window, 'persistCalls', 0);
-      const persist = storage.persist.bind(storage);
-      storage.persist = () => {
+      // On the prototype: WebKit may drop and rebuild `navigator.storage` until the app holds it,
+      // and a method set on the object itself would be lost.
+      const persist = StorageManager.prototype.persist;
+      StorageManager.prototype.persist = function () {
         Reflect.set(window, 'persistCalls', (Reflect.get(window, 'persistCalls') as number) + 1);
-        return persist();
+        return persist.call(this);
       };
     });
     await createPack(page);

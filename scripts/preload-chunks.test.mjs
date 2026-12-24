@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { chunksFor, inject, ROUTE_ENTRIES, run } from './preload-chunks.mjs';
+import { assertNoEagerDatabase, chunksFor, inject, ROUTE_ENTRIES, run } from './preload-chunks.mjs';
 
 const outputs = {
   'main-AAA.js': { imports: [{ path: 'chunk-lib.js', kind: 'dynamic-import' }] },
@@ -44,6 +44,17 @@ test('chunksFor fails loudly when a route entry disappears from the build', () =
   assert.throws(() => chunksFor(outputs, ['src/app/nope.ts']), /no chunk for entry point/);
 });
 
+test('the build fails when the first download contains the database library', () => {
+  const dexie = { imports: [], inputs: { 'node_modules/dexie/dist/dexie.js': {} } };
+  const build = (kind) => ({
+    'main-AAA.js': { imports: [{ path: 'chunk-a.js', kind: 'import-statement' }] },
+    'chunk-a.js': { imports: [{ path: 'chunk-db.js', kind }] },
+    'chunk-db.js': dexie,
+  });
+  assertNoEagerDatabase(build('dynamic-import'));
+  assert.throws(() => assertNoEagerDatabase(build('import-statement')), /database library/);
+});
+
 test('every route entry exists in the source tree', async () => {
   const { existsSync } = await import('node:fs');
   for (const entries of Object.values(ROUTE_ENTRIES)) {
@@ -74,6 +85,33 @@ test('the snippet only preloads on the matching path', () => {
     );
     window.close();
   }
+});
+
+test('a path without its own plan gets the `*` chunks', () => {
+  const html = inject('<body></body>', { '/': ['home.js'], '*': ['db.js'] });
+  for (const [path, expected] of [
+    ['/', ['/home.js']],
+    ['/board/123/edit', ['/db.js']],
+  ]) {
+    const { window } = new JSDOM(html, {
+      url: `https://visualhelp.party${path}`,
+      runScripts: 'outside-only',
+    });
+    window.eval(window.document.querySelector('script[data-preload-chunks]').textContent);
+    const links = window.document.head.querySelectorAll('link[rel="modulepreload"]');
+    assert.deepEqual(
+      Array.from(links, (link) => link.getAttribute('href')),
+      expected,
+    );
+    window.close();
+  }
+});
+
+test('every section page has a preload plan', () => {
+  const titles = JSON.parse(readFileSync('src/app/core/section-titles.json', 'utf8'));
+  // The teacher's own symbols and the theme preview are not first pages.
+  const without = Object.keys(titles).filter((name) => !ROUTE_ENTRIES[`/${name}`]);
+  assert.deepEqual(without, ['symbols', 'themes']);
 });
 
 test('inject replaces an earlier snippet instead of adding a second one', () => {
@@ -131,7 +169,7 @@ test('run skips quietly without a stats file', () => {
 });
 
 function allEntries() {
-  const result = {};
+  const result = { 'main-AAA.js': { imports: [] } };
   let n = 0;
   for (const entries of Object.values(ROUTE_ENTRIES)) {
     for (const entryPoint of entries) result[`chunk-${n++}.js`] = { entryPoint, imports: [] };

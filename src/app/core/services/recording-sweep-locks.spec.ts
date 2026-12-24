@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDb } from '../db';
 import { FakeLockManager } from '../testing/fake-locks';
 import { audioBlob } from '../testing/seed';
-import { RecordingRepository, SWEEP_LOCK_NAME } from './recording-repository';
+import { SWEEP_LOCK_NAME, sweepIfOnlyTab } from './only-tab';
+import { RecordingRepository } from './recording-repository';
 import { setupTestDb } from './test-db';
 
 /**
@@ -29,6 +30,10 @@ describe('start-up sweep and the tabs that are open', () => {
   /** One more open tab of the app: its own service, the same database and the same locks. */
   const openTab = () => TestBed.runInInjectionContext(() => new RecordingRepository());
 
+  /** What `app.config.ts` does when that tab starts. */
+  const start = (tab: RecordingRepository, manager: FakeLockManager | undefined) =>
+    sweepIfOnlyTab(async () => () => tab.sweepOrphans(), manager as LockManager | undefined);
+
   /** A clip that nothing uses and that is old enough to be swept. */
   async function oldOrphan(tab: RecordingRepository) {
     const id = await tab.add(audioBlob(1500, Math.floor(Math.random() * 200)), 1000);
@@ -53,7 +58,7 @@ describe('start-up sweep and the tabs that are open', () => {
     const tab = openTab();
     const orphan = await oldOrphan(tab);
 
-    tab.sweepOrphansAtStartup(locks);
+    start(tab, locks);
     await vi.waitFor(async () => expect(await db.recordings.get(orphan)).toBeUndefined());
     await settle();
 
@@ -67,7 +72,7 @@ describe('start-up sweep and the tabs that are open', () => {
       new Promise((resolve) => (finish = () => resolve([]))),
     );
 
-    const returned = tab.sweepOrphansAtStartup(locks);
+    const returned = start(tab, locks);
 
     expect(returned).toBeUndefined();
     await vi.waitFor(async () => expect((await state()).held).toEqual(['exclusive']));
@@ -77,14 +82,14 @@ describe('start-up sweep and the tabs that are open', () => {
 
   it('does not sweep when another tab is already open', async () => {
     const first = openTab();
-    first.sweepOrphansAtStartup(locks);
+    start(first, locks);
     await settle();
     // The first tab's editor holds a clip that is not saved anywhere yet.
     const held = await oldOrphan(first);
 
     const second = openTab();
     const sweep = vi.spyOn(second, 'sweepOrphans');
-    second.sweepOrphansAtStartup(locks);
+    start(second, locks);
     await settle();
 
     expect(sweep).not.toHaveBeenCalled();
@@ -104,14 +109,14 @@ describe('start-up sweep and the tabs that are open', () => {
     const secondSweep = vi.spyOn(second, 'sweepOrphans');
     const thirdSweep = vi.spyOn(third, 'sweepOrphans');
 
-    first.sweepOrphansAtStartup(locks);
-    second.sweepOrphansAtStartup(locks);
+    start(first, locks);
+    start(second, locks);
     // Both tabs queue their shared lock behind the sweep's exclusive one.
     await vi.waitFor(async () =>
       expect(await state()).toEqual({ held: ['exclusive'], pending: ['shared', 'shared'] }),
     );
     // A tab that opens now, in the middle of the sweep, finds the lock taken.
-    third.sweepOrphansAtStartup(locks);
+    start(third, locks);
     await settle();
     expect(thirdSweep).not.toHaveBeenCalled();
 
@@ -129,7 +134,7 @@ describe('start-up sweep and the tabs that are open', () => {
     const orphan = await oldOrphan(tab);
     const sweep = vi.spyOn(tab, 'sweepOrphans');
 
-    expect(() => tab.sweepOrphansAtStartup(undefined)).not.toThrow();
+    expect(() => start(tab, undefined)).not.toThrow();
     await settle();
 
     expect(sweep).not.toHaveBeenCalled();
@@ -142,7 +147,7 @@ describe('start-up sweep and the tabs that are open', () => {
     const tab = openTab();
     const orphan = await oldOrphan(tab);
 
-    tab.sweepOrphansAtStartup();
+    sweepIfOnlyTab(async () => () => tab.sweepOrphans());
 
     await vi.waitFor(async () => expect(await db.recordings.get(orphan)).toBeUndefined());
   });
@@ -151,14 +156,49 @@ describe('start-up sweep and the tabs that are open', () => {
     const tab = openTab();
     vi.spyOn(tab, 'sweepOrphans').mockRejectedValue(new Error('db closed'));
 
-    tab.sweepOrphansAtStartup(locks);
+    start(tab, locks);
     await vi.waitFor(async () => expect(await state()).toEqual({ held: ['shared'], pending: [] }));
 
     const other = openTab();
     const sweep = vi.spyOn(other, 'sweepOrphans');
-    other.sweepOrphansAtStartup(locks);
+    start(other, locks);
     await settle();
     expect(sweep).not.toHaveBeenCalled();
+  });
+
+  it('counts the tab as open even when the code of the sweep never arrives', async () => {
+    const first = openTab();
+    sweepIfOnlyTab(() => Promise.reject(new Error('chunk')), locks as never);
+    await vi.waitFor(async () => expect(await state()).toEqual({ held: ['shared'], pending: [] }));
+    // Its editor holds a clip that is not saved anywhere yet.
+    const held = await oldOrphan(first);
+
+    start(openTab(), locks);
+    await settle();
+
+    expect(await db.recordings.get(held)).toBeDefined();
+  });
+
+  it('calls the sweep off when another tab opened while its code was loading', async () => {
+    const first = openTab();
+    let arrive!: () => void;
+    const code = new Promise<void>((resolve) => (arrive = resolve));
+    sweepIfOnlyTab(async () => {
+      await code;
+      return () => first.sweepOrphans();
+    }, locks as never);
+    await vi.waitFor(async () => expect((await state()).held).toEqual(['exclusive']));
+
+    const second = openTab();
+    start(second, locks);
+    await settle();
+    const held = await oldOrphan(second);
+    arrive();
+
+    await vi.waitFor(async () =>
+      expect(await state()).toEqual({ held: ['shared', 'shared'], pending: [] }),
+    );
+    expect(await db.recordings.get(held)).toBeDefined();
   });
 
   it('survives a lock manager that refuses the request', async () => {
@@ -166,7 +206,7 @@ describe('start-up sweep and the tabs that are open', () => {
     const broken = { request: () => Promise.reject(new DOMException('no', 'SecurityError')) };
     const sweep = vi.spyOn(tab, 'sweepOrphans');
 
-    expect(() => tab.sweepOrphansAtStartup(broken as never)).not.toThrow();
+    expect(() => start(tab, broken as never)).not.toThrow();
     await settle();
 
     expect(sweep).not.toHaveBeenCalled();
