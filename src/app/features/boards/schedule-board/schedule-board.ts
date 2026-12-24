@@ -1,21 +1,37 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Board, ScheduleShowMode } from '../../../core/models';
 import { printSafeBoardColor } from '../color-contrast';
 import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
+import { reducedMotionSignal } from '../board-motion';
 import {
   BoardMode,
+  formatLabelCase,
+  normalizeFontName,
   resolveBoardFontStack,
   resolveItemImage,
   resolveItemLabel,
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
+import { widestWordEms } from '../label-fit';
 import { computeBoardPrintLayout, ScheduleSliceSpec } from '../print-layout';
 import { computeScheduleFocusState } from '../schedule-show';
 import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
 import { VoiceIcon } from '../voice-icon';
+import { scheduleGrid, ScheduleRoom } from './schedule-fit';
 import { ScheduleNowNext, ScheduleStep } from './schedule-now-next';
 import { ScheduleStepMode } from './schedule-step-mode';
 
@@ -30,7 +46,7 @@ import { ScheduleStepMode } from './schedule-step-mode';
     VoiceIcon,
   ],
   templateUrl: './schedule-board.html',
-  styleUrls: ['./schedule-board.scss', './schedule-listen.scss'],
+  styleUrls: ['./schedule-board.scss', './schedule-listen.scss', './schedule-fit.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.mode-show]': 'mode() === "show"',
@@ -148,6 +164,70 @@ export class ScheduleBoard {
     return rows;
   });
 
+  private readonly reducedMotion = reducedMotionSignal();
+  private readonly showList = viewChild<ElementRef<HTMLElement>>('showList');
+  /** Null on a large screen or whiteboard, where the steps stay in one row. */
+  private readonly room = signal<ScheduleRoom | null>(null, {
+    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  });
+  private readonly shownLabels = computed(() => {
+    const { labelPosition, letterCase } = this.style();
+    return this.filledSteps().map((step) =>
+      labelPosition === 'none' ? '' : formatLabelCase(step.label.trim(), letterCase),
+    );
+  });
+  /** On a small screen no word is wider than its card. */
+  protected readonly fitsWords = computed(() => this.mode() === 'show' && this.room() !== null);
+  /** The rows of a horizontal schedule whose steps would be too narrow in one. */
+  protected readonly grid = computed(() => {
+    const room = this.room();
+    if (!room || this.mode() !== 'show') return null;
+    return scheduleGrid(this.shownLabels(), this.style().fontFamily, room);
+  });
+  /** The widest word of a step, in ems. In rows all labels have one size. */
+  protected readonly wordEms = computed(() => {
+    const font = normalizeFontName(this.style().fontFamily);
+    const words = this.shownLabels().map((label) => Math.max(1, widestWordEms(label, font)));
+    return this.grid() ? words.map(() => Math.max(...words)) : words;
+  });
+
+  private readonly currentIndex = computed(() => this.focusState().currentIndex);
+
+  constructor() {
+    afterRenderEffect((onCleanup) => {
+      const list = this.showList()?.nativeElement;
+      if (this.mode() !== 'show' || !list) return;
+      const measure = () => this.room.set(measureRoom(list));
+      measure();
+      if (typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(measure);
+      observer.observe(list);
+      onCleanup(() => observer.disconnect());
+    });
+
+    let shown = false;
+    afterRenderEffect((onCleanup) => {
+      const list = this.showList()?.nativeElement;
+      // Not `focusState()` or `grid()`: they are new after every tick, and ticking another step
+      // must leave the list where the child scrolled it.
+      this.room();
+      const step = this.currentIndex() === null ? null : currentStepOf(list);
+      if (!list || !step) return;
+      keepInView(list, step, shown && !this.reducedMotion());
+      shown = true;
+      if (typeof ResizeObserver === 'undefined') return;
+      // With reduced motion the pictures get their new size a frame after the screen was turned.
+      let height = step.offsetHeight;
+      const observer = new ResizeObserver(() => {
+        if (step.offsetHeight === height) return;
+        height = step.offsetHeight;
+        keepInView(list, step, false);
+      });
+      observer.observe(step);
+      onCleanup(() => observer.disconnect());
+    });
+  }
+
   protected readonly showDonePocket = computed(() => {
     if (!this.showDoneColumn()) {
       return false;
@@ -194,4 +274,36 @@ export class ScheduleBoard {
   protected resetAllDone(): void {
     this.resetAll.emit();
   }
+}
+
+function measureRoom(list: HTMLElement): ScheduleRoom | null {
+  const { innerWidth, innerHeight } = window;
+  if (!list.offsetWidth || (innerWidth > 1366 && innerHeight > 500)) return null;
+  const style = getComputedStyle(list);
+  const px = (value: string) => parseFloat(value) || 0;
+  const rem = px(getComputedStyle(document.documentElement).fontSize) || 16;
+  return {
+    // Not `clientWidth`: a scrollbar must not change the number of columns.
+    width: list.offsetWidth - px(style.paddingLeft) - px(style.paddingRight),
+    height: list.offsetHeight - px(style.paddingTop) - px(style.paddingBottom),
+    gap: px(style.columnGap),
+    font: Math.max(1.4 * rem, 0.041 * innerHeight),
+    rem,
+    meta: Math.max(3 * rem, 0.042 * innerHeight),
+  };
+}
+
+const currentStepOf = (list?: HTMLElement) => list?.querySelector<HTMLElement>('.is-current');
+
+/** Scrolls only the list, and only when a part of the step is outside it. */
+function keepInView(list: HTMLElement, step: HTMLElement, smooth: boolean): void {
+  const box = list.getBoundingClientRect();
+  const { top, bottom, height } = step.getBoundingClientRect();
+  if (top >= box.top && bottom <= box.bottom) return;
+  // Centred, so that the steps after it show too; one taller than the list starts at its top.
+  const offset = Math.max(0, (box.height - height) / 2);
+  list.scrollTo?.({
+    top: list.scrollTop + top - box.top - offset,
+    behavior: smooth ? 'smooth' : 'instant',
+  });
 }

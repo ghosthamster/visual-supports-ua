@@ -20,7 +20,7 @@ export default defineConfig({
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
       testMatch:
-        /(board-voice|core-flows|kid-home|recording|scales|shelter|stored-pictures|talk|undo-delete)\.e2e\.ts$/,
+        /(board-voice|core-flows|kid-home|recording|scales|schedule-horizontal|shelter|stored-pictures|talk|undo-delete)\.e2e\.ts$/,
     },
   ],
   webServer: {

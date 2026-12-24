@@ -297,6 +297,20 @@ app-schedule-board {
     border-radius: 3mm;
   }
 
+  @media (max-width: 640px) {
+    .mode-show .done-pocket {
+      flex: 0 0 auto;
+      flex-direction: row;
+      justify-content: center;
+      gap: 0.75rem;
+      padding: 0.35rem 0.75rem;
+    }
+    .mode-show .done-pocket-box {
+      flex: 0 0 auto;
+      min-height: 0;
+    }
+  }
+
   .done-pocket-title {
     font-weight: 800;
     font-size: 1rem;

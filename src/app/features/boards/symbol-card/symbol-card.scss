@@ -275,7 +275,7 @@
   :host(.mode-show) & {
     overflow-wrap: var(--show-label-wrap, normal);
     word-break: normal;
-    hyphens: auto;
+    hyphens: var(--show-label-hyphens, auto);
   }
   .is-done & {
     color: var(--color-text-muted, #6b7785);

@@ -250,10 +250,6 @@
   &--print { flex-direction: column; align-items: stretch; gap: 4mm; }
 }
 
-@container show-stage (max-aspect-ratio: 1/1) {
-  .schedule-board.mode-show .schedule-list--horizontal { flex-wrap: wrap; justify-content: center; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .schedule-row, .schedule-col { transition: none !important; }
 }

@@ -51,35 +51,3 @@
     }
   }
 }
-
-/* On a phone a row of many steps gets columns too narrow for the listen button. With one on the
-   board the steps keep a width that holds it, and the list wraps (upright) or scrolls (sideways). */
-@media (max-width: 640px), (max-height: 500px) {
-  .schedule-board.mode-show.has-voice {
-    .schedule-list--horizontal {
-      max-height: 100%;
-      box-sizing: border-box;
-      justify-content: safe center;
-    }
-    .schedule-col,
-    .schedule-col.is-current,
-    .schedule-col.is-done-step {
-      min-width: 7rem;
-      --show-card-height: 15rem;
-    }
-  }
-}
-@media (max-width: 640px) and (min-height: 500.02px) {
-  .schedule-board.mode-show.has-voice .schedule-list--horizontal {
-    align-items: flex-end;
-    align-content: safe center;
-  }
-}
-@media (max-height: 500px) {
-  .schedule-board.mode-show.has-voice
-    :is(.schedule-col, .schedule-col.is-current, .schedule-col.is-done-step) {
-    min-width: 9rem;
-    /* What is left under the title, the number and «Зараз». */
-    --show-card-height: max(11rem, calc(100cqb - 11rem));
-  }
-}
