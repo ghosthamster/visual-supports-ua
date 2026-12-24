@@ -58,7 +58,9 @@ describe('the child screen in backups', () => {
     // A new device: nothing in the database or the browser storage.
     await backups.clearAll();
     kid.setTiles([]);
-    expect(await backups.importBackup(asFile(file), 'merge')).toBe('restored');
+    expect(await backups.importBackup(asFile(file), 'merge')).toMatchObject({
+      kidHome: 'restored',
+    });
     expect(ids()).toEqual(['timer:120', `board:${boardId}`, 'games']);
     kid.reloadFromStorage();
     expect(ids()).toHaveLength(3);
@@ -98,7 +100,9 @@ describe('the child screen in backups', () => {
     'restores the rest of a file with %j',
     async (kidHome) => {
       const file = { ...(await exported()), schemaVersion: 10, kidHome };
-      expect(await backups.importBackup(asFile(file), 'replace')).toBe('none');
+      expect(await backups.importBackup(asFile(file), 'replace')).toMatchObject({
+        kidHome: 'none',
+      });
       expect(await db.boards.count()).toBe(1);
     },
   );
@@ -107,9 +111,11 @@ describe('the child screen in backups', () => {
     kid.setTiles([createBoardTile(boardId)]);
     const file = await exported();
     kid.setTiles([GAMES_TILE]);
-    expect(await backups.importBackup(asFile(file), 'merge')).toBe('kept');
+    expect(await backups.importBackup(asFile(file), 'merge')).toMatchObject({ kidHome: 'kept' });
     expect(ids()).toEqual(['games']);
-    expect(await backups.importBackup(asFile(file), 'replace')).toBe('restored');
+    expect(await backups.importBackup(asFile(file), 'replace')).toMatchObject({
+      kidHome: 'restored',
+    });
     expect(ids()).toEqual([`board:${boardId}`]);
   });
 
@@ -117,14 +123,16 @@ describe('the child screen in backups', () => {
     kid.setTiles([GAMES_TILE]);
     const file = await exported();
     kid.setTiles([createBoardTile('deleted')]);
-    expect(await backups.importBackup(asFile(file), 'merge')).toBe('restored');
+    expect(await backups.importBackup(asFile(file), 'merge')).toMatchObject({
+      kidHome: 'restored',
+    });
     expect(ids()).toEqual(['games']);
   });
 
   it('keeps the tiles that still work after a full restore of an older file', async () => {
     const old = { ...(await exported()), schemaVersion: 9 };
     kid.setTiles([createBoardTile(boardId), createBoardTile('other'), GAMES_TILE]);
-    expect(await backups.importBackup(asFile(old), 'replace')).toBe('none');
+    expect(await backups.importBackup(asFile(old), 'replace')).toMatchObject({ kidHome: 'none' });
     expect(ids()).toEqual([`board:${boardId}`, 'games']);
   });
 
@@ -135,10 +143,12 @@ describe('the child screen in backups', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError');
     });
-    expect(await backups.importBackup(asFile(file), 'merge')).toBe('unsaved');
+    expect(await backups.importBackup(asFile(file), 'merge')).toMatchObject({ kidHome: 'unsaved' });
     expect(ids()).toEqual(['games']);
     // The same tiles again: they are on the screen, but still not stored.
-    expect(await backups.importBackup(asFile(file), 'replace')).toBe('unsaved');
+    expect(await backups.importBackup(asFile(file), 'replace')).toMatchObject({
+      kidHome: 'unsaved',
+    });
   });
 
   it('never puts the running child session into the file', async () => {

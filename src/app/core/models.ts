@@ -1,4 +1,5 @@
 import type { KidHomeConfig } from '../features/kid-home/kid-home-config';
+import type { ContentEdit } from './content-edit';
 import type { KeyringSet } from './keyring';
 import type { NumberShapeSettings } from './number-shapes';
 import type { Passport } from './passport';
@@ -119,6 +120,7 @@ export interface Board {
   childProfileId?: string;
   createdAt: number;
   updatedAt: number;
+  contentEdit?: ContentEdit;
 }
 
 export interface ChildProfile {
@@ -187,6 +189,7 @@ export interface Story {
   autoRead?: boolean;
   createdAt: number;
   updatedAt: number;
+  contentEdit?: ContentEdit;
 }
 
 export const ARASAAC_ATTRIBUTION =

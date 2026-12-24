@@ -140,7 +140,7 @@ export type SharedBoardItem = Omit<BoardItem, 'recordingId'>;
 /** A board without anything personal or local: no id, dates, child profile or voice recordings. */
 export type SharedBoard = Omit<
   Board,
-  'id' | 'createdAt' | 'updatedAt' | 'childProfileId' | 'items' | 'reward'
+  'id' | 'createdAt' | 'updatedAt' | 'contentEdit' | 'childProfileId' | 'items' | 'reward'
 > & { items: SharedBoardItem[]; reward?: SharedBoardItem };
 
 export interface SharePayload {
@@ -191,7 +191,10 @@ export interface TalkSharePayload {
 }
 
 /** A scale without ids, dates or voice recordings. A level without a picture keeps its words. */
-export type SharedScale = Omit<Scale, 'id' | 'createdAt' | 'updatedAt' | 'levels'> & {
+export type SharedScale = Omit<
+  Scale,
+  'id' | 'createdAt' | 'updatedAt' | 'contentEdit' | 'levels'
+> & {
   levels: Omit<ScaleLevel, 'recordingId'>[];
 };
 
@@ -203,7 +206,10 @@ export interface ScaleSharePayload {
 }
 
 /** A set of keyring cards without ids and dates. A card without a picture keeps its word. */
-export type SharedKeyring = Omit<KeyringSet, 'id' | 'createdAt' | 'updatedAt' | 'cards'> & {
+export type SharedKeyring = Omit<
+  KeyringSet,
+  'id' | 'createdAt' | 'updatedAt' | 'contentEdit' | 'cards'
+> & {
   cards: { symbolId: string | null; label: string }[];
 };
 

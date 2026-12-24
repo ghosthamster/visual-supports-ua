@@ -243,7 +243,7 @@ describe('teacher recordings', () => {
 
     it('accepts v4 backups (no recordings) and upgrades them', async () => {
       const old = new Blob([JSON.stringify({ ...empty, schemaVersion: 4, recordings: undefined })]);
-      await expect(backups.importBackup(old, 'replace')).resolves.toBe('none');
+      await expect(backups.importBackup(old, 'replace')).resolves.toEqual({ kidHome: 'none' });
     });
 
     const good = {
@@ -308,9 +308,9 @@ describe('teacher recordings', () => {
           durationMs: 10_500,
           audioBase64: `data:${mimeType};base64,` + toBase64(bytes),
         };
-        await expect(backups.importBackup(file({ recordings: [clip] }), 'replace')).resolves.toBe(
-          'none',
-        );
+        await expect(
+          backups.importBackup(file({ recordings: [clip] }), 'replace'),
+        ).resolves.toEqual({ kidHome: 'none' });
       }
     });
 
@@ -327,9 +327,9 @@ describe('teacher recordings', () => {
       await expect(
         backups.importBackup(file({ recordings: [good, good] }), 'replace'),
       ).rejects.toThrow('пошкоджено');
-      await expect(backups.importBackup(file({ recordings: [good] }), 'replace')).resolves.toBe(
-        'none',
-      );
+      await expect(backups.importBackup(file({ recordings: [good] }), 'replace')).resolves.toEqual({
+        kidHome: 'none',
+      });
     });
 
     it('rejects a talk cell or level with a non-string recordingId', async () => {

@@ -238,7 +238,7 @@ describe('backup import validation', () => {
         boardColor,
       };
       const result = backups.importBackup(file({ ...empty, childProfiles: [profile] }), 'replace');
-      if (ok) await expect(result).resolves.toBe('none');
+      if (ok) await expect(result).resolves.toEqual({ kidHome: 'none' });
       else await expect(result).rejects.toThrow('пошкоджено');
     });
   });

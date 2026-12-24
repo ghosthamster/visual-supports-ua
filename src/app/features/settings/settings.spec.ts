@@ -9,7 +9,7 @@ import { SettingsService } from '../../core/services/settings.service';
 import { VoiceDownloadService } from '../../core/services/voice-download.service';
 import { button, enter, setupDialogs } from '../library/test-controls';
 import { Settings } from './settings';
-import { DOWNLOAD_URL_LIFETIME_MS } from './backup-panel';
+import { DOWNLOAD_URL_LIFETIME_MS, fileStamp } from './backup-panel';
 
 describe('Settings', () => {
   /** The offline-voice section has its own spec; here it must not touch the network. */
@@ -81,8 +81,12 @@ describe('Settings', () => {
       keyringSets: 4,
       recordingsOmitted: 0,
       kidTiles: 0,
+      merge: { fresh: 0, differing: [] },
     });
-    backup.importBackup.mockResolvedValue('none');
+    backup.importBackup.mockResolvedValue({
+      kidHome: 'none',
+      merged: { added: 0, replaced: [], kept: 0, copies: 0 },
+    });
     backup.localCounts.mockResolvedValue({
       boards: 7,
       stories: 8,
@@ -290,7 +294,7 @@ describe('Settings', () => {
     await vi.advanceTimersByTimeAsync(DOWNLOAD_URL_LIFETIME_MS);
     expect(revoke).toHaveBeenCalledTimes(1);
     expect(revoke).toHaveBeenCalledWith('blob:download');
-    expect(link?.download).toMatch(/^vizualni-pidtrymky-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(link?.download).toMatch(/^vizualni-pidtrymky-\d{4}-\d{2}-\d{2}-\d{4}\.json$/);
   });
 
   it('shows validated counts before merging and keeps local defaults', async () => {
@@ -303,19 +307,99 @@ describe('Settings', () => {
     expect(dialog().textContent).toContain('нічого не видалить на цьому пристрої');
     expect(backup.importBackup).not.toHaveBeenCalled();
     await click('Об’єднати');
-    expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
+    expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge', 'newer');
     expect(settings.load).toHaveBeenCalledTimes(1);
     expect(dialog()).toBeNull();
   });
 
   it('says what became of the child screen', async () => {
     expect(root.textContent).toContain('плитки дитячого екрана');
-    backup.importBackup.mockResolvedValueOnce('kept');
+    backup.importBackup.mockResolvedValueOnce({
+      kidHome: 'kept',
+      merged: { added: 0, replaced: [], kept: 0, copies: 0 },
+    });
     await pickFile();
     await click('Об’єднати');
     expect(root.textContent).toContain(
-      'Дані відновлено. Плитки дитячого екрана лишилися ті, що були на цьому пристрої.',
+      'Дані об’єднано. Додано нових: 0. Плитки дитячого екрана лишилися ті, що були на цьому пристрої.',
     );
+  });
+
+  describe('when some items differ', () => {
+    const differing = [
+      { kind: 'boards', title: 'Ранок', newer: 'file' },
+      { kind: 'passports', title: 'Марійка', newer: 'here' },
+    ];
+    beforeEach(async () => {
+      const counts = await backup.inspectBackup();
+      backup.inspectBackup.mockResolvedValue({ ...counts, merge: { fresh: 2, differing } });
+      await pickFile();
+    });
+    const words = (element: Element) => element.textContent!.replace(/\s+/g, ' ');
+
+    it('names them, says which is newer and asks once for all of them', () => {
+      expect(words(dialog())).toContain('Нових у копії: 2. Відрізняються від ваших: 2.');
+      expect([...dialog().querySelectorAll('li')].map((li) => words(li).trim())).toEqual([
+        '«Ранок», дошка: новіше в копії',
+        '«Марійка», паспорт: новіше тут',
+      ]);
+      const radios = [...dialog().querySelectorAll<HTMLInputElement>('input[type=radio]')];
+      expect(radios.map(({ checked }) => checked)).toEqual([true, false, false]);
+      expect(words(dialog())).toContain('Ваших старіших версій буде замінено: 1');
+      expect(words(dialog())).not.toContain('нічого не видалить');
+    });
+
+    it('passes the choice on, and starts with the newer ones for the next file', async () => {
+      const [, , both] = dialog().querySelectorAll<HTMLInputElement>('input[type=radio]');
+      both.click();
+      await fixture.whenStable();
+      await click('Об’єднати');
+      expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge', 'both');
+      await pickFile();
+      expect(dialog().querySelector<HTMLInputElement>('input[type=radio]')!.checked).toBe(true);
+    });
+
+    it('says how many were added, replaced and kept', async () => {
+      backup.importBackup.mockResolvedValueOnce({
+        kidHome: 'none',
+        merged: { added: 2, replaced: ['Ранок'], kept: 1, copies: 0 },
+      });
+      await click('Об’єднати');
+      expect(root.textContent).toContain(
+        'Додано нових: 2. Замінено новішими з копії: 1 («Ранок»). Залишено ваших, що відрізнялися: 1.',
+      );
+    });
+  });
+
+  it('keeps the dialog open and busy, and warns on closing the tab, until the work is done', async () => {
+    let finish!: (value: object) => void;
+    backup.importBackup.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const closing = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    await pickFile();
+    expect(closing()).toBe(false);
+    button(root, 'Об’єднати').click();
+    fixture.detectChanges();
+    const review = dialog();
+    expect(review.getAttribute('aria-busy')).toBe('true');
+    expect(review.querySelector('[role=status]')!.textContent).toContain('Обробляємо дані');
+    expect([...review.querySelectorAll('button')].every(({ disabled }) => disabled)).toBe(true);
+    const escape = new Event('cancel', { cancelable: true });
+    review.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(closing()).toBe(true);
+    finish({ kidHome: 'none' });
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    await fixture.whenStable();
+    expect(closing()).toBe(false);
+    expect(root.textContent).toContain('Дані відновлено.');
+  });
+
+  it('names the file by date and time, so two copies of a day differ', () => {
+    expect(fileStamp(new Date(2026, 11, 4, 9, 5))).toBe('2026-12-04-0905');
   });
 
   it('ignores a late close event from a previous review once the dialog is open again', async () => {
@@ -329,7 +413,7 @@ describe('Settings', () => {
     expect(dialog()).toBe(review);
     expect(review.textContent).toMatch(/дошок — 3, символів — 45/);
     await click('Об’єднати');
-    expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge');
+    expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge', 'newer');
   });
 
   it('allows cancellation and requires a separate confirmation for replacement', async () => {
@@ -348,7 +432,7 @@ describe('Settings', () => {
     await fixture.whenStable();
     settings.load.mockResolvedValueOnce({ ...defaults, fontFamily: 'Andika' });
     await click('Підтвердити заміну');
-    expect(backup.importBackup).toHaveBeenCalledWith(file, 'replace');
+    expect(backup.importBackup).toHaveBeenCalledWith(file, 'replace', 'newer');
     expect(root.querySelector<HTMLSelectElement>('[name=font]')?.value).toBe('Andika');
   });
 

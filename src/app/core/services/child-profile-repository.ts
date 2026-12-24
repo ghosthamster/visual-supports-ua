@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
+import { stampedAside } from '../content-edit';
 import type { ChildProfile } from '../models';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
@@ -46,16 +47,18 @@ export class ChildProfileRepository {
       await boards
         .where('childProfileId')
         .equals(id)
-        .modify((board) => {
-          delete board.childProfileId;
-          board.updatedAt = Math.max(now, board.updatedAt + 1);
+        .modify((board, ref) => {
+          const next = { ...board };
+          delete next.childProfileId;
+          ref.value = stampedAside(board, next, Math.max(now, board.updatedAt + 1));
         });
       await stories
         .where('childProfileId')
         .equals(id)
-        .modify((story) => {
-          delete story.childProfileId;
-          story.updatedAt = Math.max(now, story.updatedAt + 1);
+        .modify((story, ref) => {
+          const next = { ...story };
+          delete next.childProfileId;
+          ref.value = stampedAside(story, next, Math.max(now, story.updatedAt + 1));
         });
       await childProfiles.delete(id);
     });

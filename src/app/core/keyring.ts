@@ -1,3 +1,4 @@
+import type { ContentEdit } from './content-edit';
 import type { LabelPosition, LetterCase } from './models';
 import { type PictureSwap, swapPicture } from './picture-swap';
 
@@ -49,6 +50,7 @@ export interface KeyringSet {
   sides: KeyringSides;
   createdAt: number;
   updatedAt: number;
+  contentEdit?: ContentEdit;
 }
 
 export const KEYRING_SET_DEFAULTS = {

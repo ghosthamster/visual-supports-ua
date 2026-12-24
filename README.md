@@ -143,7 +143,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   «Дитячий екран», where a finished item leads back to the tiles) with guarded exit that the installed app reopens after a relaunch (its tiles go
   into backups, schema 10; an empty setup page offers games, the timer and ready boards and stories
   to begin with), custom symbols and photos (`/symbols`), 4 colour themes +
-  auto (`/themes`), and voice, profile, and backup settings (`/settings`).
+  auto (`/themes`), and voice, profile, and backup settings (`/settings`). Merging a backup from another
+  device compares when the content was last edited (a ticked step is not an edit), lists the items that
+  differ and asks once: keep the newer ones, mine, or both.
 
 ## Voice files and read-aloud
 

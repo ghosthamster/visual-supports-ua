@@ -1,3 +1,4 @@
+import type { ContentEdit } from './content-edit';
 import { type PictureSwap, swapPicture } from './picture-swap';
 
 export const FITZGERALD_GROUPS = ['people', 'actions', 'nouns', 'emotions', 'requests'] as const;
@@ -24,6 +25,7 @@ export interface TalkBoard {
   sentence: boolean;
   createdAt: number;
   updatedAt: number;
+  contentEdit?: ContentEdit;
 }
 
 // Include hidden cells so resizing cannot bring back a deleted symbol.

@@ -32,7 +32,7 @@ describe('replacing a picture everywhere', () => {
   };
   /** Everything but the library itself, without dates. */
   const items = async () => {
-    const { symbols, ...rest } = await snapshot(db, ['updatedAt']);
+    const { symbols, ...rest } = await snapshot(db, ['updatedAt', 'contentEdit']);
     return symbols && rest;
   };
 

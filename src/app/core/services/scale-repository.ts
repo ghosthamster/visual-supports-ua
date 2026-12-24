@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
+import { stamped, withoutContentEdit } from '../content-edit';
 import type { SymbolRecord } from '../models';
 import {
   clearScaleSymbol,
@@ -122,7 +123,6 @@ export class ScaleRepository {
           .map((level) =>
             level.symbolId && missing.has(level.symbolId) ? { ...level, symbolId: null } : level,
           ),
-        updatedAt: Math.max(Date.now(), current.updatedAt + 1),
       };
       // A spare level may outlive a shared recording deleted by another owner's cleanup.
       const recordingIds = recordingIdsOf(normalized.levels);
@@ -137,7 +137,8 @@ export class ScaleRepository {
       if (!validScale(normalized)) {
         throw new Error('Перевірте назву шкали та підписи рівнів.');
       }
-      await scales.put(normalized);
+      const saved = stamped(current, normalized);
+      await scales.put(saved);
       // Recordings of replaced or removed levels go in the same transaction as the save, unless
       // the editor still holds them (levels cut off by a lower level count can be restored).
       const kept = new Set([
@@ -148,7 +149,7 @@ export class ScaleRepository {
         this.db,
         recordingIdsOf(current.levels).filter((id) => !kept.has(id)),
       );
-      return normalized;
+      return saved;
     });
   }
 
@@ -160,7 +161,7 @@ export class ScaleRepository {
       if (!scale) throw new Error('Шкалу вже видалено.');
       const now = Date.now();
       const copy: Scale = {
-        ...scale,
+        ...withoutContentEdit(scale),
         id: newId(),
         title: copyTitle(scale.title, MAX_SCALE_TITLE_LENGTH),
         createdAt: now,

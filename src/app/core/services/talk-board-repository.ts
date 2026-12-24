@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
+import { stamped, withoutContentEdit } from '../content-edit';
 import type { SymbolRecord } from '../models';
 import { recordingIdsOf } from '../recording';
 import { grid, GRID_SIZES, TalkBoard, validTalkBoard } from '../talk-board';
@@ -86,7 +87,7 @@ export class TalkBoardRepository {
       const foundClips = clipIds.length
         ? new Set(await recordings.where('id').anyOf(clipIds).primaryKeys())
         : new Set<string>();
-      const saved: TalkBoard = {
+      const saved: TalkBoard = stamped(current, {
         ...board,
         title: board.title.trim(),
         cells: cells.map((cell) => {
@@ -95,8 +96,7 @@ export class TalkBoardRepository {
           delete copy.recordingId;
           return copy;
         }),
-        updatedAt: Math.max(Date.now(), current.updatedAt + 1),
-      };
+      });
       await talkBoards.put(saved);
       // Clips of replaced, removed or emptied cells go too, unless another owner still uses them.
       const kept = new Set(recordingIdsOf(saved.cells));
@@ -118,7 +118,7 @@ export class TalkBoardRepository {
       if (!board) throw new Error('Дошку вже видалено.');
       const now = Date.now();
       const copy: TalkBoard = {
-        ...board,
+        ...withoutContentEdit(board),
         id: newId(),
         title: copyTitle(board.title, MAX_TITLE_LENGTH),
         createdAt: now,
