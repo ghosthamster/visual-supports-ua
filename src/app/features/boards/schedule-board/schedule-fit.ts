@@ -23,6 +23,8 @@ export interface ScheduleGrid {
 const CARD_SIDES = 30;
 /** The gaps, padding and border over and under a card's picture and label. */
 const CARD_ENDS = 44;
+/** Label size in rem that `schedule-fit.scss` never goes below. */
+const MIN_FONT = 0.7;
 /** A smaller picture is hard to recognise: from here on the list scrolls instead. */
 const MIN_PICTURE = 88;
 
@@ -43,20 +45,28 @@ export function scheduleGrid(
   const inOneRow = Math.floor((room.width + room.gap) / (minWidth + room.gap));
   if (count <= inOneRow) return null;
 
+  // Two columns even on the narrowest phone, unless they would break a word in the middle. Phone
+  // cards have less padding (`schedule-fit.scss`).
+  const half = (room.width - room.gap) / 2 - (0.6 * room.rem + 12);
+  const single = word * MIN_FONT * room.rem > half;
+  const most = single ? 1 : Math.max(2, inOneRow);
+
   let best: (ScheduleGrid & { rows: number; score: number }) | undefined;
-  // Two columns even on the narrowest phone: a single one would no longer be a horizontal schedule.
-  for (let columns = 2; columns <= Math.max(2, inOneRow); columns++) {
+  for (let columns = single ? 1 : 2; columns <= most; columns++) {
     const rows = Math.ceil(count / columns);
     const inner = (room.width - (columns - 1) * room.gap) / columns - CARD_SIDES;
     const size = Math.min(room.font, inner / Math.max(1, word));
-    const lines = Math.max(0, ...labels.map((label) => textLines(label, font, inner / size)));
-    const extras = room.meta + CARD_ENDS + (Number.isFinite(lines) ? lines : 3) * size * 1.15;
+    // `inner / size` alone may round to just under the widest word, which then would not fit.
+    const ems = Math.max(word, inner / size);
+    const lines = Math.max(0, ...labels.map((label) => textLines(label, font, ems)));
+    const extras = room.meta + CARD_ENDS + lines * size * 1.15;
     const share = (room.height - (rows - 1) * room.gap) / rows - extras;
     const fits = share >= MIN_PICTURE;
     const score = Math.min(inner, Math.max(share, MIN_PICTURE));
     if (!best || score > best.score || (score === best.score && rows < best.rows)) {
-      // A scrolling list shows at least one whole step at a time.
-      const height = fits ? share : Math.max(room.height - extras, 72);
+      // A scrolling list shows at least one whole step at a time; a single column, two of them.
+      const shown = single ? (room.height - room.gap) / 2 : room.height;
+      const height = fits ? share : Math.max(shown - extras, single ? MIN_PICTURE : 72);
       best = { columns, rows, score, picture: Math.floor(Math.min(inner, height)) };
     }
   }

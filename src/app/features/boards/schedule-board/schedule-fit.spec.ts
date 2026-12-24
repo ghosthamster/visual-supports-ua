@@ -42,7 +42,28 @@ describe('scheduleGrid', () => {
   it('has two columns on a phone, however long the words are', () => {
     expect(grid(8, phone)?.columns).toBe(2);
     expect(grid(8, narrow)?.columns).toBe(2);
-    expect(scheduleGrid(Array(3).fill('Ы'.repeat(40)), 'Andika', narrow)?.columns).toBe(2);
+  });
+
+  it('has one column where two would break a word in the middle', () => {
+    const capitals = DAY.map((label) => label.toUpperCase());
+    expect(scheduleGrid(capitals, 'Nunito', phone)?.columns).toBe(2);
+    const single = scheduleGrid(capitals, 'Nunito', narrow)!;
+    expect(single.columns).toBe(1);
+    // Two steps at a time stay on the screen, with pictures a child recognises.
+    expect(2 * (single.picture + narrow.meta + 44)).toBeLessThan(narrow.height);
+    expect(single.picture).toBeGreaterThanOrEqual(88);
+    // The app's root size is 18 px.
+    const real = { ...phone, width: 314, rem: 18 };
+    expect(scheduleGrid(['ФІЗКУЛЬТХВИЛИНКА', 'ГРА'], 'Nunito', real)?.columns).toBe(1);
+  });
+
+  it('counts the lines of a label the same whatever the rounding', () => {
+    // The widest word fills its card exactly: a fraction of a pixel must not make it too wide.
+    const picture = (width: number) => grid(10, { ...tablet, width })!.picture;
+    for (let width = 700; width < 1200; width++) {
+      const change = Math.abs(picture(width) - picture(width + 0.001));
+      expect(change, `${width}px`).toBeLessThanOrEqual(1);
+    }
   });
 
   it('works without labels', () => {
