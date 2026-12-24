@@ -169,7 +169,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - Show mode follows the stored board live (`follow` in `BoardSession`): it draws only what differs
     from the screen and never writes. A tap that meets a newer version is stored for the same step at
     its new place (`boards/same-step.ts`: cards have no id), or not at all when the step is gone. A
-    schedule keeps the element of a step (`step.key`), and with it the focus.
+    schedule keeps the element of a step (`step.key`), and with it the focus. For 400 ms after an edit
+    has put other cards on the screen a finger's tap does nothing (`rearranged`).
   - A plain `<img>` in a show view gets `appHideBroken` (`core/hide-broken-picture.ts`): a picture that
     does not load is hidden, keeps its place and is asked for again when online. The pictures of the
     calming scales ship with the app (`public/pictograms`, `core/bundled-pictures.ts`, about 200 kB); a

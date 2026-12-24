@@ -123,6 +123,8 @@ test('two windows in show mode keep the same ticks', async ({ page }) => {
 test('a tap on an old version ticks the same step of the new one', async ({ page }) => {
   await page.goto('/board/day/show');
   await expect(card(page, 'читати')).toHaveAttribute('aria-pressed', 'true');
+  // The page still reads the board once more when it begins to watch it.
+  await page.waitForTimeout(1000);
   await editSilently(page, ['p5', 'p1', 'p3', 'p4']);
   expect(await words(page)).toEqual(['снідати', 'чистити зуби', 'читати', 'гуляти']);
   await card(page, 'читати').click();
