@@ -142,8 +142,11 @@ test('«Зараз і далі» and «По одному кроку» have a but
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
     }
   }
-  await page.getByRole('button', { name: 'Готово, далі' }).click();
+  // An arrow key moves on from the listen button too, which goes away with its step.
+  await listen.focus();
+  await page.keyboard.press('ArrowRight');
   await expect(page.getByText('Крок 2 з 3')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Готово, далі' })).toBeFocused();
   await expect(listen).toHaveCount(0);
   expect(voice()).toBe(heard);
 });

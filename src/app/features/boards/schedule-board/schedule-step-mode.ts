@@ -214,6 +214,14 @@ export class ScheduleStepMode {
     this.timers.add(timer);
   }
 
+  /** The voice of the step ends with it, and its listen button must not take the focus along. */
+  private leaveStep(): void {
+    this.hear.emit(null);
+    if (this.document.activeElement?.classList.contains('step-hear')) {
+      this.nextBtn()?.nativeElement.focus({ preventScroll: true });
+    }
+  }
+
   protected next(): void {
     const steps = this.filledSteps();
     const position = this.position();
@@ -222,13 +230,13 @@ export class ScheduleStepMode {
     if (!step.item.done) this.toggleDone.emit(step.index);
     const done = steps.map((entry) => !!entry.item.done);
     done[position] = true;
-    this.hear.emit(null);
+    this.leaveStep();
     this.chosen.set(nextPosition(done, position));
   }
 
   protected back(): void {
     const target = Math.max(0, this.position() - 1);
-    this.hear.emit(null);
+    this.leaveStep();
     this.chosen.set(target);
     // «Назад» is disabled on the first step; do not leave the keyboard on a dead button.
     const back = this.backBtn()?.nativeElement;
