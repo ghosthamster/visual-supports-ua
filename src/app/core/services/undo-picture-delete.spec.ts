@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contentTime } from '../content-edit';
 import type { AppDb } from '../db';
+import { backupSchemaVersionFor } from '../models';
 import { assertIntegrity } from '../testing/integrity';
 import { audioBlob, PHOTO_ID, photoRecord, seedRichData, snapshot } from '../testing/seed';
 import { BoardConflictError, BoardRepository } from './board-repository';
@@ -72,6 +73,35 @@ describe('deleting a picture', () => {
     await assertIntegrity(db);
     expect((await undo()).skipped).toBe(0);
     expect(await all()).toEqual(before);
+  });
+
+  it.each([
+    ['the cancelled step', 0, [{}, {}, {}], 5],
+    ['the step in its stead', 1, [{ cancelled: true }, { replaces: true }, {}], 12],
+  ])('keeps the marks of a changed plan right: %s', async (_, at, marks, schema) => {
+    const items = [
+      { symbolId: 'photo:a', done: false, cancelled: true as const },
+      { symbolId: 'photo:b', done: false, replaces: true as const },
+      { symbolId: 'photo:c', done: false },
+    ];
+    for (const { symbolId } of items) await db.symbols.add({ ...photoRecord(3), id: symbolId });
+    const board = await TestBed.inject(BoardRepository).create('schedule', {}, (empty) => ({
+      ...empty,
+      items,
+    }));
+    const stored = async () => (await db.boards.get(board.id))!;
+    expect((await stored()).items).toEqual(items);
+    const undo = (await remove(items[at].symbolId))!;
+    expect((await stored()).items).toEqual(
+      items.map(({ symbolId }, i) => ({
+        symbolId: i === at ? null : symbolId,
+        done: false,
+        ...marks[i],
+      })),
+    );
+    expect(backupSchemaVersionFor([await stored()])).toBe(schema);
+    expect((await undo()).skipped).toBe(0);
+    expect((await stored()).items).toEqual(items);
   });
 
   it('gives back a picture that is used nowhere', async () => {
