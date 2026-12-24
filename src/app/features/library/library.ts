@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
   effect,
   inject,
@@ -263,7 +264,10 @@ export class Library {
     if (this.returning) this.returnToPlace();
   }
 
-  /** The router scrolls back before the boards are read, when the page is still short. */
+  /**
+   * The router scrolls back before the boards are read, when the page is still short. A teacher who
+   * has started to scroll or to use the page meanwhile is not moved any more.
+   */
   private returnToPlace(): void {
     const scroller = inject(ViewportScroller);
     const place = toSignal(
@@ -273,13 +277,24 @@ export class Library {
         map(({ position }) => position),
       ),
     );
+    const moved = new AbortController();
+    for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
+      this.document.addEventListener(type, () => moved.abort(), {
+        passive: true,
+        signal: moved.signal,
+      });
+    inject(DestroyRef).onDestroy(() => moved.abort());
     const restored = effect(() => {
       const position = place();
       if (!position || !this.boards()) return;
       restored.destroy();
-      afterNextRender(() => scroller.scrollToPosition(position, { behavior: 'instant' }), {
-        injector: this.injector,
-      });
+      afterNextRender(
+        () => {
+          if (!moved.signal.aborted) scroller.scrollToPosition(position, { behavior: 'instant' });
+          moved.abort();
+        },
+        { injector: this.injector },
+      );
     });
   }
 

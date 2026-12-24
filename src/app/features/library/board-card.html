@@ -72,7 +72,15 @@
           <button type="button" class="quiet" [attr.aria-disabled]="busy()" (click)="startCopy()">
             Дублювати
           </button>
-          <button type="button" class="quiet" (click)="share.open()">Поділитися</button>
+          <!-- The menu closes when a copy is made, and an open share dialog would go with it. -->
+          <button
+            type="button"
+            class="quiet"
+            [attr.aria-disabled]="busy()"
+            (click)="busy() || share.open()"
+          >
+            Поділитися
+          </button>
           <button type="button" class="quiet" (click)="editing.set(true); error.set('')">
             Перейменувати
           </button>
