@@ -24,6 +24,7 @@ import {
   SymbolLabelMap,
 } from '../board-ui.types';
 import { boardPaper, paperScale } from '../print-layout';
+import { MissingPictures } from '../missing-pictures';
 import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
 
@@ -60,6 +61,7 @@ export class TokenBoard implements OnDestroy {
   readonly rewardPick = output<void>();
   readonly resetAll = output<void>();
 
+  private readonly missing = inject(MissingPictures);
   private readonly taps = new RepeatedTap();
   private prevEarned: boolean[] = [];
   private initializedEarned = false;
@@ -97,6 +99,11 @@ export class TokenBoard implements OnDestroy {
 
   /** The address of the token picture that did not load: a star stands in for it. */
   protected readonly failedTokenUrl = signal<string | null>(null);
+
+  protected onTokenError(): void {
+    this.failedTokenUrl.set(this.tokenImageUrl());
+    this.missing.report();
+  }
 
   protected readonly tokenImageUrl = computed(() => {
     const shape = this.tokenShape();
