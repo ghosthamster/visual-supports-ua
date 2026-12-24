@@ -259,6 +259,8 @@ function validItem(item: BoardItem): boolean {
     optionalString(item.heading) &&
     optionalString(item.recordingId) &&
     item.recordingId !== '' &&
+    (item.cancelled === undefined || item.cancelled === true) &&
+    (item.replaces === undefined || item.replaces === true) &&
     isOptionalHexColor(item.color)
   );
 }
@@ -408,6 +410,8 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   [9, (file) => ({ ...file, schemaVersion: 10 })],
   // Version 11 only adds the optional `recordingId` of board cards.
   [10, (file) => ({ ...file, schemaVersion: 11 })],
+  // Version 12 only adds the optional `cancelled` and `replaces` of board cards.
+  [11, (file) => ({ ...file, schemaVersion: 12 })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -452,9 +456,7 @@ function parseBackup(text: string) {
   if (backup.schemaVersion > BACKUP_SCHEMA_VERSION) {
     throw new Error('Файл створено новішою версією застосунку.');
   }
-  // Such a file never says «this card has no recording»: the app that wrote it either did not know
-  // of them, or had none on any board.
-  const withoutBoardRecordings = backup.schemaVersion < BACKUP_BOARD_RECORDING_SCHEMA_VERSION;
+  const { schemaVersion } = backup;
   try {
     backup = migrate(backup);
     const { settings, boards, stories, talkBoards = [], scales, childProfiles } = backup;
@@ -483,6 +485,12 @@ function parseBackup(text: string) {
     ) {
       throw new Error(invalidBackup);
     }
+
+    // Such a file never says «this card has no recording»: the app that wrote it either did not know
+    // of them, or had none on any board.
+    const withoutBoardRecordings =
+      schemaVersion < BACKUP_BOARD_RECORDING_SCHEMA_VERSION ||
+      !boards.some((board) => boardRecordingIds(board).length);
 
     const symbols: SymbolRecord[] = backup.symbols.map(({ imageBase64, ...symbol }) =>
       imageBase64 === undefined || !safeSymbolImage(imageBase64)

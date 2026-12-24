@@ -24,6 +24,7 @@ import { KidHomeStore } from '../kid-home/kid-home-store';
 import { copyMadeText, CopyForDialog } from '../child-profile/copy-for-dialog';
 import { ShareDialog } from '../share/share-dialog';
 import { PreviewSymbol } from './preview-symbol';
+import { isCancelled, hasPlanChange } from '../../core/plan-change';
 import { templates } from './templates';
 import { saveErrorMessage } from '../../core/storage-errors';
 
@@ -69,11 +70,12 @@ export class BoardCard {
   protected readonly changed = computed(() => relativeTime(this.board().updatedAt - this.now()));
   protected readonly symbols = computed(() => {
     const { items, reward } = this.board();
-    const ids = items.map((item) => item.symbolId).filter((id) => !!id);
-    if (reward?.symbolId) ids.push(reward.symbolId);
+    const shown = [...items, reward].flatMap((item) =>
+      item?.symbolId ? [{ id: item.symbolId, cancelled: isCancelled(item) }] : [],
+    );
     return Array.from(
-      { length: Math.min(4, Math.max(1, items.length, ids.length)) },
-      (_, i) => ids[i] ?? null,
+      { length: Math.min(4, Math.max(1, items.length, shown.length)) },
+      (_, i) => shown[i] ?? { id: null, cancelled: false },
     );
   });
   /** The teacher ticks boards to print together: the whole card is one checkbox. */
@@ -147,7 +149,8 @@ export class BoardCard {
           await this.repo.duplicate(id, copyFor);
           swallowClicksBriefly(); // The menu closes under the pointer.
           this.status.note(
-            copyMadeText('дошки', this.board(), this.profiles(), copyFor),
+            copyMadeText('дошки', this.board(), this.profiles(), copyFor) +
+              (hasPlanChange(this.board().items) ? ' У копії звичайний план, без змін.' : ''),
             statusOwner,
           );
         }

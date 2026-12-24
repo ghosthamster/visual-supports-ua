@@ -1,14 +1,16 @@
 import { BoardItem } from '../../core/models';
+import { isCancelled } from '../../core/plan-change';
 
-export type ScheduleStepStatus = 'done' | 'current' | 'next' | 'upcoming' | 'empty';
+export type ScheduleStepStatus = 'done' | 'current' | 'next' | 'upcoming' | 'cancelled' | 'empty';
 
 export interface ScheduleFocusState {
   /** Index of the first filled, not-yet-done step (the "Зараз" step), or null when all done/empty. */
   currentIndex: number | null;
   /** Index of the second filled, not-yet-done step (the "Далі" step), or null if none. */
   nextIndex: number | null;
-  /** True when at least one filled step exists and every filled step is marked done. */
+  /** True when at least one step is to do and every such step is marked done. */
   allDone: boolean;
+  /** Steps to do: with a picture and not cancelled. */
   filledCount: number;
   doneCount: number;
   statuses: readonly ScheduleStepStatus[];
@@ -16,7 +18,7 @@ export interface ScheduleFocusState {
 
 /**
  * Pure helper computing current ("Зараз"), next ("Далі"), done, and upcoming step states
- * for a schedule board in show mode.
+ * for a schedule board in show mode. A cancelled step is skipped and not counted.
  */
 export function computeScheduleFocusState(items: readonly BoardItem[]): ScheduleFocusState {
   let currentIndex: number | null = null;
@@ -26,7 +28,7 @@ export function computeScheduleFocusState(items: readonly BoardItem[]): Schedule
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    if (!item.symbolId) {
+    if (!item.symbolId || isCancelled(item)) {
       continue;
     }
     filledCount++;
@@ -44,6 +46,9 @@ export function computeScheduleFocusState(items: readonly BoardItem[]): Schedule
   const statuses: ScheduleStepStatus[] = items.map((item, i) => {
     if (!item.symbolId) {
       return 'empty';
+    }
+    if (isCancelled(item)) {
+      return 'cancelled';
     }
     if (item.done) {
       return 'done';

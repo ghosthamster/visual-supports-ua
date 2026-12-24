@@ -45,7 +45,7 @@ import {
   type ScaleLevel,
 } from '../scale';
 import { FITZGERALD_GROUPS, grid, GRID_SIZES, type TalkBoard, type TalkCell } from '../talk-board';
-import { MAX_WEEK_CARDS, parseDays } from '../week';
+import { MAX_WEEK_CARDS, parseDays, usualBoard } from '../week';
 
 export const SHARE_APP = 'visual-supports-ua-board';
 export const SHARE_VERSION = 1;
@@ -136,7 +136,7 @@ export interface SharedSymbol {
   imageBase64?: string;
 }
 
-export type SharedBoardItem = Omit<BoardItem, 'recordingId'>;
+export type SharedBoardItem = Omit<BoardItem, 'recordingId' | 'cancelled' | 'replaces'>;
 /** A board without anything personal or local: no id, dates, child profile or voice recordings. */
 export type SharedBoard = Omit<
   Board,
@@ -255,13 +255,15 @@ export const isPhotoId = (id: string): boolean => id.startsWith('photo:');
 
 /**
  * Prepares a board for sharing. `symbols` is everything the sender has for the ids on the board
- * (photos with `imageBase64` when the sender wants them in the file).
+ * (photos with `imageBase64` when the sender wants them in the file). Changes of plan do not travel,
+ * like ticks: the receiver gets the usual plan, in a format every version of the app reads.
  */
 export function buildSharePayload(
-  board: Board,
+  original: Board,
   symbols: readonly SharedSymbol[],
   { includePhotos, compact = false }: BuildOptions,
 ): BuiltShare {
+  const board = usualBoard(original);
   const known = new Map(symbols.map((symbol) => [symbol.id, symbol]));
   const used = new Map<string, SharedSymbol>();
   let photoSlots = 0;

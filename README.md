@@ -26,7 +26,10 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   «Готові дошки» gallery (`/templates`) provides **61 ready-made board templates** in 9 groups
   (6 featured on `/`). A teacher or parent can record their own voice for a card (not on token
   boards): the child hears it on a tap in show mode, and a schedule's steps also in the game «Що
-  спочатку?». Supports board sharing by file or short link (`/import`), plus A4, A5, A3,
+  спочатку?». When the plan changes («Змінити план» in a card of a schedule or a week), a step can be
+  cancelled or replaced: the old one stays in its place, crossed out with «Скасовано», the new one
+  stands after it, on the screen and on paper. The list, «Зараз і далі» and «По одному кроку» also say
+  «Замість … буде …». One button brings the usual plan back. Supports board sharing by file or short link (`/import`), plus A4, A5, A3,
   workbook-strip, and classroom-board print layouts.
 - **How to begin (`/start`, «Візуальний розклад: як почати»):** a short guide for adults new to visual
   schedules, with buttons to the ready thing each part speaks of. Prints on one A4 sheet. Linked from

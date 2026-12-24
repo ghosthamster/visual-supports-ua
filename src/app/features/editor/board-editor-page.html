@@ -213,6 +213,21 @@
         }
       </div>
       <span class="sr-only" role="status">{{ cardStatus() }}</span>
+      @if (planChanged()) {
+        <div class="plan-changed">
+          <p>
+            {{
+              board.type === 'week'
+                ? 'План цього дня змінено. Для нового тижня'
+                : 'План змінено. Для нового дня'
+            }}
+            можна повернути звичайний план: скасовані кроки повернуться, а заміни зникнуть.
+          </p>
+          <button type="button" class="vs-btn vs-btn--secondary" (click)="usualPlan()">
+            Повернути звичайний план
+          </button>
+        </div>
+      }
       <p class="sync-note" role="status">{{ voiceNote() }}</p>
       <div class="card-list">
         @for (
@@ -243,6 +258,10 @@
                 <span class="sr-only">Нагорода: </span>
               }
               <span>{{ caption }}</span>
+              @if (isPlan() && isCancelled(entry)) {
+                <span class="sr-only">, </span>
+                <span class="cancelled-tag">{{ cancelledWord }}</span>
+              }
               @if (entry?.recordingId) {
                 <app-voice-icon />
                 <span class="sr-only">, є запис голосу</span>
@@ -378,6 +397,56 @@
           </button>
         }
       </div>
+      @if (isPlan()) {
+        <div class="plan-change" role="group" aria-labelledby="plan-change">
+          <h3 id="plan-change">Змінити план</h3>
+          @if (current.symbolId && !session.missing(current)) {
+            <!-- One button, so that the focus stays on it. -->
+            <button
+              type="button"
+              class="vs-btn vs-btn--secondary"
+              [disabled]="recordingBusy()"
+              (click)="isCancelled(current) ? restoreStep() : cancelStep()"
+            >
+              {{ isCancelled(current) ? 'Повернути крок' : 'Скасувати крок' }}
+            </button>
+            @if (!replacement()) {
+              <button
+                type="button"
+                class="vs-btn vs-btn--secondary"
+                [disabled]="isFull() || recordingBusy()"
+                (click)="tools.close(); pickStep('instead')"
+              >
+                Замінити іншим
+              </button>
+            }
+          }
+          <button
+            type="button"
+            class="vs-btn vs-btn--secondary"
+            [disabled]="isFull() || recordingBusy()"
+            (click)="tools.close(); pickStep('after')"
+          >
+            Вставити після
+          </button>
+          @if (replacement(); as other) {
+            <p class="sync-note">
+              Замість цього кроку буде «{{ label(other) }}». Якщо повернути крок, заміну буде
+              прибрано.
+            </p>
+          } @else if (current.symbolId && !isCancelled(current)) {
+            <p class="sync-note">
+              Скасований крок лишається на місці перекресленим: дитина бачить, що змінилося.
+            </p>
+          }
+          @if (isFull()) {
+            <p class="sync-note">
+              {{ board.type === 'week' ? 'У цьому дні' : 'У розкладі' }} вже
+              {{ entries().length }} карток, більше додати не можна.
+            </p>
+          }
+        </div>
+      }
       @if (target() !== 'reward') {
         @let vertical =
           board.type === 'week' ||
@@ -387,7 +456,7 @@
             type="button"
             class="vs-btn vs-btn--secondary"
             #earlier
-            [disabled]="target() === 0 || recordingBusy()"
+            [disabled]="block()[0] === 0 || recordingBusy()"
             (click)="move(-1, later)"
           >
             {{ vertical ? '↑ Раніше' : '← Раніше' }}
@@ -396,7 +465,7 @@
             type="button"
             class="vs-btn vs-btn--secondary"
             #later
-            [disabled]="target() === entries().length - 1 || recordingBusy()"
+            [disabled]="block()[1] === entries().length || recordingBusy()"
             (click)="move(1, earlier)"
           >
             {{ vertical ? 'Пізніше ↓' : 'Пізніше →' }}
@@ -425,7 +494,7 @@
       (picked)="duplicate($event)"
     />
   }
-  <app-symbol-picker (picked)="assign($event)" (closed)="keepFocus()" />
+  <app-symbol-picker (picked)="picked($event)" (closed)="keepFocus()" />
 } @else {
   <app-board-load-state />
 }

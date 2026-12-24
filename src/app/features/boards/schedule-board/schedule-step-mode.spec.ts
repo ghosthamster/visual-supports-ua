@@ -23,6 +23,7 @@ function makeSteps(done: boolean[]): ScheduleStep[] {
     label: `Крок ${i + 1}`,
     isEmpty: false,
     status: isDone ? 'done' : 'upcoming',
+    instead: '',
   }));
 }
 

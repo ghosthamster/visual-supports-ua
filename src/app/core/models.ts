@@ -52,6 +52,10 @@ export interface BoardItem {
   done: boolean;
   /** The teacher's own recording of this card (id in the `recordings` table); never shared. */
   recordingId?: string;
+  /** Schedule and week only: the step is off this time, but stays in sight (see plan-change.ts). */
+  cancelled?: true;
+  /** Added in the stead of the cancelled step right before it. */
+  replaces?: true;
 }
 
 export type SymbolSize = 'S' | 'M' | 'L' | 'XL';
@@ -200,9 +204,12 @@ export const ARASAAC_ATTRIBUTION =
  * The newest schema this app reads. Version 6 added «Тиждень» (`week`) boards; version 7 added
  * teacher recordings on story pages (`pages[].recordingId`); version 8 added `passports`;
  * version 9 added `keyringSets`; version 10 added `kidHome`; version 11 added teacher recordings on
- * board cards (`items[].recordingId`).
+ * board cards (`items[].recordingId`); version 12 added cancelled steps (`items[].cancelled`, `replaces`).
  */
-export const BACKUP_SCHEMA_VERSION = 11;
+export const BACKUP_SCHEMA_VERSION = 12;
+
+/** The first schema that has cancelled steps. An older app would show them as steps to do. */
+export const BACKUP_PLAN_CHANGE_SCHEMA_VERSION = 12;
 
 /** The first schema that has teacher recordings on board cards. */
 export const BACKUP_BOARD_RECORDING_SCHEMA_VERSION = 11;
@@ -232,13 +239,13 @@ export const BACKUP_BASE_SCHEMA_VERSION = 5;
  * The schema version a file with these boards, stories, passports, keyring sets and child-screen
  * tiles needs. Older apps would import story and board recordings as unreachable clips, and would
  * drop passports, keyring sets or the child screen without a word if the number did not make them
- * refuse the file as «newer». So a file only gets version 7 to 11 when it really carries them; every other
+ * refuse the file as «newer». So a file only gets version 7 to 12 when it really carries them; every other
  * file keeps its old number and stays restorable on older apps.
  */
 export function backupSchemaVersionFor(
   boards: readonly {
     type: string;
-    items?: readonly { recordingId?: string }[];
+    items?: readonly { recordingId?: string; cancelled?: true; replaces?: true }[];
     reward?: { recordingId?: string };
   }[],
   stories: readonly { pages: readonly { recordingId?: string }[] }[] = [],
@@ -246,6 +253,9 @@ export function backupSchemaVersionFor(
   keyringSets: readonly unknown[] = [],
   kidTiles: readonly unknown[] = [],
 ): number {
+  if (boards.some(({ items = [] }) => items.some((i) => i.cancelled || i.replaces))) {
+    return BACKUP_PLAN_CHANGE_SCHEMA_VERSION;
+  }
   if (boards.some(({ items = [], reward }) => [...items, reward].some((i) => i?.recordingId))) {
     return BACKUP_BOARD_RECORDING_SCHEMA_VERSION;
   }

@@ -29,6 +29,7 @@ import {
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
+import { cancelledText, isCancelled } from '../../../core/plan-change';
 import { ScheduleBoard } from '../schedule-board/schedule-board';
 import { WeekPrint } from './week-print';
 import { SymbolCard } from '../symbol-card/symbol-card';
@@ -66,6 +67,8 @@ export class WeekBoard {
   protected readonly today = signal(todayIndex());
   protected readonly label = resolveItemLabel;
   protected readonly image = resolveItemImage;
+  protected readonly isCancelled = isCancelled;
+  protected readonly cancelledText = cancelledText;
   protected readonly font = computed(() => resolveBoardFontStack(this.board().style.fontFamily));
   protected readonly columns = computed(() => weekColumns(this.board()));
   protected readonly selected = computed(() => this.columns()[this.day()]);

@@ -10,8 +10,10 @@ import {
   signal,
 } from '@angular/core';
 import { LabelPosition, LetterCase, SymbolSize } from '../../../core/models';
+import { CANCELLED_WORD, cancelledText, insteadText } from '../../../core/plan-change';
 import { RepeatedTap } from '../../../core/repeated-tap';
 import { MissingPictures } from '../missing-pictures';
+import { CancelMark } from '../cancel-mark';
 import { reducedMotionSignal } from '../board-motion';
 import {
   BoardMode,
@@ -25,6 +27,7 @@ import { filledCardText, smallPaperLabel } from '../small-paper-label';
 
 @Component({
   selector: 'app-symbol-card',
+  imports: [CancelMark],
   templateUrl: './symbol-card.html',
   styleUrl: './symbol-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +61,10 @@ export class SymbolCard implements OnDestroy {
   readonly heading = input<string>('');
   readonly stepColor = input<string>('');
   readonly done = input<boolean>(false);
+  /** A cancelled step: crossed out, and no button in show mode. */
+  readonly cancelled = input<boolean>(false);
+  /** The word of the cancelled step this one stands in for: only changes what a screen reader hears. */
+  readonly instead = input<string>('');
   readonly selected = input<boolean>(false);
   /** A card to choose, not a step to tick off: only changes what a screen reader hears. */
   readonly choice = input<boolean>(false);
@@ -177,7 +184,9 @@ export class SymbolCard implements OnDestroy {
 
   protected readonly isInteractive = computed(
     () =>
-      this.interactive() && this.mode() !== 'print' && !(this.mode() === 'show' && this.isEmpty()),
+      this.interactive() &&
+      this.mode() !== 'print' &&
+      !(this.mode() === 'show' && (this.isEmpty() || this.cancelled())),
   );
 
   protected readonly resolvedFontFamily = computed(() =>
@@ -188,6 +197,11 @@ export class SymbolCard implements OnDestroy {
 
   protected readonly formattedLabel = computed(() =>
     formatLabelCase(this.label().trim(), this.letterCase()),
+  );
+
+  /** Beside a small picture the word would be too small to read: the schedule shows it over the card. */
+  protected readonly cancelWord = computed(() =>
+    this.layout() === 'horizontal' ? '' : formatLabelCase(CANCELLED_WORD, this.letterCase()),
   );
 
   protected readonly formattedHeading = computed(() =>
@@ -222,10 +236,16 @@ export class SymbolCard implements OnDestroy {
     if (this.isEmpty()) {
       parts.push(this.emptyHint());
     } else {
-      parts.push(this.label().trim() || 'Символ');
+      const label = this.label().trim() || 'Символ';
+      if (this.cancelled()) {
+        const captionFirst = !this.showsPicture() || this.labelPosition() === 'above';
+        parts.push(cancelledText(label, captionFirst));
+      } else {
+        parts.push(this.instead() ? insteadText(this.instead(), label) : label);
+      }
       if (this.selected()) {
         parts.push('обрано');
-      } else if (this.done()) {
+      } else if (this.done() && !this.cancelled()) {
         parts.push('виконано');
       }
       if (this.mode() === 'edit') {

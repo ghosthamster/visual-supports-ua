@@ -20,22 +20,29 @@ import { BoardMode } from '../board-ui.types';
 /**
  * Tracks completion celebration visibility so it only fires on a `false -> true` transition
  * during an active show session — never when opening an already-complete board or switching boards/modes.
+ * With `doneCount` it also needs a step just done: a plan that is complete because the adult cancelled
+ * or removed its last open step is no success of the child.
  * Must be called in an Angular injection context.
  */
 export function useCelebrationState(
   boardId: Signal<string>,
   mode: Signal<BoardMode>,
   isComplete: Signal<boolean>,
+  doneCount?: Signal<number>,
 ): Signal<boolean> {
   const celebrating = signal(false);
   let prevBoardId: string | null = null;
   let prevMode: BoardMode | null = null;
   let prevComplete = false;
+  let prevDone = 0;
 
   effect(() => {
     const currentId = boardId();
     const currentMode = mode();
     const currentComplete = isComplete();
+    const currentDone = doneCount?.() ?? 0;
+    const justDone = !doneCount || currentDone > prevDone;
+    prevDone = currentDone;
 
     if (currentId !== prevBoardId || currentMode !== prevMode) {
       prevBoardId = currentId;
@@ -45,7 +52,7 @@ export function useCelebrationState(
       return;
     }
 
-    if (currentMode === 'show' && !prevComplete && currentComplete) {
+    if (currentMode === 'show' && !prevComplete && currentComplete && justDone) {
       celebrating.set(true);
     } else if (!currentComplete) {
       celebrating.set(false);
