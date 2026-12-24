@@ -23,6 +23,18 @@ describe('copyMadeText', () => {
 
   it('points at the first child’s name left in the title, in any case form', () => {
     expect(text('Ранок Максима', 's')).toContain('У назві лишилося ім’я «Максим»');
-    expect(text('Соня', 'm', 's')).toContain('У назві лишилося ім’я «Соня»');
+    for (const title of ['Соня', 'Ранок Соні', 'Сонин ранок', 'Іграшки для Соні']) {
+      expect(text(title, 'm', 's'), title).toContain('У назві лишилося ім’я «Соня»');
+    }
+  });
+
+  it('does not take another word for the name', () => {
+    expect(text('Сон', 'm', 's')).not.toContain('У назві');
+    const short = [profile('m', 'О'), profile('s', 'Марк Петренко')];
+    const said = (title: string, childProfileId: string) =>
+      copyMadeText('дошки', { title, childProfileId }, short, null);
+    expect(said('Обід', 'm')).not.toContain('У назві');
+    expect(said('Маркери', 's')).not.toContain('У назві');
+    expect(said('Розклад Марка', 's')).toContain('«Марк Петренко»');
   });
 });

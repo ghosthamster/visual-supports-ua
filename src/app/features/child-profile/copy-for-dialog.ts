@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import type { ChildProfile } from '../../core/models';
 import { swallowClicksBriefly } from '../../core/removal-focus';
-import { dictionaryKey, words } from '../../core/text-match';
+import { words } from '../../core/text-match';
 
 /**
  * «Для кого копія?»: one tap on a child makes the copy. Shown only where there are profiles; the
@@ -64,6 +64,8 @@ export class CopyForDialog {
 
   open(): void {
     this.dialog().nativeElement.showModal();
+    // The second click of a double click on «Дублювати» must not land on a child's name.
+    swallowClicksBriefly();
   }
 
   protected pick(id: string | null): void {
@@ -72,6 +74,23 @@ export class CopyForDialog {
     swallowClicksBriefly();
     this.picked.emit(id);
   }
+}
+
+/** What follows a name in its other case forms: «Максима», «Максимові», «Соні», «Сонин». */
+const nameEnding = /^(?:[аяоеуюиіїй]|[оеє][мюї]|[оеє]ві|і[вй]|ин[аеуі]?|ов[аеуі]?)$/u;
+
+/** True when a title has the child's name in it; each word of a longer name counts. */
+function hasName(title: string, name: string): boolean {
+  const titleWords = words(title);
+  return words(name).some((part) => {
+    // «Соня» → «Сон»: an ending must follow, or the board «Сон» would seem to name the child.
+    const stem = part.length > 2 ? part.replace(/[аяоеій]$/u, '') : part;
+    return titleWords.some(
+      (word) =>
+        word === part ||
+        (part.length > 2 && word.startsWith(stem) && nameEnding.test(word.slice(stem.length))),
+    );
+  });
 }
 
 /** The status line after a copy. A title that names the first child is left to the teacher. */
@@ -88,6 +107,7 @@ export function copyMadeText(
   const child = name(copyFor);
   const text = `${made} ${child ? `для профілю «${child}»` : 'без профілю'}.`;
   const old = name(original.childProfileId);
-  const named = !!old && words(original.title).some((word) => word.startsWith(dictionaryKey(old)));
-  return named ? `${text} У назві лишилося ім’я «${old}»: за потреби перейменуйте копію.` : text;
+  return old && hasName(original.title, old)
+    ? `${text} У назві лишилося ім’я «${old}»: за потреби перейменуйте копію.`
+    : text;
 }

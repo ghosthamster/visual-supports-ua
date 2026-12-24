@@ -87,6 +87,24 @@ test('the copy dialog works from the keyboard and keeps the focus in the list', 
   ).toBeFocused();
 });
 
+test.describe('a double click', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test('on «Дублювати» only asks for whom, it does not pick a child', async ({ page }) => {
+    await seedChildren(page, { children, boards: [{ id: 'one', title: 'Ранок', child: 'm' }] });
+    await page.getByRole('button', { name: 'Інші дії для «Ранок»' }).click();
+    const copy = page.getByRole('button', { name: 'Дублювати' });
+    // Where the dialog will put the name of a child.
+    await copy.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 300));
+    await copy.dblclick();
+    const dialog = page.getByRole('dialog', { name: 'Для кого копія?' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Соня' }).click();
+    await expect(page.locator('app-undo-offer')).toContainText('для профілю «Соня»');
+    await expect(page.locator('app-board-card')).toHaveCount(2);
+  });
+});
+
 test('without profiles «Дублювати» copies at once, and the editor has no child field', async ({
   page,
 }) => {
