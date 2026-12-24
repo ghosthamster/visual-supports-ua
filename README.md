@@ -139,7 +139,7 @@ Read-aloud uses **teacher recording → pre-generated voice file → device Web 
 order, with automatic Ukrainian voice ranking and voice/speed settings in `/settings`:
 
 - **Pre-generated audio (`public/audio/uk/`):** **4,006 MP3 files** (content-hashed filenames,
-  served with immutable caching) covering every one of the **3,413 dictionary words**, plus
+  served with immutable caching) covering all but 12 of the **3,428 dictionary words**, plus
   built-in story pages, scale template phrases, sequence captions, keyring preset labels, and the
   «Покажи, де» and «Покажи» game prompts. `scripts/audio-manifest.test.mjs` also requires a clip for every text
   the shelter pack speaks.
@@ -168,7 +168,7 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
 
 ## Vocabulary and card sets
 
-- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **3,413 words and phrases**,
+- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **3,428 words and phrases**,
   each with a pinned ARASAAC pictogram, in 23 categories (routine, hygiene, body, food, clothes,
   home, school, play, animals, nature, transport, emotions, requests, people, places, actions,
   rewards, descriptors, time, sport, music, holidays, toys). A teacher can review all of it,
@@ -185,7 +185,7 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
   pictogram, and every set must fit the tracing worksheet's row width (`worksheets.spec.ts`).
 - `vocabulary-uk.spec.ts` enforces unique ids and forms, lower-case Ukrainian letters only, and an
   English term on every entry. Run it after editing the dictionary.
-- The 2,093 round 3–6 words (1,320 hand-curated ones plus these make the 3,413 total) live in `src/app/data/vocabulary-uk-round3.ts`, a generated file
+- The 2,093 round 3–6 words (1,335 hand-curated ones plus these make the 3,428 total) live in `src/app/data/vocabulary-uk-round3.ts`, a generated file
   (the hand-curated entries stay in `vocabulary-uk.ts`; one array literal of 2,000+ entries is too
   big for the TypeScript compiler). To add or replace a reviewed batch:
   `node scripts/add-vocabulary.mjs words.json`. It checks that every word, alias and pictogram id is

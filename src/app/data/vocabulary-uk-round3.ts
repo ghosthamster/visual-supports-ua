@@ -113,7 +113,7 @@ const ROUTINE: VocabularyEntry[] = [
     uk: 'виходити з автобуса',
     aliases: ['виходжу з автобуса', 'висадка'],
     en: ['get off the bus'],
-    arasaacId: 36879,
+    arasaacId: 36843,
     category: 'routine',
   },
   {
@@ -448,7 +448,7 @@ const HYGIENE: VocabularyEntry[] = [
     uk: 'піна для ванни',
     aliases: ['піна для купання', 'бульбашкова піна'],
     en: ['bubble bath', 'bath foam', 'bubbles'],
-    arasaacId: 8389,
+    arasaacId: 32683,
     category: 'hygiene',
   },
   {
@@ -595,7 +595,7 @@ const HYGIENE: VocabularyEntry[] = [
     uk: 'мити руки з милом',
     aliases: ['натерти милом'],
     en: ['soap'],
-    arasaacId: 34846,
+    arasaacId: 2443,
     category: 'hygiene',
   },
   {
@@ -776,7 +776,7 @@ const FOOD: VocabularyEntry[] = [
   {
     uk: 'спагетті',
     en: ['spaghetti', 'pasta', 'noodles'],
-    arasaacId: 8652,
+    arasaacId: 2383,
     category: 'food',
   },
   {
@@ -1013,7 +1013,7 @@ const FOOD: VocabularyEntry[] = [
     uk: 'плов',
     aliases: ['плову', "рис з м'ясом"],
     en: ['pilaf', 'rice pilaf', 'rice'],
-    arasaacId: 6911,
+    arasaacId: 27945,
     category: 'food',
   },
   {
@@ -1034,7 +1034,7 @@ const FOOD: VocabularyEntry[] = [
     uk: 'пряник',
     aliases: ['пряники', 'пряників'],
     en: ['gingerbread', 'cookie', 'biscuit'],
-    arasaacId: 8312,
+    arasaacId: 38649,
     category: 'food',
   },
   {
@@ -2403,7 +2403,7 @@ const SCHOOL: VocabularyEntry[] = [
     uk: 'вимикач',
     aliases: ['вимикачі', 'вимикач світла'],
     en: ['switch', 'light switch'],
-    arasaacId: 6195,
+    arasaacId: 2431,
     category: 'school',
   },
   {
@@ -3551,7 +3551,7 @@ const REQUESTS: VocabularyEntry[] = [
     uk: 'мені потрібно в туалет',
     aliases: ['я хочу в туалет'],
     en: ['I need the toilet', 'toilet', 'restroom'],
-    arasaacId: 15810,
+    arasaacId: 28614,
     category: 'requests',
   },
   {
@@ -5114,7 +5114,7 @@ const PLACES: VocabularyEntry[] = [
     uk: 'платформа',
     aliases: ['платформи', 'перон'],
     en: ['platform', 'railway platform'],
-    arasaacId: 22200,
+    arasaacId: 3099,
     category: 'places',
   },
   {
@@ -9516,7 +9516,7 @@ const HOME: VocabularyEntry[] = [
     uk: 'фен',
     aliases: ['фена', 'фену', 'феном', 'фен для волосся'],
     en: ['hair dryer', 'blow dryer'],
-    arasaacId: 33920,
+    arasaacId: 2560,
     category: 'home',
   },
   {
@@ -9537,7 +9537,7 @@ const HOME: VocabularyEntry[] = [
     uk: 'форма для випічки',
     aliases: ['форма для торта', 'випікальна форма'],
     en: ['baking tray', 'baking dish'],
-    arasaacId: 39254,
+    arasaacId: 15459,
     category: 'home',
   },
   {
@@ -12265,7 +12265,7 @@ const TIME: VocabularyEntry[] = [
     uk: 'опівдні',
     aliases: ['полудень'],
     en: ['midday', 'half a day'],
-    arasaacId: 32708,
+    arasaacId: 39324,
     category: 'time',
   },
   {
@@ -13846,7 +13846,7 @@ const MUSIC: VocabularyEntry[] = [
     uk: 'валторна',
     aliases: ['валторни', 'валторну', 'валторною'],
     en: ['french horn', 'horn'],
-    arasaacId: 5978,
+    arasaacId: 6234,
     category: 'music',
   },
   {
@@ -13887,7 +13887,7 @@ const MUSIC: VocabularyEntry[] = [
   {
     uk: 'бонго',
     en: ['bongo drums', 'bongo'],
-    arasaacId: 8341,
+    arasaacId: 4922,
     category: 'music',
   },
   {
