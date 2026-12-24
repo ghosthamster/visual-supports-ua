@@ -57,6 +57,33 @@ test('every ready board, scale and topic has a page with its own content', () =>
   assert.match(description('/talk/ready/canteen'), /я хочу, їсти/);
 });
 
+// These addresses are public: links and search results point at them. Add new ones; never rename one.
+const LIVE_IDS = {
+  '/templates/': `
+    morning lesson-break tokens snack shelter after-school school-week leisure-week
+    wash-hands brush-teeth toilet shower comb-hair wash-face blow-nose dress-winter
+    dress-summer dress-rain undress-school change-shoes lesson-start pack-backpack
+    school-break canteen pe-lesson excursion fire-alarm end-of-school-day minute-of-silence
+    evening go-to-bed tidy-toys set-table make-sandwich back-from-walk night-alarm easter
+    doctor shop bus-ride playground crossing lost unknown-object choice-break choice-calm
+    choice-playground choice-drinks choice-fruit choice-feelings choice-feelings-more
+    choice-needs choice-needs-more choice-pain ft-task-tablet ft-lunch-walk ft-dress-walk
+    ft-tidy-cartoon ft-teeth-story tokens-3-tablet tokens-10-gift`,
+  '/scales/ready/': `
+    voice emotions noise pain energy feeling anxiety fatigue problem-size hunger
+    personal-space task-difficulty break-need`,
+  '/talk/ready/': `
+    canteen lesson toilet playground feelings core-words morning walk shop doctor
+    celebration sensory-break hairdresser swimming-pool shelter transport
+    playing-with-friends drawing music clothes bathroom sleep kitchen library travel`,
+};
+
+test('no address of a ready board, scale or topic has gone', () => {
+  const paths = new Set(pages.map((page) => page.path));
+  for (const [prefix, ids] of Object.entries(LIVE_IDS))
+    for (const id of ids.trim().split(/\s+/)) assert.ok(paths.has(prefix + id), prefix + id);
+});
+
 test('the page of the guide holds the whole guide without JavaScript', () => {
   const page = pages.find((entry) => entry.path === '/start');
   assert.ok(page.text.length >= 9);
