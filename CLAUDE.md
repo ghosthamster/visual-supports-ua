@@ -186,7 +186,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - Child passports have no sharing on purpose: they hold a child's personal details.
 - **A search over a list** compares with `searchKey`, `searchTerms` and `hasTerm`
   (`core/text-match.ts`): every typed word must be there, in any order, with any apostrophe or none; a
-  number matches only a whole number. Saved and ready stories add ranking (`story-search.ts`).
+  number matches only a whole number. Saved and ready stories add ranking (`story-search.ts`). A search that
+  names a child stays out of the address (`namesAChild`).
 - **Vocabulary is lazy.** Never statically import `src/app/data/vocabulary-uk.ts` from eager or
   shared code.
   - Built-in datasets use the slim pin index (`vocabulary-pins.ts`, from
