@@ -119,11 +119,45 @@ describe('UndoOffer', () => {
     expect(status.message()).toBe('');
   });
 
+  it('on a wide screen moves the page when it hides the control that gets the focus', async () => {
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    await offer(async () => true);
+    const list = el().querySelector<HTMLElement>('#list')!;
+    list.tabIndex = -1;
+    const rect = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect;
+    el().querySelector('.status-line')!.getBoundingClientRect = rect(100, 200);
+    const focusAt = (top: number) => {
+      list.blur();
+      list.getBoundingClientRect = rect(top, top + 40);
+      list.focus();
+    };
+    focusAt(220);
+    expect(scrollBy).not.toHaveBeenCalled();
+    focusAt(150);
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, -62);
+    // A press focuses too: the page must stay still under the finger.
+    document.dispatchEvent(new Event('pointerdown'));
+    focusAt(150);
+    expect(scrollBy).toHaveBeenCalledOnce();
+  });
+
   it('takes the focus on a small screen only, where the offer does not follow the list', async () => {
     await offer(async () => true);
     expect(document.activeElement).not.toBe(button('Повернути'));
     smallScreen(true);
     await offer(async () => true);
     await vi.waitFor(() => expect(document.activeElement).toBe(button('Повернути')));
+
+    // A copy made meanwhile keeps the offer, but the focus stays in the list.
+    const { status } = fixture.componentInstance;
+    const list = el().querySelector<HTMLElement>('#list')!;
+    list.tabIndex = -1;
+    list.focus();
+    status.note('Копію створено.', status.owner());
+    await vi.waitFor(() => expect(line()).toBe('Копію створено. Історію «А» видалено.'));
+    await fixture.whenStable();
+    expect(button('Повернути')).toBeDefined();
+    expect(document.activeElement).toBe(list);
   });
 });

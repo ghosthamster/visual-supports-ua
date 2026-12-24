@@ -120,7 +120,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     the way back: a function holding the only copy, with in-memory clips. It never overwrites an item
     that is back already and drops ids of what was deleted meanwhile. The list page shows it with
     `<app-undo-offer>` through `RemovalStatus`, which forgets it when the page is left or the data
-    is erased or replaced, in any tab. A new kind of item does the same and joins
+    is erased or replaced, in any tab. A message about something else (a copy was made) goes
+    through `RemovalStatus.note`, which keeps the offer. A new kind of item does the same and joins
     `undo-delete.spec.ts` and `e2e/undo-delete.e2e.ts`.
   - `KidHomeStore.keepTile` wraps that function for a kind with child-screen tiles. `/kid/setup`
     hides the tile of a deleted item at once but takes it out of storage only when it is left, so

@@ -18,6 +18,8 @@ export class RemovalStatus {
   readonly message = signal('');
   /** Puts the deleted entry back, where the page can; offered beside the message. */
   readonly undo = signal<UndoDelete | undefined>(undefined);
+  /** What the message said about the entry on offer. */
+  private offerText = '';
   private current: object | null = null;
   private stopWatching?: () => void;
 
@@ -42,11 +44,22 @@ export class RemovalStatus {
   announce(text: string, owner: object | null, undo?: UndoDelete): void {
     if (owner !== this.current) return;
     this.offer(undo);
+    this.offerText = undo ? text : '';
     announceText(this.message, text);
+  }
+
+  /**
+   * Shows `text` about something else on the page, such as a new copy, under the same rule. An offer
+   * to undo stays, with its own words after `text`, so its button still says what it brings back.
+   */
+  note(text: string, owner: object | null): void {
+    if (owner !== this.current) return;
+    announceText(this.message, this.undo() ? `${text} ${this.offerText}` : text);
   }
 
   clear(): void {
     this.offer(undefined);
+    this.offerText = '';
     clearAnnouncement(this.message);
   }
 

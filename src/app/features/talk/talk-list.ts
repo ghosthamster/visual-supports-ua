@@ -209,7 +209,7 @@ export class TalkList {
     try {
       await this.repo.duplicate(board.id);
       swallowClicksBriefly(); // The second click of a double click must not make another copy.
-      this.status.announce(`Копію дошки «${board.title}» створено.`, statusOwner);
+      this.status.note(`Копію дошки «${board.title}» створено.`, statusOwner);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію дошки.'));
     } finally {

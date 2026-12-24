@@ -123,7 +123,7 @@ export class BoardCard {
         } else {
           await this.repo.duplicate(id);
           swallowClicksBriefly(); // The menu closes under the pointer.
-          this.status.announce(`Копію дошки «${boardTitle}» створено.`, statusOwner);
+          this.status.note(`Копію дошки «${boardTitle}» створено.`, statusOwner);
         }
       }
       this.more.set(false);

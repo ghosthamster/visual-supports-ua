@@ -437,6 +437,44 @@ test('leaving the page ends the offer', async ({ page }) => {
   await expectOfferEnded(page, kind);
 });
 
+for (const store of ['talkBoards', 'scales', 'keyringSets']) {
+  test(`${store}: on a wide screen the offer does not hide the focused card`, async ({ page }) => {
+    const kind = kindOf(store);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await seed(page, kind);
+    // The next card moves up to where the offer appears.
+    await cards(page, kind)
+      .nth(1)
+      .evaluate((card) => scrollBy(0, card.getBoundingClientRect().top - 100));
+    await remove(page, kind, 'Друга');
+    const next = cards(page, kind)
+      .nth(1)
+      .getByRole('link', { name: /^Третя/ });
+    await expect(next).toBeFocused();
+    await expectUncovered(page, next);
+  });
+}
+
+for (const kind of KINDS) {
+  test(`${kind.store}: a copy made meanwhile keeps the offer`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page, kind);
+    await remove(page, kind, 'Третя');
+    await expect(undoButton(page, kind)).toBeFocused();
+    const card = page.locator(kind.card, { hasText: 'Друга' }).first();
+    const more = card.getByRole('button', { name: /^Інші дії/ });
+    if (await more.count()) await more.click();
+    await card.getByRole('button', { name: /^(Дублювати|Створити копію|Копія)/ }).click();
+    await expect(cards(page, kind)).toHaveCount(3);
+    await expect(page.locator('app-undo-offer [role="status"]')).toHaveText(
+      /^Копію .+ створено\. .*Третя.* видалено\.$/,
+    );
+    await expect(undoButton(page, kind)).not.toBeFocused();
+    await undoButton(page, kind).click();
+    await expect(cards(page, kind)).toHaveCount(4);
+  });
+}
+
 test('a story found by a search comes back into the search', async ({ page }) => {
   const kind = kindOf('stories');
   await page.setViewportSize({ width: 390, height: 844 });

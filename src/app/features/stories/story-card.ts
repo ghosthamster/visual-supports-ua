@@ -124,7 +124,7 @@ export class StoryCard {
         } else {
           await this.repo.duplicate(id);
           swallowClicksBriefly(); // The menu closes under the pointer.
-          this.status.announce(`Копію історії «${storyTitle}» створено.`, statusOwner);
+          this.status.note(`Копію історії «${storyTitle}» створено.`, statusOwner);
         }
       }
       this.more.set(false);

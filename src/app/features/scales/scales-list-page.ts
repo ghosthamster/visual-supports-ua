@@ -103,7 +103,7 @@ export class ScalesListPage {
     try {
       await this.repo.duplicate(scale.id);
       swallowClicksBriefly(); // The second click of a double click must not make another copy.
-      this.status.announce(`Копію шкали «${scale.title}» створено.`, statusOwner);
+      this.status.note(`Копію шкали «${scale.title}» створено.`, statusOwner);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію шкали.'));
     } finally {

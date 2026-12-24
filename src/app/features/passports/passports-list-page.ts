@@ -113,7 +113,7 @@ export class PassportsListPage {
     try {
       await this.repo.duplicate(passport.id);
       swallowClicksBriefly(); // The second click of a double click must not make another copy.
-      this.status.announce(`Копію паспорта «${passportLabel(passport)}» створено.`, statusOwner);
+      this.status.note(`Копію паспорта «${passportLabel(passport)}» створено.`, statusOwner);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію паспорта.'));
     } finally {
