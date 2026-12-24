@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { LabelPosition, LetterCase, SymbolSize } from '../../../core/models';
+import { RepeatedTap } from '../../../core/repeated-tap';
 import { MissingPictures } from '../missing-pictures';
 import { reducedMotionSignal } from '../board-motion';
 import {
@@ -90,7 +91,8 @@ export class SymbolCard implements OnDestroy {
   /** Emitted when an empty slot is tapped, or when a card is tapped in edit mode. */
   readonly pick = output<void>();
   /** Emitted when a filled card is activated in show mode. */
-  readonly activate = output<void>();
+  readonly activate = output<Event>();
+  private readonly taps = new RepeatedTap();
 
   private initializedDone = false;
   private prevDone = false;
@@ -237,13 +239,13 @@ export class SymbolCard implements OnDestroy {
     return parts.join(', ');
   });
 
-  protected handleClick(): void {
+  protected handleClick(event: Event): void {
     if (!this.isInteractive()) {
       return;
     }
     if (this.mode() === 'show') {
-      if (!this.isEmpty()) {
-        this.activate.emit();
+      if (!this.isEmpty() && !this.taps.isRepeat(event)) {
+        this.activate.emit(event);
       }
       return;
     }

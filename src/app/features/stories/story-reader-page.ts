@@ -18,6 +18,7 @@ import { recordingIdsOf } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
 import { ShowBoard } from '../boards';
+import { KidReturn } from '../kid-home/kid-return';
 import { RecordingClips } from '../recording/recording-clips';
 import { StoryLoadState } from './story-load-state';
 import { formatStoryText } from './story-pages';
@@ -27,7 +28,7 @@ const SWIPE_THRESHOLD_PX = 50;
 
 @Component({
   selector: 'app-story-reader-page',
-  imports: [RouterLink, ShowBoard, StoryLoadState],
+  imports: [KidReturn, RouterLink, ShowBoard, StoryLoadState],
   providers: [StorySession, UkSpeechService],
   templateUrl: './story-reader-page.html',
   styleUrl: './story-reader-page.scss',

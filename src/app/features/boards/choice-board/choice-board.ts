@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Board, BoardItem } from '../../../core/models';
+import { RepeatedTap } from '../../../core/repeated-tap';
 import { printSafeBoardColor } from '../color-contrast';
 import {
   BoardMode,
@@ -34,6 +35,11 @@ interface ChoiceOption {
 })
 export class ChoiceBoard {
   private readonly sound = inject(ShowSoundService, { optional: true });
+  /**
+   * One for the whole board: the line above the cards changes with the choice and moves them, so the
+   * second tap of a double tap may land on another card or on «Обрати інше».
+   */
+  private readonly taps = new RepeatedTap();
 
   readonly board = input.required<Board>();
   readonly symbolImages = input<SymbolImageMap>({});
@@ -89,12 +95,13 @@ export class ChoiceBoard {
     this.itemPick.emit(index);
   }
 
-  protected onToggleDone(index: number): void {
+  protected onToggleDone(index: number, event: Event): void {
     const target = this.board().items[index];
     if (!target?.symbolId) {
       return;
     }
     if (this.mode() === 'show') {
+      if (this.taps.isRepeat(event)) return;
       if (!target.done) {
         this.sound?.playStepChime();
         this.choiceSelect.emit(index);
@@ -106,7 +113,8 @@ export class ChoiceBoard {
     this.toggleDone.emit(index);
   }
 
-  protected clearSelection(): void {
+  protected clearSelection(event: Event): void {
+    if (this.taps.isRepeat(event)) return;
     this.resetAll.emit();
   }
 }

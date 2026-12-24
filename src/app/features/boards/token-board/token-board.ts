@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { Board } from '../../../core/models';
+import { RepeatedTap } from '../../../core/repeated-tap';
 import { printSafeBoardColor } from '../color-contrast';
 import { BoardCelebration, useCelebrationState } from '../board-celebration/board-celebration';
 import { reducedMotionSignal } from '../board-motion';
@@ -57,6 +58,8 @@ export class TokenBoard implements OnDestroy {
   readonly rewardPick = output<void>();
   readonly resetAll = output<void>();
 
+  /** One per place: an adult may give several tokens in quick succession. */
+  private readonly taps = new Map<number, RepeatedTap>();
   private prevEarned: boolean[] = [];
   private initializedEarned = false;
   private popTimer: ReturnType<typeof setTimeout> | null = null;
@@ -175,9 +178,14 @@ export class TokenBoard implements OnDestroy {
     });
   }
 
-  protected onSlotClick(index: number): void {
+  protected onSlotClick(index: number, event: Event): void {
     if (this.mode() === 'print') {
       return;
+    }
+    if (this.mode() === 'show') {
+      const taps = this.taps.get(index) ?? new RepeatedTap();
+      this.taps.set(index, taps);
+      if (taps.isRepeat(event)) return;
     }
     const wasEarned = Boolean(this.slots()[index]?.earned);
     if (this.mode() === 'show' && !wasEarned) {

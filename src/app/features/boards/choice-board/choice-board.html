@@ -10,7 +10,7 @@
   @if (selectedOption(); as chosen) {
     <div class="choice-confirmation" role="status" aria-live="polite">
       <span class="choice-confirmation-text">Я обрав(ла): {{ chosen.label || 'цей варіант' }}</span>
-      <button type="button" class="choice-reset-btn" (click)="clearSelection()">Обрати інше</button>
+      <button type="button" class="choice-reset-btn" (click)="clearSelection($event)">Обрати інше</button>
     </div>
   } @else {
     <h2 class="choice-header">{{ headerText() }}</h2>
@@ -48,7 +48,7 @@
           [fontFamily]="style().fontFamily"
           [showVelcroDot]="mode() === 'print'"
           (pick)="onPick(option.index)"
-          (activate)="onToggleDone(option.index)"
+          (activate)="onToggleDone(option.index, $event)"
         />
       </div>
     }

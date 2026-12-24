@@ -15,6 +15,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, from, of } from 'rxjs';
+import { isAssistiveClick } from '../../core/assistive-click';
 import { ignoreHoldRelease } from '../../core/hold-release';
 import type { Board, Story } from '../../core/models';
 import type { Scale } from '../../core/scale';
@@ -271,9 +272,14 @@ export class KidScreenPage {
     this.holdStep.set(0);
   }
 
-  protected onExitClick(): void {
+  protected onExitClick(event: Event): void {
     if (this.completedViaHold) {
       this.clearCompletedViaHold();
+      return;
+    }
+    // A screen reader, a switch or Space: they cannot hold, and the question still guards the exit.
+    if (isAssistiveClick(event)) {
+      this.openAdultGate();
       return;
     }
     this.showHint();

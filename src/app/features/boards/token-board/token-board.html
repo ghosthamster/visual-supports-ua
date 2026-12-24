@@ -71,7 +71,7 @@
                   (slot.index + 1) +
                   (slot.earned ? ', отримано, натисніть щоб зняти' : ', порожній, натисніть щоб додати')
                 "
-                (click)="onSlotClick(slot.index)"
+                (click)="onSlotClick(slot.index, $event)"
               >
                 @if (slot.earned) {
                   <span class="token-piece">

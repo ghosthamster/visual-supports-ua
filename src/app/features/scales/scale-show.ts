@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { scaleLevelSpeech, type Scale, type ScaleLevel } from '../../core/scale';
 import { recordingIdsOf } from '../../core/recording';
+import { RepeatedTap } from '../../core/repeated-tap';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { RecordingClips } from '../recording/recording-clips';
 import { silentWordsNote } from '../../core/silent-words';
@@ -75,7 +76,7 @@ import { ShowBoard } from '../boards/show-board/show-board';
               [class.is-selected]="active"
               [attr.aria-pressed]="active"
               [style.--level-color]="level.color"
-              (click)="selectLevel(level)"
+              (click)="selectLevel(level, $event)"
             >
               <span
                 class="level-num"
@@ -132,6 +133,11 @@ export class ScaleShow {
         )
       : '',
   );
+  /**
+   * One for the whole scale: the banner of the first choice moves the levels down, so the second tap
+   * of a double tap may land on another level.
+   */
+  private readonly taps = new RepeatedTap();
   protected readonly selectedNumber = signal<number | null>(null);
 
   protected readonly selectedLevel = computed<ScaleLevel | null>(() => {
@@ -155,7 +161,8 @@ export class ScaleShow {
     this.soundChange.emit(enabled);
   }
 
-  protected selectLevel(level: ScaleLevel): void {
+  protected selectLevel(level: ScaleLevel, event: Event): void {
+    if (this.taps.isRepeat(event)) return;
     this.selectedNumber.set(level.number);
     this.speech.setEnabled(this.scale().sound);
     // The dictionary keys numbers as words («один»), not digits.
