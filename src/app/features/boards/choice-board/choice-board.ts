@@ -101,7 +101,7 @@ export class ChoiceBoard {
       return;
     }
     if (this.mode() === 'show') {
-      if (this.taps.isRepeat(event)) return;
+      if (this.taps.isRepeat(event, index)) return;
       if (!target.done) {
         this.sound?.playStepChime();
         this.choiceSelect.emit(index);
@@ -114,7 +114,7 @@ export class ChoiceBoard {
   }
 
   protected clearSelection(event: Event): void {
-    if (this.taps.isRepeat(event)) return;
+    if (this.taps.isRepeat(event, 'reset')) return;
     this.resetAll.emit();
   }
 }

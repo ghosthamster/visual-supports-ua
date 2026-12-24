@@ -58,8 +58,7 @@ export class TokenBoard implements OnDestroy {
   readonly rewardPick = output<void>();
   readonly resetAll = output<void>();
 
-  /** One per place: an adult may give several tokens in quick succession. */
-  private readonly taps = new Map<number, RepeatedTap>();
+  private readonly taps = new RepeatedTap();
   private prevEarned: boolean[] = [];
   private initializedEarned = false;
   private popTimer: ReturnType<typeof setTimeout> | null = null;
@@ -182,11 +181,7 @@ export class TokenBoard implements OnDestroy {
     if (this.mode() === 'print') {
       return;
     }
-    if (this.mode() === 'show') {
-      const taps = this.taps.get(index) ?? new RepeatedTap();
-      this.taps.set(index, taps);
-      if (taps.isRepeat(event)) return;
-    }
+    if (this.mode() === 'show' && this.taps.isRepeat(event, index)) return;
     const wasEarned = Boolean(this.slots()[index]?.earned);
     if (this.mode() === 'show' && !wasEarned) {
       if (this.earnedCount() + 1 >= this.tokenCount()) {

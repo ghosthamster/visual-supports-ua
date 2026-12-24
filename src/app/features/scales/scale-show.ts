@@ -162,7 +162,7 @@ export class ScaleShow {
   }
 
   protected selectLevel(level: ScaleLevel, event: Event): void {
-    if (this.taps.isRepeat(event)) return;
+    if (this.taps.isRepeat(event, level.number)) return;
     this.selectedNumber.set(level.number);
     this.speech.setEnabled(this.scale().sound);
     // The dictionary keys numbers as words («один»), not digits.

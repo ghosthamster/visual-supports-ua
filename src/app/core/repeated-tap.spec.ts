@@ -27,6 +27,18 @@ describe('RepeatedTap', () => {
     expect(taps.isRepeat(finger())).toBe(false);
   });
 
+  it('lets a quick tap on another control through, but not on the same spot', () => {
+    const at = (clientX: number, clientY: number) =>
+      new MouseEvent('click', { detail: 1, clientX, clientY });
+    const taps = new RepeatedTap();
+    expect(taps.isRepeat(at(100, 100), 'a')).toBe(false);
+    expect(taps.isRepeat(at(100, 200), 'b')).toBe(false);
+    // The page has moved: another control lies under the finger.
+    expect(taps.isRepeat(at(104, 203), 'c')).toBe(true);
+    // The same control, touched elsewhere.
+    expect(taps.isRepeat(at(300, 203), 'c')).toBe(true);
+  });
+
   it('counts from the moment a button appears', () => {
     const taps = new RepeatedTap();
     taps.start();
