@@ -7,6 +7,8 @@ import { VoiceIcon } from '../voice-icon';
 
 export interface ScheduleStep {
   index: number;
+  /** Stays with the step when an edit in another tab moves it (show mode). */
+  key: number;
   /** 1-based position among filled steps, or null when the slot is empty. */
   filledNumber: number | null;
   item: BoardItem;

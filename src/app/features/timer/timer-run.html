@@ -53,7 +53,7 @@
       <figure class="then">
         <span class="then-kicker">{{ done() ? 'Тепер' : 'Потім' }}</span>
         <span class="then-frame">
-          <img crossorigin="anonymous" [src]="thenUrl()" alt="" decoding="async" />
+          <img appHideBroken crossorigin="anonymous" [src]="thenUrl()" alt="" decoding="async" />
         </span>
         <figcaption>{{ then.label }}</figcaption>
       </figure>

@@ -1,9 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { ARASAAC_ATTRIBUTION, PaperSize, PrintFormat } from '../../../core/models';
 import { paperScale } from '../print-layout';
 
 @Component({
   selector: 'app-print-sheet',
+  imports: [NgTemplateOutlet],
   templateUrl: './print-sheet.html',
   styleUrl: './print-sheet.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -19,6 +21,8 @@ import { paperScale } from '../print-layout';
 })
 export class PrintSheet {
   readonly attribution = input<string>(ARASAAC_ATTRIBUTION);
+  /** Whose sheet it is: printed small on the line above the attribution, where nothing else is. */
+  readonly owner = input<string>('');
   readonly showCutMarks = input<boolean>(true);
   readonly showVelcroDots = input<boolean>(true);
   readonly highContrast = input<boolean>(false);

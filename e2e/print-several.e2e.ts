@@ -1,8 +1,9 @@
+import AxeBuilder from '@axe-core/playwright';
 import { inflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { seedChildren } from './children-helpers';
 import { damagedLabels, expect, horizontalOverflow, test } from './fixtures';
-import { type PrintedBoard, storePrintedBoards } from './print-boards';
+import { asFirefox, type PrintedBoard, storePrintedBoards } from './print-boards';
 
 const A4 = [210, 297];
 
@@ -183,6 +184,159 @@ test('a deleted board and one without cards are left out, and it says so', async
   await expect(page.getByRole('button', { name: 'Друкувати' })).toHaveCount(0);
   await page.getByRole('link', { name: 'До моїх дошок' }).click();
   await expect(start(page)).toBeVisible();
+});
+
+/** Gives stored boards to children, by name. */
+function assignChildren(page: Page, names: Record<string, string>): Promise<void> {
+  return page.evaluate(
+    (names) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['boards', 'childProfiles'], 'readwrite');
+          const boards = tx.objectStore('boards');
+          for (const [id, displayName] of Object.entries(names)) {
+            tx.objectStore('childProfiles').put({
+              id: 'child-' + id,
+              displayName,
+              favouriteRewardSymbolIds: [],
+              preferredSymbolSize: 'M',
+              boardColor: '#ffffff',
+            });
+            const read = boards.get(id);
+            read.onsuccess = () => boards.put({ ...read.result, childProfileId: 'child-' + id });
+          }
+          tx.oncomplete = () => (open.result.close(), resolve());
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    names,
+  );
+}
+
+/** What the printed sheets hold, in mm: the size of all cards, and the names with what they cover. */
+async function printedSheets(page: Page) {
+  await page.emulateMedia({ media: 'print' });
+  const found = await page.locator('.print-sheet').evaluateAll((sheets) =>
+    sheets.map((sheet) => {
+      const box = (el: Element) => el.getBoundingClientRect();
+      const mm = (el: Element) =>
+        [box(el).width, box(el).height].map((px) => Math.round((px * 254) / 96) / 10).join('×');
+      const name = sheet.querySelector('.owner');
+      const covers = (el: Element) => {
+        const [a, b] = [box(name!), box(el)];
+        return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      };
+      const [outer, inner] = [box(sheet), name && box(name)];
+      return {
+        size: mm(sheet),
+        body: mm(sheet.querySelector('.sheet-body')!),
+        cards: [...sheet.querySelectorAll('.symbol-card, .workbook-strip, .cutout-cell')].map(mm),
+        name: name?.textContent,
+        inside:
+          !inner ||
+          (inner.left >= outer.left &&
+            inner.right <= outer.right &&
+            inner.top >= outer.top &&
+            inner.bottom <= outer.bottom),
+        covered: name
+          ? [...sheet.querySelectorAll('.symbol-card, section, .attribution-text')].filter(covers)
+              .length
+          : 0,
+      };
+    }),
+  );
+  await page.emulateMedia({ media: 'screen' });
+  return found;
+}
+
+test('boards of several children: the screen names them, the paper only when asked', async ({
+  page,
+}) => {
+  const long = 'Олександра-Вікторія Петренко-Коваленко, друга група, вівторок і четвер';
+  const same = BOARDS.map((board) => ({ ...board, title: 'Мій день' }));
+  const small: PrintedBoard = { ...same[3], id: 'small', style: { paperSize: 'a5' } };
+  await storePrintedBoards(page, [...same, small]);
+  await assignChildren(page, { first: 'Марійка', wide: 'Іван', long, small: 'Юрко' });
+  await page.goto('/');
+  await start(page).click();
+  await expect(
+    page.getByRole('checkbox', { name: 'Надрукувати «Мій день», Марійка', exact: true }),
+  ).toBeVisible();
+
+  await page.goto('/board/print?id=first&id=wide&id=long&id=other&id=small');
+  const headings = page.locator('.board > h2');
+  await expect(headings).toHaveText([
+    /— Марійка/,
+    /— Іван/,
+    /— Олександра/,
+    /^\s*Мій день\s*$/,
+    /Юрко/,
+  ]);
+  await expect(page.locator('.owner')).toHaveCount(0);
+  await expect(page).not.toHaveTitle(/Марійка|Іван/);
+  const without = await printedSheets(page);
+  const count = without.length;
+  expect(await pdfPages(page)).toEqual(pages(count, A4));
+
+  const option = page.getByRole('checkbox', { name: 'Надрукувати ім’я дитини' });
+  await expect(option).not.toBeChecked();
+  await option.check();
+  const blank = (sheets: typeof without) =>
+    sheets.map((sheet) => ({ ...sheet, name: undefined, inside: true, covered: 0 }));
+  const named = await printedSheets(page);
+  const strip = ({ name, inside, covered }: (typeof without)[number]) => ({
+    name,
+    inside,
+    covered,
+  });
+  // Every sheet of the long schedule, and the turned landscape one, but not the board of nobody.
+  expect(named.map(({ name }) => name)).toEqual([
+    'Марійка',
+    'Іван',
+    ...Array(count - 4).fill(long),
+    undefined,
+    'Юрко',
+  ]);
+  for (const sheet of named.map(strip)) expect(sheet).toMatchObject({ inside: true, covered: 0 });
+  // The same cards on the same sheets at the same scale.
+  expect(blank(named)).toEqual(blank(without));
+  expect(await pdfPages(page)).toEqual(pages(count, A4));
+
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const blocking = violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
+  expect(blocking.map(({ id }) => id)).toEqual([]);
+
+  // The choice is kept, on the page of one board too, and never goes into the address.
+  expect(page.url()).not.toContain('child');
+  await page.goto('/board/wide/print');
+  await expect(option).toBeChecked();
+  await expect(page.locator('.owner')).toHaveText(['Іван']);
+  await expect(page).not.toHaveTitle(/Іван/);
+  expect(await pdfPages(page)).toEqual(pages(1, [297, 210]));
+  await option.uncheck();
+  await expect(page.locator('.owner')).toHaveCount(0);
+  await page.goto('/board/other/print');
+  await expect(sheets(page).first()).toBeVisible();
+  await expect(option).toHaveCount(0);
+});
+
+test('the name has its place on the shorter sheets of Firefox', async ({ page }) => {
+  await storePrintedBoards(page, BOARDS);
+  await assignChildren(page, { first: 'Марійка', wide: 'Іван', long: 'Юрко' });
+  await page.goto('/board/print?id=first&id=wide&id=long');
+  await expect(sheets(page).first()).toBeVisible();
+  expect(await asFirefox(page)).toBeGreaterThan(0);
+  const without = await printedSheets(page);
+  await page.getByRole('checkbox', { name: 'Надрукувати ім’я дитини' }).check();
+  const named = await printedSheets(page);
+  expect(named.map(({ cards, body, size }) => ({ cards, body, size }))).toEqual(
+    without.map(({ cards, body, size }) => ({ cards, body, size })),
+  );
+  for (const sheet of named) {
+    expect(sheet.name).toBeTruthy();
+    expect(sheet).toMatchObject({ inside: true, covered: 0 });
+  }
 });
 
 test('works from the keyboard alone', async ({ page }) => {

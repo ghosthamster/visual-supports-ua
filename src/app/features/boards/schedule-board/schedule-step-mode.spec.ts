@@ -16,6 +16,7 @@ const STYLE: BoardStyle = {
 function makeSteps(done: boolean[]): ScheduleStep[] {
   return done.map((isDone, i) => ({
     index: i,
+    key: i,
     filledNumber: i + 1,
     item: { symbolId: `sym:${i}`, done: isDone },
     imageUrl: null,
@@ -104,6 +105,21 @@ describe('ScheduleStepMode', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('stays on its step when another tab puts a new one before it', () => {
+    setup([false, false, false]);
+    button('Готово, далі').click();
+    fixture.detectChanges();
+    expect(label()).toBe('КРОК 2');
+    const [first, ...rest] = makeSteps([true, false, false]);
+    const added = { ...makeSteps([true])[0], key: 9, label: 'Новий' };
+    const steps = [added, first, ...rest].map((step, index) => ({ ...step, index }));
+    fixture.componentRef.setInput('filledSteps', steps);
+    fixture.detectChanges();
+    expect(label()).toBe('КРОК 2');
+    button('Готово, далі').click();
+    expect(toggled).toEqual([0, 2]);
   });
 
   it('shows one big card with «Крок 1 з 3» and a dot per step', () => {

@@ -81,6 +81,24 @@ describe('TokenBoard', () => {
     expect(sheet?.querySelectorAll('img.token-img').length).toBe(10);
   });
 
+  it('shows a star for an earned token whose own picture does not load', () => {
+    const fixture = TestBed.createComponent(TokenBoard);
+    fixture.componentRef.setInput('board', makeTokenBoard(3, 'arasaac:2752'));
+    fixture.componentRef.setInput('symbolImages', { 'arasaac:2752': 'https://example.test/a.png' });
+    fixture.componentRef.setInput('mode', 'show');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const shown = () =>
+      ['img.token-img', '.token-svg--star'].map((s) => el.querySelectorAll(s).length);
+    expect(shown()).toEqual([2, 0]);
+    el.querySelector('img.token-img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(shown()).toEqual([0, 2]);
+    window.dispatchEvent(new Event('online'));
+    fixture.detectChanges();
+    expect(shown()).toEqual([2, 0]);
+  });
+
   it('toggles earned preview on slot click in edit mode instead of picking symbols', () => {
     const fixture = TestBed.createComponent(TokenBoard);
     const onToggle = vi.fn();
@@ -161,7 +179,9 @@ describe('TokenBoard', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.token-celebration')).toBeNull();
-    const resetBtn = fixture.nativeElement.querySelector('.board-finished-btn') as HTMLButtonElement;
+    const resetBtn = fixture.nativeElement.querySelector(
+      '.board-finished-btn',
+    ) as HTMLButtonElement;
     expect(resetBtn).toBeTruthy();
     resetBtn.click();
     expect(onResetAll).toHaveBeenCalledTimes(1);

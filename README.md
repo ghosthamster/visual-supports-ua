@@ -38,7 +38,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   turns the cards into checkboxes; the ticks stay when the search or the child changes. «До друку»
   opens `/board/print?id=…&id=…`: every board from a new sheet, laid out as on its own print page,
   with the number of sheets. The job has one paper: the boards' own when they agree, else A4
-  portrait (A5 sheets keep their size, A3 ones are reduced, landscape ones lie on their side).
+  portrait (A5 sheets keep their size, A3 ones are reduced, landscape ones lie on their side). The
+  child's name stands over each preview; «Надрукувати ім’я дитини» (off by default) prints it small
+  at the bottom of every sheet, also for one board.
 - **Undo a delete:** a board, story, communication board, scale, keyring set or child passport
   deleted by mistake comes back with «Повернути …» above the list: with its pictures, teacher
   recordings and child-screen tile. The offer lasts until the page is left, another item is
@@ -52,6 +54,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   **13 ready-made templates**, full-screen show mode with read-aloud or teacher voice recordings,
   and A4 poster + cut-out card printing. In show mode all levels are in view at once, also on a
   phone, and stay in place when the child chooses one; what helps at that level shows beside them.
+  The pictures of the calming scales (voice, emotions, pain, anxiety and two more) come with the app,
+  so they show without a network from the first opening.
 - **Boards for several children:** where there are child profiles, «Дублювати» on a board or a story
   asks for whom the copy is: one tap on a child makes it, without the old ticks, tokens or choice.
   Both editors show the child and can change it. The search on the home page takes words in any

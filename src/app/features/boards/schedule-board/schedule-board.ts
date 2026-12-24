@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -29,6 +30,7 @@ import {
 } from '../board-ui.types';
 import { widestWordEms } from '../label-fit';
 import { computeBoardPrintLayout, ScheduleSliceSpec } from '../print-layout';
+import { sameSteps } from '../same-step';
 import { computeScheduleFocusState } from '../schedule-show';
 import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
@@ -106,15 +108,37 @@ export class ScheduleBoard {
 
   protected readonly focusState = computed(() => computeScheduleFocusState(this.board().items));
 
+  /**
+   * Which step each card is, for the list the child sees: when the teacher edits the schedule in
+   * another tab, a step keeps its element, and with it the focus, though its place may change.
+   */
+  private readonly stepKeys = linkedSignal<
+    { id: string; items: Board['items'] },
+    { next: number; keys: number[] }
+  >({
+    source: () => ({ id: this.board().id, items: this.board().items }),
+    computation: ({ id, items }, previous) => {
+      if (this.mode() !== 'show' || previous?.source.id !== id) {
+        return { next: items.length, keys: items.map((_, index) => index) };
+      }
+      let { next } = previous.value;
+      const same = sameSteps(previous.source.items, items);
+      const keys = same.map((old) => (old === undefined ? next++ : previous.value.keys[old]));
+      return { next, keys };
+    },
+  });
+
   protected readonly allSteps = computed<ScheduleStep[]>(() => {
     const images = this.symbolImages();
     const labels = this.symbolLabels();
     const statuses = this.focusState().statuses;
+    const { keys } = this.stepKeys();
     let filledRank = 0;
     return this.board().items.map((item, index) => {
       const isEmpty = !item.symbolId;
       return {
         index,
+        key: keys[index],
         filledNumber: isEmpty ? null : ++filledRank,
         item,
         imageUrl: resolveItemImage(item, images),
