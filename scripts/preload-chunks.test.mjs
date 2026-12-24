@@ -76,6 +76,33 @@ test('the snippet only preloads on the matching path', () => {
   }
 });
 
+test('a path without its own plan gets the `*` chunks', () => {
+  const html = inject('<body></body>', { '/': ['home.js'], '*': ['db.js'] });
+  for (const [path, expected] of [
+    ['/', ['/home.js']],
+    ['/board/123/edit', ['/db.js']],
+  ]) {
+    const { window } = new JSDOM(html, {
+      url: `https://visualhelp.party${path}`,
+      runScripts: 'outside-only',
+    });
+    window.eval(window.document.querySelector('script[data-preload-chunks]').textContent);
+    const links = window.document.head.querySelectorAll('link[rel="modulepreload"]');
+    assert.deepEqual(
+      Array.from(links, (link) => link.getAttribute('href')),
+      expected,
+    );
+    window.close();
+  }
+});
+
+test('every section page has a preload plan', () => {
+  const titles = JSON.parse(readFileSync('src/app/core/section-titles.json', 'utf8'));
+  // The teacher's own symbols and the theme preview are not first pages.
+  const without = Object.keys(titles).filter((name) => !ROUTE_ENTRIES[`/${name}`]);
+  assert.deepEqual(without, ['symbols', 'themes']);
+});
+
 test('inject replaces an earlier snippet instead of adding a second one', () => {
   const once = inject('<body></body>', { '/': ['chunk-a.js'] });
   const twice = inject(once, { '/': ['chunk-b.js'] });
