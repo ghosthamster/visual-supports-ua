@@ -12,8 +12,6 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { AppTitleStrategy } from './core/app-title-strategy';
 import { focusClickedControls } from './core/click-focus';
 import { routes } from './app.routes';
-import { RecordingRepository } from './core/services/recording-repository';
-import { StorageHealthService } from './core/services/storage-health.service';
 import { KidLock } from './features/kid-home/kid-lock';
 
 /** Late enough not to compete with the first page. */
@@ -24,13 +22,14 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideAppInitializer(() => inject(KidLock).start()),
     provideAppInitializer(() => focusClickedControls(inject(DOCUMENT))),
-    // Not awaited, so it never delays start-up: it only starts the sweep.
+    // Sweeps unused recordings and asks the browser to keep the data. Not awaited, and the database
+    // library they need stays out of the first download.
     provideAppInitializer(() => {
-      inject(RecordingRepository).sweepOrphansAtStartup();
-    }),
-    // Asks the browser to keep the teacher's data once there is some. Not awaited either.
-    provideAppInitializer(() => {
-      inject(StorageHealthService).start();
+      const injector = inject(Injector);
+      import('./core/services/start-up-storage').then(
+        ({ startStorageJobs }) => startStorageJobs(injector),
+        () => undefined,
+      );
     }),
     // Stores the images of ready-made and restored pictures, for offline use. Not awaited, and its
     // code stays out of the first download.
