@@ -191,6 +191,8 @@ export class ScheduleBoard {
     return this.grid() ? words.map(() => Math.max(...words)) : words;
   });
 
+  private readonly currentIndex = computed(() => this.focusState().currentIndex);
+
   constructor() {
     afterRenderEffect((onCleanup) => {
       const list = this.showList()?.nativeElement;
@@ -206,8 +208,10 @@ export class ScheduleBoard {
     let shown = false;
     afterRenderEffect((onCleanup) => {
       const list = this.showList()?.nativeElement;
-      this.grid();
-      const step = this.focusState().currentIndex === null ? null : currentStepOf(list);
+      // Not `focusState()` or `grid()`: they are new after every tick, and ticking another step
+      // must leave the list where the child scrolled it.
+      this.room();
+      const step = this.currentIndex() === null ? null : currentStepOf(list);
       if (!list || !step) return;
       keepInView(list, step, shown && !this.reducedMotion());
       shown = true;

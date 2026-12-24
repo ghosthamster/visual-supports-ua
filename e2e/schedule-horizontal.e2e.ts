@@ -144,6 +144,23 @@ test('without a title the rows keep clear of the corner buttons', async ({ page 
   }
 });
 
+test('capitals and long words are never broken on a phone', async ({ page }) => {
+  const long = ['Фізкультхвилинка', 'Гра', 'Прокидаємося', 'Музично-ритмічне заняття'];
+  for (const labels of [DAY, long]) {
+    for (const fontFamily of ['Nunito', 'Andika']) {
+      await show(page, labels, { letterCase: 'upper', fontFamily, recorded: true });
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        const at = `${width}×${height} ${fontFamily}`;
+        await expect.poll(() => problems(page), { message: at }).toEqual([]);
+        const broken = () => brokenWords(page.locator('.schedule-col .card-label'));
+        await expect.poll(broken, { message: at }).toEqual([]);
+        await expect.poll(() => currentInView(page), { message: at }).toBe(true);
+      }
+    }
+  }
+});
+
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
   test(`the list follows the current step, motion: ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
@@ -177,6 +194,8 @@ test('ticking a later step leaves the list where the child scrolled it', async (
   const list = page.locator('.schedule-list--horizontal');
   await page.locator('.schedule-col button.symbol-card').last().click();
   await expect(page.getByText('Готово: 1 / 10')).toBeVisible();
+  // Long enough for a smooth scroll to begin.
+  await page.waitForTimeout(400);
   expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
 });
 
