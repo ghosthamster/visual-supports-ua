@@ -64,7 +64,10 @@ const FOCUS_GAP_PX = 12;
             [attr.aria-disabled]="undoing() || null"
             (click)="undoDelete()"
           >
-            Повернути {{ thing() }}
+            <!-- One child: the button is a flex box, which would drop the space between two. -->
+            <span
+              >Повернути<span class="thing"> {{ thing() }}</span></span
+            >
           </button>
           <button
             type="button"

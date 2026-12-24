@@ -288,8 +288,17 @@ for (const [width, height, theme] of [
     await expectInsideViewport(page, undoButton(page));
     await expect(tile(page, 'фото 131')).toBeInViewport();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    // The bar stays low: its buttons side by side, under a quarter of the screen.
+    const hide = page.getByRole('button', { name: 'Сховати', exact: true });
+    const [undoBox, hideBox] = [await undoButton(page).boundingBox(), await hide.boundingBox()];
+    expect(undoBox!.y).toBe(hideBox!.y);
+    const bar = await page.locator('app-undo-offer .has-undo').boundingBox();
+    expect(bar!.height).toBeLessThan(height / 4);
     await axe();
     await page.screenshot({ path: info.outputPath('offer.png') });
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('app-undo-offer .has-undo')).toBeHidden();
+    await page.emulateMedia({ media: 'screen' });
     const place = await page.evaluate(() => scrollY);
     expect(place).toBeGreaterThan(500);
 
