@@ -214,7 +214,43 @@ test('ticking a later step leaves the list where the child scrolled it', async (
   expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
 });
 
-test('a board that fits, and any board on a large screen, stays in one row', async ({ page }) => {
+test('a long day is readable on large screens too', async ({ page }) => {
+  test.slow();
+  const long = [
+    'Прокидаємося вранці',
+    'Одягаємо синю куртку',
+    'Фізкультхвилинка',
+    'Снідаємо в їдальні',
+    'Взуваємо чоботи',
+    'Музично-ритмічне заняття',
+    'Привітаємося',
+    'Самообслуговування',
+    'Малюємо фарбами',
+    'Повертаємося додому',
+  ];
+  for (const style of [{ done: 5 }, { done: 5, recorded: true, showDoneColumn: true }]) {
+    await show(page, long, style);
+    for (const [width, height] of [
+      [1367, 768],
+      [1440, 900],
+      [1920, 1080],
+      [2560, 1440],
+    ]) {
+      await turnTo(page, width, height);
+      const at = `${width}×${height} ${JSON.stringify(style)}`;
+      await expect.poll(() => problems(page), { message: at }).toEqual([]);
+      expect(await brokenWords(page.locator('.schedule-col .card-label')), at).toEqual([]);
+      if ('showDoneColumn' in style) continue; // It takes some of the width.
+      // The whole day at once, with larger pictures than one row could give.
+      const list = page.locator('.schedule-list--horizontal');
+      expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight), at).toBe(0);
+      const picture = (await page.locator('.schedule-col .card-image').last().boundingBox())!;
+      expect(Math.min(picture.width, picture.height), at).toBeGreaterThan(125);
+    }
+  }
+});
+
+test('a board that fits stays in one row, on a large screen too', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await show(page, ['Їмо', 'Гра', 'Сон', 'Дім']);
   const list = page.locator('.schedule-list--horizontal');
@@ -222,8 +258,9 @@ test('a board that fits, and any board on a large screen, stays in one row', asy
   await expect(list).not.toHaveClass(/is-grid/);
   await show(page, DAY);
   await expect(list).toHaveClass(/is-grid/);
+  await show(page, ['Їмо', 'Гра', 'Сон', 'Дім', 'Чай', 'Ліс']);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await expect(list).not.toHaveClass(/is-grid|fits-words/);
+  await expect(list).not.toHaveClass(/is-grid/);
 });
 
 test('the rows have no serious axe problems, by day and in contrast', async ({ page }) => {

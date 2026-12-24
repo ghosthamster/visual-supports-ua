@@ -68,6 +68,13 @@
   }
 }
 
+/* Firefox prints the gap of a flex column too, and adds a blank page after each sheet. */
+@media print {
+  .sheets-preview {
+    display: block;
+  }
+}
+
 /* --- One A4 sheet. The page is always white paper with black text. --- */
 
 .passport-page {

@@ -1,4 +1,5 @@
-import { inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { effect, inject, Injectable, InjectionToken, Injector, signal } from '@angular/core';
+import { KidSession } from '../../features/kid-home/kid-session';
 import { APP_DB } from './app-db';
 
 /** `navigator.storage`, or undefined where the browser has none (an old or locked-down browser). */
@@ -12,12 +13,16 @@ export const STORAGE_MANAGER = new InjectionToken<StorageManager | undefined>('S
  * seven days without a visit unless the app is installed. The database is the only copy of the
  * teachers' boards, photos and recordings, so the app asks the browser to keep it
  * (`navigator.storage.persist()`) as soon as there is something worth keeping, and shows the
- * answer and the space used in the settings. Nothing here ever throws.
+ * answer and the space used in the settings. Firefox puts the question to the person, so the app never
+ * asks by itself during a child session, but as soon as an adult has ended it. Nothing here ever
+ * throws.
  */
 @Injectable({ providedIn: 'root' })
 export class StorageHealthService {
   private readonly db = inject(APP_DB);
   private readonly manager = inject(STORAGE_MANAGER);
+  private readonly kidSession = inject(KidSession);
+  private readonly injector = inject(Injector);
   private asked = false;
   private watching = false;
   private pendingRequest: Promise<boolean | undefined> | undefined;
@@ -35,16 +40,33 @@ export class StorageHealthService {
    */
   start(): void {
     this.watchSaves();
+    this.askWhenPossible();
+    let child = this.kidSession.active();
+    effect(
+      () => {
+        const ended = child && !this.kidSession.active();
+        child = this.kidSession.active();
+        // An installed app can open in a child session every time: its end is the moment to ask.
+        if (ended && !this.asked) this.askWhenPossible();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private askWhenPossible(): void {
     void this.hasContent().then(
       async (any) => {
-        if (any && this.canPersist) await this.requestPersistence();
+        if (any && this.canPersist && !this.kidSession.active()) await this.requestPersistence();
         else await this.refresh();
       },
       () => undefined,
     );
   }
 
-  /** Asks the browser to keep the data. Asks the browser once per visit unless `again` is set. */
+  /**
+   * Asks the browser to keep the data, once per visit unless `again` is set. In Firefox the answer
+   * comes only when the person gives it, or never.
+   */
   async requestPersistence(again = false): Promise<boolean | undefined> {
     if (!this.canPersist) return this.persisted();
     if (this.pendingRequest) return this.pendingRequest;
@@ -100,7 +122,7 @@ export class StorageHealthService {
     const { boards, stories, talkBoards, scales, passports, keyringSets, childProfiles } = this.db;
     const { symbols, recordings } = this.db;
     const ask = () => {
-      if (this.asked) return;
+      if (this.asked || this.kidSession.active()) return;
       // After the write has been queued: the hook itself must not do anything slow.
       queueMicrotask(() => void this.requestPersistence());
     };

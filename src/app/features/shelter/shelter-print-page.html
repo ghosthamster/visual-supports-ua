@@ -54,6 +54,9 @@
       </button>
       <p role="status">{{ summary() }}</p>
     </div>
+    @if (turned()) {
+      <p class="hint">Широкий розклад надрукується боком, щоб усі аркуші були книжкові.</p>
+    }
     <p class="hint">Друкуйте на 100%: у вікні друку виберіть «Фактичний розмір».</p>
 
     @if (overflow().length) {
@@ -74,6 +77,7 @@
         <app-board-print-pages
           class="paper"
           [boards]="[items().board!]"
+          [sharedPage]="true"
           [symbolImages]="images()"
           [symbolLabels]="labels()"
           [attribution]="attribution()"

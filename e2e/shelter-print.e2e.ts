@@ -62,7 +62,7 @@ test.describe('the shelter pack in one print job', () => {
     await expect(page.getByRole('button', { name: 'Друкувати' })).toBeDisabled();
   });
 
-  test('a landscape schedule keeps the other parts upright', async ({ page }) => {
+  test('a landscape schedule prints turned, so the whole pack is portrait', async ({ page }) => {
     await openPrint(page);
     await page.getByRole('link', { name: '← До укриття' }).click();
     await page.locator('details.more summary').click();
@@ -72,10 +72,23 @@ test.describe('the shelter pack in one print job', () => {
     await page.goBack();
     await page.getByRole('link', { name: 'Надрукувати весь набір' }).click();
     await expect(page.locator('.sheet--landscape').first()).toBeVisible();
-    const wide = await page.locator('.sheet--landscape').count();
+    await expect(page.getByText('Широкий розклад надрукується боком')).toBeVisible();
+    // Two orientations in one job gave a blank last page in Firefox, and Safari cannot mix them.
     const pages = await expectPdfMatchesSheets(page);
-    expect(pages.slice(0, wide).every((side) => side === 'landscape')).toBe(true);
-    expect(pages.slice(wide).every((side) => side === 'portrait')).toBe(true);
+    expect(pages).toEqual(Array(9).fill('portrait'));
+    // At its real size: wider than the page, it would shrink the whole job in Chromium.
+    await page.emulateMedia({ media: 'print' });
+    const [sheet, card] = await page.locator('.sheet--landscape').evaluate((element) =>
+      [element, element.querySelector('.symbol-card')!].map((el) => {
+        const { width, height } = el.getBoundingClientRect();
+        return [width, height].map((px) => Math.round((px * 25.4) / 96));
+      }),
+    );
+    expect(sheet).toEqual([188, 275]);
+    expect(card).toEqual([69, 69]);
+    await page.emulateMedia({ media: 'screen' });
+    await page.getByRole('checkbox', { name: /^Розклад/ }).uncheck();
+    await expect(page.getByText('Широкий розклад надрукується боком')).toHaveCount(0);
   });
 
   test('without a pack it says so and leads back', async ({ page }) => {

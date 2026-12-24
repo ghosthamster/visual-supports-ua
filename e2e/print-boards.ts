@@ -119,3 +119,24 @@ export async function pdfPageCount(page: Page): Promise<number> {
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
   return pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)!.length;
 }
+
+/**
+ * Turns on the print rules that only Firefox gets (it starts only in Docker, so no test runs there).
+ * Returns how many there were.
+ */
+export function asFirefox(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    let found = 0;
+    const visit = (rules: CSSRuleList, owner: CSSStyleSheet | CSSGroupingRule) => {
+      for (let i = rules.length - 1; i >= 0; i--) {
+        const rule = rules[i];
+        if (rule instanceof CSSSupportsRule && rule.conditionText.includes('-moz-appearance')) {
+          owner.insertRule(rule.cssText.replace(rule.conditionText, '(display: block)'), i + 1);
+          found++;
+        } else if (rule instanceof CSSGroupingRule) visit(rule.cssRules, rule);
+      }
+    };
+    for (const sheet of document.styleSheets) visit(sheet.cssRules, sheet);
+    return found;
+  });
+}

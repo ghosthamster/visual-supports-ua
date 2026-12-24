@@ -134,7 +134,12 @@ export class SentenceStrip {
             }}</span>
           }
         </div>
-        <div class="grid" [style.--columns]="layout().columns" [style.--rows]="layout().rows">
+        <div
+          #cells
+          class="grid"
+          [style.--columns]="layout().columns"
+          [style.--rows]="layout().rows"
+        >
           @for (cell of visible(); track $index; let i = $index) {
             @if (cell) {
               <app-symbol-card
@@ -155,6 +160,11 @@ export class SentenceStrip {
             }
           }
         </div>
+        @if (moreBelow()) {
+          <svg class="more" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        }
       </div>
     </app-show-board>
   `,
@@ -189,6 +199,9 @@ export class TalkShow {
   private readonly words = viewChild.required<ElementRef<HTMLElement>>('words');
   /** The sentence is longer than its bar: the keyboard must be able to scroll it. */
   protected readonly scrolls = signal(false);
+  private readonly cells = viewChild.required<ElementRef<HTMLElement>>('cells');
+  /** The last word is not in view: on a very small screen the grid scrolls, and a sign says so. */
+  protected readonly moreBelow = signal(false);
 
   constructor() {
     effect(() => this.speech.setEnabled(this.board().sound));
@@ -201,6 +214,18 @@ export class TalkShow {
       this.strip.words();
       this.silentNote(); // It takes some of the bar's width.
       this.showNewestWord();
+    });
+    afterRenderEffect((onCleanup) => {
+      this.visible();
+      const root = this.cells().nativeElement;
+      const last = [...root.querySelectorAll('app-symbol-card')].at(-1);
+      if (!last || typeof IntersectionObserver === 'undefined') return;
+      const observer = new IntersectionObserver(
+        (entries) => this.moreBelow.set(entries.at(-1)!.intersectionRatio < 0.9),
+        { root, threshold: 0.9 },
+      );
+      observer.observe(last);
+      onCleanup(() => observer.disconnect());
     });
     inject(DestroyRef).onDestroy(() => this.clips.dispose());
   }

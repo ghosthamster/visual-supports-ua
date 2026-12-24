@@ -74,7 +74,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - `aria-live` for status messages;
   - focus moved sensibly after add, move or delete. Safari does not focus a clicked button;
     `core/click-focus.ts` does, so a dialog can return the focus to `document.activeElement`;
-  - layouts that work at 320–390 px wide with no horizontal scroll.
+  - layouts that work at 320–390 px wide with no horizontal scroll;
+  - the header with 200 % text: it changes by its width in `rem` (container queries in `app.scss`).
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
   - pages must print exactly at 100% scale;
@@ -89,6 +90,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     landscape sheet): Safari cannot mix orientations. The turned sheet fills
     the 190 × 275 mm of a portrait one exactly: WebKit prints a taller one on an extra sheet and
     enlarges a job narrower than the page;
+  - Firefox raises the `@page` margin to what the printer cannot print and splits a sheet that no longer
+    fits, so only there (`@supports (-moz-appearance: none)` in `print-sheet.scss`) sheets are shorter.
+    A job has one page name: a second one, or a flex column with a gap, gives blank pages there;
   - content too wide for the page adds no page: Chromium shrinks the whole job. A page count does not
     show it, so check the scale in the PDF as `pdfPages` in `e2e/print-several.e2e.ts` does.
 - **Stored data:**
@@ -163,13 +167,17 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     grid. The sentence strip (`talk-show.scss`) has a fixed height; a new message or control goes
     inside it. Heights there count from `svh` (`--screen`), never `dvh`: a phone browser's bars come
     and go under the finger. `e2e/talk-steady-grid.e2e.ts` checks five screens, also with 200 % text.
+    Its rows are as high as their words need and share the rest, so that all are in view on a phone;
+    where they cannot be, a sign over the grid shows that there is more below.
+  - On a token board in show mode the reward and all tokens are in view, and giving or taking one
+    moves nothing (`e2e/token-show.e2e.ts`): «Ще раз» of a board opened finished has a place of its own.
   - A child finds a scale's level by its place: in show mode every level is in view at once on usual
     screens, and nothing may move them (`scale-show.scss`). The place of the chosen level's text has
     the height of the longest one from the start: hidden copies of all texts lie in the same grid cell.
     A new message there needs such a copy too. `e2e/scale-steady-levels.e2e.ts` checks all ready scales.
-  - A horizontal schedule stays in one row where its words fit. On a small screen
-    `schedule-fit.ts` splits longer ones into a grid that scrolls; it and the label sizes need the
-    `ADVANCES` widths of `label-fit.ts`, so a new board font needs its widths there.
+  - A horizontal schedule stays in one row where its words fit at a readable size (larger on a
+    whiteboard). `schedule-fit.ts` splits longer ones into a grid, which scrolls on a small screen;
+    it and the label sizes need the `ADVANCES` widths of `label-fit.ts`, so a new board font needs its widths there.
   - The board editor says beside «Показати дитині» which cards the child would see as blank places
     (`emptyCardsNote`, `boards/empty-cards.ts`). Such a message never goes on the child's screen.
   - One unreadable photo or recording never stops an export, a merge or a shared file. The backup

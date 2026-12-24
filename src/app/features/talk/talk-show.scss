@@ -125,10 +125,12 @@ output {
   display: grid;
   flex: 1;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  grid-template-rows: repeat(
-    var(--rows),
-    minmax(clamp(min(4rem, 80px), 16 * var(--screen), 8rem), 1fr)
-  );
+  /*
+   * All rows are in view at once where they can be: a row is only as high as a finger, a small
+   * picture and its words need, and the rows share the rest. The pictures come late: they must not
+   * count here.
+   */
+  grid-template-rows: repeat(var(--rows), minmax(min-content, 1fr));
   gap: var(--space-3);
   padding: var(--space-2);
   overflow: auto;
@@ -143,20 +145,37 @@ output {
     min(3.6 * var(--screen), 17vw / var(--columns)),
     var(--text-board-label)
   );
-  --show-media-min-height: 0;
+  --show-media-min-height: 28px;
   --show-label-wrap: anywhere;
-  &:has(.long) {
-    grid-template-rows: repeat(var(--rows), minmax(min(11rem, 260px), 1fr));
+  > * {
+    min-height: 56px;
   }
 }
 
+/* Over the grid, so that nothing moves when it comes and goes; a tap goes through to the word. */
+.more {
+  position: absolute;
+  bottom: 2px;
+  left: calc(50% - 18px);
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-primary);
+  fill: none;
+  stroke: var(--color-on-primary);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
 app-symbol-card {
-  min-height: 0;
   min-width: 0;
   &.long {
     --show-card-font: clamp(
       var(--smallest-label),
-      15vw / var(--columns),
+      min(3.6 * var(--screen), 15vw / var(--columns)),
       min(var(--text-sm), 24px)
     );
   }

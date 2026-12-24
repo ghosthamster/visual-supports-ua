@@ -81,6 +81,7 @@
         class="more-popover"
         [class.is-open]="moreMenuOpen()"
         [style.top.px]="morePopoverTop()"
+        [style.--menu-top.px]="morePopoverTop()"
         [style.right.px]="morePopoverRight()"
         [style.--more-sheet-bottom.px]="moreSheetBottom()"
         (toggle)="onMorePopoverToggle($event)"
