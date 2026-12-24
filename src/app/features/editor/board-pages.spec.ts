@@ -747,6 +747,45 @@ describe('Board routes', () => {
         expect(page.session.board()!.items[0].symbolId).toBe('photo:fork');
       });
 
+      it('two quick reloads out of a conflict load that version once', async () => {
+        page.session.change({ ...page.session.board()!, title: 'Моя назва' });
+        await page.session.flush();
+        library.acquireObjectUrl.mockClear();
+        library.releaseObjectUrl.mockClear();
+        const reloads = [page.session.reload(), page.session.reload()];
+        // Until it is here, the teacher's own version stays, and stays unsaved.
+        expect(page.session.status()).toBe('conflict');
+        arrive();
+        await Promise.all([check, ...reloads]);
+        expect(page.session.status()).toBe('saved');
+        expect(page.session.board()!.title).toBe('З іншої вкладки');
+        expect(library.acquireObjectUrl).toHaveBeenCalledOnce();
+        expect(await page.session.canLeave()).toBe(true);
+        expect(board.title).toBe('З іншої вкладки');
+      });
+
+      it('a reload that fails keeps the conflict and the teacher’s own version', async () => {
+        page.session.change({ ...page.session.board()!, title: 'Моя назва' });
+        await page.session.flush();
+        library.get.mockRejectedValue(new Error('disk'));
+        await page.session.reload();
+        expect(page.session.status()).toBe('conflict');
+        expect(page.session.board()!.title).toBe('Моя назва');
+        expect(page.session.error()).not.toBe('');
+      });
+
+      it('says so when the other tab deletes the board before a reload', async () => {
+        page.session.change({ ...page.session.board()!, title: 'Моя назва' });
+        await page.session.flush();
+        repo.get.mockResolvedValue(undefined);
+        await page.session.reload();
+        arrive();
+        await check;
+        expect(page.session.board()).toBeUndefined();
+        expect(page.session.error()).toBe('Цю дошку видалено');
+        expect(page.session.status()).toBe('saved');
+      });
+
       it('takes the other version when nothing was touched', async () => {
         arrive();
         await check;
