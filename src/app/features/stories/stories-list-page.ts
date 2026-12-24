@@ -34,6 +34,7 @@ import { pageCountLabel } from './story-pages';
 import {
   inCategory,
   MAX_QUERY_LENGTH,
+  namesAChild,
   searchReadyStories,
   searchSavedStories,
   type StoryCategoryFilter,
@@ -221,7 +222,8 @@ export class StoriesListPage {
       : 'Серед готових історій збігів немає.',
   );
   protected readonly filterParams = computed(() => ({
-    q: this.query().trim() || null,
+    // The address goes to the browser's history and to whoever gets the link: no child's name there.
+    q: namesAChild(this.query(), this.names().values()) ? null : this.query().trim() || null,
     category: this.category() === 'all' ? null : this.category(),
   }));
 

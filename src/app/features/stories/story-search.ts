@@ -113,6 +113,14 @@ export function searchSavedStories(
   );
 }
 
+/** True when a typed word is, or begins, the name of a child: such a search stays off the address. */
+export function namesAChild(query: string, childNames: Iterable<string>): boolean {
+  const names = [...childNames].flatMap((name) => words(key(name)));
+  return words(key(query)).some((typed) =>
+    names.some((name) => Number.isFinite(distance(name, typed))),
+  );
+}
+
 export function inCategory(template: StoryTemplate, category: StoryCategoryFilter): boolean {
   return category === 'all' || template.categories.includes(category);
 }
