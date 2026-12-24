@@ -12,6 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { HideBrokenPicture } from '../../core/hide-broken-picture';
 import { recordingIdsOf } from '../../core/recording';
 import { RepeatedTap } from '../../core/repeated-tap';
 import { RecordingRepository } from '../../core/services/recording-repository';
@@ -79,7 +80,7 @@ export class SentenceStrip {
 
 @Component({
   selector: 'app-talk-show',
-  imports: [ShowBoard, SymbolCard],
+  imports: [HideBrokenPicture, ShowBoard, SymbolCard],
   providers: [UkSpeechService],
   template: `
     <app-show-board
@@ -94,7 +95,7 @@ export class SentenceStrip {
             @for (word of strip.words(); track $index; let first = $first) {
               <span class="word" [class.with-picture]="!!images().get(word.symbolId)">
                 @if (images().get(word.symbolId); as url) {
-                  <img [src]="url" alt="" crossorigin="anonymous" draggable="false" />
+                  <img appHideBroken [src]="url" alt="" crossorigin="anonymous" draggable="false" />
                 }
                 <span class="word-label">{{ first ? '' : ' ' }}{{ word.label }}</span>
               </span>

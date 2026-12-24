@@ -60,7 +60,7 @@
         }
 
         <ol class="schedule-list schedule-list--vertical">
-          @for (step of steps(); track step.index; let last = $last) {
+          @for (step of steps(); track step.key; let last = $last) {
             @if (mode() !== 'show' || !step.isEmpty) {
               <li
                 class="schedule-row"
@@ -206,7 +206,7 @@
             [style.--smallest.px]="room()?.smallest"
             [style.--sides.px]="room()?.sides"
           >
-            @for (step of steps(); track step.index) {
+            @for (step of steps(); track step.key) {
               @if (mode() !== 'show' || !step.isEmpty) {
                 <li
                   class="schedule-col"

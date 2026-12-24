@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { liveQuery } from 'dexie';
 import type { Board, BoardItem, ScheduleShowMode, SymbolRecord } from '../../core/models';
 import { boardRecordingIds, type RecordingRecord } from '../../core/recording';
 import {
@@ -20,10 +21,29 @@ import {
 } from '../../core/services/board-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { openingDay, resetProgress } from '../../core/week';
+import { findStep } from '../boards/same-step';
 import { KidSession, kidReturnQuery } from '../kid-home/kid-session';
 import { boardSymbolIds, withEmptySlots } from './board-pictures';
 
 export const RELOAD_ON_CONFLICT = new InjectionToken<boolean>('RELOAD_ON_CONFLICT');
+
+/** Every write moves `updatedAt`; that alone changes nothing on the screen. */
+function sameContent(a: Board, b: Board): boolean {
+  const content = (board: Board) => JSON.stringify({ ...board, updatedAt: 0 });
+  return content(a) === content(b);
+}
+
+/** What decides which card lies where on the child's screen: a new title or voice does not. */
+function layoutOf({ type, items, days, style }: Board): string {
+  // One tick moves these on to another card, or moves the cards.
+  const ticksMove =
+    type === 'choice' || (type === 'schedule' && (style.showMode ?? 'all') !== 'all');
+  return JSON.stringify([
+    items.map(({ symbolId, label, done }) => [symbolId, label, ticksMove && !!done]),
+    days?.map(({ count }) => count),
+    style,
+  ]);
+}
 
 interface Picture {
   url: string;
@@ -49,6 +69,13 @@ export class BoardSession {
   private pending: (() => Promise<Board>)[] = [];
   private lastSavedAt = 0;
   private saving = Promise.resolve(true);
+  /** Show mode: the stored board, watched for changes from other tabs. */
+  private watching?: { id: string; unsubscribe: () => void };
+  private followRequest = 0;
+  /** Counts the versions from other tabs that Show took over. */
+  readonly followed = signal(0);
+  /** Counts those of them that put other cards under the child's finger. */
+  readonly rearranged = signal(0);
 
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -124,6 +151,7 @@ export class BoardSession {
     });
     this.destroyRef.onDestroy(() => {
       this.generation++;
+      this.watching?.unsubscribe();
       void this.flush();
       this.releaseUnused(new Set());
     });
@@ -152,7 +180,89 @@ export class BoardSession {
     return this.load(this.board()!.id);
   }
 
+  /** Show mode: watches the stored board from its first loading on. */
+  private watch(id: string): void {
+    if (this.watching?.id === id) {
+      // A newer version may have been stored while this one was loading.
+      void this.follow();
+      return;
+    }
+    this.watching?.unsubscribe();
+    const subscription = liveQuery(() => this.repository.get(id)).subscribe({
+      next: (stored) => {
+        if (this.watching?.id !== id) return;
+        if (this.board()) void this.follow();
+        // Deleted in another tab, and the teacher took that back.
+        else if (stored) void this.load(id, stored);
+      },
+      // Then a tap or a return to the tab still finds a newer version.
+      error: () => undefined,
+    });
+    this.watching = { id, unsubscribe: () => subscription.unsubscribe() };
+  }
+
+  /**
+   * Show mode: draws what is stored when it is not what is on the screen. It never writes, so the
+   * tab's own taps, which it hears about too, change nothing here.
+   */
+  private async follow(): Promise<void> {
+    const request = ++this.followRequest;
+    const generation = this.generation;
+    const outdated = () => request !== this.followRequest || generation !== this.generation;
+    try {
+      while (this.board()) {
+        // A tap made meanwhile is on the screen but not yet in what was read: read again.
+        const saving = this.saving;
+        await saving;
+        if (outdated()) return;
+        if (saving !== this.saving) continue;
+        // A tap that could not be stored stays on the screen until «Повторити».
+        if (this.pending.length) return;
+        const stored = await this.repository.get(this.board()!.id);
+        if (outdated()) return;
+        if (saving !== this.saving) continue;
+        if (!stored) return this.deleted();
+        this.lastSavedAt = stored.updatedAt;
+        if (sameContent(stored, this.board()!)) return;
+        const ids = boardSymbolIds(stored);
+        const fetched = await this.fetchPictures(ids);
+        if (outdated()) return;
+        if (saving !== this.saving) continue;
+        this.commitPictures(ids, fetched);
+        const moved = layoutOf(stored) !== layoutOf(this.board()!);
+        this.board.set(stored);
+        if (moved) this.rearranged.update((count) => count + 1);
+        this.followed.update((count) => count + 1);
+        return;
+      }
+    } catch {
+      if (!outdated()) this.error.set('Не вдалося перевірити зміни дошки.');
+    }
+  }
+
+  /**
+   * Show mode: one tap to store. When the teacher changed the cards meanwhile, `write` is asked again
+   * with the newer version; it gives nothing when the tapped card is no longer there.
+   */
+  private storeTap(shown: Board, write: (now: Board) => Promise<Board> | undefined): void {
+    this.pending.push(async () => {
+      let now = shown;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return (await write(now)) ?? now;
+        } catch (error) {
+          if (!(error instanceof BoardConflictError) || attempt === 5) throw error;
+          const stored = await this.repository.get(shown.id);
+          if (!stored) throw new BoardDeletedError();
+          now = stored;
+        }
+      }
+    });
+    void this.flush();
+  }
+
   async checkForChanges(): Promise<void> {
+    if (this.reloadOnConflict) return this.follow();
     const generation = this.generation;
     const board = this.board();
     if (!board) return;
@@ -206,6 +316,11 @@ export class BoardSession {
     // Reloading the board already on screen keeps it visible until the fresh copy is
     // ready, so Show stays in fullscreen; commitPictures releases unused images.
     const keep = this.board()?.id === id;
+    // Another board is opened: news of the last one must not bring it back.
+    if (this.watching && this.watching.id !== id) {
+      this.watching.unsubscribe();
+      this.watching = undefined;
+    }
     // The editor stays in use meanwhile: what is typed or recorded belongs to the old card.
     const editing = keep && !this.reloadOnConflict;
     const edited = () => editing && (editSeq !== this.editSeq || this.recordingBusy());
@@ -248,6 +363,7 @@ export class BoardSession {
       this.pictureRequest++;
       this.commitPictures(ids, fetched);
       this.board.set(board);
+      if (this.reloadOnConflict) this.watch(id);
     } catch {
       if (generation !== this.generation) return;
       if (edited()) await this.conflict();
@@ -332,8 +448,10 @@ export class BoardSession {
     const done = !item.done;
     const items = board.items.map((entry, i) => (i === index ? { ...entry, done } : entry));
     this.board.set({ ...board, items });
-    this.pending.push(() => this.repository.setDone(board, index, done));
-    void this.flush();
+    this.storeTap(board, (now) => {
+      const at = now === board ? index : findStep(board, index, now);
+      return at === undefined ? undefined : this.repository.setDone(now, at, done);
+    });
   }
 
   /** Show mode: the adult picks another way to present a schedule; it is saved with the board. */
@@ -343,8 +461,7 @@ export class BoardSession {
     // Same path as a done tap: it patches just this style field, so a rename elsewhere neither
     // conflicts nor takes the choice back (a full save would, and Show then reloads the board).
     this.board.set({ ...board, style: { ...board.style, showMode } });
-    this.pending.push(() => this.repository.setShowMode(board, showMode));
-    void this.flush();
+    this.storeTap(board, (now) => this.repository.setShowMode(now, showMode));
   }
 
   resetDone(): void {
@@ -352,10 +469,9 @@ export class BoardSession {
     const day = board.type === 'week' ? this.day() : undefined;
     const items = resetProgress(board, day);
     this.board.set({ ...board, items });
-    this.pending.push(() =>
-      day === undefined ? this.repository.resetDone(board) : this.repository.resetDone(board, day),
+    this.storeTap(board, (now) =>
+      day === undefined ? this.repository.resetDone(now) : this.repository.resetDone(now, day),
     );
-    void this.flush();
   }
 
   selectChoice(index: number | null): void {
@@ -369,8 +485,10 @@ export class BoardSession {
       done: index !== null && i === index,
     }));
     this.board.set({ ...board, items });
-    this.pending.push(() => this.repository.setChoice(board, index));
-    void this.flush();
+    this.storeTap(board, (now) => {
+      const at = now === board || index === null ? index : findStep(board, index, now);
+      return at === undefined ? undefined : this.repository.setChoice(now, at);
+    });
   }
 
   /** Block route changes until the newest edit is saved, including edits during a write. */
@@ -444,7 +562,10 @@ export class BoardSession {
           if (generation !== this.generation) return true;
           this.lastSavedAt = saved.updatedAt;
           if (this.pending[0] === write) this.pending.shift();
-          if (!this.pending.length) this.adopt(saved);
+          if (this.pending.length) continue;
+          // Show takes over the whole stored board, also what the tap did not touch.
+          if (this.reloadOnConflict) void this.follow();
+          else this.adopt(saved);
         }
         if (!this.pending.length) this.status.set('saved');
         return true;

@@ -63,7 +63,7 @@
         @for (entry of section.items; track entry.key) {
           <li class="item" [class.is-speaking]="speaking() === entry.key">
             @if (entry.item.symbolId && data.images().get(entry.item.symbolId); as url) {
-              <img class="picture" crossorigin="anonymous" [src]="url" alt="" />
+              <img appHideBroken class="picture" crossorigin="anonymous" [src]="url" alt="" />
             }
             <span class="text">{{ entry.text }}</span>
             <button

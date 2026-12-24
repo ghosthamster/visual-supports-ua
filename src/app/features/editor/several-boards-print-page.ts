@@ -28,24 +28,23 @@ import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
 import { printWhenReady } from '../boards/print-sheet/print-when-ready';
 import type { ChooseBoards } from '../library/print-several';
 import { boardSymbolIds, withEmptySlots } from './board-pictures';
+import { printedName } from './printed-name';
 
 interface Job {
   /** Ready to draw, in the order of the address. */
   readonly boards: readonly Board[];
   /** The one paper of the whole job. */
   readonly paper: PaperSize;
-  /** Titles of boards that have nothing to print. */
-  readonly empty: readonly string[];
+  /** Boards that have nothing to print. */
+  readonly empty: readonly Board[];
   /** How many boards of the address are not on this device. */
   readonly missing: number;
-  /** Titles of boards set to another paper than the job's. */
-  readonly reduced: readonly string[];
-  readonly small: readonly string[];
+  /** Boards set to another paper than the job's. */
+  readonly reduced: readonly Board[];
+  readonly small: readonly Board[];
   readonly images: Record<string, string>;
   readonly labels: Record<string, string>;
 }
-
-const quoted = (boards: readonly Board[]) => boards.map(({ title }) => `«${title}»`);
 
 /** A token board prints its places and pieces even before the reward is chosen. */
 const hasCards = (board: Board) =>
@@ -78,6 +77,15 @@ const hasCards = (board: Board) =>
           ><input type="checkbox" [checked]="velcro()" (change)="velcro.set(!velcro())" />Місця для
           липучок</label
         >
+        @if (hasNames()) {
+          <label
+            ><input
+              type="checkbox"
+              [checked]="names.on()"
+              (change)="names.set(!names.on())"
+            />Надрукувати ім’я дитини</label
+          >
+        }
         <button type="button" class="vs-btn" aria-describedby="print-hint" (click)="print()">
           Друкувати
         </button>
@@ -91,16 +99,16 @@ const hasCards = (board: Board) =>
           <p>Дошок, яких уже немає на цьому пристрої: {{ job.missing }}. Їх пропущено.</p>
         }
         @if (job.empty.length) {
-          <p>Ще немає карток, тому пропущено: {{ job.empty.join(', ') }}.</p>
+          <p>Ще немає карток, тому пропущено: {{ quoted(job.empty) }}.</p>
         }
         @if (job.reduced.length) {
           <p>
-            Дошки для A3 тут зменшено до A4: {{ job.reduced.join(', ') }}. Щоб надрукувати їх на A3,
+            Дошки для A3 тут зменшено до A4: {{ quoted(job.reduced) }}. Щоб надрукувати їх на A3,
             натисніть «Друк» на картці дошки.
           </p>
         }
         @if (job.small.length) {
-          <p>Картки дошок для A5 не зміняться, але аркуші будуть A4: {{ job.small.join(', ') }}.</p>
+          <p>Картки дошок для A5 не зміняться, але аркуші будуть A4: {{ quoted(job.small) }}.</p>
         }
         @if (hasLandscape()) {
           <p>Широкі дошки надрукуються боком, щоб усі аркуші були книжкові.</p>
@@ -116,7 +124,12 @@ const hasCards = (board: Board) =>
     @if (job(); as job) {
       @for (board of job.boards; track board.id) {
         <div class="board">
-          <h2 class="no-print">{{ board.title }}</h2>
+          <h2 class="no-print">
+            {{ board.title }}
+            @if (names.of(board); as name) {
+              <span>— {{ name }}</span>
+            }
+          </h2>
           <app-board-print-pages
             [boards]="[board]"
             [sharedPage]="true"
@@ -124,6 +137,7 @@ const hasCards = (board: Board) =>
             [symbolImages]="job.images"
             [symbolLabels]="job.labels"
             [attribution]="attribution()"
+            [owner]="names.onSheet(board)"
             [class.no-cuts]="!cutMarks()"
             [showCutMarks]="cutMarks()"
             [showVelcroDots]="velcro()"
@@ -149,6 +163,8 @@ export class SeveralBoardsPrintPage {
   protected readonly attribution = signal(ARASAAC_ATTRIBUTION);
   protected readonly cutMarks = signal(true);
   protected readonly velcro = signal(true);
+  protected readonly names = printedName();
+  protected readonly hasNames = computed(() => !!this.job()?.boards.some(this.names.of));
   protected readonly isLandscape = isLandscapeBoard;
   protected readonly hasLandscape = computed(() => !!this.job()?.boards.some(isLandscapeBoard));
   protected readonly paperLabel = computed(() => PAPER_LABEL[this.job()?.paper ?? 'a4']);
@@ -170,6 +186,16 @@ export class SeveralBoardsPrintPage {
       this.generation++;
       this.hold([]);
     });
+  }
+
+  /** Boards of several children often share a title, so the name tells them apart. */
+  protected quoted(boards: readonly Board[]): string {
+    return boards
+      .map((board) => {
+        const name = this.names.of(board);
+        return `«${board.title}»${name && ` (${name})`}`;
+      })
+      .join(', ');
   }
 
   /** The home page then has the same boards ticked again. */
@@ -223,10 +249,10 @@ export class SeveralBoardsPrintPage {
             : board,
         ),
         paper,
-        empty: quoted(drawn.filter((board) => !hasCards(board))),
+        empty: drawn.filter((board) => !hasCards(board)),
         missing: ids.length - stored.length,
-        reduced: quoted(others.filter((board) => boardPaper(board) === 'a3')),
-        small: quoted(others.filter((board) => boardPaper(board) === 'a5')),
+        reduced: others.filter((board) => boardPaper(board) === 'a3'),
+        small: others.filter((board) => boardPaper(board) === 'a5'),
         images,
         labels: Object.fromEntries(records.map(({ id, labelUk }) => [id, labelUk])),
       });

@@ -1,8 +1,10 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  DOCUMENT,
   effect,
   inject,
   Injector,
@@ -10,6 +12,7 @@ import {
   untracked,
   ViewEncapsulation,
 } from '@angular/core';
+import { isAssistiveClick } from '../../core/assistive-click';
 import { recordingIdsOf } from '../../core/recording';
 import { RecordingRepository } from '../../core/services/recording-repository';
 import { UkSpeechService } from '../../core/services/uk-speech.service';
@@ -18,6 +21,9 @@ import { BoardView, resolveItemLabel, ScheduleViewSwitch, ShowBoard } from '../b
 import { RecordingClips } from '../recording/recording-clips';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
+
+/** A tap this soon after the cards were rearranged was meant for what was there before. */
+const REARRANGED_MS = 400;
 
 @Component({
   selector: 'app-board-show-page',
@@ -80,6 +86,7 @@ import { BoardSession, RELOAD_ON_CONFLICT } from './board-session';
 export class BoardShowPage {
   readonly session = inject(BoardSession);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
   private readonly recordings = inject(RecordingRepository);
   /** The teacher's recordings on this board, preloaded when it opens. */
   private readonly clips = new RecordingClips();
@@ -101,6 +108,48 @@ export class BoardShowPage {
     effect(() => this.clips.load(this.recordings, this.voices()));
     effect(() => this.speech()?.setEnabled(this.voiceOn()));
     inject(DestroyRef).onDestroy(() => this.clips.dispose());
+    this.keepFocus();
+    this.guardRearranged();
+  }
+
+  /**
+   * An edit in another tab may put another card under a finger that is already on its way. That tap
+   * does nothing, rather than tick a card the child has not seen there.
+   */
+  private guardRearranged(): void {
+    let until = 0;
+    effect(() => {
+      if (this.session.rearranged()) until = performance.now() + REARRANGED_MS;
+    });
+    const onClick = (event: Event) => {
+      if (performance.now() >= until || isAssistiveClick(event)) return;
+      if (!(event.target as Element | null)?.closest?.('.presentation')) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+    };
+    this.document.addEventListener('click', onClick, true);
+    inject(DestroyRef).onDestroy(() => this.document.removeEventListener('click', onClick, true));
+  }
+
+  /**
+   * A version from another tab may move the focused card or take it away. The effect runs before it
+   * is drawn: afterwards the focus goes back to that card, or to the first one, without scrolling.
+   */
+  private keepFocus(): void {
+    effect(() => {
+      if (!this.session.followed()) return;
+      const held = this.document.activeElement as HTMLElement | null;
+      const area = held?.closest('.presentation');
+      if (!held || !area) return;
+      afterNextRender(
+        () => {
+          if (this.document.activeElement?.closest('dialog')) return;
+          const target = held.isConnected ? held : area.querySelector<HTMLElement>('button');
+          target?.focus({ preventScroll: true });
+        },
+        { injector: this.injector },
+      );
+    });
   }
 
   protected setVoice(on: boolean): void {
