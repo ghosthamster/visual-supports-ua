@@ -148,13 +148,17 @@ export class UndoOffer {
     this.focusList();
   }
 
-  /** On a wide screen the offer lies over the list: not over the control that has the focus now. */
+  /**
+   * On a wide screen the offer lies over the list: not over what has the focus now. What comes after
+   * the offer in the page belongs below it; higher up it is under the offer or the page's header.
+   */
   private uncoverFocus(): void {
     const line = this.line().nativeElement;
     const active = this.document.activeElement;
-    if (!active || active === this.document.body || line.contains(active)) return;
+    if (!active || line.contains(active) || active.closest('dialog')) return;
+    if (!(line.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
     const [offer, focused] = [line.getBoundingClientRect(), active.getBoundingClientRect()];
-    if (focused.top >= offer.bottom || focused.bottom <= offer.top) return;
+    if (focused.top >= offer.bottom) return;
     this.document.defaultView?.scrollBy(0, focused.top - offer.bottom - FOCUS_GAP_PX);
   }
 

@@ -103,8 +103,15 @@ export class Library {
   protected readonly boards = this.boardsQuery.value;
   /** Saved items come first once there are some; see savedFirst. */
   protected readonly savedFirst = savedFirst(this.boards);
+  /**
+   * Only for a page that has had no boards: after the last one is deleted, the banner would push
+   * the offer to bring it back out of sight, from under the teacher's finger too.
+   */
   protected readonly showWelcome = computed(
-    () => !this.loadFailed() && shouldShowWelcome(this.boards(), this.welcomeDismissed()),
+    () =>
+      !this.savedFirst() &&
+      !this.loadFailed() &&
+      shouldShowWelcome(this.boards(), this.welcomeDismissed()),
   );
   /** True while the saved boards are still being read and the welcome banner is undecided. */
   protected readonly pending = computed(

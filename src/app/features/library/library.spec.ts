@@ -310,11 +310,19 @@ describe('Library', () => {
   });
 
   describe('first-visit welcome hero', () => {
+    /** The page of a new teacher: it has had no boards since it was opened. */
+    const openWithoutBoards = async () => {
+      fixture.destroy();
+      boards.next([]);
+      fixture = TestBed.createComponent(Library);
+      root = fixture.nativeElement;
+      await fixture.whenStable();
+    };
+
     it('shows only when there are no saved boards and not dismissed, and hides when a board exists', async () => {
       expect(root.querySelector('app-welcome-hero')).toBeNull();
 
-      boards.next([]);
-      await fixture.whenStable();
+      await openWithoutBoards();
 
       const hero = root.querySelector('app-welcome-hero');
       expect(hero).not.toBeNull();
@@ -329,6 +337,11 @@ describe('Library', () => {
       expect(hero?.querySelector('a[href="/settings#backup"]')).not.toBeNull();
 
       boards.next([board]);
+      await fixture.whenStable();
+      expect(root.querySelector('app-welcome-hero')).toBeNull();
+
+      // The last board is deleted: the banner would push the offer to bring it back out of sight.
+      boards.next([]);
       await fixture.whenStable();
       expect(root.querySelector('app-welcome-hero')).toBeNull();
     });
@@ -360,8 +373,7 @@ describe('Library', () => {
     });
 
     it('hides the welcome on dismiss and persists dismissal across component reloads', async () => {
-      boards.next([]);
-      await fixture.whenStable();
+      await openWithoutBoards();
       expect(root.querySelector('app-welcome-hero')).not.toBeNull();
 
       const dismissBtn = root.querySelector<HTMLButtonElement>(
@@ -387,8 +399,7 @@ describe('Library', () => {
         throw new Error('blocked');
       });
       try {
-        boards.next([]);
-        await fixture.whenStable();
+        await openWithoutBoards();
         const dismissBtn = root.querySelector<HTMLButtonElement>(
           'app-welcome-hero button[aria-label="Сховати привітання"]',
         );
