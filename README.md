@@ -99,6 +99,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   when keyring sets exist; schema 8 when only passports exist).
 - **Communication boards (`/talk`, «Дошки спілкування»):** symbol grids with **25 ready-made
   topics**, sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
+  In the child's view the words never change place while a sentence grows, and an erased sentence
+  can be brought back («Повернути») until the next word.
 - **Social stories (`/stories`, «Соціальні історії»):** step-by-step illustrated stories with
   **56 ready-made templates**, editor, reader with a «Прочитати сторінку» read-aloud button (optional
   auto-read), and A4 printing. Each ready story has a preview page (`/stories/ready/<id>`), which is

@@ -140,7 +140,8 @@ describe('sentence strip', () => {
     strip.removeLast();
     expect(strip.text()).toBe('');
     expect(strip.selected()).toBeNull();
-    strip.tap(1, cell('я хочу'), true);
+    strip.restore();
+    expect(strip.text()).toBe('я хочу');
     strip.clear();
     expect(strip.text()).toBe('');
     expect(strip.selected()).toBeNull();
