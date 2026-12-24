@@ -289,27 +289,53 @@ test('the dialog stays open and busy until a restore is done', async ({ page }) 
   expect(await titles(page)).toEqual(['Нова', 'Нова', 'Нова']);
 });
 
+/**
+ * Keeps the restore's own transaction from ending after it has emptied and rewritten the boards.
+ * `window.unfinished` then says how many boards that transaction sees.
+ */
+async function neverFinish(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    let held = false;
+    IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
+      const request = put.apply(this, args);
+      if (this.name === 'boards' && !held) {
+        held = true;
+        const spin = () => {
+          const count = this.count();
+          count.onsuccess = () => {
+            Reflect.set(window, 'unfinished', count.result);
+            spin();
+          };
+        };
+        spin();
+      }
+      return request;
+    };
+  });
+}
+
 test('a full restore cut short leaves the old data or the new, never something between', async ({
   page,
 }) => {
   test.slow();
   await openWithBoard(page);
   let before = ['Прогулянка'];
-  const seen = new Set<string>();
-  for (const [round, delay] of [0, 5, 15, 30, 60, 120, 250].entries()) {
+  // First with everything written but not finished, then at any moment.
+  for (const [round, delay] of ['unfinished', 0, 30, 250].entries()) {
     const title = `Копія ${round}`;
     const file = await manyBoards(page, 400, (board) => (board.title = title));
     const tab = await page.context().newPage();
     await review(tab, file);
+    if (typeof delay === 'string') await neverFinish(tab);
     await replaceAll(tab);
-    await tab.waitForTimeout(delay);
+    if (typeof delay === 'number') await tab.waitForTimeout(delay);
+    else await tab.waitForFunction(() => Reflect.get(window, 'unfinished') === 400);
     // As when the system ends the app: no question, no time to finish.
     await tab.close({ runBeforeUnload: false });
     const after = await titles(page);
     const fresh = after.length === 400 && after.every((name) => name === title);
-    if (!fresh) expect(after).toEqual(before);
-    seen.add(fresh ? 'new' : 'old');
+    if (!fresh || delay === 'unfinished') expect(after).toEqual(before);
     before = after;
   }
-  test.info().annotations.push({ type: 'outcomes', description: [...seen].join(', ') });
 });
