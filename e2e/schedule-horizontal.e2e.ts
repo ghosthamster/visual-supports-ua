@@ -1,0 +1,202 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import type { Board } from '../src/app/core/models';
+import { brokenWords, expect, horizontalOverflow, test } from './fixtures';
+import { setStyle, storeSchedule } from './own-schedule';
+
+// A horizontal schedule on the child's screen: every step readable on phones and tablets.
+
+const DAY = [
+  'Прокидаємося',
+  'Одягаємо синю куртку',
+  'Чистимо зуби',
+  'Снідаємо',
+  'Взуваємо чоботи',
+  'Йдемо до школи',
+  'Привітаємося',
+  'Сідаємо за парту',
+  'Малюємо',
+  'Повертаємося додому',
+];
+
+async function show(
+  page: Page,
+  labels: string[],
+  {
+    recorded = false,
+    done = 0,
+    title = 'Мій день',
+    ...style
+  }: Partial<Board['style']> & { recorded?: boolean; done?: number; title?: string } = {},
+) {
+  const steps = labels.map((label, i) => ({
+    label,
+    photo: true,
+    recorded: recorded && i % 3 < 2,
+    done: i < done,
+  }));
+  await storeSchedule(page, 'day', title, steps);
+  await setStyle(page, 'day', { orientation: 'horizontal', ...style });
+  await page.goto('/board/day/show');
+  await expect(page.locator('.schedule-col .card-image')).toHaveCount(labels.length);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** Everything a child would stumble over; empty when the board is fine. */
+const problems = (page: Page) =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    const list = document.querySelector('.schedule-list--horizontal')!;
+    const room = list.getBoundingClientRect();
+    const steps = [...list.querySelectorAll('.schedule-col')];
+    const boxes = steps.map((step) => step.getBoundingClientRect());
+    steps.forEach((step, i) => {
+      const card = step.querySelector('.symbol-card')!.getBoundingClientRect();
+      const picture = step.querySelector('.card-image')!.getBoundingClientRect();
+      const label = step.querySelector('.card-label')!;
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const text = range.getBoundingClientRect();
+      // A finished step may be smaller.
+      const enough = step.matches('.is-done-step') ? 60 : 72;
+      if (Math.min(picture.width, picture.height) < enough) found.push(`${i + 1}: small picture`);
+      if (parseFloat(getComputedStyle(label).fontSize) < 12.5) found.push(`${i + 1}: small label`);
+      if (
+        text.left < card.left ||
+        text.right > card.right ||
+        text.top < picture.bottom - 2 ||
+        text.bottom > card.bottom
+      ) {
+        found.push(`${i + 1}: label outside its card`);
+      }
+      if (card.left < room.left || card.right > room.right) found.push(`${i + 1}: cut sideways`);
+      const before = boxes[i - 1];
+      const inOrder =
+        !before || boxes[i].left >= before.right - 1 || boxes[i].top >= before.bottom - 1;
+      if (!inOrder) found.push(`${i + 1}: not after the step before it`);
+      for (const button of step.querySelectorAll('button')) {
+        const { width, height } = button.getBoundingClientRect();
+        if (Math.min(width, height) < 44) found.push(`${i + 1}: small button`);
+      }
+    });
+    // In one row the padding of the list may reach under the title: the steps may not.
+    const top = Math.max(room.top, Math.min(...boxes.map((box) => box.top)));
+    for (const corner of document.querySelectorAll('.corner-btn, .schedule-header > *')) {
+      const box = corner.getBoundingClientRect();
+      if (box.bottom > top + 1 && box.right > room.left && box.left < room.right) {
+        found.push('the list lies under the title or a corner button');
+      }
+    }
+    return found;
+  });
+
+/** The whole current step, with its number and «Зараз», is in the visible part of the list. */
+const currentInView = (page: Page) =>
+  page.evaluate(() => {
+    const list = document.querySelector('.schedule-list--horizontal')!.getBoundingClientRect();
+    const step = document.querySelector('.schedule-col.is-current')!.getBoundingClientRect();
+    return (
+      step.top >= list.top - 1 &&
+      step.bottom <= Math.min(list.bottom, innerHeight) + 1 &&
+      step.left >= list.left - 1 &&
+      step.right <= list.right + 1
+    );
+  });
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Мої дошки' })).toBeVisible();
+});
+
+const SIZES = [
+  [320, 640],
+  [390, 844],
+  [768, 1024],
+  [844, 390],
+  [1024, 768],
+];
+
+for (const count of [3, 4, 5, 6, 7, 8, 9, 10]) {
+  test(`${count} steps are readable on phones and tablets`, async ({ page }) => {
+    for (const style of [
+      {},
+      { done: count - 1 },
+      { done: count >> 1, showDoneColumn: true, recorded: true },
+    ]) {
+      await show(page, DAY.slice(0, count), style);
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        const at = `${width}×${height} ${JSON.stringify(style)}`;
+        await expect.poll(() => problems(page), { message: at }).toEqual([]);
+        await expect.poll(() => currentInView(page), { message: at }).toBe(true);
+        expect(await brokenWords(page.locator('.schedule-col .card-label')), at).toEqual([]);
+        expect(await horizontalOverflow(page), at).toBe(0);
+      }
+    }
+  });
+}
+
+test('without a title the rows keep clear of the corner buttons', async ({ page }) => {
+  await show(page, DAY, { title: '' });
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => problems(page), { message: `${width}×${height}` }).toEqual([]);
+  }
+});
+
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  test(`the list follows the current step, motion: ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await show(page, DAY);
+    const cards = page.locator('.schedule-col button.symbol-card');
+    for (let step = 0; step < 9; step++) {
+      await expect(page.locator('.schedule-col').nth(step)).toHaveClass(/is-current/);
+      await expect.poll(() => currentInView(page), { message: `step ${step + 1}` }).toBe(true);
+      // By keyboard too: Tab leads from the finished step to the next one.
+      if (step === 0) await cards.first().focus();
+      else await page.keyboard.press('Tab');
+      await expect(cards.nth(step)).toBeFocused();
+      await page.keyboard.press('Enter');
+    }
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+
+    // Opened again, or turned, it starts at the current step.
+    await expect(page.getByText('Готово: 9 / 10')).toBeVisible();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(() => currentInView(page)).toBe(true);
+    await page.reload();
+    await expect(page.locator('.schedule-col.is-current')).toBeVisible();
+    await expect.poll(() => currentInView(page)).toBe(true);
+  });
+}
+
+test('ticking a later step leaves the list where the child scrolled it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await show(page, DAY);
+  const list = page.locator('.schedule-list--horizontal');
+  await page.locator('.schedule-col button.symbol-card').last().click();
+  await expect(page.getByText('Готово: 1 / 10')).toBeVisible();
+  expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+});
+
+test('a board that fits, and any board on a large screen, stays in one row', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await show(page, ['Їмо', 'Гра', 'Сон', 'Дім']);
+  const list = page.locator('.schedule-list--horizontal');
+  await expect(list).toHaveClass(/fits-words/);
+  await expect(list).not.toHaveClass(/is-grid/);
+  await show(page, DAY);
+  await expect(list).toHaveClass(/is-grid/);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(list).not.toHaveClass(/is-grid|fits-words/);
+});
+
+test('the rows have no serious axe problems, by day and in contrast', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const highContrast of [false, true]) {
+    await show(page, DAY, { highContrast, recorded: true, showDoneColumn: true });
+    const { violations } = await new AxeBuilder({ page }).include('.schedule-board').analyze();
+    expect(violations.filter(({ impact }) => /serious|critical/.test(impact ?? ''))).toEqual([]);
+  }
+});

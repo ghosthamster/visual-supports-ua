@@ -132,6 +132,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     view gives a recorded step a listen button too, because a tap on the card ticks it or moves on.
     The voice service is created only for a board with recordings; its corner button then replaces
     the chime.
+  - A horizontal schedule stays in one row where its words fit. On a small screen
+    `schedule-fit.ts` splits longer ones into a grid that scrolls; it and the label sizes need the
+    `ADVANCES` widths of `label-fit.ts`, so a new board font needs its widths there.
   - The board editor says beside «Показати дитині» which cards the child would see as blank places
     (`emptyCardsNote`, `boards/empty-cards.ts`). Such a message never goes on the child's screen.
   - One unreadable photo or recording never stops an export, a merge or a shared file. The backup

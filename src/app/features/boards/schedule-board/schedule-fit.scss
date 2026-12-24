@@ -1,0 +1,97 @@
+/* A horizontal schedule on small screens (schedule-fit.ts); loaded after schedule-board.scss.
+   A word wider than its card makes the label smaller, and steps too narrow for that stand in rows.
+   A board that fits as it is does not change. */
+.fits-words {
+  app-symbol-card {
+    container-type: inline-size;
+    --card-sides: calc(2 * var(--show-card-padding, clamp(0.45rem, 1.2vmin, 1.4rem)) + 12px);
+    --word-font: max(0.7rem, calc((100cqi - var(--card-sides)) / var(--word-ems)));
+    --card-font: min(var(--show-card-font), var(--word-font));
+    --show-label-hyphens: manual;
+    --show-label-wrap: break-word;
+    /* A long label makes a card taller instead of being cut. */
+    --show-card-min-height: min-content;
+  }
+  /* A finished step gets smaller, but never narrower than its word. */
+  .schedule-col {
+    --word-width: calc(var(--word-ems) * 1rem + 30px);
+    min-width: var(--word-width);
+    .mode-show &.is-done-step {
+      --show-card-size: max(var(--word-width), clamp(105px, min(13cqi, 34cqb), 400px));
+    }
+  }
+}
+
+.mode-show .schedule-list--horizontal.is-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  align-self: stretch;
+  align-items: stretch;
+  align-content: safe center;
+  box-sizing: border-box;
+  max-height: 100%;
+  overflow: hidden auto;
+  /* The browser's own correction would move the current step after the screen is turned. */
+  overflow-anchor: none;
+
+  .schedule-col {
+    min-width: 0;
+    &,
+    &.is-current,
+    &.is-done-step {
+      --show-card-size: 100%;
+      --show-card-height: auto;
+      --show-media-min-height: var(--picture);
+      --show-card-font: clamp(1.4rem, 4.1vh, 8.5rem);
+    }
+  }
+  /* Cards of one row end on one line, whatever their labels take. */
+  .col-meta {
+    min-height: 2.25rem;
+  }
+  .step-now-tag {
+    align-self: center;
+  }
+  app-symbol-card {
+    display: flex;
+    flex: 1 0 auto;
+  }
+}
+
+/* The listen button is higher than a number. */
+.mode-show.has-voice .is-grid .col-meta {
+  min-height: 3rem;
+}
+
+/* Without a title the rows would start under the corner buttons (a phone keeps a line for them). */
+@media (min-width: 640.02px) {
+  .mode-show .schedule-inner:has(.is-grid):not(:has(> .schedule-header)) {
+    box-sizing: border-box;
+    padding-top: 2.75rem;
+  }
+}
+
+/* A phone: the pocket goes under the steps, which need the width. */
+@media (max-width: 640px) {
+  .mode-show .is-grid {
+    --show-card-padding: 0.3rem;
+  }
+  .mode-show .horizontal-layout {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+}
+
+/* The number, the listen button and «Зараз» side by side on a phone. */
+@media (max-width: 640px), (max-height: 500px) {
+  .mode-show .is-grid {
+    .step-index {
+      width: 2rem;
+      height: 2rem;
+    }
+    .step-now-tag {
+      font-size: 0.8rem;
+    }
+  }
+}

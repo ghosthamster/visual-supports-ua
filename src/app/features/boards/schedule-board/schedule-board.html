@@ -196,11 +196,19 @@
             }
           </div>
         } @else {
-          <ol class="schedule-list schedule-list--horizontal">
+          <ol
+            #showList
+            class="schedule-list schedule-list--horizontal"
+            [class.fits-words]="fitsWords()"
+            [class.is-grid]="grid()"
+            [style.--columns]="grid()?.columns"
+            [style.--picture.px]="grid()?.picture"
+          >
             @for (step of steps(); track step.index) {
               @if (mode() !== 'show' || !step.isEmpty) {
                 <li
                   class="schedule-col"
+                  [style.--word-ems]="fitsWords() ? wordEms()[step.filledNumber! - 1] : null"
                   [class.is-current]="mode() === 'show' && step.status === 'current'"
                   [class.is-done-step]="mode() === 'show' && step.status === 'done'"
                   [class.is-upcoming]="mode() === 'show' && (step.status === 'next' || step.status === 'upcoming')"
