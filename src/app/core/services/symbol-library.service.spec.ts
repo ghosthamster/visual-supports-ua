@@ -48,6 +48,19 @@ describe('SymbolLibraryService', () => {
     await db.delete();
   });
 
+  it('gives the pictures’ words for a search, and follows a rename', async () => {
+    const { id } = await library.save(pick);
+    let words: ReadonlyMap<string, string> | undefined;
+    const sub = library.pictureWords.subscribe((next) => (words = next));
+    try {
+      await vi.waitFor(() => expect(words?.get(id)).toBe('вода'));
+      await library.rename(id, 'пити');
+      await vi.waitFor(() => expect(words?.get(id)).toBe('пити'));
+    } finally {
+      sub.unsubscribe();
+    }
+  });
+
   it('rejects a stale talk board snapshot even when the usage count stays the same', async () => {
     const talk = TestBed.inject(TalkBoardRepository);
     const { id } = await library.save(pick);
