@@ -56,7 +56,9 @@ export class SentenceStrip {
     this.entries.update((words) => (collect ? [...words, word] : [word]));
   }
 
+  /** The only word goes as a whole sentence does, so it can come back too. */
   removeLast() {
+    if (this.entries().length === 1) return this.clear();
     this.entries.update((words) => words.slice(0, -1));
   }
 
@@ -112,15 +114,15 @@ export class SentenceStrip {
               <button
                 class="vs-btn vs-btn--secondary"
                 [disabled]="!strip.text()"
-                (click)="removeLast()"
+                (click)="removeLast($event, erase)"
               >
                 Стерти останнє
               </button>
-              <!-- One button, so that the focus stays on it. A held Enter must not switch it. -->
+              <!-- One button, so that the focus stays on it. -->
               <button
+                #erase
                 class="vs-btn vs-btn--secondary"
                 [disabled]="!strip.text() && !strip.canRestore()"
-                (keydown.enter)="ignoreHeldKey($event)"
                 (click)="clearOrRestore($event)"
               >
                 {{ strip.canRestore() ? 'Повернути' : 'Стерти' }}
@@ -156,7 +158,7 @@ export class SentenceStrip {
     </app-show-board>
   `,
   styleUrl: './talk-show.scss',
-  host: { '(window:resize)': 'showNewestWord()' },
+  host: { '(window:resize)': 'showNewestWord()', '(keydown.enter)': 'ignoreHeldKey($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TalkShow {
@@ -236,18 +238,26 @@ export class TalkShow {
     });
   }
 
-  protected removeLast() {
+  protected removeLast(event: Event, erase: HTMLElement) {
+    if (this.eraseTaps.isRepeat(event, 'last')) return;
+    // After the only word this button is off and would lose the focus: «Повернути» takes it.
+    if (this.strip.words().length === 1) erase.focus();
     this.speech.stop();
     this.strip.removeLast();
   }
 
+  /**
+   * A held Enter must not say a word again and again, nor erase the sentence word by word. The corner
+   * buttons are not meant: holding is a way to leave.
+   */
   protected ignoreHeldKey(event: Event) {
-    if ((event as KeyboardEvent).repeat) event.preventDefault();
+    const { repeat, target } = event as KeyboardEvent;
+    if (repeat && target instanceof Element && target.closest('.stage')) event.preventDefault();
   }
 
   /** «Стерти» turns into «Повернути» until the next word: a slip must not cost the sentence. */
   protected clearOrRestore(event: Event) {
-    if (this.eraseTaps.isRepeat(event)) return;
+    if (this.eraseTaps.isRepeat(event, 'all')) return;
     if (this.strip.canRestore()) {
       this.strip.restore();
       return;

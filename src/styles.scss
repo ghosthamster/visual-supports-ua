@@ -279,6 +279,12 @@ app-board-editor-page .title-note {
   color: var(--color-text);
 }
 
+/* A swipe on a communication board must not scroll the page behind it: that hides or brings back a
+   phone browser's bars, and the words would move under the finger. */
+html:has(app-talk-show .show-dialog[open]) {
+  overflow: hidden;
+}
+
 /* Hide the app footer in full-screen modes and print-preview pages, keeping phone bottom-bar clearance. */
 app-root:has(
   app-board-show-page,

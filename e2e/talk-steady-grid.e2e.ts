@@ -71,6 +71,8 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
       const said: string[] = [];
       // The centre and the upper part of the cells, by turns: 20 words.
       for (let i = 0; i < 20; i++) {
+        // The same word again too soon counts as one burst of taps.
+        if (i && i % start.length === 0) await page.waitForTimeout(600);
         const cell = start[i % start.length];
         await page.touchscreen.tap(
           cell.x + cell.width / 2,
@@ -143,6 +145,11 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
       // Not the whole page: the app's own header behind the show does not fit at 200 % yet.
       const wide = await page.locator('.show-stage').evaluate((el) => el.scrollWidth - innerWidth);
       expect(wide).toBeLessThanOrEqual(0);
+      const bar = (await page.getByRole('status', { name: 'Слова' }).boundingBox())!;
+      for (const corner of await cornerButtons(page)) {
+        const apart = bar.x + bar.width <= corner.x || bar.y >= corner.y + corner.height;
+        expect(apart, 'no word under a corner button').toBe(true);
+      }
       const grid = await gridBox(page);
       expect(grid!.height).toBeGreaterThan(viewport.height * 0.5);
     });
@@ -225,5 +232,64 @@ test.describe('erasing the sentence', () => {
     await page.keyboard.press('Enter');
     await expect(show.getByRole('button', { name: 'Стерти', exact: true })).toBeFocused();
     await expect(words(page)).toHaveCount(8);
+  });
+});
+
+test.describe('a browser whose bars come and go', () => {
+  test.use({ viewport: VIEWPORTS['a phone'], hasTouch: true });
+
+  test('the show keeps the height it has with the bars, and the page behind stays', async ({
+    page,
+  }) => {
+    await openShow(page);
+    const start = await cells(page);
+    // Playwright has no such bars: when they hide, only the dialog (100dvh) becomes taller.
+    await page.addStyleTag({ content: '.show-dialog { height: calc(100svh + 90px) !important }' });
+    expect(await cells(page)).toEqual(start);
+
+    const scrolled = () => page.evaluate(() => scrollY);
+    const before = await scrolled();
+    await page.mouse.move(100, 90);
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(300);
+    expect(await scrolled()).toBe(before);
+  });
+});
+
+test.describe('a held key and quick taps', () => {
+  test.use({ viewport: VIEWPORTS['a phone'], hasTouch: true });
+
+  test('count once on a word and on «Стерти останнє»; the last word can come back', async ({
+    page,
+  }) => {
+    const show = await openShow(page);
+    const start = await cells(page);
+    const word = show.getByRole('button', { name: start[0].label, exact: true });
+    await word.focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(words(page)).toHaveCount(1);
+    await tapWord(page, start[1]);
+    await tapWord(page, start[2]);
+    await expect(words(page)).toHaveCount(3);
+
+    const eraseLast = show.getByRole('button', { name: 'Стерти останнє' });
+    const place = (await eraseLast.boundingBox())!;
+    for (let i = 0; i < 4; i++) {
+      await page.touchscreen.tap(place.x + place.width / 2, place.y + place.height / 2);
+    }
+    await expect(words(page)).toHaveCount(2);
+
+    await eraseLast.focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(words(page)).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(words(page)).toHaveCount(0);
+    // The button pressed is off now: the focus goes to the one that helps.
+    const restore = show.getByRole('button', { name: 'Повернути' });
+    await expect(restore).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => wordTexts(page)).toEqual([start[0].label]);
   });
 });
