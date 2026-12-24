@@ -5,6 +5,7 @@ import { VOICE_STORAGE_KEY } from '../../core/services/voice-settings.service';
 import { BackupService } from '../../core/services/backup.service';
 import { THEME_STORAGE_KEY } from '../../core/theme.service';
 import { STORAGE_KEY as ACTIVITIES_KEY } from '../activities/activity-config';
+import { CARD_SET_CHANGES_KEY } from '../card-sets/card-set-changes';
 import { CARD_SETS_PRINT_SETTINGS_KEY } from '../card-sets/card-sets.data';
 import { STORAGE_KEY as GAMES_KEY } from '../games/game-config';
 import { KID_HOME_STORAGE_KEY } from '../kid-home/kid-home-config';
@@ -38,6 +39,7 @@ describe('«Видалити всі дані» and browser storage', () => {
     games: GAMES_KEY,
     activities: ACTIVITIES_KEY,
     'card sets print settings': CARD_SETS_PRINT_SETTINGS_KEY,
+    'card set changes': CARD_SET_CHANGES_KEY,
     welcome: WELCOME_DISMISSED_KEY,
   };
   const session = { 'kid session': KID_SESSION_STORAGE_KEY };

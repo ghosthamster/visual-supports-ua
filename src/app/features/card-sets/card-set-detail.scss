@@ -273,6 +273,12 @@ button:disabled {
   font-size: var(--text-sm);
 }
 
+/* Keeps its place while there is nothing to bring back: the cards below must not move under the
+   finger when the first one is switched off. */
+.reset-btn.is-idle {
+  visibility: hidden;
+}
+
 .cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(11.5rem, 100%), 1fr));
@@ -312,9 +318,17 @@ button:disabled {
   }
 
   &.is-disabled {
-    opacity: 0.46;
     border-style: dashed;
     box-shadow: none;
+
+    /* Only the picture is pale: the word must stay readable. */
+    .card-media {
+      opacity: 0.46;
+    }
+
+    .card-label {
+      color: var(--color-text-muted);
+    }
   }
 }
 

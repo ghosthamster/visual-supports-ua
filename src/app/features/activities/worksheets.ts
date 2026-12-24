@@ -4,6 +4,7 @@ import {
   ActivityConfig,
   ColouringLabel,
   CONNECT_MIN,
+  picturesOf,
   SEQUENCING_MIN_STEPS,
   SequencingSize,
   TracingStyle,
@@ -85,7 +86,7 @@ export interface Worksheets {
 
 /** Pictures a worksheet can use: line art exists only for ARASAAC pictograms. */
 export function usablePictures(config: ActivityConfig, symbols: Map<string, SymbolRecord>) {
-  const pictures = config.pictures.flatMap((key) => symbols.get(key) ?? []);
+  const pictures = picturesOf(config).flatMap((key) => symbols.get(key) ?? []);
   return config.kind === 'colour' ? pictures.filter(canColour) : pictures;
 }
 
@@ -125,7 +126,7 @@ export function worksheets(
     return {
       pages: [],
       hint:
-        config.kind === 'colour' && config.pictures.length
+        config.kind === 'colour' && picturesOf(config).length
           ? 'Розмальовка працює лише з піктограмами ARASAAC, фото в ній не використовуються. Додайте піктограми або виберіть набір.'
           : 'Мінімальна кількість малюнків — ' + required + '. Додайте ще або виберіть набір.',
     };
@@ -179,7 +180,7 @@ function build(
     }
     case 'colour': {
       const { perPage, label } = config.colouring;
-      const skipped = config.pictures.length - pool.length;
+      const skipped = picturesOf(config).length - pool.length;
       return {
         pages: chunk(chosen, perPage).map((cards) => ({ kind: 'colour', cards, perPage, label })),
         note: skipped
