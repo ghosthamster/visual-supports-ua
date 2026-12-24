@@ -132,6 +132,46 @@ test('the child screen’s game tile plays the own sequence', async ({ page }) =
   await expect(page.getByRole('dialog').locator('.slot')).toHaveCount(4);
 });
 
+test('a picture that was never downloaded is played as words, and never holds the game', async ({
+  page,
+}) => {
+  await openSetup(page);
+  await storeSchedule(page, 'dishes', TITLE, DISHES);
+  // The first step's picture has only its address, and nothing answers.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onsuccess = () => {
+          const tx = open.result.transaction('symbols', 'readwrite');
+          tx.objectStore('symbols').put({
+            id: 'photo:dishes-0',
+            source: 'arasaac',
+            sourceId: '2248',
+            labelUk: 'губка',
+            keywords: [],
+            attribution: '',
+            imageUrl: 'https://static.arasaac.org/pictograms/2248/2248_500.png',
+          });
+          tx.oncomplete = () => (open.result.close(), resolve());
+        };
+      }),
+  );
+  await page.route('https://static.arasaac.org/**', (route) =>
+    route.request().url().includes('/2248/') ? route.abort() : undefined,
+  );
+  await page.reload();
+  await mine(page).getByLabel(TITLE).check();
+  await page.getByLabel('Підписи під малюнками').uncheck();
+  await page.reload();
+  // The ready sequences are still waiting for their pictures.
+  await play(page).click();
+  const cards = page.getByRole('dialog').locator('.movable');
+  await expect(cards).toHaveCount(4);
+  await expect(cards.filter({ hasText: 'Беру губку' })).toBeVisible();
+  await expect(cards.locator('img')).toHaveCount(2);
+});
+
 test('many schedules: the latest are listed, the rest on request', async ({ page }) => {
   await openSetup(page);
   for (let i = 1; i <= 8; i++) await storeSchedule(page, 'plan-' + i, 'План ' + i, DISHES);
@@ -144,7 +184,9 @@ test('many schedules: the latest are listed, the rest on request', async ({ page
 });
 
 for (const [width, height] of [
+  [320, 568],
   [320, 640],
+  [360, 740],
   [390, 844],
   [740, 360],
   [820, 1180],
@@ -156,7 +198,7 @@ for (const [width, height] of [
     const steps = [
       'Відкриваю кран',
       'Беру губку',
-      'Наливаю засіб для посуду',
+      'Наливаю засіб для миття посуду на губку',
       'Мию тарілку',
       'Споліскую водою',
       'Закриваю кран',
@@ -195,7 +237,9 @@ for (const [width, height] of [
           top >= 0 &&
           bottom <= innerHeight &&
           right - left >= 44;
-        return inside && bottom - top >= 44 && card.scrollHeight <= card.clientHeight + 2
+        const caption = card.querySelector('.caption')?.getBoundingClientRect();
+        const whole = !caption || (caption.top >= top && caption.bottom <= bottom);
+        return inside && whole && bottom - top >= 44 && card.scrollHeight <= card.clientHeight + 2
           ? []
           : [`${card.ariaLabel}: ${right - left}×${bottom - top}, ${card.scrollHeight}`];
       }),

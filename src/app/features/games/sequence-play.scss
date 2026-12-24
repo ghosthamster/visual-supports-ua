@@ -281,6 +281,53 @@ button {
     font-size: clamp(0.7rem, 2.6vw, 1.35rem);
   }
 }
+// On a phone a long caption is cut with «…» instead of running over the picture and other cards.
+// A screen reader and the voice still say all of it.
+@media (max-width: 640px), (max-height: 500px) {
+  .many {
+    --caption-lines: 5;
+    .card app-symbol-image {
+      min-height: 1.25rem;
+    }
+    .caption {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: var(--caption-lines);
+      overflow: hidden;
+    }
+    .words .caption {
+      -webkit-line-clamp: calc(var(--caption-lines) + 1);
+    }
+    // Small, so it does not hide a small picture.
+    .slot.filled .number {
+      top: 2px;
+      left: 2px;
+      min-width: 1.25em;
+      font-size: 0.75rem;
+      line-height: 1.25;
+    }
+  }
+}
+@media (max-width: 640px) and (max-height: 700px) {
+  // Lower controls leave the height to the cards; they stay above 44 px.
+  :host:has(.many) {
+    --show-control-size: 3rem;
+    --touch-target-min: 3rem;
+  }
+  .many {
+    --caption-lines: 4;
+  }
+}
+@media (max-height: 600px) {
+  .many {
+    --caption-lines: 3;
+  }
+}
+@media (max-height: 500px) {
+  .many {
+    --caption-lines: 4;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .retry {
     animation: wiggle var(--duration-slow) var(--ease-standard);
