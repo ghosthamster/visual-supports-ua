@@ -1,21 +1,23 @@
 import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RecordingRepository } from './recording-repository';
-import { startStorageJobs } from './start-up-storage';
+import { keepStorage, sweepRecordings } from './start-up-storage';
 import { StorageHealthService } from './storage-health.service';
 
-describe('startStorageJobs', () => {
-  it('starts the recording sweep and the request to keep the data', () => {
-    const sweepOrphansAtStartup = vi.fn();
+describe('start-up storage jobs', () => {
+  it('sweep the unused recordings and ask the browser to keep the data', async () => {
+    const sweepOrphans = vi.fn().mockResolvedValue([]);
     const start = vi.fn();
     TestBed.configureTestingModule({
       providers: [
-        { provide: RecordingRepository, useValue: { sweepOrphansAtStartup } },
+        { provide: RecordingRepository, useValue: { sweepOrphans } },
         { provide: StorageHealthService, useValue: { start } },
       ],
     });
-    startStorageJobs(TestBed.inject(Injector));
-    expect(sweepOrphansAtStartup).toHaveBeenCalledTimes(1);
+    const injector = TestBed.inject(Injector);
+    await sweepRecordings(injector);
+    expect(sweepOrphans).toHaveBeenCalledTimes(1);
+    keepStorage(injector);
     expect(start).toHaveBeenCalledTimes(1);
   });
 });

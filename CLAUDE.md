@@ -115,8 +115,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     keeps such a photo's record without a picture, leaves the clip out with
     `recordingsIncluded: false`, and the page says what to add again (`onUnreadable`).
   - The start-up sweep of unused recordings runs only when this is the only open tab (Web Locks,
-    `RecordingRepository.sweepOrphansAtStartup`). An editor that keeps clips only in memory must
-    tell it with `protectClips`.
+    `sweepIfOnlyTab` in `core/services/only-tab.ts`, eager on purpose: the tab takes its lock at
+    once). An editor that keeps clips only in memory must tell it with `protectClips`.
   - An editor with an autosave delay saves at once on `pagehide` and when the page is hidden.
   - An empty required field never blocks autosave: the keyring and scale editors store
     `storableKeyringSet` / `storableScale` (the empty field keeps its last stored text) and say
@@ -172,8 +172,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 
 Bundle budgets are set in `angular.json`: initial is about 374 kB, warning at 390 kB. The database
 library (about 110 kB) is not part of it: eager code (`app.config.ts`, `app.ts` and what they
-import) must not import `db.ts`, `app-db.ts` or a repository. Start-up work that needs the database
-goes into `core/services/start-up-storage.ts`, which loads by itself.
+import) must not import `db.ts`, `app-db.ts` or a repository, else `preload-chunks.mjs` fails the
+build. Start-up work that needs the database goes into `core/services/start-up-storage.ts`, which
+loads by itself.
 
 ## Voice files (read-aloud)
 
