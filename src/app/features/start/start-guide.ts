@@ -56,7 +56,7 @@ export const GUIDE_MORE: readonly GuidePart[] = [
     links: [{ path: '/passports', label: 'Паспорт дитини для інших дорослих' }],
   },
   {
-    title: 'Якщо приблизно за два тижні не виходить',
+    title: 'Якщо поки що не виходить',
     text: 'Це не провина дитини. Можливо, їй важко сказати, що не так: запропонуйте дошку спілкування або шкалу емоцій. А в розкладі спробуйте змінити щось одне:',
     points: [
       'залиште менше кроків, навіть один або два;',
@@ -88,8 +88,10 @@ export const GUIDE_SOURCES: readonly { href: string; title: string }[] = [
 
 /** The whole guide as plain paragraphs, for the page without JavaScript. */
 export const guideParagraphs = (): string[] => [
+  GUIDE_LEAD,
   ...[...GUIDE_STEPS, ...GUIDE_MORE].map((part) =>
     [`${part.title}.`, part.text, ...(part.points ?? [])].join(' '),
   ),
   GUIDE_NOTE,
+  `Основні джерела (англійською): ${GUIDE_SOURCES.map(({ title, href }) => `${title}, ${href}`).join('; ')}`,
 ];
