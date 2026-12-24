@@ -36,6 +36,10 @@ form {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
 }
+/* Closed, it must not take a gap of the column. */
+app-share-dialog {
+  display: contents;
+}
 .actions {
   margin-top: auto;
   padding-top: 6px;

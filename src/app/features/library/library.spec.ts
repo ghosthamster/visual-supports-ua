@@ -1,5 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { type Navigation, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, type Observable, of, Subject, throwError } from 'rxjs';
 import type { Board, SymbolRecord } from '../../core/models';
 import { BoardRepository } from '../../core/services/board-repository';
@@ -128,6 +128,79 @@ describe('Library', () => {
     boards.next([]);
     await fixture.whenStable();
     expect(order()).toEqual(['Збережені дошки', 'Створити', 'Готові шаблони']);
+  });
+
+  describe('with many boards', () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      ...board,
+      id: `b${i}`,
+      title: `Дошка ${i + 1}`,
+    }));
+    const cards = () => [...root.querySelectorAll('app-board-card')];
+    const card = (title: string) => root.querySelector(`article[aria-label="${title}"]`)!;
+    const search = (text: string) => {
+      enter(root, 'input[type=search]', text);
+      fixture.detectChanges();
+    };
+    const allDrawn = () => vi.waitFor(() => expect(cards()).toHaveLength(30));
+
+    it('draws the first cards at once and the others soon after, in their places', async () => {
+      boards.next(many);
+      fixture.detectChanges();
+      expect(cards().length).toBeLessThan(20);
+      expect(root.querySelector('.cards')!.children).toHaveLength(30);
+      const first = card('Дошка 1');
+      await allDrawn();
+      expect(root.querySelector('.later')).toBeNull();
+      expect(card('Дошка 1')).toBe(first);
+      expect(cards().map((el) => el.querySelector('h3')!.textContent)).toEqual(
+        many.map(({ title }) => title),
+      );
+    });
+
+    it('keeps a card that a search found, with its open form, when the search is cleared', async () => {
+      boards.next(many);
+      await allDrawn();
+      search('29');
+      expect(cards()).toHaveLength(1);
+      const found = card('Дошка 29');
+      button(found as HTMLElement, '•••').click();
+      fixture.detectChanges();
+      button(found as HTMLElement, 'Перейменувати').click();
+      fixture.detectChanges();
+      search('');
+      expect(cards().length).toBeLessThan(20);
+      expect(card('Дошка 29')).toBe(found);
+      expect(found.querySelector('form')).not.toBeNull();
+      await allDrawn();
+    });
+
+    it('ticks a board whose card is not drawn yet as soon as it is', async () => {
+      boards.next(many);
+      await allDrawn();
+      button(root, 'Надрукувати кілька').click();
+      fixture.detectChanges();
+      card('Дошка 30').querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+      search('Дошка 1');
+      search('');
+      const text = () => root.querySelector('.print-bar [role=status]')!.textContent;
+      expect(text()).toBe('Вибрано дошок: 1');
+      await allDrawn();
+      expect(card('Дошка 30').querySelector('input')!.checked).toBe(true);
+    });
+
+    it('draws all of them at once after the Back button', () => {
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'currentNavigation').mockReturnValue({
+        trigger: 'popstate',
+        extras: {},
+      } as Navigation);
+      boards.next(many);
+      const back = TestBed.createComponent(Library);
+      back.detectChanges();
+      expect(back.nativeElement.querySelectorAll('app-board-card')).toHaveLength(30);
+      back.destroy();
+    });
   });
 
   it('links to the gallery with the total number of ready boards', () => {

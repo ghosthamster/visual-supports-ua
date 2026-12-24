@@ -1,6 +1,14 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import type { SymbolRecord } from '../../core/models';
-import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { nearScreen, SymbolLibraryService } from '../../core/services/symbol-library.service';
 
 /**
  * Shows a saved symbol. Acquires a shared object URL while rendered and releases it when the
@@ -30,11 +38,15 @@ export class SymbolImage {
   private readonly library = inject(SymbolLibraryService);
 
   readonly symbol = input.required<SymbolRecord>();
+  /** For a long list: the picture waits until it comes near the screen. */
+  readonly whenNear = input(false, { transform: booleanAttribute });
   protected readonly src = signal('');
+  private readonly near = nearScreen();
 
   constructor() {
     effect((onCleanup) => {
       const symbol = this.symbol();
+      if (this.whenNear() && !this.near()) return;
       this.src.set(this.library.acquireObjectUrl(symbol));
       // Without a cached blob the service hands out the remote URL and keeps no reference.
       if (symbol.imageBlob) onCleanup(() => this.library.releaseObjectUrl(symbol.id));

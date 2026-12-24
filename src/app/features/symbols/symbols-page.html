@@ -41,7 +41,7 @@
     <ul class="grid" aria-label="Збережені символи">
       @for (record of visible(); track record.id) {
         <li class="tile">
-          <div class="pic"><app-symbol-image [symbol]="record" /></div>
+          <div class="pic"><app-symbol-image [symbol]="record" whenNear /></div>
           @if (editingId() === record.id) {
             <form class="rename" (submit)="$event.preventDefault(); saveRename(record)">
               <label class="sr-only" [for]="'rename-' + record.id">Новий підпис</label>

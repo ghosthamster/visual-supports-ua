@@ -1,16 +1,19 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet, ViewportScroller } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
+  effect,
   inject,
   Injector,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, Scroll } from '@angular/router';
 import { catchError, filter, interval, map, of, switchMap, take } from 'rxjs';
 import { LIVE_QUERY_TIMEOUT_MS, liveQuerySignal } from '../../core/live-query-signal';
 import type { Board, BoardType } from '../../core/models';
@@ -24,7 +27,7 @@ import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { hasShelterPack, type ShelterPack } from '../../core/shelter-pack';
 import { ReadyStoriesLink } from '../stories/ready-stories-link';
 import { BoardCard } from './board-card';
-import { findBoards, searchableBoards } from './board-search';
+import { type FoundBoard, findBoards, searchableBoards } from './board-search';
 import {
   BOARD_TYPE_BADGE,
   FEATURED_TEMPLATES,
@@ -50,6 +53,20 @@ export const BOARDS_TIMEOUT_MS = LIVE_QUERY_TIMEOUT_MS;
 
 /** From this many boards on, the list can be narrowed to one kind of board. */
 const MANY_BOARDS = 10;
+
+/** So many cards are drawn at once; the others follow in steps, so the page never stands still. */
+const CARDS_AT_ONCE = 12;
+
+/** The boards of `list` that are drawn already, and the first `count` of the others. */
+function drawMore(
+  list: readonly FoundBoard[],
+  drawn: ReadonlySet<string> | undefined,
+  count: number,
+): ReadonlySet<string> {
+  const next = new Set<string>();
+  for (const { board } of list) if (drawn?.has(board.id) || count-- > 0) next.add(board.id);
+  return next;
+}
 
 const chosenSet = (ids: string[] | undefined) => ids && new Set(ids);
 
@@ -192,6 +209,22 @@ export class Library {
         (!profile || board.childProfileId === profile) && (!type || board.type === type),
     );
   });
+  /** The browser's Back button brought the teacher here: the place to show can be far down the list. */
+  private readonly returning = this.router.currentNavigation()?.trigger === 'popstate';
+  /**
+   * The boards whose cards are drawn; an empty box holds the place of each of the others for a
+   * moment. A card stays drawn for as long as its board is in the list.
+   */
+  private readonly drawn = linkedSignal<FoundBoard[] | undefined, ReadonlySet<string>>({
+    source: this.visible,
+    computation: (list = [], previous) =>
+      drawMore(
+        list,
+        previous?.value,
+        this.returning && !previous?.source ? Infinity : CARDS_AT_ONCE,
+      ),
+  });
+
   protected readonly foundText = computed(() => {
     const count = this.visible()?.length;
     const filtering = this.searching() || !!this.selectedType();
@@ -218,6 +251,53 @@ export class Library {
     return `Вибрано дошок: ${count}${hidden ? `, зараз не показано: ${hidden}` : ''}`;
   });
 
+  constructor() {
+    effect((onCleanup) => {
+      const list = this.visible() ?? [];
+      if (this.drawn().size === list.length) return;
+      // A timer and not a frame: the list gets complete in a tab in the background too.
+      const timer = setTimeout(() =>
+        this.drawn.update((drawn) => drawMore(list, drawn, CARDS_AT_ONCE)),
+      );
+      onCleanup(() => clearTimeout(timer));
+    });
+    if (this.returning) this.returnToPlace();
+  }
+
+  /**
+   * The router scrolls back before the boards are read, when the page is still short. A teacher who
+   * has started to scroll or to use the page meanwhile is not moved any more.
+   */
+  private returnToPlace(): void {
+    const scroller = inject(ViewportScroller);
+    const place = toSignal(
+      this.router.events.pipe(
+        filter((event) => event instanceof Scroll),
+        take(1),
+        map(({ position }) => position),
+      ),
+    );
+    const moved = new AbortController();
+    for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
+      this.document.addEventListener(type, () => moved.abort(), {
+        passive: true,
+        signal: moved.signal,
+      });
+    inject(DestroyRef).onDestroy(() => moved.abort());
+    const restored = effect(() => {
+      const position = place();
+      if (!position || !this.boards()) return;
+      restored.destroy();
+      afterNextRender(
+        () => {
+          if (!moved.signal.aborted) scroller.scrollToPosition(position, { behavior: 'instant' });
+          moved.abort();
+        },
+        { injector: this.injector },
+      );
+    });
+  }
+
   protected startChoosing(): void {
     this.chosenIds.set(new Set());
     // The list moves up under the finger: the second click of a double click must not tick a board.
@@ -229,6 +309,10 @@ export class Library {
     this.chosenIds.set(undefined);
     swallowClicksBriefly();
     this.focusAfterRender('.choose-start', '#saved');
+  }
+
+  protected isDrawn(id: string): boolean {
+    return this.drawn().has(id);
   }
 
   protected isChosen(id: string): boolean {

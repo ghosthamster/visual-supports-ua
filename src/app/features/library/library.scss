@@ -24,6 +24,10 @@ section {
 .cards {
   grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
 }
+/* Holds the place of a card that is about to be drawn; about as tall as one. */
+.later {
+  min-height: 22rem;
+}
 .tile {
   display: block;
   text-align: start;
