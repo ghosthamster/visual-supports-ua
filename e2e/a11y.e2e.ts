@@ -581,7 +581,7 @@ for (const theme of [...THEMES, 'contrast']) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectNoSeriousViolations(page);
     await page.getByLabel('Тип завдання').selectOption('compare');
-    await page.getByRole('button', { name: 'Грати онлайн' }).click();
+    await page.getByRole('button', { name: 'Грати на екрані' }).click();
     await expect(page.getByRole('group', { name: 'Вибери відповідь' })).toBeVisible();
     await expectNoSeriousViolations(page);
     await page.keyboard.press('Escape');
@@ -672,7 +672,7 @@ for (const theme of [...THEMES, 'calm', 'contrast']) {
     test('number shapes: a wrong and a right answer', async ({ page }) => {
       await page.goto('/number-shapes');
       await page.getByLabel('Тип завдання').selectOption('number');
-      await page.getByRole('button', { name: 'Грати онлайн' }).click();
+      await page.getByRole('button', { name: 'Грати на екрані' }).click();
       const group = page.getByRole('group', { name: 'Вибери відповідь' });
       const answer = await page
         .locator('app-number-shape-problem svg')

@@ -139,12 +139,12 @@ test.describe('visual timer', () => {
     await expect(timer).toBeVisible();
     await page.clock.runFor(30_000);
     await page.reload();
-    await expect(timer).toHaveAccessibleName(/Залишилось 1 хвилина [12]?\d секунд/);
+    await expect(timer).toHaveAccessibleName(/Залишилося: 1 хвилина [12]?\d секунд/);
 
     // The other tile, and the same tile again, start from their beginning.
     for (const [minutes, name] of [
-      ['1', /Залишилось (1 хвилина|5\d секунд)/],
-      ['2', /Залишилось (2 хвилини|1 хвилина 5\d секунд)/],
+      ['1', /Залишилося: (1 хвилина|5\d секунд)/],
+      ['2', /Залишилося: (2 хвилини|1 хвилина 5\d секунд)/],
     ] as const) {
       await page.keyboard.press('Escape');
       await page.waitForURL(/\/kid$/);
@@ -153,7 +153,7 @@ test.describe('visual timer', () => {
     }
     // Another length by address does not take over the running timer.
     await page.goto('/timer?from=kid&duration=60');
-    await expect(timer).toHaveAccessibleName(/Залишилось (1 хвилина$|5\d секунд)/);
+    await expect(timer).toHaveAccessibleName(/Залишилося: (1 хвилина$|5\d секунд)/);
   });
 
   const VIEWPORTS = [

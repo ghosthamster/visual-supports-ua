@@ -46,7 +46,7 @@ export interface BoardTemplate {
   reward?: TemplateStep;
   /** token boards: number of token slots; absent means the default of 5. */
   tokenCount?: 3 | 5 | 10;
-  /** choice boards: the line above the pictures; absent keeps the default «Я хочу...». */
+  /** choice boards: the line above the pictures; absent keeps the default «Я хочу…». */
   header?: string;
   /**
    * Words shown as 2–4 pictures on the tile. Absent means a spread of the steps, see

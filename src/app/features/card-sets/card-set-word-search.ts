@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { VocabularyService } from '../../core/services/vocabulary.service';
+import { shownAliases } from '../../data/vocabulary-search-only';
 import type { VocabularyEntry } from '../../data/vocabulary-uk';
 import {
   arasaacImageUrl,
@@ -327,7 +328,8 @@ export class CardSetWordSearch {
       const ukMatches = normalizeUkSearch(entry.uk).includes(normalized);
       const matchedAlias = ukMatches
         ? null
-        : (entry.aliases?.find((alias) => normalizeUkSearch(alias).includes(normalized)) ?? null);
+        : (shownAliases(entry).find((alias) => normalizeUkSearch(alias).includes(normalized)) ??
+          null);
       const existing = existingByLabel.get(entry.uk);
       const existingState: SearchResultView['existingState'] = !existing
         ? 'none'
