@@ -437,6 +437,31 @@ for (const kind of KINDS) {
   });
 }
 
+test('coming back to the window leaves the page where the teacher scrolled it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const kind = kindOf('boards');
+  await seed(page, kind);
+  await remove(page, kind, 'Перша');
+  await expect(page.locator('main :focus')).toHaveCount(1);
+  // The page looks after the focus from the moment the message is there.
+  await expect(page.locator('app-undo-offer [role="status"]')).toContainText('видалено');
+  const scrolled = await page.evaluate(() => {
+    scrollTo({ top: 1000, behavior: 'instant' });
+    return scrollY;
+  });
+  const focusedBottom = () => document.activeElement!.getBoundingClientRect().bottom;
+  expect(await page.evaluate(focusedBottom)).toBeLessThan(0);
+
+  // Coming back, the browser sends this for the control that still has the focus. A test's page
+  // always has the focus of the window, so the event is sent by hand.
+  await page.evaluate(() =>
+    document.activeElement!.dispatchEvent(new FocusEvent('focusin', { bubbles: true })),
+  );
+  expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+});
+
 for (const theme of ['day', 'night', 'contrast']) {
   test(`axe, ${theme} theme: the offer on every list`, async ({ page }) => {
     test.slow();

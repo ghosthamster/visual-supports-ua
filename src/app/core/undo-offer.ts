@@ -106,12 +106,26 @@ export class UndoOffer {
         afterNextRender(() => this.restore()?.nativeElement.focus(), { injector: this.injector });
         return;
       }
-      afterNextRender(() => this.uncoverFocus(), { injector: this.injector });
+      let last: EventTarget | null = null;
+      afterNextRender(
+        () => {
+          last = this.document.activeElement;
+          this.uncoverFocus();
+        },
+        { injector: this.injector },
+      );
       // The focus moves to the next card when the list refreshes, which may be later than this. Up
-      // to the first press only: the page must not move between a press and its click.
+      // to the first press only: the page must not move between a press and its click. A control that
+      // gets the focus twice in a row had it all along: the teacher came back to the browser's window,
+      // and may have scrolled away from it.
       const stop = new AbortController();
       onCleanup(() => stop.abort());
-      this.document.addEventListener('focusin', () => this.uncoverFocus(), stop);
+      const onFocus = ({ target }: FocusEvent) => {
+        if (target === last) return;
+        last = target;
+        this.uncoverFocus();
+      };
+      this.document.addEventListener('focusin', onFocus, stop);
       this.document.addEventListener('pointerdown', () => stop.abort(), stop);
     });
   }
