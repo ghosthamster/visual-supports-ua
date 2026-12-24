@@ -293,6 +293,36 @@ describe('board card recordings', () => {
       },
     );
 
+    it('a merge of a file without recordings keeps the clip a copied day shares', async () => {
+      const [shared, own] = [await clip(1), await clip(2)];
+      const week = await boards.create('week', {}, (board) => ({
+        ...board,
+        days: board.days!.map((day, i) => (i === 0 ? { count: 2 } : day)),
+        items: [card(shared, { label: 'Їмо' }), card(own, { label: 'Гуляємо' })],
+      }));
+      const local = await boards.save(copyDay(week, 0, [1, 2]));
+      const data = await json({ recordings: 'omit' });
+      data.boards[0].title = 'Наш тиждень';
+      data.boards[0].updatedAt += 10;
+      await backups.importBackup(file(data), 'merge');
+      const merged = await stored(week.id);
+      expect(merged.title).toBe('Наш тиждень');
+      expect(merged.items).toEqual(local.items);
+
+      // One more card with these words than here: it was added elsewhere and has no voice.
+      data.boards[0] = {
+        ...data.boards[0],
+        updatedAt: merged.updatedAt + 10,
+        days: merged.days!.map((day, i) => (i === 3 ? { count: 1 } : day)),
+        items: [...data.boards[0].items, card(undefined, { label: 'Їмо' })],
+      };
+      await backups.importBackup(file(data), 'merge');
+      expect((await stored(week.id)).items.map((item) => item.recordingId)).toEqual([
+        ...[shared, own, shared, own, shared, own],
+        undefined,
+      ]);
+    });
+
     it.each([7, '', {}, null])('refuses a file whose recording id is %j', async (recordingId) => {
       await schedule(card(), card(), card());
       const data = await json();

@@ -643,10 +643,10 @@ function pruneMissingSymbols<
  * A file exported without recordings carries no clip ids at all, and says nothing about them: it
  * never means «the teacher removed the recording». When one of its rows wins a merge, each item
  * gets back a local clip by what it says, never by where it sits: a reordered page or a resized
- * board keeps every clip. `key` is the spoken text of an item. A local clip goes to at most one
- * incoming item, in order, so items with equal words never share a clip. An item whose words
- * changed gets none (the old clip would voice the wrong words); that clip stays stored, unused,
- * for the start-up sweep to remove (see the caller).
+ * board keeps every clip. `key` is the spoken text of an item. Each local item gives its clip to at
+ * most one incoming item, in order, so items share a clip only where they did here (a copied day of
+ * a week). An item whose words changed gets none (the old clip would voice the wrong words); that
+ * clip stays stored, unused, for the start-up sweep to remove (see the caller).
  */
 function keepLocalClips<T extends { recordingId?: string }>(
   incoming: readonly (T | null)[],
@@ -661,16 +661,14 @@ function keepLocalClips<T extends { recordingId?: string }>(
     clips.push(item.recordingId);
     available.set(content, clips);
   }
-  const used = new Set(recordingIdsOf(incoming));
+  // A file that left out only some clips says itself where the others belong.
+  const carried = new Set(recordingIdsOf(incoming));
   return incoming.map((item) => {
     if (!item || item.recordingId) return item;
     const clips = available.get(key(item));
-    // A shared clip is eligible under every local key, until a matching incoming item takes it.
     while (clips?.length) {
       const recordingId = clips.shift()!;
-      if (used.has(recordingId)) continue;
-      used.add(recordingId);
-      return { ...item, recordingId };
+      if (!carried.has(recordingId)) return { ...item, recordingId };
     }
     return item;
   });
