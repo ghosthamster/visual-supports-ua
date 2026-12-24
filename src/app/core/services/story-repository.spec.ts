@@ -1,3 +1,4 @@
+import { ChildProfileRepository } from './child-profile-repository';
 import { TestBed } from '@angular/core/testing';
 import type { AppDb } from '../db';
 import type { Story } from '../models';
@@ -65,6 +66,22 @@ describe('StoryRepository', () => {
     });
     expect(saved.pages[0].symbolIds).toEqual(['keep']);
     expect((await repo.get(story.id))!.pages[0].symbolIds).toEqual(['keep']);
+  });
+
+  it('copies a story for another child or for nobody', async () => {
+    const profiles = TestBed.inject(ChildProfileRepository);
+    const sonia = await profiles.create({
+      displayName: 'Соня',
+      boardColor: '#ffffff',
+      preferredSymbolSize: 'M',
+    });
+    const story = await repo.create();
+    const copy = await repo.duplicate(story.id, sonia.id);
+    expect(copy).toMatchObject({ title: story.title, childProfileId: sonia.id });
+    const free = await repo.duplicate(copy.id, null);
+    expect(free).not.toHaveProperty('childProfileId');
+    expect(free.title).toBe(story.title + ' (копія)');
+    await expect(repo.duplicate(story.id, 'gone')).rejects.toThrow('Профіль');
   });
 
   it('lists newest first, duplicates independently, renames, and deletes', async () => {

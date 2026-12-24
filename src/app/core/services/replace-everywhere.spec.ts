@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { findBoards, searchableBoards } from '../../features/library/board-search';
 import type { AppDb } from '../db';
 import { passportItemText } from '../passport';
 import { assertIntegrity } from '../testing/integrity';
@@ -130,6 +131,25 @@ describe('replacing a picture everywhere', () => {
     expect(passport.sections.likes[0]).toEqual({ text: 'м’яч', symbolId: PICTOGRAM_ID });
     expect(passport.sections.likes[1].symbolId).toBe(NEW_ID);
     expect(passportItemText(passport.sections.likes[1])).toBe('фото');
+  });
+
+  it('a board is still found by its old word, and a copy for another child has the new picture', async () => {
+    const boards = TestBed.inject(BoardRepository);
+    const { week } = world.boards;
+    await replace();
+    const words = await new Promise<ReadonlyMap<string, string>>((resolve, reject) => {
+      const reading = library.pictureWords.subscribe((value) => {
+        resolve(value);
+        queueMicrotask(() => reading.unsubscribe());
+      }, reject);
+    });
+    const board = (await boards.get(week.id))!;
+    expect(findBoards(searchableBoards([board], new Map(), words), 'фото')).toEqual([
+      { board, words: 'фото' },
+    ]);
+    const copy = await boards.duplicate(week.id, null);
+    expect(copy.items).toEqual(board.items);
+    expect(copy.items[0]).toEqual({ symbolId: NEW_ID, done: false, label: 'фото' });
   });
 
   it('a profile’s favourite rewards follow, without doubles', async () => {

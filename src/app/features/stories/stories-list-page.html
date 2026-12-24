@@ -174,11 +174,7 @@
       @if (list.length) {
         <div class="cards">
           @for (story of list; track story.id) {
-            <app-story-card
-              [story]="story"
-              [now]="now()"
-              [profileName]="names().get(story.childProfileId ?? '')"
-            />
+            <app-story-card [story]="story" [now]="now()" [profiles]="profiles()" />
           }
         </div>
       } @else if (stories()?.length) {

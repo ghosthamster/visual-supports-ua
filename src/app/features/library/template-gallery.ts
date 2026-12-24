@@ -1,3 +1,4 @@
+import { hasTerm, searchKey, searchTerms } from '../../core/text-match';
 import type { BoardTemplate, TemplateGroup, TemplateGroupId } from './board-templates';
 import { TEMPLATE_GROUPS } from './board-templates';
 
@@ -6,23 +7,18 @@ export interface GalleryGroup {
   templates: readonly BoardTemplate[];
 }
 
-/** Trimmed and lower-cased the Ukrainian way: how the filter compares text. */
-export function normalizeQuery(text: string): string {
-  return text.trim().toLocaleLowerCase('uk');
-}
-
 /** True when the title or any step name contains every word the teacher typed. */
 export function matchesQuery(template: BoardTemplate, query: string): boolean {
-  const words = normalizeQuery(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const haystack = normalizeQuery(
+  const terms = searchTerms(query);
+  if (!terms.length) return true;
+  const key = searchKey(
     [
       template.title,
       ...template.steps.map((s) => s.label ?? s.word),
       template.reward ? (template.reward.label ?? template.reward.word) : '',
     ].join(' '),
   );
-  return words.every((word) => haystack.includes(word));
+  return terms.every((term) => hasTerm(key, term));
 }
 
 /**

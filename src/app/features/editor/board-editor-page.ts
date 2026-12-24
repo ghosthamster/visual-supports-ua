@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -45,6 +46,10 @@ import { ShareDialog } from '../share/share-dialog';
 import { MissingPicturesNote } from '../boards/missing-pictures';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { emptyCardsNote } from '../boards/empty-cards';
+import { liveQuerySignal } from '../../core/live-query-signal';
+import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { CopyForDialog } from '../child-profile/copy-for-dialog';
+import { ProfileField, withChild } from '../child-profile/profile-field';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
 
@@ -60,6 +65,8 @@ const limits = {
 @Component({
   selector: 'app-board-editor-page',
   imports: [
+    CopyForDialog,
+    ProfileField,
     BoardLoadState,
     BoardStyleControls,
     BoardView,
@@ -91,6 +98,14 @@ export class BoardEditorPage {
   private readonly router = inject(Router);
   private readonly repository = inject(BoardRepository);
   private readonly library = inject(SymbolLibraryService);
+  private readonly profilesQuery = liveQuerySignal(inject(ChildProfileRepository).profiles, {
+    fallback: [],
+  });
+  protected readonly profiles = computed(() => this.profilesQuery.value() ?? []);
+  private readonly copyFor = viewChild(CopyForDialog);
+  private readonly profileField = viewChild(ProfileField);
+  /** A copy being opened: its child gets the focus, which the page of the original has lost. */
+  private readonly openedCopy = signal('');
   private readonly picker = viewChild.required(SymbolPicker);
   private readonly boardType = computed(() => this.session.board()?.type);
   private readonly injector = inject(Injector);
@@ -151,6 +166,13 @@ export class BoardEditorPage {
   protected readonly limits = limits;
 
   constructor() {
+    afterRenderEffect(() => {
+      const field = this.profileField();
+      if (!field || !this.openedCopy() || this.session.board()?.id !== this.openedCopy()) return;
+      this.openedCopy.set('');
+      const { activeElement, body } = document;
+      if (!activeElement || activeElement === body) field.focus();
+    });
     const media = window.matchMedia?.('(max-width: 64rem)');
     if (media) {
       const resize = () => this.compact.set(media.matches);
@@ -214,6 +236,10 @@ export class BoardEditorPage {
     }
     this.lastTyping = field ? { field, at: now } : undefined;
     this.session.change(next, debounce, picked);
+  }
+
+  protected setChild(id?: string): void {
+    this.change(withChild(this.session.board()!, id));
   }
 
   protected setWeekLength(length: 5 | 7): void {
@@ -522,15 +548,24 @@ export class BoardEditorPage {
     }
   }
 
-  protected async duplicate(): Promise<void> {
+  /** With child profiles the copy may be for another child; without them it is made at once. */
+  protected startCopy(): void {
+    const copyFor = this.copyFor();
+    if (copyFor) copyFor.open();
+    else void this.duplicate();
+  }
+
+  protected async duplicate(copyFor?: string | null): Promise<void> {
     this.copying.set(true);
     this.copyError.set(false);
     try {
       const board = this.session.board()!;
       if (!(await this.session.flush())) return;
-      const copy = await this.repository.duplicate(board.id);
-      if (!this.destroyRef.destroyed && this.session.board()?.id === board.id)
+      const copy = await this.repository.duplicate(board.id, copyFor);
+      if (!this.destroyRef.destroyed && this.session.board()?.id === board.id) {
+        this.openedCopy.set(copy.id);
         await this.router.navigate(['/board', copy.id, 'edit']);
+      }
     } catch {
       this.copyError.set(true);
     } finally {

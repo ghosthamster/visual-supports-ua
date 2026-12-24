@@ -1,3 +1,4 @@
+import { ChildProfileRepository } from './child-profile-repository';
 import { TestBed } from '@angular/core/testing';
 import { setupTestDb } from './test-db';
 import type { AppDb } from '../db';
@@ -239,6 +240,37 @@ describe('BoardRepository', () => {
     expect((await repo.duplicate(copy.id)).title).toBe(copy.title);
     await repo.rename(copy.id, '  Вибір (копія) (копія)  ');
     expect((await repo.duplicate(copy.id)).title).toBe('Вибір (копія)');
+  });
+
+  it('copies for another child, for nobody or for the same child, without any progress', async () => {
+    const profiles = TestBed.inject(ChildProfileRepository);
+    const details = { boardColor: '#ffffff', preferredSymbolSize: 'M' as const };
+    const maksym = await profiles.create({ ...details, displayName: 'Максим' });
+    const sonia = await profiles.create({ ...details, displayName: 'Соня' });
+    const board = await repo.create('token', { childProfileId: maksym.id }, (b) => ({
+      ...b,
+      title: 'Ранок (копія)',
+      items: b.items.map((item) => ({ ...item, done: true })),
+      reward: { symbolId: null, label: 'М’яч', done: true },
+    }));
+
+    const copy = await repo.duplicate(board.id, sonia.id);
+    expect(copy).toMatchObject({ title: 'Ранок', childProfileId: sonia.id, style: board.style });
+    expect(copy.items.some((item) => item.done)).toBe(false);
+    expect(copy.reward).toEqual({ symbolId: null, label: 'М’яч', done: false });
+    // A second one for the same child must be told apart.
+    expect((await repo.duplicate(board.id, sonia.id)).title).toBe('Ранок (копія)');
+    expect(await repo.duplicate(board.id)).toMatchObject({
+      title: 'Ранок (копія)',
+      childProfileId: maksym.id,
+    });
+    expect(await repo.duplicate(board.id, null)).not.toHaveProperty('childProfileId');
+    expect(await repo.get(board.id)).toEqual(board);
+
+    await profiles.delete(sonia.id);
+    const before = (await repo.list()).length;
+    await expect(repo.duplicate(board.id, sonia.id)).rejects.toThrow('Профіль');
+    expect(await repo.list()).toHaveLength(before);
   });
 
   it('trims titles and rejects blank titles on save and rename', async () => {

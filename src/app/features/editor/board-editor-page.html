@@ -59,7 +59,7 @@
         type="button"
         class="vs-btn vs-btn--quiet"
         [disabled]="copying()"
-        (click)="duplicate()"
+        (click)="startCopy()"
       >
         Дублювати
       </button>
@@ -115,6 +115,14 @@
         <p class="title-note" id="title-note">
           Порожню назву не збережено. Поки що лишається «{{ board.title.trim() }}».
         </p>
+      }
+      @if (profiles().length) {
+        <app-profile-field
+          class="board-child"
+          [profiles]="profiles()"
+          [value]="board.childProfileId"
+          (picked)="setChild($event)"
+        />
       }
       @if (board.type === 'week') {
         <div class="week-options" role="group" aria-label="Дні тижня">
@@ -410,6 +418,13 @@
     }
   </dialog>
   <app-share-dialog #share [board]="board" />
+  @if (profiles().length) {
+    <app-copy-for-dialog
+      [profiles]="profiles()"
+      [current]="board.childProfileId"
+      (picked)="duplicate($event)"
+    />
+  }
   <app-symbol-picker (picked)="assign($event)" (closed)="keepFocus()" />
 } @else {
   <app-board-load-state />

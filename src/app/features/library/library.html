@@ -134,13 +134,32 @@
         <input
           #search
           type="search"
-          placeholder="Пошук за назвою"
-          aria-label="Пошук за назвою"
+          autocomplete="off"
+          [placeholder]="profiles().length ? 'Назва, слово або ім’я' : 'Назва або слово'"
+          [attr.aria-label]="
+            profiles().length
+              ? 'Пошук дошок: назва, слово або ім’я дитини'
+              : 'Пошук дошок: назва або слово'
+          "
           [value]="query()"
           (input)="query.set(search.value)"
         />
       </label>
+      @if (typeOptions().length) {
+        <label class="type">
+          Вид дошки
+          <select #type (change)="typeId.set(type.value)">
+            <option value="" [selected]="!selectedType()">Усі</option>
+            @for (option of typeOptions(); track option.id) {
+              <option [value]="option.id" [selected]="option.id === selectedType()">
+                {{ option.title }}
+              </option>
+            }
+          </select>
+        </label>
+      }
     </div>
+    <p class="found" role="status">{{ foundText() }}</p>
     @if (loadFailed()) {
       <p role="alert">
         Не вдалося відкрити збережені дошки. Можливо, браузер блокує сховище (приватний режим) або
@@ -149,18 +168,21 @@
     } @else if (visible(); as list) {
       @if (list.length) {
         <div class="cards">
-          @for (board of list; track board.id) {
+          @for (item of list; track item.board.id) {
             <app-board-card
-              [board]="board"
+              [board]="item.board"
               [now]="now()"
-              [profileName]="names().get(board.childProfileId ?? '')"
+              [profiles]="profiles()"
+              [foundWords]="item.words"
             />
           }
         </div>
       } @else if (boards()?.length) {
         <div class="empty">
           <h3>Дошок не знайдено</h3>
-          <button type="button" (click)="query.set(''); profileId.set('')">Скинути фільтри</button>
+          <button type="button" (click)="query.set(''); profileId.set(''); typeId.set('')">
+            Скинути фільтри
+          </button>
         </div>
       } @else {
         <div class="empty">

@@ -51,6 +51,15 @@ small {
   color: var(--muted);
   opacity: 1;
 }
+.type {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  max-width: 100%;
+}
+.found:empty {
+  /* No row of its own in the grid, but still a live region. */
+  position: absolute;
+}
 .search svg {
   position: absolute;
   width: 22px;
