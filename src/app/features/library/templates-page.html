@@ -34,7 +34,7 @@
   }
 </p>
 @if (error()) {
-  <p role="alert">{{ error() }}</p>
+  <p role="alert" appRevealAlert>{{ error() }}</p>
 }
 
 @for (section of sections(); track section.group.id) {

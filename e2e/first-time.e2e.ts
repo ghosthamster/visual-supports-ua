@@ -129,8 +129,100 @@ test('the talk board: «Зберегти» of a cell is in sight, and Back close
   await expect(show).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(show).toBeHidden();
+  // The print preview opened from the editor closes the same way.
+  await page.getByRole('button', { name: 'Друк на A4' }).click();
+  const preview = page.getByRole('heading', { name: 'Друк на A4' });
+  await expect(preview).toBeVisible();
+  await page.goBack();
+  await expect(preview).toHaveCount(0);
+  await expect(page).toHaveURL(editor);
+  await expect(page.getByLabel('Назва дошки')).toBeVisible();
   await page.goBack();
   await page.waitForURL(/\/talk$/);
+});
+
+test('talk print opened from the list: Back returns to the list', async ({ page }) => {
+  await page.goto('/talk');
+  await page.getByRole('button', { name: 'Базові слова' }).click();
+  await expect(page.getByLabel('Назва дошки')).toBeVisible();
+  await page.getByRole('link', { name: '← Усі дошки спілкування' }).click();
+  await page.getByRole('link', { name: /^Друк дошки/ }).click();
+  await expect(page.getByRole('heading', { name: 'Друк на A4' })).toBeVisible();
+  await expect(page).toHaveURL(/\/talk\/[^/?]+$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/talk$/);
+});
+
+test('320×568: a field of the talk cell reached with the keyboard is not under the bar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/talk');
+  await page.getByRole('button', { name: 'Базові слова' }).click();
+  await page.getByRole('button', { name: 'Клітинка 1, я' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Клітинка 1' });
+  const clear = dialog.getByRole('button', { name: 'Очистити клітинку' });
+  // One row of buttons, with their words whole.
+  const [cancel, save] = ['Скасувати', 'Зберегти'].map((name) =>
+    dialog.getByRole('button', { name, exact: true }),
+  );
+  expect((await cancel.boundingBox())!.y).toBe((await save.boundingBox())!.y);
+  for (const button of [cancel, save]) {
+    expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expectInsideViewport(page, button);
+  }
+  await dialog.getByLabel('Підпис').focus();
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    const covered = await dialog.evaluate((element) => {
+      const bar = element.querySelector('.dialog-end')!;
+      const active = document.activeElement!;
+      if (!element.contains(active) || bar.contains(active)) return false;
+      return active.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1;
+    });
+    expect(covered).toBe(false);
+    if (await clear.evaluate((element) => element === document.activeElement)) break;
+  }
+  await expect(clear).toBeFocused();
+});
+
+test('a ready board that cannot be made says so where the teacher is looking', async ({ page }) => {
+  await page.goto('/');
+  const tile = page.getByRole('button', { name: /^Ранкова рутина/ });
+  await expect(tile).toBeEnabled();
+  // The code that makes the board is not on the device yet, and there is no network.
+  await page.route('**/*.js*', (route) => route.abort());
+  await tile.click();
+  const alert = page.getByRole('alert').filter({ hasText: 'Не вдалося створити' });
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await expectInsideViewport(page, alert);
+});
+
+test('two deletes in a row offer to bring back the last board only', async ({ page }) => {
+  for (const title of ['Перша', 'Друга']) {
+    await newBoard(page);
+    await page.getByLabel('Назва дошки').fill(title);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+  }
+  await page.goto('/');
+  const card = (title: string) => page.locator('app-board-card', { hasText: title });
+  for (const title of ['Перша', 'Друга']) {
+    await card(title)
+      .getByRole('button', { name: /^Інші дії/ })
+      .click();
+    await card(title).getByRole('button', { name: 'Видалити', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: 'Видалити дошку' })
+      .getByRole('button', { name: 'Видалити', exact: true })
+      .click();
+    await expect(card(title)).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: 'Повернути дошку' }).dblclick();
+  await expect(card('Друга')).toBeVisible();
+  await expect(card('Перша')).toHaveCount(0);
+  // The second tap opened nothing that lies under the button.
+  await expect(page).toHaveURL('/');
+  await expect(page.getByText('Дошку повернуто.')).toBeVisible();
 });
 
 test('without a network a ready board says why it has no pictures, then shows them', async ({

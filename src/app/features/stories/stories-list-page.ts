@@ -45,6 +45,7 @@ import {
   storyTemplatePinnedId,
   type StoryTemplate,
 } from './story-templates';
+import { RevealAlert } from '../../core/reveal-alert';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
 
@@ -70,7 +71,7 @@ function categoryFrom(params: ParamMap): StoryCategoryFilter {
 
 @Component({
   selector: 'app-stories-list-page',
-  imports: [FilterChips, NgTemplateOutlet, RouterLink, StoryCard],
+  imports: [FilterChips, NgTemplateOutlet, RevealAlert, RouterLink, StoryCard],
   templateUrl: './stories-list-page.html',
   styleUrls: ['../library/controls.scss', './stories-list-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -16,6 +16,7 @@ import { ReadyStoriesLink } from '../stories/ready-stories-link';
 import { FilterChips } from './filter-chips';
 import { galleryGroups, stepCountLabel } from './template-gallery';
 import { TemplateTile } from './template-tile';
+import { RevealAlert } from '../../core/reveal-alert';
 import { saveErrorMessage } from '../../core/storage-errors';
 
 interface GalleryTile {
@@ -32,7 +33,7 @@ interface GalleryTile {
  */
 @Component({
   selector: 'app-templates-page',
-  imports: [FilterChips, ReadyStoriesLink, RouterLink, TemplateTile],
+  imports: [FilterChips, ReadyStoriesLink, RevealAlert, RouterLink, TemplateTile],
   templateUrl: './templates-page.html',
   styleUrls: ['./controls.scss', './templates-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
