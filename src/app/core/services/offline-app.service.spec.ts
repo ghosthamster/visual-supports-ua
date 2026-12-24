@@ -14,6 +14,7 @@ describe('OfflineAppService', () => {
   let online: boolean;
   const app = `ngsw:/:${HASH}:assets:app:cache`;
   const fetchFile = vi.fn();
+  const checkForUpdate = vi.fn(async () => false);
 
   const caches = {
     has: async (name: string) => stored.has(name),
@@ -27,13 +28,18 @@ describe('OfflineAppService', () => {
     }),
   };
 
-  function service(isEnabled = true, win: object = {}, workerMs = 30): OfflineAppService {
+  function service(
+    isEnabled = true,
+    win: object = {},
+    workerMs = 30,
+    times: object = {},
+  ): OfflineAppService {
     TestBed.configureTestingModule({
       providers: [
-        { provide: SwUpdate, useValue: { isEnabled } },
+        { provide: SwUpdate, useValue: { isEnabled, checkForUpdate } },
         {
           provide: OFFLINE_APP_TIMES,
-          useValue: { pollMs: 1, workerMs, stalledMs: 30, fileMs: 30 },
+          useValue: { pollMs: 1, workerMs, stalledMs: 30, fileMs: 30, ...times },
         },
         {
           provide: DOCUMENT,
@@ -86,6 +92,7 @@ describe('OfflineAppService', () => {
       [app, new Map(FILES.map((file) => [file, {}]))],
     ]);
     // The worker stores what the page asks for.
+    checkForUpdate.mockClear();
     fetchFile.mockReset().mockImplementation(async (url: string) => {
       stored.get(app)!.set(url, {});
       return new Response('');
@@ -143,8 +150,11 @@ describe('OfflineAppService', () => {
     const offline = service();
     await offline.prepare();
     expect(offline.state()).toBe('failed');
+    expect(checkForUpdate).not.toHaveBeenCalled();
     stored.get(app)!.set('/chunk.js', {});
     await offline.prepare();
+    // A new version may have replaced the one that could not be stored.
+    expect(checkForUpdate).toHaveBeenCalledOnce();
     expect(offline.state()).toBe('stored');
   });
 
@@ -155,6 +165,30 @@ describe('OfflineAppService', () => {
     await offline.prepare();
     expect(offline.state()).toBe('failed');
     expect(fetchFile).not.toHaveBeenCalled();
+  });
+
+  it('does not count the time a phone kept the page asleep', async () => {
+    stored.get(app)!.delete('/chunk.js');
+    const now = vi.spyOn(Date, 'now');
+    const start = performance.now();
+    let slept = 0;
+    now.mockImplementation(() => start + slept + performance.now());
+    fetchFile.mockImplementationOnce(async () => {
+      slept = 3_600_000;
+      throw new TypeError('the network was suspended');
+    });
+    const offline = service(true, {}, 30, { stalledMs: 1000 });
+    await offline.prepare();
+    expect(offline.state()).toBe('stored');
+    now.mockRestore();
+  });
+
+  it('offline before the worker came, it does not blame the browser', async () => {
+    online = false;
+    registration = undefined;
+    const offline = service();
+    await offline.prepare();
+    expect(offline.state()).toBe('failed');
   });
 
   it.each([

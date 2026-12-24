@@ -18,8 +18,8 @@ export const OFFLINE_APP_TIMES = new InjectionToken('OFFLINE_APP_TIMES', {
     pollMs: 1000,
     /** The worker is registered at most 30 s after the start; then it has to install. */
     workerMs: 60_000,
-    /** No new file for this long: say so instead of waiting for ever. */
-    stalledMs: 30_000,
+    /** No new file for this long: say so instead of waiting for ever. Big files on a slow network. */
+    stalledMs: 60_000,
     fileMs: 20_000,
   }),
 });
@@ -46,7 +46,7 @@ interface Manifest {
 export class OfflineAppService {
   private readonly win = inject(DOCUMENT).defaultView;
   // Absent or disabled without a service worker (tests, the dev server, some browsers).
-  private readonly enabled = !!inject(SwUpdate, { optional: true })?.isEnabled;
+  private readonly updates = inject(SwUpdate, { optional: true });
   private readonly times = inject(OFFLINE_APP_TIMES);
   private readonly stop = new AbortController();
   private running: Promise<void> | undefined;
@@ -64,6 +64,10 @@ export class OfflineAppService {
    * a file the page asks for is stored too. Never rejects; a call while one runs joins it.
    */
   prepare(): Promise<void> {
+    // The site may have got a new version while this one was being stored; its files are gone then.
+    if (!this.running && this.state() === 'failed') {
+      this.updates?.checkForUpdate().catch(() => undefined);
+    }
     this.running ??= this.run().then((state) => {
       this.running = undefined;
       if (state) this.state.set(state);
@@ -73,9 +77,12 @@ export class OfflineAppService {
 
   private async run(): Promise<OfflineAppState | undefined> {
     const container = this.win?.navigator.serviceWorker;
-    if (!this.win || !this.enabled || !container || !this.win.caches) return 'unsupported';
-    const started = Date.now();
-    let progressAt = started;
+    if (!this.win || !this.updates?.isEnabled || !container || !this.win.caches)
+      return 'unsupported';
+    // The time spent waiting, without the time a phone kept the page asleep.
+    const longestTurn = this.times.fileMs + this.times.pollMs;
+    let turnAt = Date.now();
+    let waited = 0;
     let left = Infinity;
     while (!this.stop.signal.aborted) {
       let registered: boolean;
@@ -90,16 +97,18 @@ export class OfflineAppService {
         return 'unsupported';
       }
       if (missing && !missing.length) return 'stored';
-      if (this.win.navigator.onLine === false) return registered ? 'failed' : 'unsupported';
+      if (this.win.navigator.onLine === false) return 'failed';
       this.state.set('saving');
       const now = Date.now();
+      waited += Math.min(now - turnAt, longestTurn);
+      turnAt = now;
       const progress = !!missing && missing.length < left;
       if (progress) {
         left = missing!.length;
-        progressAt = now;
-      } else if (!missing && now - started >= this.times.workerMs) {
+        waited = 0;
+      } else if (!missing && waited >= this.times.workerMs) {
         return registered ? 'failed' : 'unsupported';
-      } else if (missing && now - progressAt >= this.times.stalledMs) {
+      } else if (missing && waited >= this.times.stalledMs) {
         return 'failed';
       }
       // Before the worker controls the page, a request would go past it.
