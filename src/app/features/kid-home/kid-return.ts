@@ -1,7 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { RepeatedTap, REPEATED_TAP_MS } from '../../core/repeated-tap';
-import { swallowClicksBriefly } from '../../core/removal-focus';
+import { RepeatedTap, swallowTapBurst } from '../../core/repeated-tap';
 import { kidReturnQuery, KidSession } from './kid-session';
 
 /**
@@ -12,6 +11,8 @@ import { kidReturnQuery, KidSession } from './kid-session';
 @Component({
   selector: 'app-kid-return',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // «Ще раз» after it becomes the second button (`_boards-shared.scss`).
+  host: { '[class.is-active]': 'active()' },
   template: `
     @if (active()) {
       <button type="button" class="kid-return" (click)="leave($event)">
@@ -69,6 +70,7 @@ import { kidReturnQuery, KidSession } from './kid-session';
 })
 export class KidReturn {
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
   protected readonly active = inject(KidSession).active;
   private readonly taps = new RepeatedTap();
 
@@ -80,7 +82,7 @@ export class KidReturn {
   protected leave(event: Event): void {
     if (this.taps.isRepeat(event)) return;
     // The second tap of a double tap must not open a tile.
-    swallowClicksBriefly(document, REPEATED_TAP_MS);
+    swallowTapBurst(this.document);
     void this.router.navigate(['/kid'], {
       queryParams: kidReturnQuery(this.router.routerState.snapshot.root.queryParamMap),
       replaceUrl: true,
