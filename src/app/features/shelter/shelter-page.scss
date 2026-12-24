@@ -110,6 +110,33 @@ h2 {
   color: var(--color-text-muted);
 }
 
+// Large text on a phone: the picture and a whole word no longer fit side by side.
+.tiles > li {
+  container-type: inline-size;
+}
+
+@container (max-width: 17.5rem) {
+  .tile {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .tile-visual {
+    flex: none;
+    width: 6rem;
+  }
+
+  .tile-copy {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  // «спілкування» is about 7.3 times as wide as its letters are high.
+  .tile-role {
+    font-size: min(var(--text-xl), calc((100cqi - 2 * var(--space-4) - 6px) / 7.5));
+  }
+}
+
 .tile-actions {
   display: flex;
   flex-wrap: wrap;

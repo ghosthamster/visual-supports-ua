@@ -63,8 +63,21 @@ test.describe('the shelter pack', () => {
 
   test('no word on a tile is broken at any width', async ({ page }) => {
     await createPack(page);
-    for (const width of [320, 390, 768, 1024, 1280]) {
+    for (const [width, text] of [
+      [320, 100],
+      [390, 100],
+      [768, 100],
+      [1024, 100],
+      [1280, 100],
+      [320, 200],
+      [390, 200],
+      [1280, 200],
+    ]) {
+      const at = `${width} px, text ${text}%`;
       await page.setViewportSize({ width, height: 800 });
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = `${size}%`;
+      }, text);
       const broken = () =>
         page.locator('.tile-role').evaluateAll((roles) =>
           roles.flatMap((role) => {
@@ -83,8 +96,13 @@ test.describe('the shelter pack', () => {
           }),
         );
       await expect(page.locator('.tile-role')).toHaveCount(5);
-      await expect.poll(broken, `${width} px`).toEqual([]);
-      expect(await horizontalOverflow(page), `${width} px`).toBe(0);
+      await expect.poll(broken, at).toEqual([]);
+      const spilled = await page
+        .locator('a.tile')
+        .evaluateAll((tiles) => tiles.filter((tile) => tile.scrollWidth > tile.clientWidth).length);
+      expect(spilled, at).toBe(0);
+      // The app's own header does not fit at 200% yet.
+      if (text === 100) expect(await horizontalOverflow(page), at).toBe(0);
     }
   });
 
