@@ -222,6 +222,8 @@ describe('Library', () => {
     expect(await search('ранок зуби')).toEqual(['Мій ранок']);
     expect(root.textContent).toContain('На картках: чистити зуби');
     expect(await search('ранок соня')).toEqual([]);
+    // Said aloud too: the heading of the empty list is not in a live region.
+    expect(root.querySelector('.found')!.textContent).toBe('Знайдено дошок: 0');
     expect(await search('')).toHaveLength(3);
     expect(root.querySelector('.found')!.textContent).toBe('');
   });

@@ -190,7 +190,8 @@ export class Library {
   protected readonly foundText = computed(() => {
     const count = this.visible()?.length;
     const filtering = this.searching() || !!this.selectedType();
-    return filtering && count && !this.loadFailed() ? `Знайдено дошок: ${count}` : '';
+    if (!filtering || count === undefined || this.loadFailed()) return '';
+    return `Знайдено дошок: ${count}`;
   });
 
   protected dismissWelcome(): void {

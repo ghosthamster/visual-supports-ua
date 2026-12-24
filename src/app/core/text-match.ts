@@ -34,14 +34,21 @@ export function sameWord(keyword: string, term: string): boolean {
   );
 }
 
+const edges = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
+
 /** What a list is searched by: apostrophes are left out, so «мяч» finds «м’яч». */
 export function searchKey(text: string): string {
   return dictionaryKey(text).replaceAll("'", '');
 }
 
-/** The typed words of a list search. */
+/**
+ * The typed words of a list search. Commas, quotes and dashes around a word do not count: «ранок,
+ * Соня». A query of such signs only is compared as it is.
+ */
 export function searchTerms(query: string): string[] {
-  return searchKey(query).split(' ').filter(Boolean);
+  const typed = searchKey(query).split(' ').filter(Boolean);
+  const bare = typed.map((term) => term.replace(edges, '')).filter(Boolean);
+  return bare.length ? bare : typed;
 }
 
 /**
