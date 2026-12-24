@@ -10,7 +10,11 @@ const PNG = Buffer.from(
   'base64',
 );
 
-function encodePng(size: number, colorType: 0 | 2, pixel: (x: number, y: number) => number[]) {
+export function encodePng(
+  size: number,
+  colorType: 0 | 2,
+  pixel: (x: number, y: number) => number[],
+) {
   const channels = colorType === 2 ? 3 : 1;
   const stride = size * channels + 1;
   const rows = Buffer.alloc(size * stride);

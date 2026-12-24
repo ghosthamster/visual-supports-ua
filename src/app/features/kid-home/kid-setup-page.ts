@@ -34,10 +34,6 @@ import {
   createStoryTile,
   createTalkTile,
   createTimerTile,
-  firstBoardSymbolId,
-  firstScaleSymbolId,
-  firstStorySymbolId,
-  firstTalkSymbolId,
   GAMES_TILE,
   type KidTileConfig,
   MAX_KID_TILES,
@@ -48,6 +44,7 @@ import {
   SHELTER_TILE,
   shortTimerDuration,
 } from './kid-home-config';
+import { boardPicture, scalePicture, storyPicture, talkPicture } from './tile-picture';
 import { KidHomeStore } from './kid-home-store';
 import { KidSession } from './kid-session';
 import { KidSetupTrip } from './kid-setup-trip';
@@ -260,7 +257,7 @@ export class KidSetupPage {
       tileId: createBoardTile(board.id).id,
       typeLabel: boardTypeLabel(board.type),
       profileName: board.childProfileId ? this.profileNames().get(board.childProfileId) : undefined,
-      symbolId: firstBoardSymbolId(board),
+      symbolId: boardPicture(board),
     }));
   });
 
@@ -272,7 +269,7 @@ export class KidSetupPage {
       tileId: createStoryTile(story.id).id,
       pagesLabel: pageCountLabel(story.pages.length),
       profileName: story.childProfileId ? this.profileNames().get(story.childProfileId) : undefined,
-      symbolId: firstStorySymbolId(story),
+      symbolId: storyPicture(story),
     }));
   });
 
@@ -280,7 +277,7 @@ export class KidSetupPage {
     (this.talkBoards() ?? []).map((board) => ({
       board,
       tileId: createTalkTile(board.id).id,
-      symbolId: firstTalkSymbolId(board),
+      symbolId: talkPicture(board),
     })),
   );
 
@@ -289,7 +286,7 @@ export class KidSetupPage {
       scale,
       tileId: createScaleTile(scale.id).id,
       levelsLabel: scale.levelCount === 3 ? '3 рівні' : '5 рівнів',
-      symbolId: firstScaleSymbolId(scale),
+      symbolId: scalePicture(scale),
     })),
   );
 
@@ -301,22 +298,22 @@ export class KidSetupPage {
       ...(this.boards() ?? []).map((item) => ({
         item,
         tile: createBoardTile(item.id),
-        symbolId: firstBoardSymbolId(item),
+        symbolId: boardPicture(item),
       })),
       ...(this.stories() ?? []).map((item) => ({
         item,
         tile: createStoryTile(item.id),
-        symbolId: firstStorySymbolId(item),
+        symbolId: storyPicture(item),
       })),
       ...(this.talkBoards() ?? []).map((item) => ({
         item,
         tile: createTalkTile(item.id),
-        symbolId: firstTalkSymbolId(item),
+        symbolId: talkPicture(item),
       })),
       ...(this.scales() ?? []).map((item) => ({
         item,
         tile: createScaleTile(item.id),
-        symbolId: firstScaleSymbolId(item),
+        symbolId: scalePicture(item),
       })),
     ];
     return made

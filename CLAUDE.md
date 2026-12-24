@@ -123,6 +123,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     is erased or replaced, in any tab. A message about something else (a copy was made) goes
     through `RemovalStatus.note`, which keeps the offer. A new kind of item does the same and joins
     `undo-delete.spec.ts` and `e2e/undo-delete.e2e.ts`.
+  - A child-screen tile's picture is worked out from the stored item (`kid-home/tile-picture.ts`), so
+    it is never stored. A new ready item whose first picture says little («я хочу») or frightens gets
+    a line in `READY_PICTURES`.
   - `KidHomeStore.keepTile` wraps that function for a kind with child-screen tiles. `/kid/setup`
     hides the tile of a deleted item at once but takes it out of storage only when it is left, so
     an undo in another tab finds it.
