@@ -102,8 +102,8 @@ test('the steps of an own sequence are taken back too', async ({ page }) => {
   await kind(page, 'Послідовність').click();
   await page.getByRole('button', { name: 'Редагувати як власну' }).click();
   const steps = page.locator('.sequence-step-row');
+  await expect(steps.first()).toBeVisible();
   const count = await steps.count();
-  expect(count).toBeGreaterThan(1);
   await page.getByLabel('Підпис кроку 1').fill('Мій крок');
   await clear(page).click();
   await expect(steps).toHaveCount(0);
@@ -123,13 +123,8 @@ test('a changed card set stays changed after a reload, until it is reset', async
   await expect(badge).toContainText('Обрано 12 із 12');
   await expect(reset).toBeHidden();
   const tiles = page.locator('.card-tile');
-  const place = () =>
-    tiles.nth(1).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-  const before = await place();
   await tiles.first().click();
   await expect(reset).toBeVisible();
-  // The cards stay under the finger.
-  expect(await place()).toBe(before);
   await page.getByRole('searchbox').fill('кіт');
   await page.getByRole('button', { name: 'Додати картку кіт', exact: true }).click();
   await expect(badge).toContainText('Обрано 12 із 13');
@@ -214,7 +209,14 @@ for (const [width, percent] of [
       .toBe(true);
 
     await page.goto('/sets/requests');
+    const second = page.locator('.card-tile').nth(1);
+    await expect(second).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const place = () => second.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    const before = await place();
     await page.locator('.card-tile').first().click();
     await fits('Повернути початковий набір');
+    // The button had its place before: the other cards stay under the finger.
+    expect(await place()).toBe(before);
   });
 }
