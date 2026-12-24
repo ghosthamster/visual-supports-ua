@@ -106,12 +106,26 @@ export class UndoOffer {
         afterNextRender(() => this.restore()?.nativeElement.focus(), { injector: this.injector });
         return;
       }
-      afterNextRender(() => this.uncoverFocus(), { injector: this.injector });
+      let last: EventTarget | null = null;
+      afterNextRender(
+        () => {
+          last = this.document.activeElement;
+          this.uncoverFocus();
+        },
+        { injector: this.injector },
+      );
       // The focus moves to the next card when the list refreshes, which may be later than this. Up
-      // to the first press only: the page must not move between a press and its click.
+      // to the first press only: the page must not move between a press and its click. A control that
+      // gets the focus twice in a row had it all along: the teacher came back to the browser's window,
+      // and may have scrolled away from it.
       const stop = new AbortController();
       onCleanup(() => stop.abort());
-      this.document.addEventListener('focusin', () => this.uncoverFocus(), stop);
+      const onFocus = ({ target }: FocusEvent) => {
+        if (target === last) return;
+        last = target;
+        this.uncoverFocus();
+      };
+      this.document.addEventListener('focusin', onFocus, stop);
       this.document.addEventListener('pointerdown', () => stop.abort(), stop);
     });
   }
@@ -148,13 +162,17 @@ export class UndoOffer {
     this.focusList();
   }
 
-  /** On a wide screen the offer lies over the list: not over the control that has the focus now. */
+  /**
+   * On a wide screen the offer lies over the list: not over what has the focus now. What comes after
+   * the offer in the page belongs below it; higher up it is under the offer or the page's header.
+   */
   private uncoverFocus(): void {
     const line = this.line().nativeElement;
     const active = this.document.activeElement;
-    if (!active || active === this.document.body || line.contains(active)) return;
+    if (!active || line.contains(active) || active.closest('dialog')) return;
+    if (!(line.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
     const [offer, focused] = [line.getBoundingClientRect(), active.getBoundingClientRect()];
-    if (focused.top >= offer.bottom || focused.bottom <= offer.top) return;
+    if (focused.top >= offer.bottom) return;
     this.document.defaultView?.scrollBy(0, focused.top - offer.bottom - FOCUS_GAP_PX);
   }
 

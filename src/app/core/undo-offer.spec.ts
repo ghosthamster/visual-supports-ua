@@ -125,10 +125,12 @@ describe('UndoOffer', () => {
     await offer(async () => true);
     const list = el().querySelector<HTMLElement>('#list')!;
     list.tabIndex = -1;
+    const before = document.createElement('button');
+    el().prepend(before);
     const rect = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect;
     el().querySelector('.status-line')!.getBoundingClientRect = rect(100, 200);
     const focusAt = (top: number) => {
-      list.blur();
+      before.focus();
       list.getBoundingClientRect = rect(top, top + 40);
       list.focus();
     };
@@ -136,10 +138,17 @@ describe('UndoOffer', () => {
     expect(scrollBy).not.toHaveBeenCalled();
     focusAt(150);
     expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, -62);
+    // Above the offer it is under the page's header.
+    focusAt(20);
+    expect(scrollBy).toHaveBeenLastCalledWith(0, -192);
+    // Back in the browser's window: the same control again, and the teacher had scrolled away.
+    list.blur();
+    list.focus();
+    expect(scrollBy).toHaveBeenCalledTimes(2);
     // A press focuses too: the page must stay still under the finger.
     document.dispatchEvent(new Event('pointerdown'));
     focusAt(150);
-    expect(scrollBy).toHaveBeenCalledOnce();
+    expect(scrollBy).toHaveBeenCalledTimes(2);
   });
 
   it('takes the focus on a small screen only, where the offer does not follow the list', async () => {

@@ -146,12 +146,12 @@ const KINDS: Kind[] = [
 ];
 const kindOf = (store: string) => KINDS.find((kind) => kind.store === store)!;
 
-/** Three items of the kind (the second has a voice where it can), a photo and the kid tiles. */
-async function seed(page: Page, kind: Kind): Promise<void> {
+/** Items of the kind (the second has a voice where it can), a photo and the kid tiles. */
+async function seed(page: Page, kind: Kind, titles = TITLES): Promise<void> {
   await page.goto('/about');
   await page.goto(kind.list); // Opens, and so creates, the database.
   await expect(page.getByRole('heading', { name: kind.heading })).toBeVisible();
-  const items = TITLES.map((title, i) => ({
+  const items = titles.map((title, i) => ({
     id: `item-${i}`,
     ...times(i),
     ...kind.item(title, i === 1 && kind.tile ? CLIP : undefined),
@@ -204,21 +204,60 @@ async function seed(page: Page, kind: Kind): Promise<void> {
     },
   );
   await page.reload();
-  await expect(cards(page, kind)).toHaveCount(3);
+  await expect(cards(page, kind)).toHaveCount(titles.length);
 }
 
 const cards = (page: Page, kind: Kind) => page.locator(kind.card);
 const undoButton = (page: Page, kind: Kind) =>
   page.getByRole('button', { name: `Повернути ${kind.thing}`, exact: true });
 
-async function remove(page: Page, kind: Kind, title: string): Promise<void> {
+async function confirmRemoval(page: Page, kind: Kind, title: string): Promise<void> {
   const card = page.locator(kind.card, { hasText: title });
   const more = card.getByRole('button', { name: /^Інші дії/ });
   if (await more.count()) await more.click();
   await card.getByRole('button', { name: /^Видалити/ }).click();
   await page.locator('dialog[open]').getByRole('button', { name: 'Видалити', exact: true }).click();
-  await expect(card).toHaveCount(0);
+}
+
+async function remove(page: Page, kind: Kind, title: string): Promise<void> {
+  await confirmRemoval(page, kind, title);
+  await expect(page.locator(kind.card, { hasText: title })).toHaveCount(0);
   await expect(undoButton(page, kind)).toBeVisible();
+}
+
+/**
+ * From the next delete on, the list cannot read its items again until the returned function is
+ * called, as on a slow device: a write that another connection queues right behind the delete
+ * makes every later read of the store wait.
+ */
+async function holdListRefresh(page: Page, kind: Kind): Promise<() => Promise<void>> {
+  await page.evaluate(
+    (store) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          let held = true;
+          Reflect.set(window, 'releaseList', () => (held = false));
+          const original = IDBObjectStore.prototype.delete;
+          IDBObjectStore.prototype.delete = function (key) {
+            if (this.name === store) {
+              IDBObjectStore.prototype.delete = original;
+              const items = open.result.transaction(store, 'readwrite').objectStore(store);
+              const keepOpen = () => {
+                if (held) items.get('').onsuccess = keepOpen;
+                else open.result.close();
+              };
+              keepOpen();
+            }
+            return original.call(this, key);
+          };
+          resolve();
+        };
+      }),
+    kind.store,
+  );
+  return () => page.evaluate(() => (Reflect.get(window, 'releaseList') as () => void)());
 }
 
 /** The stored items and recordings, files read as bytes. */
@@ -319,6 +358,43 @@ for (const kind of KINDS) {
       });
     }
 
+    // The list may refresh before or after the offer appears: here always after it.
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [1280, 720],
+    ]) {
+      for (const [which, titles, title] of [
+        ['only', ['Перша'], 'Перша'],
+        ['first', TITLES, 'Перша'],
+        ['last', TITLES, 'Третя'],
+      ] as const) {
+        test(`${width}×${height}: a late list leaves the offer in sight, ${which} item`, async ({
+          page,
+        }) => {
+          await page.setViewportSize({ width, height });
+          await seed(page, kind, [...titles]);
+          const release = await holdListRefresh(page, kind);
+          await confirmRemoval(page, kind, title);
+          const undo = undoButton(page, kind);
+          if (width < 640) await expect(undo).toBeFocused();
+          await expectUncovered(page, undo);
+          await expect(cards(page, kind)).toHaveCount(titles.length);
+
+          await release();
+          await expect(cards(page, kind)).toHaveCount(titles.length - 1);
+          if (width < 640) {
+            await expect(undo).toBeFocused();
+          } else {
+            const focused = page.locator('main :focus');
+            await expect(focused).toHaveCount(1);
+            await expectUncovered(page, focused);
+          }
+          await expectUncovered(page, undo);
+        });
+      }
+    }
+
     test('a double tap brings it back once and opens nothing', async ({ page }) => {
       await seed(page, kind);
       const before = await stored(page, kind);
@@ -360,6 +436,31 @@ for (const kind of KINDS) {
     }
   });
 }
+
+test('coming back to the window leaves the page where the teacher scrolled it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const kind = kindOf('boards');
+  await seed(page, kind);
+  await remove(page, kind, 'Перша');
+  await expect(page.locator('main :focus')).toHaveCount(1);
+  // The page looks after the focus from the moment the message is there.
+  await expect(page.locator('app-undo-offer [role="status"]')).toContainText('видалено');
+  const scrolled = await page.evaluate(() => {
+    scrollTo({ top: 1000, behavior: 'instant' });
+    return scrollY;
+  });
+  const focusedBottom = () => document.activeElement!.getBoundingClientRect().bottom;
+  expect(await page.evaluate(focusedBottom)).toBeLessThan(0);
+
+  // Coming back, the browser sends this for the control that still has the focus. A test's page
+  // always has the focus of the window, so the event is sent by hand.
+  await page.evaluate(() =>
+    document.activeElement!.dispatchEvent(new FocusEvent('focusin', { bubbles: true })),
+  );
+  expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+});
 
 for (const theme of ['day', 'night', 'contrast']) {
   test(`axe, ${theme} theme: the offer on every list`, async ({ page }) => {
