@@ -81,7 +81,7 @@ describe('BoardTemplateService', () => {
     const shelter = await service.create(template('shelter'));
     expect(shelter.items.map((i) => i.label)).toContain('взяти навушники');
     const choice = await service.create(template('snack'));
-    expect(choice.header).toBe('Я хочу...');
+    expect(choice.header).toBe('Я хочу…');
     expect(choice.items.map((i) => i.label)).toEqual(['яблуко', 'банан', 'печиво', 'вода']);
   });
 
@@ -95,7 +95,7 @@ describe('BoardTemplateService', () => {
     expect(ten.style.tokenCount).toBe(10);
 
     const feelings = await service.create(template('choice-feelings'));
-    expect(feelings.header).toBe('Я почуваюся...');
+    expect(feelings.header).toBe('Я почуваюся…');
     expect(feelings.items.map((i) => i.label)).toEqual([
       'веселий',
       'сумний',

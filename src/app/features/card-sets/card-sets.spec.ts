@@ -122,6 +122,27 @@ describe('Card sets feature', () => {
     expect(el.querySelector('.summary-badge')?.textContent).toContain('2 арк. A4');
   });
 
+  it('finds a word by a misspelling or a Russianism without showing it as a synonym', async () => {
+    await harness.navigateByUrl('/sets/requests');
+    const el = harness.routeNativeElement as HTMLElement;
+    const search = async (text: string, word: string) => {
+      const input = el.querySelector<HTMLInputElement>('.search-input')!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      return vi.waitFor(() => {
+        harness.detectChanges();
+        const found = [...el.querySelectorAll('.search-result-btn')].find(
+          (btn) => btn.querySelector('.result-word')?.textContent === word,
+        );
+        expect(found).toBeDefined();
+        return found!;
+      });
+    };
+
+    expect((await search('човник', 'човен')).textContent).toContain('синонім: човник');
+    expect((await search('лодка', 'човен')).querySelector('.result-alias')).toBeNull();
+  });
+
   it('renders attribution footer and crop marks on every paginated A4 PrintSheet', async () => {
     await harness.navigateByUrl('/sets/requests');
     const el = harness.routeNativeElement as HTMLElement;

@@ -84,7 +84,7 @@ function title(board: Board): string {
     case 'schedule':
       return board.title.trim();
     case 'choice':
-      return 'Я хочу...';
+      return 'Я хочу…';
     case 'token':
       return 'Я працюю на…';
     case 'firstThen':

@@ -1124,7 +1124,7 @@ describe('Board routes', () => {
       const page = await edit();
       el('.card-action').click();
       harness.detectChanges();
-      expect(el('.card-action').textContent).toContain('Обрати винагороду');
+      expect(el('.card-action').textContent).toContain('Обрати нагороду');
       expect(el('.card-more')).toBeNull();
       expect(el<HTMLDialogElement>('dialog.picker').open).toBe(true);
       const picker: SymbolPicker = harness.routeDebugElement!.query(

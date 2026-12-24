@@ -194,7 +194,7 @@ export const BUILTIN_SEQUENCES: readonly BuiltinSequence[] = [
   },
   {
     id: 'dress-rain',
-    title: 'Йду гуляти в дощ',
+    title: 'Іду гуляти в дощ',
     steps: [
       { word: 'дощ', label: 'пішов дощ' },
       { word: 'гумові чоботи', label: 'взути чоботи' },

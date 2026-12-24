@@ -508,7 +508,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'пішохідний перехід',
       'чекати зеленого світла|дочекатися зеленого',
       'дивитися в обидва боки|подивитися ліворуч і праворуч',
-      'переходити|йти по переходу',
+      'переходити|йти переходом',
     ),
   },
 
@@ -567,7 +567,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     title: 'Вибір: що мене заспокоїть',
     type: 'choice',
     group: 'choice',
-    header: 'Мене заспокоїть...',
+    header: 'Мене заспокоїть…',
     steps: steps('антистрес', 'навушники', 'ковдра', 'куточок спокою'),
   },
   {
@@ -582,7 +582,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     title: 'Вибір: напої',
     type: 'choice',
     group: 'choice',
-    header: 'Я хочу пити...',
+    header: 'Я хочу пити…',
     steps: steps('вода', 'сік', 'молоко', 'чай'),
   },
   {
@@ -597,7 +597,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     title: 'Як я почуваюся?',
     type: 'choice',
     group: 'choice',
-    header: 'Я почуваюся...',
+    header: 'Я почуваюся…',
     steps: steps('веселий', 'сумний', 'сердитий', 'наляканий'),
   },
   {
@@ -605,7 +605,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     title: 'Як я почуваюся: ще варіанти',
     type: 'choice',
     group: 'choice',
-    header: 'Я почуваюся...',
+    header: 'Я почуваюся…',
     steps: steps('втомлений', 'спокійний', 'здивований', 'хворий'),
   },
   {
@@ -613,7 +613,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     title: 'Що мені потрібно?',
     type: 'choice',
     group: 'choice',
-    header: 'Я хочу сказати...',
+    header: 'Я хочу сказати…',
     steps: steps('допоможи', 'мені потрібна перерва', 'хочу пити', 'туалет'),
   },
   {
@@ -621,7 +621,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     title: 'Що мені потрібно: ще',
     type: 'choice',
     group: 'choice',
-    header: 'Я хочу сказати...',
+    header: 'Я хочу сказати…',
     steps: steps('хочу їсти', 'хочу спати', 'мені боляче', 'не розумію'),
   },
   {

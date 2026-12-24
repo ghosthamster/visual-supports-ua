@@ -220,7 +220,7 @@
           track $index;
           let i = $index
         ) {
-          @let caption = entry ? label(entry) : 'Обрати винагороду';
+          @let caption = entry ? label(entry) : 'Обрати нагороду';
           @let blank = !entry?.symbolId;
           <div class="card-entry">
             <!-- An empty card goes straight to the pictures; its other actions have the button beside it. -->
@@ -413,7 +413,7 @@
       }
     } @else if (target() === 'reward') {
       <button type="button" class="vs-btn" (click)="tools.close(); pick('reward')">
-        Обрати винагороду
+        Обрати нагороду
       </button>
     }
   </dialog>

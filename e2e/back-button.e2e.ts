@@ -16,7 +16,7 @@ const VIEWS = [
   },
   {
     path: '/number-shapes',
-    start: 'Грати онлайн',
+    start: 'Грати на екрані',
     choose: async (page: Page) => {
       await page.getByLabel('Тип завдання').selectOption('find');
       await page.getByRole('combobox', { name: 'Кількість' }).selectOption({ label: '6' });
@@ -87,7 +87,7 @@ test('a link followed right after closing a game is not undone by the step back'
 }) => {
   for (const delay of [0, 5, 20]) {
     await page.goto('/number-shapes');
-    await page.getByRole('button', { name: 'Грати онлайн' }).click();
+    await page.getByRole('button', { name: 'Грати на екрані' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect.poll(() => page.evaluate(() => history.state?.fullScreenView)).toBe(true);
     await page.evaluate(async (ms) => {

@@ -11,7 +11,8 @@
  *
  * A few aliases are Russianisms (творог, носки, брюки, тапочки, включити, виключити).
  * They are kept on purpose as search tolerance: many Ukrainian families and teachers
- * type them out of habit, and the card still shows the correct Ukrainian label.
+ * type them out of habit, and the card still shows the correct Ukrainian label. An alias that no
+ * page may show as a synonym (a Russianism, a misspelling) is also in `vocabulary-search-only.ts`.
  */
 import { VOCABULARY_ROUND_3 } from './vocabulary-uk-round3';
 

@@ -15,7 +15,7 @@ const entries: VocabularyEntry[] = [
   })),
   {
     uk: 'мити руки',
-    aliases: ['помити руки', 'мию руки'],
+    aliases: ['помити руки', 'мию руки', 'лодка'],
     en: ['wash'],
     arasaacId: 2,
     category: 'hygiene',
@@ -115,6 +115,7 @@ describe('VocabularyPage', () => {
     expect(img.getAttribute('src')).toBe('https://static.arasaac.org/pictograms/2/2_300.png');
     expect(img.getAttribute('loading')).toBe('lazy');
     expect(wash.querySelector('.aliases')?.textContent).toContain('помити руки, мию руки');
+    expect(wash.querySelector('.aliases')?.textContent).not.toContain('лодка');
 
     const missing = tiles.find(
       (tile) => tile.querySelector('.uk')?.textContent === 'без картинки',

@@ -68,7 +68,7 @@ describe('TimerRun', () => {
   it('is a labelled, non-chatty timer and hides the digits by default', () => {
     create({ durationSec: 120 });
     expect(timerEl().getAttribute('aria-live')).toBe('off');
-    expect(timerEl().getAttribute('aria-label')).toBe('Залишилось 2 хвилини');
+    expect(timerEl().getAttribute('aria-label')).toBe('Залишилося: 2 хвилини');
     expect(root.querySelector('.digits')).toBeNull();
     expect(button(/Цифри/).getAttribute('aria-pressed')).toBe('false');
     expect(wakeLock.acquire).toHaveBeenCalledTimes(1);
@@ -131,7 +131,7 @@ describe('TimerRun', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     fixture.detectChanges();
     expect(root.querySelector('.digits')?.textContent?.trim()).toBe('02:00');
-    expect(timerEl().getAttribute('aria-label')).toBe('Залишилось 2 хвилини');
+    expect(timerEl().getAttribute('aria-label')).toBe('Залишилося: 2 хвилини');
   });
 
   it('announces politely when one minute is left, once', () => {

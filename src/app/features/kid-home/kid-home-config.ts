@@ -90,7 +90,7 @@ const BOARD_TYPE_LABELS: Record<BoardType, string> = {
   firstThen: 'Спочатку → Потім',
   schedule: 'Розклад',
   week: 'Тиждень',
-  token: 'Дошка жетонів',
+  token: 'Жетонна дошка',
   choice: 'Дошка вибору',
 };
 

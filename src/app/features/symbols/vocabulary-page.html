@@ -66,8 +66,9 @@
               }
             </div>
             <strong class="uk">{{ entry.uk }}</strong>
-            @if (entry.aliases?.length) {
-              <small class="aliases">також: {{ entry.aliases?.join(', ') }}</small>
+            @let aliases = shownAliases(entry);
+            @if (aliases.length) {
+              <small class="aliases">також: {{ aliases.join(', ') }}</small>
             }
             @if (entry.arasaacId) {
               <small class="pid">№ {{ entry.arasaacId }}</small>
