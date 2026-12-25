@@ -205,7 +205,7 @@ export class BoardEditorPage {
   protected readonly limits = limits;
 
   constructor() {
-    focusOwnCopy('.board-title');
+    focusOwnCopy();
     afterRenderEffect(() => {
       const field = this.profileField();
       if (!field || !this.openedCopy() || this.session.board()?.id !== this.openedCopy()) return;

@@ -124,7 +124,7 @@ export class ScaleEditorPage {
   });
 
   constructor() {
-    focusOwnCopy('h1');
+    focusOwnCopy();
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id');
       if (id) void this.load(id);

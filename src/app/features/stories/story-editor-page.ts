@@ -135,7 +135,7 @@ export class StoryEditorPage {
   });
 
   constructor() {
-    focusOwnCopy('#story-title');
+    focusOwnCopy();
     afterRenderEffect(() => {
       const field = this.profileField();
       if (!field || !this.openedCopy() || this.session.story()?.id !== this.openedCopy()) return;

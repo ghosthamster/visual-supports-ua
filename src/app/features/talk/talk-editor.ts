@@ -133,7 +133,7 @@ export class TalkEditor {
   private readonly route = inject(ActivatedRoute);
 
   constructor() {
-    focusOwnCopy('h1');
+    focusOwnCopy();
     const media = this.document.defaultView?.matchMedia?.(SMALL_SCREEN);
     if (media) {
       const resize = () => {
