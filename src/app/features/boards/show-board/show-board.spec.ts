@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,7 +39,8 @@ describe('ShowBoard', () => {
       'button.show-btn--exit',
     ) as HTMLButtonElement;
     expect(exitBtn).toBeTruthy();
-    expect(doc.activeElement).toBe(exitBtn);
+    // Never on the exit: two presses of a child's switch would leave.
+    expect(doc.activeElement).toBe(fixture.nativeElement.querySelector('.show-content'));
 
     // Long-press touch contextmenu must be prevented on corner buttons.
     const ctxEvent = new MouseEvent('contextmenu', { cancelable: true });
@@ -351,7 +352,7 @@ describe('ShowBoard', () => {
     expect(onReset).not.toHaveBeenCalled();
   });
 
-  it('moves focus to the exit button when keyboard reset fires from the reset button', () => {
+  it('moves focus to the start when keyboard reset fires from the reset button', () => {
     vi.useFakeTimers();
     const doc = TestBed.inject(DOCUMENT);
     const fixture = TestBed.createComponent(ShowBoard);
@@ -360,9 +361,6 @@ describe('ShowBoard', () => {
 
     const resetBtn = fixture.nativeElement.querySelector(
       'button.corner-btn--reset',
-    ) as HTMLButtonElement;
-    const exitBtn = fixture.nativeElement.querySelector(
-      'button.show-btn--exit',
     ) as HTMLButtonElement;
     fixture.componentInstance.resetBoard.subscribe(() => {
       // Mirrors the editor page: nothing left to reset, so the reset button unmounts.
@@ -377,7 +375,58 @@ describe('ShowBoard', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('button.corner-btn--reset')).toBeNull();
-    expect(doc.activeElement).toBe(exitBtn);
+    expect(doc.activeElement).toBe(fixture.nativeElement.querySelector('.show-content'));
+  });
+
+  describe('the place the child starts from', () => {
+    @Component({
+      imports: [ShowBoard],
+      template: `
+        <app-show-board>
+          <h1>Гра</h1>
+          @if (finished()) {
+            <button class="again" (click)="finished.set(false)">Ще раз</button>
+          } @else {
+            <div data-start>
+              <button aria-pressed="true">1</button><button aria-pressed="false">2</button>
+            </div>
+          }
+        </app-show-board>
+      `,
+    })
+    class Host {
+      readonly finished = signal(false);
+    }
+
+    const open = async (finished: boolean) => {
+      const fixture = TestBed.createComponent(Host);
+      fixture.componentInstance.finished.set(finished);
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('is the first open card', async () => {
+      await open(false);
+      expect(document.activeElement?.textContent).toBe('2');
+    });
+
+    it('is the heading, not a button that starts anew or a card out of sight', async () => {
+      await open(true);
+      expect(document.activeElement?.localName).toBe('h1');
+      vi.spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 5000, 10, 10),
+      );
+      await open(false);
+      expect(document.activeElement?.localName).toBe('div');
+    });
+
+    it('gets the focus back when the pressed button goes away', async () => {
+      const root = await open(true);
+      const again = root.querySelector<HTMLElement>('.again')!;
+      again.focus();
+      again.click();
+      await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('2'));
+    });
   });
 
   it('reacts live to prefers-reduced-motion changes and gives a non-animated stepped hold cue', () => {

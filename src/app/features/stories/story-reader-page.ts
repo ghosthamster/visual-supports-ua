@@ -206,12 +206,12 @@ export class StoryReaderPage {
       case 'ArrowRight':
       case 'PageDown':
         event.preventDefault();
-        this.next();
+        if (!event.repeat) this.next();
         break;
       case 'ArrowLeft':
       case 'PageUp':
         event.preventDefault();
-        this.prev();
+        if (!event.repeat) this.prev();
         break;
       case 'Home':
         event.preventDefault();

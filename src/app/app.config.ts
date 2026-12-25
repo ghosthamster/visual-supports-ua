@@ -11,6 +11,8 @@ import { provideRouter, TitleStrategy, withInMemoryScrolling } from '@angular/ro
 import { provideServiceWorker } from '@angular/service-worker';
 import { AppTitleStrategy } from './core/app-title-strategy';
 import { focusClickedControls } from './core/click-focus';
+import { ignoreHeldKeys } from './core/held-key';
+import { PageFocus } from './core/page-focus';
 import { sweepIfOnlyTab } from './core/services/only-tab';
 import { routes } from './app.routes';
 import { KidLock } from './features/kid-home/kid-lock';
@@ -23,6 +25,8 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideAppInitializer(() => inject(KidLock).start()),
     provideAppInitializer(() => focusClickedControls(inject(DOCUMENT))),
+    provideAppInitializer(() => ignoreHeldKeys(inject(DOCUMENT))),
+    provideAppInitializer(() => inject(PageFocus).start()),
     // Sweeps unused recordings and asks the browser to keep the data. Not awaited, and the database
     // library they need stays out of the first download. The tab takes its lock at once.
     provideAppInitializer(() => {

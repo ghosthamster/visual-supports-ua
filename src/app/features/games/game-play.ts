@@ -48,7 +48,7 @@ export class GamePlay implements OnInit {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly topCard = viewChild<ElementRef<HTMLButtonElement>>('topCard');
-  private readonly nextButton = viewChild<ElementRef<HTMLButtonElement>>('nextButton');
+  private readonly feedbackArea = viewChild<ElementRef<HTMLElement>>('feedbackArea');
   private readonly seed = signal(Math.floor(Math.random() * 2 ** 32));
   private closeCards?: ReturnType<typeof setTimeout>;
   private drag?: CardDrag;
@@ -231,7 +231,9 @@ export class GamePlay implements OnInit {
     this.announcement.set(choice + (this.done() ? ' — готово!' : ' — чудово!'));
     if (this.done()) {
       this.sounds.cue('done');
-      afterNextRender(() => this.nextButton()?.nativeElement.focus(), { injector: this.injector });
+      afterNextRender(() => this.feedbackArea()?.nativeElement.focus(), {
+        injector: this.injector,
+      });
     } else {
       this.sounds.cue('right');
     }

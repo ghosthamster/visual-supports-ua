@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import {
+  afterNextRender,
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +9,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   OnDestroy,
   output,
@@ -92,12 +94,16 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   readonly resetBoard = output<void>();
 
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   protected readonly sound = inject(ShowSoundService);
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   private readonly stageRef = viewChild<ElementRef<HTMLElement>>('stage');
-  private readonly exitBtnRef = viewChild<ElementRef<HTMLButtonElement>>('exitBtn');
+  private readonly contentRef = viewChild<ElementRef<HTMLElement>>('content');
   private readonly resetBtnRef = viewChild<ElementRef<HTMLButtonElement>>('resetBtn');
 
+  /** The control of the view that had the focus last. */
+  private lastFocused: Element | null = null;
+  private contentChanges?: MutationObserver;
   private openerElement: HTMLElement | null = null;
   private focusRestored = false;
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
@@ -173,7 +179,65 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
       }
     }
 
-    this.exitBtnRef()?.nativeElement.focus();
+    // The view inside is drawn after this one.
+    afterNextRender(() => this.focusStart(), { injector: this.injector });
+    this.watchContent();
+  }
+
+  protected onContentFocus({ target }: FocusEvent): void {
+    this.lastFocused = target as Element;
+  }
+
+  /** A pressed button that goes away («Ще раз») takes the focus with it: go on from the start. */
+  private watchContent(): void {
+    const content = this.contentRef()?.nativeElement;
+    if (!content || typeof MutationObserver === 'undefined') return;
+    this.contentChanges = new MutationObserver(() => {
+      const { activeElement, body } = this.document;
+      if (activeElement && activeElement !== body) return;
+      if (!this.lastFocused || this.lastFocused.isConnected) return;
+      this.focusStart();
+    });
+    this.contentChanges.observe(content, { childList: true, subtree: true });
+  }
+
+  /**
+   * Where the child starts: the first card that is still open, or a heading. Never the exit, nor a
+   * button that undoes something: a press too many must harm nothing. A view marks its own place
+   * with `data-start`: a control, a heading, or the element that holds its cards. Nothing scrolls,
+   * so a card out of sight is passed over: nobody should press what they cannot see.
+   */
+  private focusStart(): void {
+    const content = this.contentRef()?.nativeElement;
+    if (!content || !this.dialogRef()?.nativeElement.open) return;
+    const active = this.document.activeElement;
+    // The view has chosen a place itself.
+    if (active && active !== content && content.contains(active)) return;
+    const marked = content.querySelector<HTMLElement>('[data-start]');
+    const cards = marked?.matches('button')
+      ? [marked]
+      : (marked ?? content).querySelectorAll<HTMLElement>(
+          marked ? 'button:enabled' : 'app-symbol-card button:enabled',
+        );
+    const card = [...cards].find((button) => button.getAttribute('aria-pressed') !== 'true');
+    const places = [
+      card && this.inSight(card) ? card : null,
+      marked,
+      ...content.querySelectorAll<HTMLElement>('h1, h2'),
+      content,
+    ];
+    for (const place of places) {
+      if (!place) continue;
+      if (!place.matches('button, [tabindex]')) place.tabIndex = -1;
+      place.focus({ preventScroll: true });
+      if (this.document.activeElement === place) return;
+    }
+  }
+
+  private inSight(element: Element): boolean {
+    const { top, bottom } = element.getBoundingClientRect();
+    const middle = (top + bottom) / 2;
+    return middle >= 0 && middle <= (this.document.defaultView?.innerHeight ?? 0);
   }
 
   protected toggleSound(): void {
@@ -321,6 +385,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.contentChanges?.disconnect();
     this.clearCompletedViaHold();
     this.clearHoldTimers();
     this.clearHintTimer();
@@ -338,12 +403,12 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
     }
     this.clearHintTimer();
     this.hintAction.set(null);
-    // The reset button unmounts once nothing is left to reset: keep keyboard focus inside the dialog.
+    // The reset button unmounts once nothing is left to reset, and there is a new start.
     const resetBtn = this.resetBtnRef()?.nativeElement;
     const resetHadFocus = resetBtn !== undefined && this.document.activeElement === resetBtn;
     this.resetBoard.emit();
     if (resetHadFocus) {
-      this.exitBtnRef()?.nativeElement.focus();
+      afterNextRender(() => this.focusStart(), { injector: this.injector });
     }
   }
 
