@@ -8,9 +8,11 @@ import { setupTestDb } from '../../core/services/test-db';
 import {
   buildSharePayload,
   buildStorySharePayload,
+  buildWorksheetSharePayload,
   encodeLinkParam,
   type SharedSymbol,
 } from '../../core/share/board-share';
+import { JUST_SAVED } from '../../core/worksheet';
 import { ImportPage } from './import-page';
 
 const wash: SharedSymbol = {
@@ -123,6 +125,51 @@ describe('ImportPage', () => {
     expect(saved).toHaveLength(1);
     expect(navigate).toHaveBeenCalledWith(['/stories', saved[0].id, 'edit']);
     expect(await service['db'].boards.count()).toBe(0);
+  });
+
+  it('previews a received worksheet as its sheets and opens the saved one', async () => {
+    const payload = buildWorksheetSharePayload(
+      {
+        title: 'Пари: їжа',
+        kind: 'pairs',
+        pictures: ['word:яблуко', 'word:банан', wash.id],
+        settings: { count: 3, labels: true, seed: 1, words: false },
+      },
+      [wash],
+      { includePhotos: false },
+    ).payload;
+    await open(await encodeLinkParam(payload));
+    expect(root.querySelector('h1')!.textContent).toBe('Отримане завдання');
+    expect(root.textContent).toContain('Знайди пару');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelectorAll('.pair')).toHaveLength(3);
+    });
+    const save = vi.spyOn(service, 'importWorksheet');
+    Array.from(root.querySelectorAll('button'))
+      .find((button) => button.textContent.trim() === 'Зберегти собі')!
+      .click();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+    const { id } = await save.mock.results[0].value;
+    expect(navigate).toHaveBeenCalledWith(['/activities', id], { info: JUST_SAVED });
+  });
+
+  it('says so when this version cannot show the whole worksheet', async () => {
+    const payload = buildWorksheetSharePayload(
+      {
+        title: 'Із новішої версії',
+        kind: 'pairs',
+        pictures: ['word:яблуко', 'word:банан', 'word:груша', 'word:немає такого слова'],
+        settings: { count: 3, labels: true, seed: 1, words: false },
+      },
+      [],
+      { includePhotos: false },
+    ).payload;
+    await open(await encodeLinkParam(payload));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('може відрізнятися від надісланого');
+    });
   });
 
   it('saves a copy and opens the editor', async () => {

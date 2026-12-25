@@ -4,6 +4,8 @@
     <div class="actions">
       @if (session) {
         <a class="vs-btn vs-btn--secondary" routerLink="/activities">До всіх завдань</a>
+      } @else {
+        <a class="vs-btn vs-btn--quiet" routerLink="/import">Відкрити надіслане</a>
       }
       @if (config().kind !== 'colour' && config().kind !== 'trace') {
         <button
@@ -39,6 +41,15 @@
         >
           Зберегти завдання
         </button>
+      } @else {
+        <button
+          type="button"
+          class="vs-btn vs-btn--quiet"
+          [disabled]="!options().title.trim()"
+          (click)="share.open()"
+        >
+          Поділитися
+        </button>
       }
       <button
         type="button"
@@ -65,6 +76,7 @@
     <app-print-hint />
   }
 </header>
+<app-share-dialog #share class="no-print" [worksheet]="content()" />
 @if (ready() && listReady()) {
   @let state = config();
   @let current = options();

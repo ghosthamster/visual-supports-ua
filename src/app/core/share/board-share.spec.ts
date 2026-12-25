@@ -15,6 +15,7 @@ import {
   buildKeyringSharePayload,
   buildScaleSharePayload,
   buildTalkSharePayload,
+  buildWorksheetSharePayload,
   decodeLinkParam,
   decodeShareFile,
   encodeLinkParam,
@@ -30,6 +31,7 @@ import {
 import { KEYRING_SET_DEFAULTS, type KeyringSet } from '../keyring';
 import { defaultScaleLevels, type Scale } from '../scale';
 import type { TalkBoard } from '../talk-board';
+import { TYPES, type Kind, type WorksheetContent, type WorksheetSettings } from '../worksheet';
 import { boardShare } from '../testing/share-fixtures';
 
 const PHOTO_DATA = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
@@ -934,5 +936,149 @@ describe('shared keyring cards', () => {
     extra.keyring.id = 'x';
     extra.keyring.cards[0].id = 'y';
     expect(validateReceivedShare(extra)).toEqual(rawSet());
+  });
+});
+
+describe('shared worksheets', () => {
+  const step = (key: string, label: string) => ({ key, label });
+  const names = ['Їжа', 'Іграшки', 'Одяг'];
+  const settings: Record<Kind, Partial<WorksheetSettings>> = {
+    pairs: { words: true },
+    lotto: { side: 3, boards: 4 },
+    sort: {
+      columns: 3,
+      categories: names.map((name, i) => ({ name, image: [wash.id, photo.id, 'word:шапка'][i] })),
+      sorting: { source: 'custom', topics: ['topic:fruit', 'topic:toys', 'topic:clothes'] },
+    },
+    same: { choices: 5 },
+    colour: { colouring: { perPage: 4, label: 'outline' } },
+    trace: {
+      tracing: {
+        source: 'text',
+        text: 'мама, тато',
+        copies: 3,
+        size: 'medium',
+        style: 'outline',
+        rows: 7,
+        picture: true,
+        letterCase: 'upper',
+      },
+    },
+    sequence: {
+      sequencing: {
+        source: 'custom',
+        presetId: 'wash-hands',
+        customSteps: [step(photo.id, 'мама кличе'), step(wash.id, ''), step('word:їсти', 'обід')],
+        cardNumbers: true,
+        answerKey: true,
+        size: 'medium',
+      },
+    },
+    connect: { connect: { letterCase: 'lower', answerKey: true } },
+  };
+  const sheet = (kind: Kind): WorksheetContent => ({
+    title: 'Для групи',
+    kind,
+    pictures: kind === 'sequence' ? [] : ['word:яблуко', wash.id, photo.id, dark.id],
+    settings: { count: 4, labels: true, seed: 42, ...settings[kind] },
+  });
+  const build = (content: WorksheetContent, includePhotos = true) =>
+    buildWorksheetSharePayload(content, library, { includePhotos });
+  const rawSheet = (kind: Kind): any => JSON.parse(JSON.stringify(build(sheet(kind)).payload));
+
+  it.each(TYPES.map(({ id }) => id))('round-trips «%s» through a file and a link', async (kind) => {
+    const { payload, photoSlots } = build(sheet(kind));
+    expect(photoSlots).toBe(0);
+    expect(payload.version).toBe(6);
+    expect(payload.worksheet).toEqual(sheet(kind));
+    expect(decodeShareFile(encodeShareFile(payload))).toEqual(payload);
+
+    const light = build(sheet(kind), false);
+    expect(light.photoSlots).toBe(kind === 'sort' ? 2 : 1);
+    expect(JSON.stringify(light.payload)).not.toContain('photo:');
+    expect(await decodeLinkParam(await encodeLinkParam(light.payload))).toEqual(light.payload);
+    await expectCode(decodeLinkParam(await encodeLinkParam(payload)), 'corrupt');
+  });
+
+  it('leaves out ids, dates and a picture this device does not have', () => {
+    const stored = { ...sheet('pairs'), id: 'local-1', createdAt: 1, updatedAt: 2 };
+    stored.pictures = ['arasaac:999', ...stored.pictures];
+    const { payload, photoSlots } = build(stored);
+    expect(photoSlots).toBe(0);
+    expect(payload.worksheet).toEqual(sheet('pairs'));
+
+    const steps = structuredClone(sheet('sequence'));
+    steps.settings.sequencing!.customSteps[1].key = 'arasaac:999';
+    const shared = build(steps, false).payload.worksheet;
+    expect(shared.settings.sequencing!.customSteps).toEqual([step('word:їсти', 'обід')]);
+  });
+
+  it('never sends or takes what the page of the worksheet hides', () => {
+    const topics = structuredClone(sheet('sort'));
+    topics.settings.sorting!.source = 'topics';
+    const preset = structuredClone(sheet('sequence'));
+    preset.settings.sequencing!.source = 'preset';
+    const two = structuredClone(sheet('sort'));
+    two.settings.columns = 2;
+    const words = structuredClone(sheet('trace'));
+    words.settings.tracing!.source = 'pictures';
+
+    for (const content of [topics, preset]) {
+      const { payload } = build(content);
+      expect(payload.symbols).toEqual([]);
+      expect(JSON.stringify(payload)).not.toMatch(/мама|Їжа|яблуко/);
+      const hostile = { ...payload, worksheet: content, symbols: library };
+      expect(validateReceivedShare(JSON.parse(JSON.stringify(hostile)))).toEqual(payload);
+    }
+    expect(build(two).payload.worksheet.settings.categories![2]).toEqual({ name: '', image: null });
+    expect(build(words).payload.worksheet.settings.tracing!.text).toBe('');
+  });
+
+  it('says «newer version» about a kind it does not know', async () => {
+    const newer = rawSheet('pairs');
+    newer.worksheet.kind = 'maze';
+    await expectCode(() => validateReceivedShare(newer), 'version');
+  });
+
+  it('rejects anything malformed and copies nothing unknown', () => {
+    const cases: [Kind, (value: any) => void][] = [
+      ['pairs', (v) => (v.worksheet = [])],
+      ['pairs', (v) => (v.worksheet.title = ' ')],
+      ['pairs', (v) => (v.worksheet.title = 'я'.repeat(201))],
+      ['pairs', (v) => (v.worksheet.kind = 1)],
+      ['pairs', (v) => (v.worksheet.pictures = 'word:кіт')],
+      ['pairs', (v) => (v.worksheet.pictures = [1])],
+      ['pairs', (v) => (v.worksheet.pictures = Array(501).fill('word:кіт'))],
+      ['pairs', (v) => (v.worksheet.pictures = ['arasaac:999'])],
+      ['pairs', (v) => (v.worksheet.pictures = ['https://example.org/a.png'])],
+      ['pairs', (v) => (v.worksheet.settings = null)],
+      ['pairs', (v) => (v.worksheet.settings.count = 9)],
+      ['pairs', (v) => (v.worksheet.settings.seed = 0.5)],
+      ['pairs', (v) => (v.worksheet.settings.words = 'yes')],
+      ['lotto', (v) => (v.worksheet.settings.side = 9)],
+      ['sort', (v) => (v.worksheet.settings.categories[0].image = 'photo:other')],
+      ['sort', (v) => v.worksheet.settings.categories.pop()],
+      ['trace', (v) => (v.worksheet.settings.tracing.rows = 1000)],
+      ['sequence', (v) => (v.worksheet.settings.sequencing.customSteps[0].key = 'arasaac:999')],
+      [
+        'sequence',
+        (v) =>
+          (v.worksheet.settings.sequencing.customSteps = Array(7).fill(step('word:кіт', 'кіт'))),
+      ],
+      ['pairs', (v) => v.symbols.push(v.symbols[0])],
+      ['pairs', (v) => (v.symbols[0].id = 'arasaac:1')],
+    ];
+    for (const [i, [kind, corrupt]] of cases.entries()) {
+      const bad = rawSheet(kind);
+      corrupt(bad);
+      expect(() => validateReceivedShare(bad), `case ${i}`).toThrow(ShareError);
+    }
+    const extra = rawSheet('sort');
+    extra.worksheet.id = 'x';
+    extra.worksheet.contentEdit = {};
+    extra.worksheet.settings.boards = 3;
+    extra.worksheet.settings.categories[0].onclick = 'y';
+    extra.symbols.push({ ...wash, id: 'arasaac:77', sourceId: '77' });
+    expect(validateReceivedShare(extra)).toEqual(rawSheet('sort'));
   });
 });

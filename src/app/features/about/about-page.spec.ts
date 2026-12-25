@@ -35,7 +35,7 @@ describe('AboutPage', () => {
     expect(text).toContain('Озвучення й записи голосу');
     expect(text).toContain('Візуальний таймер');
     expect(text).toContain('Дитячий екран');
-    expect(text).toContain('Обмін дошками');
+    expect(text).toContain('Обмін із колегами та батьками');
     expect(text).toContain('файлу або короткого посилання');
     expect(text).toContain('Формати друку');
     expect(text).toContain('Теми оформлення');
