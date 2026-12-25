@@ -43,7 +43,7 @@
             <img appHideBroken crossorigin="anonymous" [src]="thenUrl()" alt="" decoding="async" />
           </span>
         </span>
-        <figcaption>{{ then.label }}</figcaption>
+        <figcaption [style.--longest]="longestWord()">{{ then.label }}</figcaption>
       </figure>
     }
   </div>

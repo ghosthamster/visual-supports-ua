@@ -29,6 +29,9 @@
   gap: clamp(0.5rem, 2.5cqh, 1.5rem);
   height: 100%;
   padding-top: var(--corner);
+  /* A child's long press selects nothing and opens no menu of the picture. */
+  -webkit-touch-callout: none;
+  user-select: none;
 
   /* Show mode has that row by itself there. */
   @media (max-width: 640px) {
@@ -155,7 +158,12 @@
 }
 
 figcaption {
-  font-size: min(13cqh, clamp(1.25rem, 5cqh, var(--text-board-heading, 2rem)));
+  /* The longest word sets the limit: with 200 % text it would break in the middle. */
+  font-size: min(
+    13cqh,
+    clamp(1.25rem, 5cqh, var(--text-board-heading, 2rem)),
+    calc(var(--then-width, 100cqw) / (var(--longest) * 0.72))
+  );
   font-weight: var(--weight-extrabold, 800);
   line-height: var(--leading-tight, 1.2);
   overflow-wrap: anywhere;
@@ -174,6 +182,7 @@ figcaption {
   }
 
   .has-then .then {
+    --then-width: 34cqw;
     padding-top: var(--corner);
   }
 }

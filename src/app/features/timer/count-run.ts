@@ -72,6 +72,11 @@ export class CountRun implements OnInit {
     return then ? pictogramUrl(then.arasaacId) : '';
   });
 
+  /** The letters of the longest word under the picture, which must stay whole. */
+  protected readonly longestWord = computed(() =>
+    Math.max(1, ...(this.settings().then?.label ?? '').split(/\s+/).map((word) => word.length)),
+  );
+
   constructor() {
     effect(() => {
       const { color, then } = this.settings();
