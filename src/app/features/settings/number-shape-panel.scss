@@ -1,3 +1,6 @@
+form {
+  container-type: inline-size;
+}
 fieldset,
 .pieces,
 .signs,
@@ -57,6 +60,16 @@ label {
     input {
       margin-left: auto;
       width: 4rem;
+    }
+  }
+}
+/* Large text on a phone: the number and its picture, then the colour and its reset, then the count. */
+@container (max-width: 13rem) {
+  .piece {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    > :last-child {
+      grid-column: 1 / -1;
     }
   }
 }

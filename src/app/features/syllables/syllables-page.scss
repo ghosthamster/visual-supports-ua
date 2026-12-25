@@ -143,6 +143,7 @@ legend {
 
 .piece {
   display: inline-flex;
+  flex-wrap: wrap;
   max-inline-size: 100%;
   align-items: baseline;
 }
@@ -216,6 +217,12 @@ legend {
 
 .speak:hover {
   background: var(--color-surface-raised);
+}
+
+/* With large text on a phone a word can be wider than the screen: it breaks, the page stays. */
+.toolbar,
+.controls {
+  overflow-wrap: anywhere;
 }
 
 @media print {
