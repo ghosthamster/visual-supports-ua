@@ -293,6 +293,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   (`core/text-match.ts`): every typed word must be there, in any order, with any apostrophe or none; a
   number matches only a whole number. Saved and ready stories add ranking (`story-search.ts`). A search that
   names a child stays out of the address (`namesAChild`).
+- **The filters of a list** (search, child, kind) stay with the entry of the browser's history through
+  `ListFilterMemory` (`core/list-filters.ts`): Back finds the same list, a new visit starts clean. The list
+  waits for what its kept filters need (`filterReady`), and then `returnToPlace` (`core/return-to-place.ts`) scrolls back.
 - **Vocabulary is lazy.** Never statically import `src/app/data/vocabulary-uk.ts` from eager or
   shared code.
   - Built-in datasets use the slim pin index (`vocabulary-pins.ts`, from

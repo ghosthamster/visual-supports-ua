@@ -23,6 +23,7 @@ import {
 } from '@angular/router';
 import { interval, map } from 'rxjs';
 import { liveQuerySignal } from '../../core/live-query-signal';
+import { KEEP_FILTERS_DELAY_MS, ListFilterMemory } from '../../core/list-filters';
 import type { Story } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
@@ -47,6 +48,7 @@ import {
   type StoryTemplate,
 } from './story-templates';
 import { RevealAlert } from '../../core/reveal-alert';
+import { returnToPlace } from '../../core/return-to-place';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
 
@@ -55,12 +57,6 @@ const FEW_SAVED_STORIES = 3;
 
 /** How many ready stories are shown before «Усі готові». */
 const FEATURED_STORY_TEMPLATES = 6;
-
-/**
- * The address follows the typing after a pause: Safari refuses more than 100 history changes in
- * 30 seconds.
- */
-const SAVE_FILTER_DELAY_MS = 300;
 
 /** Marks this page's own address updates, so they are not read back over newer typing. */
 const FILTER_NAVIGATION = 'story-filter';
@@ -84,6 +80,7 @@ export class StoriesListPage {
   private readonly templateService = inject(StoryTemplateService);
   private readonly arasaac = inject(ArasaacClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly filterMemory = inject(ListFilterMemory);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly searchInput = viewChild.required<ElementRef<HTMLInputElement>>('search');
@@ -91,8 +88,12 @@ export class StoriesListPage {
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly maxQueryLength = MAX_QUERY_LENGTH;
-  /** The search and the category live in the address, so a story's preview can lead back to them. */
-  protected readonly query = signal(this.route.snapshot.queryParamMap.get('q') ?? '');
+  /**
+   * The search and the category live in the address, so a story's preview can lead back to them. The
+   * child, and a search that names one, are only kept with the entry of the history.
+   */
+  protected readonly query = signal('');
+  protected readonly profileId = signal('');
   protected readonly category = signal(categoryFrom(this.route.snapshot.queryParamMap));
 
   constructor() {
@@ -104,10 +105,13 @@ export class StoriesListPage {
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       if (this.isFilterNavigation()) return;
-      this.query.set(params.get('q') ?? '');
+      const kept = this.filterMemory.kept();
+      this.query.set(kept.query ?? params.get('q') ?? '');
+      this.profileId.set(kept.profileId ?? '');
       this.category.set(categoryFrom(params));
     });
     this.destroyRef.onDestroy(() => clearTimeout(this.saveTimer));
+    returnToPlace(() => !!this.visible());
     // Deleting the last story a search finds hides the heading that would get the focus.
     let before = { query: '', count: 0 };
     effect(() => {
@@ -174,7 +178,16 @@ export class StoriesListPage {
   protected readonly names = computed(
     () => new Map(this.profiles().map((profile) => [profile.id, profile.displayName])),
   );
-  protected readonly profileId = signal('');
+  /**
+   * False while a filter waits for the names of the children: other stories would be shown first, and
+   * the place in the list lost.
+   */
+  private readonly filterReady = computed(
+    () =>
+      (!this.profileId() && !this.query().trim()) ||
+      !!this.profilesQuery.value() ||
+      this.profilesQuery.failed(),
+  );
   protected readonly selected = computed(() =>
     this.names().has(this.profileId()) ? this.profileId() : '',
   );
@@ -186,7 +199,8 @@ export class StoriesListPage {
 
   private readonly savedMatches = computed(() => {
     const stories = this.stories();
-    return stories && searchSavedStories(stories, this.query(), this.names());
+    if (!stories || !this.filterReady()) return undefined;
+    return searchSavedStories(stories, this.query(), this.names());
   });
   protected readonly visible = computed(() => {
     const profile = this.selected();
@@ -230,7 +244,12 @@ export class StoriesListPage {
   protected setQuery(query: string): void {
     this.query.set(query);
     clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => this.saveFilter(), SAVE_FILTER_DELAY_MS);
+    this.saveTimer = setTimeout(() => this.saveFilter(), KEEP_FILTERS_DELAY_MS);
+  }
+
+  protected chooseProfile(childProfileId: string): void {
+    this.profileId.set(childProfileId);
+    this.saveFilter();
   }
 
   protected setCategory(category: StoryCategoryFilter): void {
@@ -259,11 +278,11 @@ export class StoriesListPage {
   }
 
   protected showAllProfiles(): void {
-    this.profileId.set('');
+    this.chooseProfile('');
     this.searchInput().nativeElement.focus();
   }
 
-  /** Puts the filter in the address without adding a step to «Назад» or scrolling the page. */
+  /** Puts the filter in the address and the history without adding a step to «Назад» or scrolling the page. */
   protected saveFilter(): void {
     clearTimeout(this.saveTimer);
     // A navigation of its own would cancel the one that opens a new story or another page.
@@ -272,6 +291,9 @@ export class StoriesListPage {
       relativeTo: this.route,
       queryParams: this.filterParams(),
       queryParamsHandling: 'merge',
+      state: this.filterMemory.state({ query: this.query(), profileId: this.profileId() }),
+      // The address may stay the same: a child is never in it.
+      onSameUrlNavigation: 'reload',
       replaceUrl: true,
       scroll: 'manual',
       info: FILTER_NAVIGATION,

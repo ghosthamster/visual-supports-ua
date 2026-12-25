@@ -31,6 +31,8 @@ export const APP_LOCAL_STORAGE_KEYS = {
   feedbackSound: 'vs-ua-feedback-sound',
   /** Printed board sheets say whose they are; off unless set to `on`. */
   printChildName: 'vs-ua-print-child-name',
+  /** Without it, filters of lists kept in the browser's history are not read; see `list-filters.ts`. */
+  listFilters: 'vs-ua-list-filters',
 } as const;
 
 export const APP_SESSION_STORAGE_KEYS = {
