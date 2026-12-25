@@ -7,6 +7,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { HideBrokenPicture } from '../../core/hide-broken-picture';
 import { VocabularyService } from '../../core/services/vocabulary.service';
 import { shownAliases } from '../../data/vocabulary-search-only';
 import type { VocabularyEntry } from '../../data/vocabulary-uk';
@@ -26,6 +27,7 @@ interface SearchResultView {
 
 @Component({
   selector: 'app-card-set-word-search',
+  imports: [HideBrokenPicture],
   template: `
     <section class="search-panel" aria-labelledby="add-word-heading">
       <div>
@@ -103,7 +105,13 @@ interface SearchResultView {
                   (click)="selectEntry(res.entry)"
                 >
                   <span class="result-thumb">
-                    <img crossorigin="anonymous" loading="lazy" [src]="res.imageUrl" [alt]="''" />
+                    <img
+                      crossorigin="anonymous"
+                      loading="lazy"
+                      [src]="res.imageUrl"
+                      [alt]="''"
+                      appHideBroken
+                    />
                   </span>
                   <span class="result-copy">
                     <span class="result-word">{{ res.entry.uk }}</span>

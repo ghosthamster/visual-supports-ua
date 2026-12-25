@@ -1,3 +1,4 @@
+import { focusOwnCopy } from '../../core/own-copy-focus';
 import { RowDeleteGuard } from '../../core/removal-focus';
 import {
   afterNextRender,
@@ -134,6 +135,7 @@ export class StoryEditorPage {
   });
 
   constructor() {
+    focusOwnCopy();
     afterRenderEffect(() => {
       const field = this.profileField();
       if (!field || !this.openedCopy() || this.session.story()?.id !== this.openedCopy()) return;

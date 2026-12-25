@@ -1,6 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { OWN_COPY } from '../../core/own-copy-focus';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { VocabularyService } from '../../core/services/vocabulary.service';
 import { ReadyScalePage } from '../scales/ready-scale-page';
@@ -48,7 +49,7 @@ describe('ReadyPreview', () => {
     button().click();
     await fixture.whenStable();
     expect(make).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/talk', 'new']);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/talk', 'new'], { info: OWN_COPY });
   });
 
   it('says when a copy could not be stored, lets try again, and forgets it on the next item', async () => {

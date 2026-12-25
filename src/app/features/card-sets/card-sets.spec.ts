@@ -69,6 +69,49 @@ describe('Card sets feature', () => {
     expect(tiles()).toHaveLength(CARD_SETS_PRESETS.length);
   });
 
+  it('says how many chosen cards would be printed without a picture, until the pictures arrive', async () => {
+    await harness.navigateByUrl('/sets/requests');
+    const el = harness.routeNativeElement as HTMLElement;
+    const note = () => el.querySelector('#missing-note')!.textContent!.trim();
+    const print = () => el.querySelector('.print-action-btn')!;
+    const pictures = () => el.querySelectorAll('.print-card-img');
+    const say = (index: number, type: 'error' | 'load') => {
+      pictures()[index].dispatchEvent(new Event(type));
+      harness.detectChanges();
+    };
+    expect(note()).toBe('');
+    expect(print().getAttribute('aria-describedby')).toBe('print-hint');
+
+    say(0, 'error');
+    const announced = el.querySelector('#missing-note [role=status]')!;
+    const changes = new MutationObserver(() => undefined);
+    changes.observe(announced, { characterData: true, childList: true, subtree: true });
+    say(1, 'error');
+    // The number changes with every picture, the announcement does not.
+    expect(changes.takeRecords()).toEqual([]);
+    changes.disconnect();
+    expect(note()).toBe(
+      'Малюнки цього набору ще не завантажені: 2 із 12. Щоб картки були з малюнками, відкрийте набір з інтернетом.',
+    );
+    expect(print().getAttribute('aria-describedby')).toBe('missing-note print-hint');
+    expect(print().hasAttribute('disabled')).toBe(false);
+
+    // Only the cards chosen for print count.
+    el.querySelector<HTMLButtonElement>('.card-tile')!.click();
+    harness.detectChanges();
+    expect(note()).toContain('1 із 11');
+
+    // The picture of the card switched off is not counted when it returns after the network does.
+    window.dispatchEvent(new Event('online'));
+    harness.detectChanges();
+    expect(note()).toContain('1 із 11');
+    say(0, 'load');
+    expect(note()).toBe('');
+    el.querySelector<HTMLButtonElement>('.card-tile')!.click();
+    harness.detectChanges();
+    expect(note()).toBe('');
+  });
+
   it('toggles cards on and off and updates selected count and print cards', async () => {
     await harness.navigateByUrl('/sets/requests');
     const el = harness.routeNativeElement as HTMLElement;

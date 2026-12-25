@@ -256,6 +256,7 @@ test('boards of several children: the screen names them, the paper only when ask
   const option = page.getByRole('checkbox', { name: 'Надрукувати ім’я дитини' });
   await expect(option).not.toBeChecked();
   await option.check();
+  await expect(page.locator('.owner').first()).toBeVisible();
   const blank = (sheets: typeof without) =>
     sheets.map((sheet) => ({ ...sheet, name: undefined, inside: true, covered: 0 }));
   const named = await printedSheets(page);
@@ -303,6 +304,8 @@ test('the name has its place on the shorter sheets of Firefox', async ({ page })
   expect(await asFirefox(page)).toBeGreaterThan(0);
   const without = await printedSheets(page);
   await page.getByRole('checkbox', { name: 'Надрукувати ім’я дитини' }).check();
+  // The names are drawn a moment after the tick.
+  await expect(page.locator('.owner')).toHaveCount(without.length);
   const named = await printedSheets(page);
   expect(named.map(({ cards, body, size }) => ({ cards, body, size }))).toEqual(
     without.map(({ cards, body, size }) => ({ cards, body, size })),
@@ -402,3 +405,68 @@ for (const width of [320, 390]) {
     await expect(sheets(page).first()).toBeVisible();
   });
 }
+
+test('the filter by child is there again after the print page, and never in the address', async ({
+  page,
+}) => {
+  await seedChildren(page, {
+    children: { c1: 'Марко', c2: 'Соня' },
+    boards: [
+      { id: 'one', title: 'Ранок', child: 'c1' },
+      { id: 'two', title: 'Вечір', child: 'c1' },
+      { id: 'three', title: 'Обід', child: 'c2' },
+    ],
+  });
+  const filter = page.getByLabel('Профіль дитини');
+  const cards = page.locator('app-board-card');
+  await expect(cards).toHaveCount(3);
+  await filter.selectOption('Марко');
+  await expect(cards).toHaveCount(2);
+  await expect(page).toHaveURL(/\/$/);
+  await start(page).click();
+  await tick(page, 'Ранок').check();
+  await next(page).click();
+  await page.getByRole('button', { name: '← Назад' }).click();
+  await expect(cards).toHaveCount(2);
+  await expect(filter).toHaveValue('c1');
+  await expect(tick(page, 'Ранок')).toBeChecked();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page).not.toHaveTitle(/Марко/);
+
+  // So it is after a reload and after another Back; another tab has its own.
+  await page.reload();
+  await expect(cards).toHaveCount(2);
+  await expect(filter).toHaveValue('c1');
+  const other = await page.context().newPage();
+  await other.goto('/');
+  await expect(other.locator('app-board-card')).toHaveCount(3);
+  await other.close();
+  await page.goto('/stories');
+  await page.goBack();
+  await expect(cards).toHaveCount(2);
+
+  // The way back to the list of a child who is deleted shows all boards.
+  await page.goto('/stories');
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onsuccess = () => {
+          const tx = open.result.transaction('childProfiles', 'readwrite');
+          tx.objectStore('childProfiles').delete('c1');
+          tx.oncomplete = () => (open.result.close(), resolve());
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+  await page.goBack();
+  await expect(cards).toHaveCount(3);
+  await expect(filter).toHaveValue('');
+
+  // Another visit by a link starts with all children again.
+  await page.getByRole('navigation').getByRole('link', { name: 'Історії' }).first().click();
+  await expect(page).toHaveURL(/\/stories$/);
+  await page.getByRole('navigation').getByRole('link', { name: 'Дошки' }).first().click();
+  await expect(cards).toHaveCount(3);
+  await expect(filter).toHaveValue('');
+});

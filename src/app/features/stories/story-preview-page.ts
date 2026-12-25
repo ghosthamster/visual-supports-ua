@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
+import { OWN_COPY } from '../../core/own-copy-focus';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { pageCountLabel } from './story-pages';
 import { StoryTemplateService } from './story-template.service';
@@ -65,7 +66,8 @@ export class StoryPreviewPage {
     try {
       const story = await this.templates.create(template);
       // The teacher may have gone elsewhere while the pictures were being saved.
-      if (this.router.url === url) await this.router.navigate(['/stories', story.id, 'edit']);
+      if (this.router.url === url)
+        await this.router.navigate(['/stories', story.id, 'edit'], { info: OWN_COPY });
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити історію. Спробуйте ще раз.'));
     } finally {

@@ -30,7 +30,7 @@
           class="vs-btn vs-btn--secondary print-action-btn"
           [disabled]="enabledCount() === 0"
           [attr.aria-label]="'Друкувати набір «' + current.titleUk + '»'"
-          aria-describedby="print-hint"
+          [attr.aria-describedby]="missingText() ? 'missing-note print-hint' : 'print-hint'"
           (click)="triggerPrint()"
         >
           <svg
@@ -52,7 +52,17 @@
           Друкувати
         </button>
       </div>
-      <app-print-hint />
+      <!-- One place for both, as high as the taller one: the page stays still when they change. -->
+      <div class="print-notes">
+        <app-print-hint [class.is-covered]="!!missingText()" />
+        <p class="missing-note missing-note--room" aria-hidden="true">
+          {{ missingRoom() }} {{ missingAdvice }}
+        </p>
+        <!-- Only the advice is announced: the number changes with every picture that fails. -->
+        <p class="missing-note" id="missing-note">
+          {{ missingText() }} <span role="status">{{ missingText() && missingAdvice }}</span>
+        </p>
+      </div>
     </header>
 
     <section class="controls-panel" aria-label="Налаштування карток і друку">
@@ -269,6 +279,7 @@
                   class="card-img"
                   [src]="card.imageUrl"
                   [alt]="card.label"
+                  appHideBroken
                 />
               </span>
 

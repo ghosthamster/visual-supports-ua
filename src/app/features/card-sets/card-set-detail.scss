@@ -88,6 +88,29 @@
   min-width: 0;
 }
 
+/* The hint about the print window and the note about missing pictures share one place. */
+.print-notes {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.is-covered,
+.missing-note--room {
+  visibility: hidden;
+}
+
+.missing-note {
+  margin: 0;
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
 .summary-badge {
   display: inline-flex;
   align-items: center;
