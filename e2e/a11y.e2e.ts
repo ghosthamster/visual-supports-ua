@@ -500,6 +500,17 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('the observation sheet of a schedule', async ({ page }) => {
+      await page.goto('/templates');
+      await page.locator('.template-tile').filter({ hasText: 'Ранкова рутина' }).click();
+      await page.waitForURL(/\/board\/[^/]+\/edit$/);
+      await expect(page.getByText('✓ Збережено')).toBeVisible();
+      await page.goto(new URL(page.url()).pathname.replace('/edit', '/print'));
+      await page.getByRole('combobox', { name: 'Що друкувати' }).selectOption('observation');
+      await expect(page.locator('app-observation-sheet table').first()).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test('symbol picker with search results', async ({ page }) => {
       await openEditorWithCards(page);
       await page.getByRole('button', { name: /^Картка 1\b/ }).click();
