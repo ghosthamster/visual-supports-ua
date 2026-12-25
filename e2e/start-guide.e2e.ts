@@ -141,6 +141,11 @@ for (const [path, title, cards, editor, field] of [
           .evaluateAll((list) => list.map((input) => (input as HTMLInputElement).value)),
       )
       .toContain(field);
+    // The pressed button is gone: the keyboard and the screen reader go on at the name of the copy.
+    const name = path.startsWith('/templates')
+      ? page.getByLabel('Назва дошки')
+      : page.getByRole('heading', { level: 1, name: field });
+    await expect(name).toBeFocused();
   });
 }
 

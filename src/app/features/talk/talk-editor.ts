@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { focusOwnCopy } from '../../core/own-copy-focus';
 import { backCloses } from '../../core/back-closes';
 import type { SymbolRecord } from '../../core/models';
 import { RecordingRepository } from '../../core/services/recording-repository';
@@ -132,6 +133,7 @@ export class TalkEditor {
   private readonly route = inject(ActivatedRoute);
 
   constructor() {
+    focusOwnCopy('h1');
     const media = this.document.defaultView?.matchMedia?.(SMALL_SCREEN);
     if (media) {
       const resize = () => {

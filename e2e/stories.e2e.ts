@@ -510,6 +510,7 @@ test('a ready story can be read before making a copy of it', async ({ page }) =>
   await page.getByRole('button', { name: 'Створити свою копію' }).dblclick();
   await page.waitForURL(/\/stories\/[^/]+\/edit$/);
   await expect(page.getByLabel('Назва історії')).toHaveValue(title);
+  await expect(page.getByLabel('Назва історії')).toBeFocused();
   await page.goto('/stories');
   await expect(page.locator('app-story-card')).toHaveCount(1);
 

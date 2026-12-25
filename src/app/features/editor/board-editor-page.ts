@@ -17,6 +17,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { focusOwnCopy } from '../../core/own-copy-focus';
 import type { Board, BoardItem, SymbolRecord } from '../../core/models';
 import {
   CANCELLED_WORD,
@@ -204,6 +205,7 @@ export class BoardEditorPage {
   protected readonly limits = limits;
 
   constructor() {
+    focusOwnCopy('.board-title');
     afterRenderEffect(() => {
       const field = this.profileField();
       if (!field || !this.openedCopy() || this.session.board()?.id !== this.openedCopy()) return;

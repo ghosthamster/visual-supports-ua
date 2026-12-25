@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { focusOwnCopy } from '../../core/own-copy-focus';
 import type { SymbolRecord } from '../../core/models';
 import {
   MAX_SCALE_DESCRIPTION_LENGTH,
@@ -123,6 +124,7 @@ export class ScaleEditorPage {
   });
 
   constructor() {
+    focusOwnCopy('h1');
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id');
       if (id) void this.load(id);

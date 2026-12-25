@@ -77,6 +77,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - layouts that work at 320–390 px wide with no horizontal scroll;
   - the header with 200 % text: it changes by its width in `rem` (container queries in `app.scss`).
     No page scrolls sideways at 320 px with 200 % text: a new page joins `e2e/large-text.e2e.ts`;
+  - after «Створити свою копію» the focus goes to the name of the copy: the page of the ready item
+    navigates with `{ info: OWN_COPY }`, the editor calls `focusOwnCopy` (`core/own-copy-focus.ts`);
   - a ticked step gets paler by its frame, picture and heading, never by `opacity` on its words.
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;

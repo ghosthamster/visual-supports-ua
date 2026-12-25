@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
+import { OWN_COPY } from '../../core/own-copy-focus';
 import { saveErrorMessage } from '../../core/storage-errors';
 
 export interface PreviewCard {
@@ -72,7 +73,7 @@ export class ReadyPreview {
     try {
       const editor = await this.make()();
       // The teacher may have gone elsewhere while the pictures were being saved.
-      if (this.router.url === url) await this.router.navigate(editor);
+      if (this.router.url === url) await this.router.navigate(editor, { info: OWN_COPY });
     } catch (error) {
       if (this.router.url === url)
         this.error.set(saveErrorMessage(error, 'Не вдалося створити копію. Спробуйте ще раз.'));
