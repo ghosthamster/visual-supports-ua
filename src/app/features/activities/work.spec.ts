@@ -54,6 +54,10 @@ describe('«Моя робота»', () => {
 
   it('puts no numbers on the places when the signs are numbers', () => {
     expect(worksheets(config({}, 3, 1), signs).pages[0]).toMatchObject({ numbered: false });
+    for (const labelUk of ['Один', '1', 'П’ять']) {
+      const own = new Map(signs).set('word:коло', { ...signs.get('word:коло')!, labelUk });
+      expect(worksheets(config(), own).pages[0]).toMatchObject({ numbered: false });
+    }
   });
 
   it('asks for «Потім», and for one that is not a sign too', () => {

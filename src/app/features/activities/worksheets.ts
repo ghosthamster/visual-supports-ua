@@ -227,7 +227,9 @@ function build(
       }
       const cell = workCell(chosen.length, direction);
       const numbers = findCardSetPreset('numbers')!.labels;
-      const numbered = !chosen.some(({ labelUk }) => numbers.includes(labelUk));
+      const numbered = !chosen.some(
+        ({ labelUk }) => /\d/.test(labelUk) || numbers.includes(normalizeUkSearch(labelUk)),
+      );
       return {
         pages: [
           { kind: 'work', cards: chosen, then, direction, cell, numbered },
