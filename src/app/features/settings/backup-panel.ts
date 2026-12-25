@@ -369,10 +369,10 @@ export class BackupPanel {
     );
   }
 
-  protected clear(dialog: HTMLDialogElement) {
+  protected async clear(dialog: HTMLDialogElement, opener?: HTMLButtonElement) {
     if (!confirmed(this.typed(), 'ВИДАЛИТИ')) return;
     dialog.close();
-    return this.run(async () => {
+    await this.run(async () => {
       await this.service.clearAll();
       // Every key the app keeps in the browser (see app-storage.ts), then the in-memory copies.
       // The downloaded voice files stay in the browser's cache: they are public, and removing
@@ -389,5 +389,13 @@ export class BackupPanel {
       void this.storageHealth.refresh();
       this.status.set('Усі локальні дані видалено.');
     });
+    // The button was disabled meanwhile, and lost the focus the dialog had returned to it.
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(
+      () => {
+        if (document.activeElement === document.body) opener?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }

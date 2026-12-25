@@ -109,7 +109,7 @@ export function usageLines(
 }
 
 /** What a delete of the picture changes besides the picture, and what stays. */
-export function lossLines({ usage, loss }: PictureUsage): string[] {
+export function lossLines({ usage, places, loss }: PictureUsage): string[] {
   const lines: string[] = [];
   const add = (count: number, text: string) => count && lines.push(`${text}: ${count}.`);
   add(loss.blankCards, 'Карток без підпису, які стануть порожніми');
@@ -117,11 +117,20 @@ export function lossLines({ usage, loss }: PictureUsage): string[] {
   add(loss.passportItems, 'Пунктів паспорта без тексту, які зникнуть');
   add(loss.worksheetSteps, 'Кроків у завданнях «Послідовність», які зникнуть');
   add(loss.tokenBoards, 'Дошок, де жетони стануть зірочками');
-  if (SYMBOL_USAGE_KEYS.some((key) => usage[key].length)) {
+  if (usage.worksheetIds.length) lines.push('У завданнях картинка зникне разом із підписом.');
+  // A worksheet has no words or voice of its own that could stay.
+  if (SYMBOL_USAGE_KEYS.some((key) => key !== 'worksheetIds' && usage[key].length)) {
     lines.push(
       lines.length
         ? 'Решта слів і записів голосу залишиться.'
         : 'Слова на картках і записи голосу залишаться.',
+    );
+  }
+  // The words stay in the editor, but a board shows no card without a picture to the child.
+  const unseen = places.boardIds - loss.blankCards;
+  if (unseen) {
+    lines.unshift(
+      `Карток із підписом, яких дитина не побачить, доки ви не виберете іншу картинку: ${unseen}.`,
     );
   }
   return lines;

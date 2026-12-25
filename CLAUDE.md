@@ -97,7 +97,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     A job has one page name: a second one, or a flex column with a gap, gives blank pages there;
   - the child's name prints on the line above the attribution (`owner` of `PrintSheet`), in 4.5 mm no
     board uses, so it moves nothing. It is off by default and remembered only on the device
-    (`printedName`). On the screen a list of boards always says whose they are;
+    (`printedName`). On the screen a list of boards always says whose they are,
+    also the names in a question or a message (`titleWithChild`);
   - the observation sheet (`boards/observation-sheet`) is for the adult: it stores nothing, neither marks nor
     the choice of it. Its styles take their heights from `observation-layout.ts`, which fits Firefox's sheet;
   - content too wide for the page adds no page: Chromium shrinks the whole job. A page count does not

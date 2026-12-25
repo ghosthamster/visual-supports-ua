@@ -57,6 +57,21 @@ export function copyTitleFor(
   return taken ? title + COPY_SUFFIX : title;
 }
 
+/**
+ * Names an item in a list on the adult's screen: copies for several children share their title, so
+ * the child stands beside it. Only for messages; it is never stored as a title.
+ */
+export function titleWithChild(
+  title: string,
+  item: object,
+  profiles: readonly Pick<ChildProfile, 'id' | 'displayName'>[],
+): string {
+  // Only boards and stories are for one child.
+  const { childProfileId } = item as { childProfileId?: string };
+  const name = profiles.find(({ id }) => id === childProfileId)?.displayName.trim();
+  return name ? `${title} — ${name}` : title;
+}
+
 /** What a copy does not take from its original. */
 export interface CopyOwn {
   title: string;
