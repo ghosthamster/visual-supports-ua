@@ -57,8 +57,16 @@
 
   .mode-show & {
     font-size: clamp(1.75rem, 4.4vh, 5.5rem);
-    padding-inline: clamp(0rem, 6vw, 9rem);
+    @include board-theme.heading-beside-corner;
   }
+}
+
+.choice-chosen {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 100%;
+  @include board-theme.heading-beside-corner;
 }
 
 .choice-confirmation {
@@ -77,13 +85,7 @@
   border: 3px solid var(--color-primary, #1b6b63);
   color: var(--color-text, #1c242b);
   text-align: center;
-  flex-shrink: 0;
-  /* In px, like the corner buttons it keeps away from; on a phone they have a row of their own. */
-  max-width: calc(100% - 128px);
-
-  @media (max-width: 640px) {
-    max-width: 100%;
-  }
+  min-width: 0;
 }
 
 .choice-confirmation-text {

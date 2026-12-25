@@ -390,7 +390,9 @@ describe('SequencePlay', () => {
     click(slots()[3]);
     settle();
     expect(sequence.steps).toHaveLength(4);
-    expect(focused()).toBe(button('Ще раз'));
+    // Not «Ще раз»: one more press must not start anew.
+    expect(button('Ще раз')).toBeDefined();
+    expect(focused().className).toBe('feedback');
   });
 
   describe('without errorless help', () => {

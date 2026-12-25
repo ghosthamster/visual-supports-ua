@@ -81,6 +81,10 @@ npm run e2e:firefox             # main flows and sheet sizes in Firefox; usually
   - after «Створити свою копію» the focus goes to the `h1` of the editor, never to a field, which would
     open the keyboard of a phone: the page of the ready item navigates with `{ info: OWN_COPY }`, the
     editor calls `focusOwnCopy` (`core/own-copy-focus.ts`);
+  - after any other change of page `PageFocus` (`core/page-focus.ts`) fills a lost focus: the new page's
+    `h1`, or on the way back (Back, `replaceUrl`) the link or tile that was used, found by its `href`,
+    `data-tile` or `id`. So a page needs an `h1`, and an address replaced by hand needs no focus code. It
+    takes the focus from nobody, scrolls nothing and ignores filters and `#` links. A field never gets it;
   - a ticked step gets paler by its frame, picture and heading, never by `opacity` on its words.
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
@@ -105,6 +109,9 @@ npm run e2e:firefox             # main flows and sheet sizes in Firefox; usually
     also the names in a question or a message (`titleWithChild`);
   - the observation sheet (`boards/observation-sheet`) is for the adult: it stores nothing, neither marks nor
     the choice of it. Its styles take their heights from `observation-layout.ts`, which fits Firefox's sheet;
+  - a print is the same in every theme of the app (`e2e/print-themes.e2e.ts`): a contrast rule that can
+    reach a sheet asks for the board's own `highContrast` (`:host([data-theme='contrast'])`, `_contrast` in
+    `_boards-shared.scss`), never for the theme on `html`;
   - content too wide for the page adds no page: Chromium shrinks the whole job. A page count does not
     show it, so check the scale in the PDF as `pdfPages` in `e2e/print-boards.ts` does.
 - **Stored data:**
@@ -226,6 +233,14 @@ npm run e2e:firefox             # main flows and sheet sizes in Firefox; usually
     a burst of taps with `RepeatedTap` (`core/repeated-tap.ts`); `app-symbol-card` does so by itself.
     A list that moves needs one guard for all its controls. A key, a switch or a screen reader
     (`isAssistiveClick`) always goes ahead. An e2e test that taps the same control twice waits 600 ms.
+  - A press too many harms nothing in show mode. `ShowBoard` starts on the first open card or a heading,
+    never on the exit; a view marks another place with `data-start` (a control, a heading, or what holds
+    its cards). Never on an element whose name changes by itself, as the timer's: a screen reader says each change. It goes there again when a pressed button leaves the page with the focus. At an end the focus
+    goes to the words («Молодець!», «Готово!»), never to a button that starts anew or leaves.
+  - A held Enter is one press: `ignoreHeldKeys` (`core/held-key.ts`) drops its repeats inside
+    `[data-one-press]` (every `ShowBoard`, `/kid`), and anywhere once the focus has moved. A child's view
+    outside `ShowBoard` gets that attribute; a view that listens for keys itself checks `event.repeat`.
+    `e2e/show-keys-and-focus.e2e.ts` holds keys and presses twice.
   - Where something ends in show mode, put `<app-kid-return />` («До вибору») first and make the
     other buttons secondary. It shows only in a child session and does not end it. The child gets
     no control that changes a running timer.
@@ -268,6 +283,10 @@ npm run e2e:firefox             # main flows and sheet sizes in Firefox; usually
     screens, and nothing may move them (`scale-show.scss`). The place of the chosen level's text has
     the height of the longest one from the start: hidden copies of all texts lie in the same grid cell.
     A new message there needs such a copy too. `e2e/scale-steady-levels.e2e.ts` checks all ready scales.
+  - The numbers of a schedule come from `stepNumbers` (`core/plan-change.ts`) in every view and print: an
+    empty place has none, a cancelled step «–».
+  - The corner buttons of show mode lie inside the frame of a board (`--show-corner-inset`). A heading
+    keeps clear of them with `heading-beside-corner` (`_board-theme.scss`); `e2e/show-corner.e2e.ts`.
   - A horizontal schedule stays in one row where its words fit at a readable size (larger on a
     whiteboard). `schedule-fit.ts` splits longer ones into a grid, which scrolls on a small screen;
     it and the label sizes need the `ADVANCES` widths of `label-fit.ts`, so a new board font needs its widths there.
@@ -319,6 +338,7 @@ npm run e2e:firefox             # main flows and sheet sizes in Firefox; usually
 - **The filters of a list** (search, child, kind) stay with the entry of the browser's history through
   `ListFilterMemory` (`core/list-filters.ts`): Back finds the same list, a new visit starts clean. The list
   waits for what its kept filters need (`filterReady`), and then `returnToPlace` (`core/return-to-place.ts`) scrolls back.
+  A list with nothing to wait for but its own data (ready boards, card sets, the dictionary) only needs `keptFilters()`.
 - **Vocabulary is lazy.** Never statically import `src/app/data/vocabulary-uk.ts` from eager or
   shared code.
   - Built-in datasets use the slim pin index (`vocabulary-pins.ts`, from

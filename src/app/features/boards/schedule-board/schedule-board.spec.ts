@@ -153,6 +153,32 @@ describe('ScheduleBoard', () => {
     expect(stripNums).toEqual(['1', '2']);
   });
 
+  it('numbers only the steps to do in the editor and in print, as on the screen of the child', () => {
+    const board = makeScheduleBoard(5);
+    board.items[0] = { symbolId: null, done: false };
+    board.items[2] = { ...board.items[2], cancelled: true };
+    const fixture = TestBed.createComponent(ScheduleBoard);
+    for (const mode of ['edit', 'print'] as const) {
+      for (const orientation of ['vertical', 'horizontal'] as const) {
+        fixture.componentRef.setInput('mode', mode);
+        fixture.componentRef.setInput('board', {
+          ...board,
+          style: { ...board.style, orientation },
+        });
+        fixture.detectChanges();
+        const numbers = [...fixture.nativeElement.querySelectorAll('.step-index')];
+        expect(numbers.map((n) => n.textContent.trim())).toEqual(['', '1', '–', '2', '3']);
+        expect(numbers.map((n) => n.classList.contains('is-blank'))).toEqual([
+          true,
+          false,
+          false,
+          false,
+          false,
+        ]);
+      }
+    }
+  });
+
   it('supports "nowNext" focus mode, celebrates on transition, and emits single resetAll', () => {
     const board = makeScheduleBoard(4, { showMode: 'nowNext' });
     // item 0 is done, item 1 is current ("Зараз"), item 2 is next ("Далі"), item 3 is upcoming.

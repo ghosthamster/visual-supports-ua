@@ -135,6 +135,7 @@ export class WeekBoard {
     if (editing && !this.tabs().some((tab) => tab.nativeElement === event.target)) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
+    if (event.repeat) return;
     this.go(event.key === 'ArrowLeft' ? -1 : 1);
     // The focused card is replaced by the next day's cards, so keep focus on something that stays.
     const target = editing

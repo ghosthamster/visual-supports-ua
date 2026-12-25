@@ -46,7 +46,8 @@
   page: auto;
 }
 
-:host-context([data-theme='contrast']) .sheet {
+/* Only of a board with its own high contrast: the theme of the app never changes a sheet. */
+:host([data-theme='contrast']) .sheet {
   background: #ffffff;
   color: #000000;
   border: 2px solid #000000;
@@ -104,7 +105,7 @@ $firefox-turned: 271mm;
     }
   }
 
-  :host-context([data-theme='contrast']):host(.match-print-layout) .sheet {
+  :host([data-theme='contrast'].match-print-layout) .sheet {
     border: 0;
     outline: 2px solid #000000;
   }
@@ -155,7 +156,7 @@ $firefox-turned: 271mm;
   }
 }
 
-:host-context([data-theme='contrast']) .crop-mark {
+:host([data-theme='contrast']) .crop-mark {
   border-color: #000000;
 }
 
@@ -174,7 +175,7 @@ $firefox-turned: 271mm;
   color: #4c5a6b;
 }
 
-:host-context([data-theme='contrast']) .print-attribution {
+:host([data-theme='contrast']) .print-attribution {
   border-top: 0.6mm solid #000000;
   color: #000000;
   font-weight: 700;
@@ -343,7 +344,7 @@ $firefox-turned: 271mm;
     font-size: max(7.5pt, calc(6.5pt / var(--paper-scale, 1)));
   }
 
-  :host-context([data-theme='contrast']) .print-attribution {
+  :host([data-theme='contrast']) .print-attribution {
     border-top-width: max(0.6mm, calc(0.6mm / var(--paper-scale, 1)));
   }
 

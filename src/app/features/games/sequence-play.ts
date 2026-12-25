@@ -61,7 +61,7 @@ export class SequencePlay {
   private readonly injector = inject(Injector);
   private readonly slotButtons = viewChildren<ElementRef<HTMLButtonElement>>('slotButton');
   private readonly trayButtons = viewChildren<ElementRef<HTMLButtonElement>>('trayButton');
-  private readonly advanceButton = viewChild<ElementRef<HTMLButtonElement>>('advanceButton');
+  private readonly feedbackArea = viewChild<ElementRef<HTMLElement>>('feedbackArea');
   private readonly checkButton = viewChild<ElementRef<HTMLButtonElement>>('checkButton');
   // The sequence is kept by id: the list may grow while pictures load, which would shift positions.
   private readonly currentId = linkedSignal(() => untracked(this.sequences)[0]?.id);
@@ -317,7 +317,7 @@ export class SequencePlay {
     this.marked.set([]);
     this.sounds.cue('done');
     this.announcement.set((last ? last + ' — ' : '') + 'Готово!');
-    afterNextRender(() => this.advanceButton()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.feedbackArea()?.nativeElement.focus(), { injector: this.injector });
   }
 
   private clearMarks() {
