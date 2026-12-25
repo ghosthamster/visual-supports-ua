@@ -54,7 +54,11 @@ function cutParts(page: Page): Promise<string[]> {
             (part.getBoundingClientRect().height * 25.4) / 96 - parseFloat(part.style.height),
           ) > 0.6,
       );
+      // Safari and Firefox draw half of the outer border outside the table, where the sheet cuts it.
+      const table = sheet.querySelector('table')!.getBoundingClientRect();
+      const border = table.left < room.left + 0.5 || table.right > room.right - 0.5;
       return [
+        ...(border ? [`sheet ${i + 1}: the border of the table is cut`] : []),
         ...out.map((part) => `sheet ${i + 1}: ${part.tagName} outside`),
         ...planned.map((part) => `sheet ${i + 1}: ${part.tagName} not as high as planned`),
       ];
@@ -94,6 +98,25 @@ for (const { count, expected } of [
     expect(await cutParts(page)).toEqual([]);
   });
 }
+
+test('in the contrast theme the frame of the sheet cuts nothing', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('vs-ua-theme', 'contrast'));
+  await storePrintedBoards(page, [
+    { id: 'day', type: 'schedule', count: 20, title: 'Мій день', labels: LABELS },
+  ]);
+  await openSheet(page, 'day');
+  for (const columns of ['5', '10']) {
+    await days(page).selectOption(columns);
+    for (const media of ['screen', 'print'] as const) {
+      await page.emulateMedia({ media });
+      expect(await cutParts(page)).toEqual([]);
+    }
+    await page.emulateMedia({ media: 'screen' });
+  }
+  await asFirefox(page);
+  await page.emulateMedia({ media: 'print' });
+  expect(await cutParts(page)).toEqual([]);
+});
 
 test('the usual plan prints, and the sheet changes nothing in the board', async ({ page }) => {
   await store(page, 'plan', 'Після школи', [
@@ -165,6 +188,10 @@ test('only a schedule with steps offers the sheet, a landscape one prints it por
   ] as const) {
     await openSheet(page, id);
     expect(await pdfPages(page)).toEqual([{ mm: [210, 297], scale: 1 }]);
+    // Back on the child's schedule, its own paper is back too.
+    await what(page).selectOption('board');
+    await expect(page.locator('app-board-print-pages')).toBeVisible();
+    expect((await pdfPages(page))[0]).toEqual({ mm, scale: 1 });
   }
 });
 

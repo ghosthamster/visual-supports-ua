@@ -16,9 +16,13 @@ export const OBSERVATION_MARKS = [
 ] as const;
 
 /** Sizes in mm. The styles of the sheet use the same numbers, through the bindings of its template. */
-const SHEET_WIDTH = 186;
+/** In the contrast theme a sheet prints with a frame, which takes about 1 mm of its inside each way. */
+const FRAME_MM = 1.1;
+const SHEET_WIDTH = 186 - FRAME_MM;
 /** The inside of the shorter sheet that Firefox prints (see print-sheet.scss), so one layout fits all. */
-const SHEET_HEIGHT = 266;
+const SHEET_HEIGHT = 266 - FRAME_MM;
+/** Room for the outer border of the table, on both sides together. */
+const TABLE_INSET_MM = 0.6;
 export const HEAD_ROW_MM = 12;
 export const KEY_MM = 9;
 export const NOTES_TITLE_MM = 9;
@@ -55,8 +59,8 @@ export interface ObservationLayout {
   readonly pages: readonly ObservationPage[];
   readonly titlePt: number;
   readonly titleMm: number;
+  /** The column of the steps takes the rest of the width. */
   readonly dayMm: number;
-  readonly stepMm: number;
 }
 
 /**
@@ -106,7 +110,7 @@ export function layOutObservation(
   attribution: string,
 ): ObservationLayout {
   const dayMm = DAY_MM[days];
-  const stepMm = SHEET_WIDTH - days * dayMm;
+  const stepMm = SHEET_WIDTH - TABLE_INSET_MM - days * dayMm;
   const title = fitText(board.title, SHEET_WIDTH, 16);
   const titleMm = title.heightMm + 7;
   const rows = steps.map((step): ObservationRow => {
@@ -137,5 +141,5 @@ export function layOutObservation(
     pages.push({ rows: rest.slice(0, count), noteLines: 0 });
     rest = rest.slice(count);
   }
-  return { pages, titlePt: title.pt, titleMm, dayMm, stepMm };
+  return { pages, titlePt: title.pt, titleMm, dayMm };
 }

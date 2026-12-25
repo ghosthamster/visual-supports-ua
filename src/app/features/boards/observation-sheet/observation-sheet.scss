@@ -66,8 +66,10 @@ h2 {
   }
 }
 
+/* The sheet cuts what is outside it. Safari and Firefox draw half of the outer border there. */
 table {
-  width: 100%;
+  width: calc(100% - 0.6mm);
+  margin-inline: 0.3mm;
   table-layout: fixed;
   border-collapse: collapse;
 }

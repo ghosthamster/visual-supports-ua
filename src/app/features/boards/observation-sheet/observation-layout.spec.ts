@@ -65,13 +65,6 @@ describe('layOutObservation', () => {
     }
   });
 
-  it('fills the width of the sheet with the columns', () => {
-    for (const days of [5, 10] as const) {
-      const { stepMm, dayMm } = lay(steps(3), days);
-      expect(stepMm + days * dayMm).toBe(186);
-    }
-  });
-
   it('makes a long word smaller, and a row higher only for a text that needs it', () => {
     const [word] = lay(steps(1, LONG_WORD), 10).pages[0].rows;
     expect(word.pt).toBeLessThan(12);

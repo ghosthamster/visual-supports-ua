@@ -53,7 +53,7 @@ import {
         </ul>
         <table>
           <colgroup>
-            <col [style.width.mm]="sheet.stepMm" />
+            <col />
             @for (day of dayList(); track day) {
               <col [style.width.mm]="sheet.dayMm" />
             }
