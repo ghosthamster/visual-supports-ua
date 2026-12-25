@@ -54,12 +54,15 @@ export class RepeatedTap {
 /**
  * Keeps the rest of a burst of taps from the page that comes next: a tile there may lie under the
  * finger. Not by the browser's click count: on an iPad each tap of a double tap counts as a first.
+ *
+ * With `tap`, the click that is being handled, only quick taps on that same place are kept away.
  */
-export function swallowTapBurst(doc: Document): void {
+export function swallowTapBurst(doc: Document, tap?: Event): void {
   const taps = new RepeatedTap();
-  taps.start();
+  if (tap) taps.isRepeat(tap, tap);
+  else taps.start();
   const onClick = (event: Event): void => {
-    if (taps.isRepeat(event)) {
+    if (taps.isRepeat(event, tap && event)) {
       event.stopImmediatePropagation();
       event.preventDefault();
     } else {

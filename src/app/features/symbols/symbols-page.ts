@@ -189,7 +189,7 @@ export class SymbolsPage {
     // A double click on the confirm button must not delete twice.
     if (!record || this.deleting()) return;
     if (this.usageText() && !clearReferences) return;
-    const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds, keyringSetIds } =
+    const { boardIds, storyIds, talkBoardIds, scaleIds, passportIds, keyringSetIds, worksheetIds } =
       this.usage()?.usage ?? NO_USAGE;
     const statusOwner = this.removalStatus.owner();
     this.error.set('');
@@ -209,6 +209,7 @@ export class SymbolsPage {
           confirmedScaleIds: scaleIds,
           confirmedPassportIds: passportIds,
           confirmedKeyringSetIds: keyringSetIds,
+          confirmedWorksheetIds: worksheetIds,
         });
       } catch (error) {
         if (error instanceof SymbolInUseError) {

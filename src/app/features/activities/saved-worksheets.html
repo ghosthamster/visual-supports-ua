@@ -1,0 +1,79 @@
+@if (failed()) {
+  <p class="error" role="alert">
+    Не вдалося відкрити збережені завдання. Закрийте інші вкладки із цим застосунком і оновіть
+    сторінку. У приватному режимі браузера дані не зберігаються.
+  </p>
+}
+@if (error()) {
+  <p class="error" role="alert" appRevealAlert>{{ error() }}</p>
+}
+<!-- Always here, so the live region exists before any message. -->
+<app-undo-offer thing="завдання" heading="saved-worksheets" />
+@if (visible()) {
+  <section aria-labelledby="saved-worksheets">
+    <h2 id="saved-worksheets">Мої завдання</h2>
+    <div #list class="list">
+      @for (sheet of shown(); track sheet.id) {
+        <div class="saved-card vs-card">
+          <div class="saved-info">
+            <a class="saved-title" [routerLink]="['/activities', sheet.id]">{{ sheet.title }}</a>
+            <span class="saved-meta">{{ kindTitle(sheet.kind) }}</span>
+          </div>
+          <div class="saved-actions">
+            <button
+              type="button"
+              class="vs-btn vs-btn--quiet"
+              [attr.aria-disabled]="busy()"
+              [attr.aria-label]="'Дублювати завдання «' + sheet.title + '»'"
+              (click)="duplicate(sheet, $event)"
+            >
+              Дублювати
+            </button>
+            <button
+              type="button"
+              class="vs-btn vs-btn--quiet vs-btn--danger"
+              [attr.aria-label]="'Видалити завдання «' + sheet.title + '»'"
+              (click)="confirm.showModal()"
+            >
+              Видалити
+            </button>
+          </div>
+          <dialog
+            #confirm
+            class="confirm-dialog"
+            [attr.aria-label]="'Видалити завдання «' + sheet.title + '»'"
+            (cancel)="busy() ? $event.preventDefault() : undefined"
+          >
+            <h3>Видалити завдання «{{ sheet.title }}»?</h3>
+            <p>Повернути його можна буде лише одразу, поки відкрита ця сторінка.</p>
+            <div class="confirm-actions">
+              <button
+                type="button"
+                class="vs-btn vs-btn--secondary"
+                [disabled]="busy()"
+                (click)="confirm.close()"
+              >
+                Скасувати
+              </button>
+              <button
+                type="button"
+                class="vs-btn vs-btn--danger"
+                [disabled]="busy()"
+                (click)="remove(sheet, $event, confirm)"
+              >
+                Видалити
+              </button>
+            </div>
+          </dialog>
+        </div>
+      } @empty {
+        <p>Збережених завдань немає.</p>
+      }
+    </div>
+    @if (hidden()) {
+      <button type="button" class="vs-btn vs-btn--secondary" (click)="showAll(list)">
+        Показати всі ({{ sheets()?.length }})
+      </button>
+    }
+  </section>
+}

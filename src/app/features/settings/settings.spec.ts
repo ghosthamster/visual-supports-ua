@@ -79,6 +79,7 @@ describe('Settings', () => {
       recordings: 0,
       passports: 2,
       keyringSets: 4,
+      worksheets: 0,
       recordingsOmitted: 0,
       kidTiles: 0,
       merge: { fresh: 0, differing: [] },
@@ -97,6 +98,7 @@ describe('Settings', () => {
       recordings: 0,
       passports: 3,
       keyringSets: 5,
+      worksheets: 0,
     });
     backup.recordingExportInfo.mockResolvedValue({ count: 0, bytes: 0, fits: true });
     TestBed.configureTestingModule({

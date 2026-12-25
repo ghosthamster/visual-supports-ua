@@ -5,6 +5,7 @@ import type { Passport } from './passport';
 import type { RecordingRecord } from './recording';
 import type { Scale } from './scale';
 import type { TalkBoard } from './talk-board';
+import type { Worksheet } from './worksheet';
 
 interface VoiceClip {
   file: string;
@@ -24,6 +25,7 @@ export class AppDb extends Dexie {
   passports!: EntityTable<Passport, 'id'>;
   voiceClips!: EntityTable<VoiceClip, 'file'>;
   keyringSets!: EntityTable<KeyringSet, 'id'>;
+  worksheets!: EntityTable<Worksheet, 'id'>;
 
   constructor(name = 'visual-supports-ua') {
     super(name);
@@ -49,6 +51,8 @@ export class AppDb extends Dexie {
     // «Картки на брелок»: printable keyring card sets. Existing tables are untouched.
     this.version(7).stores({ keyringSets: 'id, updatedAt' });
     this.version(8).stores({ voiceClips: 'file' });
+    // «Мої завдання»: worksheets saved under a name. Existing tables are untouched.
+    this.version(9).stores({ worksheets: 'id, updatedAt' });
   }
 }
 

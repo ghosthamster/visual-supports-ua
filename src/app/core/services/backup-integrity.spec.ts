@@ -19,6 +19,7 @@ import { newId } from './record-utils';
 import { RecordingRepository } from './recording-repository';
 import { SettingsService } from './settings.service';
 import { StoryRepository } from './story-repository';
+import { worksheetSymbolIds } from '../worksheet';
 import { setupTestDb } from './test-db';
 import { PNG_SIGNATURE } from '../testing/image-fixtures';
 
@@ -65,7 +66,9 @@ describe('backup integrity gaps', () => {
   /** Pretends the exporting device edited every row of these kinds after this device did. */
   function editedLater(
     file: BackupFile,
-    kinds: ('boards' | 'stories' | 'talkBoards' | 'scales' | 'passports' | 'keyringSets')[],
+    kinds: (
+      'boards' | 'stories' | 'talkBoards' | 'scales' | 'passports' | 'keyringSets' | 'worksheets'
+    )[],
   ) {
     for (const kind of kinds) {
       for (const row of file[kind] ?? []) row.updatedAt += 1000;
@@ -103,6 +106,9 @@ describe('backup integrity gaps', () => {
     for (const set of await db.keyringSets.toArray()) {
       set.cards.forEach((card) => add('keyring card', card.symbolId));
     }
+    for (const sheet of await db.worksheets.toArray()) {
+      worksheetSymbolIds(sheet).forEach((id) => add('worksheet', id));
+    }
     for (const profile of await db.childProfiles.toArray()) {
       profile.favouriteRewardSymbolIds.forEach((id) => add('profile favourite', id));
     }
@@ -119,6 +125,7 @@ describe('backup integrity gaps', () => {
     'scale level',
     'story page',
     'talk cell',
+    'worksheet',
   ];
   const ownersOf = (refs: { owner: string; id: string }[], id: string) =>
     [...new Set(refs.filter((ref) => ref.id === id).map((ref) => ref.owner))].sort();
@@ -162,7 +169,15 @@ describe('backup integrity gaps', () => {
     it('reaches every owner that replaces a local row, and leaves local rows that win alone', async () => {
       await seedRichData(db, { favourites: true });
       const file = await exportFile();
-      editedLater(file, ['boards', 'stories', 'talkBoards', 'scales', 'passports', 'keyringSets']);
+      editedLater(file, [
+        'boards',
+        'stories',
+        'talkBoards',
+        'scales',
+        'passports',
+        'keyringSets',
+        'worksheets',
+      ]);
       await db.symbols.put(localPhoto());
 
       await backups.importBackup(asBlob(file), 'merge');
@@ -686,6 +701,7 @@ describe('backup integrity gaps', () => {
           'symbols',
           'talkBoards',
           'voiceClips',
+          'worksheets',
         ]);
         expect(await upgraded.boards.toArray()).toEqual([board]);
         expect(await upgraded.childProfiles.toArray()).toEqual([profile]);

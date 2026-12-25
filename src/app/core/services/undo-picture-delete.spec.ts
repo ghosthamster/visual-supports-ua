@@ -25,6 +25,7 @@ describe('deleting a picture', () => {
       confirmedScaleIds: usage.scaleIds,
       confirmedPassportIds: usage.passportIds,
       confirmedKeyringSetIds: usage.keyringSetIds,
+      confirmedWorksheetIds: usage.worksheetIds,
     });
   };
   const all = () => snapshot(db, ['updatedAt', 'contentEdit']);
@@ -62,7 +63,13 @@ describe('deleting a picture', () => {
     // Of the token board a token and the reward, beside the token shape.
     expect(places).toMatchObject({ boardIds: 4, storyIds: 1, talkBoardIds: 1 });
     for (const key of SYMBOL_USAGE_KEYS) expect(places[key], key).toBeGreaterThan(0);
-    expect(loss).toEqual({ blankCards: 3, voices: 1, passportItems: 1, tokenBoards: 1 });
+    expect(loss).toEqual({
+      blankCards: 3,
+      voices: 1,
+      passportItems: 1,
+      tokenBoards: 1,
+      worksheetSteps: 0,
+    });
   });
 
   it('gives back the picture, its star, every place and the voice', async () => {

@@ -101,12 +101,12 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - content too wide for the page adds no page: Chromium shrinks the whole job. A page count does not
     show it, so check the scale in the PDF as `pdfPages` in `e2e/print-several.e2e.ts` does.
 - **Stored data:**
-  - Dexie schema is at **v8**. Add a new table with a new `version()`.
+  - Dexie schema is at **v9**. Add a new table with a new `version()`.
   - `voiceClips` stores re-downloadable shelter MP3 blobs by file name. Backups exclude it,
     and «Видалити всі дані» clears it.
   - Backups carry a schema number chosen by content (`backupSchemaVersionFor`: 8 when passports
     exist, 9 when keyrings exist, 10 when child-screen tiles are chosen, 11 when a board card has a
-    recording, 12 when a step is cancelled).
+    recording, 12 when a step is cancelled, 13 when worksheets are saved).
   - `kidHome` in a backup holds only the child screen's tiles, each rebuilt from known fields; tiles
     whose item is missing are dropped. A merge keeps this device's own tiles when it has any; a full
     restore takes the file's. Session state, and any PIN added later, must never go into a file.
@@ -183,6 +183,12 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     could not be read stays in its list and is not shown; only one that is surely gone is dropped.
     The changes of a ready card set are stored as words (`card-sets/card-set-changes.ts`), so a set
     still gets its new words and pictures. Both live in browser storage and are not in a backup.
+  - A saved worksheet (`worksheets`, `core/worksheet.ts`) holds its title, one kind, the picture keys
+    and the settings of that kind only. The draft of `/activities` stays in browser storage and is
+    never touched by opening or saving one. `WorksheetSession` stores the opened one, and says so when
+    another tab changed or deleted it. A new setting of a kind needs a default in `cleanWorksheet`, or
+    older backups and worksheets are refused. Only picture ids count as uses of a picture: the
+    `word:` keys are words of the dictionary.
   - A child-screen tile's picture is worked out from the stored item (`kid-home/tile-picture.ts`), so
     it is never stored. A new ready item whose first picture says little («я хочу») or frightens gets
     a line in `READY_PICTURES`.
