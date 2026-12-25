@@ -294,6 +294,8 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     finds the size from `emsForLines`, on paper `wordCardPt` gives it in pt. The tick and «Скасовано» have a
     place of their own under the word, so nothing moves. A card without any word keeps its picture; the
     tiles, the list of boards and the observation sheet keep the pictures too.
+    On a phone a list with a long word (`hasLongWord`), and any list with 200 % text, has the number and the
+    listen button over the card. A word is never under 9 px on the screen: it wraps instead.
   - On a token board in show mode the reward and all tokens are in view, and giving or taking one
     moves nothing (`e2e/token-show.e2e.ts`): «Ще раз» of a board opened finished has a place of its own.
     Sizes in `rem` there have a limit in container units, for 200 % text; the reward's name is sized by
