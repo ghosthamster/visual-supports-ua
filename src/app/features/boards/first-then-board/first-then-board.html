@@ -11,7 +11,7 @@
     <h2 class="board-header" [style.font-size.pt]="headerPt()">{{ board().header }}</h2>
   }
 
-  <div class="steps-row" [class.steps-3]="steps().length >= 3" [attr.inert]="showCelebration() ? '' : null">
+  <div class="steps-row" [class.steps-3]="steps().length >= 3" [class.words-only]="style().wordsOnly" [attr.inert]="showCelebration() ? '' : null">
     @for (step of steps(); track step.index; let last = $last) {
       <div
         class="step-cell"

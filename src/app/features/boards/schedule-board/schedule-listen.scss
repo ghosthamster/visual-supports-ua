@@ -51,3 +51,37 @@
     }
   }
 }
+
+/* Words only: where a word would get very small, the number and the listen button stand over the card. */
+@mixin side-over-card {
+  .schedule-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'side' 'card';
+    row-gap: 0.25rem;
+    .step-side {
+      grid-area: side;
+      flex-flow: row wrap;
+    }
+    .step-card-wrap {
+      grid-area: card;
+    }
+  }
+  &.has-done-col .schedule-row {
+    grid-template-columns: minmax(0, 1fr) 48px;
+    grid-template-areas: 'side done' 'card done';
+    .done-slot {
+      grid-area: done;
+    }
+  }
+}
+.schedule-board.mode-show.words-only {
+  @container show-stage (max-width: 26rem) {
+    &.has-long-word {
+      @include side-over-card;
+    }
+  }
+  /* Any word, with 200 % text on a phone. */
+  @container show-stage (max-width: 13rem) {
+    @include side-over-card;
+  }
+}

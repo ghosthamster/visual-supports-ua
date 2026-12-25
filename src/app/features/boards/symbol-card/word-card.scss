@@ -23,7 +23,7 @@
 }
 
 /* The size is the largest at which the text stands in this box in one, two, three or four lines, but
-   at most twice the usual one. 96 of 100: small letters are drawn a little wider than their share. */
+   at most twice the usual one. A card that cannot get taller sets `--word-least` to 0. 96 of 100: small letters are drawn a little wider than their share. */
 .word-box {
   position: absolute;
   inset: 0;
@@ -40,7 +40,7 @@
   );
   font-size: min(
     var(--word-most, 2) * var(--card-font),
-    max(var(--fit), min(var(--card-font), 96cqi / var(--longest)))
+    max(var(--fit), min(var(--word-least, var(--card-font)), 96cqi / var(--longest)))
   );
   overflow-wrap: break-word;
   :host(.mode-show) & {

@@ -6,6 +6,8 @@
   [class.is-now-next]="isNowNextMode()"
   [class.is-step]="isStepMode()"
   [class.has-voice]="hasVoice()"
+  [class.words-only]="style().wordsOnly"
+  [class.has-long-word]="hasLongWord()"
   [class.mode-print]="mode() === 'print'"
   [class.mode-show]="mode() === 'show'"
   [style.--board-raw-color]="canvasColor()"

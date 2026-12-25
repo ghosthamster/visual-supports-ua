@@ -40,6 +40,9 @@ import { headingWordEms, scheduleGrid, ScheduleRoom } from './schedule-fit';
 import { ScheduleNowNext, ScheduleStep } from './schedule-now-next';
 import { ScheduleStepMode } from './schedule-step-mode';
 
+/** In ems of the label: from here on a word is under about 15 px on a 320 px phone. */
+const LONG_WORD_EMS = 8;
+
 @Component({
   selector: 'app-schedule-board',
   imports: [
@@ -217,6 +220,14 @@ export class ScheduleBoard {
     const { labelPosition, letterCase, wordsOnly } = this.style();
     return this.shownSteps().map((step) =>
       labelPosition === 'none' && !wordsOnly ? '' : formatLabelCase(step.label.trim(), letterCase),
+    );
+  });
+  /** Words only: on a phone such a word gets very small beside its number and the done column. */
+  protected readonly hasLongWord = computed(() => {
+    const font = normalizeFontName(this.style().fontFamily);
+    return (
+      !!this.style().wordsOnly &&
+      this.shownLabels().some((label) => widestWordEms(label, font) > LONG_WORD_EMS)
     );
   });
   private readonly shownHeadings = computed(() =>
