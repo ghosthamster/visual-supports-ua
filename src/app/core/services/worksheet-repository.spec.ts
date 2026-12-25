@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDb } from '../db';
+import { backupSchemaVersionFor } from '../models';
 import { assertIntegrity } from '../testing/integrity';
 import { emptyBackup, PHOTO_ID, photoRecord, PICTOGRAM_ID, pictogramRecord } from '../testing/seed';
 import { cleanWorksheet, KIND_SETTINGS, TYPES, type WorksheetContent } from '../worksheet';
@@ -129,6 +130,25 @@ describe('saved worksheets', () => {
       expect(plain).not.toHaveProperty('worksheets');
       await repo.create(draftOf('pairs'));
       expect((await exported()).schemaVersion).toBe(13);
+      // Also beside a cancelled step, which alone asks for less.
+      const board = { type: 'schedule', items: [{ cancelled: true as const }] };
+      const versionWith = (worksheets: unknown[]) =>
+        backupSchemaVersionFor([board], [], [], [], [], worksheets);
+      expect([versionWith([]), versionWith([{}])]).toEqual([12, 13]);
+    });
+
+    it('hostile fields of a file: no key of a prototype gets in, a wild number is refused', async () => {
+      const sheet = { ...draftOf('lotto'), id: '__proto__', createdAt: 1, updatedAt: 2 };
+      const text = JSON.stringify({ ...emptyBackup(), schemaVersion: 13, worksheets: [sheet] });
+      const evil = text.replace('"settings":{', '"settings":{"__proto__":{"words":1},');
+      expect(evil).not.toBe(text);
+      await backups.importBackup(new Blob([evil]), 'merge');
+      expect(await repo.list()).toEqual([sheet]);
+      expect(({} as Record<string, unknown>)['words']).toBeUndefined();
+      for (const wild of ['1e999', '1e21', '"1"', 'null']) {
+        const file = new Blob([text.replace(/"seed":\d+/, `"seed":${wild}`)]);
+        await expect(backups.importBackup(file, 'merge')).rejects.toThrow('пошкоджено');
+      }
     });
 
     it.each(['merge', 'replace'] as const)('comes back whole: %s', async (mode) => {

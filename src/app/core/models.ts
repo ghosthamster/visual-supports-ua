@@ -300,7 +300,7 @@ export interface BackupFile {
   passports?: Passport[];
   /** «Картки на брелок» (since schema 9); absent in files without any. */
   keyringSets?: KeyringSet[];
-  /** Worksheets saved under a name (since schema 12); absent in files without any. */
+  /** Worksheets saved under a name (since schema 13); absent in files without any. */
   worksheets?: Worksheet[];
   /**
    * The tiles chosen for the child screen (since schema 10); absent when none are chosen. Whether a
