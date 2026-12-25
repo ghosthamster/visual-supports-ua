@@ -51,6 +51,18 @@ describe('scheduleGrid', () => {
     expect(grid(6, { ...wide, smallest: 14, rem: 14 })).toBeNull();
   });
 
+  it('counts in the headings of the steps', () => {
+    const short = ['Їмо', 'Гра', 'Сон', 'Чай', 'Дім'];
+    const headings = ['Спочатку', 'Самообслуговування', '', '', ''];
+    expect(scheduleGrid(short, 'Nunito', tablet, headings)?.columns).toBeLessThan(5);
+    expect(scheduleGrid(short, 'Nunito', tablet, ['', '', '', '', ''])).toBeNull();
+    // A line over the label leaves less for the picture.
+    const plain = scheduleGrid(DAY, 'Nunito', tablet)!;
+    const headed = scheduleGrid(DAY, 'Nunito', tablet, ['Спочатку'])!;
+    expect(headed.columns).toBe(plain.columns);
+    expect(headed.picture).toBeLessThan(plain.picture);
+  });
+
   it('has two columns on a phone, however long the words are', () => {
     expect(grid(8, phone)?.columns).toBe(2);
     expect(grid(8, narrow)?.columns).toBe(2);
