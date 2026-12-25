@@ -872,6 +872,16 @@ for (const theme of [...THEMES, 'contrast']) {
     await page.goto('/board/pair/show');
     await expect(page.locator('.is-step-done')).toHaveCount(1);
     await expectNoSeriousViolations(page);
+
+    // The same boards before they print, with their ticks and as new.
+    for (const url of ['/board/day/print', '/board/print?id=day&id=pair']) {
+      await page.goto(url);
+      await expect(page.locator('.symbol-card.is-done').first()).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await page.getByRole('checkbox', { name: 'Позначки виконаного' }).uncheck();
+      await expect(page.locator('.symbol-card.is-done')).toHaveCount(0);
+      await expectNoSeriousViolations(page);
+    }
   });
 }
 

@@ -22,6 +22,7 @@ import {
   buildBoardsPrintPages,
   isLandscapeBoard,
   PAPER_LABEL,
+  printsTicks,
   sheetCountLabel,
 } from '../boards/print-layout';
 import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
@@ -77,6 +78,12 @@ const hasCards = (board: Board) =>
           ><input type="checkbox" [checked]="velcro()" (change)="velcro.set(!velcro())" />Місця для
           липучок</label
         >
+        @if (hasTicks()) {
+          <label
+            ><input type="checkbox" [checked]="ticks()" (change)="ticks.set(!ticks())" />Позначки
+            виконаного</label
+          >
+        }
         @if (hasNames()) {
           <label
             ><input
@@ -141,6 +148,7 @@ const hasCards = (board: Board) =>
             [class.no-cuts]="!cutMarks()"
             [showCutMarks]="cutMarks()"
             [showVelcroDots]="velcro()"
+            [showTicks]="ticks()"
           />
         </div>
       }
@@ -163,6 +171,8 @@ export class SeveralBoardsPrintPage {
   protected readonly attribution = signal(ARASAAC_ATTRIBUTION);
   protected readonly cutMarks = signal(true);
   protected readonly velcro = signal(true);
+  protected readonly ticks = signal(true);
+  protected readonly hasTicks = computed(() => !!this.job()?.boards.some(printsTicks));
   protected readonly names = printedName();
   protected readonly hasNames = computed(() => !!this.job()?.boards.some(this.names.of));
   protected readonly isLandscape = isLandscapeBoard;

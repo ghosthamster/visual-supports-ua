@@ -551,6 +551,19 @@ export function buildBoardsPrintPages(boards: readonly Board[]): BoardPrintPageS
   return boards.flatMap((board) => formatPages(board) ?? computeBoardPrintLayout(board).pages);
 }
 
+/**
+ * Whether ticks or a choice of show mode are on the paper. Only the plain sheet draws them: strips,
+ * the «Для дошки» format, weeks and token boards always print as new.
+ */
+export function printsTicks(board: Board): boolean {
+  return (
+    board.type !== 'week' &&
+    board.type !== 'token' &&
+    (board.style.printFormat ?? 'a4') === 'a4' &&
+    board.items.some((item) => item.done && !!item.symbolId)
+  );
+}
+
 /** Weekly boards and the «Для дошки» format print on A4 landscape; everything else is portrait. */
 export function isLandscapeBoard(board: Board): boolean {
   return board.type === 'week' || board.style.printFormat === 'whiteboard';

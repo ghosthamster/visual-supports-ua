@@ -27,6 +27,7 @@ import {
   paperScale,
   type BoardPrintLayout,
   printableCards,
+  printsTicks,
   workbookMaxCopies,
   STRIP_HEIGHT_MM,
   STRIP_WIDTH_MM,
@@ -69,6 +70,12 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
             ><input type="checkbox" [checked]="velcro()" (change)="velcro.set(!velcro())" />Місця
             для липучок</label
           >
+          @if (printsTicks(board)) {
+            <label
+              ><input type="checkbox" [checked]="ticks()" (change)="ticks.set(!ticks())" />Позначки
+              виконаного</label
+            >
+          }
         }
         @if (names.of(board)) {
           <label
@@ -264,6 +271,7 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
           [class.no-cuts]="!cutMarks()"
           [showCutMarks]="cutMarks()"
           [showVelcroDots]="velcro()"
+          [showTicks]="ticks()"
         />
       }
     } @else {
@@ -324,6 +332,8 @@ export class BoardPrintPage {
   protected readonly attribution = signal<string | undefined>(undefined);
   protected readonly cutMarks = signal(true);
   protected readonly velcro = signal(true);
+  protected readonly ticks = signal(true);
+  protected readonly printsTicks = printsTicks;
   protected readonly names = printedName();
   protected readonly print = printWhenReady();
 
