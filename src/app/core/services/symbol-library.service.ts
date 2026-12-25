@@ -413,7 +413,7 @@ export class SymbolLibraryService implements OnDestroy {
     const places = forEachOwner((key) =>
       items[key].reduce((sum, item) => sum + SYMBOL_OWNERS[key].places(item, id), 0),
     );
-    const loss = { blankCards: 0, voices: 0, passportItems: 0, tokenBoards: 0 };
+    const loss = { blankCards: 0, voices: 0, blankPages: 0, passportItems: 0, tokenBoards: 0 };
     for (const key of SYMBOL_USAGE_KEYS) {
       for (const item of items[key]) {
         const lost = SYMBOL_OWNERS[key].loses?.(item, id) ?? {};

@@ -108,6 +108,7 @@ export function lossLines({ usage, loss }: PictureUsage): string[] {
   const add = (count: number, text: string) => count && lines.push(`${text}: ${count}.`);
   add(loss.blankCards, 'Карток без підпису, які стануть порожніми');
   add(loss.voices, 'Записів голосу, які зникнуть разом із ними');
+  add(loss.blankPages, 'Сторінок історій без тексту, які залишаться й без картинки');
   add(loss.passportItems, 'Пунктів паспорта без тексту, які зникнуть');
   add(loss.tokenBoards, 'Дошок, де жетони стануть зірочками');
   if (SYMBOL_USAGE_KEYS.some((key) => usage[key].length)) {

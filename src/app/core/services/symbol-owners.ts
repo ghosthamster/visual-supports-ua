@@ -64,6 +64,8 @@ export interface SymbolOwner<T extends OwnerItem = OwnerItem> {
 export interface PictureLoss {
   /** Cards without a caption of their own: nothing is left on them. */
   blankCards?: number;
+  /** Story pages without text that show nothing else: a recording stays on them. */
+  blankPages?: number;
   /** Recordings on those cards. */
   voices?: number;
   /** Lines of a passport that are only this picture. */
@@ -124,6 +126,12 @@ export const SYMBOL_OWNERS: Readonly<Record<SymbolUsageKey, SymbolOwner>> = {
     places: (story, id) => story.pages.filter((page) => page.symbolIds.includes(id)).length,
     clear: clearStorySymbol,
     swap: swapStoryPicture,
+    loses: (story, id) => ({
+      blankPages: story.pages.filter(
+        ({ text, symbolIds }) =>
+          !text.trim() && symbolIds.includes(id) && symbolIds.every((other) => other === id),
+      ).length,
+    }),
   }),
   talkBoardIds: owner<TalkBoard>({
     table: (db) => db.talkBoards,
