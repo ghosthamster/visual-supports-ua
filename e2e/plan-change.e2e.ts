@@ -195,12 +195,10 @@ test('a day of a week takes a change of its own', async ({ page }) => {
   await expect(page.getByText('✓ Збережено')).toBeVisible();
   expect(await seriousProblems(page)).toEqual([]);
   const show = page.url().replace(/edit$/, 'show');
+  // A Tuesday: the week opens on the day of the change, whenever the test runs.
+  await page.clock.setFixedTime(await page.evaluate(() => new Date(2026, 11, 15, 9).getTime()));
   await page.goto(show);
-  const day = page.locator('.day-nav');
-  await expect(day).toBeVisible();
-  for (let i = 0; i < 7 && !(await day.textContent())?.includes('Вівторок'); i++) {
-    await page.getByRole('button', { name: 'Наступний день' }).click();
-  }
+  await expect(page.locator('.day-nav')).toContainText('Вівторок');
   await expect(page.locator('.schedule-row.is-cancelled')).toHaveCount(1);
   await page.goto(show.replace(/show$/, 'print'));
   await expect(page.locator('.week-card app-cancel-mark')).toHaveCount(1);
