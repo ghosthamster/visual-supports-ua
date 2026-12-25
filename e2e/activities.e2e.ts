@@ -8,6 +8,8 @@ async function start(page: Page, activity: string) {
   await page.getByRole('button', { name: activity, exact: true }).click();
   await page.getByLabel('Замінити малюнки набором').selectOption('school-day');
   await page.getByRole('button', { name: 'Застосувати' }).click();
+  // The pictures are read from the library first; until then the list is the old one.
+  await expect(page.getByText('Малюнки замінено. Набір «Шкільний день».')).toBeVisible();
 }
 
 async function order(page: Page) {
