@@ -80,6 +80,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - after «Створити свою копію» the focus goes to the `h1` of the editor, never to a field, which would
     open the keyboard of a phone: the page of the ready item navigates with `{ info: OWN_COPY }`, the
     editor calls `focusOwnCopy` (`core/own-copy-focus.ts`);
+  - after any other change of page `PageFocus` (`core/page-focus.ts`) fills a lost focus: the new page's
+    `h1`, or on the way back (Back, `replaceUrl`) the link or tile that was used, found by its `href`,
+    `data-tile` or `id`. So a page needs an `h1`, and an address replaced by hand needs no focus code. It
+    takes the focus from nobody, scrolls nothing and ignores filters and `#` links. A field never gets it;
   - a ticked step gets paler by its frame, picture and heading, never by `opacity` on its words.
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
@@ -228,6 +232,14 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     a burst of taps with `RepeatedTap` (`core/repeated-tap.ts`); `app-symbol-card` does so by itself.
     A list that moves needs one guard for all its controls. A key, a switch or a screen reader
     (`isAssistiveClick`) always goes ahead. An e2e test that taps the same control twice waits 600 ms.
+  - A press too many harms nothing in show mode. `ShowBoard` starts on the first open card or a heading,
+    never on the exit; a view marks another place with `data-start` (a control, a heading, or what holds
+    its cards). Never on an element whose name changes by itself, as the timer's: a screen reader says each change. It goes there again when a pressed button leaves the page with the focus. At an end the focus
+    goes to the words («Молодець!», «Готово!»), never to a button that starts anew or leaves.
+  - A held Enter is one press: `ignoreHeldKeys` (`core/held-key.ts`) drops its repeats inside
+    `[data-one-press]` (every `ShowBoard`, `/kid`), and anywhere once the focus has moved. A child's view
+    outside `ShowBoard` gets that attribute; a view that listens for keys itself checks `event.repeat`.
+    `e2e/show-keys-and-focus.e2e.ts` holds keys and presses twice.
   - Where something ends in show mode, put `<app-kid-return />` («До вибору») first and make the
     other buttons secondary. It shows only in a child session and does not end it. The child gets
     no control that changes a running timer.

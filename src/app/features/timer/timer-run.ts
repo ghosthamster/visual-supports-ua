@@ -236,7 +236,7 @@ export class TimerRun implements OnInit {
 
   /**
    * Space pauses unless it is meant for a control that has focus (a button, a field), which keeps
-   * its own Space behaviour. The corner exit button holds focus on open and does nothing with Space.
+   * its own Space behaviour. The corner exit button leaves with Enter; with Space it pauses too.
    */
   private isPauseKey(event: KeyboardEvent): boolean {
     if (this.child() || event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey)

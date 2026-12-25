@@ -312,6 +312,9 @@ test.describe('leaving without holding', () => {
     };
     for (const press of Object.values(presses)) {
       if (page.url() !== url) await page.goto(url);
+      // The child starts on a card; the exit is one step back.
+      await expect(page.locator('.presentation button').first()).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
       await expect(exit).toBeFocused();
       await press();
       await expect(page.locator('.exit-hint')).toHaveText('Натисніть ще раз, щоб вийти');

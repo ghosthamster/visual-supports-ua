@@ -253,7 +253,7 @@ export function useCelebrationState(
           <path d="M32 6 L39.8 22.4 L58 24.8 L44.6 37.4 L48 55.4 L32 46.6 L16 55.4 L19.4 37.4 L6 24.8 L24.2 22.4 Z" />
         </svg>
       </div>
-      <h2 class="celebration-heading" role="status" aria-live="polite">{{ heading() }}</h2>
+      <h2 #title class="celebration-heading" tabindex="-1">{{ heading() }}</h2>
       <ng-content />
       <div class="celebration-actions">
         <app-kid-return />
@@ -271,6 +271,7 @@ export function useCelebrationState(
   `,
 })
 export class BoardCelebration implements AfterViewInit {
+  private readonly titleRef = viewChild<ElementRef<HTMLElement>>('title');
   private readonly resetBtnRef = viewChild<ElementRef<HTMLButtonElement>>('resetBtn');
 
   readonly heading = input<string>('Усе зроблено! Молодець!');
@@ -290,6 +291,9 @@ export class BoardCelebration implements AfterViewInit {
   ngAfterViewInit(): void {
     // «Ще раз» may appear right under the tap on the last card.
     this.taps.start();
-    this.resetBtnRef()?.nativeElement.focus();
+    // The focus goes to the words, which a screen reader reads, and not to a button: the child may
+    // press once more, and that must not take the reward away.
+    this.resetBtnRef()?.nativeElement.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+    this.titleRef()?.nativeElement.focus({ preventScroll: true });
   }
 }
