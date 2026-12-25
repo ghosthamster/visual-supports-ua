@@ -45,6 +45,31 @@
   }
 }
 
+/*
+ * A centred heading beside the corner buttons of the show (four of 44px at most, inside the frame). Only
+ * the room on its left gives way: a long heading moves to the left before it takes another line.
+ */
+@mixin heading-beside-corner {
+  @media (min-width: 640.02px) {
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+
+    &::before,
+    &::after {
+      content: '';
+      flex: 0 0 190px;
+    }
+
+    /* It grows into what is left: a shrinking one would take a part of a pixel, and a line, from the text. */
+    &::before {
+      flex: 1 1 0;
+      max-width: 190px;
+    }
+  }
+}
+
 @mixin print-light-tokens {
   color-scheme: light;
   --board-tint-strength: 100%;

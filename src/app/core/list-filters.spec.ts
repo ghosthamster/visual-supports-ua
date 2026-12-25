@@ -1,22 +1,30 @@
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { clearAppStorage } from './app-storage';
-import { ListFilterMemory } from './list-filters';
+import { keptFilters, ListFilterMemory } from './list-filters';
 
 describe('ListFilterMemory', () => {
   let state: Record<string, unknown> | undefined;
+  let navigating: boolean;
   let memory: ListFilterMemory;
   let location: Location;
 
   beforeEach(() => {
     localStorage.clear();
     state = undefined;
+    navigating = true;
     TestBed.configureTestingModule({
       providers: [
         provideLocationMocks(),
-        { provide: Router, useValue: { currentNavigation: () => ({ extras: { state } }) } },
+        {
+          provide: Router,
+          useValue: {
+            currentNavigation: () => (navigating ? { extras: { state } } : null),
+          },
+        },
       ],
     });
     memory = TestBed.inject(ListFilterMemory);
@@ -54,5 +62,47 @@ describe('ListFilterMemory', () => {
     state = memory.state({ query: 'ранок' });
     (state['listFilters'] as Record<string, unknown>)['type'] = 5;
     expect(memory.kept()).toEqual({ query: 'ранок' });
+  });
+
+  it('keptFilters starts from what was kept, and keeps a change after a pause or at once', () => {
+    vi.useFakeTimers();
+    state = memory.state({ query: 'ранок' });
+    const query = signal('');
+    const filters = TestBed.runInInjectionContext(() => {
+      const kept = keptFilters();
+      query.set(kept.kept.query ?? '');
+      kept.follow(() => ({ query: query() }));
+      return kept;
+    });
+    const stored = () => {
+      navigating = true;
+      state = location.getState() as Record<string, unknown> | undefined;
+      const kept = memory.kept();
+      navigating = false;
+      return kept.query;
+    };
+    navigating = false;
+    const replace = vi.spyOn(location, 'replaceState');
+    TestBed.tick();
+    vi.runAllTimers();
+    expect(query()).toBe('ранок');
+    expect(replace).not.toHaveBeenCalled();
+
+    query.set('вечір');
+    TestBed.tick();
+    expect(replace).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(stored()).toBe('вечір');
+
+    query.set('день');
+    filters.save();
+    expect(stored()).toBe('день');
+
+    // The page is being left: its history entry is not the current one any more.
+    navigating = true;
+    query.set('ніч');
+    filters.save();
+    expect(stored()).toBe('день');
+    vi.useRealTimers();
   });
 });

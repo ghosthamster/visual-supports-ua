@@ -27,6 +27,7 @@
         aria-label="Знайти набір або слово"
         [value]="query()"
         (input)="query.set(search.value)"
+        (change)="filters.save()"
       />
     </label>
     <p class="sets-count" role="status">

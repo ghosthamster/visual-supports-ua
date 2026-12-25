@@ -43,6 +43,7 @@ import {
   loadConfig,
   mergeConfig,
   Options,
+  type PictureList,
   picturesOf,
   pictureSource,
   SEQUENCING_LABEL_MAX,
@@ -202,8 +203,13 @@ export class ActivitiesPage {
   protected readonly settings = signal<AppSettings | undefined>(undefined);
   protected readonly ready = signal(false);
   protected readonly notice = signal('');
-  /** Brings back what «Очистити» removed, until the list is changed or left. */
+  /**
+   * Brings back what «Очистити», «Застосувати» or «Редагувати як власну» took away, until the list is
+   * changed or left.
+   */
   protected readonly undo = signal<(() => void) | null>(null);
+  /** The lists of pictures that `undo` brings back. */
+  private undoLists?: { undo: () => void; lists: PictureList[] };
   protected readonly pictures = computed(() =>
     picturesOf(this.config()).filter((key) => this.symbols().has(key)),
   );
@@ -390,10 +396,16 @@ export class ActivitiesPage {
   protected clearPictures() {
     const { lists } = this.config();
     this.setPictures([]);
-    this.offerUndo('Малюнки прибрано.', () => {
+    this.offerUndo('Малюнки прибрано.', this.undoPictures(lists));
+  }
+
+  private undoPictures(lists: PictureList[]) {
+    const undo = () => {
       this.update({ lists });
       this.notice.set('Малюнки повернуто.');
-    });
+    };
+    this.undoLists = { undo, lists };
+    return undo;
   }
 
   protected takePictures(source: { id: Kind; title: string }) {
@@ -402,7 +414,7 @@ export class ActivitiesPage {
     this.focusList();
   }
 
-  /** «Очистити» goes away with the list, so the focus moves to the way back. */
+  /** The pressed button goes away with what it was for, so the focus moves to the way back. */
   private offerUndo(text: string, undo: () => void) {
     this.notice.set(text);
     this.undo.set(undo);
@@ -484,6 +496,8 @@ export class ActivitiesPage {
 
   protected customizePreset() {
     const steps = this.presetSteps();
+    const copy = steps.map(({ key, label }) => ({ key, label }));
+    const own = this.config().sequencing.customSteps;
     const records = new Map(this.symbols());
     for (const step of steps) {
       records.set(step.key, step.symbol);
@@ -493,10 +507,20 @@ export class ActivitiesPage {
       sequencing: {
         ...this.config().sequencing,
         source: 'custom',
-        customSteps: steps.map(({ key, label }) => ({ key, label })),
+        customSteps: copy,
       },
     });
-    this.notice.set('Кроки скопійовано у власну послідовність.');
+    const copied = 'Кроки скопійовано у власну послідовність.';
+    if (own.length && JSON.stringify(own) !== JSON.stringify(copy)) {
+      this.offerUndo(copied + ' Ваші попередні кроки замінено.', () => {
+        // As when the teacher chooses their own sequence, so the title fits the steps.
+        this.sequence({ source: 'custom', customSteps: own });
+        this.notice.set('Ваші попередні кроки повернуто.');
+      });
+      return;
+    }
+    this.notice.set(copied);
+    this.focusList();
   }
 
   protected moveSequenceStep(index: number, delta: -1 | 1) {
@@ -555,7 +579,17 @@ export class ActivitiesPage {
       if (record) records.set(key, record);
     }
     this.symbols.set(records);
-    this.setPictures(this.distinct(keys));
+    // Trying one set after another, or after «Очистити», still leads back to the teacher's pictures.
+    const lists =
+      this.undoLists && this.undoLists.undo === this.undo()
+        ? this.undoLists.lists
+        : this.config().lists;
+    const before = picturesOf({ ...this.config(), lists });
+    const next = this.distinct(keys);
+    this.setPictures(next);
+    // The focus stays on «Застосувати»: the teacher may try another set.
+    if (before.length && JSON.stringify(before) !== JSON.stringify(next))
+      this.undo.set(this.undoPictures(lists));
     this.notice.set('Малюнки замінено. Набір «' + (preset?.titleUk ?? 'Їжа та іграшки') + '».');
   }
 

@@ -73,11 +73,11 @@
                 "
               >
                 <div class="step-side">
-                  <span class="step-index" aria-hidden="true">
+                  <span class="step-index" [class.is-blank]="step.isEmpty" aria-hidden="true">
                     @if (mode() === 'show' && step.status === 'done') {
                       ✓
                     } @else {
-                      {{ mode() === 'show' ? (step.filledNumber ?? '–') : step.index + 1 }}
+                      {{ step.isEmpty ? '' : (step.filledNumber ?? '–') }}
                     }
                   </span>
                   @if (mode() === 'show' && step.item.recordingId) {
@@ -176,7 +176,9 @@
               <ol class="schedule-list schedule-list--horizontal-row">
                 @for (step of row; track step.index; let lastInRow = $last) {
                   <li class="schedule-col">
-                    <span class="step-index" aria-hidden="true">{{ step.index + 1 }}</span>
+                    <span class="step-index" [class.is-blank]="step.isEmpty" aria-hidden="true">{{
+                      step.isEmpty ? '' : (step.filledNumber ?? '–')
+                    }}</span>
                     <app-symbol-card
                       [imageUrl]="step.imageUrl"
                       [label]="step.label"
@@ -238,11 +240,11 @@
                   "
                 >
                   <div class="col-meta">
-                    <span class="step-index" aria-hidden="true">
+                    <span class="step-index" [class.is-blank]="step.isEmpty" aria-hidden="true">
                       @if (mode() === 'show' && step.status === 'done') {
                         ✓
                       } @else {
-                        {{ mode() === 'show' ? (step.filledNumber ?? '–') : step.index + 1 }}
+                        {{ step.isEmpty ? '' : (step.filledNumber ?? '–') }}
                       }
                     </span>
                     @if (mode() === 'show' && step.item.recordingId) {

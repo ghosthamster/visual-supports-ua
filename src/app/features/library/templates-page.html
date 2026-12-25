@@ -22,6 +22,7 @@
       aria-label="Пошук готових дошок"
       [value]="query()"
       (input)="query.set(search.value)"
+      (change)="filters.save()"
     />
   </label>
 </div>

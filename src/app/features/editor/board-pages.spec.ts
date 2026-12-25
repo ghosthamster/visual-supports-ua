@@ -732,6 +732,22 @@ describe('Board routes', () => {
     expect(sheets[1].querySelector('.step-number')?.textContent).toBe('6');
   });
 
+  it('a format sheet numbers neither empty places nor cancelled steps', async () => {
+    board.type = 'schedule';
+    board.style.printFormat = 'whiteboard';
+    const step = { symbolId: water.id, done: false };
+    board.items = [step, { symbolId: null, done: false }, { ...step, cancelled: true }, step];
+    await harness.navigateByUrl('/board/a/print');
+    await settle();
+    const cells = [...harness.routeNativeElement!.querySelectorAll('.cell')];
+    expect(cells.map((cell) => cell.querySelector('.step-number')?.textContent)).toEqual([
+      '1',
+      undefined,
+      '–',
+      '2',
+    ]);
+  });
+
   it('offers the observation sheet of a schedule without changing the stored board', async () => {
     board.type = 'schedule';
     board.style.printFormat = 'whiteboard';
