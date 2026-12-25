@@ -17,6 +17,7 @@ import {
   buildSharePayload,
   buildStorySharePayload,
   buildTalkSharePayload,
+  buildWorksheetSharePayload,
   decodeShareFile,
   encodeLinkParam,
   encodeShareFile,
@@ -32,10 +33,19 @@ import {
   type SharePayload,
   type StorySharePayload,
   type TalkSharePayload,
+  type WorksheetSharePayload,
 } from '../share/board-share';
 import type { KeyringSet } from '../keyring';
 import type { Scale } from '../scale';
 import { grid, type TalkBoard } from '../talk-board';
+import {
+  cleanWorksheet,
+  mapWorksheetPictures,
+  visibleContent,
+  type Worksheet,
+  type WorksheetContent,
+  worksheetSymbolIds,
+} from '../worksheet';
 import { APP_DB } from './app-db';
 import { ArasaacClient, type ImageOptions } from './arasaac-client';
 import { newId } from './record-utils';
@@ -45,7 +55,7 @@ export interface ShareLink {
   url: string;
   length: number;
   tooLong: boolean;
-  /** Cards that became empty slots because their picture is a personal photo. */
+  /** Places that lost their picture because it is a personal photo. */
   photoSlots: number;
 }
 
@@ -84,19 +94,28 @@ function fromDataUrl(data: string): Blob {
 }
 
 /** What «Поділитися» can send. */
-export type Shareable = Board | Story | TalkBoard | Scale | KeyringSet;
+export type Shareable = Board | Story | TalkBoard | Scale | KeyringSet | WorksheetContent;
 
 const isStory = (item: Shareable): item is Story => 'pages' in item;
 const isTalkBoard = (item: Shareable): item is TalkBoard => 'cells' in item;
 const isScale = (item: Shareable): item is Scale => 'levels' in item;
 const isKeyring = (item: Shareable): item is KeyringSet => 'cards' in item;
+const isWorksheet = (item: Shareable): item is WorksheetContent => 'settings' in item;
 
 const FILE_NAMES = {
   board: ['дошка', 'vsboard'],
   story: ['історія', 'vsstory'],
   scale: ['шкала', 'vsscale'],
   keyring: ['картки на брелок', 'vskeyring'],
+  worksheet: ['завдання', 'vsworksheet'],
 } as const;
+
+function kindOf(item: Shareable): keyof typeof FILE_NAMES {
+  if (isStory(item)) return 'story';
+  if (isScale(item)) return 'scale';
+  if (isKeyring(item)) return 'keyring';
+  return isWorksheet(item) ? 'worksheet' : 'board';
+}
 
 /** A safe, readable file name for what is shared. */
 export function shareFileName(title: string, kind: keyof typeof FILE_NAMES = 'board'): string {
@@ -119,6 +138,7 @@ function usedSymbolIds(shared: Shareable): string[] {
   }
   if (isScale(shared)) return [...new Set(shared.levels.flatMap((level) => level.symbolId ?? []))];
   if (isKeyring(shared)) return [...new Set(shared.cards.flatMap((card) => card.symbolId ?? []))];
+  if (isWorksheet(shared)) return worksheetSymbolIds(visibleContent(shared));
   const board = shared;
   const ids = new Set<string>();
   for (const item of [...board.items, board.reward]) if (item?.symbolId) ids.add(item.symbolId);
@@ -169,10 +189,7 @@ export class BoardShareService {
     if (content.length > MAX_FILE_CHARS) throw new ShareError('too-large');
     return {
       blob: new Blob([content], { type: 'application/json' }),
-      fileName: shareFileName(
-        item.title,
-        isStory(item) ? 'story' : isScale(item) ? 'scale' : isKeyring(item) ? 'keyring' : 'board',
-      ),
+      fileName: shareFileName(item.title, kindOf(item)),
       photoSlots,
     };
   }
@@ -193,6 +210,7 @@ export class BoardShareService {
     if (isTalkBoard(item)) return buildTalkSharePayload(item, symbols, options);
     if (isScale(item)) return buildScaleSharePayload(item, symbols, options);
     if (isKeyring(item)) return buildKeyringSharePayload(item, symbols, options);
+    if (isWorksheet(item)) return buildWorksheetSharePayload(item, symbols, options);
     return buildSharePayload(item, symbols, options);
   }
 
@@ -327,6 +345,23 @@ export class BoardShareService {
       this.db.keyringSets.add(set),
     );
     return set;
+  }
+
+  /** Saves a received worksheet as a new one, by the same rules as {@link importBoard}. */
+  async importWorksheet(payload: WorksheetSharePayload): Promise<Worksheet> {
+    const now = Date.now();
+    const mapId = freshPhotoIds(payload.symbols);
+    const sheet = cleanWorksheet({
+      ...mapWorksheetPictures(payload.worksheet, mapId),
+      id: newId(),
+      createdAt: now,
+      updatedAt: now,
+    });
+    if (!sheet) throw new ShareError('corrupt');
+    await this.store(payload.symbols, mapId, now, this.db.worksheets, () =>
+      this.db.worksheets.add(sheet),
+    );
+    return sheet;
   }
 
   /** Stores the received item together with the pictures this device lacks, or nothing at all. */

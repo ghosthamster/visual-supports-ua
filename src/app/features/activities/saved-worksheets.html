@@ -31,6 +31,14 @@
             </button>
             <button
               type="button"
+              class="vs-btn vs-btn--quiet"
+              [attr.aria-label]="'Поділитися завданням «' + sheet.title + '»'"
+              (click)="share.open()"
+            >
+              Поділитися
+            </button>
+            <button
+              type="button"
               class="vs-btn vs-btn--quiet vs-btn--danger"
               [attr.aria-label]="'Видалити завдання «' + sheet.title + '»'"
               (click)="confirm.showModal()"
@@ -38,6 +46,7 @@
               Видалити
             </button>
           </div>
+          <app-share-dialog #share [worksheet]="sheet" />
           <dialog
             #confirm
             class="confirm-dialog"

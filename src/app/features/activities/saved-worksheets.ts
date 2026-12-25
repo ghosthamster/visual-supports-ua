@@ -16,6 +16,7 @@ import { RemovalStatus } from '../../core/services/removal-status';
 import { WorksheetRepository } from '../../core/services/worksheet-repository';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { UndoOffer } from '../../core/undo-offer';
+import { ShareDialog } from '../share/share-dialog';
 import { kindTitle, type Worksheet } from '../../core/worksheet';
 
 /** The list stands above the page's settings, so it starts short. */
@@ -24,7 +25,7 @@ const SHOWN_AT_FIRST = 4;
 /** «Мої завдання»: the worksheets saved under a name. */
 @Component({
   selector: 'app-saved-worksheets',
-  imports: [RevealAlert, RouterLink, UndoOffer],
+  imports: [RevealAlert, RouterLink, ShareDialog, UndoOffer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './saved-worksheets.html',
   styleUrl: './saved-worksheets.scss',

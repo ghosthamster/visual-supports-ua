@@ -267,7 +267,7 @@ test('a set of cards over the own pictures is taken back, beside the work of ano
   await page.reload();
   expect(await thumbs(page)).toEqual(own);
   await kind(page, 'Лото').click();
-  expect(await thumbs(page)).toEqual(animals);
+  await expect.poll(() => thumbs(page)).toEqual(animals);
 });
 
 test('a saved worksheet takes a set back too, and stores it', async ({ page }) => {

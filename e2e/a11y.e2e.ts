@@ -524,6 +524,19 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('share dialog and the received worksheet', async ({ page }) => {
+      await page.goto('/activities');
+      await page.getByRole('button', { name: 'Зберегти завдання' }).click();
+      await expect(page.getByText('✓ Збережено')).toBeVisible();
+      await page.getByRole('button', { name: 'Поділитися' }).press('Enter');
+      const link = await page.getByLabel('Посилання на завдання').inputValue();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+      await page.goto(link);
+      await expect(page.locator('app-worksheet-preview .pair').first()).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test('import: unreadable link', async ({ page }) => {
       await page.goto('/import#b=zне-посилання');
       await expect(page.getByRole('alert')).toBeVisible();
