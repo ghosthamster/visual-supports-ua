@@ -9,7 +9,7 @@
 >
   @if (selectedOption(); as chosen) {
     <div class="choice-confirmation" role="status" aria-live="polite">
-      <span class="choice-confirmation-text">Мій вибір: {{ chosen.label || 'цей варіант' }}</span>
+      <span class="choice-confirmation-text" data-start>Мій вибір: {{ chosen.label || 'цей варіант' }}</span>
       <button type="button" class="choice-reset-btn" (click)="clearSelection($event)">Обрати інше</button>
     </div>
   } @else {

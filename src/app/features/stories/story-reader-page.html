@@ -36,7 +36,7 @@
         </section>
       } @else if (!finished() && activePage(); as page) {
         <header class="reader-head">
-          <h1 class="story-heading">{{ story.title }}</h1>
+          <h1 class="story-heading" data-start>{{ story.title }}</h1>
           <span class="page-counter" aria-hidden="true">
             {{ currentPage() + 1 }} / {{ totalPages() }}
           </span>

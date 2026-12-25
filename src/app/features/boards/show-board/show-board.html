@@ -1,6 +1,7 @@
 <dialog
   #dialog
   class="show-dialog no-print"
+  data-one-press
   [attr.aria-label]="title().trim() ? 'Режим показу: ' + title() : 'Режим показу дошки'"
   (cancel)="onDialogCancel($event)"
 >
@@ -125,9 +126,9 @@
 
       <div class="guarded-wrap exit-wrap">
         <button
-          #exitBtn
           type="button"
           class="corner-btn show-btn--exit"
+          data-holdable
           [class.is-holding]="holdingAction() === 'exit'"
           aria-label="Вийти з режиму показу. Утримуйте, натисніть двічі або Esc"
           title="Утримуйте, щоб вийти (або Esc / двічі Enter)"
@@ -164,7 +165,7 @@
       </div>
     </div>
 
-    <div class="show-content">
+    <div #content class="show-content" (focusin)="onContentFocus($event)">
       <ng-content />
     </div>
   </div>

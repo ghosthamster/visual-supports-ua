@@ -115,8 +115,8 @@ test('sort from start to finish using only the keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   const board = dialog(page);
   const card = board.locator('.movable');
+  // The game starts on its card, not on the exit.
   await expect(card).toBeVisible();
-  await page.keyboard.press('Tab');
   for (let i = 0; i < 4; i++) {
     await expect(card).toBeFocused();
     const index = await binFor(card);
@@ -127,7 +127,8 @@ test('sort from start to finish using only the keyboard', async ({ page }) => {
     await expect(board.locator('.bin').nth(index)).toBeFocused();
     await page.keyboard.press('Enter');
   }
-  await expect(board.getByRole('button', { name: 'Ще раз' })).toBeFocused();
+  await expect(board.getByRole('button', { name: 'Ще раз' })).toBeVisible();
+  await expect(board.getByRole('group', { name: 'Готово!' })).toBeFocused();
 });
 
 test('sorting supports dragging, tapping and three bins on a tablet', async ({ page }) => {
@@ -563,7 +564,8 @@ test('a sequence is played by tapping: a wrong place returns the card, then it i
   }
   await expect(doneText(board)).toBeVisible();
   await expect(board.getByRole('button', { name: 'Наступна' })).toHaveCount(0);
-  await expect(board.getByRole('button', { name: 'Ще раз' })).toBeFocused();
+  await expect(board.getByRole('button', { name: 'Ще раз' })).toBeVisible();
+  await expect(board.getByRole('group', { name: 'Готово!' })).toBeFocused();
   await board.getByRole('button', { name: 'Ще раз' }).click();
   await expect(board.locator('.slot.filled')).toHaveCount(0);
   await expect(board.locator('.movable')).toHaveCount(steps.length);
@@ -595,7 +597,8 @@ test('a sequence is played from start to finish using only the keyboard', async 
     await expect(slots.nth(i)).toHaveAttribute('aria-label', `${i + 1} ${steps[i].label}`);
   }
   await expect(doneText(board)).toBeVisible();
-  await expect(board.getByRole('button', { name: 'Ще раз' })).toBeFocused();
+  await expect(board.getByRole('button', { name: 'Ще раз' })).toBeVisible();
+  await expect(board.getByRole('group', { name: 'Готово!' })).toBeFocused();
   await expect(board.locator('[role=status]').last()).toContainText('Готово!');
 });
 

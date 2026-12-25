@@ -155,7 +155,7 @@ describe('FirstThenBoard', () => {
     expect(cells[1].classList.contains('is-next-highlight')).toBe(true);
     expect(fixture.nativeElement.querySelector('.celebration-overlay')).toBeNull();
 
-    // Mark all steps done -> false->true transition shows celebration overlay and focuses «Ще раз».
+    // Mark all steps done -> false->true transition shows celebration overlay and focuses its words.
     const allDoneBoard: Board = {
       ...board,
       items: board.items.map((item) => ({ ...item, done: true })),
@@ -167,11 +167,11 @@ describe('FirstThenBoard', () => {
     expect(celebration).toBeTruthy();
     expect(celebration.getAttribute('aria-live')).toBeNull();
     const heading = celebration.querySelector('.celebration-heading') as HTMLElement;
-    expect(heading.getAttribute('aria-live')).toBe('polite');
     expect(heading.textContent?.trim()).toBe('Усе зроблено! Молодець!');
 
     const resetBtn = celebration.querySelector('.celebration-reset-btn') as HTMLButtonElement;
-    expect(doc.activeElement).toBe(resetBtn);
+    // Not «Ще раз»: one more press of the key must not take the reward away.
+    expect(doc.activeElement).toBe(heading);
     resetBtn.click();
     expect(onResetAll).toHaveBeenCalledTimes(1);
     expect(onToggle).not.toHaveBeenCalled();

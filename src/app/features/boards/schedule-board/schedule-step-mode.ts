@@ -44,7 +44,7 @@ import { ScheduleStep } from './schedule-now-next';
       <!-- While the shared celebration overlay is up it is the finish screen. -->
       @if (!showCelebration()) {
         <div class="step-empty step-finish">
-          <p class="step-empty-title" role="status">Усі кроки виконано</p>
+          <p class="step-empty-title" role="status" data-start>Усі кроки виконано</p>
           <div class="step-actions step-actions--finish">
             <!-- Two choices are enough for a child. -->
             <app-kid-return />
@@ -52,7 +52,6 @@ import { ScheduleStep } from './schedule-now-next';
               <button type="button" class="step-btn step-btn--back" (click)="back()">Назад</button>
             }
             <button
-              #againBtn
               type="button"
               class="step-btn"
               [class.step-btn--next]="!kid()"
@@ -130,7 +129,13 @@ import { ScheduleStep } from './schedule-now-next';
         >
           Назад
         </button>
-        <button #nextBtn type="button" class="step-btn step-btn--next" (click)="onNext($event)">
+        <button
+          #nextBtn
+          type="button"
+          class="step-btn step-btn--next"
+          data-start
+          (click)="onNext($event)"
+        >
           Готово, далі
         </button>
       </div>
@@ -161,7 +166,6 @@ export class ScheduleStepMode {
   protected readonly reducedMotion = reducedMotionSignal();
   private readonly backBtn = viewChild<ElementRef<HTMLButtonElement>>('backBtn');
   private readonly nextBtn = viewChild<ElementRef<HTMLButtonElement>>('nextBtn');
-  private readonly againBtn = viewChild<ElementRef<HTMLButtonElement>>('againBtn');
 
   /**
    * Where the teacher moved to; null follows the board's done state (start or resume). An edit in
@@ -238,10 +242,8 @@ export class ScheduleStepMode {
       }
       this.previousDone = done;
     });
-    // Keyboard focus follows the active button: the finish screen swaps the buttons.
-    effect(() => this.againBtn()?.nativeElement.focus());
-    // Take focus from the dialog's exit button, or from the adult's view list the step view was
-    // just chosen in, so Space/Enter/arrows go on instead of pressing or reopening those.
+    // Take focus from the adult's view list the step view was just chosen in, so Space/Enter/arrows
+    // go on instead of reopening it. The finish screen has its start on its words, not on «Ще раз».
     effect(() => {
       if (this.nextBtn()) this.focusNextIfLost();
     });
@@ -259,7 +261,6 @@ export class ScheduleStepMode {
         !active ||
         active === this.document.body ||
         active instanceof HTMLDialogElement ||
-        active.classList.contains('show-btn--exit') ||
         active.closest('app-schedule-view-switch')
       ) {
         button.nativeElement.focus({ preventScroll: true });
@@ -326,11 +327,7 @@ export class ScheduleStepMode {
       return;
     // Space and Enter on a focused button press that button (exit, «Назад», «Ще раз»).
     const activatesFocused = event.key !== 'ArrowRight' && event.key !== 'ArrowLeft';
-    if (activatesFocused && target?.closest('button, a[href]')) {
-      // The browser presses it; a held key must not repeat the press and race through the steps.
-      if (event.repeat) event.preventDefault();
-      return;
-    }
+    if (activatesFocused && target?.closest('button, a[href]')) return;
     event.preventDefault();
     if (event.repeat) return;
     if (this.finished()) {

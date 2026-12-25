@@ -6,7 +6,7 @@
     [class.is-paused]="paused()"
   >
     <div class="disc-block">
-      <div class="disc-wrap" role="timer" aria-live="off" [attr.aria-label]="timerLabel()">
+      <div class="disc-wrap" data-start role="timer" aria-live="off" [attr.aria-label]="timerLabel()">
         <svg class="disc" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
           <circle class="track" cx="100" cy="100" r="95" />
           @if (!done()) {

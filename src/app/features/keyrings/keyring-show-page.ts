@@ -28,7 +28,7 @@ import { symbolImageUrls } from './keyring-images';
       @if (!current.cards.length) {
         <p role="status">У наборі ще немає карток.</p>
       }
-      <ul class="cards" [style.font-family]="fontStack(current)">
+      <ul class="cards" data-one-press [style.font-family]="fontStack(current)">
         @for (card of current.cards; track card.id) {
           <li>
             <button type="button" class="card" (click)="speak(card)">

@@ -100,6 +100,7 @@
 }
 
 .disc-wrap {
+  border-radius: 50%; // Its focus ring goes round the disc.
   position: relative;
   width: var(--disc-size);
   height: var(--disc-size);

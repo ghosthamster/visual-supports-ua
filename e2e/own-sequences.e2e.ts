@@ -84,7 +84,8 @@ test('a teacher’s schedule with photos is played in its own strict order', asy
     page,
     DISHES.map(({ label }) => label),
   );
-  await expect(board.getByRole('button', { name: 'Ще раз' })).toBeFocused();
+  await expect(board.getByRole('button', { name: 'Ще раз' })).toBeVisible();
+  await expect(board.getByRole('group', { name: 'Готово!' })).toBeFocused();
 });
 
 test('own schedules go first, then the ready sequences', async ({ page }) => {
