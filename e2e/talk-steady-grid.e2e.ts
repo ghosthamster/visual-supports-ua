@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import type { TalkBoard } from '../src/app/core/talk-board';
 import { expect, horizontalOverflow, openTalkSettings, test } from './fixtures';
 import { storeSchedule } from './own-schedule';
+import { storeTalkBoards, talkBoard } from './talk-helpers';
 
 /** The child finds a word by its place, so nothing may move the grid while a sentence grows. */
 
@@ -161,6 +162,89 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
   });
 }
 
+const LABELS = 'я,хочу,ще,так,ні,стоп,їсти,пити,туалет,гратися,допоможи,готово'.split(',');
+const twelve = (id: string, title: string, more: Partial<TalkBoard> = {}) =>
+  talkBoard(id, title, LABELS, {
+    size: '3×4',
+    cells: LABELS.map((label) => ({ label, symbolId: `photo:none-${label}` })),
+    ...more,
+  });
+
+for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+  test.describe(`the way to other boards on ${name}`, () => {
+    test.use({ viewport, hasTouch: true });
+
+    for (const large of [false, true]) {
+      test(`takes nothing from the grid and moves no word, large text: ${large}`, async ({
+        page,
+      }) => {
+        await page.goto('/');
+        await expect(page.getByRole('heading', { level: 1, name: 'Мої дошки' })).toBeVisible();
+        const open = async () => {
+          await page.goto('/talk/one/show');
+          if (large) {
+            await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+          }
+          await expect(page.locator('app-talk-show .grid')).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+        };
+        await storeTalkBoards(page, twelve('one', 'Перша'));
+        await open();
+        const alone = await cells(page);
+        const box = await gridBox(page);
+
+        await storeTalkBoards(
+          page,
+          twelve('two', 'Друга', { createdAt: 2 }),
+          twelve('three', 'Третя', { createdAt: 3, sentence: false }),
+        );
+        await open();
+        const opener = page.getByRole('button', { name: 'Інші дошки' });
+        await expect(opener).toBeVisible();
+        const place = await opener.boundingBox();
+        expect(place!.height).toBeGreaterThanOrEqual(44);
+        expect(place!.width).toBeGreaterThanOrEqual(44);
+        const steady = async () => {
+          expect(await cells(page)).toEqual(alone);
+          expect(await gridBox(page)).toEqual(box);
+          expect(await opener.boundingBox()).toEqual(place);
+          expect(await horizontalOverflow(page)).toBe(0);
+        };
+        await steady();
+        await tapWord(page, alone[0]);
+        await expect(words(page)).toHaveCount(1);
+
+        const picker = page.getByRole('dialog', { name: 'Дошки', exact: true });
+        const goTo = async (title: string) => {
+          await opener.tap();
+          await expect(picker).toBeVisible();
+          expect(await picker.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+          await page.waitForTimeout(600); // A choice under the opener is kept from a burst of taps.
+          await picker.getByRole('button', { name: title, exact: true }).tap();
+          await expect(picker).toBeHidden();
+          await page.waitForTimeout(600);
+        };
+        await goTo('Друга');
+        await steady();
+        await tapWord(page, alone[1]);
+        await expect(words(page)).toHaveCount(2);
+        await steady();
+        const bar = (await page.getByRole('status', { name: 'Слова' }).boundingBox())!;
+        for (const corner of [...(await cornerButtons(page)), place!]) {
+          const apart = bar.x + bar.width <= corner.x || bar.y >= corner.y + corner.height;
+          expect(apart, 'no word under a corner button').toBe(true);
+        }
+        // The button stays also where the board has no sentence.
+        await goTo('Третя');
+        expect(await opener.boundingBox()).toEqual(place);
+        await goTo('Перша');
+        await steady();
+        expect(await wordTexts(page)).toEqual(['я', 'хочу']);
+      });
+    }
+  });
+}
+
 /** Stores a full 4×6 board with pictures; the fourth word is a long one. */
 async function openFullBoard(page: Page, sentence: boolean) {
   const words =
@@ -179,20 +263,7 @@ async function openFullBoard(page: Page, sentence: boolean) {
     createdAt: 1,
     updatedAt: 1,
   };
-  await page.evaluate(
-    (board) =>
-      new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open('visual-supports-ua');
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const tx = open.result.transaction('talkBoards', 'readwrite');
-          tx.objectStore('talkBoards').put(board);
-          tx.oncomplete = () => (open.result.close(), resolve());
-          tx.onerror = () => reject(tx.error);
-        };
-      }),
-    board,
-  );
+  await storeTalkBoards(page, board);
   await page.goto('/talk/full/show');
   await expect(page.locator('app-talk-show .grid .card-image')).toHaveCount(24);
   await page.evaluate(() => document.fonts.ready);

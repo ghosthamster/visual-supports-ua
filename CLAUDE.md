@@ -237,6 +237,11 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     and go under the finger. `e2e/talk-steady-grid.e2e.ts` checks five screens, also with 200 % text.
     Its rows are as high as their words need and share the rest, so that all are in view on a phone;
     where they cannot be, a sign over the grid shows that there is more below.
+  - The way to other communication boards (`talk-boards-show.ts`, used by the show page and the editor) is
+    not a navigation: Back and exit leave from any board at once, and the sentence lives only in memory.
+    Each word holds its recording itself, and the pictures of visited boards are kept until the show
+    ends. In a child session it offers only the boards that are tiles, and the one that was opened.
+    Its button is the leftmost in the corner, and `--corner` in `talk-show.scss` counts its width.
   - On a token board in show mode the reward and all tokens are in view, and giving or taking one
     moves nothing (`e2e/token-show.e2e.ts`): «Ще раз» of a board opened finished has a place of its own.
     Sizes in `rem` there have a limit in container units, for 200 % text; the reward's name is sized by

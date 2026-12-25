@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +8,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   output,
   signal,
@@ -24,13 +26,17 @@ import { grid, TalkBoard, TalkCell } from '../../core/talk-board';
 import { ShowBoard } from '../boards/show-board/show-board';
 import { SymbolCard } from '../boards/symbol-card/symbol-card';
 import { getFitzgeraldSpecForGroup } from '../card-sets/card-sets.data';
+import { TalkBoardPicker } from './talk-board-picker';
 
 /** One word of the sentence: what the cell said and showed when it was tapped. */
 export interface SentenceWord {
   index: number;
   label: string;
   symbolId: string;
-  recordingId?: string;
+  /** The teacher's recording itself: on another board the word is said with it too. */
+  recording?: Blob | Promise<Blob | undefined>;
+  /** The board it was tapped on. */
+  boardId?: string;
 }
 
 export class SentenceStrip {
@@ -45,15 +51,9 @@ export class SentenceStrip {
       .map((word) => word.label)
       .join(' '),
   );
-  readonly selected = computed(() => this.entries().at(-1)?.index ?? null);
+  readonly last = computed(() => this.entries().at(-1));
 
-  tap(index: number, cell: Pick<TalkCell, 'label' | 'symbolId' | 'recordingId'>, collect: boolean) {
-    const word: SentenceWord = {
-      index,
-      label: cell.label,
-      symbolId: cell.symbolId,
-      recordingId: cell.recordingId,
-    };
+  tap(word: SentenceWord, collect: boolean) {
     this.erased.set(null);
     this.entries.update((words) => (collect ? [...words, word] : [word]));
   }
@@ -80,7 +80,7 @@ export class SentenceStrip {
 
 @Component({
   selector: 'app-talk-show',
-  imports: [HideBrokenPicture, ShowBoard, SymbolCard],
+  imports: [HideBrokenPicture, ShowBoard, SymbolCard, TalkBoardPicker],
   providers: [UkSpeechService],
   template: `
     <app-show-board
@@ -89,10 +89,28 @@ export class SentenceStrip {
       (speechEnabledChange)="changeSound($event)"
       (exit)="exit.emit()"
     >
-      <div class="stage">
+      @if (canSwitch()) {
+        <button
+          showToolbar
+          type="button"
+          class="switch"
+          aria-label="Інші дошки"
+          aria-haspopup="dialog"
+          title="Інші дошки"
+          (contextmenu)="$event.preventDefault()"
+          (click)="picker.open($event)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M8 3h11a2 2 0 0 1 2 2v9" />
+            <rect x="3" y="7" width="14" height="14" rx="2" />
+            <path d="M3 14h14M10 7v14" />
+          </svg>
+        </button>
+      }
+      <div class="stage" [class.switchable]="canSwitch()">
         <div class="strip" [class.sentence]="board().sentence">
           <output aria-label="Слова" #words [attr.tabindex]="scrolls() ? 0 : null">
-            @for (word of strip.words(); track $index; let first = $first) {
+            @for (word of strip().words(); track $index; let first = $first) {
               <span class="word" [class.with-picture]="!!images().get(word.symbolId)">
                 @if (images().get(word.symbolId); as url) {
                   <img appHideBroken [src]="url" alt="" crossorigin="anonymous" draggable="false" />
@@ -108,14 +126,14 @@ export class SentenceStrip {
             <div class="actions">
               <button
                 class="vs-btn"
-                [disabled]="!board().sound || !strip.text()"
+                [disabled]="!board().sound || !strip().text()"
                 (click)="saySentence()"
               >
                 Сказати
               </button>
               <button
                 class="vs-btn vs-btn--secondary"
-                [disabled]="!strip.text()"
+                [disabled]="!strip().text()"
                 (click)="removeLast($event, erase)"
               >
                 Стерти останнє
@@ -124,14 +142,14 @@ export class SentenceStrip {
               <button
                 #erase
                 class="vs-btn vs-btn--secondary"
-                [disabled]="!strip.text() && !strip.canRestore()"
+                [disabled]="!strip().text() && !strip().canRestore()"
                 (click)="clearOrRestore($event)"
               >
-                {{ strip.canRestore() ? 'Повернути' : 'Стерти' }}
+                {{ strip().canRestore() ? 'Повернути' : 'Стерти' }}
               </button>
             </div>
             <span class="sr-only" role="status">{{
-              strip.canRestore() ? 'Речення стерто. Його можна повернути.' : ''
+              strip().canRestore() ? 'Речення стерто. Його можна повернути.' : ''
             }}</span>
           }
         </div>
@@ -141,7 +159,7 @@ export class SentenceStrip {
           [style.--columns]="layout().columns"
           [style.--rows]="layout().rows"
         >
-          @for (cell of visible(); track $index; let i = $index) {
+          @for (cell of visible(); track board().id + $index; let i = $index) {
             @if (cell) {
               <app-symbol-card
                 mode="show"
@@ -151,8 +169,8 @@ export class SentenceStrip {
                 [stepColor]="cell.group ? color(cell.group).color : ''"
                 [imageUrl]="images().get(cell.symbolId) ?? null"
                 [labelOnly]="!images().get(cell.symbolId)"
-                [selected]="strip.selected() === i"
-                [class.active]="strip.selected() === i"
+                [selected]="selected() === i"
+                [class.active]="selected() === i"
                 [class.long]="cell.label.length > 16"
                 (activate)="tap(i, cell)"
               />
@@ -166,6 +184,13 @@ export class SentenceStrip {
             <path d="m6 9 6 6 6-6" />
           </svg>
         }
+        <span class="sr-only" role="status">{{ opened() }}</span>
+        <app-talk-board-picker
+          #picker
+          [boards]="boards()"
+          [current]="board().id"
+          (picked)="switchTo($event)"
+        />
       </div>
     </app-show-board>
   `,
@@ -175,7 +200,12 @@ export class SentenceStrip {
 })
 export class TalkShow {
   readonly board = input.required<TalkBoard>();
+  /** By symbol id: the pictures of this board and of every word in the sentence. */
   readonly images = input.required<Map<string, string>>();
+  /** The boards to choose from, this one included. */
+  readonly boards = input<readonly TalkBoard[]>([]);
+  /** Puts another board into `board`; false when it could not. */
+  readonly openBoard = input<(id: string) => Promise<boolean>>();
   readonly exit = output<void>();
   readonly soundChange = output<boolean>();
   private readonly speech = inject(UkSpeechService);
@@ -194,7 +224,27 @@ export class TalkShow {
   protected readonly silentNote = computed(() =>
     this.board().sound ? silentWordsNote(this.speech.silent(this.unrecorded())) : '',
   );
-  protected readonly strip = new SentenceStrip();
+  private readonly sentence = new SentenceStrip();
+  private readonly singleWord = new SentenceStrip();
+  /**
+   * A board that builds no sentences looks and works as always, also on the way between two that do:
+   * the sentence waits, and is there again on the next board with a strip.
+   */
+  protected readonly strip = computed(() =>
+    this.board().sentence ? this.sentence : this.singleWord,
+  );
+  protected readonly selected = computed(() => {
+    const word = this.strip().last();
+    return word?.boardId === this.board().id ? word.index : null;
+  });
+  private readonly injector = inject(Injector);
+  private readonly picker = viewChild.required(TalkBoardPicker);
+  private opening = false;
+  protected readonly canSwitch = computed(() =>
+    this.boards().some(({ id }) => id !== this.board().id),
+  );
+  /** For a screen reader: which board is there now. */
+  protected readonly opened = signal('');
   protected readonly color = getFitzgeraldSpecForGroup;
   private readonly eraseTaps = new RepeatedTap();
   private readonly words = viewChild.required<ElementRef<HTMLElement>>('words');
@@ -212,7 +262,7 @@ export class TalkShow {
       if (this.board().sound) this.voices.keep(this.unrecorded());
     });
     afterRenderEffect(() => {
-      this.strip.words();
+      this.strip().words();
       this.silentNote(); // It takes some of the bar's width.
       this.showNewestWord();
     });
@@ -243,8 +293,36 @@ export class TalkShow {
   }
 
   protected tap(index: number, cell: TalkCell) {
-    this.strip.tap(index, cell, this.board().sentence);
+    const { id, sentence } = this.board();
+    const { label, symbolId } = cell;
+    const recording = this.clips.get(cell.recordingId);
+    this.strip().tap({ index, label, symbolId, recording, boardId: id }, sentence);
     this.speak(cell.label, cell.recordingId);
+  }
+
+  protected async switchTo(id: string) {
+    const open = this.openBoard();
+    if (!open || this.opening) return;
+    this.opening = true;
+    const done = await open(id);
+    this.opening = false;
+    if (!done) {
+      this.picker().fail();
+      return;
+    }
+    this.singleWord.clear();
+    // `board` has the new one only after this render.
+    afterNextRender(
+      () => {
+        this.opened.set(`Дошка «${this.board().title}»`);
+        this.picker().close();
+        // On to the words, past the corner buttons and the sentence.
+        const grid = this.cells().nativeElement;
+        grid.scrollTop = 0;
+        grid.querySelector('button')?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected speak(text: string, recordingId?: string) {
@@ -259,20 +337,22 @@ export class TalkShow {
   protected saySentence() {
     this.speech.setEnabled(this.board().sound);
     this.speech.speak({
-      text: this.strip.text(),
-      parts: this.strip.words().map((word) => ({
-        text: word.label,
-        recording: this.clips.get(word.recordingId),
-      })),
+      text: this.strip().text(),
+      parts: this.strip()
+        .words()
+        .map((word) => ({
+          text: word.label,
+          recording: word.recording,
+        })),
     });
   }
 
   protected removeLast(event: Event, erase: HTMLElement) {
     if (this.eraseTaps.isRepeat(event, 'last')) return;
     // After the only word this button is off and would lose the focus: «Повернути» takes it.
-    if (this.strip.words().length === 1) erase.focus();
+    if (this.strip().words().length === 1) erase.focus();
     this.speech.stop();
-    this.strip.removeLast();
+    this.strip().removeLast();
   }
 
   /**
@@ -281,17 +361,19 @@ export class TalkShow {
    */
   protected ignoreHeldKey(event: Event) {
     const { repeat, target } = event as KeyboardEvent;
-    if (repeat && target instanceof Element && target.closest('.stage')) event.preventDefault();
+    if (repeat && target instanceof Element && target.closest('.stage, .switch')) {
+      event.preventDefault();
+    }
   }
 
   /** «Стерти» turns into «Повернути» until the next word: a slip must not cost the sentence. */
   protected clearOrRestore(event: Event) {
     if (this.eraseTaps.isRepeat(event, 'all')) return;
-    if (this.strip.canRestore()) {
-      this.strip.restore();
+    if (this.strip().canRestore()) {
+      this.strip().restore();
       return;
     }
     this.speech.stop();
-    this.strip.clear();
+    this.strip().clear();
   }
 }

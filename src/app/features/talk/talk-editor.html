@@ -102,6 +102,9 @@
               (change)="update({ sentence: !current.sentence })"
             />Складати речення</label
           >
+          @if (current.sentence) {
+            <small>Щоб речення продовжувалося на іншій дошці, увімкніть це й на ній.</small>
+          }
         </div>
         @if (current.sound) {
           <p>
@@ -250,7 +253,7 @@
     </dialog>
   </div>
   @if (showing()) {
-    <app-talk-show
+    <app-talk-boards-show
       [board]="current"
       [images]="images()"
       (soundChange)="update({ sound: $event })"
