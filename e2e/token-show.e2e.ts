@@ -160,6 +160,7 @@ for (const count of [3, 5, 10]) {
         await page.setViewportSize({ width, height });
         const at = `${width}×${height}`;
         await expect(page.getByRole('button', { name: 'До вибору' })).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
         await expect.poll(() => problems(page), { message: at }).toEqual([]);
         const start = await places(page);
         await page.locator('.token-slot').last().click();

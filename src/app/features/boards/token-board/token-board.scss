@@ -206,7 +206,8 @@
   &--print { cursor: default; border-width: 0.6mm; &:hover { transform: none; } }
 }
 
-.mode-show .token-slot { border-width: clamp(3px, 0.45vmin, 6px); padding: clamp(0.4rem, 1vmin, 1.2rem); }
+/* The padding leaves room for the dot of an empty place, or that would be taller than a filled one. */
+.mode-show .token-slot { border-width: clamp(3px, 0.45vmin, 6px); padding: min(clamp(0.4rem, 1vmin, 1.2rem), 2.6cqmin); }
 
 .velcro-center {
   width: 16px;
