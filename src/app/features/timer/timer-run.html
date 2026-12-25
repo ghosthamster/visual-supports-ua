@@ -5,8 +5,10 @@
     [class.has-digits]="digitsShown() && !done()"
     [class.is-paused]="paused()"
   >
-    <div class="disc-block">
-      <div class="disc-wrap" data-start role="timer" aria-live="off" [attr.aria-label]="timerLabel()">
+    <!-- The start of the focus: not the timer itself, whose name changes every second. A screen reader
+         would say each change of what has the focus. -->
+    <div class="disc-block" data-start role="group" aria-label="Таймер">
+      <div class="disc-wrap" role="timer" aria-live="off" [attr.aria-label]="timerLabel()">
         <svg class="disc" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
           <circle class="track" cx="100" cy="100" r="95" />
           @if (!done()) {

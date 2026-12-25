@@ -173,7 +173,9 @@ test('games, the timer and scales start on the first card or the heading', async
 
   await page.goto('/timer');
   await page.getByRole('button', { name: 'Запустити таймер' }).click();
-  await expect(page.getByRole('timer')).toBeFocused();
+  // Not the timer itself: its name changes every second, and a screen reader would say each change.
+  await expectFocus(page, /^div: Таймер$/);
+  await expect(page.getByRole('timer')).not.toBeFocused();
 
   await page.goto('/scales');
   await page.getByRole('button', { name: /голос/i }).first().click();
@@ -192,28 +194,23 @@ test('a second press at the end of a game keeps its reward', async ({ page }) =>
   await page.getByLabel('Кількість пар').selectOption({ label: '2' });
   await page.getByRole('button', { name: 'Почати гру' }).click();
   const cards = page.locator('.show-stage .card');
-  const seen = new Map<string, number>();
-  for (let i = 0; i < 4 && !(await page.locator('.star').count()); i++) {
-    await cards.nth(i).press('Enter');
-    const name = (await cards.nth(i).getAttribute('aria-label'))!.split(',')[0];
-    const twin = seen.get(name);
-    if (twin === undefined) seen.set(name, i);
-    if (i === 1) await page.waitForTimeout(1500);
+  const label = async (i: number) => (await cards.nth(i).getAttribute('aria-label')) ?? '';
+  await expect(cards).toHaveCount(4);
+  for (const [first, second] of [
+    [0, 1],
+    [0, 2],
+    [0, 3],
+    [1, 2],
+    [1, 3],
+    [2, 3],
+  ]) {
+    if (/правильно/.test((await label(first)) + (await label(second)))) continue;
+    await cards.nth(first).press('Enter');
+    await cards.nth(second).press('Enter');
+    // Two different cards turn over again by themselves.
+    await expect.poll(() => label(second)).toMatch(/^Картка|правильно/);
   }
-  for (const twin of [0, 1, 2, 3]) {
-    if (await page.getByRole('button', { name: 'Ще раз' }).count()) break;
-    const names: string[] = [];
-    for (let i = 0; i < 4; i++) {
-      if (/правильно/.test((await cards.nth(i).getAttribute('aria-label'))!)) continue;
-      if (i === twin) continue;
-      await cards.nth(twin).press('Enter');
-      await cards.nth(i).press('Enter');
-      names.push((await cards.nth(i).getAttribute('aria-label'))!);
-      if (/правильно/.test(names.at(-1)!)) break;
-      await page.waitForTimeout(1500);
-    }
-  }
-  const again = page.getByRole('button', { name: 'Ще раз' });
+  const again = page.getByRole('button', { name: 'Ще раз', exact: true });
   await expect(again).toBeVisible();
   await expectFocus(page, /^div: Готово!/);
   await page.keyboard.press('Enter');
@@ -297,7 +294,7 @@ test('a child comes back to the tile it opened', async ({ page }) => {
   const timer = page.locator('.kid-tile').filter({ hasText: 'хв' });
   await timer.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('timer')).toBeFocused();
+  await expectFocus(page, /^div: Таймер$/);
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/kid$/);
   await expect(timer).toBeFocused();

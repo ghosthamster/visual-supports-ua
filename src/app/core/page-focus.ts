@@ -3,6 +3,8 @@ import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 
 /** What finds the same control again when its page is drawn anew. */
 const MARKS = ['data-tile', 'href', 'id'] as const;
+/** Never focused on the way back: a tablet would open its keyboard. */
+const FIELD = 'input, select, textarea, [contenteditable]';
 interface Used {
   mark: (typeof MARKS)[number];
   value: string;
@@ -54,7 +56,7 @@ export class PageFocus {
   }
 
   private describe(active: Element | null): Used | undefined {
-    if (!active?.closest('main')) return undefined;
+    if (!active?.closest('main') || active.matches(FIELD)) return undefined;
     for (const mark of MARKS) {
       const value = active.getAttribute(mark);
       if (value) return { mark, value, nth: this.all(mark, value).indexOf(active) };

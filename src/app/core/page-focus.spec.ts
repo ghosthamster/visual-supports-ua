@@ -25,7 +25,7 @@ class List {
 
 @Component({
   template: `<h1>Запис</h1>
-    <input /><button>Зберегти</button>`,
+    <input id="name" /><button>Зберегти</button>`,
 })
 class Item {}
 
@@ -120,6 +120,17 @@ describe('PageFocus', () => {
     root().querySelector<HTMLElement>('#gone')!.focus();
     await router.navigateByUrl('/item/1');
     await back();
+    expect(active()?.localName).toBe('h1');
+  });
+
+  it('comes back to the heading, not to a field that had the focus', async () => {
+    await router.navigateByUrl('/item/1');
+    await settle();
+    root().querySelector<HTMLElement>('#name')!.focus();
+    await router.navigateByUrl('/list');
+    TestBed.inject(Location).back();
+    await vi.waitFor(() => expect(router.url).toBe('/item/1'));
+    await settle();
     expect(active()?.localName).toBe('h1');
   });
 

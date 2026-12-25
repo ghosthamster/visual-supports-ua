@@ -83,7 +83,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - after any other change of page `PageFocus` (`core/page-focus.ts`) fills a lost focus: the new page's
     `h1`, or on the way back (Back, `replaceUrl`) the link or tile that was used, found by its `href`,
     `data-tile` or `id`. So a page needs an `h1`, and an address replaced by hand needs no focus code. It
-    takes the focus from nobody, scrolls nothing and ignores filters and `#` links;
+    takes the focus from nobody, scrolls nothing and ignores filters and `#` links. A field never gets it;
   - a ticked step gets paler by its frame, picture and heading, never by `opacity` on its words.
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
@@ -231,7 +231,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     (`isAssistiveClick`) always goes ahead. An e2e test that taps the same control twice waits 600 ms.
   - A press too many harms nothing in show mode. `ShowBoard` starts on the first open card or a heading,
     never on the exit; a view marks another place with `data-start` (a control, a heading, or what holds
-    its cards). It goes there again when a pressed button leaves the page with the focus. At an end the focus
+    its cards). Never on an element whose name changes by itself, as the timer's: a screen reader says each change. It goes there again when a pressed button leaves the page with the focus. At an end the focus
     goes to the words («Молодець!», «Готово!»), never to a button that starts anew or leaves.
   - A held Enter is one press: `ignoreHeldKeys` (`core/held-key.ts`) drops its repeats inside
     `[data-one-press]` (every `ShowBoard`, `/kid`), and anywhere once the focus has moved. A child's view

@@ -97,10 +97,10 @@
   justify-items: center;
   gap: 0.75rem;
   min-width: 0;
+  border-radius: 1rem; // For its focus ring.
 }
 
 .disc-wrap {
-  border-radius: 50%; // Its focus ring goes round the disc.
   position: relative;
   width: var(--disc-size);
   height: var(--disc-size);
