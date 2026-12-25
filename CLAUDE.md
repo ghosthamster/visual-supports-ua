@@ -42,18 +42,18 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
 
 ## Layout
 
-| Path                          | What lives there                                                                                                           |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `src/app/app.routes.ts`       | Top-level routes. Every section is lazy (`loadComponent` / `loadChildren`).                                                |
-| `src/app/app.html`, `app.ts`  | Shell, main nav and the «Більше» menu                                                                                      |
-| `src/app/core/`               | Models (`models.ts`, `keyring.ts`, `passport.ts`, `number-shapes.ts`, …), Dexie DB (`db.ts`), title/canonical strategy     |
-| `src/app/core/services/`      | Settings, backup, speech/audio, symbol search, vocabulary loading, …                                                       |
-| `src/app/features/<section>/` | One folder per section: pages, print views, specs                                                                          |
-| `src/app/data/`               | Ukrainian vocabulary (`vocabulary-uk.ts`, lazy) and the generated slim pin index                                           |
-| `public/audio/`               | Pre-generated MP3s (`uk/`) plus `manifest.json`                                                                            |
-| `scripts/`                    | Build steps and generators. Each has a `*.test.mjs`.                                                                       |
-| `e2e/`                        | Playwright specs, including `a11y.e2e.ts` (axe in day/night/contrast themes)                                               |
-| `.github/workflows/ci.yml`    | build, pwa (service worker, CSP), 4 e2e shards, webkit and 2 firefox shards, then deploy (never over a newer live version) |
+| Path                          | What lives there                                                                                                       |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `src/app/app.routes.ts`       | Top-level routes. Every section is lazy (`loadComponent` / `loadChildren`).                                            |
+| `src/app/app.html`, `app.ts`  | Shell, main nav and the «Більше» menu                                                                                  |
+| `src/app/core/`               | Models (`models.ts`, `keyring.ts`, `passport.ts`, `number-shapes.ts`, …), Dexie DB (`db.ts`), title/canonical strategy |
+| `src/app/core/services/`      | Settings, backup, speech/audio, symbol search, vocabulary loading, …                                                   |
+| `src/app/features/<section>/` | One folder per section: pages, print views, specs                                                                      |
+| `src/app/data/`               | Ukrainian vocabulary (`vocabulary-uk.ts`, lazy) and the generated slim pin index                                       |
+| `public/audio/`               | Pre-generated MP3s (`uk/`) plus `manifest.json`                                                                        |
+| `scripts/`                    | Build steps and generators. Each has a `*.test.mjs`.                                                                   |
+| `e2e/`                        | Playwright specs, including `a11y.e2e.ts` (axe in day/night/contrast themes)                                           |
+| `.github/workflows/ci.yml`    | build, pwa (service worker, CSP), 4 e2e, 2 webkit and 2 firefox shards, then deploy (never over a newer live version)  |
 
 ## Conventions
 
