@@ -85,6 +85,7 @@ test('save, go on after a reload, copy, delete, undo, and a new device', async (
   await erase.getByLabel('Введіть ВИДАЛИТИ для підтвердження').fill('ВИДАЛИТИ');
   await erase.getByRole('button', { name: 'Видалити всі дані' }).click();
   await expect(page.getByText('Усі локальні дані видалено.')).toBeVisible();
+  await expect(button(page, 'Видалити всі дані')).toBeFocused();
   await page.getByLabel('Файл резервної копії').setInputFiles(file);
   const review = page.getByRole('dialog', { name: 'Відновити дані' });
   await expect(review).toContainText('збережених завдань — 2');
