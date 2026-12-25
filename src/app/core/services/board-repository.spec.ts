@@ -13,6 +13,7 @@ import {
   resizeTokens,
 } from './board-repository';
 import { SettingsService } from './settings.service';
+import { saveErrorMessage, STORAGE_FULL_MESSAGE } from '../storage-errors';
 
 describe('BoardRepository', () => {
   let db: AppDb;
@@ -158,6 +159,58 @@ describe('BoardRepository', () => {
     expect(new Set(copies.map(({ id }) => id)).size).toBe(2);
     expect(await repo.get(copies[1].id)).toEqual(copies[1]);
     expect(await repo.get(board.id)).toEqual(board);
+  });
+
+  it('keeps no copy when the disk is full at the second one, and says so', async () => {
+    const profiles = TestBed.inject(ChildProfileRepository);
+    const ids: string[] = [];
+    for (const displayName of ['Лев', 'Соня', 'Тимко'])
+      ids.push(
+        (await profiles.create({ displayName, boardColor: '#ffffff', preferredSymbolSize: 'M' }))
+          .id,
+      );
+    const board = await repo.create('schedule');
+    let writes = 0;
+    const full = () => {
+      if (++writes === 2) throw new DOMException('full', 'QuotaExceededError');
+    };
+    db.boards.hook('creating', full);
+    const error = await repo.duplicateForEach(board.id, ids).catch((e: unknown) => e);
+    db.boards.hook('creating').unsubscribe(full);
+    expect(saveErrorMessage(error, '')).toBe(STORAGE_FULL_MESSAGE);
+    expect((await repo.list()).map(({ id }) => id)).toEqual([board.id]);
+  });
+
+  it('gives every copy the usual plan and the same recordings', async () => {
+    const profiles = TestBed.inject(ChildProfileRepository);
+    const ids: string[] = [];
+    for (const displayName of ['Лев', 'Соня'])
+      ids.push(
+        (await profiles.create({ displayName, boardColor: '#ffffff', preferredSymbolSize: 'M' }))
+          .id,
+      );
+    const board = await repo.create('schedule');
+    await db.recordings.put({
+      id: 'clip',
+      blob: new Blob(['x'], { type: 'audio/webm' }),
+      mimeType: 'audio/webm',
+      durationMs: 1000,
+      createdAt: 1,
+    });
+    await db.boards.update(board.id, {
+      items: [
+        { symbolId: null, label: 'басейн', done: false, cancelled: true, recordingId: 'clip' },
+        { symbolId: null, label: 'парк', done: false, replaces: true },
+      ],
+    });
+    const copies = await repo.duplicateForEach(board.id, ids);
+    for (const { items } of copies) {
+      expect(items.some(({ cancelled, replaces }) => cancelled || replaces)).toBe(false);
+      expect(items.find(({ label }) => label === 'басейн')?.recordingId).toBe('clip');
+    }
+    await repo.delete(board.id);
+    await repo.delete(copies[0].id);
+    expect(await db.recordings.get('clip')).toBeDefined();
   });
 
   it('patches only done flags so a concurrent title edit survives', async () => {
