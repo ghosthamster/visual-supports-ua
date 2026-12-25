@@ -17,6 +17,7 @@ import { BackupService } from './backup.service';
 import { BoardRepository } from './board-repository';
 import { ChildProfileRepository } from './child-profile-repository';
 import { KeyringRepository } from './keyring-repository';
+import { WorksheetRepository } from './worksheet-repository';
 import { PassportRepository } from './passport-repository';
 import { RecordingRepository } from './recording-repository';
 import { ScaleRepository } from './scale-repository';
@@ -287,7 +288,17 @@ describe('merging two devices that both went on', () => {
           keyrings.save({ ...(await keyrings.get(keyring.id))!, title: 'Зміна' }),
         async ({ keyring }) => keyrings.save((await keyrings.get(keyring.id))!),
       ],
+      [
+        'worksheets',
+        async ({ worksheet }) => saveWorksheet(worksheet.id, 'Зміна'),
+        async ({ worksheet }) => saveWorksheet(worksheet.id),
+      ],
     ];
+    const saveWorksheet = async (id: string, title?: string) => {
+      const worksheets = TestBed.inject(WorksheetRepository);
+      const stored = (await worksheets.get(id))!;
+      return worksheets.save(id, { ...stored, title: title ?? stored.title }, stored.updatedAt);
+    };
     const name = (row: object) => ('title' in row ? row.title : 'name' in row ? row.name : '');
 
     describe.each(kinds)('%s', (kind, change, touch) => {
@@ -363,6 +374,7 @@ describe('merging two devices that both went on', () => {
             confirmedScaleIds: usage.scaleIds,
             confirmedPassportIds: usage.passportIds,
             confirmedKeyringSetIds: usage.keyringSetIds,
+            confirmedWorksheetIds: usage.worksheetIds,
           });
           if (undone) expect((await undo!()).skipped).toBe(0);
         },
@@ -498,8 +510,8 @@ describe('merging two devices that both went on', () => {
     const world = await seedRichData(db);
     const file = await exported();
     await backups.clearAll();
-    expect(await question(file)).toEqual({ fresh: 9, differing: [] });
-    expect(await merge(file)).toEqual({ added: 9, replaced: [], kept: 0, copies: 0 });
+    expect(await question(file)).toEqual({ fresh: 10, differing: [] });
+    expect(await merge(file)).toEqual({ added: 10, replaced: [], kept: 0, copies: 0 });
     expect(await question(file)).toEqual({ fresh: 0, differing: [] });
     expect(await boards.get(world.boards.token.id)).toBeDefined();
   });

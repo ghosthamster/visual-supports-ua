@@ -224,6 +224,7 @@ describe('SymbolLibraryService', () => {
     await library.deleteSafely(id, {
       confirmedPassportIds: usage.passportIds,
       confirmedKeyringSetIds: usage.keyringSetIds,
+      confirmedWorksheetIds: usage.worksheetIds,
     });
     expect(await db.passports.get(passport.id)).toMatchObject({ photoId: null });
     expect((await db.keyringSets.get(keyring.id))!.cards[0]).toMatchObject({

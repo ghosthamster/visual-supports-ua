@@ -1,7 +1,10 @@
 <header class="toolbar no-print">
   <h1>Завдання</h1>
-  @if (ready()) {
+  @if (ready() && listReady()) {
     <div class="actions">
+      @if (session) {
+        <a class="vs-btn vs-btn--secondary" routerLink="/activities">Нове завдання</a>
+      }
       @if (config().kind !== 'colour' && config().kind !== 'trace') {
         <button
           type="button"
@@ -25,6 +28,16 @@
             />
           </svg>
           Перемішати ще раз
+        </button>
+      }
+      @if (!session) {
+        <button
+          type="button"
+          class="vs-btn vs-btn--secondary"
+          [attr.aria-disabled]="saving() || null"
+          (click)="save()"
+        >
+          Зберегти завдання
         </button>
       }
       <button
@@ -52,22 +65,53 @@
     <app-print-hint />
   }
 </header>
-@if (ready()) {
+@if (ready() && listReady()) {
   @let state = config();
   @let current = options();
-  <div class="types no-print" role="group" aria-label="Вид завдання">
-    @for (item of types; track item.id) {
-      <button
-        type="button"
-        class="vs-btn"
-        [class.vs-btn--secondary]="item.id !== state.kind"
-        [attr.aria-pressed]="item.id === state.kind"
-        (click)="update({ kind: item.id })"
-      >
-        {{ item.title }}
-      </button>
+  @if (session) {
+    <div class="saved-state no-print">
+      @if (justSaved) {
+        <p #savedNote tabindex="-1">
+          Завдання збережено. Воно в списку «Мої завдання», а зміни далі зберігаються самі.
+        </p>
+      }
+      <p>
+        Збережене завдання. Вид: {{ type().title }}.
+        <strong role="status">
+          @switch (session.status()) {
+            @case ('saving') {
+              Зберігаємо…
+            }
+            @case ('saved') {
+              {{ current.title.trim() ? '✓ Збережено' : 'Збережено не все' }}
+            }
+            @default {
+              Не збережено
+            }
+          }
+        </strong>
+      </p>
+      <p role="status">{{ session.note() }}</p>
+    </div>
+  } @else {
+    @if (saveError()) {
+      <p class="save-error no-print" role="alert" appRevealAlert>{{ saveError() }}</p>
     }
-  </div>
+    <app-saved-worksheets class="no-print" [sheets]="savedSheets()" [failed]="savedFailed()" />
+    <div class="types no-print" role="group" aria-label="Вид завдання">
+      @for (item of types; track item.id) {
+        <button
+          type="button"
+          class="vs-btn"
+          [class.vs-btn--secondary]="item.id !== state.kind"
+          [attr.aria-pressed]="item.id === state.kind"
+          (click)="update({ kind: item.id })"
+        >
+          {{ item.title }}
+        </button>
+      }
+    </div>
+  }
 
   <div class="workspace">
     <div class="controls no-print">
@@ -77,10 +121,16 @@
           <input
             class="vs-control"
             maxlength="48"
+            [attr.aria-describedby]="session && !current.title.trim() ? 'title-note' : null"
             [ngModel]="current.title"
             (ngModelChange)="configure({ title: $event })"
           />
         </label>
+        @if (session && !current.title.trim()) {
+          <p id="title-note">
+            Порожню назву не збережено. Поки що лишається «{{ session.title() }}».
+          </p>
+        }
         @if (state.kind === 'sort') {
           <label
             >Що сортувати
@@ -728,6 +778,14 @@
     </div>
   </div>
   <app-symbol-picker class="no-print" (picked)="picked($event)" />
+  @if (session?.problem(); as problem) {
+    <app-save-problem
+      class="no-print"
+      [message]="problem.message"
+      [action]="problem.action"
+      (act)="solve()"
+    />
+  }
 } @else {
   <p role="status">Завантажуємо малюнки…</p>
 }

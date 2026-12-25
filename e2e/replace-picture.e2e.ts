@@ -12,7 +12,15 @@ import {
 
 const OLD = 'photo:old';
 const NEW = 'photo:new';
-const STORES = ['boards', 'stories', 'talkBoards', 'scales', 'keyringSets', 'passports'] as const;
+const STORES = [
+  'boards',
+  'stories',
+  'talkBoards',
+  'scales',
+  'keyringSets',
+  'worksheets',
+  'passports',
+] as const;
 const dates = { createdAt: 1000, updatedAt: 1000 };
 const boardStyle = {
   symbolSize: 'M',
@@ -84,6 +92,16 @@ const ITEMS: Record<(typeof STORES)[number], object[]> = {
       holeCorner: 'tl',
       rounded: true,
       sides: 'single',
+      ...dates,
+    },
+  ],
+  worksheets: [
+    {
+      id: 'w',
+      title: 'Посуд',
+      kind: 'pairs',
+      pictures: [OLD, 'word:ложка', 'word:тарілка'],
+      settings: { count: 3, labels: true, seed: 1, words: false },
       ...dates,
     },
   ],
@@ -210,6 +228,7 @@ test('replaces a picture in items of every kind, and takes it back', async ({ pa
     /Шкали \(1\):\s+«Спрага»/,
     /Паспорти \(1\):\s+«Соня»/,
     /Набори карток на брелок \(1\):\s+«Прохання»/,
+    /Завдання \(1\):\s+«Посуд»/,
   ]);
   expect(await stored(page)).toEqual(before);
 

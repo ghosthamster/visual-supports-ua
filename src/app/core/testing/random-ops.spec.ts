@@ -38,6 +38,7 @@ import {
 } from '../services/board-repository';
 import { ChildProfileRepository } from '../services/child-profile-repository';
 import { KeyringRepository } from '../services/keyring-repository';
+import { WorksheetChangedError, WorksheetRepository } from '../services/worksheet-repository';
 import { PassportConflictError, PassportRepository } from '../services/passport-repository';
 import { PHOTO_CROP, PhotoService } from '../services/photo.service';
 import { newId } from '../services/record-utils';
@@ -183,6 +184,7 @@ function isExpected(error: unknown): boolean {
     error instanceof StoryConflictError ||
     error instanceof StoryDeletedError ||
     error instanceof PassportConflictError ||
+    error instanceof WorksheetChangedError ||
     error instanceof SymbolInUseError ||
     error instanceof ShareError
   ) {
@@ -200,6 +202,7 @@ function isStaleError(error: unknown): boolean {
     error instanceof StoryConflictError ||
     error instanceof StoryDeletedError ||
     error instanceof PassportConflictError ||
+    error instanceof WorksheetChangedError ||
     (error instanceof Error && /вже змінено або видалено|не знайдено/.test(error.message))
   );
 }
@@ -220,6 +223,7 @@ interface Ctx {
   scales: ScaleRepository;
   passports: PassportRepository;
   keyrings: KeyringRepository;
+  worksheets: WorksheetRepository;
   profiles: ChildProfileRepository;
   recordings: RecordingRepository;
   library: SymbolLibraryService;
@@ -255,7 +259,14 @@ async function symbolRecords(c: Ctx, max: number): Promise<SymbolRecord[]> {
 async function pickId(
   c: Ctx,
   table:
-    'boards' | 'stories' | 'talkBoards' | 'scales' | 'passports' | 'keyringSets' | 'childProfiles',
+    | 'boards'
+    | 'stories'
+    | 'talkBoards'
+    | 'scales'
+    | 'passports'
+    | 'keyringSets'
+    | 'worksheets'
+    | 'childProfiles',
   ghostChance = 0.05,
 ): Promise<string | undefined> {
   const ids = (await c.db[table].toCollection().primaryKeys()) as string[];
@@ -294,6 +305,7 @@ async function stateOf(db: AppDb): Promise<Record<string, unknown[]>> {
     scales: byId(await db.scales.toArray()),
     passports: byId(await db.passports.toArray()),
     keyringSets: byId(await db.keyringSets.toArray()),
+    worksheets: byId(await db.worksheets.toArray()),
     childProfiles: byId(await db.childProfiles.toArray()),
     settings: await db.settings.toArray(),
   };
@@ -1110,6 +1122,65 @@ const deleteKeyring: Op = {
   },
 };
 
+// ---- worksheets -------------------------------------------------------------------------------
+
+const createWorksheet: Op = {
+  name: 'worksheet.create',
+  weight: 5,
+  async run(c) {
+    const sheet = await c.worksheets.create({
+      title: label(c, 'Завдання'),
+      kind: 'sort',
+      pictures: ['word:яблуко', ...(await symbolRecords(c, 5)).map(({ id }) => id)],
+      settings: {
+        count: 4,
+        labels: true,
+        seed: 1,
+        columns: 2,
+        categories: [
+          { name: 'Одне', image: await symbolOrNull(c) },
+          { name: 'Друге', image: null },
+          { name: '', image: null },
+        ],
+        sorting: { source: 'custom', topics: [] },
+      },
+    });
+    return sheet.id;
+  },
+};
+const editWorksheet: Op = {
+  name: 'worksheet.edit',
+  weight: 7,
+  async run(c) {
+    const id = (await pickId(c, 'worksheets'))!;
+    const sheet = await c.worksheets.get(id);
+    if (!sheet) return 'missing ' + id;
+    const next = structuredClone(sheet);
+    const symbolId = await symbolOrNull(c);
+    if (symbolId && c.rnd.chance(0.6)) next.pictures.unshift(symbolId);
+    else if (c.rnd.chance(0.5)) next.settings.categories![1].image = symbolId;
+    else next.title = label(c, 'Завдання');
+    await c.worksheets.save(id, next, sheet.updatedAt);
+    return id;
+  },
+};
+const duplicateWorksheet: Op = {
+  name: 'worksheet.duplicate',
+  weight: 3,
+  async run(c) {
+    return (await c.worksheets.duplicate((await pickId(c, 'worksheets'))!)).id;
+  },
+};
+const deleteWorksheet: Op = {
+  name: 'worksheet.delete',
+  weight: 3,
+  async run(c) {
+    const id = (await pickId(c, 'worksheets'))!;
+    await maybeUndo(c, await c.worksheets.delete(id));
+    return id;
+  },
+};
+
 // ---- backup -----------------------------------------------------------------------------------
 
 const takeSnapshot: Op = {
@@ -1187,6 +1258,7 @@ async function deleteSymbolConfirmed(c: Ctx, id: string) {
     confirmedScaleIds: usage.scaleIds,
     confirmedPassportIds: usage.passportIds,
     confirmedKeyringSetIds: usage.keyringSetIds,
+    confirmedWorksheetIds: usage.worksheetIds,
   });
 }
 
@@ -1198,7 +1270,15 @@ const stalePickedSymbol: Op = {
   name: 'tabs.pickedSymbolDeleted',
   weight: 6,
   async run(c) {
-    const kind = c.rnd.pick(['board', 'talk', 'story', 'scale', 'passport', 'keyring'] as const);
+    const kind = c.rnd.pick([
+      'board',
+      'talk',
+      'story',
+      'scale',
+      'passport',
+      'keyring',
+      'worksheet',
+    ] as const);
     const ids = await symbolIds(c);
     if (!ids.length) return 'no symbols';
     const symbolId = c.rnd.pick(ids);
@@ -1256,6 +1336,19 @@ const stalePickedSymbol: Op = {
         next.cards.push({ id: newId(), symbolId, label: 'x' });
         await deleteSymbolConfirmed(c, symbolId);
         await c.keyrings.save(next);
+        break;
+      }
+      case 'worksheet': {
+        const sheet = await c.worksheets.get((await pickId(c, 'worksheets', 0))!);
+        if (!sheet) return 'no worksheet';
+        await deleteSymbolConfirmed(c, symbolId);
+        // The delete itself may have changed the sheet; tab A saves over what is stored now.
+        const { updatedAt } = (await c.worksheets.get(sheet.id))!;
+        await c.worksheets.save(
+          sheet.id,
+          { ...sheet, pictures: [symbolId, ...sheet.pictures] },
+          updatedAt,
+        );
         break;
       }
     }
@@ -1410,6 +1503,10 @@ const OPS: readonly Op[] = [
   duplicateKeyring,
   editKeyring,
   deleteKeyring,
+  createWorksheet,
+  editWorksheet,
+  duplicateWorksheet,
+  deleteWorksheet,
   takeSnapshot,
   restoreSnapshot,
   roundTrip,
@@ -1442,6 +1539,7 @@ const SERVICES = [
   ScaleRepository,
   PassportRepository,
   KeyringRepository,
+  WorksheetRepository,
   ChildProfileRepository,
   RecordingRepository,
   SymbolLibraryService,
@@ -1470,6 +1568,7 @@ function makeCtx(
     scales: get(ScaleRepository),
     passports: get(PassportRepository),
     keyrings: get(KeyringRepository),
+    worksheets: get(WorksheetRepository),
     profiles: get(ChildProfileRepository),
     recordings: get(RecordingRepository),
     library: get(SymbolLibraryService),

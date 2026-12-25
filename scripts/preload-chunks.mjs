@@ -28,7 +28,7 @@ export const ROUTE_ENTRIES = {
   '/': ['src/app/features/library/library.ts'],
   '/templates': ['src/app/features/library/templates.routes.ts'],
   '/start': ['src/app/features/start/start-page.ts'],
-  '/activities': ['src/app/features/activities/activities-page.ts'],
+  '/activities': ['src/app/features/activities/activities.routes.ts'],
   '/stories': [
     'src/app/features/stories/stories.routes.ts',
     'src/app/features/stories/stories-list-page.ts',

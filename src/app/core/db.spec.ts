@@ -27,9 +27,10 @@ describe('AppDb schema', () => {
     const db = new AppDb(name);
     try {
       await db.open();
-      expect(db.verno).toBe(8);
+      expect(db.verno).toBe(9);
       for (const { table, row } of records) expect(await db.table(table).get(row.id)).toEqual(row);
       expect(await db.voiceClips.count()).toBe(0);
+      expect(await db.worksheets.count()).toBe(0);
       const blob = await new Response('ID3voice').blob();
       await db.voiceClips.put({ file: 'abc.mp3', blob });
       expect(await (await db.voiceClips.get('abc.mp3'))?.blob.text()).toBe('ID3voice');

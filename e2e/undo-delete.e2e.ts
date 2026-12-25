@@ -123,6 +123,21 @@ const KINDS: Kind[] = [
     }),
   },
   {
+    store: 'worksheets',
+    list: '/activities',
+    thing: 'завдання',
+    returned: 'Завдання повернуто.',
+    // «Мої завдання» once there are some.
+    heading: 'авдання',
+    card: '.saved-card',
+    item: (title) => ({
+      title,
+      kind: 'pairs',
+      pictures: [PHOTO, 'word:кіт', 'word:собака'],
+      settings: { count: 3, labels: true, seed: 1, words: false },
+    }),
+  },
+  {
     store: 'passports',
     list: '/passports',
     thing: 'паспорт',

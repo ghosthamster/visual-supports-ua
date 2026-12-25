@@ -6,6 +6,7 @@ import type { Passport } from './passport';
 import type { Scale } from './scale';
 import type { ShelterPack } from './shelter-pack';
 import type { TalkBoard } from './talk-board';
+import type { Worksheet } from './worksheet';
 
 /**
  * Shared data contracts. Every feature (symbols, boards, library, backup)
@@ -204,9 +205,13 @@ export const ARASAAC_ATTRIBUTION =
  * The newest schema this app reads. Version 6 added «Тиждень» (`week`) boards; version 7 added
  * teacher recordings on story pages (`pages[].recordingId`); version 8 added `passports`;
  * version 9 added `keyringSets`; version 10 added `kidHome`; version 11 added teacher recordings on
- * board cards (`items[].recordingId`); version 12 added cancelled steps (`items[].cancelled`, `replaces`).
+ * board cards (`items[].recordingId`); version 12 added cancelled steps (`items[].cancelled`,
+ * `replaces`); version 13 added `worksheets`.
  */
-export const BACKUP_SCHEMA_VERSION = 12;
+export const BACKUP_SCHEMA_VERSION = 13;
+
+/** The first schema that has worksheets saved under a name (`worksheets`). */
+export const BACKUP_WORKSHEET_SCHEMA_VERSION = 13;
 
 /** The first schema that has cancelled steps. An older app would show them as steps to do. */
 export const BACKUP_PLAN_CHANGE_SCHEMA_VERSION = 12;
@@ -238,8 +243,8 @@ export const BACKUP_BASE_SCHEMA_VERSION = 5;
 /**
  * The schema version a file with these boards, stories, passports, keyring sets and child-screen
  * tiles needs. Older apps would import story and board recordings as unreachable clips, and would
- * drop passports, keyring sets or the child screen without a word if the number did not make them
- * refuse the file as «newer». So a file only gets version 7 to 12 when it really carries them; every other
+ * drop passports, keyring sets, worksheets or the child screen without a word if the number did not make them
+ * refuse the file as «newer». So a file only gets version 7 to 13 when it really carries them; every other
  * file keeps its old number and stays restorable on older apps.
  */
 export function backupSchemaVersionFor(
@@ -252,7 +257,9 @@ export function backupSchemaVersionFor(
   passports: readonly unknown[] = [],
   keyringSets: readonly unknown[] = [],
   kidTiles: readonly unknown[] = [],
+  worksheets: readonly unknown[] = [],
 ): number {
+  if (worksheets.length) return BACKUP_WORKSHEET_SCHEMA_VERSION;
   if (boards.some(({ items = [] }) => items.some((i) => i.cancelled || i.replaces))) {
     return BACKUP_PLAN_CHANGE_SCHEMA_VERSION;
   }
@@ -293,6 +300,8 @@ export interface BackupFile {
   passports?: Passport[];
   /** «Картки на брелок» (since schema 9); absent in files without any. */
   keyringSets?: KeyringSet[];
+  /** Worksheets saved under a name (since schema 12); absent in files without any. */
+  worksheets?: Worksheet[];
   /**
    * The tiles chosen for the child screen (since schema 10); absent when none are chosen. Whether a
    * child session is running, or anything that guards the way out of it, never goes into a file.

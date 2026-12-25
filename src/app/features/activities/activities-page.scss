@@ -27,7 +27,9 @@ p {
 }
 
 h1 {
-  font-size: var(--text-2xl);
+  /* With 200 % text the word must still fit a phone. */
+  font-size: min(var(--text-2xl), 14vw);
+  overflow-wrap: anywhere;
 }
 h2 {
   font-size: var(--text-xl);
@@ -76,6 +78,22 @@ section,
   gap: var(--space-3);
 }
 
+.saved-state {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+
+  strong {
+    color: var(--color-text);
+  }
+}
+
+.save-error {
+  margin-block: var(--space-4);
+  color: var(--color-danger);
+  font-weight: var(--weight-bold);
+}
+
 .types {
   margin-block: var(--space-5);
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -102,7 +120,7 @@ label,
 
 section,
 .hint {
-  padding: var(--space-4);
+  padding: min(var(--space-4), 5vw);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -153,11 +171,11 @@ label {
 }
 
 .pictures {
-  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 5.5rem), 1fr));
 
   /* Leave room for «конструктор» even without a Ukrainian hyphenation dictionary. */
   @media (max-width: 40rem) {
-    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
   }
 }
 
@@ -209,6 +227,7 @@ button:disabled {
 }
 
 .preview h2 {
+  overflow-wrap: anywhere;
   margin-bottom: var(--space-2);
 }
 
@@ -298,9 +317,14 @@ button:disabled {
   .actions {
     flex: 1 1 auto;
   }
-  .actions button {
+  .actions :is(button, a) {
     flex: 1 1 auto;
+  }
+  /* With 200 % text one long word must not make the page wider than a phone. */
+  :is(.actions, .preset) :is(button, a) {
+    max-width: 100%;
     padding-inline: var(--space-2);
+    overflow-wrap: anywhere;
   }
 }
 

@@ -388,6 +388,27 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('activities: saved worksheets, an opened one, and its undo', async ({ page }) => {
+      await page.goto('/activities');
+      await page.getByRole('button', { name: 'Зберегти завдання' }).click();
+      await expect(page.getByText('✓ Збережено')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+      await page.getByRole('link', { name: 'Нове завдання' }).click();
+      await page.getByRole('button', { name: /^Дублювати завдання/ }).click();
+      await expect(page.locator('.saved-card')).toHaveCount(2);
+      await expectNoSeriousViolations(page);
+      await page
+        .getByRole('button', { name: /^Видалити завдання/ })
+        .first()
+        .click();
+      const dialog = page.getByRole('dialog', { name: /^Видалити завдання/ });
+      await expectNoSeriousViolations(page);
+      await dialog.getByRole('button', { name: 'Видалити', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Повернути завдання' })).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test('activities: connect with the answer key', async ({ page }) => {
       await page.goto('/activities');
       await page.getByRole('button', { name: 'З’єднай лінією', exact: true }).click();
