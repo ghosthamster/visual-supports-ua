@@ -161,8 +161,9 @@ for (const [name, type, style, count] of VIEWS) {
         const at = `${width}×${height} ${letterCase}`;
         await expect.poll(() => misplaced(words), { message: at }).toEqual([]);
         await expect.poll(() => brokenWords(words), { message: at }).toEqual([]);
-        // On the narrowest phone a long word beside a done column gets small rather than broken.
-        expect(Math.min(...(await fontSizes(words))), at).toBeGreaterThan(width < 390 ? 9 : 12);
+        // After a resize the row counts its columns anew: wait for that.
+        const smallest = async () => Math.min(...(await fontSizes(words)));
+        await expect.poll(smallest, { message: at }).toBeGreaterThan(12);
         expect(await horizontalOverflow(page), at).toBe(0);
         await page.screenshot({ path: info.outputPath(`${width}-${letterCase}.png`) });
       }
@@ -171,6 +172,40 @@ for (const [name, type, style, count] of VIEWS) {
     expect(violations.filter(({ impact }) => /serious|critical/.test(impact ?? ''))).toEqual([]);
   });
 }
+
+test('with 200 % text on a phone the words stay whole, readable and clear of a heading', async ({
+  page,
+}) => {
+  test.slow();
+  const voices = DAY.map((_, i) => ({ recorded: true, heading: i ? undefined : '8:30' }));
+  const cases: [string[], Partial<Board['style']>, Board['type']][] = [
+    [DAY, { showDoneColumn: true }, 'schedule'],
+    [[DAY[2], DAY[1]], {}, 'firstThen'],
+    [DAY.slice(2), {}, 'firstThen'],
+  ];
+  for (const [labels, style, type] of cases) {
+    await store(page, steps(labels, voices), style, type);
+    const words = await show(page, labels.length);
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    for (const [width, height] of SIZES.slice(0, 3)) {
+      await page.setViewportSize({ width, height });
+      const at = `${type} ${labels.length} ${width}×${height}`;
+      await expect.poll(() => misplaced(words), { message: at }).toEqual([]);
+      await expect.poll(() => brokenWords(words), { message: at }).toEqual([]);
+      const smallest = async () => Math.min(...(await fontSizes(words)));
+      await expect.poll(smallest, { message: at }).toBeGreaterThan(10);
+    }
+  }
+});
+
+test('a word too long for a phone goes on in a new line rather than get tiny', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const word = 'ЕЛЕКТРОЕНЦЕФАЛОГРАФІЧНИЙ'.repeat(2);
+  await store(page, steps([word, 'Гра']), { showDoneColumn: true });
+  const words = await show(page, 2);
+  await expect.poll(async () => Math.min(...(await fontSizes(words)))).toBeGreaterThanOrEqual(9);
+  expect(await misplaced(words)).toEqual([]);
+});
 
 test('the words are larger than under pictures', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });

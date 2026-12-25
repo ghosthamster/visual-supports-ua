@@ -16,7 +16,8 @@
     content: attr(data-word);
     display: block;
     visibility: hidden;
-    font-size: min(var(--card-font), 96cqi / var(--longest));
+    font-size: max(9px, min(var(--card-font), 96cqi / var(--longest)));
+    overflow-wrap: break-word;
     font-weight: var(--weight-extrabold, 800);
     line-height: 1.15;
   }
@@ -38,9 +39,14 @@
     min(96cqi / var(--w3), 100cqb / 3.6),
     min(96cqi / var(--w4), 100cqb / 4.8)
   );
-  font-size: min(
-    var(--word-most, 2) * var(--card-font),
-    max(var(--fit), min(var(--word-least, var(--card-font)), 96cqi / var(--longest)))
+  /* Never under 9px: for a moment after a phone is turned the columns are still those of the wide screen.
+     A word that does not fit at 9px goes on in a new line. */
+  font-size: max(
+    9px,
+    min(
+      var(--word-most, 2) * var(--card-font),
+      max(var(--fit), min(var(--word-least, var(--card-font)), 96cqi / var(--longest)))
+    )
   );
   overflow-wrap: break-word;
   :host(.mode-show) & {
