@@ -3,7 +3,7 @@
   @if (ready() && listReady()) {
     <div class="actions">
       @if (session) {
-        <a class="vs-btn vs-btn--secondary" routerLink="/activities">Нове завдання</a>
+        <a class="vs-btn vs-btn--secondary" routerLink="/activities">До всіх завдань</a>
       }
       @if (config().kind !== 'colour' && config().kind !== 'trace') {
         <button

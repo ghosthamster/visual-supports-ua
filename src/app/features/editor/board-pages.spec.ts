@@ -732,6 +732,26 @@ describe('Board routes', () => {
     expect(sheets[1].querySelector('.step-number')?.textContent).toBe('6');
   });
 
+  it('offers the observation sheet of a schedule without changing the stored board', async () => {
+    board.type = 'schedule';
+    board.style.printFormat = 'whiteboard';
+    await harness.navigateByUrl('/board/a/print');
+    await settle();
+    selectPrintOption(0, 'observation');
+    const root = harness.routeNativeElement!;
+    expect(el('app-board-print-pages')).toBeNull();
+    expect(el('.sheet--landscape')).toBeNull();
+    expect(root.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(root.querySelectorAll('tbody td')).toHaveLength(5);
+    expect(el('app-print-hint').textContent).toContain('книжкову орієнтацію');
+    selectPrintOption(1, '10');
+    expect(root.querySelectorAll('tbody td')).toHaveLength(10);
+    selectPrintOption(0, 'board');
+    expect(el('.sheet--landscape')).toBeTruthy();
+    await settle();
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
   it('auto-prints once after rendering when requested', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {
       expect(el('.print-attribution').textContent).toContain('Авторство символів');

@@ -1,36 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
-import { inflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { seedChildren } from './children-helpers';
 import { damagedLabels, expect, horizontalOverflow, test } from './fixtures';
-import { asFirefox, type PrintedBoard, storePrintedBoards } from './print-boards';
+import { asFirefox, pdfPages, type PrintedBoard, storePrintedBoards } from './print-boards';
 
 const A4 = [210, 297];
-
-/** Every page of a Chromium PDF, in order: its size in mm, and the scale of what is drawn on it. */
-async function pdfPages(page: Page): Promise<{ mm: number[]; scale: number }[]> {
-  await page.emulateMedia({ media: 'print' });
-  const file = await page.pdf({ preferCSSPageSize: true, printBackground: true });
-  await page.emulateMedia({ media: 'screen' });
-  const pdf = file.toString('latin1');
-  const boxes = [...pdf.matchAll(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/g)];
-  // A sheet too wide for its page does not add a page: the browser shrinks all of them. The drawing
-  // of a page first goes to 300 dpi, then from CSS pixels (96 dpi) by a factor of 3.125.
-  const scales = [...pdf.matchAll(/stream\r?\n([\s\S]*?)endstream/g)].flatMap(([, data]) => {
-    const bytes = Buffer.from(data, 'latin1');
-    if (bytes[0] !== 0x78) return [];
-    const drawing = inflateSync(bytes).toString('latin1');
-    const factor = /^\.2\d* 0 0 -\.2\d* 0 [\d.]+ cm[\s\S]*?([\d.]+) 0 0 \1 [-\d.]+ [-\d.]+ cm/.exec(
-      drawing,
-    );
-    return factor ? [Math.round((Number(factor[1]) / 3.125) * 100) / 100] : [];
-  });
-  expect(scales).toHaveLength(boxes.length);
-  return boxes.map(([, ...size], i) => ({
-    mm: size.map((pt) => Math.round((Number(pt) / 72) * 25.4)),
-    scale: scales[i],
-  }));
-}
 
 const pages = (count: number, mm: number[]) => Array(count).fill({ mm, scale: 1 });
 

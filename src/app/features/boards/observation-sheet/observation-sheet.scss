@@ -1,0 +1,141 @@
+/* The heights and widths come from observation-layout.ts, which counts what fits on a sheet. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  font-family: Nunito, sans-serif;
+  line-height: 1.2;
+  color: #000000;
+}
+
+@media screen {
+  :host {
+    --paper-mm: 210;
+    width: 210mm;
+    margin-inline: auto;
+    zoom: min(1, calc(var(--screen-mm, 297) / var(--paper-mm)));
+  }
+}
+
+@media print {
+  :host {
+    display: block;
+  }
+}
+
+header,
+.key,
+table,
+section {
+  flex: none;
+}
+
+header p,
+h2,
+h3 {
+  margin: 0;
+}
+
+header p {
+  height: 5mm;
+  font-size: 10pt;
+}
+
+h2 {
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: 7mm;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11pt;
+
+  b {
+    display: inline-block;
+    min-width: 6mm;
+    padding: 0.4mm 1mm;
+    border: 0.3mm solid #000000;
+    border-radius: 1mm;
+    text-align: center;
+  }
+}
+
+/* The sheet cuts what is outside it. Safari and Firefox draw half of the outer border there. */
+table {
+  width: calc(100% - 0.6mm);
+  margin-inline: 0.3mm;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  box-sizing: border-box;
+  padding: 0 1.5mm;
+  border: 0.3mm solid #000000;
+  font-size: 11pt;
+  font-weight: 700;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.day {
+  padding: 0.8mm;
+  font-size: 7.5pt;
+  font-weight: 400;
+  text-align: center;
+  vertical-align: top;
+}
+
+/* 26 mm of the column are for all that is not the word (BESIDE_WORD_MM). */
+.step {
+  display: flex;
+  align-items: center;
+  gap: 1.5mm;
+}
+
+.number {
+  flex: none;
+  width: 5.5mm;
+  font-size: 10pt;
+  font-weight: 400;
+  text-align: right;
+}
+
+.picture {
+  flex: none;
+  display: block;
+  width: 13mm;
+  height: 13mm;
+}
+
+img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.word {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+h3 {
+  box-sizing: border-box;
+  padding-top: 4mm;
+  font-size: 11pt;
+  line-height: 1.2;
+}
+
+.note-line {
+  box-sizing: border-box;
+  border-bottom: 0.3mm solid #000000;
+}

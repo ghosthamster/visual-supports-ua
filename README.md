@@ -44,6 +44,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   portrait (A5 sheets keep their size, A3 ones are reduced, landscape ones lie on their side). The
   child's name stands over each preview; «Надрукувати ім’я дитини» (off by default) prints it small
   at the bottom of every sheet, also for one board.
+- **Observation sheet («Аркуш спостереження»):** on the print page of a schedule, «Що друкувати» offers
+  an A4 sheet for the adult: the steps with their pictures, 5 or 10 days, empty cells to mark by hand
+  (сам, з підказкою, з допомогою, не робили) and lines for notes. The app stores no marks.
 - **Undo a delete:** a board, story, communication board, scale, keyring set, saved worksheet or child
   passport deleted by mistake comes back with «Повернути …» above the list (on a phone in a bar at the bottom,
   so the teacher stays at the same place): with its pictures, teacher recordings and child-screen tile.
@@ -62,6 +65,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   so they show without a network from the first opening.
 - **Boards for several children:** where there are child profiles, «Дублювати» on a board or a story
   asks for whom the copy is: one tap on a child makes it, without the old ticks, tokens or choice.
+  «Кільком дітям одразу» makes a copy for each ticked child at once.
   Both editors show the child and can change it. The search on the home page takes words in any
   order from the title, the cards and the child's name, and says which card word was found. From ten
   boards on, the list can also be narrowed to one kind of board.
@@ -136,8 +140,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   synthesised cues (no audio files): a bright two-note rise, a gentle same-pitch «boop-boop» and a
   calm arpeggio at the end of a round. The same marks and sounds are in the «Числові фігури» play
   mode. The sound switch is on by default and saves one preference on the device for every game.
-- **Printable worksheets (`/activities`, «Завдання»):** **7 worksheet types** — «Знайди пару»,
-  «Лото», «Сортування», «Знайди такий самий», «Розмальовка», «Пиши по пунктиру», and
+- **Printable worksheets (`/activities`, «Завдання»):** **8 worksheet types** — «Знайди пару»,
+  «Лото», «Сортування», «Знайди такий самий», «З’єднай лінією», «Розмальовка», «Пиши по пунктиру», and
   «Послідовність» (with **17 built-in 3–6 step sequences** and a custom sequence builder).
   «Сортування» fills its columns and cards from 2–3 ready topics, or takes the teacher's own. A
   sheet waits for its pictures and names any that did not load. «Пиши по пунктиру» draws one dashed
