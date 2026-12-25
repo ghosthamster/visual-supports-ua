@@ -66,6 +66,14 @@ describe('layOutMyDay', () => {
     expect(long.pages.length).toBeGreaterThan(1);
   });
 
+  it('gives a long caption the free lines of its card before it makes the letters smaller', () => {
+    const text = '8:30 · ОДЯГНУТИ ТЕПЛУ ЗИМОВУ КУРТКУ, ШАПКУ, ШАРФ І РУКАВИЦІ';
+    for (const font of ['Nunito', 'Andika']) {
+      const [card] = layOutMyDay(steps(8, text), 'ARASAAC', font).pages[0].cards;
+      expect(card.pt).toBeGreaterThanOrEqual(10);
+    }
+  });
+
   it('ends also with a text that fits on no sheet', () => {
     const { pages } = layOutMyDay(steps(3, 'а'.repeat(3000)), 'ARASAAC');
     expect(pages).toHaveLength(3);

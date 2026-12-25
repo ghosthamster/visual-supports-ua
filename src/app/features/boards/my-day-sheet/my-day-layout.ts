@@ -7,7 +7,14 @@ import {
   type BoardFontName,
   type SymbolLabelMap,
 } from '../board-ui.types';
-import { bodyHeight, fitText, SHEET_WIDTH } from '../observation-sheet/observation-layout';
+import { labelLines } from '../label-fit';
+import {
+  bodyHeight,
+  fitText,
+  LINE_HEIGHT,
+  MM_PER_PT,
+  SHEET_WIDTH,
+} from '../observation-sheet/observation-layout';
 
 /** Sizes in mm. The styles of the sheet use the same numbers, through the bindings of its template. */
 export const HEAD_MM = 16;
@@ -29,6 +36,8 @@ const ONE_COLUMN_STEPS = 3;
 const MAX_PICTURE_MM = { 1: 56, 2: 44 } as const;
 const MAX_PT = { 1: 24, 2: 16 } as const;
 const MIN_PT = 9;
+/** Only for a word that would otherwise be broken in the middle. */
+const FLOOR_PT = 7;
 
 export interface MyDayStep {
   /** Null for a cancelled step. */
@@ -74,13 +83,12 @@ export function myDaySteps(
   });
 }
 
-/** The largest size at which the whole text fits. The caller knows that it does at the smallest. */
+/** The largest size at which the whole text fits, on as many lines as the card has room for. */
 function wordPt(text: string, widthMm: number, roomMm: number, maxPt: number, font: BoardFontName) {
-  for (let max = maxPt; max > MIN_PT; max--) {
-    const { pt, heightMm } = fitText(text, widthMm, max, font);
-    if (heightMm <= roomMm) return pt;
+  for (let pt = maxPt; pt >= FLOOR_PT; pt -= 0.5) {
+    if (labelLines(text, font, widthMm, pt) * pt * LINE_HEIGHT * MM_PER_PT <= roomMm) return pt;
   }
-  return fitText(text, widthMm, MIN_PT, font).pt;
+  return MIN_PT;
 }
 
 /**
@@ -133,10 +141,7 @@ export function layOutMyDay(
 
     const cards = steps.map((step): MyDayCard => ({
       ...step,
-      pt:
-        neededMm > cardMm
-          ? MIN_PT
-          : wordPt(step.text, wordMm, cardMm - besideWordMm, MAX_PT[columns], font),
+      pt: wordPt(step.text, wordMm, cardMm - besideWordMm, MAX_PT[columns], font),
     }));
     let from = 0;
     const pages = counts.map((count, i): MyDayPage => {

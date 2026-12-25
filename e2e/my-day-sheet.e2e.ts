@@ -164,6 +164,16 @@ test('a landscape or small schedule still goes home on a portrait A4', async ({ 
   }
 });
 
+test('a text that fits on no sheet leaves the box to tick in its card', async ({ page }) => {
+  await storePrintedBoards(page, [
+    { id: 'endless', type: 'schedule', count: 4, labels: [...LABELS.slice(0, 3), 'щ'.repeat(900)] },
+  ]);
+  await openSheet(page, 'endless');
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('app-my-day-sheet .box')).toHaveCount(4);
+  expect(await cutParts(page)).toEqual([]);
+});
+
 test.describe('320 px with 200 % text', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 

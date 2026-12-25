@@ -103,12 +103,18 @@ img {
   flex-direction: column;
 }
 
+/* The order of two columns is seen only by the numbers. */
 .number {
   flex: none;
-  font-size: 11pt;
+  font-size: 14pt;
+  font-weight: 700;
+  line-height: 1;
 }
 
+/* A text that fits on no sheet is cut, so that the box to tick stays in its card. */
 .word {
+  min-height: 0;
+  overflow: hidden;
   font-weight: 700;
   overflow-wrap: anywhere;
 }

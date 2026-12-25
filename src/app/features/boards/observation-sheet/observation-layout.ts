@@ -33,8 +33,8 @@ const ROW_MM = 16;
 /** The number, the picture and the gaps beside a word. */
 const BESIDE_WORD_MM = 26;
 const DAY_MM: Record<ObservationDays, number> = { 5: 22, 10: 12 };
-const LINE_HEIGHT = 1.2;
-const MM_PER_PT = 25.4 / 72;
+export const LINE_HEIGHT = 1.2;
+export const MM_PER_PT = 25.4 / 72;
 /** The size of a text too long for its place: it takes more lines instead, and the row grows. */
 const LONG_TEXT_PT = 9;
 
