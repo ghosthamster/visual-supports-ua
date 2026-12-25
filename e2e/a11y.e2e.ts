@@ -10,6 +10,7 @@ import { mockMedia } from './fake-media';
 import { expect, test } from './fixtures';
 import { seedChildren } from './children-helpers';
 import { setStyle, storeSchedule } from './own-schedule';
+import { storeTalkBoards, talkBoard } from './talk-helpers';
 
 const THEME_STORAGE_KEY = 'vs-ua-theme';
 const THEMES = ['day', 'night'] as const;
@@ -314,6 +315,33 @@ for (const theme of THEMES) {
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Друк на A4' }).click();
       await expectNoSeriousViolations(page);
+    });
+
+    test('the way from one communication board to another', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1, name: 'Мої дошки' })).toBeVisible();
+      await storeTalkBoards(
+        page,
+        talkBoard('core', 'Базові слова', ['я хочу', 'ще'], { createdAt: 1 }),
+        talkBoard('food', 'Їжа', ['яблуко', 'суп'], { createdAt: 2 }),
+      );
+      for (const viewport of [
+        { width: 390, height: 844 },
+        { width: 1180, height: 820 },
+      ]) {
+        await page.setViewportSize(viewport);
+        await page.goto('/talk/core/show');
+        const opener = page.getByRole('button', { name: 'Інші дошки' });
+        await expect(opener).toBeVisible();
+        await expectNoSeriousViolations(page);
+        await opener.click();
+        const picker = page.getByRole('dialog', { name: 'Дошки', exact: true });
+        await expect(picker).toBeVisible();
+        await expectNoSeriousViolations(page);
+        await picker.getByRole('button', { name: 'Їжа' }).click();
+        await expect(picker).toBeHidden();
+        await expectNoSeriousViolations(page);
+      }
     });
 
     test('talk editor on a phone: folded and open settings, cell dialog', async ({ page }) => {

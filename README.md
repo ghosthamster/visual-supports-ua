@@ -123,6 +123,10 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   topics**, sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
   In the child's view the words never change place while a sentence grows, and an erased sentence
   can be brought back («Повернути») until the next word.
+  With two or more boards, «Інші дошки» in the corner of the child's view leads to the others and
+  the sentence goes along: «я хочу» on one board, «яблуко» on the next. On the child screen only the
+  boards chosen for it are offered. A board without «Складати речення» shows its single words as
+  always; the sentence waits and is there again on the next board that builds sentences.
 - **Social stories (`/stories`, «Соціальні історії»):** step-by-step illustrated stories with
   **56 ready-made templates**, editor, reader with a «Прочитати сторінку» read-aloud button (optional
   auto-read), and A4 printing. Each ready story has a preview page (`/stories/ready/<id>`), which is

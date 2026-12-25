@@ -20,6 +20,37 @@
   gap: var(--space-2);
 }
 
+/* A child's button among those of the adult: larger and in full colour. */
+:host {
+  --switch: 64px;
+  @media (max-width: 640px), (max-height: 500px) {
+    --switch: 44px;
+  }
+}
+.switch {
+  display: grid;
+  place-items: center;
+  width: var(--switch);
+  height: 44px;
+  padding: 0;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
 /*
  * A child finds a word by its place, so the strip has its full height from the start and nothing in
  * it can change that: not the sentence, not the note, not a late font. Its sizes follow the text size
@@ -39,6 +70,9 @@
   align-items: center;
   gap: var(--space-2);
   padding-right: var(--corner);
+  .switchable > & {
+    --corner: calc(132px + 1.75rem + var(--switch) + 0.45rem);
+  }
 }
 
 small {

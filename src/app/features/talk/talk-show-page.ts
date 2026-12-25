@@ -16,16 +16,16 @@ import { storageErrorMessage } from '../../core/storage-errors';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import type { TalkBoard } from '../../core/talk-board';
 import { KidSession, kidReturnQuery } from '../kid-home/kid-session';
-import { TalkShow } from './talk-show';
+import { TalkBoardsShow } from './talk-boards-show';
 
 /** Standalone full-screen child view for a communication board (`/talk/:id/show`). */
 @Component({
   selector: 'app-talk-show-page',
-  imports: [RouterLink, TalkShow],
+  imports: [RouterLink, TalkBoardsShow],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (board(); as current) {
-      <app-talk-show
+      <app-talk-boards-show
         [board]="current"
         [images]="images()"
         (soundChange)="toggleSound($event)"

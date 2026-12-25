@@ -39,7 +39,7 @@ import { FITZGERALD_KEY, getFitzgeraldSpecForGroup } from '../card-sets/card-set
 import { SymbolImage } from '../symbols/symbol-image';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { TalkPrint } from './talk-print';
-import { TalkShow } from './talk-show';
+import { TalkBoardsShow } from './talk-boards-show';
 import { ShareDialog } from '../share/share-dialog';
 
 const TITLE_DEBOUNCE_MS = 400;
@@ -65,7 +65,7 @@ interface Question {
     SymbolPicker,
     SymbolImage,
     TalkPrint,
-    TalkShow,
+    TalkBoardsShow,
     VoiceRecorder,
   ],
   templateUrl: './talk-editor.html',

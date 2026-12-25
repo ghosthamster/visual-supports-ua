@@ -51,9 +51,7 @@ export class RecordingClips {
     if (!id) return undefined;
     const clips = this.clips();
     if (clips) return clips.get(id);
-    const generation = this.generation;
-    return this.loading.then((clips) =>
-      generation === this.generation ? clips.get(id) : undefined,
-    );
+    // Also when another board has been opened meanwhile: a word of a sentence keeps its recording.
+    return this.loading.then((clips) => clips.get(id));
   }
 }
