@@ -13,6 +13,7 @@ import { ScaleRepository } from './scale-repository';
 import { StoryRepository } from './story-repository';
 import { SymbolLibraryService } from './symbol-library.service';
 import { TalkBoardRepository } from './talk-board-repository';
+import { WorksheetRepository } from './worksheet-repository';
 import { setupTestDb } from './test-db';
 import type { UndoDelete } from './undo-delete';
 
@@ -45,6 +46,12 @@ const KINDS = [
     of: (w: World) => w.keyring,
   },
   { kind: 'passport', store: 'passports', repo: PassportRepository, of: (w: World) => w.passport },
+  {
+    kind: 'worksheet',
+    store: 'worksheets',
+    repo: WorksheetRepository,
+    of: (w: World) => w.worksheet,
+  },
 ] satisfies { kind: string; store: string; repo: Deletes; of: (w: World) => object }[];
 
 describe.each(KINDS)('undo of a deleted $kind', ({ kind, store, repo, of }) => {
@@ -116,6 +123,7 @@ describe.each(KINDS)('undo of a deleted $kind', ({ kind, store, repo, of }) => {
       confirmedScaleIds: usage.scaleIds,
       confirmedPassportIds: usage.passportIds,
       confirmedKeyringSetIds: usage.keyringSetIds,
+      confirmedWorksheetIds: usage.worksheetIds,
     });
     await TestBed.inject(ChildProfileRepository).delete(world.profile.id);
     await undo();

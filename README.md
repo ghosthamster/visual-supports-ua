@@ -47,15 +47,15 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Observation sheet («Аркуш спостереження»):** on the print page of a schedule, «Що друкувати» offers
   an A4 sheet for the adult: the steps with their pictures, 5 or 10 days, empty cells to mark by hand
   (сам, з підказкою, з допомогою, не робили) and lines for notes. The app stores no marks.
-- **Undo a delete:** a board, story, communication board, scale, keyring set or child passport
-  deleted by mistake comes back with «Повернути …» above the list (on a phone in a bar at the bottom,
+- **Undo a delete:** a board, story, communication board, scale, keyring set, saved worksheet or child
+  passport deleted by mistake comes back with «Повернути …» above the list (on a phone in a bar at the bottom,
   so the teacher stays at the same place): with its pictures, teacher recordings and child-screen tile.
   A picture deleted in «Мої символи» comes back with its star, everywhere it was. The offer lasts until the page is left, another item is
   deleted, «Сховати» is pressed or the data is erased or replaced from a backup; the copy is only in
   that tab's memory.
 - **Replace a picture everywhere («Замінити скрізь», `/symbols`):** the teacher picks a new picture or
   photo, sees where the old one is used and confirms once. Boards, stories, communication boards,
-  scales, keyring sets and passports change together; the words, ticks and voice recordings stay. It
+  scales, keyring sets, saved worksheets and passports change together; the words, ticks and voice recordings stay. It
   can be undone until the page is left; the old picture stays in the library.
 - **Self-regulation scales (`/scales`, «Шкали»):** vertical 3- or 5-level graded scales with
   **13 ready-made templates**, full-screen show mode with read-aloud or teacher voice recordings,
@@ -147,6 +147,10 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   line along each pen stroke (`stroke-letters.ts`), with capitals of about 15 mm and never below 9.
   Each type keeps its own pictures, title and settings on the device; an empty one can take the
   pictures of another, and «Очистити» can be taken back.
+  «Зберегти завдання» keeps the worksheet under its title in «Мої завдання», at its own address
+  (`/activities/<id>`). An opened one stores its changes by itself; the list copies and deletes them.
+  They are in backups (schema 13, written only when there are saved worksheets; table `worksheets`,
+  Dexie v9). They cannot be shared or given to a child's profile yet.
 - **Card sets (`/sets`, «Набори карток»):** **63 ready-made printable card sets** with S/M/L
   sizes, borders coloured by word type (Fitzgerald key), and cut/key-ring guides. Words added to a
   set or switched off in it are remembered on the device; «Повернути початковий набір» resets it.

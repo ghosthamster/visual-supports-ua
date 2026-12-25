@@ -4,19 +4,21 @@ import { arasaacImageUrl, resolveVocabularyEntry } from '../card-sets/card-sets.
 import { GAME_TOPICS } from '../games/game-topics';
 import { BUILTIN_SEQUENCES } from './sequences';
 import { clampRows } from './tracing';
+import {
+  isObject,
+  type Kind,
+  KIND_SETTINGS,
+  type KindSettings,
+  type SortingConfig,
+  TYPES,
+  validColouring,
+  validConnect,
+  validSequencing,
+  validTracing,
+  type WorksheetContent,
+} from '../../core/worksheet';
 
-export const TYPES = [
-  { id: 'pairs', title: 'Знайди пару', quantity: 'Кількість пар', min: 3, max: 8 },
-  { id: 'lotto', title: 'Лото', quantity: 'Кількість малюнків', min: 4, max: 24 },
-  { id: 'sort', title: 'Сортування', quantity: 'Кількість карток', min: 2, max: 8 },
-  { id: 'same', title: 'Знайди такий самий', quantity: 'Кількість рядків', min: 1, max: 6 },
-  { id: 'colour', title: 'Розмальовка', quantity: 'Кількість малюнків', min: 1, max: 24 },
-  { id: 'trace', title: 'Пиши по пунктиру', quantity: 'Кількість малюнків', min: 1, max: 12 },
-  { id: 'sequence', title: 'Послідовність', quantity: 'Кількість кроків', min: 2, max: 6 },
-  { id: 'connect', title: 'З’єднай лінією', quantity: 'Кількість малюнків', min: 3, max: 6 },
-] as const;
-
-export type Kind = (typeof TYPES)[number]['id'];
+export * from '../../core/worksheet';
 
 export interface Options {
   title: string;
@@ -25,104 +27,13 @@ export interface Options {
   seed: number;
 }
 
-export interface Category {
-  name: string;
-  image: string | null;
-}
-
-export interface SortingConfig {
-  /** `topics`: columns and cards from the checked topics. `custom`: the teacher's own. */
-  source: 'topics' | 'custom';
-  /** Three different topic ids. The first `columns` of them are used. */
-  topics: string[];
-}
-
-export type ColouringLabel = 'none' | 'plain' | 'outline';
-
-export interface ColouringConfig {
-  /** Pictures per A4 sheet. */
-  perPage: 1 | 2 | 4;
-  label: ColouringLabel;
-}
-
-export const COLOURING_PER_PAGE = [1, 2, 4] as const;
-export const COLOURING_LABELS: readonly { id: ColouringLabel; title: string }[] = [
-  { id: 'none', title: 'Без підпису' },
-  { id: 'plain', title: 'Звичайний підпис' },
-  { id: 'outline', title: 'Підпис контуром (можна розфарбувати)' },
-];
-
-export type TracingSize = 'large' | 'medium';
-/** `dotted`: a dashed line along each stroke. `outline`: hollow letters, to write inside them. */
-export type TracingStyle = 'dotted' | 'outline';
-/** `app` follows the letter-case setting of the app. */
-export type TracingCase = 'app' | 'upper' | 'lower';
-
-export interface TracingConfig {
-  /** `text`: the typed words. `pictures`: the labels of the chosen pictures. */
-  source: 'text' | 'pictures';
-  text: string;
-  /** Traceable copies after the solid model. */
-  copies: 2 | 3 | 4;
-  size: TracingSize;
-  style: TracingStyle;
-  /** Ruled lines (one word each) per sheet. */
-  rows: number;
-  picture: boolean;
-  letterCase: TracingCase;
-}
-
-export const TRACING_TEXT_MAX = 400;
-export const TRACING_STYLES: readonly { id: TracingStyle; title: string }[] = [
-  { id: 'dotted', title: 'Пунктир' },
-  { id: 'outline', title: 'Суцільний контур' },
-];
-export const TRACING_CASES: readonly { id: TracingCase; title: string }[] = [
-  { id: 'app', title: 'Як у налаштуваннях' },
-  { id: 'upper', title: 'ВЕЛИКІ літери' },
-  { id: 'lower', title: 'малі літери' },
-];
-
-export type SequencingSize = 'large' | 'medium';
-
-export interface CustomSequenceStep {
-  key: string;
-  label: string;
-}
-
-export interface SequencingConfig {
-  /** `preset`: built-in sequence from `BUILTIN_SEQUENCES`. `custom`: teacher's picked steps. */
-  source: 'preset' | 'custom';
-  presetId: string;
-  customSteps: CustomSequenceStep[];
-  /** Show step numbers (1..N) as hints on the cut-out cards. */
-  cardNumbers: boolean;
-  /** Print a second page showing the steps in the correct 1..N order. */
-  answerKey: boolean;
-  size: SequencingSize;
-}
-
-export const SEQUENCING_MIN_STEPS = 2;
-export const SEQUENCING_MAX_STEPS = 6;
-export const SEQUENCING_LABEL_MAX = 48;
-
-export interface ConnectConfig {
-  /** Letter case of the words in the right column. `app` follows the app setting. */
-  letterCase: TracingCase;
-  /** Print a second page with the correct lines drawn in light grey. */
-  answerKey: boolean;
-}
-
-export const CONNECT_MIN = 3;
-export const CONNECT_MAX = 6;
-
 /** The pictures the teacher chose for one kind of worksheet. */
 export interface PictureList {
   kind: Kind;
   pictures: string[];
 }
 
-export interface ActivityConfig {
+export interface ActivityConfig extends KindSettings {
   kind: Kind;
   options: Record<Kind, Options>;
   /**
@@ -132,17 +43,6 @@ export interface ActivityConfig {
   pictures: string[];
   /** The kinds with a list of their own, the last changed first. */
   lists: PictureList[];
-  words: boolean;
-  side: number;
-  boards: number;
-  columns: number;
-  categories: Category[];
-  sorting: SortingConfig;
-  choices: number;
-  colouring: ColouringConfig;
-  tracing: TracingConfig;
-  sequencing: SequencingConfig;
-  connect: ConnectConfig;
 }
 
 /** The pictures of one kind of worksheet; the open one by default. */
@@ -153,6 +53,36 @@ export function picturesOf(config: ActivityConfig, kind = config.kind): string[]
 /** The lists after the open worksheet got these pictures. */
 export function withPictures({ kind, lists }: ActivityConfig, pictures: string[]): PictureList[] {
   return [{ kind, pictures }, ...lists.filter((list) => list.kind !== kind)];
+}
+
+/** The open worksheet as it is saved under a name: only what its own kind uses. */
+export function contentOf(config: ActivityConfig): WorksheetContent {
+  const { kind } = config;
+  const { title, count, labels, seed } = config.options[kind];
+  const own = Object.fromEntries(KIND_SETTINGS[kind].map((key) => [key, config[key]]));
+  return {
+    title,
+    kind,
+    pictures: kind === 'sequence' ? [] : picturesOf(config),
+    settings: { count, labels, seed, ...own },
+  };
+}
+
+/** The settings of the page for a saved worksheet. What the app no longer has is replaced. */
+export function configOf({ title, kind, pictures, settings }: WorksheetContent): ActivityConfig {
+  const { count, labels, seed, ...own } = settings;
+  const config = { ...initial, ...own, kind };
+  const { sequencing, tracing } = config;
+  return {
+    ...config,
+    options: { ...initial.options, [kind]: { title, count, labels, seed } },
+    lists: [{ kind, pictures }],
+    sorting: loadSorting(config.sorting, [], []),
+    tracing: { ...tracing, rows: clampRows(tracing.rows, tracing.size) },
+    sequencing: BUILTIN_SEQUENCES.some(({ id }) => id === sequencing.presetId)
+      ? sequencing
+      : { ...sequencing, presetId: initial.sequencing.presetId },
+  };
 }
 
 /** Whether the page shows a list of pictures for this kind. */
@@ -267,65 +197,6 @@ const initial: ActivityConfig = {
   connect: { letterCase: 'app', answerKey: false },
 };
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function validColouring(value: ColouringConfig) {
-  return (
-    isObject(value) &&
-    (COLOURING_PER_PAGE as readonly number[]).includes(value.perPage) &&
-    COLOURING_LABELS.some(({ id }) => id === value.label)
-  );
-}
-
-function validTracing(value: TracingConfig) {
-  return (
-    isObject(value) &&
-    (value.source === 'text' || value.source === 'pictures') &&
-    typeof value.text === 'string' &&
-    value.text.length <= TRACING_TEXT_MAX &&
-    [2, 3, 4].includes(value.copies) &&
-    (value.size === 'large' || value.size === 'medium') &&
-    TRACING_STYLES.some(({ id }) => id === value.style) &&
-    Number.isInteger(value.rows) &&
-    value.rows >= 3 &&
-    value.rows <= 12 &&
-    typeof value.picture === 'boolean' &&
-    TRACING_CASES.some(({ id }) => id === value.letterCase)
-  );
-}
-
-function validSequencing(value: SequencingConfig) {
-  return (
-    isObject(value) &&
-    (value.source === 'preset' || value.source === 'custom') &&
-    typeof value.presetId === 'string' &&
-    BUILTIN_SEQUENCES.some(({ id }) => id === value.presetId) &&
-    Array.isArray(value.customSteps) &&
-    value.customSteps.length <= SEQUENCING_MAX_STEPS &&
-    value.customSteps.every(
-      (step) =>
-        isObject(step) &&
-        typeof step.key === 'string' &&
-        step.key.length > 0 &&
-        typeof step.label === 'string' &&
-        step.label.length <= SEQUENCING_LABEL_MAX,
-    ) &&
-    typeof value.cardNumbers === 'boolean' &&
-    typeof value.answerKey === 'boolean' &&
-    (value.size === 'large' || value.size === 'medium')
-  );
-}
-
-function validConnect(value: ConnectConfig) {
-  return (
-    isObject(value) &&
-    TRACING_CASES.some(({ id }) => id === value.letterCase) &&
-    typeof value.answerKey === 'boolean'
-  );
-}
-
 /** A damaged list is left out: its kind starts again with the common pictures. */
 function loadLists(value: unknown): PictureList[] {
   const lists: PictureList[] = [];
@@ -380,6 +251,7 @@ export function loadConfig(storage: Storage | null): ActivityConfig {
       validColouring(value.colouring) &&
       validTracing(value.tracing) &&
       validSequencing(value.sequencing) &&
+      BUILTIN_SEQUENCES.some(({ id }) => id === value.sequencing.presetId) &&
       validConnect(value.connect) &&
       TYPES.some(({ id }) => id === value.kind) &&
       TYPES.every(({ id, min, max }) => {

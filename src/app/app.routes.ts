@@ -128,8 +128,8 @@ export const routes: Routes = [
       },
       {
         path: 'activities',
-        loadComponent: () =>
-          import('./features/activities/activities-page').then((m) => m.ActivitiesPage),
+        loadChildren: () =>
+          import('./features/activities/activities.routes').then((m) => m.ACTIVITIES_ROUTES),
         data: { title: 'Завдання' },
       },
       {

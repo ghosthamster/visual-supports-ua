@@ -97,6 +97,7 @@ const COUNTED = {
   scales: 'шкал',
   passports: 'паспортів дітей',
   keyringSets: 'наборів на брелок',
+  worksheets: 'збережених завдань',
   recordings: 'записів голосу',
   kidTiles: 'плиток дитячого екрана',
 } as const;
@@ -109,6 +110,7 @@ const KIND_NAME: Readonly<Record<MergeKindKey, string>> = {
   scales: 'шкала',
   passports: 'паспорт',
   keyringSets: 'набір на брелок',
+  worksheets: 'завдання',
 };
 
 /** At most this many replaced items are named; the number says how many there are. */

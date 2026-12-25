@@ -24,6 +24,14 @@ import {
   type TalkBoard,
   talkBoardUsesSymbol,
 } from '../talk-board';
+import {
+  clearWorksheetSymbol,
+  swapWorksheetPicture,
+  type Worksheet,
+  worksheetPlaces,
+  worksheetSteps,
+  worksheetUsesSymbol,
+} from '../worksheet';
 import type { ItemReferences } from './undo-delete';
 import { boardUsesSymbol, clearBoardSymbol, swapBoardPicture } from './board-repository';
 import { clearStorySymbol, storyUsesSymbol, swapStoryPicture } from './story-repository';
@@ -36,6 +44,7 @@ export interface SymbolUsage {
   readonly scaleIds: readonly string[];
   readonly passportIds: readonly string[];
   readonly keyringSetIds: readonly string[];
+  readonly worksheetIds: readonly string[];
 }
 
 export type SymbolUsageKey = keyof SymbolUsage;
@@ -70,6 +79,8 @@ export interface PictureLoss {
   passportItems?: number;
   /** Boards whose tokens are this picture; they become stars. */
   tokenBoards?: number;
+  /** Steps of a teacher's own sequences in worksheets. */
+  worksheetSteps?: number;
 }
 
 const boardCards = (board: Board, symbolId: string): BoardItem[] =>
@@ -160,6 +171,15 @@ export const SYMBOL_OWNERS: Readonly<Record<SymbolUsageKey, SymbolOwner>> = {
     places: (set, id) => count(set.cards, id),
     clear: clearKeyringSymbol,
     swap: swapKeyringPicture,
+  }),
+  worksheetIds: owner<Worksheet>({
+    table: (db) => db.worksheets,
+    title: (sheet) => sheet.title,
+    uses: worksheetUsesSymbol,
+    places: worksheetPlaces,
+    clear: clearWorksheetSymbol,
+    swap: swapWorksheetPicture,
+    loses: (sheet, id) => ({ worksheetSteps: worksheetSteps(sheet, id) }),
   }),
 };
 

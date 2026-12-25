@@ -59,6 +59,12 @@ const KIND_WORDS: Readonly<Record<SymbolUsageKey, KindWords>> = {
     heading: 'Набори карток на брелок',
     part: CARD,
   },
+  worksheetIds: {
+    place: (count) => inside(count, 'завданні', 'завданнях'),
+    from: 'завдань',
+    heading: 'Завдання',
+    part: ['місце', 'місця', 'місць'],
+  },
 };
 
 export function joinList(items: readonly string[]): string {
@@ -109,6 +115,7 @@ export function lossLines({ usage, loss }: PictureUsage): string[] {
   add(loss.blankCards, 'Карток без підпису, які стануть порожніми');
   add(loss.voices, 'Записів голосу, які зникнуть разом із ними');
   add(loss.passportItems, 'Пунктів паспорта без тексту, які зникнуть');
+  add(loss.worksheetSteps, 'Кроків у завданнях «Послідовність», які зникнуть');
   add(loss.tokenBoards, 'Дошок, де жетони стануть зірочками');
   if (SYMBOL_USAGE_KEYS.some((key) => usage[key].length)) {
     lines.push(

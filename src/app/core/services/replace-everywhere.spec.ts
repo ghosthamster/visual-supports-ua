@@ -28,6 +28,7 @@ describe('replacing a picture everywhere', () => {
       confirmedScaleIds: usage.scaleIds,
       confirmedPassportIds: usage.passportIds,
       confirmedKeyringSetIds: usage.keyringSetIds,
+      confirmedWorksheetIds: usage.worksheetIds,
     };
   };
   /** Everything but the library itself, without dates. */
@@ -133,6 +134,20 @@ describe('replacing a picture everywhere', () => {
     expect(passportItemText(passport.sections.likes[1])).toBe('фото');
   });
 
+  it('worksheet: the list and the categories; a list never has a picture twice', async () => {
+    await replace();
+    const { worksheet } = world;
+    const stored = (await db.worksheets.get(worksheet.id))!;
+    expect(stored.pictures).toEqual([NEW_ID, 'word:яблуко', PICTOGRAM_ID]);
+    expect(stored.settings.categories!.map(({ image }) => image)).toEqual([
+      NEW_ID,
+      PICTOGRAM_ID,
+      null,
+    ]);
+    await replace(PICTOGRAM_ID);
+    expect((await db.worksheets.get(worksheet.id))!.pictures).toEqual([NEW_ID, 'word:яблуко']);
+  });
+
   it('a board is still found by its old word, and a copy for another child has the new picture', async () => {
     const boards = TestBed.inject(BoardRepository);
     const { week } = world.boards;
@@ -207,9 +222,9 @@ describe('replacing a picture everywhere', () => {
     it('brings every item back as it was, once', async () => {
       const before = await items();
       const { undo } = await replace();
-      expect(await undo()).toEqual({ restored: 8, skipped: 0, gone: false });
+      expect(await undo()).toEqual({ restored: 9, skipped: 0, gone: false });
       expect(await items()).toEqual(before);
-      expect(await undo()).toEqual({ restored: 0, skipped: 8, gone: false });
+      expect(await undo()).toEqual({ restored: 0, skipped: 9, gone: false });
       expect(await items()).toEqual(before);
     });
 
@@ -219,7 +234,7 @@ describe('replacing a picture everywhere', () => {
       const { undo } = await replace();
       const edited = await boards.setDone((await boards.get(schedule.id))!, 0, true);
       await boards.delete(week.id);
-      expect(await undo()).toEqual({ restored: 6, skipped: 2, gone: false });
+      expect(await undo()).toEqual({ restored: 7, skipped: 2, gone: false });
       expect(await boards.get(schedule.id)).toEqual(edited);
       expect(await boards.get(week.id)).toBeUndefined();
       expect((await db.stories.get(world.story.id))!.pages).toEqual(world.story.pages);
@@ -257,7 +272,7 @@ describe('replacing a picture everywhere', () => {
       });
       await expect(undo()).rejects.toThrow('full');
       expect(await snapshot(db)).toEqual(after);
-      expect((await undo()).restored).toBe(8);
+      expect((await undo()).restored).toBe(9);
       expect(await items()).toEqual(before);
     });
   });
