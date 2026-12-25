@@ -1,0 +1,179 @@
+@use 'run-shared';
+@include run-shared.colors;
+@include run-shared.controls;
+
+:host {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(0.5rem, 1.2vmin, 1rem);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  color: var(--color-text);
+  font-family: var(--font-board, var(--font-ui));
+}
+
+.stage {
+  min-width: 0;
+  min-height: 0;
+  container: count-stage / size;
+}
+
+/* The pieces over the picture. The corner buttons keep a row of their own above them. */
+.count {
+  --gap: clamp(4px, 1.5cqw, 1.25rem);
+  --corner: calc(var(--show-control-size, 44px) + 0.25rem);
+  --piece: min(calc((100cqw - (var(--count) - 1) * var(--gap)) / var(--count)), 55cqh);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  gap: clamp(0.5rem, 2.5cqh, 1.5rem);
+  height: 100%;
+  padding-top: var(--corner);
+
+  /* Show mode has that row by itself there. */
+  @media (max-width: 640px) {
+    padding-top: 0;
+  }
+
+  &.has-then {
+    --piece: min(calc((100cqw - (var(--count) - 1) * var(--gap)) / var(--count)), 30cqh);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+
+/* In px: with 200 % text three rows of taller buttons would leave a phone no room for the picture. */
+.teacher-controls .tbtn {
+  min-height: 56px;
+  padding-inline: min(1rem, 3.2vw);
+}
+
+.pieces-block {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  border-radius: 1rem; // For its focus ring.
+}
+
+.pieces {
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, var(--piece)));
+  gap: var(--gap);
+  justify-content: center;
+}
+
+.piece {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  border: clamp(3px, 0.6cqmin, 6px) solid var(--color-text);
+  border-radius: 18%;
+  background: var(--timer-fill);
+  color: var(--timer-on);
+  font-size: calc(var(--piece) * 0.58);
+  font-weight: var(--weight-extrabold, 800);
+  line-height: 1;
+  overflow: hidden;
+}
+
+/* An empty place: no number, no colour, a broken line. */
+.piece.is-taken {
+  border-style: dashed;
+  border-color: var(--color-border-strong);
+  background: transparent;
+}
+
+.done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  gap: 0.35em;
+  margin: 0;
+  padding-inline: 0.5em;
+  border-radius: 1rem;
+  font-size: clamp(1.5rem, 9cqmin, 5rem);
+  font-weight: var(--weight-extrabold, 800);
+  line-height: 1.1;
+
+  svg {
+    flex: none;
+    width: 1.1em;
+    height: 1.1em;
+    color: var(--color-success);
+  }
+}
+
+.then {
+  display: grid;
+  grid-template: auto minmax(0, 100cqw) auto / minmax(0, 1fr);
+  align-content: center;
+  gap: clamp(0.2rem, 1cqh, 0.6rem);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.then-kicker {
+  color: var(--color-text-muted);
+  font-size: min(8cqh, clamp(0.95rem, 2.8cqh, var(--text-lg, 1.25rem)));
+  font-weight: var(--weight-bold, 700);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+/* The picture takes what the words leave. */
+.then-room {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+
+.then-frame {
+  box-sizing: border-box;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  padding: clamp(0.25rem, 2cqmin, 1rem);
+  border: var(--border-width-card, 2px) solid var(--color-card-border);
+  border-radius: min(12%, 28px);
+  background: var(--color-pictogram-bg);
+  overflow: hidden;
+
+  .is-done & {
+    border: 6px solid var(--color-success);
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+figcaption {
+  font-size: min(13cqh, clamp(1.25rem, 5cqh, var(--text-board-heading, 2rem)));
+  font-weight: var(--weight-extrabold, 800);
+  line-height: var(--leading-tight, 1.2);
+  overflow-wrap: anywhere;
+}
+
+/* A phone on its side: the pieces and the picture side by side, only the picture under the corner. */
+@container count-stage (min-aspect-ratio: 21/10) {
+  .count.has-then {
+    --piece: min(calc((60cqw - (var(--count) - 1) * var(--gap)) / var(--count)), 70cqh);
+    grid-template: minmax(0, 1fr) / 62cqw minmax(0, 1fr);
+    padding-top: 0;
+
+    &.is-done {
+      grid-template-columns: 38cqw minmax(0, 1fr);
+    }
+  }
+
+  .has-then .then {
+    padding-top: var(--corner);
+  }
+}

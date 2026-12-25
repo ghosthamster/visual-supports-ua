@@ -1,0 +1,47 @@
+:host {
+  display: block;
+}
+
+@media screen {
+  :host {
+    --paper-mm: 210;
+    width: calc(var(--paper-mm) * 1mm);
+    margin-inline: auto;
+    zoom: min(1, calc(var(--screen-mm, 297) / var(--paper-mm)));
+  }
+}
+
+.strips {
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  height: 258mm;
+}
+
+/* The squares get what the place for the picture leaves of 180 mm. */
+.strip {
+  --next: 55mm;
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr)) var(--next);
+  width: 180mm;
+  height: 55mm;
+  border: 0.6mm solid #000000;
+  color: #000000;
+}
+
+.square {
+  display: grid;
+  place-items: center;
+  border-right: 0.6mm dashed #000000;
+  font-size: 54pt;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.next {
+  padding-top: 2mm;
+  font-size: 14pt;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
