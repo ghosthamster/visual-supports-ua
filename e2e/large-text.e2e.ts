@@ -1,0 +1,95 @@
+import { seedChildren } from './children-helpers';
+import { expect, horizontalOverflow, test } from './fixtures';
+
+/** The pages a teacher works on. Those of a child's screen have their own layout tests. */
+const PAGES = [
+  '/',
+  '/start',
+  '/templates',
+  '/templates/morning',
+  '/board/one/edit',
+  '/board/one/print',
+  '/board/choice/edit',
+  '/import',
+  '/sets',
+  '/sets/requests',
+  '/talk',
+  '/talk/ready/canteen',
+  '/scales',
+  '/scales/ready/emotions',
+  '/shelter',
+  '/shelter/print',
+  '/passports',
+  '/number-shapes',
+  '/paper',
+  '/syllables',
+  '/keyrings',
+  '/games',
+  '/activities',
+  '/stories',
+  '/stories/ready/haircut',
+  '/symbols',
+  '/vocabulary',
+  '/timer',
+  '/kid/setup',
+  '/settings',
+  '/themes',
+  '/about',
+];
+const GROUPS = 4;
+
+test.use({ viewport: { width: 320, height: 640 } });
+
+for (let group = 0; group < GROUPS; group++) {
+  test(`320 px with 200 % text: no page scrolls sideways (${group + 1} of ${GROUPS})`, async ({
+    page,
+  }) => {
+    test.slow();
+    await seedChildren(page, {
+      children: { m: 'Максим', s: 'Соня', t: 'Тимко' },
+      pictures: { p1: 'чистити зуби' },
+      boards: [
+        { id: 'one', title: 'Ранок', child: 'm', symbols: ['p1'] },
+        { id: 'choice', title: 'Вибір', type: 'choice', symbols: ['p1'] },
+      ],
+    });
+    for (const url of PAGES.filter((_, i) => i % GROUPS === group)) {
+      await page.goto(url);
+      await expect(
+        page.locator('main :is(h1, .board-title, app-print-sheet)').first(),
+      ).toBeAttached();
+      await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+      // Lists and pictures arrive a little later and can be what is too wide.
+      await page.waitForLoadState('networkidle');
+      await expect.poll(() => horizontalOverflow(page), { message: url }).toBe(0);
+    }
+  });
+}
+
+test('320 px with 200 % text: the number shapes and the timer keep their touch targets', async ({
+  page,
+}) => {
+  await page.goto('/settings');
+  const piece = page.locator('app-number-shape-panel .piece').first();
+  await expect(piece).toBeVisible();
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  await expect.poll(() => horizontalOverflow(page)).toBe(0);
+  for (const control of await piece.locator('input, button').all()) {
+    const box = (await control.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(56);
+  }
+  await page.goto('/timer');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  const minutes = page.getByRole('group', { name: 'Хвилини' });
+  await expect.poll(() => horizontalOverflow(page)).toBe(0);
+  const [less, value, more] = await Promise.all(
+    [
+      minutes.getByRole('button').first(),
+      minutes.locator('output'),
+      minutes.getByRole('button').last(),
+    ].map(async (part) => (await part.boundingBox())!),
+  );
+  expect(Math.min(less.width, less.height, more.width, more.height)).toBeGreaterThanOrEqual(56);
+  expect(value.x).toBeGreaterThanOrEqual(less.x + less.width);
+  expect(value.x + value.width).toBeLessThanOrEqual(more.x);
+});

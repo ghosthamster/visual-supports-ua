@@ -82,6 +82,19 @@ describe('StoryRepository', () => {
     expect(free).not.toHaveProperty('childProfileId');
     expect(free.title).toBe(story.title + ' (копія)');
     await expect(repo.duplicate(story.id, 'gone')).rejects.toThrow('Профіль');
+    const before = await repo.list();
+    await expect(repo.duplicateForEach(story.id, [sonia.id, 'gone'])).rejects.toThrow('Профіль');
+    expect(await repo.list()).toEqual(before);
+    const lev = await profiles.create({
+      displayName: 'Лев',
+      boardColor: '#ffffff',
+      preferredSymbolSize: 'M',
+    });
+    const both = await repo.duplicateForEach(story.id, [lev.id, sonia.id]);
+    expect(both.map(({ title, childProfileId }) => [title, childProfileId])).toEqual([
+      [story.title, lev.id],
+      [story.title + ' (копія)', sonia.id],
+    ]);
   });
 
   it('lists newest first, duplicates independently, renames, and deletes', async () => {

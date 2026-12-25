@@ -51,6 +51,7 @@
   input[type='search'] {
     box-sizing: border-box;
     flex: 1 1 18rem;
+    min-width: 0;
     min-height: var(--touch-target-min, 56px);
     padding: 0 1rem;
     border: var(--border-width, 2px) solid var(--color-border-strong, #8793a1);

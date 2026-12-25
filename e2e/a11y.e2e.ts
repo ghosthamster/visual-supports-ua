@@ -9,7 +9,7 @@ import { GAME_TOPICS } from '../src/app/features/games/game-topics';
 import { mockMedia } from './fake-media';
 import { expect, test } from './fixtures';
 import { seedChildren } from './children-helpers';
-import { storeSchedule } from './own-schedule';
+import { setStyle, storeSchedule } from './own-schedule';
 
 const THEME_STORAGE_KEY = 'vs-ua-theme';
 const THEMES = ['day', 'night'] as const;
@@ -719,7 +719,7 @@ for (const theme of ['day', 'night', 'contrast']) {
       [THEME_STORAGE_KEY, theme],
     );
     await seedChildren(page, {
-      children: { m: 'Максим', s: 'Соня' },
+      children: { m: 'Максим', s: 'Соня', t: 'Тимко' },
       boards: Array.from({ length: 10 }, (_, i) => ({
         id: `b${i}`,
         title: `Дошка ${i}`,
@@ -735,6 +735,9 @@ for (const theme of ['day', 'night', 'contrast']) {
     await page.getByRole('button', { name: 'Інші дії для «Дошка 1»' }).click();
     await page.getByRole('button', { name: 'Дублювати' }).click();
     await expect(page.getByRole('dialog', { name: 'Для кого копія?' })).toBeVisible();
+    await expectNoSeriousViolations(page);
+    await page.getByRole('button', { name: 'Кільком дітям одразу' }).click();
+    await page.getByRole('checkbox', { name: 'Соня' }).check();
     await expectNoSeriousViolations(page);
     await page.goto('/board/b1/edit');
     await expect(page.getByLabel('Профіль дитини')).toHaveValue('m');
@@ -764,6 +767,57 @@ for (const theme of [...THEMES, 'contrast']) {
     await page.getByRole('button', { name: 'До друку' }).click();
     await expect(page.locator('app-print-sheet')).toHaveCount(2);
     await expect(page.getByText('Ще немає карток')).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+}
+
+for (const theme of [...THEMES, 'contrast']) {
+  test(`axe, ${theme} theme: the child’s screen with ticked steps`, async ({ page }) => {
+    await page.addInitScript(
+      ([key, value]) => localStorage.setItem(key, value),
+      [THEME_STORAGE_KEY, theme],
+    );
+    await page.goto('/');
+    await page.getByRole('heading', { name: 'Мої дошки' }).waitFor();
+    await storeSchedule(page, 'day', 'Ранок', [
+      { label: 'вмитися', photo: true, done: true, heading: 'Спочатку', color: '#dc2626' },
+      {
+        label: 'снідати',
+        photo: true,
+        done: true,
+        recorded: true,
+        heading: 'Далі',
+        color: '#facc15',
+      },
+      { label: 'одягнутися', photo: true, done: true },
+      { label: 'іти до школи', photo: true },
+      { label: 'малювати', photo: true },
+    ]);
+    const views: [Parameters<typeof setStyle>[2], string][] = [
+      [{ orientation: 'vertical', showDoneColumn: true, showMode: 'all' }, '.is-done-step'],
+      [{ orientation: 'horizontal', showMode: 'all' }, '.is-done-step'],
+      [{ showMode: 'nowNext' }, '.strip-dot.is-done'],
+      [{ showMode: 'step' }, '.step-dot.is-done'],
+    ];
+    for (const [style, ticked] of views) {
+      await setStyle(page, 'day', style);
+      await page.goto('/board/day/show');
+      await expect(page.locator(ticked)).toHaveCount(3);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    }
+    // One step at a time: back to a ticked one.
+    await page.getByRole('button', { name: /Назад/ }).last().click();
+    await expect(page.locator('.symbol-card.is-done')).toBeVisible();
+    await expectNoSeriousViolations(page);
+
+    const pair = [
+      { label: 'урок', photo: true, done: true, heading: 'Спочатку', color: '#dc2626' },
+      { label: 'перерва', photo: true, heading: 'Потім', color: '#16a34a' },
+    ];
+    await storeSchedule(page, 'pair', 'Урок', pair, 'firstThen');
+    await page.goto('/board/pair/show');
+    await expect(page.locator('.is-step-done')).toHaveCount(1);
     await expectNoSeriousViolations(page);
   });
 }

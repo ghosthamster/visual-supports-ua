@@ -320,3 +320,23 @@ test('text at 200 %: the header keeps its links apart and inside the page', asyn
     await page.evaluate(() => scrollTo(0, 0));
   }
 });
+
+test('text at 200 %: «Більше» ends inside the page from its first moment at a new width', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto('/');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  const more = page.getByRole('button', { name: 'Більше' });
+  await more.click();
+  await page.keyboard.press('Escape');
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  // The header has one row now, but the menu opens with its last place until the next render.
+  await page.setViewportSize({ width: 1180, height: 800 });
+  const bottom = await more.evaluate((button: HTMLElement) => {
+    button.click();
+    return document.querySelector('#more-nav-popover')!.getBoundingClientRect().bottom;
+  });
+  expect(bottom).toBeGreaterThan(400);
+  expect(bottom).toBeLessThanOrEqual(800);
+});

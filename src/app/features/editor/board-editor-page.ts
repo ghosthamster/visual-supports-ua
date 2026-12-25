@@ -61,10 +61,11 @@ import { FRAGMENT_QUESTION, VoiceRecorder } from '../recording/voice-recorder';
 import { ShareDialog } from '../share/share-dialog';
 import { MissingPicturesNote } from '../boards/missing-pictures';
 import { SymbolPicker } from '../symbols/symbol-picker';
+import { announceText, clearAnnouncement } from '../../core/announce';
 import { emptyCardsNote } from '../boards/empty-cards';
 import { liveQuerySignal } from '../../core/live-query-signal';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
-import { CopyForDialog } from '../child-profile/copy-for-dialog';
+import { type CopiesFor, copyMadeText, CopyForDialog } from '../child-profile/copy-for-dialog';
 import { ProfileField, withChild } from '../child-profile/profile-field';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
@@ -119,6 +120,7 @@ export class BoardEditorPage {
   });
   protected readonly profiles = computed(() => this.profilesQuery.value() ?? []);
   private readonly copyFor = viewChild(CopyForDialog);
+  private readonly copyButton = viewChild<ElementRef<HTMLButtonElement>>('copyButton');
   private readonly profileField = viewChild(ProfileField);
   /** A copy being opened: its child gets the focus, which the page of the original has lost. */
   private readonly openedCopy = signal('');
@@ -152,6 +154,8 @@ export class BoardEditorPage {
   protected readonly tokenOptions = signal<TokenSymbolOption[]>([]);
   protected readonly copying = signal(false);
   protected readonly copyError = signal(false);
+  /** Several copies were made: the page stays with the original and says so. */
+  protected readonly copiesMade = signal('');
   protected readonly target = signal<Target>(0);
   protected readonly names = DAY_NAMES;
   protected readonly weekLengths = [5, 7] as const;
@@ -630,21 +634,39 @@ export class BoardEditorPage {
     else void this.duplicate();
   }
 
-  protected async duplicate(copyFor?: string | null): Promise<void> {
+  protected async duplicate(copiesFor?: CopiesFor): Promise<void> {
     this.copying.set(true);
     this.copyError.set(false);
+    clearAnnouncement(this.copiesMade);
     try {
       const board = this.session.board()!;
       if (!(await this.session.flush())) return;
-      const copy = await this.repository.duplicate(board.id, copyFor);
-      if (!this.destroyRef.destroyed && this.session.board()?.id === board.id) {
-        this.openedCopy.set(copy.id);
-        await this.router.navigate(['/board', copy.id, 'edit']);
+      const copies = await this.repository.duplicateForEach(board.id, copiesFor ?? [undefined]);
+      if (this.destroyRef.destroyed || this.session.board()?.id !== board.id) return;
+      if (copies.length > 1) {
+        let text = copyMadeText('дошки', board, this.profiles(), copiesFor);
+        if (hasPlanChange(board.items)) text += ' У копіях звичайний план, без змін.';
+        announceText(this.copiesMade, text);
+        return;
       }
+      this.openedCopy.set(copies[0].id);
+      await this.router.navigate(['/board', copies[0].id, 'edit']);
     } catch {
       this.copyError.set(true);
     } finally {
       this.copying.set(false);
+      this.keepCopyFocus();
     }
+  }
+
+  /** The button that was pressed was disabled for a moment, and lost the focus with that. */
+  private keepCopyFocus(): void {
+    if (this.destroyRef.destroyed || this.openedCopy()) return;
+    afterNextRender(
+      () => {
+        if (document.activeElement === document.body) this.copyButton()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }

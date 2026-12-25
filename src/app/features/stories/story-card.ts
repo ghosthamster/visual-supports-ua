@@ -20,7 +20,7 @@ import { StoryRepository } from '../../core/services/story-repository';
 import { createStoryTile } from '../kid-home/kid-home-config';
 import { KidHomeStore } from '../kid-home/kid-home-store';
 import { PreviewSymbol } from '../library/preview-symbol';
-import { copyMadeText, CopyForDialog } from '../child-profile/copy-for-dialog';
+import { type CopiesFor, copyMadeText, CopyForDialog } from '../child-profile/copy-for-dialog';
 import { ShareDialog } from '../share/share-dialog';
 import { pageCountLabel } from './story-pages';
 import { saveErrorMessage } from '../../core/storage-errors';
@@ -108,7 +108,7 @@ export class StoryCard {
     action: 'duplicate' | 'rename' | 'delete',
     title = '',
     dialog?: HTMLDialogElement,
-    copyFor?: string | null,
+    copiesFor?: CopiesFor,
   ): Promise<void> {
     if (this.busy()) return;
     this.error.set('');
@@ -136,10 +136,10 @@ export class StoryCard {
           deleted = true;
           this.status.announce(`Історію «${storyTitle}» видалено.`, statusOwner, undo);
         } else {
-          await this.repo.duplicate(id, copyFor);
+          await this.repo.duplicateForEach(id, copiesFor ?? [undefined]);
           swallowClicksBriefly(); // The menu closes under the pointer.
           this.status.note(
-            copyMadeText('історії', this.story(), this.profiles(), copyFor),
+            copyMadeText('історії', this.story(), this.profiles(), copiesFor),
             statusOwner,
           );
         }

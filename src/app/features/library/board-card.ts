@@ -21,7 +21,7 @@ import { RemovalStatus } from '../../core/services/removal-status';
 import { BoardRepository } from '../../core/services/board-repository';
 import { createBoardTile } from '../kid-home/kid-home-config';
 import { KidHomeStore } from '../kid-home/kid-home-store';
-import { copyMadeText, CopyForDialog } from '../child-profile/copy-for-dialog';
+import { type CopiesFor, copyMadeText, CopyForDialog } from '../child-profile/copy-for-dialog';
 import { ShareDialog } from '../share/share-dialog';
 import { PreviewSymbol } from './preview-symbol';
 import { isCancelled, hasPlanChange } from '../../core/plan-change';
@@ -118,7 +118,7 @@ export class BoardCard {
     action: 'duplicate' | 'rename' | 'delete',
     title = '',
     dialog?: HTMLDialogElement,
-    copyFor?: string | null,
+    copiesFor?: CopiesFor,
   ) {
     if (this.busy()) return;
     this.error.set('');
@@ -146,11 +146,13 @@ export class BoardCard {
           deleted = true;
           this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner, undo);
         } else {
-          await this.repo.duplicate(id, copyFor);
+          await this.repo.duplicateForEach(id, copiesFor ?? [undefined]);
           swallowClicksBriefly(); // The menu closes under the pointer.
           this.status.note(
-            copyMadeText('дошки', this.board(), this.profiles(), copyFor) +
-              (hasPlanChange(this.board().items) ? ' У копії звичайний план, без змін.' : ''),
+            copyMadeText('дошки', this.board(), this.profiles(), copiesFor) +
+              (hasPlanChange(this.board().items)
+                ? ` У ${(copiesFor?.length ?? 1) > 1 ? 'копіях' : 'копії'} звичайний план, без змін.`
+                : ''),
             statusOwner,
           );
         }

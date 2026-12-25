@@ -30,7 +30,7 @@ describe('StoryEditorPage', () => {
     get: vi.fn<StoryRepository['get']>(),
     create: vi.fn<StoryRepository['create']>(),
     save: vi.fn<StoryRepository['save']>(),
-    duplicate: vi.fn<StoryRepository['duplicate']>(),
+    duplicateForEach: vi.fn<StoryRepository['duplicateForEach']>(),
     rename: vi.fn<StoryRepository['rename']>(),
     delete: vi.fn<StoryRepository['delete']>(),
   };

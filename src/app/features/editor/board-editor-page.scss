@@ -70,6 +70,14 @@ app-board-editor-page {
     font-size: var(--text-sm);
     margin-right: auto;
   }
+  .copies-made {
+    margin: 0;
+    font-weight: var(--weight-bold);
+    overflow-wrap: anywhere;
+    &:not(:empty) {
+      margin-block: var(--space-2);
+    }
+  }
   .sync-note {
     margin: 0;
     color: var(--color-text-muted);

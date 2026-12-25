@@ -395,10 +395,6 @@
       width: 100%;
     }
 
-    .more-popover {
-      max-height: calc(100dvh - var(--menu-top, 4.5rem) - var(--space-2));
-    }
-
     // Enough for a finger and one line of large text.
     .brand,
     .nav-link,
@@ -415,6 +411,8 @@
 @media (min-width: 640px) {
   .more-popover {
     min-width: min(30rem, calc(100vw - var(--space-4)));
+    // From its own top, so that it ends inside the page however high the header is.
+    max-height: calc(100dvh - var(--menu-top, 4.5rem) - var(--space-2));
   }
 
   .more-groups {

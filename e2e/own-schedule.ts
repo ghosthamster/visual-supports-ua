@@ -4,6 +4,8 @@ import { COLOUR_PNG } from './fixtures';
 
 export interface ScheduleStep {
   label?: string;
+  heading?: string;
+  color?: string;
   /** A photo of the teacher's own: any picture will do. */
   photo?: boolean;
   /** The step has the teacher's voice (the recording itself is not stored). */
@@ -20,20 +22,25 @@ export async function storeSchedule(
   id: string,
   title: string,
   steps: ScheduleStep[],
+  type: Board['type'] = 'schedule',
 ): Promise<void> {
   const now = Date.now();
   const board: Board = {
     id,
-    type: 'schedule',
+    type,
     title,
-    items: steps.map(({ label, photo, recorded, done, cancelled, replaces }, i) => ({
-      symbolId: photo ? `photo:${id}-${i}` : null,
-      label,
-      done: !!done,
-      ...(recorded && { recordingId: `voice-${i}` }),
-      ...(cancelled && { cancelled }),
-      ...(replaces && { replaces }),
-    })),
+    items: steps.map(
+      ({ label, heading, color, photo, recorded, done, cancelled, replaces }, i) => ({
+        symbolId: photo ? `photo:${id}-${i}` : null,
+        label,
+        done: !!done,
+        ...(heading && { heading }),
+        ...(color && { color }),
+        ...(recorded && { recordingId: `voice-${i}` }),
+        ...(cancelled && { cancelled }),
+        ...(replaces && { replaces }),
+      }),
+    ),
     style: {
       symbolSize: 'M',
       labelPosition: 'below',

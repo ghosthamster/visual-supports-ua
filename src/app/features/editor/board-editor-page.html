@@ -56,6 +56,7 @@
     </button>
     <div id="board-more-actions" class="bar-actions" [class.is-open]="moreActions()">
       <button
+        #copyButton
         type="button"
         class="vs-btn vs-btn--quiet"
         [disabled]="copying()"
@@ -88,6 +89,7 @@
     </div>
   }
   <p class="sync-note" role="status">{{ session.syncNote() }}</p>
+  <p class="copies-made" role="status">{{ copiesMade() }}</p>
   @if (copyError()) {
     <p role="alert">Не вдалося створити копію дошки.</p>
   }

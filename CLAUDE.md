@@ -76,6 +76,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     `core/click-focus.ts` does, so a dialog can return the focus to `document.activeElement`;
   - layouts that work at 320–390 px wide with no horizontal scroll;
   - the header with 200 % text: it changes by its width in `rem` (container queries in `app.scss`).
+    No page scrolls sideways at 320 px with 200 % text: a new page joins `e2e/large-text.e2e.ts`;
+  - a ticked step gets paler by its frame, picture and heading, never by `opacity` on its words.
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
   - pages must print exactly at 100% scale;
@@ -148,6 +150,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     with a new picture, and then so is the clip.
   - A copy of a board or story may be for another child (`duplicate(id, copyFor)`, asked by
     `<app-copy-for-dialog>` only where profiles exist). It starts without ticks, tokens or a choice.
+    Copies for several children go through `duplicateForEach`: one transaction, all copies or none.
     The app never puts a child's name into a title: titles are shared, names are not.
   - Every repository deletes through `deleteWithUndo` (`core/services/undo-delete.ts`), which returns
     the way back: a function holding the only copy, with in-memory clips. It never overwrites an item
