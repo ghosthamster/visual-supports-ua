@@ -827,6 +827,20 @@ for (const theme of ['day', 'night', 'contrast']) {
 }
 
 for (const theme of [...THEMES, 'contrast']) {
+  test(`axe, ${theme} theme: the reminder of a backup copy`, async ({ page }) => {
+    await page.addInitScript(
+      ([key, value]) => localStorage.setItem(key, value),
+      [THEME_STORAGE_KEY, theme],
+    );
+    await seedChildren(page, {
+      boards: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, title: `Дошка ${id}` })),
+    });
+    await expect(page.getByRole('link', { name: 'Зберегти копію' })).toBeVisible();
+    await expectNoSeriousViolations(page);
+  });
+}
+
+for (const theme of [...THEMES, 'contrast']) {
   test(`axe, ${theme} theme: choosing several boards, and their print page`, async ({ page }) => {
     await page.addInitScript(
       ([key, value]) => localStorage.setItem(key, value),

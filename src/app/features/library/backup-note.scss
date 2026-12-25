@@ -1,0 +1,45 @@
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  /* The space around the words must not grow with them: large text on a phone. */
+  gap: 8px min(var(--space-4), 5vw);
+  padding: min(var(--space-3), 4vw);
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--color-surface-tint);
+}
+.text {
+  display: grid;
+  flex: 1 1 min(24rem, 100%);
+  gap: 4px;
+  min-width: 0;
+}
+p {
+  max-width: 70ch;
+  color: var(--ink);
+}
+.title {
+  font-weight: 700;
+}
+.row {
+  gap: 8px;
+}
+.row > * {
+  padding-inline: 8px;
+  /* Side by side on a phone, so that the note stays low. */
+  font-size: var(--text-sm);
+}
+@media (min-width: 640px) {
+  .note {
+    padding-inline: var(--space-4);
+  }
+  .row > * {
+    padding-inline: var(--space-3);
+  }
+}
+@media print {
+  :host {
+    display: none;
+  }
+}
