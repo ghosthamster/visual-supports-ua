@@ -13,10 +13,9 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, from, of } from 'rxjs';
-import type { Board, ChildProfile, Story } from '../../core/models';
+import type { Board, Story } from '../../core/models';
 import type { Scale } from '../../core/scale';
 import { BoardRepository } from '../../core/services/board-repository';
-import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { ScaleRepository } from '../../core/services/scale-repository';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { StoryRepository } from '../../core/services/story-repository';
@@ -46,6 +45,8 @@ import {
 } from './kid-home-config';
 import { boardPicture, scalePicture, storyPicture, talkPicture } from './tile-picture';
 import { KidHomeStore } from './kid-home-store';
+import { KidScreenChoice } from './kid-screen-choice';
+import { KidScreenFor } from './kid-screen-for';
 import { KidSession } from './kid-session';
 import { KidSetupTrip } from './kid-setup-trip';
 import { KidTileVisual } from './kid-tile-visual';
@@ -60,7 +61,8 @@ interface FreshItem {
 /** Adult setup page (`/kid/setup`): pick and order up to 6 tiles for the child home screen. */
 @Component({
   selector: 'app-kid-setup-page',
-  imports: [NgTemplateOutlet, RouterLink, KidTileVisual],
+  imports: [NgTemplateOutlet, RouterLink, KidScreenFor, KidTileVisual],
+  providers: [KidScreenChoice],
   templateUrl: './kid-setup-page.html',
   styleUrls: ['../library/controls.scss', './kid-setup-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,7 +79,7 @@ export class KidSetupPage {
   private readonly storyRepo = inject(StoryRepository);
   private readonly talkRepo = inject(TalkBoardRepository);
   private readonly scaleRepo = inject(ScaleRepository);
-  private readonly profileRepo = inject(ChildProfileRepository);
+  protected readonly choice = inject(KidScreenChoice);
 
   protected readonly trip = inject(KidSetupTrip);
   /** Boards, stories and so on made since then are offered first. */
@@ -103,14 +105,17 @@ export class KidSetupPage {
       this.storiesFailed() ||
       this.talkFailed() ||
       this.scalesFailed() ||
-      this.packFailed(),
+      this.packFailed() ||
+      this.choice.failed(),
   );
   protected readonly saveFailed = this.store.saveFailed;
   protected readonly announcement = signal('');
   protected readonly profileId = signal('');
 
-  protected readonly config = this.store.config;
-  private readonly openedEmpty = !this.store.config().tiles.length;
+  /** The own tiles of a child who went back to the common ones, as long as this page is open. */
+  private readonly dropped = signal<ReadonlyMap<string, readonly KidTileConfig[]>>(new Map());
+  protected readonly canReturnOwn = computed(() => this.dropped().has(this.choice.child()));
+  private readonly openedEmpty = !this.choice.tiles().length;
 
   protected readonly boards = toSignal<Board[] | undefined>(
     from(this.boardRepo.boards).pipe(
@@ -152,10 +157,7 @@ export class KidSetupPage {
       }),
     ),
   );
-  protected readonly profiles = toSignal<ChildProfile[], ChildProfile[]>(
-    from(this.profileRepo.profiles).pipe(catchError(() => of([] as ChildProfile[]))),
-    { initialValue: [] },
-  );
+  protected readonly profiles = this.choice.profiles;
 
   protected readonly loaded = computed(
     () =>
@@ -163,7 +165,8 @@ export class KidSetupPage {
       this.stories() !== undefined &&
       this.talkBoards() !== undefined &&
       this.scales() !== undefined &&
-      this.pack() !== undefined,
+      this.pack() !== undefined &&
+      this.choice.loaded(),
   );
 
   private readonly sources = computed(() => ({
@@ -210,7 +213,7 @@ export class KidSetupPage {
    * while preserving unresolved references from any source that failed to load.
    */
   protected readonly activeConfigs = computed<readonly KidTileConfig[]>(() => {
-    const raw = this.config().tiles;
+    const raw = this.choice.tiles();
     if (!this.loaded()) return raw;
     const boardIds = new Set((this.boards() ?? []).map((b) => b.id));
     const storyIds = new Set((this.stories() ?? []).map((s) => s.id));
@@ -236,7 +239,7 @@ export class KidSetupPage {
   });
 
   protected readonly selectedTiles = computed(() =>
-    resolveKidTiles(this.config().tiles, this.sources()),
+    resolveKidTiles(this.choice.tiles(), this.sources()),
   );
 
   protected readonly unresolvedCount = computed(() =>
@@ -338,7 +341,41 @@ export class KidSetupPage {
     // item may come back from the «Повернути» of another tab, before this page hears of it.
     inject(DestroyRef).onDestroy(() => {
       const valid = this.activeConfigs();
-      if (this.loaded() && valid.length !== this.config().tiles.length) this.commit(valid);
+      if (!this.loaded() || valid.length === this.choice.tiles().length) return;
+      // Not an edit: a child with the common tiles gets no set of their own by it.
+      this.store.setTiles(valid, this.choice.hasOwn() ? this.choice.child() : '');
+    });
+  }
+
+  protected announceScreen(): void {
+    this.announcement.set(
+      this.choice.hasOwn()
+        ? `Показано окремі плитки цієї дитини: ${this.activeConfigs().length}.`
+        : `Показано спільні плитки: ${this.activeConfigs().length}.`,
+    );
+  }
+
+  protected useCommon(): void {
+    const child = this.choice.child();
+    const tiles = this.store.dropSet(child);
+    if (!tiles) return;
+    this.dropped.update((dropped) => new Map(dropped).set(child, tiles));
+    this.announcement.set('Тепер ця дитина має спільні плитки. Окремі можна повернути.');
+    this.focusSetButton();
+  }
+
+  protected returnOwn(): void {
+    const tiles = this.dropped().get(this.choice.child());
+    if (!tiles) return;
+    this.commit(tiles);
+    this.announcement.set('Окремі плитки повернуто.');
+    this.focusSetButton();
+  }
+
+  /** The pressed button gives way to the one that takes the change back. */
+  private focusSetButton(): void {
+    afterNextRender(() => this.document.querySelector<HTMLElement>('.set-btn')?.focus(), {
+      injector: this.injector,
     });
   }
 
@@ -426,7 +463,7 @@ export class KidSetupPage {
 
   protected openKidScreen(): void {
     if (!this.selectedTiles().length) return;
-    this.kidSession.start();
+    this.kidSession.start(this.choice.child());
     void this.router.navigate(['/kid'], { replaceUrl: true });
   }
 
@@ -443,6 +480,11 @@ export class KidSetupPage {
   }
 
   private commit(tiles: readonly KidTileConfig[]): void {
-    this.store.setTiles(tiles);
+    const child = this.choice.child();
+    this.choice.setTiles(tiles);
+    if (!this.dropped().has(child)) return;
+    const dropped = new Map(this.dropped());
+    dropped.delete(child);
+    this.dropped.set(dropped);
   }
 }

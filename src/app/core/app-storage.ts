@@ -14,6 +14,10 @@ export const APP_LOCAL_STORAGE_KEYS = {
   /** Marks the dictionary voice files as downloaded for offline use. */
   voiceOffline: 'vs-ua-voice-offline',
   kidHome: 'vs-ua-kid-home',
+  /** The tiles of the children who have a set of their own. */
+  kidHomeSets: 'vs-ua-kid-home-sets',
+  /** Whose child screen was arranged or opened last: a profile id, nothing for the common one. */
+  kidHomeChild: 'vs-ua-kid-home-child',
   /** The installed app was left in a child session: a cold start opens `/kid` again. */
   kidSessionInstalled: 'vs-ua-kid-session-installed',
   timer: 'vs-ua-timer',

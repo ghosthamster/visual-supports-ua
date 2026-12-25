@@ -1,4 +1,4 @@
-import type { KidHomeConfig } from '../features/kid-home/kid-home-config';
+import type { KidHomeConfig, KidHomeSet } from '../features/kid-home/kid-home-config';
 import type { ContentEdit } from './content-edit';
 import type { KeyringSet } from './keyring';
 import type { NumberShapeSettings } from './number-shapes';
@@ -206,9 +206,12 @@ export const ARASAAC_ATTRIBUTION =
  * teacher recordings on story pages (`pages[].recordingId`); version 8 added `passports`;
  * version 9 added `keyringSets`; version 10 added `kidHome`; version 11 added teacher recordings on
  * board cards (`items[].recordingId`); version 12 added cancelled steps (`items[].cancelled`,
- * `replaces`); version 13 added `worksheets`.
+ * `replaces`); version 13 added `worksheets`; version 14 added `kidHomeSets`.
  */
-export const BACKUP_SCHEMA_VERSION = 13;
+export const BACKUP_SCHEMA_VERSION = 14;
+
+/** The first schema that has child-screen tiles of single children (`kidHomeSets`). */
+export const BACKUP_KID_SETS_SCHEMA_VERSION = 14;
 
 /** The first schema that has worksheets saved under a name (`worksheets`). */
 export const BACKUP_WORKSHEET_SCHEMA_VERSION = 13;
@@ -244,7 +247,7 @@ export const BACKUP_BASE_SCHEMA_VERSION = 5;
  * The schema version a file with these boards, stories, passports, keyring sets and child-screen
  * tiles needs. Older apps would import story and board recordings as unreachable clips, and would
  * drop passports, keyring sets, worksheets or the child screen without a word if the number did not make them
- * refuse the file as «newer». So a file only gets version 7 to 13 when it really carries them; every other
+ * refuse the file as «newer». So a file only gets version 7 to 14 when it really carries them; every other
  * file keeps its old number and stays restorable on older apps.
  */
 export function backupSchemaVersionFor(
@@ -258,7 +261,9 @@ export function backupSchemaVersionFor(
   keyringSets: readonly unknown[] = [],
   kidTiles: readonly unknown[] = [],
   worksheets: readonly unknown[] = [],
+  kidSets: readonly unknown[] = [],
 ): number {
+  if (kidSets.length) return BACKUP_KID_SETS_SCHEMA_VERSION;
   if (worksheets.length) return BACKUP_WORKSHEET_SCHEMA_VERSION;
   if (boards.some(({ items = [] }) => items.some((i) => i.cancelled || i.replaces))) {
     return BACKUP_PLAN_CHANGE_SCHEMA_VERSION;
@@ -307,6 +312,8 @@ export interface BackupFile {
    * child session is running, or anything that guards the way out of it, never goes into a file.
    */
   kidHome?: KidHomeConfig;
+  /** The tiles of children who have a set of their own (since schema 14); absent without any. */
+  kidHomeSets?: KidHomeSet[];
   childProfiles: ChildProfile[];
   settings?: AppSettings;
   /** Teacher voice recordings used by talk cells, scale levels, story pages and board cards (since schema 5). */

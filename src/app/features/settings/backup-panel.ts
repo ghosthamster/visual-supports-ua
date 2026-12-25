@@ -17,6 +17,7 @@ import {
   RecordingExportError,
   megabytes,
   type KidHomeOutcome,
+  type KidSetsOutcome,
   type MergeOutcome,
   type RecordingExportInfo,
   type UnreadableFiles,
@@ -62,6 +63,17 @@ const KID_HOME_NOTE: Readonly<Record<KidHomeOutcome, string>> = {
     ' Плитки дитячого екрана не вдалося зберегти: після закриття застосунку їх треба буде вибрати знову.',
 };
 
+/** The same about the children who have tiles of their own. */
+function kidSetsNote({ taken, kept, saved }: KidSetsOutcome): string {
+  if (!saved) {
+    return ' Окремі плитки дітей не вдалося зберегти: після закриття застосунку їх треба буде вибрати знову.';
+  }
+  return (
+    (taken ? ` Відновлено окремі плитки для дітей: ${taken}.` : '') +
+    (kept ? ` Залишено ваші окремі плитки для дітей: ${kept}.` : '')
+  );
+}
+
 /** At most this many lost photos are named; the number says how many there are. */
 const NAMED_PHOTOS = 5;
 
@@ -100,6 +112,7 @@ const COUNTED = {
   worksheets: 'збережених завдань',
   recordings: 'записів голосу',
   kidTiles: 'плиток дитячого екрана',
+  kidSets: 'дітей з окремими плитками',
 } as const;
 
 /** What the list of differing items calls each kind. */
@@ -346,11 +359,18 @@ export class BackupPanel {
     window.addEventListener('beforeunload', warnOnUnload);
     let done = '';
     await this.run(async () => {
-      const { kidHome, merged } = await this.service.importBackup(backup.file, mode, this.choice());
+      const { kidHome, kidSets, merged } = await this.service.importBackup(
+        backup.file,
+        mode,
+        this.choice(),
+      );
       if (this.destroyRef.destroyed) return;
       if (mode === 'replace') this.resetSettings.emit();
       void this.storageHealth.refresh();
-      done = (merged ? mergedNote(merged) : 'Дані відновлено.') + KID_HOME_NOTE[kidHome];
+      done =
+        (merged ? mergedNote(merged) : 'Дані відновлено.') +
+        KID_HOME_NOTE[kidHome] +
+        (kidSets ? kidSetsNote(kidSets) : '');
     });
     window.removeEventListener('beforeunload', warnOnUnload);
     this.restoring.set(false);
@@ -382,7 +402,7 @@ export class BackupPanel {
       this.voice.reset();
       this.feedbackSound.reset();
       this.voiceDownload.forgetDownload();
-      this.kidHome.reloadFromStorage();
+      this.kidHome.reset();
       this.kidSession.end();
       this.welcome.reset();
       this.resetSettings.emit();

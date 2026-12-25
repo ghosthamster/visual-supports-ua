@@ -14,6 +14,8 @@ import {
 
 export const KID_SESSION_STORAGE_KEY = APP_SESSION_STORAGE_KEYS.kidSession;
 export const KID_SESSION_INSTALLED_KEY = APP_LOCAL_STORAGE_KEYS.kidSessionInstalled;
+/** Whose screen the teacher chose last; `KidHomeStore` writes it. */
+export const KID_HOME_CHILD_KEY = APP_LOCAL_STORAGE_KEYS.kidHomeChild;
 
 /** `/kid?group=shelter` shows the shelter pack's items instead of the chosen tiles. */
 export const KID_GROUP_PARAM = 'group';
@@ -47,11 +49,22 @@ function safeLocalStorage(): Storage | null {
   }
 }
 
-/** `true`/`false` when storage answered, `null` when it is missing or blocked. */
-function readStoredSession(storage: Pick<Storage, 'getItem'> | null): boolean | null {
+/** A stored session is `1`, or `1:<profile id>` when it shows the screen of one child. */
+const storedSession = (child: string): string => (child ? `1:${child}` : '1');
+
+/** Whose session was stored (empty: the common screen), or `undefined` when there is none. */
+function childOf(stored: string | null | undefined): string | undefined {
+  if (stored === '1') return '';
+  return stored?.startsWith('1:') ? stored.slice(2) : undefined;
+}
+
+/** The stored session, `null` when storage is missing or blocked. */
+function readStoredSession(
+  storage: Pick<Storage, 'getItem'> | null,
+): { child: string | undefined } | null {
   if (!storage) return null;
   try {
-    return storage.getItem(KID_SESSION_STORAGE_KEY) === '1';
+    return { child: childOf(storage.getItem(KID_SESSION_STORAGE_KEY)) };
   } catch {
     return null;
   }
@@ -72,23 +85,36 @@ function readStoredSession(storage: Pick<Storage, 'getItem'> | null): boolean | 
  */
 @Injectable({ providedIn: 'root' })
 export class KidSession {
-  private readonly _active = signal<boolean>(readStoredSession(safeSessionStorage()) ?? false);
+  private readonly stored = readStoredSession(safeSessionStorage())?.child;
+  private readonly _active = signal(this.stored !== undefined);
+  private readonly _child = signal(this.stored ?? '');
   /** Set once a write failed: storage cannot be trusted, so memory stays authoritative. */
   private memoryOnly = false;
   readonly active = this._active.asReadonly();
+  /**
+   * Whose screen the session shows: a profile id, empty for the common one. It stays after
+   * {@link end}, so that the tiles do not change under the adult who is leaving.
+   */
+  readonly child = this._child.asReadonly();
   private readonly installed = inject(INSTALLED_APP);
 
   constructor() {
     // A cold start of the installed app. It becomes this window's own session at once, so
     // the guard and KidLock treat it like any other, whatever address was opened.
-    if (!this._active() && this.installed && this.leftInSession()) this.start();
+    const left = this._active() || !this.installed ? undefined : this.leftInSession();
+    if (left !== undefined) this.start(left);
   }
 
-  start(): void {
+  /**
+   * `child` is whose screen it is. Without it (the page itself, an address, a reload) a running
+   * session stays as it is, and a new one takes the screen the teacher chose last.
+   */
+  start(child?: string): void {
+    this._child.set(child ?? (this._active() ? this._child() : this.lastChosen()));
     this._active.set(true);
     this.keepForRelaunch(true);
     try {
-      safeSessionStorage()?.setItem(KID_SESSION_STORAGE_KEY, '1');
+      safeSessionStorage()?.setItem(KID_SESSION_STORAGE_KEY, storedSession(this._child()));
     } catch {
       // Private mode or blocked sessionStorage: keep session active in memory.
       this.memoryOnly = true;
@@ -115,18 +141,26 @@ export class KidSession {
     try {
       if (!keep) safeLocalStorage()?.removeItem(KID_SESSION_INSTALLED_KEY);
       else if (this.installed && this._active()) {
-        safeLocalStorage()?.setItem(KID_SESSION_INSTALLED_KEY, '1');
+        safeLocalStorage()?.setItem(KID_SESSION_INSTALLED_KEY, storedSession(this._child()));
       }
     } catch {
       // Blocked or full storage: the lock then lasts as long as the window does.
     }
   }
 
-  private leftInSession(): boolean {
+  private leftInSession(): string | undefined {
     try {
-      return safeLocalStorage()?.getItem(KID_SESSION_INSTALLED_KEY) === '1';
+      return childOf(safeLocalStorage()?.getItem(KID_SESSION_INSTALLED_KEY));
     } catch {
-      return false;
+      return undefined;
+    }
+  }
+
+  private lastChosen(): string {
+    try {
+      return safeLocalStorage()?.getItem(KID_HOME_CHILD_KEY) ?? '';
+    } catch {
+      return '';
     }
   }
 
@@ -138,7 +172,9 @@ export class KidSession {
   syncFromStorage(): void {
     if (this.memoryOnly) return;
     const stored = readStoredSession(safeSessionStorage());
-    if (stored !== null && stored !== this._active()) this._active.set(stored);
+    if (stored === null) return;
+    if (stored.child !== undefined) this._child.set(stored.child);
+    this._active.set(stored.child !== undefined);
   }
 }
 
