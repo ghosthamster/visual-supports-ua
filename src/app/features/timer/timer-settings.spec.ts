@@ -37,6 +37,8 @@ describe('timer settings', () => {
       setItem: (key: string, value: string) => void data.set(key, value),
     };
     const settings = {
+      mode: 'count' as const,
+      pieces: 3 as const,
       durationSec: 180,
       color: 'blue' as const,
       then: { arasaacId: 123, label: 'обід' },
@@ -67,6 +69,8 @@ describe('timer settings', () => {
   it('replaces invalid stored fields with defaults', () => {
     expect(
       parseTimerSettings({
+        mode: 'race',
+        pieces: 4,
         durationSec: 'lots',
         color: 'pink',
         then: { arasaacId: -1, label: '' },
