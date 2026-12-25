@@ -119,48 +119,48 @@ describe('talk grids', () => {
   });
 });
 
-const cell = (label: string, recordingId?: string) => ({
+const word = (index: number, label: string, recording?: Blob) => ({
+  index,
   symbolId: 'arasaac:' + label,
   label,
-  recordingId,
+  recording,
 });
 
 describe('sentence strip', () => {
   it('keeps repeated words in order, tracks selection, then clears both', () => {
     const strip = new SentenceStrip();
-    strip.tap(1, cell('я хочу'), true);
-    strip.tap(4, cell('ще'), true);
-    strip.tap(4, cell('ще'), true);
+    strip.tap(word(1, 'я хочу'), true);
+    strip.tap(word(4, 'ще'), true);
+    strip.tap(word(4, 'ще'), true);
     expect(strip.text()).toBe('я хочу ще ще');
-    expect(strip.selected()).toBe(4);
+    expect(strip.last()?.index).toBe(4);
     strip.removeLast();
     expect(strip.text()).toBe('я хочу ще');
     strip.removeLast();
-    expect(strip.selected()).toBe(1);
+    expect(strip.last()?.index).toBe(1);
     strip.removeLast();
     expect(strip.text()).toBe('');
-    expect(strip.selected()).toBeNull();
+    expect(strip.last()).toBeUndefined();
     strip.restore();
     expect(strip.text()).toBe('я хочу');
     strip.clear();
     expect(strip.text()).toBe('');
-    expect(strip.selected()).toBeNull();
+    expect(strip.last()).toBeUndefined();
   });
 
   it('keeps each word with its picture and recording', () => {
     const strip = new SentenceStrip();
-    strip.tap(1, cell('я', 'rec-1'), true);
-    strip.tap(4, cell('хочу'), true);
-    expect(strip.words()).toEqual([
-      { index: 1, label: 'я', symbolId: 'arasaac:я', recordingId: 'rec-1' },
-      { index: 4, label: 'хочу', symbolId: 'arasaac:хочу', recordingId: undefined },
-    ]);
+    const clip = new Blob(['mine']);
+    strip.tap(word(1, 'я', clip), true);
+    strip.tap(word(4, 'хочу'), true);
+    expect(strip.words()).toEqual([word(1, 'я', clip), word(4, 'хочу')]);
+    expect(strip.words()[0].recording).toBe(clip);
   });
 
   it('only displays the last word without collection', () => {
     const strip = new SentenceStrip();
-    strip.tap(1, cell('я'), false);
-    strip.tap(4, cell('хочу'), false);
+    strip.tap(word(1, 'я'), false);
+    strip.tap(word(4, 'хочу'), false);
     expect(strip.text()).toBe('хочу');
   });
 });
