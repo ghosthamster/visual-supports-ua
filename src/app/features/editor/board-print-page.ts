@@ -32,6 +32,7 @@ import {
   STRIP_HEIGHT_MM,
   STRIP_WIDTH_MM,
 } from '../boards';
+import { MyDaySheet } from '../boards/my-day-sheet/my-day-sheet';
 import { ObservationSheet } from '../boards/observation-sheet/observation-sheet';
 import {
   OBSERVATION_DAYS,
@@ -44,9 +45,13 @@ import { printedName } from './printed-name';
 import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
 import { printWhenReady } from '../boards/print-sheet/print-when-ready';
 
+/** What a schedule can print. */
+const PRINTED_SHEETS = ['board', 'myDay', 'observation'] as const;
+type PrintedSheet = (typeof PRINTED_SHEETS)[number];
+
 @Component({
   selector: 'app-board-print-page',
-  imports: [BoardLoadState, BoardPrintPages, ObservationSheet, PrintHint],
+  imports: [BoardLoadState, BoardPrintPages, MyDaySheet, ObservationSheet, PrintHint],
   providers: [BoardSession],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
@@ -59,7 +64,7 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
         <button class="vs-btn vs-btn--secondary" type="button" (click)="session.goBack()">
           ← Назад
         </button>
-        @if (!observation()) {
+        @if (sheet() === 'board') {
           <label
             ><input
               type="checkbox"
@@ -105,16 +110,20 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
         <div class="print-options no-print">
           <label>
             Що друкувати
-            <select
-              class="vs-control"
-              #what
-              (change)="observationChosen.set(what.value === 'observation')"
-            >
+            <select class="vs-control" #what (change)="setSheet(what.value)">
               <option value="board">Розклад для дитини</option>
-              <option value="observation" [selected]="observation()">Аркуш спостереження</option>
+              <option value="myDay" [selected]="sheet() === 'myDay'">«Мій день» — додому</option>
+              <option value="observation" [selected]="sheet() === 'observation'">
+                Аркуш спостереження
+              </option>
             </select>
           </label>
-          @if (observation()) {
+          @if (sheet() === 'myDay') {
+            <small>
+              Позначте ручкою, що дитина сьогодні робила, і допишіть слово, якщо треба. Вдома
+              роздивіться малюнки разом і розпитайте про них.
+            </small>
+          } @else if (sheet() === 'observation') {
             <label>
               Скільки днів
               <select class="vs-control" #days (change)="setDays(days.value)">
@@ -131,7 +140,7 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
           }
         </div>
       }
-      @if (board.type !== 'week' && !observation()) {
+      @if (board.type !== 'week' && sheet() === 'board') {
         <div class="print-options no-print">
           <label>
             Формат друку
@@ -240,7 +249,7 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
           }
         </div>
       }
-      <!-- Outside the options: a setting that was not stored matters beside the observation sheet too. -->
+      <!-- Outside the options: a setting that was not stored matters beside the other sheets too. -->
       @if (session.status() === 'failed') {
         <div class="print-options no-print" role="alert">
           Не вдалося зберегти формат друку.
@@ -252,10 +261,18 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
           <button class="vs-btn" type="button" (click)="session.reload()">Оновити дошку</button>
         </div>
       }
-      @if (attribution() !== undefined && observation()) {
+      @if (attribution() !== undefined && sheet() === 'observation') {
         <app-observation-sheet
           [board]="board"
           [days]="observationDays()"
+          [symbolImages]="session.images()"
+          [symbolLabels]="session.labels()"
+          [attribution]="attribution()!"
+          [owner]="names.onSheet(board)"
+        />
+      } @else if (attribution() !== undefined && sheet() === 'myDay') {
+        <app-my-day-sheet
+          [board]="board"
           [symbolImages]="session.images()"
           [symbolLabels]="session.labels()"
           [attribution]="attribution()!"
@@ -301,19 +318,18 @@ export class BoardPrintPage {
       a3: 'A3 — на стіну в класі',
     }[value],
   }));
-  /** The adult's sheet instead of the board. Not a setting of the board, so it is never stored. */
-  protected readonly observationChosen = signal(false);
-  protected readonly observation = computed(
-    () =>
-      this.observationChosen() && this.session.preview()?.type === 'schedule' && this.hasCards(),
+  /** A sheet to fill in by hand instead of the board. Not a setting of the board, so never stored. */
+  private readonly sheetChosen = signal<PrintedSheet>('board');
+  protected readonly sheet = computed<PrintedSheet>(() =>
+    this.session.preview()?.type === 'schedule' && this.hasCards() ? this.sheetChosen() : 'board',
   );
   protected readonly dayChoices = OBSERVATION_DAYS;
   protected readonly observationDays = signal<ObservationDays>(5);
   protected readonly landscape = computed(
-    () => !this.observation() && isLandscapeBoard(this.session.preview()!),
+    () => this.sheet() === 'board' && isLandscapeBoard(this.session.preview()!),
   );
   protected readonly paperLabel = computed(
-    () => PAPER_LABEL[this.observation() ? 'a4' : boardPaper(this.session.preview()!)],
+    () => PAPER_LABEL[this.sheet() === 'board' ? boardPaper(this.session.preview()!) : 'a4'],
   );
   protected readonly paperNote = computed(() => {
     const board = this.session.preview()!;
@@ -357,6 +373,10 @@ export class BoardPrintPage {
         void this.print();
       }
     });
+  }
+
+  protected setSheet(value: string): void {
+    this.sheetChosen.set(PRINTED_SHEETS.find((sheet) => sheet === value) ?? 'board');
   }
 
   protected setDays(value: string): void {

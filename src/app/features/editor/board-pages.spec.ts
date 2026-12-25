@@ -768,6 +768,22 @@ describe('Board routes', () => {
     expect(repo.save).not.toHaveBeenCalled();
   });
 
+  it('offers «Мій день» of a schedule without changing the stored board', async () => {
+    board.type = 'schedule';
+    board.style.printFormat = 'whiteboard';
+    await harness.navigateByUrl('/board/a/print');
+    await settle();
+    selectPrintOption(0, 'myDay');
+    expect(el('app-board-print-pages, app-observation-sheet')).toBeNull();
+    expect(el('app-my-day-sheet h2').textContent).toBe('Мій день');
+    expect(el('app-my-day-sheet .box')).toBeTruthy();
+    expect(el('app-print-hint').textContent).toContain('книжкову орієнтацію');
+    selectPrintOption(0, 'board');
+    expect(el('.sheet--landscape')).toBeTruthy();
+    await settle();
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
   it('prints the board as new without its ticks, and stores nothing', async () => {
     board.type = 'schedule';
     const box = () =>

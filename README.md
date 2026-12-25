@@ -52,6 +52,10 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Observation sheet («Аркуш спостереження»):** on the print page of a schedule, «Що друкувати» offers
   an A4 sheet for the adult: the steps with their pictures, 5 or 10 days, empty cells to mark by hand
   (сам, з підказкою, з допомогою, не робили) and lines for notes. The app stores no marks.
+- **«Мій день» to take home:** «Що друкувати» of a schedule also offers an A4 sheet for a child who
+  speaks little: large pictures of the day's steps, each with a box to tick and a short line, a place to
+  draw what the child liked and a line for the adult. Marked by hand; the app stores nothing. More than
+  10 steps go on to a second sheet. A week board does not offer it.
 - **Undo a delete:** a board, story, communication board, scale, keyring set, saved worksheet or child
   passport deleted by mistake comes back with «Повернути …» above the list (on a phone in a bar at the bottom,
   so the teacher stays at the same place): with its pictures, teacher recordings and child-screen tile.

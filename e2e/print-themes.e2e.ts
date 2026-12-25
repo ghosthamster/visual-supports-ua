@@ -52,8 +52,11 @@ test('boards', async ({ page }) => {
     await expectSameInThemes(page, '.print-sheet app-symbol-card');
   }
   await page.goto('/board/list/print');
-  await page.getByRole('combobox', { name: 'Що друкувати' }).selectOption('observation');
+  const what = page.getByRole('combobox', { name: 'Що друкувати' });
+  await what.selectOption('observation');
   await expectSameInThemes(page, 'app-observation-sheet .print-sheet');
+  await what.selectOption('myDay');
+  await expectSameInThemes(page, 'app-my-day-sheet .print-sheet');
 });
 
 test('a board with its own high contrast keeps it in every theme', async ({ page }) => {
