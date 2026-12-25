@@ -23,22 +23,42 @@ function knownBug(): void {
   if (!process.env['E2E_SHOW_BUGS']) test.fail();
 }
 
+/** Firefox reports a font whose download ended because the page was left (NS_BINDING_ABORTED). */
+const CANCELLED_FONT = /downloadable font: download failed .* status=2152398850 /;
+
+/** The same for a lazy chunk: its error is silent, but only once the page is being left. */
+function ignoreCancelledChunks(): void {
+  let leaving = false;
+  window.addEventListener('beforeunload', () => (leaving = true));
+  const report = console.error;
+  console.error = (...args: unknown[]) => {
+    const cancelled = args.some(
+      (arg) =>
+        arg instanceof TypeError &&
+        arg.message.startsWith('error loading dynamically imported module'),
+    );
+    if (!leaving || !cancelled) report(...args);
+  };
+}
+
 /** Every console error and uncaught exception of every page in the test fails the test. */
 const test = base.extend<{ pageErrors: string[] }>({
   pageErrors: [
-    async ({ page, context }, use) => {
+    async ({ page, context, browserName }, use) => {
       const errors: string[] = [];
       const watch = (watched: Page) => {
         watched.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
         watched.on('console', (message) => {
           // The shared fixture answers the voice manifest with 404 on purpose.
-          if (message.type() === 'error' && !message.location().url.endsWith('/manifest.json')) {
-            errors.push(`console.error: ${message.text()}`);
-          }
+          if (message.type() !== 'error' || message.location().url.endsWith('/manifest.json'))
+            return;
+          if (browserName === 'firefox' && CANCELLED_FONT.test(message.text())) return;
+          errors.push(`console.error: ${message.text()}`);
         });
       };
       context.pages().forEach(watch);
       context.on('page', watch);
+      if (browserName === 'firefox') await context.addInitScript(ignoreCancelledChunks);
       await use(errors);
       expect(errors, 'console errors and uncaught exceptions').toEqual([]);
     },

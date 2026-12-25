@@ -57,6 +57,7 @@ export class WorksheetPreview {
       ...pictures,
       ...(settings.categories ?? []).flatMap(({ image }) => image ?? []),
       ...(settings.sequencing?.customSteps ?? []).map(({ key }) => key),
+      ...(settings.work?.then ? [settings.work.then] : []),
     ].filter((key) => key.startsWith('word:'));
   });
   private readonly symbols = computed(() => {

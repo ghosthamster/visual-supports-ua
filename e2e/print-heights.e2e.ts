@@ -10,7 +10,7 @@ import {
 
 /*
  * Firefox raises the page margin to what the printer cannot print, so there the sheets are shorter
- * (`print-sheet.scss`). These tests turn those rules on in Chromium.
+ * (`print-sheet.scss`). In Chromium these tests turn those rules on; in Firefox they are always on.
  */
 
 const wide = { printFormat: 'whiteboard' } as const;
@@ -70,14 +70,18 @@ for (const landscape of [false, true]) {
 
   test(`${size} mm sheets keep their size, and the ${short} ones of Firefox cut no card`, async ({
     page,
+    browserName,
   }) => {
+    const firefox = browserName === 'firefox';
     test.slow(); // Opens 3 or 8 print pages.
     await storePrintedBoards(page, boards);
     for (const { id } of boards) {
       await openPrinted(page, id);
       const usual = await sheets(page);
-      expect.soft(new Set(usual.map((sheet) => sheet.size)), id).toEqual(new Set([size]));
-      expect.soft(await pdfPageCount(page), id).toBe(usual.length);
+      expect
+        .soft(new Set(usual.map((sheet) => sheet.size)), id)
+        .toEqual(new Set([firefox ? short : size]));
+      if (!firefox) expect.soft(await pdfPageCount(page), id).toBe(usual.length);
 
       expect(await asFirefox(page), id).toBeGreaterThan(0);
       const lower = await sheets(page);
@@ -98,14 +102,18 @@ for (const landscape of [false, true]) {
   });
 }
 
-test('turned sheets of a job of several boards cut no card in Firefox either', async ({ page }) => {
+test('turned sheets of a job of several boards cut no card in Firefox either', async ({
+  page,
+  browserName,
+}) => {
   await storePrintedBoards(page, BOARDS);
   // A landscape sheet lies on its side, and its cards need 268 mm of the height.
   await page.goto('/board/print?' + BOARDS.map(({ id }) => `id=${id}`).join('&'));
   await expect(page.locator('.print-sheet').first()).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   const usual = await sheets(page);
-  expect(new Set(usual.map(({ size }) => size))).toEqual(new Set(['190×275', '188×275']));
+  const sizes = browserName === 'firefox' ? ['190×269', '184×271'] : ['190×275', '188×275'];
+  expect(new Set(usual.map(({ size }) => size))).toEqual(new Set(sizes));
   await asFirefox(page);
   const short = await sheets(page);
   expect(new Set(short.map(({ size }) => size))).toEqual(new Set(['190×269', '184×271']));

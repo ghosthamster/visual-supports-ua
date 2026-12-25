@@ -421,6 +421,8 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   [12, (file) => ({ ...file, schemaVersion: 13 })],
   // Version 14 only adds `kidHomeSets`; older files simply have none.
   [13, (file) => ({ ...file, schemaVersion: 14 })],
+  // Version 15 only adds a kind of worksheet.
+  [14, (file) => ({ ...file, schemaVersion: 15 })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {

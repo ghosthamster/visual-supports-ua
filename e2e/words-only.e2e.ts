@@ -230,7 +230,7 @@ test('a cancelled step, its replacement, numbers and voices are as with pictures
   await expect(page.locator('dialog[open] img')).toHaveCount(0);
 });
 
-test('on paper: whole words, the same sheets as with pictures', async ({ page }) => {
+test('on paper: whole words, the same sheets as with pictures', async ({ page, browserName }) => {
   test.slow();
   const labels = [...DAY, 'взяти з собою теплу ковдру'];
   const kinds: [string, Board['type'], number, Partial<Board['style']>][] = [
@@ -259,7 +259,7 @@ test('on paper: whole words, the same sheets as with pictures', async ({ page })
     await openPrinted(page, id);
     const cards = await printedBoxes(page, '.symbol-card');
     const usual = await printedBoxes(page, '.card-label');
-    const sheets = await pdfPages(page);
+    const sheets = browserName === 'chromium' ? await pdfPages(page) : null; // Only Chromium makes a PDF.
     await openPrinted(page, `${id}-words`);
     await page.screenshot({ path: test.info().outputPath(`${id}.png`), fullPage: true });
     await expect(page.locator('.card-image')).toHaveCount(0);
@@ -274,7 +274,9 @@ test('on paper: whole words, the same sheets as with pictures', async ({ page })
     expect(words[0].pt, id).toBeGreaterThan(usual[0].pt);
     expect(await misplaced(page.locator('.card-label')), id).toEqual([]);
     expect(await brokenWords(page.locator('.card-label')), id).toEqual([]);
-    expect(await pdfPages(page), id).toEqual(sheets);
-    expect(sheets.every(({ scale }) => scale === sheets[0].scale)).toBe(true);
+    if (sheets) {
+      expect(await pdfPages(page), id).toEqual(sheets);
+      expect(sheets.every(({ scale }) => scale === sheets[0].scale)).toBe(true);
+    }
   }
 });

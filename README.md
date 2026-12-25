@@ -149,9 +149,11 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   synthesised cues (no audio files): a bright two-note rise, a gentle same-pitch «boop-boop» and a
   calm arpeggio at the end of a round. The same marks and sounds are in the «Числові фігури» play
   mode. The sound switch is on by default and saves one preference on the device for every game.
-- **Printable worksheets (`/activities`, «Завдання»):** **8 worksheet types** — «Знайди пару»,
-  «Лото», «Сортування», «Знайди такий самий», «З’єднай лінією», «Розмальовка», «Пиши по пунктиру», and
-  «Послідовність» (with **17 built-in 3–6 step sequences** and a custom sequence builder).
+- **Printable worksheets (`/activities`, «Завдання»):** **9 worksheet types** — «Знайди пару»,
+  «Лото», «Сортування», «Знайди такий самий», «З’єднай лінією», «Розмальовка», «Пиши по пунктиру»,
+  «Послідовність» (with **17 built-in 3–6 step sequences** and a custom sequence builder) and «Моя
+  робота»: a work system for 2–5 familiar tasks a pupil does alone. It prints a strip that ends in
+  «Потім», its cut-out cards, the same signs for the trays, a «Готово» label and a note for the adult.
   «Сортування» fills its columns and cards from 2–3 ready topics, or takes the teacher's own. A
   sheet waits for its pictures and names any that did not load. «Пиши по пунктиру» draws one dashed
   line along each pen stroke (`stroke-letters.ts`), with capitals of about 15 mm and never below 9.
@@ -160,7 +162,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   the own steps can be taken back («Повернути»).
   «Зберегти завдання» keeps the worksheet under its title in «Мої завдання», at its own address
   (`/activities/<id>`). An opened one stores its changes by itself; the list copies and deletes them.
-  They are in backups (schema 13, written only when there are saved worksheets; table `worksheets`,
+  They are in backups (schema 13, or 15 with a «Моя робота»; table `worksheets`,
   Dexie v9). «Поділитися» sends one by link or file (share format 6): own steps and pictures too, photos
   only in a file and only when asked. The receiver sees the sheets before saving. They cannot be given
   to a child's profile.

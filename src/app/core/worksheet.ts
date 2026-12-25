@@ -19,6 +19,7 @@ export const TYPES = [
   { id: 'trace', title: 'Пиши по пунктиру', quantity: 'Кількість малюнків', min: 1, max: 12 },
   { id: 'sequence', title: 'Послідовність', quantity: 'Кількість кроків', min: 2, max: 6 },
   { id: 'connect', title: 'З’єднай лінією', quantity: 'Кількість малюнків', min: 3, max: 6 },
+  { id: 'work', title: 'Моя робота', quantity: 'Кількість завдань', min: 2, max: 5 },
 ] as const;
 
 export type Kind = (typeof TYPES)[number]['id'];
@@ -114,6 +115,14 @@ export interface ConnectConfig {
 export const CONNECT_MIN = 3;
 export const CONNECT_MAX = 6;
 
+/** «Моя робота»: a strip of signs for tasks a pupil does alone, and what comes after them. */
+export interface WorkConfig {
+  /** Picture key of «Потім»; null until the teacher picks one. */
+  then: string | null;
+  /** The strip goes from top to bottom or from left to right. */
+  direction: 'down' | 'across';
+}
+
 /** The settings that only some kinds have. */
 export interface KindSettings {
   words: boolean;
@@ -127,6 +136,7 @@ export interface KindSettings {
   tracing: TracingConfig;
   sequencing: SequencingConfig;
   connect: ConnectConfig;
+  work: WorkConfig;
 }
 
 export const KIND_SETTINGS: Readonly<Record<Kind, readonly (keyof KindSettings)[]>> = {
@@ -138,6 +148,7 @@ export const KIND_SETTINGS: Readonly<Record<Kind, readonly (keyof KindSettings)[
   trace: ['tracing'],
   sequence: ['sequencing'],
   connect: ['connect'],
+  work: ['work'],
 };
 
 /** What every kind has, and the settings of its own kind. */
@@ -231,6 +242,14 @@ export function validConnect(value: ConnectConfig) {
   );
 }
 
+export function validWork(value: WorkConfig) {
+  return (
+    isObject(value) &&
+    (value.then === null || isKey(value.then)) &&
+    (value.direction === 'down' || value.direction === 'across')
+  );
+}
+
 const isKey = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= MAX_KEY;
 
@@ -293,6 +312,10 @@ const CLEAN: { readonly [K in keyof KindSettings]: Clean<KindSettings[K]> } = {
     return validConnect(config)
       ? { letterCase: config.letterCase, answerKey: config.answerKey }
       : undefined;
+  },
+  work: (value) => {
+    const config = value as WorkConfig;
+    return validWork(config) ? { then: config.then, direction: config.direction } : undefined;
   },
 };
 
@@ -389,6 +412,7 @@ function pictureKeys({ pictures, settings }: WorksheetContent): string[] {
     ...pictures,
     ...(settings.categories ?? []).flatMap(({ image }) => image ?? []),
     ...(settings.sequencing?.customSteps ?? []).map(({ key }) => key),
+    ...(settings.work?.then ? [settings.work.then] : []),
   ];
 }
 
@@ -401,7 +425,7 @@ export function worksheetUsesSymbol(sheet: Worksheet, symbolId: string): boolean
   return pictureKeys(sheet).includes(symbolId);
 }
 
-/** In how many places the worksheet has the picture: its list, a category, a step. */
+/** In how many places the worksheet has the picture: its list, a category, a step, «Потім». */
 export function worksheetPlaces(sheet: Worksheet, symbolId: string): number {
   return pictureKeys(sheet).filter((key) => key === symbolId).length;
 }
@@ -420,7 +444,7 @@ export function mapWorksheetPictures<T extends WorksheetContent>(
   map: (key: string) => string | null,
   word?: string,
 ): T {
-  const { categories, sequencing } = sheet.settings;
+  const { categories, sequencing, work } = sheet.settings;
   return {
     ...sheet,
     pictures: [...new Set(sheet.pictures.flatMap((key) => map(key) ?? []))],
@@ -440,6 +464,7 @@ export function mapWorksheetPictures<T extends WorksheetContent>(
           }),
         },
       }),
+      ...(work && { work: { ...work, then: work.then && map(work.then) } }),
     },
   };
 }

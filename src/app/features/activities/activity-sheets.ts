@@ -12,14 +12,19 @@ import {
   viewChildren,
 } from '@angular/core';
 import { AppSettings, ARASAAC_ATTRIBUTION, SymbolRecord } from '../../core/models';
-import { formatLabelCase, resolveBoardFontStack } from '../boards/board-ui.types';
+import {
+  formatLabelCase,
+  normalizeFontName,
+  resolveBoardFontStack,
+} from '../boards/board-ui.types';
+import { fitLabel } from '../boards/label-fit';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { Options, TracingStyle } from './activity-config';
 import { ActivityLineArt } from './activity-line-art';
 import { ActivityPicture } from './activity-picture';
 import { LineArtStatus } from './line-art-status';
 import { fontSizeFor, LETTER_SPACING } from './tracing';
-import { Sheet } from './worksheets';
+import { Sheet, WORK_NOTES } from './worksheets';
 
 const CONNECT_WIDTH_MM = 72;
 const CONNECT_HEIGHT_MM = 204;
@@ -36,7 +41,7 @@ interface Pen {
   selector: 'app-activity-sheets',
   imports: [PrintSheet, ActivityPicture, ActivityLineArt],
   templateUrl: './activity-sheets.html',
-  styleUrl: './activity-sheets.scss',
+  styleUrls: ['./activity-sheets.scss', './work-sheets.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[style.--scale]': 'scale()' },
   providers: [LineArtStatus],
@@ -49,6 +54,7 @@ export class ActivitySheets {
     () => this.settings()?.attributionText?.trim() || ARASAAC_ATTRIBUTION,
   );
   protected readonly font = computed(() => resolveBoardFontStack(this.settings()?.fontFamily));
+  protected readonly workNotes = WORK_NOTES;
   protected readonly letterSpacing = LETTER_SPACING;
   protected readonly fontSizeFor = fontSizeFor;
   protected readonly lineArt = inject(LineArtStatus);
@@ -121,6 +127,33 @@ export class ActivitySheets {
 
   protected label(text: string) {
     return this.options().labels ? this.format(text) : '';
+  }
+
+  /** The largest size, up to `maxPt`, at which no word of a label is cut or broken. */
+  protected fit(text: string, widthMm: number, maxPt: number) {
+    const font = normalizeFontName(this.settings()?.fontFamily);
+    return fitLabel(this.format(text), { widthMm, font, maxPt, lines: 2 }).pt;
+  }
+
+  /**
+   * The label of a card of `cell` mm. The child finds the tray by the picture, so the words never take
+   * more than a third of the card: a long label gets smaller, and the tray label has it large.
+   */
+  protected fitCard(text: string, widthMm: number, cell: number) {
+    const font = normalizeFontName(this.settings()?.fontFamily);
+    const heightPt = ((cell / 3) * 72) / 25.4 / 1.1;
+    const fits = ([1, 2, 3] as const).map((lines) => {
+      const maxPt = Math.floor(2 * Math.min(11, heightPt / lines)) / 2;
+      return fitLabel(this.format(text), {
+        widthMm,
+        font,
+        maxPt,
+        minPt: 4,
+        lines,
+        maxLines: lines,
+      });
+    });
+    return Math.max(4, ...fits.filter(({ fits }) => fits).map(({ pt }) => pt));
   }
 
   /** Vertical centre of row `index` of `rows`, in mm from the top of the line area. */

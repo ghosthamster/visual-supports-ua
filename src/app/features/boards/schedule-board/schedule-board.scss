@@ -32,6 +32,7 @@
        row and the frame off the paper. The basis matters only on paper: without it Chromium's print
        engine lays the picture out at its full height, though the page looks right on screen. */
     --card-body-min-height: 0;
+    --card-body-aspect: 1 / 1;
     --card-media-basis: 0px;
     padding: 4.5mm;
     border-radius: 4mm;

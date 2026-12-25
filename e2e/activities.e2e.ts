@@ -1073,6 +1073,7 @@ for (const kind of [
   'Пиши по пунктиру',
   'Послідовність',
   'З’єднай лінією',
+  'Моя робота',
 ]) {
   test(`missing pictures: «${kind}» names them, does not print, and tries again`, async ({
     page,

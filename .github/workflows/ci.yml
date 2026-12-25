@@ -88,6 +88,10 @@ jobs:
   webkit:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -98,19 +102,46 @@ jobs:
       - uses: ./.github/actions/playwright
         with:
           browser: webkit
-      - run: npm run e2e:webkit
+      - run: npm run e2e:webkit -- --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report-webkit
+          name: playwright-report-webkit-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+  # Firefox on teachers' computers: what can differ there (see playwright.config.ts).
+  firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/playwright
+        with:
+          browser: firefox
+      - run: npm run e2e:firefox -- --shard=${{ matrix.shard }}/2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-firefox-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
   deploy:
-    # Every merge into main goes live once the unit, PWA, WebKit and all e2e shard jobs pass on the merged code.
+    # Every merge into main goes live once the unit, PWA, WebKit, Firefox and all e2e shard jobs pass on the merged code.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [build, pwa, e2e, webkit]
+    needs: [build, pwa, e2e, webkit, firefox]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

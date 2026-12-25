@@ -364,6 +364,7 @@ for (const theme of THEMES) {
       ['tracing worksheet', 'Пиши по пунктиру'],
       ['sequencing worksheet', 'Послідовність'],
       ['connect worksheet', 'З’єднай лінією'],
+      ['work system', 'Моя робота'],
     ]) {
       test(`activities: ${name}`, async ({ page }) => {
         await page.goto('/activities');
