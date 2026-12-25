@@ -31,6 +31,11 @@ import {
   STRIP_HEIGHT_MM,
   STRIP_WIDTH_MM,
 } from '../boards';
+import { ObservationSheet } from '../boards/observation-sheet/observation-sheet';
+import {
+  OBSERVATION_DAYS,
+  type ObservationDays,
+} from '../boards/observation-sheet/observation-layout';
 import { PrintHint } from '../boards/print-hint/print-hint';
 import { BoardLoadState } from './board-load-state';
 import { BoardSession } from './board-session';
@@ -40,7 +45,7 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
 
 @Component({
   selector: 'app-board-print-page',
-  imports: [BoardLoadState, BoardPrintPages, PrintHint],
+  imports: [BoardLoadState, BoardPrintPages, ObservationSheet, PrintHint],
   providers: [BoardSession],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
@@ -52,17 +57,19 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
         <button class="vs-btn vs-btn--secondary" type="button" (click)="session.goBack()">
           ← Назад
         </button>
-        <label
-          ><input
-            type="checkbox"
-            [checked]="cutMarks()"
-            (change)="cutMarks.set(!cutMarks())"
-          />Мітки обрізання</label
-        >
-        <label
-          ><input type="checkbox" [checked]="velcro()" (change)="velcro.set(!velcro())" />Місця для
-          липучок</label
-        >
+        @if (!observation()) {
+          <label
+            ><input
+              type="checkbox"
+              [checked]="cutMarks()"
+              (change)="cutMarks.set(!cutMarks())"
+            />Мітки обрізання</label
+          >
+          <label
+            ><input type="checkbox" [checked]="velcro()" (change)="velcro.set(!velcro())" />Місця
+            для липучок</label
+          >
+        }
         @if (names.of(board)) {
           <label
             ><input
@@ -86,7 +93,37 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
           [orientation]="landscape() ? 'landscape' : 'portrait'"
         />
       </div>
-      @if (board.type !== 'week') {
+      @if (board.type === 'schedule' && hasCards()) {
+        <div class="print-options no-print">
+          <label>
+            Що друкувати
+            <select
+              class="vs-control"
+              #what
+              (change)="observationChosen.set(what.value === 'observation')"
+            >
+              <option value="board">Розклад для дитини</option>
+              <option value="observation" [selected]="observation()">Аркуш спостереження</option>
+            </select>
+          </label>
+          @if (observation()) {
+            <label>
+              Скільки днів
+              <select class="vs-control" #days (change)="setDays(days.value)">
+                @for (count of dayChoices; track count) {
+                  <option [value]="count" [selected]="count === observationDays()">
+                    {{ count }}
+                  </option>
+                }
+              </select>
+            </label>
+            <small>
+              Позначайте ручкою, як дитина робить кожен крок. Застосунок цих позначок не зберігає.
+            </small>
+          }
+        </div>
+      }
+      @if (board.type !== 'week' && !observation()) {
         <div class="print-options no-print">
           <label>
             Формат друку
@@ -206,7 +243,16 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
           }
         </div>
       }
-      @if (attribution() !== undefined) {
+      @if (attribution() !== undefined && observation()) {
+        <app-observation-sheet
+          [board]="board"
+          [days]="observationDays()"
+          [symbolImages]="session.images()"
+          [symbolLabels]="session.labels()"
+          [attribution]="attribution()!"
+          [owner]="names.onSheet(board)"
+        />
+      } @else if (attribution() !== undefined) {
         <app-board-print-pages
           [boards]="[board]"
           [class.landscape]="landscape()"
@@ -245,8 +291,20 @@ export class BoardPrintPage {
       a3: 'A3 — на стіну в класі',
     }[value],
   }));
-  protected readonly landscape = computed(() => isLandscapeBoard(this.session.preview()!));
-  protected readonly paperLabel = computed(() => PAPER_LABEL[boardPaper(this.session.preview()!)]);
+  /** The adult's sheet instead of the board. Not a setting of the board, so it is never stored. */
+  protected readonly observationChosen = signal(false);
+  protected readonly observation = computed(
+    () =>
+      this.observationChosen() && this.session.preview()?.type === 'schedule' && this.hasCards(),
+  );
+  protected readonly dayChoices = OBSERVATION_DAYS;
+  protected readonly observationDays = signal<ObservationDays>(5);
+  protected readonly landscape = computed(
+    () => !this.observation() && isLandscapeBoard(this.session.preview()!),
+  );
+  protected readonly paperLabel = computed(
+    () => PAPER_LABEL[this.observation() ? 'a4' : boardPaper(this.session.preview()!)],
+  );
   protected readonly paperNote = computed(() => {
     const board = this.session.preview()!;
     const paper = board.style.paperSize ?? 'a4';
@@ -287,6 +345,11 @@ export class BoardPrintPage {
         void this.print();
       }
     });
+  }
+
+  protected setDays(value: string): void {
+    const days = OBSERVATION_DAYS.find((count) => String(count) === value);
+    if (days) this.observationDays.set(days);
   }
 
   protected setFormat(value: string): void {

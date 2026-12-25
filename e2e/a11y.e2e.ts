@@ -565,6 +565,38 @@ for (const theme of THEMES) {
 }
 
 for (const theme of [...THEMES, 'contrast']) {
+  test(`axe, ${theme} theme: the observation sheet of a schedule, black on white`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ([key, value]) => localStorage.setItem(key, value),
+      [THEME_STORAGE_KEY, theme],
+    );
+    await page.goto('/templates');
+    await page.locator('.template-tile').filter({ hasText: 'Ранкова рутина' }).click();
+    await page.waitForURL(/\/board\/[^/]+\/edit$/);
+    await expect(page.getByText('✓ Збережено')).toBeVisible();
+    await page.goto(new URL(page.url()).pathname.replace('/edit', '/print'));
+    await page.getByRole('combobox', { name: 'Що друкувати' }).selectOption('observation');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    // Five equal headers would not tell the days apart for a screen reader.
+    await expect(page.getByRole('columnheader', { name: 'Дата, день 5', exact: true })).toHaveCount(
+      1,
+    );
+    await expectNoSeriousViolations(page);
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('app-observation-sheet .print-sheet')).toHaveCSS(
+      'background-color',
+      'rgb(255, 255, 255)',
+    );
+    await expect(page.locator('app-observation-sheet .word').first()).toHaveCSS(
+      'color',
+      'rgb(0, 0, 0)',
+    );
+  });
+}
+
+for (const theme of [...THEMES, 'contrast']) {
   test(`axe, ${theme} theme: shelter hub, its pickers and the child-screen checklist`, async ({
     page,
   }) => {
