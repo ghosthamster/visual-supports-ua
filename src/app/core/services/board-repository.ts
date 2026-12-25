@@ -3,7 +3,7 @@ import { liveQuery } from 'dexie';
 import { stamped, withoutContentEdit } from '../content-edit';
 import type { Board, BoardItem, BoardType, ScheduleShowMode, SymbolRecord } from '../models';
 import { type PictureSwap, swapPicture } from '../picture-swap';
-import { isCancelled } from '../plan-change';
+import { isCancelled, tidyPlan } from '../plan-change';
 import { parseDays, resetProgress, resizeWeek, usualBoard } from '../week';
 import { boardRecordingIds, type RecordingRecord, withoutRecording } from '../recording';
 import { APP_DB } from './app-db';
@@ -85,7 +85,8 @@ export function clearBoardSymbols(
   const shape = board.style.tokenShape;
   const cleared: Board = {
     ...board,
-    items: board.items.map(clear),
+    // An empty place is not cancelled, and nothing stands in for it.
+    items: tidyPlan(board.items.map(clear)),
     style: {
       ...board.style,
       ...(shape && symbolIds.has(shape) ? { tokenShape: 'star' } : {}),
