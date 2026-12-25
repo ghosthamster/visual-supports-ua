@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { HideBrokenPicture } from '../../core/hide-broken-picture';
 import { ARASAAC_ATTRIBUTION, LabelPosition, LetterCase } from '../../core/models';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import {
@@ -14,7 +15,7 @@ import { paginateCards } from './card-sets.print';
 
 @Component({
   selector: 'app-card-sets-print-pages',
-  imports: [PrintSheet],
+  imports: [HideBrokenPicture, PrintSheet],
   templateUrl: './card-sets-print-pages.html',
   styleUrl: './card-sets-print-pages.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +38,20 @@ export class CardSetsPrintPages {
     }),
   );
   protected readonly fontStack = computed(() => resolveCardFontStack(this.font()));
+
+  /**
+   * Addresses of the pictures that did not load. The sheets know them before the list on the
+   * screen, whose pictures wait until they are scrolled to.
+   */
+  readonly failed = signal<ReadonlySet<string>>(new Set());
+
+  protected loaded(url: string, loaded: boolean): void {
+    if (this.failed().has(url) !== loaded) return;
+    const failed = new Set(this.failed());
+    if (loaded) failed.delete(url);
+    else failed.add(url);
+    this.failed.set(failed);
+  }
 
   protected formatLabel(label: string): string {
     return formatCardLabel(label, this.letterCase());

@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, DOCUMENT, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DOCUMENT, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
+import { HideBrokenPicture } from '../../core/hide-broken-picture';
 import { ARASAAC_ATTRIBUTION, LabelPosition, LetterCase } from '../../core/models';
 import { VocabularyEntry } from '../../data/vocabulary-uk';
 import { swallowClicksBriefly } from '../../core/removal-focus';
@@ -30,7 +31,7 @@ import { CARD_SIZE_LIST, CARD_SIZE_SPECS, paginateCards } from './card-sets.prin
 
 @Component({
   selector: 'app-card-set-detail',
-  imports: [RouterLink, CardSetsPrintPages, CardSetWordSearch, PrintHint],
+  imports: [CardSetsPrintPages, CardSetWordSearch, HideBrokenPicture, PrintHint, RouterLink],
   templateUrl: './card-set-detail.html',
   styleUrl: './card-set-detail.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,6 +101,15 @@ export class CardSetDetail {
     return `Обрано ${enabled} із ${total} (${formatSheetCountUk(this.sheetCount())}, ${spec.shortLabelUk})`;
   });
 
+  private readonly sheets = viewChild(CardSetsPrintPages);
+  /** Why the sheet would have empty places. Printing stays possible: the teacher decides. */
+  protected readonly missingText = computed(() => {
+    const failed = this.sheets()?.failed();
+    const missing = this.enabledCards().filter(({ imageUrl }) => failed?.has(imageUrl)).length;
+    return missing ? this.missingNote(missing) : '';
+  });
+  protected readonly missingRoom = computed(() => this.missingNote(this.totalCount()));
+
   constructor() {
     effect(() => {
       const currentPreset = this.preset();
@@ -122,6 +132,10 @@ export class CardSetDetail {
         this.storage,
       );
     });
+  }
+
+  private missingNote(missing: number): string {
+    return `Малюнки цього набору ще не завантажені: ${missing} із ${this.enabledCount()}. Відкрийте набір з інтернетом, перш ніж друкувати.`;
   }
 
   private resolveStorage(): Storage | null {

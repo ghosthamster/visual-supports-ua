@@ -65,6 +65,9 @@
                   class="print-card-img"
                   [src]="card.imageUrl"
                   [alt]="card.label"
+                  appHideBroken
+                  (error)="loaded(card.imageUrl, false)"
+                  (load)="loaded(card.imageUrl, true)"
                 />
               </div>
 

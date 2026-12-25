@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { HideBrokenPicture } from '../../core/hide-broken-picture';
 import {
   CARD_SETS_PRESETS,
   CardSetItem,
@@ -20,7 +21,7 @@ interface CardSetTileView {
 
 @Component({
   selector: 'app-card-sets-index',
-  imports: [RouterLink],
+  imports: [HideBrokenPicture, RouterLink],
   templateUrl: './card-sets-index.html',
   styleUrl: './card-sets-index.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
