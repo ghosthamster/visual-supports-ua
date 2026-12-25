@@ -9,10 +9,10 @@
     @if (profiles().length) {
       <label class="profile">
         Профіль дитини
-        <select #profile [value]="selected()" (change)="profileId.set(profile.value)">
-          <option value="">Усі профілі</option>
+        <select #profile (change)="chooseProfile(profile.value)">
+          <option value="" [selected]="!selected()">Усі профілі</option>
           @for (p of profiles(); track p.id) {
-            <option [value]="p.id">{{ p.displayName }}</option>
+            <option [value]="p.id" [selected]="p.id === selected()">{{ p.displayName }}</option>
           }
         </select>
       </label>

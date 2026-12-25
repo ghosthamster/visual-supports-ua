@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import {
   assertBaseParsed,
   DICTIONARY_FILE,
@@ -52,6 +52,7 @@ const word = (uk, id, extra = {}) => ({
 
 function setup(batch) {
   const dir = mkdtempSync(join(tmpdir(), 'add-vocab-'));
+  after(() => rmSync(dir, { recursive: true }));
   const dictionary = join(dir, 'vocabulary-uk.ts');
   const out = join(dir, 'vocabulary-uk-round3.ts');
   const jsonPath = join(dir, 'words.json');

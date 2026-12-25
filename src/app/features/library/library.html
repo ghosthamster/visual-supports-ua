@@ -142,13 +142,14 @@
               : 'Пошук дошок: назва або слово'
           "
           [value]="query()"
-          (input)="query.set(search.value)"
+          (input)="setQuery(search.value)"
+          (change)="keepFilters()"
         />
       </label>
       @if (typeOptions().length) {
         <label class="type">
           Вид дошки
-          <select #type (change)="typeId.set(type.value)">
+          <select #type (change)="chooseType(type.value)">
             <option value="" [selected]="!selectedType()">Усі</option>
             @for (option of typeOptions(); track option.id) {
               <option [value]="option.id" [selected]="option.id === selectedType()">
@@ -192,9 +193,7 @@
       } @else if (boards()?.length) {
         <div class="empty">
           <h3>Дошок не знайдено</h3>
-          <button type="button" (click)="query.set(''); chooseProfile(''); typeId.set('')">
-            Скинути фільтри
-          </button>
+          <button type="button" (click)="resetFilters()">Скинути фільтри</button>
         </div>
       } @else {
         <div class="empty">

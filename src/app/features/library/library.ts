@@ -1,4 +1,4 @@
-import { Location, NgTemplateOutlet, ViewportScroller } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -12,10 +12,11 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink, Scroll } from '@angular/router';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { catchError, filter, interval, map, of, switchMap, take } from 'rxjs';
 import { LIVE_QUERY_TIMEOUT_MS, liveQuerySignal } from '../../core/live-query-signal';
+import { KEEP_FILTERS_DELAY_MS, ListFilterMemory } from '../../core/list-filters';
 import type { Board, BoardType } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { BoardRepository } from '../../core/services/board-repository';
@@ -44,6 +45,7 @@ import { WelcomeHero } from './welcome-hero';
 import { shouldShowWelcome, WelcomeState } from './welcome-state';
 import { RevealAlert } from '../../core/reveal-alert';
 import { swallowClicksBriefly } from '../../core/removal-focus';
+import { returnToPlace } from '../../core/return-to-place';
 import { savedFirst } from '../../core/saved-first';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { UndoOffer } from '../../core/undo-offer';
@@ -97,7 +99,7 @@ export class Library {
   private readonly document = inject(DOCUMENT);
   private readonly repo = inject(BoardRepository);
   private readonly router = inject(Router);
-  private readonly location = inject(Location);
+  private readonly filterMemory = inject(ListFilterMemory);
   private readonly injector = inject(Injector);
   private readonly arasaac = inject(ArasaacClient);
   private readonly share = inject(BoardShareService);
@@ -154,24 +156,24 @@ export class Library {
   protected readonly names = computed(
     () => new Map(this.profiles().map((p) => [p.id, p.displayName])),
   );
-  /**
-   * Kept with this entry of the browser's history, so the way back from another page finds the same
-   * list. Never in the address, and only the id of the profile.
-   */
-  protected readonly profileId = signal<string>(
-    this.router.currentNavigation()?.extras.state?.['childProfileId'] ?? '',
-  );
+  /** The way back from another page finds the same list; see ListFilterMemory. */
+  private readonly keptFilters = this.filterMemory.kept();
+  private keepTimer: ReturnType<typeof setTimeout> | undefined;
+  protected readonly profileId = signal(this.keptFilters.profileId ?? '');
   protected readonly selected = computed(() =>
     this.names().has(this.profileId()) ? this.profileId() : '',
   );
   /**
-   * False while a filter kept from before waits for the profiles. All boards would be shown first,
-   * and the place in the list lost when they go away again.
+   * False while filters kept from before wait for the profiles, or a search for the words of the
+   * pictures. Other boards would be shown first, and the place in the list lost when they change.
    */
-  private readonly filterReady = computed(
-    () => !this.profileId() || !!this.profilesQuery.value() || this.profilesQuery.failed(),
-  );
-  protected readonly query = signal('');
+  private readonly filterReady = computed(() => {
+    const { profileId, query } = this.keptFilters;
+    if (!profileId && !query) return true;
+    if (!this.profilesQuery.value() && !this.profilesQuery.failed()) return false;
+    return !query || !this.searching() || !!this.pictureWords();
+  });
+  protected readonly query = signal(this.keptFilters.query ?? '');
   protected readonly creating = signal(false);
   protected readonly dragging = signal(false);
   private dragDepth = 0;
@@ -180,7 +182,7 @@ export class Library {
   protected readonly now = toSignal(interval(60000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
   });
-  protected readonly typeId = signal('');
+  protected readonly typeId = signal(this.keptFilters.type ?? '');
   /** The kinds the teacher has, once there are many boards of more than one kind. */
   protected readonly typeOptions = computed(() => {
     const boards = this.boards() ?? [];
@@ -205,10 +207,9 @@ export class Library {
       // Titles, captions and names are still searched.
       catchError(() => of(new Map<string, string>())),
     ),
-    { initialValue: new Map<string, string>() },
   );
   private readonly searchable = computed(() =>
-    searchableBoards(this.boards() ?? [], this.names(), this.pictureWords()),
+    searchableBoards(this.boards() ?? [], this.names(), this.pictureWords() ?? new Map()),
   );
   protected readonly visible = computed(() => {
     const boards = this.boards();
@@ -275,47 +276,45 @@ export class Library {
       );
       onCleanup(() => clearTimeout(timer));
     });
-    if (this.returning) this.returnToPlace();
-  }
-
-  /**
-   * The router scrolls back before the boards are read, when the page is still short. A teacher who
-   * has started to scroll or to use the page meanwhile is not moved any more.
-   */
-  private returnToPlace(): void {
-    const scroller = inject(ViewportScroller);
-    const place = toSignal(
-      this.router.events.pipe(
-        filter((event) => event instanceof Scroll),
-        take(1),
-        map(({ position }) => position),
-      ),
-    );
-    const moved = new AbortController();
-    for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
-      this.document.addEventListener(type, () => moved.abort(), {
-        passive: true,
-        signal: moved.signal,
-      });
-    inject(DestroyRef).onDestroy(() => moved.abort());
-    const restored = effect(() => {
-      const position = place();
-      if (!position || !this.visible()) return;
-      restored.destroy();
-      afterNextRender(
-        () => {
-          if (!moved.signal.aborted) scroller.scrollToPosition(position, { behavior: 'instant' });
-          moved.abort();
-        },
-        { injector: this.injector },
-      );
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof NavigationStart) clearTimeout(this.keepTimer);
     });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.keepTimer));
+    returnToPlace(() => !!this.visible());
   }
 
   protected chooseProfile(childProfileId: string): void {
     this.profileId.set(childProfileId);
-    const state = this.location.getState() as object | null;
-    this.location.replaceState(this.location.path(true), '', { ...state, childProfileId });
+    this.keepFilters();
+  }
+
+  protected chooseType(type: string): void {
+    this.typeId.set(type);
+    this.keepFilters();
+  }
+
+  protected setQuery(query: string): void {
+    this.query.set(query);
+    clearTimeout(this.keepTimer);
+    this.keepTimer = setTimeout(() => this.keepFilters(), KEEP_FILTERS_DELAY_MS);
+  }
+
+  protected resetFilters(): void {
+    this.query.set('');
+    this.profileId.set('');
+    this.typeId.set('');
+    this.keepFilters();
+  }
+
+  protected keepFilters(): void {
+    clearTimeout(this.keepTimer);
+    // The field also reports a change as the page is left, when the history is at another entry.
+    if (this.router.currentNavigation()) return;
+    this.filterMemory.keep({
+      query: this.query(),
+      profileId: this.profileId(),
+      type: this.typeId(),
+    });
   }
 
   protected startChoosing(): void {

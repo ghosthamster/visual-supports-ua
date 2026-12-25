@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -110,8 +110,9 @@ test('the repository policy has script-src and room for the hashes', () => {
   assert.doesNotMatch(line, /unsafe-eval|script-src[^;]*unsafe-inline/);
 });
 
-test('run() writes the hashes of the built index.html into the built _headers', () => {
+test('run() writes the hashes of the built index.html into the built _headers', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'csp-'));
+  t.after(() => rmSync(dir, { recursive: true }));
   writeFileSync(join(dir, 'index.html'), HTML);
   writeFileSync(join(dir, '_headers'), HEADERS);
   const hashes = run(dir);
