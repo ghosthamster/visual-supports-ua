@@ -394,7 +394,7 @@ for (const theme of THEMES) {
       await expect(page.getByText('✓ Збережено')).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expectNoSeriousViolations(page);
-      await page.getByRole('link', { name: 'Нове завдання' }).click();
+      await page.getByRole('link', { name: 'До всіх завдань' }).click();
       await page.getByRole('button', { name: /^Дублювати завдання/ }).click();
       await expect(page.locator('.saved-card')).toHaveCount(2);
       await expectNoSeriousViolations(page);

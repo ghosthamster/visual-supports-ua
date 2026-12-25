@@ -328,7 +328,7 @@ describe('SymbolsPage', () => {
       await waitForUi(() => {
         expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
         expect(el.querySelector('dialog .warning')?.textContent).toContain(
-          'Цей символ використовується на 2 дошках',
+          'Ця картинка використовується на 2 дошках',
         );
       });
       const buttons = [...el.querySelectorAll('dialog .row .btn')].map((b) =>
@@ -451,7 +451,7 @@ describe('SymbolsPage', () => {
       await click('[aria-label="Видалити: дім"]');
       await waitForUi(() => {
         expect(el.querySelector('dialog .warning')?.textContent).toContain(
-          'Цей символ використовується у 2 історіях',
+          'Ця картинка використовується у 2 історіях',
         );
         expect(el.querySelector('dialog .solid')?.textContent?.trim()).toBe(
           'Видалити й прибрати з історій',

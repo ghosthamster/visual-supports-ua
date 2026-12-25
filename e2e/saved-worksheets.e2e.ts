@@ -9,7 +9,7 @@ const cards = (page: Page) => page.locator('.saved-card');
 const names = (page: Page) => page.locator('.saved-title');
 const open = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).click();
 // By keyboard: a click this soon, where «Зберегти завдання» was, counts as its double tap.
-const leave = (page: Page) => page.getByRole('link', { name: 'Нове завдання' }).press('Enter');
+const leave = (page: Page) => page.getByRole('link', { name: 'До всіх завдань' }).press('Enter');
 const pictures = async (page: Page) => {
   await expect(page.locator('.thumb').first()).toBeVisible();
   return page.locator('.thumb > span:not(.cross)').allTextContents();
