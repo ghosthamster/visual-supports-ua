@@ -598,4 +598,33 @@ describe('BoardShareService', () => {
     expect((await db.symbols.get(photo.key))?.labelUk).toBe('Мама');
     expect(await db.worksheets.count()).toBe(2);
   });
+
+  it('gives «Потім» of a received «Моя робота» its new photo, and leaves it empty without one', async () => {
+    const sheet: Worksheet = {
+      id: 'w2',
+      title: 'Моя робота',
+      kind: 'work',
+      pictures: ['word:коло', 'arasaac:2248'],
+      settings: {
+        count: 2,
+        labels: true,
+        seed: 1,
+        work: { then: 'photo:p1', direction: 'across' },
+      },
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    expect(await service.countPhotos(sheet)).toBe(1);
+    const send = async (photos: boolean) => {
+      const payload = await service.readFile((await service.buildFile(sheet, photos)).blob);
+      if (!isWorksheetShare(payload)) throw new Error('Expected a worksheet');
+      return service.importWorksheet(payload);
+    };
+    const plain = await send(false);
+    expect(plain).toMatchObject({ kind: 'work', pictures: sheet.pictures });
+    expect(plain.settings.work).toEqual({ then: null, direction: 'across' });
+    const { then } = (await send(true)).settings.work!;
+    expect(then).not.toBe('photo:p1');
+    expect((await db.symbols.get(then!))?.labelUk).toBe('Мама');
+  });
 });

@@ -147,7 +147,7 @@ export async function pdfPageCount(page: Page): Promise<number> {
 }
 
 /**
- * Turns on the print rules that only Firefox gets (it starts only in Docker, so no test runs there).
+ * Turns on the print rules that only Firefox gets, so that every browser checks them.
  * Returns how many there were.
  */
 export function asFirefox(page: Page): Promise<number> {

@@ -132,7 +132,7 @@ describe('saved worksheets', () => {
       expect((await exported()).schemaVersion).toBe(13);
       // Also beside a cancelled step, which alone asks for less.
       const board = { type: 'schedule', items: [{ cancelled: true as const }] };
-      const versionWith = (worksheets: unknown[]) =>
+      const versionWith = (worksheets: { kind?: string }[]) =>
         backupSchemaVersionFor([board], [], [], [], [], worksheets);
       expect([versionWith([]), versionWith([{}])]).toEqual([12, 13]);
     });
@@ -158,7 +158,7 @@ describe('saved worksheets', () => {
       const file = asFile(await exported());
       await backups.clearAll();
       expect(await repo.list()).toEqual([]);
-      expect((await backups.inspectBackup(file)).worksheets).toBe(9);
+      expect((await backups.inspectBackup(file)).worksheets).toBe(drafts.length + 1);
       await backups.importBackup(file, mode);
       const byId = (list: typeof before) => [...list].sort((a, b) => a.id.localeCompare(b.id));
       expect(byId(await repo.list())).toEqual(byId(before));

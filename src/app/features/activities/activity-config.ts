@@ -15,6 +15,7 @@ import {
   validConnect,
   validSequencing,
   validTracing,
+  validWork,
   type WorksheetContent,
 } from '../../core/worksheet';
 
@@ -47,7 +48,8 @@ export interface ActivityConfig extends KindSettings {
 
 /** The pictures of one kind of worksheet; the open one by default. */
 export function picturesOf(config: ActivityConfig, kind = config.kind): string[] {
-  return config.lists.find((list) => list.kind === kind)?.pictures ?? config.pictures;
+  const own = config.lists.find((list) => list.kind === kind)?.pictures;
+  return own ?? (kind === 'work' ? WORK_SIGNS[0].keys : config.pictures);
 }
 
 /** The lists after the open worksheet got these pictures. */
@@ -92,7 +94,9 @@ export function hasPictureList({ sorting }: ActivityConfig, kind: Kind): boolean
 
 /** The kind whose pictures an empty worksheet can take: the last changed one that has any. */
 export function pictureSource(config: ActivityConfig): Kind | undefined {
-  const kinds = [...config.lists.map(({ kind }) => kind), ...TYPES.map(({ id }) => id)];
+  // The simple signs «Моя робота» starts with are not the teacher's: only a changed list counts.
+  const common = TYPES.map(({ id }) => id).filter((id) => id !== 'work');
+  const kinds = [...config.lists.map(({ kind }) => kind), ...common];
   return kinds.find(
     (kind) =>
       kind !== config.kind && hasPictureList(config, kind) && picturesOf(config, kind).length > 0,
@@ -152,6 +156,17 @@ export const STARTER = [
   'суп',
   'конструктор',
 ].map((label) => 'word:' + label);
+/** Signs for the strip «Моя робота»: they differ by their shape, not only by a colour. */
+export const WORK_SIGNS = [
+  { id: 'signs-shapes', title: 'Форми', words: ['коло', 'квадрат', 'трикутник', 'зірка', 'серце'] },
+  { id: 'signs-numbers', title: 'Числа 1–5', words: ['один', 'два', 'три', 'чотири', "п'ять"] },
+  { id: 'signs-animals', title: 'Тварини', words: ['кіт', 'собака', 'птах', 'риба', 'кінь'] },
+  {
+    id: 'signs-transport',
+    title: 'Транспорт',
+    words: ['машина', 'автобус', 'поїзд', 'літак', 'корабель'],
+  },
+].map(({ id, title, words }) => ({ id, title, keys: words.map((word) => 'word:' + word) }));
 export const STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.activities;
 
 const initial: ActivityConfig = {
@@ -165,6 +180,7 @@ const initial: ActivityConfig = {
     trace: { title: 'Пиши по пунктиру', count: 5, labels: false, seed: 1 },
     sequence: { title: BUILTIN_SEQUENCES[0].title, count: 4, labels: true, seed: 1 },
     connect: { title: 'З’єднай лінією', count: 5, labels: false, seed: 1 },
+    work: { title: 'Моя робота', count: 3, labels: true, seed: 1 },
   },
   pictures: STARTER,
   lists: [],
@@ -195,6 +211,7 @@ const initial: ActivityConfig = {
     size: 'large',
   },
   connect: { letterCase: 'app', answerKey: false },
+  work: { then: 'word:перерва', direction: 'down' },
 };
 
 /** A damaged list is left out: its kind starts again with the common pictures. */
@@ -244,6 +261,7 @@ export function loadConfig(storage: Storage | null): ActivityConfig {
       tracing: stored['tracing'] === undefined ? initial.tracing : stored['tracing'],
       sequencing: stored['sequencing'] === undefined ? initial.sequencing : stored['sequencing'],
       connect: stored['connect'] === undefined ? initial.connect : stored['connect'],
+      work: stored['work'] === undefined ? initial.work : stored['work'],
       lists: loadLists(stored['lists']),
     } as ActivityConfig;
     value.sorting = loadSorting(stored['sorting'], value.categories, value.pictures);
@@ -253,6 +271,7 @@ export function loadConfig(storage: Storage | null): ActivityConfig {
       validSequencing(value.sequencing) &&
       BUILTIN_SEQUENCES.some(({ id }) => id === value.sequencing.presetId) &&
       validConnect(value.connect) &&
+      validWork(value.work) &&
       TYPES.some(({ id }) => id === value.kind) &&
       TYPES.every(({ id, min, max }) => {
         const opts = value.options[id];

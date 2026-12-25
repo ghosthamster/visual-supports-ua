@@ -33,7 +33,9 @@ import { pictureDeadline, PictureState, retryAddress, SheetPicture } from './pic
       <img crossorigin="anonymous" [src]="src()" [alt]="label() ? '' : symbol().labelUk" />
     }
     @if (label()) {
-      <span [class.long]="label().length > 13">{{ label() }}</span>
+      <span [class.long]="!labelPt() && label().length > 13" [style.font-size.pt]="labelPt()">{{
+        label()
+      }}</span>
     }
   `,
   styles: `
@@ -69,6 +71,8 @@ import { pictureDeadline, PictureState, retryAddress, SheetPicture } from './pic
 export class ActivityPicture implements SheetPicture {
   readonly symbol = input.required<SymbolRecord>();
   readonly label = input('');
+  /** Size of the label when the sheet has worked it out. */
+  readonly labelPt = input<number>();
   readonly cardMm = input<number>();
   private readonly library = inject(SymbolLibraryService);
   readonly imageState = signal<PictureState>('loading');

@@ -62,7 +62,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: var(--show-card-height, auto);
+  height: var(--show-card-fill, var(--show-card-height, auto));
   min-height: var(--show-card-min-height, 0);
   padding: 0;
   margin: 0;

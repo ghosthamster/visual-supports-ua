@@ -140,6 +140,7 @@ for (const count of [3, 5, 10]) {
       await page.waitForTimeout(600);
       await page.locator('.token-slot').last().click();
       await expect(page.getByText('Молодець!')).toBeVisible();
+      await page.mouse.move(0, 0); // Firefox enlarges a token under a resting pointer after a reload.
       await page.reload();
     }
   });
@@ -170,6 +171,7 @@ for (const count of [3, 5, 10]) {
         await page.waitForTimeout(600);
         await page.locator('.token-slot').last().click();
         await expect(page.getByText('Молодець!')).toBeVisible();
+        await page.mouse.move(0, 0);
         await page.reload();
         await textAt(page, '200%');
       }

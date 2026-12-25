@@ -1,3 +1,5 @@
+@use '../board-theme';
+
 /* A horizontal schedule on the child's screen (schedule-fit.ts); loaded after schedule-board.scss.
    A word wider than its card makes the label smaller, and steps too narrow for that stand in rows.
    A board that fits as it is does not change. */
@@ -16,6 +18,7 @@
     --show-label-wrap: break-word;
     /* A long label makes a card taller instead of being cut. */
     --show-card-min-height: min-content;
+    @include board-theme.card-grows-with-words;
   }
   /* A finished step gets smaller, but never narrower than its word. */
   .schedule-col {
