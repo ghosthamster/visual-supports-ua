@@ -41,7 +41,7 @@ interface Pen {
   selector: 'app-activity-sheets',
   imports: [PrintSheet, ActivityPicture, ActivityLineArt],
   templateUrl: './activity-sheets.html',
-  styleUrl: './activity-sheets.scss',
+  styleUrls: ['./activity-sheets.scss', './work-sheets.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[style.--scale]': 'scale()' },
   providers: [LineArtStatus],
@@ -133,6 +133,27 @@ export class ActivitySheets {
   protected fit(text: string, widthMm: number, maxPt: number) {
     const font = normalizeFontName(this.settings()?.fontFamily);
     return fitLabel(this.format(text), { widthMm, font, maxPt, lines: 2 }).pt;
+  }
+
+  /**
+   * The label of a card of `cell` mm. The child finds the tray by the picture, so the words never take
+   * more than a third of the card: a long label gets smaller, and the tray label has it large.
+   */
+  protected fitCard(text: string, widthMm: number, cell: number) {
+    const font = normalizeFontName(this.settings()?.fontFamily);
+    const heightPt = ((cell / 3) * 72) / 25.4 / 1.1;
+    const fits = ([1, 2, 3] as const).map((lines) => {
+      const maxPt = Math.floor(2 * Math.min(11, heightPt / lines)) / 2;
+      return fitLabel(this.format(text), {
+        widthMm,
+        font,
+        maxPt,
+        minPt: 4,
+        lines,
+        maxLines: lines,
+      });
+    });
+    return Math.max(4, ...fits.filter(({ fits }) => fits).map(({ pt }) => pt));
   }
 
   /** Vertical centre of row `index` of `rows`, in mm from the top of the line area. */

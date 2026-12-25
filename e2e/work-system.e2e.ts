@@ -78,6 +78,40 @@ test('the strip, its cards and the labels are printed on two sheets at their rea
   expect(await misfits(page)).toEqual([]);
 });
 
+test('a long label leaves two thirds of a card to its picture', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const key = 'vs.activities.v1';
+    const draft = JSON.parse(localStorage.getItem(key)!);
+    const words = [
+      'не переходити на червоне світло',
+      'фізіотерапевтичний кабінет',
+      'чашка-непроливайка',
+      'магазин побутової техніки',
+      'реабілітаційний центр',
+    ];
+    draft.lists = [{ kind: 'work', pictures: words.map((word) => 'word:' + word) }];
+    draft.options.work.count = 5;
+    draft.work = { then: 'word:запускати повітряного змія', direction: 'across' };
+    localStorage.setItem(key, JSON.stringify(draft));
+  });
+  await page.reload();
+  await expect(page.locator('.work-card')).toHaveCount(5);
+  await page.emulateMedia({ media: 'print' });
+  expect(await misfits(page)).toEqual([]);
+  expect(await brokenWords(page.locator('.work-card span, .work-then span'))).toEqual([]);
+  const shares = await page
+    .locator('.work-card')
+    .evaluateAll((cards) =>
+      cards.map(
+        (card) =>
+          card.querySelector('span')!.getBoundingClientRect().height /
+          card.getBoundingClientRect().height,
+      ),
+    );
+  expect(Math.max(...shares)).toBeLessThan(0.38);
+});
+
 test('signs, «Потім» and saving', async ({ page }) => {
   await open(page);
   await page.getByLabel('Замінити малюнки набором').selectOption({ label: 'Числа 1–5' });

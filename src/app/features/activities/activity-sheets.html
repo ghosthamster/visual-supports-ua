@@ -429,7 +429,11 @@
                     [symbol]="page.then"
                     [label]="label(page.then.labelUk)"
                     [labelPt]="
-                      fit(page.then.labelUk, page.direction === 'down' ? 48 : page.cell, 11)
+                      fitCard(
+                        page.then.labelUk,
+                        page.direction === 'down' ? 48 : page.cell,
+                        page.cell
+                      )
                     "
                   />
                 </div>
@@ -442,7 +446,7 @@
                     class="work-card"
                     [symbol]="card"
                     [label]="label(card.labelUk)"
-                    [labelPt]="fit(card.labelUk, page.cell - 3, 11)"
+                    [labelPt]="fitCard(card.labelUk, page.cell - 3, page.cell)"
                   />
                 }
               </div>
