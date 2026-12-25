@@ -1,0 +1,151 @@
+/* The heights and widths come from my-day-layout.ts, which counts what fits on a sheet. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  font-family: Nunito, sans-serif;
+  line-height: 1.2;
+  color: #000000;
+}
+
+@media screen {
+  :host {
+    --paper-mm: 210;
+    width: 210mm;
+    margin-inline: auto;
+    zoom: min(1, calc(var(--screen-mm, 297) / var(--paper-mm)));
+  }
+}
+
+@media print {
+  :host {
+    display: block;
+  }
+}
+
+header,
+ul,
+section,
+.tell {
+  flex: none;
+  box-sizing: border-box;
+}
+
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+header {
+  display: flex;
+  align-items: flex-end;
+  gap: 5mm;
+  padding-bottom: 4mm;
+  font-size: 12pt;
+
+  p {
+    display: flex;
+    align-items: flex-end;
+    gap: 2mm;
+    width: 70mm;
+    margin-left: auto;
+  }
+}
+
+h2 {
+  font-size: 26pt;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* To write on by hand. */
+.line {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0.3mm solid #000000;
+}
+
+ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The border and the padding are CARD_INSET_MM. */
+li {
+  box-sizing: border-box;
+  display: flex;
+  min-width: 0;
+  padding: 2mm;
+  border: 0.3mm solid #000000;
+  border-radius: 3mm;
+}
+
+.picture {
+  position: relative;
+  flex: none;
+  align-self: center;
+}
+
+img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.beside {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.number {
+  flex: none;
+  font-size: 11pt;
+}
+
+.word {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.mark {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 3mm;
+  margin-top: auto;
+}
+
+.box {
+  flex: none;
+  box-sizing: border-box;
+  width: 9mm;
+  height: 9mm;
+  border: 0.5mm solid #000000;
+  border-radius: 1.5mm;
+}
+
+section {
+  padding: 2.5mm 4mm;
+  border: 0.3mm solid #000000;
+  border-radius: 3mm;
+}
+
+h3 {
+  font-size: 15pt;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tell {
+  display: flex;
+  align-items: flex-end;
+  gap: 2mm;
+  padding-bottom: 1.5mm;
+  font-size: 12pt;
+}

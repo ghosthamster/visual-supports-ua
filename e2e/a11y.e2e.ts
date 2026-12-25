@@ -607,7 +607,7 @@ for (const theme of THEMES) {
 }
 
 for (const theme of [...THEMES, 'contrast']) {
-  test(`axe, ${theme} theme: the observation sheet of a schedule, black on white`, async ({
+  test(`axe, ${theme} theme: the sheets of a schedule to fill in by hand, black on white`, async ({
     page,
   }) => {
     await page.addInitScript(
@@ -635,6 +635,10 @@ for (const theme of [...THEMES, 'contrast']) {
       'color',
       'rgb(0, 0, 0)',
     );
+    await page.emulateMedia({ media: 'screen' });
+    await page.getByRole('combobox', { name: 'Що друкувати' }).selectOption('myDay');
+    await expect(page.getByRole('heading', { name: 'Мені сподобалось' })).toBeVisible();
+    await expectNoSeriousViolations(page);
   });
 }
 

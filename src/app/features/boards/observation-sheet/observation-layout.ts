@@ -1,6 +1,6 @@
 import type { Board, BoardItem } from '../../../core/models';
 import { usualPlan } from '../../../core/plan-change';
-import { resolveItemLabel, type SymbolLabelMap } from '../board-ui.types';
+import { resolveItemLabel, type BoardFontName, type SymbolLabelMap } from '../board-ui.types';
 import { fitLabel, labelLines } from '../label-fit';
 
 /** How many days one sheet is for: a school week or two. */
@@ -18,7 +18,7 @@ export const OBSERVATION_MARKS = [
 /** Sizes in mm. The styles of the sheet use the same numbers, through the bindings of its template. */
 /** In the contrast theme a sheet prints with a frame, which takes about 1 mm of its inside each way. */
 const FRAME_MM = 1.1;
-const SHEET_WIDTH = 186 - FRAME_MM;
+export const SHEET_WIDTH = 186 - FRAME_MM;
 /** The inside of the shorter sheet that Firefox prints (see print-sheet.scss), so one layout fits all. */
 const SHEET_HEIGHT = 266 - FRAME_MM;
 /** Room for the outer border of the table, on both sides together. */
@@ -83,12 +83,17 @@ export function observationSteps(
 }
 
 /** A text in its place: whole words, with as many lines as they need. */
-function fitText(text: string, widthMm: number, maxPt: number): { pt: number; heightMm: number } {
-  const fit = fitLabel(text, { widthMm, font: 'Nunito', maxPt, lines: 2 });
+export function fitText(
+  text: string,
+  widthMm: number,
+  maxPt: number,
+  font: BoardFontName = 'Nunito',
+): { pt: number; heightMm: number } {
+  const fit = fitLabel(text, { widthMm, font, maxPt, lines: 2 });
   let { pt, lines } = fit;
   if (!fit.fits) {
     pt = LONG_TEXT_PT;
-    lines = labelLines(text, 'Nunito', widthMm, pt);
+    lines = labelLines(text, font, widthMm, pt);
     // One endless word: it can only be broken.
     if (!Number.isFinite(lines)) lines = Math.ceil((text.length * pt * MM_PER_PT) / widthMm) + 1;
   }
@@ -96,7 +101,7 @@ function fitText(text: string, widthMm: number, maxPt: number): { pt: number; he
 }
 
 /** The part of a sheet that its footer leaves: the gap, the line, the text under it. */
-function bodyHeight(attribution: string): number {
+export function bodyHeight(attribution: string): number {
   if (!attribution.trim()) return SHEET_HEIGHT;
   const lines = labelLines(attribution, 'Nunito', SHEET_WIDTH - 9, 7.5);
   return SHEET_HEIGHT - 7 - (Number.isFinite(lines) ? lines : 3) * 7.5 * 1.25 * MM_PER_PT;
