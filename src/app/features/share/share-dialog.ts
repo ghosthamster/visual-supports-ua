@@ -22,6 +22,7 @@ import {
 import type { KeyringSet } from '../../core/keyring';
 import type { Scale } from '../../core/scale';
 import type { TalkBoard } from '../../core/talk-board';
+import type { WorksheetContent } from '../../core/worksheet';
 import { ShareError } from '../../core/share/board-share';
 
 let nextId = 0;
@@ -33,6 +34,7 @@ const COPIED_MS = 4000;
 const BOARD_WORDS = {
   title: 'Поділитися дошкою',
   name: 'Дошка',
+  tooLarge: 'завелика',
   link: 'Посилання на дошку',
   whole: 'усю дошку',
   photos: 'Фото на дошці',
@@ -40,6 +42,7 @@ const BOARD_WORDS = {
   noPhotosInFile: 'Фото в нього не потраплять: ці картки стануть порожніми, а підписи збережуться.',
   noPhotosInLink: (count: number) =>
     `Фото у посилання не додаються: картки з фото (${count}) стануть порожніми, а підписи збережуться.`,
+  lostPhotos: (count: number) => `на їхніх місцях (${count}) будуть лише підписи.`,
   saved: 'у «Мої дошки» його можна перетягнути на сторінку.',
   open: 'Колега відкриє його на сторінці «Мої дошки».',
   shorten: 'Приберіть частину карток і спробуйте ще раз.',
@@ -47,6 +50,7 @@ const BOARD_WORDS = {
 const STORY_WORDS: typeof BOARD_WORDS = {
   title: 'Поділитися історією',
   name: 'Історія',
+  tooLarge: 'завелика',
   link: 'Посилання на історію',
   whole: 'усю історію',
   photos: 'Фото в історії',
@@ -54,6 +58,7 @@ const STORY_WORDS: typeof BOARD_WORDS = {
   noPhotosInFile: 'Фото в нього не потраплять: на цих сторінках залишиться текст.',
   noPhotosInLink: (count: number) =>
     `Фото у посилання не додаються (${count}): на цих сторінках залишиться текст.`,
+  lostPhotos: BOARD_WORDS.lostPhotos,
   saved: 'на сторінці «Соціальні історії» є кнопка «Відкрити надіслану».',
   open: 'Колега відкриє його кнопкою «Відкрити надіслану» на сторінці «Соціальні історії».',
   shorten: 'Скоротіть текст або приберіть частину сторінок і спробуйте ще раз.',
@@ -72,6 +77,7 @@ const TALK_WORDS: typeof BOARD_WORDS = {
 const SCALE_WORDS: typeof BOARD_WORDS = {
   title: 'Поділитися шкалою',
   name: 'Шкала',
+  tooLarge: 'завелика',
   link: 'Посилання на шкалу',
   whole: 'усю шкалу',
   photos: 'Фото на шкалі',
@@ -79,6 +85,7 @@ const SCALE_WORDS: typeof BOARD_WORDS = {
   noPhotosInFile: 'Фото в нього не потраплять: на цих рівнях залишаться слова.',
   noPhotosInLink: (count: number) =>
     `Фото у посилання не додаються (${count}): на цих рівнях залишаться слова.`,
+  lostPhotos: BOARD_WORDS.lostPhotos,
   saved: 'на сторінці «Шкали» є кнопка «Відкрити надіслану».',
   open: 'Колега відкриє його кнопкою «Відкрити надіслану» на сторінці «Шкали».',
   shorten: 'Скоротіть підписи й спробуйте ще раз.',
@@ -87,6 +94,7 @@ const SCALE_WORDS: typeof BOARD_WORDS = {
 const KEYRING_WORDS: typeof BOARD_WORDS = {
   title: 'Поділитися картками',
   name: 'Набір карток',
+  tooLarge: 'завеликий',
   link: 'Посилання на набір',
   whole: 'увесь набір',
   photos: 'Фото на картках',
@@ -94,9 +102,27 @@ const KEYRING_WORDS: typeof BOARD_WORDS = {
   noPhotosInFile: 'Фото в нього не потраплять: на цих картках залишаться слова.',
   noPhotosInLink: (count: number) =>
     `Фото у посилання не додаються (${count}): на цих картках залишаться слова.`,
+  lostPhotos: BOARD_WORDS.lostPhotos,
   saved: 'на сторінці «Картки на брелок» є кнопка «Відкрити надісланий».',
   open: 'Колега відкриє його кнопкою «Відкрити надісланий» на сторінці «Картки на брелок».',
   shorten: 'Приберіть частину карток і спробуйте ще раз.',
+};
+
+const WORKSHEET_WORDS: typeof BOARD_WORDS = {
+  title: 'Поділитися завданням',
+  name: 'Завдання',
+  tooLarge: 'завелике',
+  link: 'Посилання на завдання',
+  whole: 'усе завдання',
+  photos: 'Фото в завданні',
+  file: 'Невеликий файл із завданням.',
+  noPhotosInFile: 'Фото в нього не потраплять: цих малюнків і кроків із ними в завданні не буде.',
+  noPhotosInLink: (count: number) =>
+    `Фото у посилання не додаються (${count}): цих малюнків і кроків із ними в завданні не буде.`,
+  lostPhotos: (count: number) => `цих малюнків (${count}) і кроків із ними в завданні не буде.`,
+  saved: 'на сторінці «Завдання» є кнопка «Відкрити надіслане».',
+  open: 'Колега відкриє його кнопкою «Відкрити надіслане» на сторінці «Завдання».',
+  shorten: 'Приберіть частину малюнків і спробуйте ще раз.',
 };
 
 /** «Поділитися»: a file and a link for one item. Open it with `open()`. */
@@ -109,14 +135,21 @@ const KEYRING_WORDS: typeof BOARD_WORDS = {
 export class ShareDialog {
   private readonly service = inject(BoardShareService);
   private readonly injector = inject(Injector);
-  /** Give one of the five. */
+  /** Give one of the six. */
   readonly board = input<Board>();
   readonly story = input<Story>();
   readonly talkBoard = input<TalkBoard>();
   readonly scale = input<Scale>();
   readonly keyring = input<KeyringSet>();
+  readonly worksheet = input<WorksheetContent>();
   private readonly item = computed<Shareable>(() => {
-    const item = this.story() ?? this.talkBoard() ?? this.scale() ?? this.keyring() ?? this.board();
+    const item =
+      this.story() ??
+      this.talkBoard() ??
+      this.scale() ??
+      this.keyring() ??
+      this.worksheet() ??
+      this.board();
     if (!item) throw new Error('ShareDialog needs something to share.');
     return item;
   });
@@ -131,6 +164,7 @@ export class ShareDialog {
     if (this.story()) return STORY_WORDS;
     if (this.scale()) return SCALE_WORDS;
     if (this.keyring()) return KEYRING_WORDS;
+    if (this.worksheet()) return WORKSHEET_WORDS;
     return this.talkBoard() ? TALK_WORDS : BOARD_WORDS;
   });
 
@@ -225,7 +259,7 @@ export class ShareDialog {
         `Файл «${file.fileName}» збережено. Надішліть його колезі: ${this.words().saved}` +
           // They were asked for, but the browser has lost or never had the picture itself.
           (this.withPhotos() && file.photoSlots
-            ? ` Деякі фото не вдалося додати до файлу: на їхніх місцях (${file.photoSlots}) будуть лише підписи.`
+            ? ` Деякі фото не вдалося додати до файлу: ${this.words().lostPhotos(file.photoSlots)}`
             : ''),
       );
     } catch (error) {
@@ -313,9 +347,10 @@ export class ShareDialog {
     if (error.code === 'text-too-long') return error.message;
     // ShareError messages are written for the person receiving a board; the sender needs their own.
     if (error.code !== 'too-large') return fallback;
+    const { name, tooLarge, shorten } = this.words();
     return this.withPhotos() && this.photos() > 0
-      ? `${this.words().name} з фото завелика для файлу. Спробуйте поділитися без фото: зніміть позначку «Додати мої фото».`
-      : `${this.words().name} завелика для файлу. ${this.words().shorten}`;
+      ? `${name} з фото ${tooLarge} для файлу. Спробуйте поділитися без фото: зніміть позначку «Додати мої фото».`
+      : `${name} ${tooLarge} для файлу. ${shorten}`;
   }
 
   protected closed(): void {

@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { JUST_SAVED } from '../../core/worksheet';
 import { ActivitiesPage } from './activities-page';
-import { JUST_SAVED, WorksheetSession } from './worksheet-session';
+import { WorksheetSession } from './worksheet-session';
 
 /** A saved worksheet at its own address: the page of worksheets, started again for each version. */
 @Component({

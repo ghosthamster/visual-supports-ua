@@ -165,6 +165,30 @@ describe('SymbolPicker', () => {
     expect(search.mock.calls[1][0]).toBe('вод');
   });
 
+  it('says what was found once the teacher pauses, not for every letter', async () => {
+    const said: string[] = [];
+    const status = el.querySelector('.found[role=status]')!;
+    const observer = new MutationObserver(() => {
+      const now = status.textContent!.trim();
+      if (now) said.push(now);
+    });
+    observer.observe(status, { childList: true, characterData: true, subtree: true });
+    const typed = async (word: string, results: SymbolSearchResult[], pause: number) => {
+      search.mockResolvedValueOnce({ results, partial: false });
+      type('#picker-query', word);
+      await vi.advanceTimersByTimeAsync(pause);
+      await settle();
+    };
+    // Each letter gets its answer before the next one, but no word.
+    await typed('в', [water, unnamed], 500);
+    await typed('во', [water, unnamed], 500);
+    await typed('вода', [water], 1200);
+    await typed('вод', [], 1200);
+    expect(el.querySelector('.found')).toBe(status);
+    expect(said).toEqual(['Знайдено символів: 1', 'Нічого не знайдено']);
+    observer.disconnect();
+  });
+
   it('ignores the answer of an aborted lookup', async () => {
     let first!: (value: SymbolSearchResponse) => void;
     search.mockImplementationOnce(() => new Promise((resolve) => (first = resolve)));
@@ -196,6 +220,14 @@ describe('SymbolPicker', () => {
     await searchFor({ results: [], partial: true });
     expect(el.querySelector('.notice button')).not.toBeNull();
     expect(el.querySelector('.empty')).toBeNull();
+  });
+
+  it('does not say what was found over another tab', async () => {
+    await searchFor({ results: [], partial: false }, 'ффф');
+    tabButton(3).click();
+    await vi.advanceTimersByTimeAsync(2000);
+    fixture.detectChanges();
+    expect(text('.found')).toBe('');
   });
 
   it('shows tips when nothing is found and «без підпису» for a blank label', async () => {

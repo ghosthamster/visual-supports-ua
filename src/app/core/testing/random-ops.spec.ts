@@ -21,6 +21,7 @@ import {
   isScaleShare,
   isStoryShare,
   isTalkShare,
+  isWorksheetShare,
   ShareError,
 } from '../share/board-share';
 import { boardShare } from './share-fixtures';
@@ -697,6 +698,23 @@ const shareKeyring: Op = {
     const payload = decodeShareFile(await file.blob.text());
     if (!isKeyringShare(payload)) throw new Error('Expected keyring cards');
     const imported = await c.share.importKeyring(payload);
+    await c.settle();
+    return `${id} -> ${imported.id}`;
+  },
+};
+
+const shareWorksheet: Op = {
+  name: 'worksheet.share',
+  strict: true,
+  weight: 4,
+  async run(c) {
+    const id = (await pickId(c, 'worksheets', 0))!;
+    const sheet = await c.db.worksheets.get(id);
+    if (!sheet) return 'none';
+    const file = await c.share.buildFile(sheet, c.rnd.chance(0.5));
+    const payload = decodeShareFile(await file.blob.text());
+    if (!isWorksheetShare(payload)) throw new Error('Expected a worksheet');
+    const imported = await c.share.importWorksheet(payload);
     await c.settle();
     return `${id} -> ${imported.id}`;
   },
@@ -1481,6 +1499,7 @@ const OPS: readonly Op[] = [
   shareTalk,
   shareScale,
   shareKeyring,
+  shareWorksheet,
   createStory,
   editStory,
   duplicateStory,

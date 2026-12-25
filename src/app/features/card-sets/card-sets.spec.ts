@@ -11,7 +11,10 @@ import {
 } from './card-sets.data';
 import { CARD_SETS_ROUTES } from './card-sets.routes';
 
-describe('Card sets feature', () => {
+/** The dictionary is large: on a busy machine it takes seconds. Only a failure waits so long. */
+const DICTIONARY = { timeout: 15_000 };
+
+describe('Card sets feature', { timeout: 40_000 }, () => {
   let harness: RouterTestingHarness;
 
   beforeEach(async () => {
@@ -154,7 +157,7 @@ describe('Card sets feature', () => {
     await vi.waitFor(() => {
       harness.detectChanges();
       expect(el.querySelectorAll('.search-result-btn').length).toBeGreaterThan(0);
-    });
+    }, DICTIONARY);
     expect(el.textContent).not.toContain('Завантажуємо словник');
     const results = Array.from(el.querySelectorAll<HTMLButtonElement>('.search-result-btn'));
     const alarmResult = results.find((btn) => btn.textContent?.includes('повітряна тривога'));
@@ -184,7 +187,7 @@ describe('Card sets feature', () => {
         );
         expect(found).toBeDefined();
         return found!;
-      });
+      }, DICTIONARY);
     };
 
     expect((await search('човник', 'човен')).textContent).toContain('синонім: човник');

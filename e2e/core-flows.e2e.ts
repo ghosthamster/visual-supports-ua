@@ -19,7 +19,12 @@ test.describe('core flows usability', () => {
       .evaluateAll((els) =>
         els.map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim()),
       );
-    expect(names.slice(0, 3)).toEqual(['Відкрити', 'Показати', 'Друк']);
+    const title = await page.locator('app-board-card h3').first().innerText();
+    expect(names.slice(0, 3)).toEqual([
+      `Відкрити дошку «${title}»`,
+      `Показати дошку «${title}»`,
+      `Друк дошки «${title}»`,
+    ]);
     expect(names[3]).toMatch(/^Інші дії/);
     // Keyboard order follows the DOM, so it follows the visual order too.
     const boxes = await actions.locator('> *').evaluateAll((els) =>

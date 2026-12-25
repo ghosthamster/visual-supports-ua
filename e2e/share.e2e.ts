@@ -517,6 +517,123 @@ test('keyring cards travel by link and by file, and open in the editor', async (
   await colleague.context().close();
 });
 
+/** Saves the open draft of `/activities` under this name and opens «Поділитися» of it. */
+async function shareWorksheet(page: Page, title: string) {
+  await page.getByLabel('Назва завдання').fill(title);
+  await page.getByRole('button', { name: 'Зберегти завдання' }).click();
+  await page.waitForURL(/\/activities\/[^/]+$/);
+  await expect(page.getByText('✓ Збережено', { exact: true })).toBeVisible();
+  // Not by a click: this soon it counts as the double tap of the one before.
+  await page.getByRole('button', { name: 'Поділитися' }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Поділитися завданням' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test('a worksheet travels by link: preview, save, and the same worksheet opens', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Лото', exact: true }).click();
+  await page.getByLabel('Замінити малюнки набором').selectOption({ label: 'Тварини' });
+  await page.getByRole('button', { name: 'Застосувати' }).click();
+  await page.getByLabel('Розмір поля').selectOption({ label: '3 × 3' });
+  const dialog = await shareWorksheet(page, 'Лото для колеги');
+  const link = await dialog.getByLabel('Посилання на завдання').inputValue();
+  expect(link.length).toBeLessThan(8000);
+  await dialog.getByRole('button', { name: 'Закрити' }).click();
+  const order = (from: Page) =>
+    from
+      .locator('app-activity-sheets [data-symbol]')
+      .evaluateAll((all) => all.map((element) => element.getAttribute('data-symbol')));
+  const sheets = await order(page);
+  expect(sheets.length).toBeGreaterThan(18);
+
+  const colleague = await otherTeacher(browser);
+  await colleague.setViewportSize({ width: 320, height: 640 });
+  await colleague.goto(link);
+  await expect(
+    colleague.getByRole('heading', { level: 1, name: 'Отримане завдання' }),
+  ).toBeVisible();
+  await expect.poll(() => order(colleague)).toEqual(sheets);
+  expect(await horizontalOverflow(colleague)).toBeLessThanOrEqual(0);
+  await colleague.getByRole('button', { name: 'Зберегти собі' }).click();
+  await colleague.waitForURL(/\/activities\/[^/]+$/);
+  await expect(colleague.getByText(/Завдання збережено\./)).toBeFocused();
+  await expect(colleague.getByLabel('Назва завдання')).toHaveValue('Лото для колеги');
+  await expect.poll(() => order(colleague)).toEqual(sheets);
+  expect(await horizontalOverflow(colleague)).toBeLessThanOrEqual(0);
+
+  // The draft is as it was for a new teacher, and the worksheet is in the list.
+  await colleague.goto('/activities');
+  await expect(colleague.locator('.saved-title')).toHaveText(['Лото для колеги']);
+  await expect(colleague.getByLabel('Назва завдання')).toHaveValue('Знайди пару');
+  await colleague.getByRole('button', { name: 'Поділитися завданням «Лото для колеги»' }).click();
+  await expect(colleague.getByLabel('Посилання на завдання')).toHaveValue(link);
+  await colleague.context().close();
+});
+
+test('own steps with a photo travel in a file, the photo only when asked', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/activities');
+  await page.getByRole('button', { name: 'Послідовність', exact: true }).click();
+  await page.getByRole('button', { name: 'Редагувати як власну' }).click();
+  await page.getByRole('button', { name: 'Додати крок' }).click();
+  const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+  await picker.getByRole('tab', { name: 'Мої фото' }).click();
+  await picker.getByLabel('Файл із фото').setInputFiles({
+    name: 'photo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await picker.getByLabel('Підпис під символом').fill('Наш рушник');
+  await picker.getByRole('button', { name: 'Зберегти і додати' }).click();
+  await expect(page.getByLabel('Підпис кроку 5')).toHaveValue('Наш рушник');
+
+  const dialog = await shareWorksheet(page, 'Мию руки вдома');
+  await expect(dialog.getByText('цих малюнків і кроків із ними в завданні не буде')).toHaveCount(2);
+  const save = async () => {
+    const download = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Завантажити файл' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('Мию руки вдома.vsworksheet.json');
+    return (await file.path())!;
+  };
+  const plain = await save();
+  expect(await readFile(plain, 'utf8')).not.toMatch(/imageBase64|рушник/);
+  await dialog.getByLabel('Додати мої фото').check();
+  const full = await save();
+
+  const colleague = await otherTeacher(browser);
+  await colleague.goto('/activities');
+  await colleague.getByRole('link', { name: 'Відкрити надіслане' }).click();
+  await colleague.waitForURL('**/import');
+  await colleague.locator('input[type="file"]').setInputFiles(plain);
+  await expect(colleague.locator('.sequence-card')).toHaveCount(4);
+  await colleague.getByRole('link', { name: 'Не зберігати' }).click();
+  await colleague.waitForURL('**/activities');
+  await expect(colleague.locator('.saved-title')).toHaveCount(0);
+
+  await colleague.getByRole('link', { name: 'Відкрити надіслане' }).click();
+  await colleague.locator('input[type="file"]').setInputFiles(full);
+  await expect(colleague.getByText('У цьому завданні є фото (1).')).toBeVisible();
+  await expect(colleague.locator('.sequence-card')).toHaveCount(5);
+  await expect(colleague.locator('.sequence-card img[src^="data:image/"]')).toBeVisible();
+  await colleague.getByRole('button', { name: 'Зберегти собі' }).click();
+  await colleague.waitForURL(/\/activities\/[^/]+$/);
+  await expect(colleague.getByLabel('Підпис кроку 5')).toHaveValue('Наш рушник');
+  await colleague.reload();
+  await expect(colleague.locator('.sequence-card img[src^="blob:"]').first()).toBeVisible();
+  await expect(colleague.getByLabel('Підпис кроку 5')).toHaveValue('Наш рушник');
+  await colleague.context().close();
+});
+
 for (const editor of [
   { path: '/talk', start: '.topics button', title: 'Назва дошки', link: 'дошку' },
   { path: '/scales', start: '.template-card', title: 'Назва шкали', link: 'шкалу' },

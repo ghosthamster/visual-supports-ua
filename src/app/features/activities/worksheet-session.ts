@@ -9,8 +9,6 @@ import { saveErrorMessage } from '../../core/storage-errors';
 import { type Worksheet, type WorksheetContent, worksheetSymbolIds } from '../../core/worksheet';
 
 const AUTOSAVE_DEBOUNCE_MS = 250;
-/** `info` of the navigation right after «Зберегти завдання». */
-export const JUST_SAVED = 'worksheet-saved';
 const NOT_FOUND = 'Завдання не знайдено. Можливо, його видалено або збережено в іншому браузері.';
 
 /**

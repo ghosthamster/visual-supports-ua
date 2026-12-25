@@ -426,9 +426,19 @@ export class KidSetupPage {
   }
 
   protected remove(id: string, label: string): void {
+    const index = this.selectedTiles().findIndex((tile) => tile.id === id);
     const next = removeKidTile(this.activeConfigs(), id);
     this.commit(next);
     this.announcement.set(`Прибрано: ${label}.`);
+    // The pressed button is gone: on to the next tile, else the last one, else the heading.
+    afterNextRender(
+      () => {
+        const buttons = this.document.querySelectorAll<HTMLElement>('.selected-item .remove');
+        const heading = this.document.getElementById('selected-heading');
+        (buttons[index] ?? buttons[buttons.length - 1] ?? heading)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected move(fromIndex: number, toIndex: number): void {
