@@ -54,7 +54,8 @@ describe('keyring pages', () => {
   });
 
   async function settle(harness: RouterTestingHarness, ms = 0) {
-    if (ms) await sleep(ms);
+    // In small steps: on a busy machine one long timer is due before the database has had its turns.
+    for (let waited = 0; waited < ms; waited += 2) await sleep(2);
     for (let i = 0; i < 6; i++) await Promise.resolve();
     await harness.fixture.whenStable();
     harness.detectChanges();
