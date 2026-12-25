@@ -100,7 +100,7 @@ export class TalkBoardsShow {
   }
 
   /** False when the board could not be opened: the one on the screen stays. */
-  protected readonly openBoard = async (id: string): Promise<boolean> => {
+  protected readonly openBoard = async (id: string, signal: AbortSignal): Promise<boolean> => {
     if (id === this.board().id) {
       this.visited.set(undefined);
       return true;
@@ -109,7 +109,7 @@ export class TalkBoardsShow {
     if (!board) return false;
     try {
       const records = await this.repo.pictures(board);
-      if (this.destroyed) return false;
+      if (this.destroyed || signal.aborted) return false;
       const pictures = new Map(this.pictures());
       for (const record of records.values()) {
         if (pictures.has(record.id)) continue;

@@ -190,6 +190,7 @@ export class SentenceStrip {
           [boards]="boards()"
           [current]="board().id"
           (picked)="switchTo($event)"
+          (closed)="cancelSwitch()"
         />
       </div>
     </app-show-board>
@@ -205,7 +206,7 @@ export class TalkShow {
   /** The boards to choose from, this one included. */
   readonly boards = input<readonly TalkBoard[]>([]);
   /** Puts another board into `board`; false when it could not. */
-  readonly openBoard = input<(id: string) => Promise<boolean>>();
+  readonly openBoard = input<(id: string, signal: AbortSignal) => Promise<boolean>>();
   readonly exit = output<void>();
   readonly soundChange = output<boolean>();
   private readonly speech = inject(UkSpeechService);
@@ -239,7 +240,8 @@ export class TalkShow {
   });
   private readonly injector = inject(Injector);
   private readonly picker = viewChild.required(TalkBoardPicker);
-  private opening = false;
+  /** The board that is being opened: a later choice, or closing the list, takes its place. */
+  private opening?: AbortController;
   protected readonly canSwitch = computed(() =>
     this.boards().some(({ id }) => id !== this.board().id),
   );
@@ -302,10 +304,12 @@ export class TalkShow {
 
   protected async switchTo(id: string) {
     const open = this.openBoard();
-    if (!open || this.opening) return;
-    this.opening = true;
-    const done = await open(id);
-    this.opening = false;
+    if (!open) return;
+    this.cancelSwitch();
+    const opening = (this.opening = new AbortController());
+    const done = await open(id, opening.signal);
+    if (opening.signal.aborted) return;
+    this.opening = undefined;
     if (!done) {
       this.picker().fail();
       return;
@@ -323,6 +327,11 @@ export class TalkShow {
       },
       { injector: this.injector },
     );
+  }
+
+  protected cancelSwitch() {
+    this.opening?.abort();
+    this.opening = undefined;
   }
 
   protected speak(text: string, recordingId?: string) {

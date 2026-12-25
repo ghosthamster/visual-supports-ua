@@ -33,6 +33,16 @@ const food = board('food', 'Їжа', 'яблуко', { createdAt: 3 });
 const single = board('single', 'Ігри', 'мʼяч', { createdAt: 1, sentence: false });
 const empty = board('empty', 'Нова дошка', '', { cells: [null, null, null, null] });
 
+/** A promise the test settles itself. */
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+}
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  return { promise: new Promise<T>((done) => (resolve = done)), resolve };
+}
+
 describe('TalkBoardsShow', () => {
   beforeEach(() => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -46,7 +56,12 @@ describe('TalkBoardsShow', () => {
 
   async function setup(
     stored: TalkBoard[],
-    { kid = false, tiles = [] as KidTileConfig[], first = core } = {},
+    {
+      kid = false,
+      tiles = [] as KidTileConfig[],
+      first = core,
+      reading = undefined as Deferred<void> | undefined,
+    } = {},
   ) {
     const boards = new BehaviorSubject(stored);
     const pictures = vi.fn(async ({ cells }: TalkBoard) => {
@@ -72,7 +87,10 @@ describe('TalkBoardsShow', () => {
         {
           provide: RecordingRepository,
           useValue: {
-            blobs: async (ids: string[]) => new Map(ids.map((id) => [id, clips.get(id)!])),
+            blobs: async (ids: string[]) => {
+              await reading?.promise;
+              return new Map(ids.map((id) => [id, clips.get(id)!]));
+            },
           },
         },
         { provide: VoicePrefetch, useValue: { keep: vi.fn() } },
@@ -141,6 +159,10 @@ describe('TalkBoardsShow', () => {
     expect(titles()).toEqual(['Ігри', 'Базові слова', 'Їжа']);
     expect(open()).toEqual(['Базові слова']);
     expect(document.activeElement?.textContent?.trim()).toBe('Базові слова');
+    // A long press on a picture must not offer the browser's menu, which leads out of the app.
+    const press = new Event('contextmenu', { bubbles: true, cancelable: true });
+    choices()[0].querySelector('.picture')!.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
     await goTo('Їжа');
     opener()!.click();
     expect(titles()).toEqual(['Ігри', 'Базові слова', 'Їжа']);
@@ -219,6 +241,48 @@ describe('TalkBoardsShow', () => {
     expect(picker.open).toBe(true);
     expect(picker.querySelector('[role=alert]')?.textContent).toBe('Не вдалося відкрити дошку.');
     expect(root.querySelector('.grid button')?.getAttribute('aria-label')).toBe('я хочу');
+  });
+
+  it('goes to the last board chosen, and to none once the list is closed', async () => {
+    const { goTo, choices, opener, picker, pictures, root, fixture } = await setup([
+      core,
+      food,
+      single,
+    ]);
+    const shown = () => root.querySelector('.grid button')?.getAttribute('aria-label');
+    const slow = () => {
+      const { promise, resolve } = deferred<Map<string, SymbolRecord>>();
+      pictures.mockReturnValueOnce(promise);
+      return () => resolve(new Map());
+    };
+    const finishFood = slow();
+    await goTo('Їжа');
+    choices()[0].click();
+    await fixture.whenStable();
+    finishFood();
+    await fixture.whenStable();
+    expect(shown()).toBe('мʼяч');
+    expect(picker.open).toBe(false);
+
+    const finishLater = slow();
+    await goTo('Їжа');
+    expect(opener()).not.toBeNull();
+    picker.close();
+    picker.dispatchEvent(new Event('close'));
+    finishLater();
+    await fixture.whenStable();
+    expect(shown()).toBe('мʼяч');
+  });
+
+  it('keeps a recording that was still being read when the child went on', async () => {
+    const reading = deferred<void>();
+    const { goTo, tap, root, speak, clips } = await setup([core, food], { reading });
+    await tap('я хочу');
+    await goTo('Їжа');
+    reading.resolve();
+    button(root, 'Сказати').click();
+    const { parts } = speak.mock.lastCall![0] as SpeechRequest;
+    expect(await parts![0].recording).toBe(clips.get('rec-core'));
   });
 
   it('keeps the sound off on the next boards; only the first board stores it', async () => {

@@ -23,7 +23,7 @@ import { talkPicture } from '../kid-home/tile-picture';
   imports: [KidTileVisual],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <dialog #dialog aria-label="Дошки">
+    <dialog #dialog aria-label="Дошки" (close)="closed.emit()">
       <div class="head">
         <h2>Дошки</h2>
         <button type="button" class="vs-btn vs-btn--secondary" (click)="leave($event)">
@@ -40,6 +40,7 @@ import { talkPicture } from '../kid-home/tile-picture';
               type="button"
               class="board"
               [attr.aria-current]="board.id === current() ? 'true' : null"
+              (contextmenu)="$event.preventDefault()"
               (click)="pick(board.id, $event)"
             >
               <span class="picture">
@@ -121,6 +122,8 @@ import { talkPicture } from '../kid-home/tile-picture';
       overflow-wrap: anywhere;
       cursor: pointer;
       touch-action: manipulation;
+      -webkit-touch-callout: none;
+      user-select: none;
     }
     .board[aria-current] {
       border-color: var(--color-primary);
@@ -140,6 +143,8 @@ export class TalkBoardPicker {
   readonly current = input.required<string>();
   /** Another board than the open one. The host closes the picker when that board is there. */
   readonly picked = output<string>();
+  /** However it was closed. A board that is still being opened must not come after that. */
+  readonly closed = output<void>();
   protected readonly failed = signal(false);
   protected readonly picture = talkPicture;
 
