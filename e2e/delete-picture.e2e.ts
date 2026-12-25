@@ -217,7 +217,7 @@ test('a picture that is used nowhere comes back too, once for a double tap', asy
   await seed(page);
   const before = await stored(page);
   await ask(page, 'фото 101');
-  await expect(question(page)).toContainText('Символ зникне з вашої бібліотеки.');
+  await expect(question(page)).toContainText('Картинка зникне з вашої бібліотеки.');
   await expect(question(page).locator('.uses, .loss')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await remove(page, 'фото 101');

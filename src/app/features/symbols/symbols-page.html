@@ -135,8 +135,8 @@
       <h2 id="delete-title" tabindex="-1" autofocus>Видалити «{{ record.labelUk }}»?</h2>
       @if (usageText(); as usage) {
         <p class="warning" role="alert">
-          Цей символ використовується {{ usage.places }}. Якщо видалити його, картинка зникне з усіх
-          цих матеріалів.
+          Ця картинка використовується {{ usage.places }}. Якщо видалити її, вона зникне з усіх цих
+          матеріалів.
         </p>
         <ul class="uses" aria-label="Де зникне картинка">
           @for (line of usageLines(); track line.heading) {
@@ -149,7 +149,7 @@
           <p class="loss">{{ line }}</p>
         }
       } @else {
-        <p>Символ зникне з вашої бібліотеки.</p>
+        <p>Картинка зникне з вашої бібліотеки.</p>
       }
       <p>Повернути картинку можна буде лише одразу, поки відкрита ця сторінка.</p>
       <div class="row">
