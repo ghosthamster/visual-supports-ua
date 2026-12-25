@@ -80,6 +80,18 @@ describe('WorksheetSession', () => {
     expect(await session.canLeave()).toBe(true);
   });
 
+  it('a double tap on «Зберегти як нове завдання» makes one; a failed try can be repeated', async () => {
+    type('Тут');
+    await inOtherTab('Там');
+    await vi.waitFor(() => expect(session.status()).toBe('conflict'));
+    vi.spyOn(repo, 'create').mockRejectedValueOnce(new DOMException('x', 'AbortError'));
+    expect(await session.saveAsNew()).toBeUndefined();
+    expect(session.note()).not.toBe('');
+    const ids = await Promise.all([session.saveAsNew(), session.saveAsNew()]);
+    expect(ids.filter(Boolean)).toHaveLength(1);
+    expect(await titles()).toEqual(['Там', 'Тут']);
+  });
+
   it('a delete in another tab leaves it on the screen, and its undo goes on', async () => {
     const undo = await repo.delete(sheet.id);
     await vi.waitFor(() => expect(session.status()).toBe('deleted'));

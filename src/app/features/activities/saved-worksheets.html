@@ -25,7 +25,7 @@
               class="vs-btn vs-btn--quiet"
               [attr.aria-disabled]="busy()"
               [attr.aria-label]="'Дублювати завдання «' + sheet.title + '»'"
-              (click)="duplicate(sheet)"
+              (click)="duplicate(sheet, $event)"
             >
               Дублювати
             </button>

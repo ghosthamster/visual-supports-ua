@@ -18,6 +18,7 @@ import { onDataCleared } from '../../core/data-cleared';
 import { liveQuerySignal } from '../../core/live-query-signal';
 import { AppSettings, SymbolRecord } from '../../core/models';
 import { swallowClicksBriefly } from '../../core/removal-focus';
+import { swallowTapBurst } from '../../core/repeated-tap';
 import { RevealAlert } from '../../core/reveal-alert';
 import { SettingsService } from '../../core/services/settings.service';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
@@ -329,8 +330,10 @@ export class ActivitiesPage {
   }
 
   /** «Зберегти завдання»: the draft stays as it is, and the new worksheet opens. */
-  protected async save() {
+  protected async save(event: Event) {
     if (this.saving()) return;
+    // On the page that opens, «Перемішати ще раз» may lie under the finger of a double tap.
+    swallowTapBurst(this.document, event);
     this.saving.set(true);
     this.saveError.set('');
     try {

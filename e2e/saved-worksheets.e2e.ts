@@ -8,7 +8,8 @@ const saved = (page: Page) => page.getByText('✓ Збережено', { exact: 
 const cards = (page: Page) => page.locator('.saved-card');
 const names = (page: Page) => page.locator('.saved-title');
 const open = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).click();
-const leave = (page: Page) => page.getByRole('link', { name: 'Нове завдання' }).click();
+// By keyboard: a click this soon, where «Зберегти завдання» was, counts as its double tap.
+const leave = (page: Page) => page.getByRole('link', { name: 'Нове завдання' }).press('Enter');
 const pictures = async (page: Page) => {
   await expect(page.locator('.thumb').first()).toBeVisible();
   return page.locator('.thumb > span:not(.cross)').allTextContents();
@@ -135,6 +136,59 @@ test('a change in another tab comes here; two changes keep both versions', async
   expect(page.url()).not.toBe(address);
   await leave(page);
   await expect(names(page)).toHaveText(['Чужі пари', 'Мої пари'], { useInnerText: true });
+});
+
+test('a double tap on a phone saves once and does not shuffle the opened worksheet', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto('/activities');
+  const keep = button(page, 'Зберегти завдання');
+  await expect(keep).toBeVisible();
+  const { x, y, width, height } = (await keep.boundingBox())!;
+  // The time between the taps does not depend on how busy the computer is.
+  const stopClock = (later: number) =>
+    page.evaluate((ms) => {
+      const now = performance.now() + ms;
+      performance.now = () => now;
+    }, later);
+  // On an iPad each tap of a double tap counts as a first one.
+  const tap = () => page.mouse.click(x + width / 2, y + height / 2, { clickCount: 1 });
+  await stopClock(0);
+  await tap();
+  await expect(saved(page)).toBeVisible();
+  // «Перемішати ще раз» is there now: without it this test proves nothing.
+  const under = await page.evaluate(
+    ([left, top]) => document.elementFromPoint(left, top)?.closest('button')?.textContent?.trim(),
+    [x + width / 2, y + height / 2],
+  );
+  expect(under).toBe('Перемішати ще раз');
+  const before = await page.locator('app-activity-sheets').innerText();
+  await stopClock(400);
+  await tap();
+  await expect(page.locator('app-activity-sheets')).toHaveText(before, { useInnerText: true });
+  // A tap that comes later is a new wish.
+  await stopClock(600);
+  await tap();
+  await expect(page.locator('app-activity-sheets')).not.toHaveText(before, { useInnerText: true });
+  await leave(page);
+  await expect(names(page)).toHaveCount(1);
+});
+
+test('a copy of the last worksheet of the short list keeps the focus and its place', async ({
+  page,
+}) => {
+  await page.goto('/activities');
+  for (const name of ['А', 'Б', 'В', 'Г', 'Ґ']) {
+    await save(page, name);
+    await leave(page);
+  }
+  await expect(names(page)).toHaveText(['Ґ', 'Г', 'В', 'Б']);
+  const copy = button(page, 'Дублювати завдання «Б»');
+  await copy.press('Enter');
+  await expect(names(page)).toHaveText(['Б (копія)', 'Ґ', 'Г', 'В', 'Б']);
+  await expect(copy).toBeFocused();
+  await expect(button(page, 'Показати всі (6)')).toBeVisible();
 });
 
 test('a child session does not open a saved worksheet', async ({ page }) => {

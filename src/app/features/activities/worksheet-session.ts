@@ -110,14 +110,18 @@ export class WorksheetSession {
 
   /** «Зберегти як нове завдання»: the id of the new one. */
   async saveAsNew(): Promise<string | undefined> {
-    if (!this.draft) return undefined;
+    const { draft } = this;
+    if (!draft) return undefined;
+    // Taken at once: a double tap must not make two.
+    this.draft = undefined;
     try {
-      const { id } = await this.repo.create(this.storable(this.draft));
+      const { id } = await this.repo.create(this.storable(draft));
       this.unsaved = false;
       this.draft = undefined;
       this.justSaved = true;
       return id;
     } catch (error) {
+      this.draft ??= draft;
       this.note.set(saveErrorMessage(error, 'Не вдалося зберегти завдання.'));
       return undefined;
     }
