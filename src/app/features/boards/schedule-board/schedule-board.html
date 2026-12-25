@@ -232,6 +232,7 @@
                 <li
                   class="schedule-col"
                   [style.--word-ems]="fitsWords() ? wordEms().get(step.index) : null"
+                  [style.--heading-ems]="fitsWords() ? headingEms().get(step.index) : null"
                   [class.is-current]="mode() === 'show' && step.status === 'current'"
                   [class.is-done-step]="mode() === 'show' && step.status === 'done'"
                   [class.is-upcoming]="

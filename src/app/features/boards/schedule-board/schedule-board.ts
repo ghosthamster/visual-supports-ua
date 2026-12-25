@@ -36,7 +36,7 @@ import { computeScheduleFocusState } from '../schedule-show';
 import { ShowSoundService } from '../show-sound.service';
 import { SymbolCard } from '../symbol-card/symbol-card';
 import { VoiceIcon } from '../voice-icon';
-import { scheduleGrid, ScheduleRoom } from './schedule-fit';
+import { headingWordEms, scheduleGrid, ScheduleRoom } from './schedule-fit';
 import { ScheduleNowNext, ScheduleStep } from './schedule-now-next';
 import { ScheduleStepMode } from './schedule-step-mode';
 
@@ -219,13 +219,18 @@ export class ScheduleBoard {
       labelPosition === 'none' ? '' : formatLabelCase(step.label.trim(), letterCase),
     );
   });
+  private readonly shownHeadings = computed(() =>
+    this.shownSteps().map((step) =>
+      formatLabelCase(step.item.heading?.trim() ?? '', this.style().letterCase),
+    ),
+  );
   /** No word is wider than its card. */
   protected readonly fitsWords = computed(() => this.mode() === 'show' && this.room() !== null);
   /** The rows of a horizontal schedule whose steps would be too narrow in one. */
   protected readonly grid = computed(() => {
     const room = this.room();
     if (!room || this.mode() !== 'show') return null;
-    return scheduleGrid(this.shownLabels(), this.style().fontFamily, room);
+    return scheduleGrid(this.shownLabels(), this.style().fontFamily, room, this.shownHeadings());
   });
   /** The widest word of each step by its index, in ems. In rows all labels have one size. */
   protected readonly wordEms = computed(() => {
@@ -234,6 +239,16 @@ export class ScheduleBoard {
     const widest = Math.max(...words);
     return new Map(
       this.shownSteps().map(({ index }, i) => [index, this.grid() ? widest : words[i]]),
+    );
+  });
+
+  /** The same for the headings; none for a step without one. */
+  protected readonly headingEms = computed(() => {
+    const font = normalizeFontName(this.style().fontFamily);
+    const words = this.shownHeadings().map((heading) => headingWordEms(heading, font));
+    const widest = Math.max(0, ...words);
+    return new Map(
+      this.shownSteps().map(({ index }, i) => [index, (this.grid() ? widest : words[i]) || null]),
     );
   });
 

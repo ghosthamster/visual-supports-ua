@@ -26,14 +26,21 @@ async function show(
     recorded = false,
     done = 0,
     title = 'Мій день',
+    headings = [],
     ...style
-  }: Partial<Board['style']> & { recorded?: boolean; done?: number; title?: string } = {},
+  }: Partial<Board['style']> & {
+    recorded?: boolean;
+    done?: number;
+    title?: string;
+    headings?: string[];
+  } = {},
 ) {
   const steps = labels.map((label, i) => ({
     label,
     photo: true,
     recorded: recorded && i % 3 < 2,
     done: i < done,
+    heading: headings[i],
   }));
   await storeSchedule(page, 'day', title, steps);
   await setStyle(page, 'day', { orientation: 'horizontal', ...style });
@@ -148,6 +155,38 @@ for (const count of [3, 4, 5, 6, 7, 8, 9, 10]) {
     }
   });
 }
+
+test('a heading is whole on every card, on a small ticked one too', async ({ page }) => {
+  test.slow();
+  const headings = ['Спочатку', 'Потім', 'Після обіду', 'Наприкінці', 'Увечері'];
+  for (const count of [2, 3, 5]) {
+    for (const letterCase of ['asTyped', 'upper'] as const) {
+      const words = { headings, letterCase, done: count - 1 };
+      await show(page, ['Їмо', 'Гра', 'Сон', 'Дім', 'Чай'].slice(0, count), words);
+      for (const [width, height] of [...SIZES, [1920, 1080]]) {
+        await turnTo(page, width, height);
+        const at = `${count}, ${letterCase}, ${width}×${height}`;
+        const cut = () =>
+          page.locator('.schedule-col .card-heading').evaluateAll((all) =>
+            all
+              .filter((heading) => {
+                const range = document.createRange();
+                range.selectNodeContents(heading);
+                const text = range.getBoundingClientRect();
+                const card = heading.closest('.symbol-card')!.getBoundingClientRect();
+                const small = parseFloat(getComputedStyle(heading).fontSize) < 12.5;
+                return small || text.left < card.left || text.right > card.right;
+              })
+              .map((heading) => heading.textContent),
+          );
+        await expect.poll(cut, { message: at }).toEqual([]);
+        expect(await brokenWords(page.locator('.schedule-col .card-heading')), at).toEqual([]);
+        await expect.poll(() => problems(page), { message: at }).toEqual([]);
+        expect(await horizontalOverflow(page), at).toBe(0);
+      }
+    }
+  }
+});
 
 test('without a title the rows keep clear of the corner buttons', async ({ page }) => {
   await show(page, DAY, { title: '' });

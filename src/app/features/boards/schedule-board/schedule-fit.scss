@@ -7,6 +7,11 @@
     --card-sides: calc(2 * var(--show-card-padding, clamp(0.45rem, 1.2vmin, 1.4rem)) + 12px);
     --word-font: max(0.7rem, calc((100cqi - var(--card-sides)) / var(--word-ems)));
     --card-font: min(var(--show-card-font), var(--word-font));
+    /* The card's border of 6px and the heading's padding of 0.5em are on both sides. */
+    --heading-font: min(
+      clamp(1.35rem, 4.1vh, 9rem),
+      max(0.7rem, calc((100cqi - 12px) / (var(--heading-ems, 1) + 1)))
+    );
     --show-label-hyphens: manual;
     --show-label-wrap: break-word;
     /* A long label makes a card taller instead of being cut. */
@@ -14,7 +19,9 @@
   }
   /* A finished step gets smaller, but never narrower than its word. */
   .schedule-col {
-    --word-width: calc(var(--word-ems) * var(--smallest) + var(--sides));
+    --word-width: calc(
+      max(var(--word-ems), var(--heading-ems, 0)) * var(--smallest) + var(--sides)
+    );
     min-width: var(--word-width);
     .mode-show &.is-done-step {
       --show-card-size: max(var(--word-width), clamp(105px, min(13cqi, 34cqb), 400px));
