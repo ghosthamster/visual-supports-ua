@@ -4,8 +4,6 @@
     <div class="actions">
       @if (session) {
         <a class="vs-btn vs-btn--secondary" routerLink="/activities">До всіх завдань</a>
-      } @else {
-        <a class="vs-btn vs-btn--quiet" routerLink="/import">Відкрити надіслане</a>
       }
       @if (config().kind !== 'colour' && config().kind !== 'trace') {
         <button
@@ -72,6 +70,9 @@
         </svg>
         Друкувати
       </button>
+      @if (!session) {
+        <a class="vs-btn vs-btn--quiet" routerLink="/import">Відкрити надіслане</a>
+      }
     </div>
     <app-print-hint />
   }
