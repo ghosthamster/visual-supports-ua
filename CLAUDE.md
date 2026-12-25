@@ -108,6 +108,9 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     also the names in a question or a message (`titleWithChild`);
   - the observation sheet (`boards/observation-sheet`) is for the adult: it stores nothing, neither marks nor
     the choice of it. Its styles take their heights from `observation-layout.ts`, which fits Firefox's sheet;
+  - a print is the same in every theme of the app (`e2e/print-themes.e2e.ts`): a contrast rule that can
+    reach a sheet asks for the board's own `highContrast` (`:host([data-theme='contrast'])`, `_contrast` in
+    `_boards-shared.scss`), never for the theme on `html`;
   - content too wide for the page adds no page: Chromium shrinks the whole job. A page count does not
     show it, so check the scale in the PDF as `pdfPages` in `e2e/print-boards.ts` does.
 - **Stored data:**
@@ -279,6 +282,10 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     screens, and nothing may move them (`scale-show.scss`). The place of the chosen level's text has
     the height of the longest one from the start: hidden copies of all texts lie in the same grid cell.
     A new message there needs such a copy too. `e2e/scale-steady-levels.e2e.ts` checks all ready scales.
+  - The numbers of a schedule come from `stepNumbers` (`core/plan-change.ts`) in every view and print: an
+    empty place has none, a cancelled step «–».
+  - The corner buttons of show mode lie inside the frame of a board (`--show-corner-inset`). A heading
+    keeps clear of them with `heading-beside-corner` (`_board-theme.scss`); `e2e/show-corner.e2e.ts`.
   - A horizontal schedule stays in one row where its words fit at a readable size (larger on a
     whiteboard). `schedule-fit.ts` splits longer ones into a grid, which scrolls on a small screen;
     it and the label sizes need the `ADVANCES` widths of `label-fit.ts`, so a new board font needs its widths there.
@@ -330,6 +337,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 - **The filters of a list** (search, child, kind) stay with the entry of the browser's history through
   `ListFilterMemory` (`core/list-filters.ts`): Back finds the same list, a new visit starts clean. The list
   waits for what its kept filters need (`filterReady`), and then `returnToPlace` (`core/return-to-place.ts`) scrolls back.
+  A list with nothing to wait for but its own data (ready boards, card sets, the dictionary) only needs `keptFilters()`.
 - **Vocabulary is lazy.** Never statically import `src/app/data/vocabulary-uk.ts` from eager or
   shared code.
   - Built-in datasets use the slim pin index (`vocabulary-pins.ts`, from

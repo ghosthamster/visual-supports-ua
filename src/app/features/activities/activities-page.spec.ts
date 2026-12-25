@@ -104,4 +104,76 @@ describe('ActivitiesPage and its stored pictures', () => {
     });
     fixture.destroy();
   });
+
+  it('«Застосувати» leads back to the pictures of the teacher, also after a second set', async () => {
+    const own = ['photo:1', 'word:кіт', 'word:суп'];
+    store({ lists: [{ kind: 'pairs', pictures: own }] });
+    get.mockImplementation(async (id) => photo(id));
+    const { el, button, press, fixture } = await open();
+    const apply = async (id: string) => {
+      el.querySelector<HTMLSelectElement>('.preset select')!.value = id;
+      await press(button('Застосувати'));
+    };
+    await apply('food');
+    expect(picturesOf(loadConfig(localStorage))).not.toEqual(own);
+    await apply('starter');
+
+    // Another tab has changed another worksheet meanwhile.
+    const stored = loadConfig(localStorage);
+    store({ ...stored, lists: [...stored.lists, { kind: 'lotto', pictures: ['word:банан'] }] });
+    await press(button('Повернути'));
+    expect(picturesOf(loadConfig(localStorage), 'pairs')).toEqual(own);
+    expect(picturesOf(loadConfig(localStorage), 'lotto')).toEqual(['word:банан']);
+    expect(el.querySelector('#list-status')?.textContent).toBe('Малюнки повернуто.');
+    expect(button('Повернути')).toBeUndefined();
+
+    // A changed list is the teacher's new start: nothing leads back over it.
+    await apply('food');
+    await press(el.querySelector<HTMLElement>('.thumb'));
+    expect(button('Повернути')).toBeUndefined();
+    fixture.destroy();
+  });
+
+  it('a set applied after «Очистити» still leads back to the pictures from before', async () => {
+    const own = ['word:кіт', 'word:суп'];
+    store({ lists: [{ kind: 'pairs', pictures: own }] });
+    const { el, button, press, fixture } = await open();
+    await press(button('Очистити'));
+    el.querySelector<HTMLSelectElement>('.preset select')!.value = 'food';
+    await press(button('Застосувати'));
+    await press(button('Повернути'));
+    expect(picturesOf(loadConfig(localStorage))).toEqual(own);
+    fixture.destroy();
+  });
+
+  it('«Редагувати як власну» leads back to the steps it replaced', async () => {
+    const customSteps = [
+      { key: 'word:кіт', label: 'мій крок' },
+      { key: 'word:суп', label: 'ще крок' },
+    ];
+    const { sequencing } = loadConfig(null);
+    store({ kind: 'sequence', sequencing: { ...sequencing, customSteps } });
+    const { button, press, fixture } = await open();
+    await press(button('Редагувати як власну'));
+    expect(loadConfig(localStorage).sequencing.customSteps).not.toEqual(customSteps);
+    expect(document.activeElement).toBe(button('Повернути'));
+    await press(button('Повернути'));
+    const { sequencing: back, options } = loadConfig(localStorage);
+    expect(back).toMatchObject({ source: 'custom', customSteps });
+    // Not the title of the ready sequence.
+    expect(options.sequence.title).toBe('Послідовність');
+    fixture.destroy();
+  });
+
+  it('offers no way back where nothing was lost', async () => {
+    store({ kind: 'sequence' });
+    const { el, button, press, fixture } = await open();
+    await press(button('Редагувати як власну'));
+    expect(button('Повернути')).toBeUndefined();
+    expect(document.activeElement?.textContent).toContain('Кроки послідовності');
+    expect(el.querySelector('#list-status')?.textContent).toBe(
+      'Кроки скопійовано у власну послідовність.',
+    );
+    fixture.destroy();
+  });
 });

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { keptFilters } from '../../core/list-filters';
 import { HideBrokenPicture } from '../../core/hide-broken-picture';
 import {
   CARD_SETS_PRESETS,
@@ -40,11 +41,16 @@ export class CardSetsIndex {
     };
   });
 
-  protected readonly query = signal('');
+  protected readonly filters = keptFilters();
+  protected readonly query = signal(this.filters.kept.query ?? '');
   protected readonly visible = computed(() => {
     const words = normalizeUkSearch(this.query()).split(/\s+/).filter(Boolean);
     return words.length
       ? this.sets.filter((item) => words.every((word) => item.haystack.includes(word)))
       : this.sets;
   });
+
+  constructor() {
+    this.filters.follow(() => ({ query: this.query() }));
+  }
 }

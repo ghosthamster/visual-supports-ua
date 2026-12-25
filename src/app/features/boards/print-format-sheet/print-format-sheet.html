@@ -38,8 +38,8 @@
                 [labelPosition]="style().labelPosition"
                 [showVelcroDot]="showVelcroDots()"
               />
-              @if (board().type === 'schedule') {
-                <span class="step-number">{{ cell.index + 1 }}</span>
+              @if (board().type === 'schedule' && !cell.empty) {
+                <span class="step-number">{{ cell.number ?? '–' }}</span>
               }
               @if (panel.kind === 'firstThen' && !last) {
                 <svg

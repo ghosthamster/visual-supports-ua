@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Board, ScheduleShowMode } from '../../../core/models';
-import { CANCELLED_WORD, isCancelled, isReplacement } from '../../../core/plan-change';
+import { CANCELLED_WORD, isCancelled, isReplacement, stepNumbers } from '../../../core/plan-change';
 import { RepeatedTap } from '../../../core/repeated-tap';
 import { KidReturn } from '../../kid-home/kid-return';
 import { printSafeBoardColor } from '../color-contrast';
@@ -139,14 +139,14 @@ export class ScheduleBoard {
     const labels = this.symbolLabels();
     const statuses = this.focusState().statuses;
     const { keys } = this.stepKeys();
-    let filledRank = 0;
+    const numbers = stepNumbers(this.board().items);
     return this.board().items.map((item, index, items) => {
       const isEmpty = !item.symbolId;
       const label = resolveItemLabel(item, labels);
       return {
         index,
         key: keys[index],
-        filledNumber: isEmpty || isCancelled(item) ? null : ++filledRank,
+        filledNumber: numbers[index],
         item,
         imageUrl: resolveItemImage(item, images),
         label,

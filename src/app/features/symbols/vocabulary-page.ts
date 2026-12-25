@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { type VocabularyCategory, type VocabularyEntry } from '../../data/vocabulary-uk';
+import { keptFilters } from '../../core/list-filters';
+import { returnToPlace } from '../../core/return-to-place';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { VocabularyService } from '../../core/services/vocabulary.service';
 import { CATEGORY_LABELS } from '../../data/category-labels';
@@ -35,8 +37,9 @@ export class VocabularyPage {
   private readonly vocabulary = computed(() => this.dictionary.entries() ?? []);
 
   protected readonly shownAliases = shownAliases;
-  protected readonly filter = signal('');
-  protected readonly onlyMissing = signal(false);
+  protected readonly filters = keptFilters();
+  protected readonly filter = signal(this.filters.kept.query ?? '');
+  protected readonly onlyMissing = signal(this.filters.kept.type === 'missing');
   protected readonly loading = computed(() => this.dictionary.entries() === null);
   protected readonly loadFailed = this.dictionary.loadFailed;
 
@@ -46,6 +49,11 @@ export class VocabularyPage {
   );
 
   constructor() {
+    this.filters.follow(() => ({
+      query: this.filter(),
+      type: this.onlyMissing() ? 'missing' : '',
+    }));
+    returnToPlace(() => !this.loading());
     void this.dictionary.load().catch(() => undefined);
   }
 

@@ -1,4 +1,15 @@
 app-board-show-page {
+  /*
+   * The corner buttons lie inside the frame of the board, not on its line: the padding of
+   * .show-content, the thickest line and a small gap. Narrow phones have a row for them above the
+   * frame, and a week has its days there.
+   */
+  @media (min-width: 640.02px) {
+    &:not(:has(app-week-board)) {
+      --show-corner-inset: calc(clamp(0.65rem, 1.8vmin, 2rem) + 6px);
+    }
+  }
+
   .save-error {
     position: fixed;
     bottom: var(--space-3);

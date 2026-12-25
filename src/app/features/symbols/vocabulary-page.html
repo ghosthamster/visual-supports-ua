@@ -19,6 +19,7 @@
       placeholder="Знайти слово у словнику"
       [value]="filter()"
       (input)="onFilter($event)"
+      (change)="filters.save()"
     />
     <label class="check">
       <input type="checkbox" [checked]="onlyMissing()" (change)="onOnlyMissing($event)" />

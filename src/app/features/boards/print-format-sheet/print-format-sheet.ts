@@ -8,7 +8,7 @@ import {
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
-import { isCancelled } from '../../../core/plan-change';
+import { isCancelled, stepNumbers } from '../../../core/plan-change';
 import { FormatPageSpec, STRIP_GAP_MM, STRIP_WIDTH_MM, WB_BODY_WIDTH_MM } from '../print-formats';
 import { SymbolCard } from '../symbol-card/symbol-card';
 import { PrintToken } from './print-token';
@@ -39,6 +39,7 @@ export class PrintFormatSheet {
   protected readonly fontStack = computed(() => resolveBoardFontStack(this.style().fontFamily));
   protected readonly tokenShape = computed(() => this.style().tokenShape || 'star');
 
+  private readonly numbers = computed(() => stepNumbers(this.board().items));
   protected readonly panels = computed(() =>
     this.page().panels.map((panel) => ({
       ...panel,
@@ -52,6 +53,7 @@ export class PrintFormatSheet {
         if (!color && board.type === 'choice') color = '#7a4eb8';
         return {
           index,
+          number: this.numbers()[index],
           image: resolveItemImage(item, this.symbolImages()),
           label: resolveItemLabel(item, this.symbolLabels()),
           heading:
