@@ -94,7 +94,7 @@
             class="vs-btn vs-btn--quiet"
             [attr.aria-disabled]="busy()"
             [attr.aria-label]="'Дублювати набір «' + set.title + '»'"
-            (click)="duplicate(set)"
+            (click)="duplicate(set, $event)"
           >
             Дублювати
           </button>

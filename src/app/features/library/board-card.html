@@ -71,7 +71,12 @@
       </div>
       @if (more()) {
         <div class="more">
-          <button type="button" class="quiet" [attr.aria-disabled]="busy()" (click)="startCopy()">
+          <button
+            type="button"
+            class="quiet"
+            [attr.aria-disabled]="busy()"
+            (click)="startCopy($event)"
+          >
             Дублювати
           </button>
           <!-- The menu closes when a copy is made, and an open share dialog would go with it. -->

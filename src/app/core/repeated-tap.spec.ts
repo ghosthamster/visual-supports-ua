@@ -120,4 +120,26 @@ describe('swallowTapBurst', () => {
     tile.remove();
     vi.useRealTimers();
   });
+
+  it('after a tap that is being handled, stops only quick taps on the same place', () => {
+    vi.useFakeTimers();
+    const button = document.body.appendChild(document.createElement('button'));
+    const opened = vi.fn();
+    const tap = (clientX: number) =>
+      button.dispatchEvent(
+        new MouseEvent('click', { detail: 1, bubbles: true, clientX, clientY: 9 }),
+      );
+    const first = (event: Event) => swallowTapBurst(document, event);
+    button.addEventListener('click', first, { once: true });
+    tap(50);
+    button.addEventListener('click', opened);
+    vi.advanceTimersByTime(400);
+    tap(53);
+    expect(opened).not.toHaveBeenCalled();
+    tap(200);
+    tap(200);
+    expect(opened).toHaveBeenCalledTimes(2);
+    button.remove();
+    vi.useRealTimers();
+  });
 });

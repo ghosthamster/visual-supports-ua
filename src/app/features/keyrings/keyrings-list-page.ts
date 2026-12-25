@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { liveQuerySignal } from '../../core/live-query-signal';
 import type { KeyringSet } from '../../core/keyring';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
+import { swallowTapBurst } from '../../core/repeated-tap';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { KeyringRepository } from '../../core/services/keyring-repository';
 import { SettingsService } from '../../core/services/settings.service';
@@ -66,15 +67,16 @@ export class KeyringsListPage {
     return this.create(buildKeyringPreset(preset));
   }
 
-  protected async duplicate(set: KeyringSet): Promise<void> {
+  protected async duplicate(set: KeyringSet, tap: Event): Promise<void> {
     if (this.busy()) return;
+    // The second tap of a double tap must not make another copy.
+    swallowTapBurst(document, tap);
     this.busy.set(true);
     this.error.set('');
     // The page that is showing the status line now; a late message must not reach another page.
     const statusOwner = this.status.owner();
     try {
       await this.repo.duplicate(set.id);
-      swallowClicksBriefly(); // The second click of a double click must not make another copy.
       this.status.note(`Копію набору «${set.title}» створено.`, statusOwner);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію набору.'));
