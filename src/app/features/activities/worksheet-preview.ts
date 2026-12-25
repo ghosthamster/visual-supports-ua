@@ -42,7 +42,14 @@ export class WorksheetPreview {
   readonly records = input.required<readonly SymbolRecord[]>();
 
   protected readonly settings = signal<AppSettings | undefined>(undefined);
-  private readonly config = computed(() => configOf(this.content()));
+  /** A word of the dictionary and a library picture can be the same one: like the page, it counts once. */
+  private readonly config = computed(() => {
+    const content = this.content();
+    const symbols = this.symbols();
+    const ids = content.pictures.map((key) => symbols.get(key)?.id ?? key);
+    const pictures = content.pictures.filter((_, index) => ids.indexOf(ids[index]) === index);
+    return configOf({ ...content, pictures });
+  });
   protected readonly options = computed(() => this.config().options[this.config().kind]);
   private readonly words = computed(() => {
     const { pictures, settings } = this.content();

@@ -979,7 +979,10 @@ describe('shared worksheets', () => {
   const sheet = (kind: Kind): WorksheetContent => ({
     title: 'Для групи',
     kind,
-    pictures: kind === 'sequence' ? [] : ['word:яблуко', wash.id, photo.id, dark.id],
+    pictures:
+      kind === 'sequence'
+        ? []
+        : ['word:яблуко', wash.id, ...(kind === 'colour' ? [] : [photo.id]), dark.id],
     settings: { count: 4, labels: true, seed: 42, ...settings[kind] },
   });
   const build = (content: WorksheetContent, includePhotos = true) =>
@@ -994,9 +997,11 @@ describe('shared worksheets', () => {
     expect(decodeShareFile(encodeShareFile(payload))).toEqual(payload);
 
     const light = build(sheet(kind), false);
-    expect(light.photoSlots).toBe(kind === 'sort' ? 2 : 1);
+    expect(light.photoSlots).toBe(kind === 'sort' ? 2 : kind === 'colour' ? 0 : 1);
     expect(JSON.stringify(light.payload)).not.toContain('photo:');
     expect(await decodeLinkParam(await encodeLinkParam(light.payload))).toEqual(light.payload);
+    // Colouring has no photo to refuse.
+    if (kind === 'colour') return;
     await expectCode(decodeLinkParam(await encodeLinkParam(payload)), 'corrupt');
   });
 
@@ -1032,6 +1037,15 @@ describe('shared worksheets', () => {
     }
     expect(build(two).payload.worksheet.settings.categories![2]).toEqual({ name: '', image: null });
     expect(build(words).payload.worksheet.settings.tracing!.text).toBe('');
+
+    // Colouring skips photos, so one in its list is on no sheet.
+    const colour = sheet('colour');
+    const withPhoto = { ...colour, pictures: [photo.id, ...colour.pictures] };
+    const { payload, photoSlots } = build(withPhoto);
+    expect(photoSlots).toBe(0);
+    expect(payload).toEqual(build(colour).payload);
+    const hostile = { ...payload, worksheet: withPhoto, symbols: library };
+    expect(validateReceivedShare(JSON.parse(JSON.stringify(hostile)))).toEqual(payload);
   });
 
   it('says «newer version» about a kind it does not know', async () => {

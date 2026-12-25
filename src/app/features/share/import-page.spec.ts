@@ -154,6 +154,30 @@ describe('ImportPage', () => {
     expect(navigate).toHaveBeenCalledWith(['/activities', id], { info: JUST_SAVED });
   });
 
+  it('counts a word and the same picture of the library once, as the opened worksheet does', async () => {
+    const apple: SharedSymbol = {
+      ...wash,
+      id: 'arasaac:2462',
+      sourceId: '2462',
+      labelUk: 'яблуко',
+    };
+    const payload = buildWorksheetSharePayload(
+      {
+        title: 'Пари',
+        kind: 'pairs',
+        pictures: ['word:яблуко', apple.id, 'word:банан', wash.id],
+        settings: { count: 4, labels: true, seed: 1, words: false },
+      },
+      [apple, wash],
+      { includePhotos: false },
+    ).payload;
+    await open(await encodeLinkParam(payload));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelectorAll('.pair')).toHaveLength(3);
+    });
+  });
+
   it('says so when this version cannot show the whole worksheet', async () => {
     const payload = buildWorksheetSharePayload(
       {
