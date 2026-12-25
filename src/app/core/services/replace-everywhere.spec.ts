@@ -283,7 +283,7 @@ describe('replacing a picture everywhere', () => {
       await db.boards.update(board.id, { title: `Дошка ${i}`, updatedAt: 1000 - i });
     }
     const { titles, usage } = await library.describeUsage(PHOTO_ID);
-    expect(titles.boardIds).toEqual(['Дошка 0', 'Дошка 1', 'Дошка 2']);
+    expect(titles.boardIds).toEqual(['Дошка 0', 'Дошка 1 — Лев', 'Дошка 2']);
     expect(titles.passportIds).toEqual(['Марійка']);
     expect(usage).toEqual(await library.findUsage(PHOTO_ID));
   });
