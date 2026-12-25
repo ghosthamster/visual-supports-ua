@@ -88,11 +88,12 @@
         </div>
       } @else {
         <div class="stepper">
+          <!-- Not disabled at the last step: that would take the focus away from the pressed button. -->
           <button
             type="button"
             class="stepper-btn"
             aria-label="Зменшити кількість пунктів"
-            [disabled]="board().items.length <= 3"
+            [attr.aria-disabled]="board().items.length <= 3 || null"
             (click)="setItemCount(board().items.length - 1)"
           >
             −
@@ -102,7 +103,7 @@
             type="button"
             class="stepper-btn"
             aria-label="Збільшити кількість пунктів"
-            [disabled]="board().items.length >= 10"
+            [attr.aria-disabled]="board().items.length >= 10 || null"
             (click)="setItemCount(board().items.length + 1)"
           >
             +
@@ -334,7 +335,9 @@
       <div class="steps-editor">
         @for (item of board().items; track $index; let i = $index) {
           <div class="step-editor-row">
-            <label class="step-num" [for]="'step-heading-' + i">{{ i + 1 }}.</label>
+            <label class="step-num" [for]="'step-heading-' + i"
+              ><span class="sr-only">Заголовок кроку </span>{{ i + 1 }}.</label
+            >
             <input
               [id]="'step-heading-' + i"
               type="text"

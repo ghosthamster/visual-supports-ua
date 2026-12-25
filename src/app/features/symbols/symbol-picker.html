@@ -19,6 +19,9 @@
       </button>
     </header>
 
+    <!-- Always here, so that a screen reader reads each new message. -->
+    <p class="sr-only found" role="status">{{ found() }}</p>
+
     @if (pending()) {
       <form class="confirm" novalidate (submit)="$event.preventDefault(); confirm()">
         <div class="big" [class.square]="isPhoto()">
@@ -93,8 +96,10 @@
       </div>
 
       <div
+        #panel
         class="panel"
         role="tabpanel"
+        tabindex="-1"
         id="picker-panel"
         [attr.aria-labelledby]="'picker-tab-' + tab()"
       >
@@ -142,16 +147,16 @@
           </details>
 
           @if (partial()) {
-            <p class="notice" role="status">
+            <p class="notice">
               Не вдалося завантажити всі результати пошуку.
-              <button type="button" class="btn" (click)="searchNow()">Спробувати ще раз</button>
+              <button type="button" class="btn" (click)="searchAgain()">Спробувати ще раз</button>
             </p>
           }
           @if (searchError()) {
             <p class="error" role="alert">{{ searchError() }}</p>
           }
           @if (searching()) {
-            <p class="hint" role="status">Шукаємо…</p>
+            <p class="hint">Шукаємо…</p>
           }
 
           @if (results().length) {
@@ -175,7 +180,7 @@
                 <li>Спробуйте іншу форму слова: «їсти» замість «їм».</li>
                 <li>Не знайшли — додайте власне фото на вкладці «Мої фото».</li>
               </ul>
-              <button type="button" class="btn" (click)="selectTab('photos')">Додати фото</button>
+              <button type="button" class="btn" (click)="showPhotos()">Додати фото</button>
             </div>
           } @else if (!searched() && !searching()) {
             <div class="empty">

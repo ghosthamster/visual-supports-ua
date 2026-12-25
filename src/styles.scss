@@ -10,10 +10,43 @@
   box-sizing: border-box;
 }
 
+/*
+ * The header at the top and, on a phone, the navigation at the bottom lie over the page. What gets the
+ * focus or is jumped to stops clear of them, so no element needs a scroll-margin for that. The undo bar
+ * sets a larger room at the bottom while it is there (app-undo-offer).
+ */
 html {
+  --header-room: calc(
+    var(--touch-target-min) + 2 * var(--space-2) + var(--border-width) + var(--space-4)
+  );
+  --nav-room: 0px;
   font-size: 100%;
   background-color: var(--color-bg);
   color: var(--color-text);
+  scroll-padding-block: var(--header-room) var(--nav-room);
+
+  /* With large text the header scrolls away with the page, as in app.scss. */
+  @media (min-width: 640px) {
+    scroll-padding-top: clamp(0px, (100vw - 32rem) * 1000, var(--header-room));
+  }
+  @media (max-height: 600px) {
+    scroll-padding-top: 0;
+  }
+  @media (max-width: 639.98px) {
+    --nav-room: calc(
+      var(--touch-target-min) + 2 * var(--space-1) + var(--border-width) + var(--space-4) +
+        env(safe-area-inset-bottom, 0px)
+    );
+  }
+  &:not(:has(.app-header)) {
+    scroll-padding-block: 0;
+  }
+}
+
+/* The header is in view already: the focus on a control of it must not take the page to its top. Its
+   menus scroll by themselves. */
+.app-header :is(a, button):not([popover] *) {
+  scroll-margin-block: calc(-1 * var(--header-room)) var(--header-room);
 }
 
 html,
@@ -64,6 +97,65 @@ a {
   border: 0;
 }
 
+/*
+ * Forced colours (Windows high contrast) replace every background, and with it the look of a chosen
+ * option. This one rule is for all of them, by what they tell a screen reader. A colour to choose from
+ * stays that colour, and a ticked step has its tick. Without `forced-color-adjust` the browser would
+ * draw a plate behind the words, which hides them.
+ */
+@media (forced-colors: active) {
+  :is(
+    [aria-pressed='true'],
+    [aria-selected='true'],
+    [aria-checked='true'],
+    [aria-current]:not([aria-current='false'])
+  ):not(.swatch, .swatch-btn, [role='switch'], .symbol-card:not(.is-selected)) {
+    forced-color-adjust: none;
+
+    &,
+    & :not(.swatch) {
+      background-color: SelectedItem !important;
+      color: SelectedItemText !important;
+    }
+  }
+
+  .swatch,
+  .swatch-btn,
+  .ramp-swatch {
+    forced-color-adjust: none;
+    border-color: CanvasText !important;
+
+    &[aria-pressed='true'] {
+      box-shadow:
+        0 0 0 2px Canvas,
+        0 0 0 5px Highlight !important;
+    }
+  }
+
+  [role='switch'] {
+    forced-color-adjust: none;
+    padding: 2px !important;
+    border: 1px solid ButtonText !important;
+    background-color: ButtonFace !important;
+
+    > * {
+      background-color: ButtonText !important;
+    }
+
+    &[aria-checked='true'] {
+      background-color: SelectedItem !important;
+
+      > * {
+        background-color: SelectedItemText !important;
+      }
+    }
+  }
+
+  [aria-disabled='true'] {
+    color: GrayText !important;
+  }
+}
+
 /* Shared touch-first primitives (min 56px targets) */
 .vs-btn {
   --vs-btn-bg: var(--color-primary);
@@ -95,7 +187,7 @@ a.vs-btn {
   --vs-btn-border: var(--color-primary-hover);
 }
 
-.vs-btn:disabled {
+.vs-btn:is(:disabled, [aria-disabled='true']) {
   cursor: default;
   opacity: 0.6;
 }

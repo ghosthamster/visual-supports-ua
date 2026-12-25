@@ -8,7 +8,6 @@ section {
   display: grid;
   gap: var(--gap-block);
   min-width: 0;
-  scroll-margin-top: 5.5rem;
 }
 .profile {
   grid-template-columns: auto minmax(13rem, 1fr);
