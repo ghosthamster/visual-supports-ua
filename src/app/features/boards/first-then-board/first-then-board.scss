@@ -33,6 +33,16 @@
     padding: clamp(1rem, 2.5vmin, 3rem);
     gap: clamp(0.75rem, 2vmin, 2rem);
     border-radius: var(--radius-xl, 28px);
+
+    /* A phone on its side: the cards stay as large and stand a little lower, clear of the corner buttons. */
+    @media (max-height: 500px) {
+      padding-top: calc(clamp(1rem, 2.5vmin, 3rem) + 20px);
+
+      &:has(.board-header) {
+        padding-block: 0.6rem;
+        gap: 0.4rem;
+      }
+    }
   }
 
   &.mode-print {
@@ -53,6 +63,10 @@
 
   .mode-show & {
     font-size: clamp(1.75rem, 4.4vh, 5rem);
+    @include board-theme.heading-beside-corner;
+    @media (max-height: 500px) {
+      font-size: 1.3rem;
+    }
   }
 }
 

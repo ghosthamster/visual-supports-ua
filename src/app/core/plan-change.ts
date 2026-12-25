@@ -15,6 +15,12 @@ export function isCancelled(item: BoardItem | undefined): boolean {
   return !!item?.cancelled && !!item.symbolId;
 }
 
+/** The number of each step to do; null for a cancelled one and for an empty place. */
+export function stepNumbers(items: readonly BoardItem[]): (number | null)[] {
+  let last = 0;
+  return items.map((item) => (item.symbolId && !isCancelled(item) ? ++last : null));
+}
+
 /** Whether the step stands in for the cancelled one right before it. */
 export function isReplacement(items: readonly BoardItem[], index: number): boolean {
   return !!items[index]?.replaces && isCancelled(items[index - 1]);

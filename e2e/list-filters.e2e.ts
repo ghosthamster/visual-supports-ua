@@ -143,3 +143,56 @@ test('«Видалити всі дані» leaves no search to come back to', as
   await expect(page).toHaveURL(/\/$/);
   await expect(search(page)).toHaveValue('');
 });
+
+test('the ready boards and card sets keep the search and the section, but not for a new visit', async ({
+  page,
+}) => {
+  await page.goto('/templates');
+  const found = page.locator('.found');
+  await page.getByRole('button', { name: /^Школа/ }).click();
+  const section = await found.textContent();
+  // Left right after the last letter: a press on a board does not wait for the pause.
+  await search(page).fill('урок');
+  const narrowed = await found.textContent();
+  expect(narrowed).not.toBe(section);
+  const last = page.locator('.template-tile').last();
+  await last.scrollIntoViewIfNeeded();
+  const place = await scrollY(page);
+  await last.click();
+  await expect(page).toHaveURL(/\/board\/[^/]+\/edit$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/templates$/);
+  await expect(search(page)).toHaveValue('урок');
+  await expect(page.getByRole('button', { name: /^Школа/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(found).toHaveText(narrowed!);
+  await expect.poll(() => scrollY(page)).toBe(place);
+
+  await page.goto('/sets');
+  const sets = page.locator('.set-tile');
+  const all = await sets.count();
+  await search(page).fill('ма');
+  await expect(sets).not.toHaveCount(all);
+  const some = await sets.count();
+  expect(some).toBeGreaterThan(1);
+  await sets.last().scrollIntoViewIfNeeded();
+  const setPlace = await scrollY(page);
+  expect(setPlace).toBeGreaterThan(300);
+  await sets.last().click();
+  await expect(page).toHaveURL(/\/sets\/[^/]+$/);
+  await page.goBack();
+  await expect(search(page)).toHaveValue('ма');
+  await expect(sets).toHaveCount(some);
+  await expect.poll(() => scrollY(page)).toBe(setPlace);
+  await page.reload();
+  await expect(search(page)).toHaveValue('ма');
+  await expect(sets).toHaveCount(some);
+  await menu(page, 'Дошки');
+  // Else the next line only reloads the page that is still open.
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/sets');
+  await expect(sets).toHaveCount(all);
+  await expect(search(page)).toHaveValue('');
+});

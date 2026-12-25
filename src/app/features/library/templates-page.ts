@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { keptFilters } from '../../core/list-filters';
 import type { Board } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
@@ -52,8 +53,11 @@ export class TemplatesPage {
       count: BOARD_TEMPLATES.filter((t) => t.group === group.id).length,
     })),
   ];
-  protected readonly group = signal<TemplateGroupId | 'all'>('all');
-  protected readonly query = signal('');
+  protected readonly filters = keptFilters();
+  protected readonly group = signal<TemplateGroupId | 'all'>(
+    TEMPLATE_GROUPS.find(({ id }) => id === this.filters.kept.type)?.id ?? 'all',
+  );
+  protected readonly query = signal(this.filters.kept.query ?? '');
   protected readonly creating = signal(false);
   protected readonly error = signal('');
 
@@ -66,6 +70,13 @@ export class TemplatesPage {
   protected readonly found = computed(() =>
     this.sections().reduce((sum, section) => sum + section.tiles.length, 0),
   );
+
+  constructor() {
+    this.filters.follow(() => ({
+      query: this.query(),
+      type: this.group() === 'all' ? '' : this.group(),
+    }));
+  }
 
   private readonly tileCache = new Map<string, GalleryTile>();
 

@@ -31,7 +31,7 @@ export interface PrintPanel extends CardGrid {
   gapMm: number;
   header: string;
   headerMm: number;
-  /** Original item indices preserve step numbers across sheets. -1 denotes the reward. */
+  /** Original item indices keep the numbers of the steps across sheets. -1 denotes the reward. */
   indices: number[];
   tokens?: number[];
   rewardMm?: number;

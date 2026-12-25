@@ -154,7 +154,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   sheet waits for its pictures and names any that did not load. «Пиши по пунктиру» draws one dashed
   line along each pen stroke (`stroke-letters.ts`), with capitals of about 15 mm and never below 9.
   Each type keeps its own pictures, title and settings on the device; an empty one can take the
-  pictures of another, and «Очистити» can be taken back.
+  pictures of another. «Очистити», a set of cards over the own pictures and «Редагувати як власну» over
+  the own steps can be taken back («Повернути»).
   «Зберегти завдання» keeps the worksheet under its title in «Мої завдання», at its own address
   (`/activities/<id>`). An opened one stores its changes by itself; the list copies and deletes them.
   They are in backups (schema 13, written only when there are saved worksheets; table `worksheets`,
