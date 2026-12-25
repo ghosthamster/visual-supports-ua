@@ -43,6 +43,7 @@
       </svg>
     </button>
     <button
+      #copyButton
       type="button"
       class="vs-btn vs-btn--secondary"
       [disabled]="copying()"
@@ -77,6 +78,7 @@
       </button>
     </div>
   }
+  <p class="copies-made" role="status">{{ copiesMade() }}</p>
   @if (copyError()) {
     <p class="error-banner" role="alert">Не вдалося створити копію історії.</p>
   }

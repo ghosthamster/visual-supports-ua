@@ -5,7 +5,7 @@ import type { Story, StoryPage, SymbolRecord } from '../models';
 import type { PictureSwap } from '../picture-swap';
 import { recordingIdsOf, type RecordingRecord } from '../recording';
 import { APP_DB } from './app-db';
-import { type CopyFor, copyTitleFor, newId } from './record-utils';
+import { copiesForEach, type CopyFor, newId } from './record-utils';
 import {
   recordingCleanupTables,
   retireRecordings,
@@ -171,33 +171,31 @@ export class StoryRepository {
 
   /** A copy for the same child or another one; the teacher's recordings are shared with it. */
   async duplicate(id: string, copyFor?: CopyFor): Promise<Story> {
-    return this.db.transaction('rw', this.db.stories, this.db.childProfiles, () =>
-      this.duplicateInTransaction(id, copyFor),
-    );
+    return (await this.duplicateForEach(id, [copyFor]))[0];
   }
 
-  private async duplicateInTransaction(id: string, copyFor: CopyFor): Promise<Story> {
+  /** One copy for each child, as {@link duplicate} makes it: all of them or none. */
+  async duplicateForEach(id: string, copyFor: readonly CopyFor[]): Promise<Story[]> {
     const { stories, childProfiles } = this.db;
-    const story = await this.requireStory(id);
-    if (copyFor && !(await childProfiles.get(copyFor))) throw new Error('Профіль не знайдено.');
-    const childProfileId = copyFor === undefined ? story.childProfileId : (copyFor ?? undefined);
-    const siblings = await stories
-      .filter((other) => other.childProfileId === childProfileId)
-      .toArray();
-    const now = Date.now();
-    const copy: Story = {
-      ...withoutContentEdit(story),
-      id: newId(),
-      title: copyTitleFor(story, childProfileId, siblings),
-      pages: clonePages(story.pages),
-      style: { ...story.style },
-      createdAt: now,
-      updatedAt: now,
-    };
-    if (childProfileId) copy.childProfileId = childProfileId;
-    else delete copy.childProfileId;
-    await stories.add(copy);
-    return copy;
+    return this.db.transaction('rw', stories, childProfiles, async () => {
+      const story = await this.requireStory(id);
+      const now = Date.now();
+      const copies = await copiesForEach(story, copyFor, stories, childProfiles, (own, index) => {
+        const copy: Story = {
+          ...withoutContentEdit(story),
+          ...own,
+          id: newId(),
+          pages: clonePages(story.pages),
+          style: { ...story.style },
+          createdAt: now - index, // The list shows the newest first: keep the order of the children.
+          updatedAt: now - index,
+        };
+        if (!own.childProfileId) delete copy.childProfileId;
+        return copy;
+      });
+      await stories.bulkAdd(copies);
+      return copies;
+    });
   }
 
   async rename(id: string, title: string): Promise<Story> {

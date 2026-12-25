@@ -34,10 +34,11 @@ import {
   setPageSymbol,
   setPageText,
 } from './story-pages';
+import { announceText, clearAnnouncement } from '../../core/announce';
 import { StorySession } from './story-session';
 import { liveQuerySignal } from '../../core/live-query-signal';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
-import { CopyForDialog } from '../child-profile/copy-for-dialog';
+import { type CopiesFor, copyMadeText, CopyForDialog } from '../child-profile/copy-for-dialog';
 import { ProfileField, withChild } from '../child-profile/profile-field';
 import { ShareDialog } from '../share/share-dialog';
 
@@ -85,6 +86,7 @@ export class StoryEditorPage {
   });
   protected readonly profiles = computed(() => this.profilesQuery.value() ?? []);
   private readonly copyFor = viewChild(CopyForDialog);
+  private readonly copyButton = viewChild<ElementRef<HTMLButtonElement>>('copyButton');
   private readonly profileField = viewChild(ProfileField);
   /** A copy being opened: its child gets the focus, which the page of the original has lost. */
   private readonly openedCopy = signal('');
@@ -124,6 +126,8 @@ export class StoryEditorPage {
   protected readonly announcement = signal('');
   protected readonly copying = signal(false);
   protected readonly copyError = signal(false);
+  /** Several copies were made: the page stays with the original and says so. */
+  protected readonly copiesMade = signal('');
   protected readonly history = linkedSignal<Story[]>(() => {
     this.session.revision();
     return [];
@@ -369,9 +373,10 @@ export class StoryEditorPage {
     else void this.duplicate();
   }
 
-  protected async duplicate(copyFor?: string | null): Promise<void> {
+  protected async duplicate(copiesFor?: CopiesFor): Promise<void> {
     this.copying.set(true);
     this.copyError.set(false);
+    clearAnnouncement(this.copiesMade);
     try {
       const story = this.session.story();
       const navGen = this.navigationGeneration;
@@ -381,16 +386,32 @@ export class StoryEditorPage {
         this.navigationGeneration === navGen &&
         this.session.story()?.id === story.id;
       if (!stillHere()) return;
-      const copy = await this.repository.duplicate(story.id, copyFor);
-      if (stillHere()) {
-        this.openedCopy.set(copy.id);
-        await this.router.navigate(['/stories', copy.id, 'edit']);
+      const copies = await this.repository.duplicateForEach(story.id, copiesFor ?? [undefined]);
+      if (!stillHere()) return;
+      if (copies.length > 1) {
+        const text = copyMadeText('історії', story, this.profiles(), copiesFor);
+        announceText(this.copiesMade, text);
+        return;
       }
+      this.openedCopy.set(copies[0].id);
+      await this.router.navigate(['/stories', copies[0].id, 'edit']);
     } catch {
       this.copyError.set(true);
     } finally {
       this.copying.set(false);
+      this.keepCopyFocus();
     }
+  }
+
+  /** The button that was pressed was disabled for a moment, and lost the focus with that. */
+  private keepCopyFocus(): void {
+    if (this.destroyRef.destroyed || this.openedCopy()) return;
+    afterNextRender(
+      () => {
+        if (document.activeElement === document.body) this.copyButton()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private change(next: Story, field?: string, picked?: SymbolRecord, debounce = 500): void {

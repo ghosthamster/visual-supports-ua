@@ -148,6 +148,22 @@
 :host(.mode-show) .symbol-card {
   border-radius: var(--radius-xl, 26px);
   border-width: clamp(3px, 0.45vmin, 6px);
+  /* A ticked step steps back by its frame, picture and heading, never by opacity: its word must
+     stay readable. */
+  &.is-done {
+    border-color: var(--color-border, #d4dfe0);
+    box-shadow: none;
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .card-heading {
+        background: color-mix(
+          in srgb,
+          var(--step-color, var(--color-primary, #2f6fb8)) 22%,
+          var(--color-surface-raised, #eef2f5)
+        );
+        color: var(--color-text, #1c2430);
+      }
+    }
+  }
 }
 
 .card-heading {

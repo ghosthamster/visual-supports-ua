@@ -1,6 +1,7 @@
 :host {
   --surface: var(--color-surface);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6, 24px);
   max-width: 56rem;
   margin: 0 auto;
@@ -30,13 +31,22 @@ small {
   font-weight: var(--weight-regular, 400);
 }
 
+/* With large text on a phone a word can be wider than the screen: it breaks, the page stays. */
+.head,
 .setup {
+  overflow-wrap: anywhere;
+}
+
+.setup {
+  container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4, 16px);
 }
 
 .group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4, 16px);
   min-width: 0;
   margin: 0;
@@ -242,7 +252,7 @@ legend {
 
 .options {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
   gap: var(--space-3, 12px);
   margin: 0;
   padding: 0;
@@ -288,6 +298,10 @@ legend {
   font-size: var(--text-lg, 1.25rem);
   font-weight: var(--weight-bold, 700);
   cursor: pointer;
+}
+
+.check span {
+  min-width: 0;
 }
 
 .check input {
@@ -341,6 +355,44 @@ legend {
 
 @media (max-width: 26rem) {
   .colors {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Large text on a phone: the page has the width of about ten letters. */
+@container (max-width: 13rem) {
+  .presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .choice,
+  .option {
+    padding-inline: var(--space-1, 4px);
+  }
+  .stepper {
+    width: 100%;
+    gap: var(--space-1, 4px);
+  }
+  .step {
+    flex: none;
+    width: 56px;
+  }
+  .value {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--text-xl, 1.5rem);
+    line-height: 1.1;
+    overflow-wrap: normal;
+  }
+  .value small {
+    display: block;
+  }
+  .color {
+    gap: var(--space-2, 8px);
+    padding-inline: var(--space-1, 4px);
+  }
+  .swatch {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 1rem;
   }
 }

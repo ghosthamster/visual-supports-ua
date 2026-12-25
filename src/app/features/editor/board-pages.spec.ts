@@ -40,7 +40,7 @@ describe('Board routes', () => {
     resetDone: vi.fn<BoardRepository['resetDone']>(),
     setChoice: vi.fn<BoardRepository['setChoice']>(),
     setShowMode: vi.fn<BoardRepository['setShowMode']>(),
-    duplicate: vi.fn<BoardRepository['duplicate']>(),
+    duplicateForEach: vi.fn<BoardRepository['duplicateForEach']>(),
   };
   const library = {
     get: vi.fn<SymbolLibraryService['get']>(),
@@ -313,9 +313,9 @@ describe('Board routes', () => {
 
   it('flushes the last edit before duplicating and resets history for the new id', async () => {
     await edit();
-    repo.duplicate.mockImplementation(
-      async () => (board = { ...board, id: 'copy', title: board.title + ' (копія)' }),
-    );
+    repo.duplicateForEach.mockImplementation(async () => [
+      (board = { ...board, id: 'copy', title: board.title + ' (копія)' }),
+    ]);
     type('.board-title', 'Нова');
     button('Дублювати').click();
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/board/copy/edit'));

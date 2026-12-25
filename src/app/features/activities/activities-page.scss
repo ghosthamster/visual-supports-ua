@@ -120,6 +120,7 @@ label,
 
 section,
 .hint {
+  grid-template-columns: minmax(0, 1fr);
   padding: min(var(--space-4), 5vw);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -305,6 +306,12 @@ button:disabled {
   display: flex;
   gap: var(--space-1);
   flex: none;
+}
+
+/* With large text on a phone a word can be wider than the screen: it breaks, the page stays. */
+.toolbar,
+.controls {
+  overflow-wrap: anywhere;
 }
 
 @media screen and (max-width: 800px) {

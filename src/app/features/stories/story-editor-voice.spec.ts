@@ -22,7 +22,7 @@ describe('StoryEditorPage teacher recordings', () => {
     stories: of([]),
     get: vi.fn<StoryRepository['get']>(),
     save: vi.fn<StoryRepository['save']>(),
-    duplicate: vi.fn<StoryRepository['duplicate']>(),
+    duplicateForEach: vi.fn<StoryRepository['duplicateForEach']>(),
   };
   const recordings = {
     add: vi.fn(),
