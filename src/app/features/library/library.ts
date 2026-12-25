@@ -164,6 +164,13 @@ export class Library {
   protected readonly selected = computed(() =>
     this.names().has(this.profileId()) ? this.profileId() : '',
   );
+  /**
+   * False while a filter kept from before waits for the profiles. All boards would be shown first,
+   * and the place in the list lost when they go away again.
+   */
+  private readonly filterReady = computed(
+    () => !this.profileId() || !!this.profilesQuery.value() || this.profilesQuery.failed(),
+  );
   protected readonly query = signal('');
   protected readonly creating = signal(false);
   protected readonly dragging = signal(false);
@@ -205,7 +212,7 @@ export class Library {
   );
   protected readonly visible = computed(() => {
     const boards = this.boards();
-    if (!boards) return undefined;
+    if (!boards || !this.filterReady()) return undefined;
     const profile = this.selected();
     const type = this.selectedType();
     const found = this.searching()
@@ -293,7 +300,7 @@ export class Library {
     inject(DestroyRef).onDestroy(() => moved.abort());
     const restored = effect(() => {
       const position = place();
-      if (!position || !this.boards()) return;
+      if (!position || !this.visible()) return;
       restored.destroy();
       afterNextRender(
         () => {

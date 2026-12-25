@@ -41,24 +41,24 @@ async function expectPictures(page: Page, title: string): Promise<void> {
     .toEqual([64, 64, 64, 64]);
 }
 
-/** Keeps the boards of all tabs from being read until the returned function is called. */
-async function holdBoards(page: Page): Promise<() => Promise<void>> {
+/** Keeps the boards (or another table) of all tabs from being read until the returned function is called. */
+async function holdBoards(page: Page, table = 'boards'): Promise<() => Promise<void>> {
   const other = await page.context().newPage();
   await other.goto('/about');
-  await other.evaluate(async () => {
+  await other.evaluate(async (table) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('visual-supports-ua');
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const store = db.transaction('boards', 'readwrite').objectStore('boards');
+    const store = db.transaction(table, 'readwrite').objectStore(table);
     let held = true;
     window.addEventListener('release-boards', () => (held = false));
     const hold = () => {
       store.get('none').onsuccess = () => (held ? hold() : db.close());
     };
     hold();
-  });
+  }, table);
   await page.bringToFront();
   return async () => {
     await other.evaluate(() => window.dispatchEvent(new Event('release-boards')));
@@ -166,6 +166,40 @@ test('after Back, a teacher who scrolls before the boards are read is not moved'
   await expect(cards(page)).toHaveCount(COUNT);
   await page.waitForTimeout(300);
   expect(await scrollY(page)).toBe(0);
+});
+
+test('Back keeps the place in the boards of one child, also when the children are read late', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await seedChildren(page, {
+    children: { c1: 'Марко', c2: 'Соня' },
+    boards: Array.from({ length: COUNT }, (_, i) => ({
+      id: `b${i + 1}`,
+      title: `Дошка ${i + 1}`,
+      child: i % 3 ? 'c2' : 'c1',
+    })),
+  });
+  const filter = page.getByLabel('Профіль дитини');
+  await filter.selectOption('Марко');
+  await expect(cards(page)).toHaveCount(COUNT / 3);
+  await card(page, 'Дошка 19').scrollIntoViewIfNeeded();
+  const place = await scrollY(page);
+  expect(place).toBeGreaterThan(1000);
+  // A page that reads no profiles: Dexie forgets them after a few seconds.
+  await page.locator('a[href="/about"]').first().dispatchEvent('click');
+  await expect(page).toHaveURL(/\/about$/);
+  await page.waitForTimeout(4000);
+  const release = await holdBoards(page, 'childProfiles');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Мої дошки' })).toBeVisible();
+  await page.waitForTimeout(300);
+  // Not the boards of the other children for a moment.
+  await expect(cards(page)).toHaveCount(0);
+  await release();
+  await expect(cards(page)).toHaveCount(COUNT / 3);
+  await expect(filter).toHaveValue('c1');
+  await expect.poll(() => scrollY(page)).toBe(place);
 });
 
 test('sharing waits for a copy that is being made: its menu is about to close', async ({
