@@ -550,6 +550,7 @@ export class ActivitiesPage {
     if (removed) {
       const label = removed.label || this.symbols().get(removed.key)?.labelUk || '';
       this.notice.set('Крок «' + label + '» вилучено з послідовності.');
+      this.focusNext('.sequence-step-row .step-actions button:last-child', index);
     }
   }
 
@@ -625,8 +626,21 @@ export class ActivitiesPage {
   }
 
   protected remove(key: string) {
+    const index = this.pictures().indexOf(key);
     this.setPictures(picturesOf(this.config()).filter((item) => item !== key));
     this.notice.set('Малюнок «' + this.symbols().get(key)?.labelUk + '» вилучено із завдання.');
+    this.focusNext('.thumb', index);
+  }
+
+  /** A removed entry takes its button away: on to the next one, else the last, else the heading. */
+  private focusNext(buttons: string, index: number) {
+    afterNextRender(
+      () => {
+        const left = this.document.querySelectorAll<HTMLElement>('app-activities-page ' + buttons);
+        (left[index] ?? left[left.length - 1] ?? this.listTitle()?.nativeElement)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected shuffle() {

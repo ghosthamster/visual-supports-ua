@@ -55,7 +55,7 @@ async function thereAndBack(page: Page, card: string, back: RegExp): Promise<voi
   await article.scrollIntoViewIfNeeded();
   const place = await scrollY(page);
   expect(place).toBeGreaterThan(500);
-  await article.getByRole('link', { name: /^(Відкрити|Редагувати)$/ }).click();
+  await article.getByRole('link', { name: /^(Відкрити|Редагувати) / }).click();
   await expect(page).toHaveURL(/\/edit$/);
   await page.goBack();
   await expect(page).toHaveURL(back);

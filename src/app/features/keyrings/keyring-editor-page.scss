@@ -109,7 +109,7 @@ h2 {
 .vs-control,
 .vs-btn,
 .symbol-slot {
-  scroll-margin-bottom: 11rem;
+  scroll-margin-bottom: calc(11rem - var(--nav-room));
 }
 
 .checkbox-field {

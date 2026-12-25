@@ -55,9 +55,22 @@
       </label>
     } @else if (!editing()) {
       <div class="actions">
-        <a class="secondary" [routerLink]="['/board', b.id, 'edit']">Відкрити</a>
-        <a [routerLink]="['/board', b.id, 'show']">Показати</a>
-        <a [routerLink]="['/board', b.id, 'print']">Друк</a>
+        <a
+          class="secondary"
+          [routerLink]="['/board', b.id, 'edit']"
+          [attr.aria-label]="'Відкрити дошку «' + b.title + '»'"
+          >Відкрити</a
+        >
+        <a
+          [routerLink]="['/board', b.id, 'show']"
+          [attr.aria-label]="'Показати дошку «' + b.title + '»'"
+          >Показати</a
+        >
+        <a
+          [routerLink]="['/board', b.id, 'print']"
+          [attr.aria-label]="'Друк дошки «' + b.title + '»'"
+          >Друк</a
+        >
         <button
           #menuButton
           type="button"
