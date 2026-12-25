@@ -307,6 +307,40 @@ describe('Card sets feature', () => {
     expect(loadCardSet(requests, localStorage)[0].enabled).toBe(false);
   });
 
+  it.each([
+    ['QuotaExceededError', 'закінчилося місце'],
+    ['SecurityError', 'не дозволяє зберігати'],
+  ])('says so when the changes are not kept (%s), and goes on working', async (name, reason) => {
+    await harness.navigateByUrl('/sets/requests');
+    const el = harness.routeNativeElement as HTMLElement;
+    const tiles = el.querySelectorAll<HTMLButtonElement>('.card-tile');
+    const error = () => el.querySelector('.save-error')?.textContent;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('no', name);
+    });
+    try {
+      tiles[0].click();
+      harness.detectChanges();
+      expect(error()).toContain(reason);
+      expect(tiles[0].getAttribute('aria-pressed')).toBe('false');
+      expect(el.querySelectorAll('.print-only .print-card')).toHaveLength(11);
+    } finally {
+      full.mockRestore();
+    }
+    tiles[1].click();
+    harness.detectChanges();
+    expect(error()).toBeUndefined();
+    expect(JSON.parse(localStorage.getItem(CARD_SET_CHANGES_KEY)!).requests.off).toHaveLength(2);
+  });
+
+  it('says so in a browser without storage only when there is something to keep', () => {
+    const { requests } = Object.fromEntries(CARD_SETS_PRESETS.map((set) => [set.id, set]));
+    const ready = resolvePresetCards(requests);
+    expect(saveCardSet(requests, ready, null)).toBe('');
+    const changed = ready.map((card) => ({ ...card, enabled: false }));
+    expect(saveCardSet(requests, changed, null)).toContain('не збережено');
+  });
+
   it('shows a not-found state for an unknown set id', async () => {
     await harness.navigateByUrl('/sets/nonexistent-set');
     const el = harness.routeNativeElement as HTMLElement;

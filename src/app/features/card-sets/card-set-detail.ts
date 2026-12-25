@@ -64,6 +64,8 @@ export class CardSetDetail {
   protected readonly replaced = signal<CardSetItem[] | null>(null);
 
   protected readonly statusMessage = signal<string>('');
+  /** Why the last change will not be there on the next visit. */
+  protected readonly saveError = signal('');
 
   protected readonly sizes = CARD_SIZE_LIST;
   protected readonly fonts = CARD_FONT_OPTIONS;
@@ -104,6 +106,7 @@ export class CardSetDetail {
       this.cards.set(currentPreset ? loadCardSet(currentPreset, this.storage) : []);
       this.replaced.set(null);
       this.statusMessage.set('');
+      this.saveError.set('');
     });
 
     effect(() => {
@@ -135,7 +138,7 @@ export class CardSetDetail {
     if (!preset) return;
     this.replaced.set(null);
     this.cards.update(update);
-    saveCardSet(preset, this.cards(), this.storage);
+    this.saveError.set(saveCardSet(preset, this.cards(), this.storage));
   }
 
   /** One button does both, so a wrong tap on it is taken back in the same place. */
