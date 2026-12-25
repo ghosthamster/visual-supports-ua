@@ -235,6 +235,9 @@
   (cancel)="kidDialog.close()"
 >
   <h2>Додати на дитячий екран</h2>
+  @if (kidChoice.anyOwn()) {
+    <app-kid-screen-for (changed)="suggestKidTiles()" />
+  }
   <fieldset class="kid-fieldset">
     <legend>Що показувати дитині</legend>
     <label class="kid-check">

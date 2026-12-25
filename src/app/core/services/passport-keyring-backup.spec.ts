@@ -52,7 +52,7 @@ describe('schema version with passports and keyring sets', () => {
     expect(BACKUP_KEYRING_SCHEMA_VERSION).toBe(9);
     expect(BACKUP_KID_HOME_SCHEMA_VERSION).toBe(10);
     expect(BACKUP_BOARD_RECORDING_SCHEMA_VERSION).toBe(11);
-    expect(BACKUP_SCHEMA_VERSION).toBe(13);
+    expect(BACKUP_SCHEMA_VERSION).toBe(14);
 
     expect(backupSchemaVersionFor([], [], [], [])).toBe(5);
     expect(backupSchemaVersionFor(week, [], [], [])).toBe(6);
@@ -68,6 +68,7 @@ describe('schema version with passports and keyring sets', () => {
     const changed = [{ type: 'schedule', items: [{ cancelled: true as const }] }];
     expect(backupSchemaVersionFor(changed, [], [], [])).toBe(12);
     expect(backupSchemaVersionFor([], [], [], [], [], [{}])).toBe(13);
+    expect(backupSchemaVersionFor([], [], [], [], [], [{}], [{}])).toBe(14);
     expect(backupSchemaVersionFor([...changed, ...voices], [], [{}], [{}], [{}], [{}])).toBe(13);
     // The keyring schema is newer than the passport one, so an app that only knows passports
     // (BACKUP_SCHEMA_VERSION 8) rejects such a file as «newer» instead of dropping the sets.

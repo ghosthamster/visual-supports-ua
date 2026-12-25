@@ -116,7 +116,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     and «Видалити всі дані» clears it.
   - Backups carry a schema number chosen by content (`backupSchemaVersionFor`: 8 when passports
     exist, 9 when keyrings exist, 10 when child-screen tiles are chosen, 11 when a board card has a
-    recording, 12 when a step is cancelled, 13 when worksheets are saved).
+    recording, 12 when a step is cancelled, 13 when worksheets are saved, 14 when a child has own
+    child-screen tiles).
   - `kidHome` in a backup holds only the child screen's tiles, each rebuilt from known fields; tiles
     whose item is missing are dropped. A merge keeps this device's own tiles when it has any; a full
     restore takes the file's. Session state, and any PIN added later, must never go into a file.
@@ -175,6 +176,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     is erased or replaced, in any tab. A message about something else (a copy was made) goes
     through `RemovalStatus.note`, which keeps the offer. A new kind of item does the same and joins
     `undo-delete.spec.ts` and `e2e/undo-delete.e2e.ts`.
+    A profile has a way back of its own (`ChildProfileRepository.delete`): its boards and stories get
+    their child again, unless they got another one.
   - On a small screen (under 640 px wide or up to 600 px high) that offer is a bar fixed above the
     bottom navigation. The page never scrolls to it: it takes the focus without scrolling, and
     `--undo-room` makes the page longer, so that the last card and the footer can be scrolled clear of
@@ -206,10 +209,18 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     another tab changed or deleted it. A new setting of a kind needs a default in `cleanWorksheet`, or
     older backups and worksheets are refused. Only picture ids count as uses of a picture: the
     `word:` keys are words of the dictionary.
+  - The child screen has one common set of tiles, and a child (profile) may have an own one
+    (`KidHomeStore.sets`, `kidHomeSets` in a backup). A child without one has the common tiles, and the
+    first change on `/kid/setup` makes an own set, so the common one never changes by accident.
+    `KidHomeStore.tiles()` means the tiles of the running session; a page for the adult says whose
+    (`tilesOf`, `KidScreenChoice` with `<app-kid-screen-for>`). `KidSession.child()` is whose session it
+    is and survives a relaunch. An opened tile notes that child in its history entry, so
+    Forward never opens an item of the child before. The child's screen never shows or asks a name. An own set goes, and comes
+    back, with its profile. A merge keeps the sets of this device and adds those of other children.
   - A child-screen tile's picture is worked out from the stored item (`kid-home/tile-picture.ts`), so
     it is never stored. A new ready item whose first picture says little («я хочу») or frightens gets
     a line in `READY_PICTURES`.
-  - `KidHomeStore.keepTile` wraps that function for a kind with child-screen tiles. `/kid/setup`
+  - `KidHomeStore.keepTile` wraps that function for a kind with child-screen tiles (in every set). `/kid/setup`
     hides the tile of a deleted item at once but takes it out of storage only when it is left, so
     an undo in another tab finds it.
   - An editor that reloads another tab's version fetches its pictures first, then checks again that

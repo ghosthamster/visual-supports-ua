@@ -25,8 +25,11 @@ import {
   type SymbolRecord,
 } from '../models';
 import {
+  kidHomeSetList,
+  type KidHomeSets,
   type KidTileConfig,
   parseKidHomeConfig,
+  parseKidHomeSets,
   resolveKidTiles,
 } from '../../features/kid-home/kid-home-config';
 import { KidHomeStore } from '../../features/kid-home/kid-home-store';
@@ -415,6 +418,8 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   [11, (file) => ({ ...file, schemaVersion: 12 })],
   // Version 13 only adds `worksheets`; older files simply have none.
   [12, (file) => ({ ...file, schemaVersion: 13 })],
+  // Version 14 only adds `kidHomeSets`; older files simply have none.
+  [13, (file) => ({ ...file, schemaVersion: 14 })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -533,6 +538,7 @@ function parseBackup(text: string) {
       // Like the shelter pack, never a reason to reject a file: each tile is rebuilt from the
       // fields it may have, and one that is invalid is dropped.
       kidTiles: parseKidHomeConfig(backup.kidHome).tiles,
+      kidSets: parseKidHomeSets(backup.kidHomeSets),
       recordings: usedRecordings(
         recordings,
         clean.boards,
@@ -718,8 +724,19 @@ export interface MergeOutcome {
   copies: number;
 }
 
+/** What an import did with the children's own sets of tiles, for a file that has any. */
+export interface KidSetsOutcome {
+  /** Children whose set was taken from the file. */
+  taken: number;
+  /** Children whose set differed, and this device's stayed. */
+  kept: number;
+  /** False when the browser could not store them: they last until the app is closed. */
+  saved: boolean;
+}
+
 export interface ImportOutcome {
   kidHome: KidHomeOutcome;
+  kidSets?: KidSetsOutcome;
   /** Absent after a full restore. */
   merged?: MergeOutcome;
 }
@@ -784,6 +801,20 @@ export class BackupService {
     return resolveKidTiles(tiles, sources).map((tile) => tile.config);
   }
 
+  /**
+   * The sets of children that are stored, each with its usable tiles; one with none left is dropped.
+   * Call it like {@link usableTiles}.
+   */
+  private async usableSets(sets: KidHomeSets): Promise<KidHomeSets> {
+    const ids = [...sets.keys()];
+    if (!ids.length) return new Map();
+    const profiles = await this.db.childProfiles.bulkGet(ids);
+    const usable = await Promise.all(
+      ids.map(async (id, i) => [id, profiles[i] ? await this.usableTiles(sets.get(id)!) : []]),
+    );
+    return new Map((usable as [string, KidTileConfig[]][]).filter(([, tiles]) => tiles.length));
+  }
+
   private infoOf(records: RecordingRecord[]): RecordingExportInfo {
     const bytes = records.reduce((sum, record) => sum + record.blob.size, 0);
     return {
@@ -843,6 +874,7 @@ export class BackupService {
       settings,
       recordings,
       kidTiles,
+      kidSets,
     ] = await db.transaction('r', db.tables, () =>
       Promise.all([
         db.symbols.toArray(),
@@ -856,7 +888,8 @@ export class BackupService {
         db.childProfiles.toArray(),
         db.settings.get('app'),
         db.recordings.orderBy('createdAt').reverse().toArray(),
-        this.usableTiles(this.kidHome.tiles()),
+        this.usableTiles(this.kidHome.commonTiles()),
+        this.usableSets(this.kidHome.sets()),
       ]),
     );
     const used = usedRecordings(recordings, boards, talkBoards, scales, stories);
@@ -921,6 +954,7 @@ export class BackupService {
           keyringSets,
           kidTiles,
           worksheets,
+          kidHomeSetList(kidSets),
         ),
         exportedAt,
         symbols: backupSymbols,
@@ -933,6 +967,7 @@ export class BackupService {
         ...(keyringSets.length ? { keyringSets } : {}),
         ...(worksheets.length ? { worksheets } : {}),
         ...(kidTiles.length ? { kidHome: { tiles: kidTiles } } : {}),
+        ...(kidSets.size ? { kidHomeSets: kidHomeSetList(kidSets) } : {}),
         childProfiles,
         settings,
         recordings: carried,
@@ -975,6 +1010,7 @@ export class BackupService {
       recordings,
       recordingsOmitted,
       kidTiles,
+      kidSets,
     } = parsed;
     // Counted first: the plan moves and drops references of the parsed records.
     const counts = {
@@ -993,6 +1029,7 @@ export class BackupService {
       recordings: recordings.length,
       recordingsOmitted,
       kidTiles: kidTiles.length,
+      kidSets: kidSets.size,
     };
     const { rows, localProfiles } = await this.db.transaction('r', this.db.tables, () =>
       this.planMerge(parsed),
@@ -1388,19 +1425,26 @@ export class BackupService {
     assertBackupSize(file);
     const parsed = parseBackup(await file.text());
     const db = this.db;
-    const { merged, incoming, local } = await db.transaction('rw', db.tables, async () => {
-      // Local settings (including implicit defaults) are only changed by a full restore.
-      const merged = mode === 'merge' ? await this.merge(parsed, choice) : undefined;
-      if (mode === 'replace') await this.replaceAll(parsed);
-      return {
-        merged,
-        incoming: await this.usableTiles(parsed.kidTiles),
-        local: await this.usableTiles(this.kidHome.tiles()),
-      };
-    });
+    const { merged, incoming, local, sets, localSets } = await db.transaction(
+      'rw',
+      db.tables,
+      async () => {
+        // Local settings (including implicit defaults) are only changed by a full restore.
+        const merged = mode === 'merge' ? await this.merge(parsed, choice) : undefined;
+        if (mode === 'replace') await this.replaceAll(parsed);
+        return {
+          merged,
+          incoming: await this.usableTiles(parsed.kidTiles),
+          local: await this.usableTiles(this.kidHome.commonTiles()),
+          sets: await this.usableSets(parsed.kidSets),
+          localSets: await this.usableSets(this.kidHome.sets()),
+        };
+      },
+    );
     if (mode === 'replace') announceDataCleared();
     const kidHome = this.restoreKidHome(incoming, local, mode);
-    return merged ? { kidHome, merged } : { kidHome };
+    const kidSets = this.restoreKidSets(sets, localSets, mode);
+    return { kidHome, ...(kidSets ? { kidSets } : {}), ...(merged ? { merged } : {}) };
   }
 
   /** Call inside a write transaction over all tables. */
@@ -1445,9 +1489,36 @@ export class BackupService {
     const next = take ? incoming : local;
     const ids = (tiles: readonly KidTileConfig[]) => tiles.map(({ id }) => id).join();
     // The file's tiles are always written: the same ones may so far be only in memory.
-    const saved = (!take && ids(next) === ids(this.kidHome.tiles())) || this.kidHome.setTiles(next);
+    const saved =
+      (!take && ids(next) === ids(this.kidHome.commonTiles())) || this.kidHome.setTiles(next);
     if (!incoming.length) return 'none';
     if (!take) return ids(incoming) === ids(local) ? 'none' : 'kept';
     return saved ? 'restored' : 'unsaved';
+  }
+
+  /**
+   * The children's own sets, by the rules of {@link restoreKidHome} for each child: a merge adds the
+   * set of a child who has none here, a full restore takes the file's.
+   */
+  private restoreKidSets(
+    incoming: KidHomeSets,
+    local: KidHomeSets,
+    mode: 'merge' | 'replace',
+  ): KidSetsOutcome | undefined {
+    if (!incoming.size) {
+      // As with the common tiles: a file that says nothing leaves what still works.
+      if (mode === 'replace' && this.kidHome.sets().size) this.kidHome.setSets(local);
+      return undefined;
+    }
+    const key = (tiles?: readonly KidTileConfig[]) => tiles?.map(({ id }) => id).join();
+    const taken = [...incoming].filter(([id]) => mode === 'replace' || !local.has(id));
+    const kept =
+      mode === 'replace'
+        ? 0
+        : [...incoming].filter(([id, tiles]) => local.has(id) && key(tiles) !== key(local.get(id)))
+            .length;
+    const next = mode === 'replace' ? incoming : new Map([...this.kidHome.sets(), ...taken]);
+    const saved = !taken.length || this.kidHome.setSets(next);
+    return { taken: taken.length, kept, saved };
   }
 }

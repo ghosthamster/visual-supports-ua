@@ -613,6 +613,7 @@ describe('teacher recordings', () => {
         recordings: 1,
         recordingsOmitted: 0,
         kidTiles: 0,
+        kidSets: 0,
       });
     });
   });
