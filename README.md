@@ -65,6 +65,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   so they show without a network from the first opening.
 - **Boards for several children:** where there are child profiles, «Дублювати» on a board or a story
   asks for whom the copy is: one tap on a child makes it, without the old ticks, tokens or choice.
+  «Кільком дітям одразу» makes a copy for each ticked child at once.
   Both editors show the child and can change it. The search on the home page takes words in any
   order from the title, the cards and the child's name, and says which card word was found. From ten
   boards on, the list can also be narrowed to one kind of board.
@@ -139,8 +140,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   synthesised cues (no audio files): a bright two-note rise, a gentle same-pitch «boop-boop» and a
   calm arpeggio at the end of a round. The same marks and sounds are in the «Числові фігури» play
   mode. The sound switch is on by default and saves one preference on the device for every game.
-- **Printable worksheets (`/activities`, «Завдання»):** **7 worksheet types** — «Знайди пару»,
-  «Лото», «Сортування», «Знайди такий самий», «Розмальовка», «Пиши по пунктиру», and
+- **Printable worksheets (`/activities`, «Завдання»):** **8 worksheet types** — «Знайди пару»,
+  «Лото», «Сортування», «Знайди такий самий», «З’єднай лінією», «Розмальовка», «Пиши по пунктиру», and
   «Послідовність» (with **17 built-in 3–6 step sequences** and a custom sequence builder).
   «Сортування» fills its columns and cards from 2–3 ready topics, or takes the teacher's own. A
   sheet waits for its pictures and names any that did not load. «Пиши по пунктиру» draws one dashed
