@@ -16,6 +16,7 @@ import {
   oneSheetSchedule,
   PAPER_PAGE_MM,
   paperScale,
+  printsTicks,
   PRINT_PAGE_MARGIN_MM,
   printedSymbolMm,
   SHEET_DESIGN_MM,
@@ -350,5 +351,30 @@ describe('paper sizes', () => {
     }
     const sheet = makeBoard('choice', 3, 'M', { printFormat: 'a4', paperSize: 'a5' });
     expect(boardPaper(sheet)).toBe('a5');
+  });
+});
+
+describe('printsTicks', () => {
+  const ticked = (board: Board): Board => ({
+    ...board,
+    items: board.items.map((item, i) => ({ ...item, symbolId: 'water', done: i === 0 })),
+  });
+
+  it('is true only where a sheet draws something ticked', () => {
+    for (const type of ['schedule', 'firstThen', 'choice'] as const) {
+      const board = makeBoard(type, 3, 'M');
+      expect(printsTicks(ticked(board))).toBe(true);
+      expect(printsTicks(board)).toBe(false);
+      for (const printFormat of ['workbook', 'whiteboard'] as const)
+        expect(printsTicks(ticked(makeBoard(type, 3, 'M', { printFormat })))).toBe(false);
+    }
+    expect(printsTicks(ticked(makeBoard('token', 5, 'M')))).toBe(false);
+    expect(printsTicks({ ...ticked(makeBoard('schedule', 5, 'M')), type: 'week' })).toBe(false);
+  });
+
+  it('ignores the tick of a card without a picture', () => {
+    const board = makeBoard('schedule', 3, 'M');
+    const items = board.items.map((item) => ({ ...item, symbolId: null, done: true }));
+    expect(printsTicks({ ...board, items })).toBe(false);
   });
 });

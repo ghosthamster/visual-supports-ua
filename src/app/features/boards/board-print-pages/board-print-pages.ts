@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { ARASAAC_ATTRIBUTION, Board } from '../../../core/models';
+import { resetProgress } from '../../../core/week';
 import { SymbolImageMap, SymbolLabelMap } from '../board-ui.types';
 import { ChoiceBoard } from '../choice-board/choice-board';
 import { FirstThenBoard } from '../first-then-board/first-then-board';
@@ -139,9 +140,17 @@ export class BoardPrintPages {
   readonly owner = input<string>('');
   readonly showCutMarks = input<boolean>(true);
   readonly showVelcroDots = input<boolean>(true);
+  /** Off: the boards print as new. Only the drawing changes, never the board. */
+  readonly showTicks = input<boolean>(true);
   /** See the same input of `PrintSheet`. */
   readonly sharedPage = input<boolean>(false);
 
-  protected readonly pages = computed(() => buildBoardsPrintPages(this.boards()));
+  protected readonly pages = computed(() =>
+    buildBoardsPrintPages(
+      this.showTicks()
+        ? this.boards()
+        : this.boards().map((board) => ({ ...board, items: resetProgress(board) })),
+    ),
+  );
   protected readonly paperOf = boardPaper;
 }

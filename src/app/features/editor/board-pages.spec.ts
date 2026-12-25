@@ -752,6 +752,48 @@ describe('Board routes', () => {
     expect(repo.save).not.toHaveBeenCalled();
   });
 
+  it('prints the board as new without its ticks, and stores nothing', async () => {
+    board.type = 'schedule';
+    const box = () =>
+      [...harness.routeNativeElement!.querySelectorAll('label')]
+        .find((label) => label.textContent.includes('Позначки виконаного'))
+        ?.querySelector('input');
+    await harness.navigateByUrl('/board/a/print');
+    await settle();
+    expect(box()!.checked).toBe(true);
+    expect(el('.is-done .done-overlay')).toBeTruthy();
+    box()!.click();
+    harness.detectChanges();
+    expect(el('.is-done, .done-overlay')).toBeNull();
+    expect(el('.card-image')).toBeTruthy();
+    selectPrintOption(0, 'observation');
+    expect(box()).toBeUndefined();
+    selectPrintOption(0, 'board');
+    expect(box()!.checked).toBe(false);
+    await settle();
+    expect(repo.save).not.toHaveBeenCalled();
+    expect(board.items[0].done).toBe(true);
+  });
+
+  it('says beside the observation sheet too that a print setting was not stored', async () => {
+    board.type = 'schedule';
+    await harness.navigateByUrl('/board/a/print');
+    await settle();
+    repo.save.mockRejectedValueOnce(new Error('disk'));
+    selectPrintOption(1, 'workbook');
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(el('[role=alert]')).toBeTruthy();
+    }, 3000);
+    selectPrintOption(0, 'observation');
+    expect(el('app-observation-sheet')).toBeTruthy();
+    expect(el('[role=alert]').textContent).toContain('Не вдалося зберегти формат друку.');
+    button('Повторити').click();
+    await settle();
+    expect(el('[role=alert]')).toBeNull();
+    expect(board.style.printFormat).toBe('workbook');
+  });
+
   it('auto-prints once after rendering when requested', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {
       expect(el('.print-attribution').textContent).toContain('Авторство символів');

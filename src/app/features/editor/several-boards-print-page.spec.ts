@@ -125,6 +125,26 @@ describe('SeveralBoardsPrintPage', () => {
     expect(text()).not.toContain('<i>');
   });
 
+  it('prints the boards without their ticks when asked', async () => {
+    const box = () =>
+      [...root().querySelectorAll('label')]
+        .find((label) => label.textContent.includes('Позначки виконаного'))
+        ?.querySelector('input');
+    const unused = { items: [{ symbolId: 'water', done: false }] };
+    // The strips never print ticks.
+    await open(board('a', unused), board('b', {}, { printFormat: 'workbook' }));
+    expect(box()).toBeUndefined();
+    await open(board('a'), board('b'), board('c', unused));
+    expect(box()!.checked).toBe(true);
+    expect(root().querySelectorAll('.is-done')).toHaveLength(2);
+    box()!.click();
+    harness.detectChanges();
+    expect(root().querySelectorAll('.is-done')).toHaveLength(0);
+    expect(sheets()).toHaveLength(3);
+    expect(box()!.checked).toBe(false);
+    expect(stored.get('a')!.items[0].done).toBe(true);
+  });
+
   it('uses the paper all boards share, else A4', async () => {
     const paper = () =>
       root().querySelector('app-several-boards-print-page')?.getAttribute('data-paper') ??
