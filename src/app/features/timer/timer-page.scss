@@ -62,6 +62,41 @@ legend {
   font-weight: var(--weight-extrabold, 800);
 }
 
+.modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3, 12px);
+}
+
+.advice,
+.paper-words {
+  display: grid;
+  gap: var(--space-3, 12px);
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-lg, 1.25rem);
+  }
+
+  ul {
+    display: grid;
+    gap: var(--space-2, 8px);
+    margin: 0;
+    padding-left: 1.25em;
+  }
+}
+
+.paper {
+  display: grid;
+  gap: var(--space-4, 16px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.paper-words {
+  justify-items: start;
+}
+
 .presets {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

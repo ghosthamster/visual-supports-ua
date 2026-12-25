@@ -669,6 +669,14 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     group: 'firstThen',
     steps: steps('чистити зуби', 'книга|казка'),
   },
+  {
+    id: 'ft-wait-turn',
+    title: 'Спочатку — потім: чекаю → моя черга',
+    type: 'firstThen',
+    group: 'firstThen',
+    steps: steps('чекати|чекаю', 'моя черга'),
+    keywords: ['очікування', 'по черзі'],
+  },
 
   // ── Жетони ────────────────────────────────────────────────────────────────────────────────
   {
