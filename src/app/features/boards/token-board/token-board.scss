@@ -283,6 +283,8 @@
     .token-board-inner { flex-direction: column; justify-content: center; gap: min(clamp(0.6rem, 2.5cqb, 2.5rem), 2.6cqb); padding-bottom: min(clamp(3rem, 9vh, 5.5rem) + 0.5rem, 12.8cqb); }
     .board-finished-bar { inset-inline: 0; }
     .reward-zone { --show-card-size: clamp(200px, min(72cqi, 38cqb), 680px); --show-card-height: min(38cqb, 560px); }
+    /* A short word keeps its size; a longer name leaves a phone's width to the picture. */
+    .long-reward { --reward-font: clamp(1.2rem, min(4.4vh, 7cqi), 9.5rem); }
     .reward-zone { --name-room: 17.5cqb; --show-media-min-height: min(clamp(72px, 12vh, 280px), 14.5cqb); }
     .token-grid {
       flex: 0 0 auto;
