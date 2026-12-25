@@ -149,6 +149,17 @@ test.describe('focus stays when the pressed control goes', () => {
     await expect(page.locator('#selected-heading')).toBeFocused();
   });
 
+  test('child screen: «Додати таймер» keeps the focus and adds one timer', async ({ page }) => {
+    await page.goto('/kid/setup');
+    await page.getByRole('button', { name: /^Додати таймер/ }).focus();
+    await page.keyboard.press('Enter');
+    const added = page.getByRole('button', { name: /^Таймер .* додано$/ });
+    await expect(added).toBeFocused();
+    await expect(added).toBeDisabled();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.selected-item')).toHaveCount(1);
+  });
+
   test('worksheets: a removed picture gives the focus to the next one', async ({ page }) => {
     await page.goto('/activities');
     const thumbs = page.locator('.thumb');
@@ -222,6 +233,23 @@ test.describe('the header and the navigation do not cover the focused control', 
       expect([...hidden]).toEqual([]);
     });
   }
+
+  test('the focus on a control of the header leaves the page where it is', async ({ page }) => {
+    for (const [width, height] of [
+      [390, 844],
+      [1024, 768],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/settings');
+      await expect(page.locator('#backup')).toBeVisible();
+      await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }));
+      await page.locator('.app-header .theme-trigger').focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.app-header .theme-trigger')).toBeFocused();
+      expect(await page.evaluate(() => scrollY)).toBe(500);
+    }
+  });
 
   test('a jump to a part of the page stops right under the header', async ({ page }) => {
     await page.setViewportSize({ width: 1180, height: 820 });
