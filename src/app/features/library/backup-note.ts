@@ -30,7 +30,7 @@ export class BackupNote {
     const { copy } = this.reason();
     if (!copy) return 'Збережіть копію своїх матеріалів';
     return copy.restored
-      ? `Дані відновлено з копії ${copyDate(copy)} Відтоді з’явилися зміни.`
+      ? `${copyDate(copy)} дані відновлено з копії. Відтоді з’явилися зміни.`
       : `Остання копія: ${copyDate(copy)} Відтоді з’явилися зміни.`;
   });
 }

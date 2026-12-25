@@ -74,12 +74,12 @@ describe('BackupPanel: the last copy', () => {
 
   it('says there is none, then the date of the copy just saved, and none again after an erase', async () => {
     const { panel, line } = render();
-    expect(line()).toBe('На цьому пристрої копію ще не зберігали.');
+    expect(line()).toBe('Остання копія: дата з’явиться тут, коли ви збережете копію.');
     await panel.download();
     expect(line()).toBe(`Остання копія: ${today}`);
     panel.typed.set('ВИДАЛИТИ');
     await panel.clear(dialog);
-    expect(line()).toBe('На цьому пристрої копію ще не зберігали.');
+    expect(line()).toBe('Остання копія: дата з’явиться тут, коли ви збережете копію.');
     expect(last()).toBeUndefined();
   });
 
@@ -105,7 +105,7 @@ describe('BackupPanel: the last copy', () => {
     await panel.restore('replace', dialog);
     expect(last()?.restored).toBe(true);
     panel.pending.set(undefined);
-    expect(line()).toBe(`Дані на цьому пристрої відновлено з копії ${today}`);
+    expect(line()).toBe(`${today} дані на цьому пристрої відновлено з копії.`);
   });
 
   it.each([

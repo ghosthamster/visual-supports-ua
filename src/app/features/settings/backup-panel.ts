@@ -163,8 +163,10 @@ export class BackupPanel {
   /** Read at once, not later: a line that comes in above would push the section away from its link. */
   protected readonly lastCopyText = computed(() => {
     const copy = this.lastCopy();
-    if (!copy) return 'На цьому пристрої копію ще не зберігали.';
-    if (copy.restored) return `Дані на цьому пристрої відновлено з копії ${copyDate(copy)}`;
+    // Not «ще не зберігали»: a copy made before the app kept the date is not known here.
+    if (!copy) return 'Остання копія: дата з’явиться тут, коли ви збережете копію.';
+    // The date is of the restore, not of the file.
+    if (copy.restored) return `${copyDate(copy)} дані на цьому пристрої відновлено з копії.`;
     const voices = copy.withoutRecordings ? ' (без записів голосу)' : '';
     return `Остання копія: ${copyDate(copy)}${voices}`;
   });

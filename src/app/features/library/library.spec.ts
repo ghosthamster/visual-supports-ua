@@ -112,6 +112,14 @@ describe('Library', () => {
       page.destroy();
     });
 
+    it('gives the date of a restore as that, not as the date of the file', async () => {
+      const at = new Date(2026, 10, 3).getTime();
+      const { page, note } = await open(Promise.resolve({ copy: { at, restored: true } }));
+      await vi.waitFor(() => expect(note()).not.toBeNull());
+      expect(note()!.textContent).toContain('3 листопада 2026 р. дані відновлено з копії.');
+      page.destroy();
+    });
+
     it('goes away for a while and leaves the focus at the list', async () => {
       const at = new Date(2026, 10, 3).getTime();
       const { page, note } = await open(Promise.resolve({ copy: { at } }));

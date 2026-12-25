@@ -24,7 +24,7 @@ test('a teacher without a copy is reminded, saves one, and the reminder is gone'
   await expect(page.locator('#backup')).toBeFocused();
   await expect(page.locator('#backup')).toBeInViewport();
   const last = page.getByTestId('last-copy');
-  await expect(last).toHaveText('На цьому пристрої копію ще не зберігали.');
+  await expect(last).toHaveText('Остання копія: дата з’явиться тут, коли ви збережете копію.');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Зберегти резервну копію' }).click();
   await download;
