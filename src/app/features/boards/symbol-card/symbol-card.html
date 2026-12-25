@@ -19,7 +19,8 @@
     (click)="handleClick($event)"
   >
     @if (heading().trim()) {
-      <span class="card-heading">{{ formattedHeading() }}</span>
+      <!-- The space keeps heading and label two words for assistive tools; it takes no room. -->
+      <span class="card-heading">{{ formattedHeading() }}</span>&ngsp;
     }
 
     <span class="card-body">

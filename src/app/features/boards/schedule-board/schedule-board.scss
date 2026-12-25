@@ -121,7 +121,7 @@
   align-items: center;
   gap: 1rem;
   break-inside: avoid;
-  transition: transform var(--duration-normal, 200ms) ease, opacity var(--duration-normal, 200ms) ease;
+  transition: transform var(--duration-normal, 200ms) ease;
 
   .mode-show & {
     --show-side: clamp(2.5rem, 4.5vh, 4.5rem);
@@ -131,7 +131,7 @@
     --show-card-font: clamp(1.4rem, 4.2vh, 8.5rem);
     --show-heading-font: clamp(1.25rem, 3.2vh, 6rem);
     &.is-current { --show-row-media: clamp(76px, 13vh, 250px); --show-card-font: clamp(1.75rem, 5vh, 10.5rem); }
-    &.is-done-step { opacity: 0.58; --show-row-media: clamp(44px, 6.2vh, 115px); --show-card-font: clamp(1.25rem, 4vh, 6.5rem); }
+    &.is-done-step { --show-row-media: clamp(44px, 6.2vh, 115px); --show-card-font: clamp(1.25rem, 4vh, 6.5rem); }
   }
 
   .mode-show.has-done-col & {
@@ -192,7 +192,7 @@
   align-items: center;
   gap: 0.45rem;
   break-inside: avoid;
-  transition: transform var(--duration-normal, 200ms) ease, opacity var(--duration-normal, 200ms) ease;
+  transition: transform var(--duration-normal, 200ms) ease;
 
   .mode-show & {
     flex: 1 1 0;
@@ -201,7 +201,7 @@
     --show-card-height: min(56cqb, 640px);
     --show-card-font: clamp(1.4rem, 4.1vh, 8.5rem);
     &.is-current { flex: 1.32 1 0; --show-card-size: clamp(180px, min(25cqi, 62cqb), 740px); --show-card-height: min(68cqb, 820px); --show-card-font: clamp(1.65rem, 4.8vh, 10rem); }
-    &.is-done-step { flex: 0.78 1 0; opacity: 0.56; --show-card-size: clamp(105px, min(13cqi, 34cqb), 400px); --show-card-height: min(40cqb, 460px); --show-card-font: clamp(1.15rem, 4vh, 6.5rem); }
+    &.is-done-step { flex: 0.78 1 0; --show-card-size: clamp(105px, min(13cqi, 34cqb), 400px); --show-card-height: min(40cqb, 460px); --show-card-font: clamp(1.15rem, 4vh, 6.5rem); }
   }
 
   .mode-print & { gap: 1.5mm; }
