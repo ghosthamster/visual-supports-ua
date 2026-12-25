@@ -210,7 +210,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     first change on `/kid/setup` makes an own set, so the common one never changes by accident.
     `KidHomeStore.tiles()` means the tiles of the running session; a page for the adult says whose
     (`tilesOf`, `KidScreenChoice` with `<app-kid-screen-for>`). `KidSession.child()` is whose session it
-    is and survives a relaunch. The child's screen never shows or asks a name. An own set goes, and comes
+    is and survives a relaunch. An opened tile notes that child in its history entry, so
+    Forward never opens an item of the child before. The child's screen never shows or asks a name. An own set goes, and comes
     back, with its profile. A merge keeps the sets of this device and adds those of other children.
   - A child-screen tile's picture is worked out from the stored item (`kid-home/tile-picture.ts`), so
     it is never stored. A new ready item whose first picture says little («я хочу») or frightens gets

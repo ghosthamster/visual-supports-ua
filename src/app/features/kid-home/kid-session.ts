@@ -28,6 +28,12 @@ export function kidReturnQuery(params: ParamMap): Params {
     : {};
 }
 
+/**
+ * Navigation state of an opened tile: whose screen it was on. The entry stays in the browser's
+ * history, so Forward in a later session could open an item of another child.
+ */
+export const KID_TILE_CHILD_STATE = 'kidTileChild';
+
 export interface KidRouteData {
   readonly kidAllowed?: boolean;
   readonly kidRequireFrom?: boolean;
@@ -229,13 +235,16 @@ export const noMatrixParamsMatch: CanMatchFn = (_route, segments: UrlSegment[]) 
 
 /**
  * While a child session is active, allows only routes marked `kidAllowed: true` (and with
- * `?from=kid` when `kidRequireFrom: true`) and redirects every other destination to `/kid`.
+ * `?from=kid` when `kidRequireFrom: true`) and redirects every other destination to `/kid`. So does
+ * an item in the browser's history that was opened on another child's screen.
  */
 export const kidSessionGuard: CanActivateFn = (_route, state) => {
   const session = inject(KidSession);
   session.syncFromStorage();
   if (!session.active()) return true;
-  if (isKidAllowedRoute(state.root)) return true;
   const router = inject(Router);
+  const openedBy: unknown = router.currentNavigation()?.extras.state?.[KID_TILE_CHILD_STATE];
+  const ofAnother = openedBy !== undefined && openedBy !== session.child();
+  if (isKidAllowedRoute(state.root) && !ofAnother) return true;
   return new RedirectCommand(router.createUrlTree(['/kid']), { replaceUrl: true });
 };

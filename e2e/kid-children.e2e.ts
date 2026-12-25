@@ -57,6 +57,34 @@ test('each child has a screen, the common tiles stay as they were', async ({ pag
   await expect(chosenTiles(page)).toHaveCount(2);
 });
 
+test('Forward does not open an item of the child who had the tablet before', async ({ page }) => {
+  await arrange(page);
+  await launchKidScreen(page, 2);
+  await page.getByRole('button', { name: /Ранок Соні/ }).click();
+  await expect(page).toHaveURL(/\/board\/one\/show/);
+  await page.goBack();
+  await expect(kidTiles(page)).toHaveCount(2);
+  // In the session of the same child it does.
+  await page.goForward();
+  await expect(page).toHaveURL(/\/board\/one\/show/);
+  await page.goBack();
+  await exitAsAdult(page);
+
+  await whose(page).selectOption('m');
+  await launchKidScreen(page, 1);
+  await page.evaluate(() => {
+    (window as unknown as { popped: Promise<unknown> }).popped = new Promise((resolve) =>
+      addEventListener('popstate', resolve, { once: true }),
+    );
+  });
+  await page.goForward();
+  await page.evaluate(() =>
+    (window as unknown as { popped: Promise<unknown> }).popped.then(() => 0),
+  );
+  await expect(page).toHaveURL(/\/kid$/);
+  await expect(kidTiles(page)).toHaveText(['Таймер · 5 хв']);
+});
+
 test('a teacher without child profiles is asked nothing', async ({ page }) => {
   await page.goto('/kid/setup');
   await page.getByRole('button', { name: /Додати таймер · 5 хв/ }).click();
