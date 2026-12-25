@@ -136,12 +136,32 @@
       }
     </ul>
   </section>
+} @else if (worksheet(); as sheet) {
+  <section class="received" aria-labelledby="received-title">
+    <h2 id="received-title">«{{ sheet.title }}»</h2>
+    <p>
+      Завдання для друку · {{ kindTitle(sheet.kind) }}. Перегляньте його й збережіть до своїх. Воно
+      з’явиться як нове: ваші завдання не зміняться.
+    </p>
+    @if (photoCount() > 0) {
+      <p>У цьому завданні є фото ({{ photoCount() }}). Вони збережуться лише на цьому пристрої.</p>
+    }
+    <ng-container *ngTemplateOutlet="saveRow" />
+    <!-- Its code and dictionary are of no use to a received board. -->
+    @defer (on immediate) {
+      <app-worksheet-preview [content]="sheet" [records]="records()" />
+    } @placeholder {
+      <p role="status">Готуємо перегляд…</p>
+    } @error {
+      <p role="alert">Не вдалося показати завдання. Його можна зберегти й відкрити потім.</p>
+    }
+  </section>
 } @else if (!loading()) {
   <section class="pick" aria-labelledby="pick-title">
     <h2 id="pick-title">Відкрити надісланий файл</h2>
     <p>
-      Якщо вам надіслали дошку, історію, шкалу чи картки файлом, виберіть його тут або перетягніть
-      на цю сторінку. Якщо надіслали посилання, просто відкрийте його.
+      Якщо вам надіслали дошку, історію, шкалу, картки чи завдання файлом, виберіть його тут або
+      перетягніть на цю сторінку. Якщо надіслали посилання, просто відкрийте його.
     </p>
     <div class="row">
       <button type="button" class="primary" (click)="chooser.click()">Вибрати файл</button>

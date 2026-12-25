@@ -9,6 +9,7 @@ import {
   isScaleShare,
   isStoryShare,
   isTalkShare,
+  isWorksheetShare,
   linkParamOf,
   ShareError,
   type SharePayload,
@@ -16,6 +17,7 @@ import {
 import { KEYRING_SET_DEFAULTS, validKeyringSet, type KeyringSet } from '../keyring';
 import { defaultScaleLevels, validScale, type Scale } from '../scale';
 import { validTalkBoard, type TalkBoard } from '../talk-board';
+import { cleanWorksheet, type Worksheet } from '../worksheet';
 import { ArasaacClient } from './arasaac-client';
 import { BoardShareService, shareFileName } from './board-share.service';
 import { setupTestDb } from './test-db';
@@ -544,5 +546,56 @@ describe('BoardShareService', () => {
     const photo = (await send(true)).cards[1].symbolId!;
     expect(photo).not.toBe('photo:p1');
     expect((await db.symbols.get(photo))?.labelUk).toBe('Мама');
+  });
+
+  it('saves a received worksheet as a valid new one, with photos only on request', async () => {
+    const sheet: Worksheet = {
+      id: 'w1',
+      title: 'Мій ранок',
+      kind: 'sequence',
+      pictures: [],
+      settings: {
+        count: 4,
+        labels: true,
+        seed: 7,
+        sequencing: {
+          source: 'custom',
+          presetId: 'wash-hands',
+          customSteps: [
+            { key: 'photo:p1', label: 'мама' },
+            { key: 'arasaac:2248', label: 'мити' },
+            { key: 'word:їсти', label: 'снідати' },
+            { key: 'photo:gone', label: 'немає' },
+          ],
+          cardNumbers: false,
+          answerKey: true,
+          size: 'large',
+        },
+      },
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    expect(await service.countPhotos(sheet)).toBe(1);
+    const send = async (photos: boolean) => {
+      const file = await service.buildFile(sheet, photos);
+      expect(file.fileName).toBe('Мій ранок.vsworksheet.json');
+      expect(file.photoSlots).toBe(photos ? 0 : 1);
+      const payload = await service.readFile(file.blob);
+      if (!isWorksheetShare(payload)) throw new Error('Expected a worksheet');
+      return service.importWorksheet(payload);
+    };
+    const plain = await send(false);
+    expect(cleanWorksheet(plain)).toEqual(plain);
+    expect(plain.id).not.toBe('w1');
+    expect(plain.settings.sequencing!.customSteps).toEqual(
+      sheet.settings.sequencing!.customSteps.slice(1, 3),
+    );
+    expect(await db.worksheets.get(plain.id)).toEqual(plain);
+
+    const [photo, ...rest] = (await send(true)).settings.sequencing!.customSteps;
+    expect(rest).toEqual(sheet.settings.sequencing!.customSteps.slice(1, 3));
+    expect(photo.key).not.toBe('photo:p1');
+    expect((await db.symbols.get(photo.key))?.labelUk).toBe('Мама');
+    expect(await db.worksheets.count()).toBe(2);
   });
 });

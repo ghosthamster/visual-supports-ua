@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest, distinctUntilChanged, map } from 'rxjs';
-import { ARASAAC_ATTRIBUTION, type Board } from '../../core/models';
+import { ARASAAC_ATTRIBUTION, type Board, type SymbolRecord } from '../../core/models';
 import { ArasaacClient, type ImageOptions } from '../../core/services/arasaac-client';
 import { BoardShareService } from '../../core/services/board-share.service';
 import {
@@ -12,21 +12,24 @@ import {
   isScaleShare,
   isStoryShare,
   isTalkShare,
+  isWorksheetShare,
   linkParamOf,
   parseArasaacId,
   ShareError,
   shareErrorMessage,
   type ReceivedShare,
 } from '../../core/share/board-share';
+import { JUST_SAVED, kindTitle } from '../../core/worksheet';
 import { DAY_NAMES, weekColumns } from '../../core/week';
 import { BoardView } from '../boards';
+import { WorksheetPreview } from '../activities/worksheet-preview';
 import { templates } from '../library/templates';
 import { saveErrorMessage } from '../../core/storage-errors';
 
 /** `/import`: shows a received item read-only and saves it as a new one on request. */
 @Component({
   selector: 'app-import-page',
-  imports: [BoardView, NgTemplateOutlet, RouterLink],
+  imports: [BoardView, NgTemplateOutlet, RouterLink, WorksheetPreview],
   templateUrl: './import-page.html',
   styleUrls: ['../library/controls.scss', './import-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -75,17 +78,24 @@ export class ImportPage {
     const payload = this.payload();
     return payload && isKeyringShare(payload) ? payload.keyring : null;
   });
+  protected readonly worksheet = computed(() => {
+    const payload = this.payload();
+    return payload && isWorksheetShare(payload) ? payload.worksheet : null;
+  });
+  protected readonly kindTitle = kindTitle;
   /** The section the received item belongs to: where «Не зберігати» leads. */
   protected readonly section = computed(() => {
     if (this.story()) return '/stories';
     if (this.scale()) return '/scales';
     if (this.keyring()) return '/keyrings';
+    if (this.worksheet()) return '/activities';
     return this.talkBoard() ? '/talk' : '/';
   });
   protected readonly heading = computed(() => {
     if (this.story()) return 'Отримана історія';
     if (this.scale()) return 'Отримана шкала';
     if (this.keyring()) return 'Отриманий набір карток';
+    if (this.worksheet()) return 'Отримане завдання';
     return this.payload() ? 'Отримана дошка' : 'Відкрити надіслане';
   });
   protected readonly typeName = computed(
@@ -110,6 +120,18 @@ export class ImportPage {
   });
   protected readonly labels = computed<Record<string, string>>(() =>
     Object.fromEntries((this.payload()?.symbols ?? []).map((s) => [s.id, s.labelUk])),
+  );
+  /** The received pictures as the worksheet expects them. They are never stored as is. */
+  protected readonly records = computed(() =>
+    (this.payload()?.symbols ?? []).map(({ id, source, sourceId, labelUk }): SymbolRecord => ({
+      id,
+      source,
+      sourceId,
+      labelUk,
+      keywords: [],
+      attribution: '',
+      imageUrl: this.images()[id],
+    })),
   );
   protected readonly photoCount = computed(
     () => this.payload()?.symbols.filter((symbol) => symbol.source === 'photo').length ?? 0,
@@ -251,6 +273,9 @@ export class ImportPage {
       } else if (isKeyringShare(payload)) {
         const set = await this.service.importKeyring(payload);
         await this.router.navigate(['/keyrings', set.id]);
+      } else if (isWorksheetShare(payload)) {
+        const sheet = await this.service.importWorksheet(payload);
+        await this.router.navigate(['/activities', sheet.id], { info: JUST_SAVED });
       } else {
         const board = await this.service.importBoard(payload);
         await this.router.navigate(['/board', board.id, 'edit']);

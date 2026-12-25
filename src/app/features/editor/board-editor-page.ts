@@ -133,6 +133,7 @@ export class BoardEditorPage {
   /** In the card's dialog, only while that is open: closing it frees the microphone. */
   protected readonly recorder = viewChild(VoiceRecorder);
   private readonly tools = viewChild<ElementRef<HTMLDialogElement>>('tools');
+  private readonly undoButton = viewChild<ElementRef<HTMLButtonElement>>('undoButton');
   private readonly moreToggle = viewChild<ElementRef<HTMLButtonElement>>('moreToggle');
   private lastTyping?: { field: string; at: number };
   /** The title field is empty: that is not saved, and the last title comes back on leaving it. */
@@ -338,7 +339,20 @@ export class BoardEditorPage {
     this.voiceNote.set('');
     this.lastTyping = undefined;
     this.history.update((entries) => entries.slice(0, -1));
+    const focused = document.activeElement;
+    const card = this.cards().findIndex(({ nativeElement }) => nativeElement === focused);
     this.session.change(previous, 500);
+    if (!focused || focused === document.body) return;
+    // Ctrl+Z on a card or a control that goes away with the change.
+    afterNextRender(
+      () => {
+        const { activeElement, body } = document;
+        if (activeElement && activeElement !== body) return;
+        const next = this.cards()[Math.min(card, this.cards().length - 1)] ?? this.undoButton();
+        next?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected onEscape(event: Event): void {

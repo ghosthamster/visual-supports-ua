@@ -1,6 +1,6 @@
 /**
- * Sharing one board, social story, communication board, scale or set of keyring cards without a server: a small JSON
- * document (a file) or the same document, compressed and base64url-encoded, in a link. Everything in this module is pure and treats
+ * Sharing one board, social story, communication board, scale, set of keyring cards or worksheet without a server: a
+ * small JSON document (a file) or the same document, compressed and base64url-encoded, in a link. Everything in this module is pure and treats
  * incoming data as untrusted: nothing is copied from the input except validated fields.
  *
  * What travels: the board, plus the symbols it uses. ARASAAC symbols are only an id (the picture
@@ -46,6 +46,15 @@ import {
 } from '../scale';
 import { FITZGERALD_GROUPS, grid, GRID_SIZES, type TalkBoard, type TalkCell } from '../talk-board';
 import { MAX_WEEK_CARDS, parseDays, usualBoard } from '../week';
+import {
+  cleanWorksheet,
+  mapWorksheetPictures,
+  MAX_WORKSHEET_PICTURES,
+  TYPES,
+  visibleContent,
+  type WorksheetContent,
+  worksheetSymbolIds,
+} from '../worksheet';
 
 export const SHARE_APP = 'visual-supports-ua-board';
 export const SHARE_VERSION = 1;
@@ -60,6 +69,8 @@ export const TALK_SHARE_VERSION = 3;
 export const SCALE_SHARE_VERSION = 4;
 /** Sets of keyring cards, for the same reason. */
 export const KEYRING_SHARE_VERSION = 5;
+/** Saved worksheets, for the same reason. */
+export const WORKSHEET_SHARE_VERSION = 6;
 
 /** A link longer than this is unreliable in messengers and e-mail: suggest the file instead. */
 export const MAX_LINK_LENGTH = 8000;
@@ -220,9 +231,28 @@ export interface KeyringSharePayload {
   symbols: SharedSymbol[];
 }
 
+/**
+ * A worksheet without ids and dates. Its pictures are dictionary words (`word:…`), which need
+ * nothing more, or ids of `symbols`.
+ */
+export interface WorksheetSharePayload {
+  app: typeof SHARE_APP;
+  version: typeof WORKSHEET_SHARE_VERSION;
+  worksheet: WorksheetContent;
+  symbols: SharedSymbol[];
+}
+
 /** What a file or a link can bring. */
 export type ReceivedShare =
-  SharePayload | StorySharePayload | TalkSharePayload | ScaleSharePayload | KeyringSharePayload;
+  | SharePayload
+  | StorySharePayload
+  | TalkSharePayload
+  | ScaleSharePayload
+  | KeyringSharePayload
+  | WorksheetSharePayload;
+
+export const isWorksheetShare = (payload: ReceivedShare): payload is WorksheetSharePayload =>
+  'worksheet' in payload;
 
 export const isKeyringShare = (payload: ReceivedShare): payload is KeyringSharePayload =>
   'keyring' in payload;
@@ -497,6 +527,40 @@ export function buildKeyringSharePayload(
         rounded,
         sides,
       },
+      symbols: sharedSymbols(used.values(), compact),
+    },
+    photoSlots,
+  };
+}
+
+/**
+ * Prepares a worksheet for sharing, like {@link buildSharePayload} does a board. A picture that does
+ * not travel leaves the worksheet, and a step of a sequence goes with it: a step is its picture.
+ */
+export function buildWorksheetSharePayload(
+  sheet: WorksheetContent,
+  symbols: readonly SharedSymbol[],
+  { includePhotos, compact = false }: BuildOptions,
+): { payload: WorksheetSharePayload; photoSlots: number } {
+  const known = new Map(symbols.map((symbol) => [symbol.id, symbol]));
+  const used = new Map<string, SharedSymbol>();
+  let photoSlots = 0;
+  const worksheet = mapWorksheetPictures(visibleContent(sheet), (key) => {
+    if (key.startsWith('word:')) return key;
+    const symbol = known.get(key);
+    if (!symbol) return null;
+    if (symbol.source === 'photo' && !(includePhotos && symbol.imageBase64)) {
+      photoSlots++;
+      return null;
+    }
+    used.set(symbol.id, symbol);
+    return key;
+  });
+  return {
+    payload: {
+      app: SHARE_APP,
+      version: WORKSHEET_SHARE_VERSION,
+      worksheet,
       symbols: sharedSymbols(used.values(), compact),
     },
     photoSlots,
@@ -893,6 +957,39 @@ function validateKeyringShare(raw: Obj, allowPhotos: boolean): KeyringSharePaylo
   };
 }
 
+function validateWorksheetShare(raw: Obj, allowPhotos: boolean): WorksheetSharePayload {
+  const sheetRaw = obj(raw['worksheet']);
+  // A kind added later: only a newer app can have made it.
+  if (!TYPES.some(({ id }) => id === text(sheetRaw['kind']))) fail('version');
+  // The list of pictures and up to six more, for the columns or the steps.
+  const symbols = list(raw['symbols'], MAX_WORKSHEET_PICTURES + 6).map((entry) =>
+    symbol(entry, allowPhotos),
+  );
+  const symbolIds = new Set(symbols.map((entry) => entry.id));
+  if (symbolIds.size !== symbols.length) fail();
+  list(sheetRaw['pictures'], MAX_WORKSHEET_PICTURES).forEach((key) => text(key));
+  const clean = cleanWorksheet({
+    title: text(sheetRaw['title']),
+    kind: sheetRaw['kind'],
+    pictures: sheetRaw['pictures'],
+    settings: sheetRaw['settings'],
+    id: 'shared',
+    createdAt: 0,
+    updatedAt: 0,
+  });
+  if (!clean) fail();
+  // What the page would hide, the preview cannot show: it is not taken.
+  const worksheet = visibleContent(clean);
+  const usedIds = new Set(worksheetSymbolIds(worksheet));
+  if ([...usedIds].some((id) => !symbolIds.has(id))) fail();
+  return {
+    app: SHARE_APP,
+    version: WORKSHEET_SHARE_VERSION,
+    worksheet,
+    symbols: symbols.filter((entry) => usedIds.has(entry.id)),
+  };
+}
+
 /** Anything that can be shared, strictly validated; throws {@link ShareError}. */
 export function validateReceivedShare(
   input: unknown,
@@ -905,6 +1002,9 @@ export function validateReceivedShare(
       if (raw['version'] === TALK_SHARE_VERSION) return validateTalkShare(raw, allowPhotos);
       if (raw['version'] === SCALE_SHARE_VERSION) return validateScaleShare(raw, allowPhotos);
       if (raw['version'] === KEYRING_SHARE_VERSION) return validateKeyringShare(raw, allowPhotos);
+      if (raw['version'] === WORKSHEET_SHARE_VERSION) {
+        return validateWorksheetShare(raw, allowPhotos);
+      }
     }
   }
   return validateSharePayload(input, { allowPhotos });

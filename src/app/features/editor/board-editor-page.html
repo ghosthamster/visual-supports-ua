@@ -20,12 +20,14 @@
     @if (session.status() === 'failed') {
       <button type="button" class="vs-btn" (click)="session.flush()">Повторити</button>
     }
+    <!-- Not disabled: the last undo would take the focus away with it. -->
     <button
+      #undoButton
       class="vs-btn vs-btn--quiet undo"
       type="button"
       aria-label="Скасувати останню зміну"
       title="Скасувати (Ctrl+Z)"
-      [disabled]="!history().length"
+      [attr.aria-disabled]="!history().length || null"
       (click)="undo()"
     >
       <svg

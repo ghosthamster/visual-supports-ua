@@ -178,7 +178,8 @@ a.secondary:hover {
 [role='status'] {
   color: var(--primary);
 }
-:disabled {
+:disabled,
+[aria-disabled='true'] {
   cursor: default;
   opacity: 0.6;
 }

@@ -77,6 +77,15 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - layouts that work at 320–390 px wide with no horizontal scroll;
   - the header with 200 % text: it changes by its width in `rem` (container queries in `app.scss`).
     No page scrolls sideways at 320 px with 200 % text: a new page joins `e2e/large-text.e2e.ts`;
+  - the header and the bottom navigation lie over the page: `scroll-padding` on `html` (`styles.scss`)
+    keeps the focus and `#` jumps clear of them. An element needs a `scroll-margin` only for a bar of its
+    own page, less `--nav-room`;
+  - a pressed button that would become disabled or go away must not lose the focus: use `aria-disabled` with
+    a guard in the handler, or move the focus to the next item, else the last, else the heading;
+  - forced colours (Windows high contrast) remove every background. A chosen option is seen there by its
+    `aria-pressed`, `aria-checked`, `aria-selected` or `aria-current` (one rule in `styles.scss`); a colour to
+    choose from has the class `swatch`. Check with `forcedColors: 'active'`;
+  - links that repeat on every card name their item, with the visible word first: «Друк дошки «Ранок»»;
   - after «Створити свою копію» the focus goes to the `h1` of the editor, never to a field, which would
     open the keyboard of a phone: the page of the ready item navigates with `{ info: OWN_COPY }`, the
     editor calls `focusOwnCopy` (`core/own-copy-focus.ts`);
@@ -329,10 +338,15 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   bytes, colours must be hex and image URLs exact ARASAAC hosts (`core/safe-values.ts`). Test
   images need a real signature: use `core/testing/image-fixtures.ts`.
 - **Sharing** (`core/share/board-share.ts`, `features/share/`): one envelope for every kind, with a
-  format version per kind: boards 1, stories 2, communication boards 3, scales 4, keyring sets 5.
+  format version per kind: boards 1, stories 2, communication boards 3, scales 4, keyring sets 5,
+  saved worksheets 6.
   - A new kind gets the next version, so an older app says «оновіть» instead of failing oddly.
   - Received files and links are untrusted: rebuild every field, never spread the input.
   - Recordings are never shared, and photos only in a file, when the teacher ticks the box.
+  - A worksheet shares only what its page shows (`visibleContent` in `core/worksheet.ts`): a new
+    setting that another choice hides joins there. `word:` keys travel as words. A picture that does
+    not travel is taken out, with its step. `/import` draws the sheets (`worksheet-preview.ts`, in a
+    `@defer`, so a received board does not load the worksheets).
   - Child passports have no sharing on purpose: they hold a child's personal details.
 - **A search over a list** compares with `searchKey`, `searchTerms` and `hasTerm`
   (`core/text-match.ts`): every typed word must be there, in any order, with any apostrophe or none; a
