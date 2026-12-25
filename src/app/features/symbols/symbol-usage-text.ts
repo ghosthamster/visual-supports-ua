@@ -121,8 +121,10 @@ export function lossLines({ usage, places, loss }: PictureUsage): string[] {
   if (usage.worksheetIds.length) lines.push('У завданнях картинка зникне разом із підписом.');
   // A worksheet has no words or voice of its own that could stay.
   if (SYMBOL_USAGE_KEYS.some((key) => key !== 'worksheetIds' && usage[key].length)) {
+    // A page without text has no words to lose, and its recording stays.
+    const loses = lines.length > (loss.blankPages ? 1 : 0);
     lines.push(
-      lines.length
+      loses
         ? 'Решта слів і записів голосу залишиться.'
         : 'Слова на картках і записи голосу залишаться.',
     );
