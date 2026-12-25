@@ -21,6 +21,17 @@ describe('observationSteps', () => {
     ]);
   });
 
+  it('keeps the heading the child sees over a step', () => {
+    const items = [
+      card('a', { heading: ' 8:30 ', label: 'снідати' }),
+      card('b', { heading: 'Потім' }),
+    ];
+    expect(observationSteps(items, {}).map(({ text }) => text)).toEqual([
+      '8:30 · снідати',
+      'Потім',
+    ]);
+  });
+
   it('takes the usual plan: a cancelled step is a step, its replacement is not', () => {
     const items = [card('a', { cancelled: true }), card('b', { replaces: true }), card('c')];
     expect(observationSteps(items, {}).map(({ symbolId }) => symbolId)).toEqual(['a', 'c']);

@@ -62,7 +62,7 @@ import {
             <tr [style.height.mm]="headMm">
               <th scope="col">Крок</th>
               @for (day of dayList(); track day) {
-                <th scope="col" class="day">Дата</th>
+                <th scope="col" class="day" [attr.aria-label]="'Дата, день ' + (day + 1)">Дата</th>
               }
             </tr>
           </thead>

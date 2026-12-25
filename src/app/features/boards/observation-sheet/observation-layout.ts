@@ -59,7 +59,10 @@ export interface ObservationLayout {
   readonly stepMm: number;
 }
 
-/** The steps of the usual plan: a sheet for a week or two does not follow the change of one day. */
+/**
+ * The steps of the usual plan: a sheet for a week or two does not follow the change of one day. The
+ * heading of a step («8:30») is part of what the child sees, so it stands before the word.
+ */
 export function observationSteps(
   items: readonly BoardItem[],
   labels: SymbolLabelMap,
@@ -69,7 +72,9 @@ export function observationSteps(
     .map((item, i) => ({
       number: i + 1,
       symbolId: item.symbolId!,
-      text: resolveItemLabel(item, labels).trim(),
+      text: [item.heading?.trim(), resolveItemLabel(item, labels).trim()]
+        .filter(Boolean)
+        .join(' · '),
     }));
 }
 

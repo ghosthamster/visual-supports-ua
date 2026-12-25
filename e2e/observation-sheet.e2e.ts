@@ -159,7 +159,10 @@ test('only a schedule with steps offers the sheet, a landscape one prints it por
     await expect(page.locator('app-print-sheet').first()).toBeVisible();
     await expect(what(page)).toHaveCount(0);
   }
-  for (const id of ['wide', 'small']) {
+  for (const [id, mm] of [
+    ['wide', [297, 210]],
+    ['small', [148, 210]],
+  ] as const) {
     await openSheet(page, id);
     expect(await pdfPages(page)).toEqual([{ mm: [210, 297], scale: 1 }]);
   }
