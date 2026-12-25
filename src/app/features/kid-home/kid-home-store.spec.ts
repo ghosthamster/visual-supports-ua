@@ -203,6 +203,31 @@ describe('KidHomeStore', () => {
       expect(store.tilesOf('anna')).toEqual([a]);
     });
 
+    it('goes on warning about an unsaved set after the common tiles were saved', () => {
+      const store = TestBed.inject(KidHomeStore);
+      const setItem = Storage.prototype.setItem;
+      const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+        this: Storage,
+        key,
+        value,
+      ) {
+        if (key === KID_HOME_SETS_KEY) throw new Error('QuotaExceededError');
+        setItem.call(this, key, value);
+      });
+      expect(store.setTiles([a], 'anna')).toBe(false);
+      expect(store.setTiles([b])).toBe(true);
+      expect(store.saveFailed()).toBe(true);
+      // Another tab changed the common tiles: that says nothing about Anna's.
+      saveKidHomeConfig({ tiles: [c] });
+      window.dispatchEvent(new StorageEvent('storage', { key: KID_HOME_STORAGE_KEY }));
+      expect(store.commonTiles()).toEqual([c]);
+      expect(store.tilesOf('anna')).toEqual([a]);
+      expect(store.saveFailed()).toBe(true);
+      full.mockRestore();
+      expect(store.setTiles([a], 'anna')).toBe(true);
+      expect(store.saveFailed()).toBe(false);
+    });
+
     it('rebuilds stored sets from known fields', () => {
       const tiles = [{ kind: 'timer', durationSec: 60, x: 1 }, { kind: 'link' }];
       const sets = parseKidHomeSets([

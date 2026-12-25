@@ -33,10 +33,12 @@ export class KidHomeStore {
   private readonly state = signal<KidHomeConfig>(loadKidHomeConfig());
   private readonly own = signal<KidHomeSets>(tryLoadKidHomeSets() ?? new Map());
   private readonly _chosen = signal(this.readChosen());
-  private readonly _saveFailed = signal(false);
-
-  /** Set when the last write of the own sets failed: then memory knows better than the storage. */
-  private setsUnsaved = false;
+  /**
+   * Set when the last write of the common tiles, or of the own sets, failed: then memory knows better
+   * than the storage. Two of them, because saving the one says nothing about the other.
+   */
+  private readonly commonUnsaved = signal(false);
+  private readonly setsUnsaved = signal(false);
 
   readonly commonTiles = computed(() => this.state().tiles);
   /** The children's own sets, also one whose profile is gone: look a child up by its profile. */
@@ -45,19 +47,16 @@ export class KidHomeStore {
   readonly tiles = computed(() => this.tilesOf(this.session.child()));
   /** Whose screen the teacher arranged last. The profile may be gone: see `KidScreenChoice`. */
   readonly chosen = this._chosen.asReadonly();
-  readonly saveFailed = this._saveFailed.asReadonly();
+  readonly saveFailed = computed(() => this.commonUnsaved() || this.setsUnsaved());
 
   constructor() {
     const win = this.document.defaultView;
     if (win) {
       const onStorage = (event: StorageEvent) => {
-        if (
-          event.key === null ||
-          event.key === KID_HOME_STORAGE_KEY ||
-          event.key === KID_HOME_SETS_KEY
-        ) {
-          this.reloadFromStorage();
-        }
+        // Only what the other tab wrote: the rest may be unsaved here, in memory only.
+        if (event.key === null) this.reloadFromStorage();
+        else if (event.key === KID_HOME_STORAGE_KEY) this.reloadCommon();
+        else if (event.key === KID_HOME_SETS_KEY) this.reloadSets();
       };
       win.addEventListener('storage', onStorage);
       this.destroyRef.onDestroy(() => {
@@ -90,7 +89,7 @@ export class KidHomeStore {
     if (child) return this.setSets(new Map(this.latestSets()).set(child, clean.tiles));
     this.state.set(clean);
     const saved = saveKidHomeConfig(clean);
-    this._saveFailed.set(!saved);
+    this.commonUnsaved.set(!saved);
     return saved;
   }
 
@@ -98,8 +97,7 @@ export class KidHomeStore {
   setSets(sets: KidHomeSets): boolean {
     this.own.set(sets);
     const saved = saveKidHomeSets(sets);
-    this.setsUnsaved = !saved;
-    this._saveFailed.set(!saved);
+    this.setsUnsaved.set(!saved);
     return saved;
   }
 
@@ -123,9 +121,11 @@ export class KidHomeStore {
     if (!(child ? saveKidHomeSets(sets) : saveKidHomeConfig(clean))) return false;
     if (child) {
       this.own.set(sets);
-      this.setsUnsaved = false;
-    } else this.state.set(clean);
-    this._saveFailed.set(false);
+      this.setsUnsaved.set(false);
+    } else {
+      this.state.set(clean);
+      this.commonUnsaved.set(false);
+    }
     return true;
   }
 
@@ -156,14 +156,22 @@ export class KidHomeStore {
 
   /** Syncs from `localStorage` when available, without clobbering in-memory state if blocked. */
   reloadFromStorage(): void {
+    this.reloadCommon();
+    this.reloadSets();
+  }
+
+  private reloadCommon(): void {
     const loaded = tryLoadKidHomeConfig();
+    if (loaded === null) return;
+    this.state.set(loaded);
+    this.commonUnsaved.set(false);
+  }
+
+  private reloadSets(): void {
     const sets = tryLoadKidHomeSets();
-    if (loaded !== null && sets !== null) {
-      this.state.set(loaded);
-      this.own.set(sets);
-      this.setsUnsaved = false;
-      this._saveFailed.set(false);
-    }
+    if (sets === null) return;
+    this.own.set(sets);
+    this.setsUnsaved.set(false);
   }
 
   /** «Видалити всі дані»: nothing stays in memory either. */
@@ -171,8 +179,8 @@ export class KidHomeStore {
     this.state.set({ tiles: [] });
     this.own.set(new Map());
     this._chosen.set('');
-    this.setsUnsaved = false;
-    this._saveFailed.set(false);
+    this.commonUnsaved.set(false);
+    this.setsUnsaved.set(false);
   }
 
   /**
@@ -180,7 +188,7 @@ export class KidHomeStore {
    * another tab did, so a change starts from the stored sets, unless this tab could not store its own.
    */
   private latestSets(): KidHomeSets {
-    return (this.setsUnsaved ? null : tryLoadKidHomeSets()) ?? this.own();
+    return (this.setsUnsaved() ? null : tryLoadKidHomeSets()) ?? this.own();
   }
 
   private readChosen(): string {
