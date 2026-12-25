@@ -5,7 +5,7 @@
       @if (session) {
         <a class="vs-btn vs-btn--secondary" routerLink="/activities">До всіх завдань</a>
       }
-      @if (config().kind !== 'colour' && config().kind !== 'trace') {
+      @if (!['colour', 'trace', 'work'].includes(config().kind)) {
         <button
           type="button"
           class="vs-btn vs-btn--secondary"
@@ -456,6 +456,39 @@
             показано сірим кольором.
           </p>
         }
+        @if (state.kind === 'work') {
+          <label
+            >Порядок на смужці
+            <select
+              class="vs-control"
+              [ngModel]="state.work.direction"
+              (ngModelChange)="work({ direction: $event })"
+            >
+              <option value="down">Згори вниз</option>
+              <option value="across">Зліва направо</option>
+            </select>
+          </label>
+          @let then = symbols().get(state.work.then ?? '');
+          <div class="category">
+            <p id="then-text">
+              Потім (що буде після роботи): <strong>{{ then?.labelUk ?? 'не вибрано' }}</strong>
+            </p>
+            <button
+              class="vs-btn vs-btn--secondary square"
+              type="button"
+              aria-label="Вибрати малюнок «Потім»"
+              aria-describedby="then-text"
+              (click)="pick('then')"
+            >
+              @if (then) {
+                <app-symbol-image [symbol]="then" />
+              } @else {
+                <span aria-hidden="true">+</span>
+              }
+            </button>
+          </div>
+          <p>Виберіть щось приємне або звичне: перерву, гру, прогулянку.</p>
+        }
         @if (sortsTopics()) {
           <div class="fields">
             @for (
@@ -653,6 +686,13 @@
               >Замінити малюнки набором
               <select #preset class="vs-control">
                 <option value="" disabled selected>Виберіть набір карток</option>
+                @if (state.kind === 'work') {
+                  <optgroup label="Прості знаки">
+                    @for (set of workSigns; track set.id) {
+                      <option [value]="set.id">{{ set.title }}</option>
+                    }
+                  </optgroup>
+                }
                 <option value="starter">Їжа та іграшки</option>
                 @for (set of presets; track set.id) {
                   <option [value]="set.id">{{ set.titleUk }}</option>
@@ -692,6 +732,12 @@
             }
           </div>
           <p id="list-status" role="status">{{ notice() }}</p>
+          @if (state.kind === 'work') {
+            <p>
+              Малюнок тут — лише знак: за ним дитина знаходить лоток чи папку із завданням. Знаки
+              мають відрізнятися не тільки кольором.
+            </p>
+          }
           @if (state.kind === 'colour' && pictures().length > available()) {
             <p>
               Фото в розмальовку не потрапляють: доступно {{ available() }} із
@@ -729,6 +775,16 @@
               }
             </div>
           }
+        </section>
+      }
+      @if (state.kind === 'work') {
+        <section>
+          <h2>Як працювати зі смужкою</h2>
+          <ol class="notes">
+            @for (note of workNotes; track note) {
+              <li>{{ note }}</li>
+            }
+          </ol>
         </section>
       }
     </div>

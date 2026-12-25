@@ -76,7 +76,9 @@
   >
     <section class="worksheet" [style.font-family]="font()" lang="uk">
       <header>
-        <h2>{{ format(options().title) }}</h2>
+        @if (page.kind !== 'work' && page.kind !== 'work-labels') {
+          <h2>{{ format(options().title) }}</h2>
+        }
         @switch (page.kind) {
           @case ('pairs') {
             <p>
@@ -121,6 +123,12 @@
                   : 'З’єднай лінією кожен малюнок зі словом.'
               }}
             </p>
+          }
+          @case ('work') {
+            <p>Для дорослого · Виріжте смужку й картки за пунктиром.</p>
+          }
+          @case ('work-labels') {
+            <p>Для дорослого · Знаки — на лотки чи папки, «Готово» — на коробку.</p>
           }
         }
       </header>
@@ -395,6 +403,73 @@
               @for (word of page.words; track $index) {
                 <strong class="connect-word" [class.long]="word.length > 24">{{ word }}</strong>
               }
+            </div>
+          </div>
+        }
+        @case ('work') {
+          <div class="work" [attr.data-direction]="page.direction" [style.--cell.mm]="page.cell">
+            <div class="work-strip">
+              <h2
+                [style.font-size.pt]="
+                  fit(options().title, page.direction === 'down' ? 52 : 170, 17)
+                "
+              >
+                {{ format(options().title) }}
+              </h2>
+              <div class="work-places">
+                @for (card of page.cards; track card.id; let i = $index) {
+                  <span class="work-place">{{ page.numbered ? i + 1 : '' }}</span>
+                }
+                <svg class="work-arrow" viewBox="0 0 6 6" aria-hidden="true">
+                  <path d="M3 .6v4.6M.9 3.2 3 5.3l2.1-2.1" />
+                </svg>
+                <div class="work-then">
+                  <strong>{{ format('Потім') }}</strong>
+                  <app-activity-picture
+                    [symbol]="page.then"
+                    [label]="label(page.then.labelUk)"
+                    [labelPt]="
+                      fit(page.then.labelUk, page.direction === 'down' ? 48 : page.cell, 11)
+                    "
+                  />
+                </div>
+              </div>
+            </div>
+            <div class="work-rest">
+              <div class="work-cards" role="group" aria-label="Картки для вирізання">
+                @for (card of page.cards; track card.id) {
+                  <app-activity-picture
+                    class="work-card"
+                    [symbol]="card"
+                    [label]="label(card.labelUk)"
+                    [labelPt]="fit(card.labelUk, page.cell - 3, 11)"
+                  />
+                }
+              </div>
+              <div class="work-notes">
+                <strong>Як працювати зі смужкою</strong>
+                <ol>
+                  @for (note of workNotes; track note) {
+                    <li>{{ note }}</li>
+                  }
+                </ol>
+              </div>
+            </div>
+          </div>
+        }
+        @case ('work-labels') {
+          <div class="work-labels">
+            @for (card of page.cards; track card.id) {
+              <app-activity-picture
+                class="work-label"
+                [symbol]="card"
+                [label]="label(card.labelUk)"
+                [labelPt]="fit(card.labelUk, 82, 20)"
+              />
+            }
+            <div class="work-label work-done">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5.5 5.5L20 6" /></svg>
+              <strong>{{ format('Готово') }}</strong>
             </div>
           </div>
         }

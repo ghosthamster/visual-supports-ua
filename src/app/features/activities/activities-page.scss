@@ -302,6 +302,11 @@ button:disabled {
   font-weight: var(--weight-bold);
 }
 
+.notes {
+  margin: 0;
+  padding-left: var(--space-6);
+}
+
 .step-actions {
   display: flex;
   gap: var(--space-1);

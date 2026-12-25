@@ -59,6 +59,8 @@ import {
   TracingConfig,
   TYPES,
   vocabularyPicture,
+  WORK_SIGNS,
+  type WorkConfig,
   withPictures,
 } from './activity-config';
 import { ActivitySheets } from './activity-sheets';
@@ -67,7 +69,7 @@ import { SavedWorksheets } from './saved-worksheets';
 import { BUILTIN_SEQUENCES, findBuiltinSequence, isRightOrder } from './sequences';
 import { clampRows, MAX_WORD_LENGTH, MAX_WORDS, rowChoices } from './tracing';
 import { JUST_SAVED, WorksheetSession } from './worksheet-session';
-import { minimum, usablePictures, worksheets } from './worksheets';
+import { minimum, usablePictures, WORK_NOTES, worksheets } from './worksheets';
 
 /** How many missing pictures the message names; the rest are counted. */
 const NAMED_PICTURES = 6;
@@ -132,7 +134,7 @@ export class ActivitiesPage {
     return this.missing().every(({ labelUk }) => labelUk.trim());
   });
   private readonly wordsCanStandIn = computed(() =>
-    ['sort', 'lotto', 'sequence'].includes(this.config().kind),
+    ['sort', 'lotto', 'sequence', 'work'].includes(this.config().kind),
   );
   protected readonly missingText = computed(() => {
     const names = this.missing().map(({ labelUk }) => '«' + (labelUk || 'без підпису') + '»');
@@ -176,7 +178,7 @@ export class ActivitiesPage {
   private readonly listTitle = viewChild<ElementRef<HTMLElement>>('listTitle');
   private readonly restoreButton = viewChild<ElementRef<HTMLElement>>('restoreButton');
   private readonly storage = this.getStorage();
-  private pickTarget: 'pictures' | 'sequence' | number = 'pictures';
+  private pickTarget: 'pictures' | 'sequence' | 'then' | number = 'pictures';
 
   protected readonly types = TYPES;
   protected readonly colouringPerPage = COLOURING_PER_PAGE;
@@ -192,6 +194,8 @@ export class ActivitiesPage {
   protected readonly maxSequenceSteps = SEQUENCING_MAX_STEPS;
   protected readonly sequenceLabelMax = SEQUENCING_LABEL_MAX;
   protected readonly presets = WORD_CARD_SETS;
+  protected readonly workSigns = WORK_SIGNS;
+  protected readonly workNotes = WORK_NOTES;
   protected readonly symbols = signal(new Map<string, SymbolRecord>());
   protected readonly config = signal(
     this.session ? configOf(this.session.loaded()!) : loadConfig(this.storage),
@@ -290,12 +294,14 @@ export class ActivitiesPage {
   }
 
   private async restore() {
-    const { pictures, lists, categories, sequencing } = this.config();
+    const { pictures, lists, categories, sequencing, work } = this.config();
     const keys = new Set([
       ...pictures,
+      ...picturesOf(this.config(), 'work'),
       ...lists.flatMap((list) => list.pictures),
       ...categories.map((c) => c.image).filter((key) => key !== null),
       ...sequencing.customSteps.map((step) => step.key),
+      ...(work.then ? [work.then] : []),
     ]);
     const records = new Map<string, SymbolRecord>();
     const unread = new Set<string>();
@@ -328,6 +334,7 @@ export class ActivitiesPage {
         ...sequencing,
         customSteps: sequencing.customSteps.filter((step) => this.isKept(step.key)),
       },
+      work: work.then && !this.isKept(work.then) ? { ...work, then: null } : work,
     });
     this.ready.set(true);
     if (!this.session || !this.justSaved) return;
@@ -473,6 +480,10 @@ export class ActivitiesPage {
     this.update({ connect: { ...this.config().connect, ...changes } });
   }
 
+  protected work(changes: Partial<WorkConfig>) {
+    this.update({ work: { ...this.config().work, ...changes } });
+  }
+
   protected sequence(changes: Partial<SequencingConfig>) {
     if (changes.customSteps || changes.source) this.undo.set(null);
     const prev = this.config().sequencing;
@@ -570,8 +581,11 @@ export class ActivitiesPage {
   }
 
   protected usePreset(id: string) {
+    const signs = WORK_SIGNS.find((set) => set.id === id);
     const preset = findCardSetPreset(id);
-    const keys = preset ? resolvePresetCards(preset).map((item) => 'word:' + item.label) : STARTER;
+    const keys =
+      signs?.keys ??
+      (preset ? resolvePresetCards(preset).map((item) => 'word:' + item.label) : STARTER);
     const records = new Map(this.symbols());
     for (const key of keys) {
       const record = vocabularyPicture(key);
@@ -589,10 +603,12 @@ export class ActivitiesPage {
     // The focus stays on «Застосувати»: the teacher may try another set.
     if (before.length && JSON.stringify(before) !== JSON.stringify(next))
       this.undo.set(this.undoPictures(lists));
-    this.notice.set('Малюнки замінено. Набір «' + (preset?.titleUk ?? 'Їжа та іграшки') + '».');
+    this.notice.set(
+      'Малюнки замінено. Набір «' + (signs?.title ?? preset?.titleUk ?? 'Їжа та іграшки') + '».',
+    );
   }
 
-  protected pick(target: 'pictures' | 'sequence' | number = 'pictures') {
+  protected pick(target: 'pictures' | 'sequence' | 'then' | number = 'pictures') {
     this.pickTarget = target;
     this.picker().open();
   }
@@ -601,6 +617,10 @@ export class ActivitiesPage {
     this.symbols.update((records) => new Map(records).set(record.id, record));
     if (typeof this.pickTarget === 'number') {
       this.changeCategory(this.pickTarget, { image: record.id });
+      return;
+    }
+    if (this.pickTarget === 'then') {
+      this.work({ then: record.id });
       return;
     }
     if (this.pickTarget === 'sequence') {

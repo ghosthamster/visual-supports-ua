@@ -1,5 +1,5 @@
 import { LetterCase, SymbolRecord } from '../../core/models';
-import { normalizeUkSearch } from '../card-sets/card-sets.data';
+import { findCardSetPreset, normalizeUkSearch } from '../card-sets/card-sets.data';
 import {
   ActivityConfig,
   ColouringLabel,
@@ -9,6 +9,7 @@ import {
   SequencingSize,
   TracingStyle,
   vocabularyPicture,
+  type WorkConfig,
 } from './activity-config';
 import { canColour, chunk } from './colouring';
 import {
@@ -74,7 +75,35 @@ export type Sheet =
       answers: number[];
       /** The answer-key page: the correct lines are drawn. */
       key: boolean;
-    };
+    }
+  | {
+      kind: 'work';
+      /** The signs of the tasks, in the order of the strip. */
+      cards: SymbolRecord[];
+      then: SymbolRecord;
+      direction: WorkConfig['direction'];
+      /** Side of a card and of its place on the strip, in mm. */
+      cell: number;
+      /** False beside signs that are numbers themselves. */
+      numbered: boolean;
+    }
+  | { kind: 'work-labels'; cards: SymbolRecord[] };
+
+/** How to use the strip «Моя робота»: on the page and on the sheet, which the assistant gets. */
+export const WORK_NOTES: readonly string[] = [
+  'Давайте лише ті завдання, які дитина вже вміє робити сама. Нового вчіть окремо.',
+  'Прикріпіть картки на смужку, а великі знаки — на лотки чи папки із завданнями.',
+  'Спершу покажіть: візьміть картку, знайдіть лоток із таким самим знаком, покладіть картку на нього, виконайте завдання й віднесіть його в коробку «Готово».',
+  'Далі допомагайте мовчки, стоячи позаду, і поволі відходьте.',
+  'Карток на смужці немає — робота закінчена. Одразу дайте те, що намальовано біля «Потім», і не додавайте нових завдань.',
+  'Будьте поруч і поглядайте на дитину: смужка не для того, щоб надовго лишати її саму.',
+];
+
+/** The largest card (36 mm at most) with which the strip fits the 180 × 248 mm of a sheet. */
+export function workCell(count: number, direction: WorkConfig['direction']): number {
+  const room = direction === 'down' ? 186 : 150;
+  return Math.min(36, Math.floor(room / (count + 1)));
+}
 
 export interface Worksheets {
   pages: Sheet[];
@@ -107,6 +136,8 @@ export function minimum(config: ActivityConfig) {
       return SEQUENCING_MIN_STEPS;
     case 'connect':
       return CONNECT_MIN;
+    case 'work':
+      return 2;
   }
 }
 
@@ -177,6 +208,32 @@ function build(
       const pages: Sheet[] = [{ ...page, key: false }];
       if (answerKey) pages.push({ ...page, key: true });
       return { pages };
+    }
+    case 'work': {
+      const { then: key, direction } = config.work;
+      // The dictionary too: a worksheet that was sent brings only the pictures of its list.
+      const then = key ? (symbols.get(key) ?? vocabularyPicture(key)) : undefined;
+      if (!then) {
+        return {
+          pages: [],
+          hint: 'Виберіть малюнок «Потім»: дитина має бачити, що буде після роботи.',
+        };
+      }
+      if (chosen.some(({ id }) => id === then.id)) {
+        return {
+          pages: [],
+          hint: 'Малюнок «Потім» такий самий, як один зі знаків. Виберіть інший, щоб дитина їх не плутала.',
+        };
+      }
+      const cell = workCell(chosen.length, direction);
+      const numbers = findCardSetPreset('numbers')!.labels;
+      const numbered = !chosen.some(({ labelUk }) => numbers.includes(labelUk));
+      return {
+        pages: [
+          { kind: 'work', cards: chosen, then, direction, cell, numbered },
+          { kind: 'work-labels', cards: chosen },
+        ],
+      };
     }
     case 'colour': {
       const { perPage, label } = config.colouring;

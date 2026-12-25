@@ -12,14 +12,19 @@ import {
   viewChildren,
 } from '@angular/core';
 import { AppSettings, ARASAAC_ATTRIBUTION, SymbolRecord } from '../../core/models';
-import { formatLabelCase, resolveBoardFontStack } from '../boards/board-ui.types';
+import {
+  formatLabelCase,
+  normalizeFontName,
+  resolveBoardFontStack,
+} from '../boards/board-ui.types';
+import { fitLabel } from '../boards/label-fit';
 import { PrintSheet } from '../boards/print-sheet/print-sheet';
 import { Options, TracingStyle } from './activity-config';
 import { ActivityLineArt } from './activity-line-art';
 import { ActivityPicture } from './activity-picture';
 import { LineArtStatus } from './line-art-status';
 import { fontSizeFor, LETTER_SPACING } from './tracing';
-import { Sheet } from './worksheets';
+import { Sheet, WORK_NOTES } from './worksheets';
 
 const CONNECT_WIDTH_MM = 72;
 const CONNECT_HEIGHT_MM = 204;
@@ -49,6 +54,7 @@ export class ActivitySheets {
     () => this.settings()?.attributionText?.trim() || ARASAAC_ATTRIBUTION,
   );
   protected readonly font = computed(() => resolveBoardFontStack(this.settings()?.fontFamily));
+  protected readonly workNotes = WORK_NOTES;
   protected readonly letterSpacing = LETTER_SPACING;
   protected readonly fontSizeFor = fontSizeFor;
   protected readonly lineArt = inject(LineArtStatus);
@@ -121,6 +127,12 @@ export class ActivitySheets {
 
   protected label(text: string) {
     return this.options().labels ? this.format(text) : '';
+  }
+
+  /** The largest size, up to `maxPt`, at which no word of a label is cut or broken. */
+  protected fit(text: string, widthMm: number, maxPt: number) {
+    const font = normalizeFontName(this.settings()?.fontFamily);
+    return fitLabel(this.format(text), { widthMm, font, maxPt, lines: 2 }).pt;
   }
 
   /** Vertical centre of row `index` of `rows`, in mm from the top of the line area. */
