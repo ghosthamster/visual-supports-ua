@@ -196,7 +196,7 @@ export class SentenceStrip {
     </app-show-board>
   `,
   styleUrl: './talk-show.scss',
-  host: { '(window:resize)': 'showNewestWord()', '(keydown.enter)': 'ignoreHeldKey($event)' },
+  host: { '(window:resize)': 'showNewestWord()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TalkShow {
@@ -362,17 +362,6 @@ export class TalkShow {
     if (this.strip().words().length === 1) erase.focus();
     this.speech.stop();
     this.strip().removeLast();
-  }
-
-  /**
-   * A held Enter must not say a word again and again, nor erase the sentence word by word. The corner
-   * buttons are not meant: holding is a way to leave.
-   */
-  protected ignoreHeldKey(event: Event) {
-    const { repeat, target } = event as KeyboardEvent;
-    if (repeat && target instanceof Element && target.closest('.stage, .switch')) {
-      event.preventDefault();
-    }
   }
 
   /** «Стерти» turns into «Повернути» until the next word: a slip must not cost the sentence. */

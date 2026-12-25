@@ -78,7 +78,7 @@ const LONGEST_NOTE = `Без звуку: «${'ЩОЖУЮ '.repeat(10)}»`;
             </div>
           </div>
 
-          <div class="levels" [style.--count]="scale().levels.length">
+          <div class="levels" data-start [style.--count]="scale().levels.length">
             @for (level of scale().levels; track level.number) {
               @let active = selectedNumber() === level.number;
               <button

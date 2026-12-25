@@ -27,7 +27,7 @@
                 : 'Натисни на картку або перетягни її до групи'
           }}
         </p>
-        <div class="stack">
+        <div class="stack" data-start>
           @if (round().cards[position()]; as card) {
             <button
               #topCard
@@ -90,6 +90,7 @@
     } @else {
       <div
         class="grid"
+        data-start
         [style.--columns]="columns()"
         [style.--wide-columns]="wideColumns()"
         [class.memory]="game() === 'pairs'"
@@ -136,7 +137,14 @@
         }
       </div>
     }
-    <div class="feedback">
+    <!-- At the end it takes the focus: one more press must not deal new cards. -->
+    <div
+      #feedbackArea
+      class="feedback"
+      [attr.role]="done() ? 'group' : null"
+      [attr.aria-label]="done() ? 'Готово!' : null"
+      [attr.tabindex]="done() ? -1 : null"
+    >
       <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{
         announcement()
       }}</span>
@@ -154,7 +162,6 @@
       @if (done()) {
         <app-kid-return />
         <button
-          #nextButton
           class="vs-btn"
           [class.vs-btn--secondary]="kid()"
           type="button"

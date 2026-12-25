@@ -64,7 +64,7 @@
           </button>
         }
       </div>
-      <div class="tray" role="group" aria-label="Картки">
+      <div class="tray" data-start role="group" aria-label="Картки">
         @for (index of round().deck; track index) {
           @let step = round().steps[index];
           <button
@@ -100,7 +100,14 @@
         }
       </div>
     </div>
-    <div class="feedback">
+    <!-- At the end it takes the focus: one more press must not start anew. -->
+    <div
+      #feedbackArea
+      class="feedback"
+      [attr.role]="finished() ? 'group' : null"
+      [attr.aria-label]="finished() ? 'Готово!' : null"
+      [attr.tabindex]="finished() ? -1 : null"
+    >
       <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{
         announcement()
       }}</span>
@@ -131,7 +138,6 @@
         <app-kid-return />
         @if (several()) {
           <button
-            #advanceButton
             class="vs-btn"
             [class.vs-btn--secondary]="kid()"
             type="button"
@@ -147,7 +153,6 @@
           }
         } @else {
           <button
-            #advanceButton
             class="vs-btn"
             [class.vs-btn--secondary]="kid()"
             type="button"
