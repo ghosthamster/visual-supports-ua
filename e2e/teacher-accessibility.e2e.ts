@@ -242,12 +242,16 @@ test.describe('the header and the navigation do not cover the focused control', 
       await page.setViewportSize({ width, height });
       await page.goto('/settings');
       await expect(page.locator('#backup')).toBeVisible();
+      // What is in view must stay: a panel that loads late above moves `scrollY` itself.
+      const place = () =>
+        page.locator('#backup').evaluate((heading) => heading.getBoundingClientRect().top);
       await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }));
+      const before = await place();
       await page.locator('.app-header .theme-trigger').focus();
       await page.keyboard.press('Enter');
       await page.keyboard.press('Escape');
       await expect(page.locator('.app-header .theme-trigger')).toBeFocused();
-      expect(await page.evaluate(() => scrollY)).toBe(500);
+      expect(Math.abs((await place()) - before)).toBeLessThan(2);
     }
   });
 
