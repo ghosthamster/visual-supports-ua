@@ -3,6 +3,7 @@ import { validKeyringSet } from '../keyring';
 import { validPassport } from '../passport';
 import { validScale } from '../scale';
 import { validTalkBoard } from '../talk-board';
+import { cleanWorksheet, worksheetSymbolIds } from '../worksheet';
 
 /**
  * Test-only check that the database holds no broken references.
@@ -10,7 +11,7 @@ import { validTalkBoard } from '../talk-board';
  * Policy:
  * - HARD (always a bug): a symbol, recording or child-profile id stored on any record that
  *   does not exist; a week board whose day counts do not add up to its item count; a talk board,
- *   scale, passport or keyring set the app's own validators reject.
+ *   scale, passport, keyring set or worksheet the app's own validators reject.
  * - ORPHAN RECORDINGS: a recording that nothing refers to. A bug once every editor is closed and
  *   saved; tolerated while an editor is mid-edit (pass `allowOrphanRecordings`).
  * - TOLERATED (by design, never reported):
@@ -120,6 +121,13 @@ export async function findIntegrityViolations(
     const w = `keyring set ${k.id}`;
     if (!validKeyringSet(k)) out.push(`${w}: fails validKeyringSet`);
     k.cards.forEach((card, i) => sym(`${w} card ${i}`, card.symbolId));
+  }
+  for (const sheet of await db.worksheets.toArray()) {
+    const w = `worksheet ${sheet.id}`;
+    if (JSON.stringify(cleanWorksheet(sheet)) !== JSON.stringify(sheet)) {
+      out.push(`${w}: not as cleanWorksheet leaves it`);
+    }
+    worksheetSymbolIds(sheet).forEach((id) => sym(w, id));
   }
   for (const p of profiles) {
     p.favouriteRewardSymbolIds.forEach((id) => sym(`child profile ${p.id} reward`, id));

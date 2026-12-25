@@ -13,13 +13,20 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
 import { onDataCleared } from '../../core/data-cleared';
+import { liveQuerySignal } from '../../core/live-query-signal';
 import { AppSettings, SymbolRecord } from '../../core/models';
 import { swallowClicksBriefly } from '../../core/removal-focus';
+import { swallowTapBurst } from '../../core/repeated-tap';
+import { RevealAlert } from '../../core/reveal-alert';
 import { SettingsService } from '../../core/services/settings.service';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { WorksheetRepository } from '../../core/services/worksheet-repository';
+import { saveErrorMessage } from '../../core/storage-errors';
 import { findCardSetPreset, resolvePresetCards, WORD_CARD_SETS } from '../card-sets/card-sets.data';
 import { PrintHint } from '../boards/print-hint/print-hint';
+import { SaveProblem } from '../saving/save-problem';
 import { SymbolImage } from '../symbols/symbol-image';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { GAME_TOPICS } from '../games/game-topics';
@@ -30,6 +37,8 @@ import {
   COLOURING_LABELS,
   ConnectConfig,
   COLOURING_PER_PAGE,
+  configOf,
+  contentOf,
   Kind,
   loadConfig,
   mergeConfig,
@@ -53,8 +62,10 @@ import {
 } from './activity-config';
 import { ActivitySheets } from './activity-sheets';
 import { nextConnectSeed, nextSequenceSeed, nextShuffleSeed } from './generator';
+import { SavedWorksheets } from './saved-worksheets';
 import { BUILTIN_SEQUENCES, findBuiltinSequence, isRightOrder } from './sequences';
 import { clampRows, MAX_WORD_LENGTH, MAX_WORDS, rowChoices } from './tracing';
+import { JUST_SAVED, WorksheetSession } from './worksheet-session';
 import { minimum, usablePictures, worksheets } from './worksheets';
 
 /** How many missing pictures the message names; the rest are counted. */
@@ -62,7 +73,17 @@ const NAMED_PICTURES = 6;
 
 @Component({
   selector: 'app-activities-page',
-  imports: [FormsModule, PrintHint, SymbolImage, SymbolPicker, ActivitySheets],
+  imports: [
+    FormsModule,
+    RouterLink,
+    ActivitySheets,
+    PrintHint,
+    RevealAlert,
+    SavedWorksheets,
+    SaveProblem,
+    SymbolImage,
+    SymbolPicker,
+  ],
   templateUrl: './activities-page.html',
   styleUrl: './activities-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,6 +92,22 @@ export class ActivitiesPage {
   private readonly document = inject(DOCUMENT);
   private readonly library = inject(SymbolLibraryService);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
+  private readonly repo = inject(WorksheetRepository);
+  /** An opened saved worksheet; without it the page works on the draft in the browser storage. */
+  protected readonly session = inject(WorksheetSession, { optional: true });
+  private readonly savedQuery = this.session ? undefined : liveQuerySignal(this.repo.worksheets);
+  protected readonly savedSheets = computed(() => this.savedQuery?.value());
+  protected readonly savedFailed = computed(() => !!this.savedQuery?.failed());
+  /** The list stands above the rest, so the page waits for it: nothing may move under a finger. */
+  protected readonly listReady = computed(
+    () => !this.savedQuery || !!this.savedSheets() || this.savedFailed(),
+  );
+  /** «Завдання збережено»: read first after the page of the new worksheet has opened. */
+  private readonly savedNote = viewChild<ElementRef<HTMLElement>>('savedNote');
+  protected readonly justSaved = !!this.session?.justSaved;
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal('');
   private readonly sheets = viewChild(ActivitySheets);
   private readonly previewTitle = viewChild<ElementRef<HTMLElement>>('previewTitle');
   protected readonly printHint = computed(() =>
@@ -155,7 +192,9 @@ export class ActivitiesPage {
   protected readonly sequenceLabelMax = SEQUENCING_LABEL_MAX;
   protected readonly presets = WORD_CARD_SETS;
   protected readonly symbols = signal(new Map<string, SymbolRecord>());
-  protected readonly config = signal(loadConfig(this.storage));
+  protected readonly config = signal(
+    this.session ? configOf(this.session.loaded()!) : loadConfig(this.storage),
+  );
   /** The settings as last loaded or stored: only what differs from them is this tab's change. */
   private saved = this.config();
   /** Pictures the library could not read now. They stay in the lists, but are not shown. */
@@ -170,6 +209,7 @@ export class ActivitiesPage {
   );
   /** An empty list can take the pictures of this worksheet. */
   protected readonly source = computed(() => {
+    if (this.session) return undefined;
     const kind = pictureSource(this.config());
     return picturesOf(this.config()).length ? undefined : TYPES.find(({ id }) => id === kind);
   });
@@ -220,6 +260,10 @@ export class ActivitiesPage {
     effect(() => {
       if (!this.ready()) return;
       const config = this.config();
+      if (this.session) {
+        this.session.change(contentOf(config));
+        return;
+      }
       try {
         // Read again: another tab may have changed another worksheet.
         const merged = mergeConfig(loadConfig(this.storage), this.saved, config);
@@ -280,6 +324,34 @@ export class ActivitiesPage {
       },
     });
     this.ready.set(true);
+    if (!this.session || !this.justSaved) return;
+    this.session.justSaved = false;
+    this.focusAfterRender(() => this.savedNote());
+  }
+
+  /** «Зберегти завдання»: the draft stays as it is, and the new worksheet opens. */
+  protected async save(event: Event) {
+    if (this.saving()) return;
+    // On the page that opens, «Перемішати ще раз» may lie under the finger of a double tap.
+    swallowTapBurst(this.document, event);
+    this.saving.set(true);
+    this.saveError.set('');
+    try {
+      const { id } = await this.repo.create(contentOf(this.config()));
+      await this.router.navigate(['/activities', id], { info: JUST_SAVED });
+    } catch (error) {
+      this.saveError.set(saveErrorMessage(error, 'Не вдалося зберегти завдання.'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** The button beside a message that something is not saved. */
+  protected async solve() {
+    const { session } = this;
+    if (session?.status() === 'failed') return session.flush();
+    const id = await session?.saveAsNew();
+    if (id) await this.router.navigate(['/activities', id], { replaceUrl: true });
   }
 
   /** False only for a picture that is certainly gone. */
@@ -500,7 +572,12 @@ export class ActivitiesPage {
     if (this.pickTarget === 'sequence') {
       const steps = this.config().sequencing.customSteps;
       if (steps.length >= SEQUENCING_MAX_STEPS) return;
-      this.sequence({ customSteps: [...steps, { key: record.id, label: record.labelUk }] });
+      this.sequence({
+        customSteps: [
+          ...steps,
+          { key: record.id, label: record.labelUk.slice(0, SEQUENCING_LABEL_MAX) },
+        ],
+      });
       this.notice.set('Додано крок «' + record.labelUk + '».');
       return;
     }

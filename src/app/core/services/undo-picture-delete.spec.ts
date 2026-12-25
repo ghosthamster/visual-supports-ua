@@ -32,6 +32,7 @@ describe('deleting a picture', () => {
       confirmedScaleIds: usage.scaleIds,
       confirmedPassportIds: usage.passportIds,
       confirmedKeyringSetIds: usage.keyringSetIds,
+      confirmedWorksheetIds: usage.worksheetIds,
     });
   };
   const all = () => snapshot(db, ['updatedAt', 'contentEdit']);
@@ -75,6 +76,7 @@ describe('deleting a picture', () => {
       blankPages: 0,
       passportItems: 1,
       tokenBoards: 1,
+      worksheetSteps: 0,
     });
   });
 

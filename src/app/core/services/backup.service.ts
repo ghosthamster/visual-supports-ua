@@ -59,6 +59,7 @@ import { validKeyringSet } from '../keyring';
 import { clearScaleSymbol, validScale, type Scale } from '../scale';
 import { parseDays } from '../week';
 import { validTalkBoard, type TalkBoard } from '../talk-board';
+import { cleanWorksheet, clearWorksheetSymbol, worksheetSymbolIds } from '../worksheet';
 import { APP_DB } from './app-db';
 import {
   MERGE_KIND_KEYS,
@@ -412,6 +413,8 @@ const migrations = new Map<number, (file: BackupFile) => BackupFile>([
   [10, (file) => ({ ...file, schemaVersion: 11 })],
   // Version 12 only adds the optional `cancelled` and `replaces` of board cards.
   [11, (file) => ({ ...file, schemaVersion: 12 })],
+  // Version 13 only adds `worksheets`; older files simply have none.
+  [12, (file) => ({ ...file, schemaVersion: 13 })],
 ]);
 
 function migrate(backup: BackupFile): BackupFile {
@@ -460,7 +463,7 @@ function parseBackup(text: string) {
   try {
     backup = migrate(backup);
     const { settings, boards, stories, talkBoards = [], scales, childProfiles } = backup;
-    const { passports = [], keyringSets = [] } = backup;
+    const { passports = [], keyringSets = [], worksheets = [] } = backup;
     const rawRecordings = backup.recordings ?? [];
     if (
       backup.schemaVersion !== BACKUP_SCHEMA_VERSION ||
@@ -472,6 +475,7 @@ function parseBackup(text: string) {
       !validRecords(scales, validScale) ||
       !validRecords(passports, validPassport) ||
       !validRecords(keyringSets, validKeyringSet) ||
+      !validRecords(worksheets, (sheet) => !!cleanWorksheet(sheet)) ||
       !validBackupRecordings(rawRecordings) ||
       !validRecords(childProfiles, validProfile) ||
       !validRecords(backup.symbols, validSymbol) ||
@@ -523,6 +527,7 @@ function parseBackup(text: string) {
       scales: clean.scales.map(withSafeContentEdit),
       passports: passports.map(withSafeContentEdit),
       keyringSets: keyringSets.map(withSafeContentEdit),
+      worksheets: worksheets.map((sheet) => withSafeContentEdit(cleanWorksheet(sheet)!)),
       childProfiles,
       settings: cleanSettings(settings),
       // Like the shelter pack, never a reason to reject a file: each tile is rebuilt from the
@@ -595,7 +600,14 @@ function clearMissing<T extends { updatedAt: number }>(
 function pruneMissingSymbols<
   D extends Pick<
     ReturnType<typeof parseBackup>,
-    'boards' | 'stories' | 'talkBoards' | 'scales' | 'passports' | 'keyringSets' | 'childProfiles'
+    | 'boards'
+    | 'stories'
+    | 'talkBoards'
+    | 'scales'
+    | 'passports'
+    | 'keyringSets'
+    | 'worksheets'
+    | 'childProfiles'
   >,
 >(data: D, known: ReadonlySet<string>) {
   const boards = data.boards.map((board) =>
@@ -644,6 +656,9 @@ function pruneMissingSymbols<
       if (card.symbolId && !known.has(card.symbolId)) card.symbolId = null;
     }
   }
+  const worksheets = data.worksheets.map((sheet) =>
+    clearMissing(sheet, worksheetSymbolIds(sheet), known, clearWorksheetSymbol),
+  );
   const childProfiles = data.childProfiles.map((profile) => ({
     ...profile,
     favouriteRewardSymbolIds: profile.favouriteRewardSymbolIds.filter((id) => known.has(id)),
@@ -655,6 +670,7 @@ function pruneMissingSymbols<
     scales,
     passports: data.passports,
     keyringSets: data.keyringSets,
+    worksheets,
     childProfiles,
   };
 }
@@ -820,6 +836,7 @@ export class BackupService {
       scales,
       passports,
       keyringSets,
+      worksheets,
       childProfiles,
       settings,
       recordings,
@@ -833,6 +850,7 @@ export class BackupService {
         db.scales.toArray(),
         db.passports.toArray(),
         db.keyringSets.toArray(),
+        db.worksheets.toArray(),
         db.childProfiles.toArray(),
         db.settings.get('app'),
         db.recordings.orderBy('createdAt').reverse().toArray(),
@@ -900,6 +918,7 @@ export class BackupService {
           passports,
           keyringSets,
           kidTiles,
+          worksheets,
         ),
         exportedAt,
         symbols: backupSymbols,
@@ -910,6 +929,7 @@ export class BackupService {
         // Only present when there are any, so other files stay readable by older apps.
         ...(passports.length ? { passports } : {}),
         ...(keyringSets.length ? { keyringSets } : {}),
+        ...(worksheets.length ? { worksheets } : {}),
         ...(kidTiles.length ? { kidHome: { tiles: kidTiles } } : {}),
         childProfiles,
         settings,
@@ -947,6 +967,7 @@ export class BackupService {
       scales,
       passports,
       keyringSets,
+      worksheets,
       symbols,
       childProfiles,
       recordings,
@@ -961,6 +982,7 @@ export class BackupService {
       scales: scales.length,
       passports: passports.length,
       keyringSets: keyringSets.length,
+      worksheets: worksheets.length,
       symbols: symbols.length,
       /** Photos of which the file has only the label. */
       photosMissing: symbols.filter(({ source, imageBlob }) => source === 'photo' && !imageBlob)
@@ -991,6 +1013,7 @@ export class BackupService {
       scales,
       passports,
       keyringSets,
+      worksheets,
       symbols,
       profiles,
       recordings,
@@ -1001,6 +1024,7 @@ export class BackupService {
       this.db.scales.count(),
       this.db.passports.count(),
       this.db.keyringSets.count(),
+      this.db.worksheets.count(),
       this.db.symbols.count(),
       this.db.childProfiles.count(),
       this.db.recordings.count(),
@@ -1012,6 +1036,7 @@ export class BackupService {
       scales,
       passports,
       keyringSets,
+      worksheets,
       symbols,
       profiles,
       recordings,
@@ -1371,8 +1396,8 @@ export class BackupService {
   private async replaceAll(parsed: ParsedBackup): Promise<void> {
     const db = this.db;
     const { symbols, settings } = parsed;
-    const { boards, stories, talkBoards, scales, passports, keyringSets, childProfiles } =
-      pruneMissingSymbols(parsed, new Set(symbols.map(({ id }) => id)));
+    const pruned = pruneMissingSymbols(parsed, new Set(symbols.map(({ id }) => id)));
+    const { boards, stories, talkBoards, scales, passports, keyringSets, childProfiles } = pruned;
     // Downloaded clips are device-local assets and carry no backup data.
     await Promise.all(
       db.tables.filter((table) => table.name !== db.voiceClips.name).map((table) => table.clear()),
@@ -1385,6 +1410,7 @@ export class BackupService {
     await db.scales.bulkPut(scales);
     await db.passports.bulkPut(passports);
     await db.keyringSets.bulkPut(keyringSets);
+    await db.worksheets.bulkPut(pruned.worksheets);
     // The file may carry clips nothing uses; restore only the ones a card, cell, level or page does.
     await db.recordings.bulkPut(
       usedRecordings(parsed.recordings, boards, talkBoards, scales, stories),

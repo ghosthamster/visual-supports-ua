@@ -61,6 +61,7 @@ const STORES = [
   'recordings',
   'passports',
   'keyringSets',
+  'worksheets',
 ] as const;
 type StoreName = (typeof STORES)[number];
 type Dump = Record<StoreName, any[]>;

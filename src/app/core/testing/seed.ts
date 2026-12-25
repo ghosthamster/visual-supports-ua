@@ -15,6 +15,7 @@ import { RecordingRepository } from '../services/recording-repository';
 import { ScaleRepository } from '../services/scale-repository';
 import { StoryRepository } from '../services/story-repository';
 import { TalkBoardRepository } from '../services/talk-board-repository';
+import { WorksheetRepository } from '../services/worksheet-repository';
 import { imageBlob } from './image-fixtures';
 
 /**
@@ -97,6 +98,7 @@ export async function seedRichData(db: AppDb, options: SeedOptions = {}) {
   const scales = TestBed.inject(ScaleRepository);
   const passports = TestBed.inject(PassportRepository);
   const keyrings = TestBed.inject(KeyringRepository);
+  const worksheets = TestBed.inject(WorksheetRepository);
   const profiles = TestBed.inject(ChildProfileRepository);
   const recordings = TestBed.inject(RecordingRepository);
 
@@ -182,6 +184,23 @@ export async function seedRichData(db: AppDb, options: SeedOptions = {}) {
       { symbolId: null, label: 'без картинки' },
     ],
   });
+  const worksheet = await worksheets.create({
+    title: 'Сортування',
+    kind: 'sort',
+    pictures: [PHOTO_ID, 'word:яблуко', PICTOGRAM_ID],
+    settings: {
+      count: 4,
+      labels: true,
+      seed: 1,
+      columns: 2,
+      categories: [
+        { name: 'Наше', image: PHOTO_ID },
+        { name: 'Іграшки', image: PICTOGRAM_ID },
+        { name: '', image: null },
+      ],
+      sorting: { source: 'custom', topics: ['topic:fruit', 'topic:toys', 'topic:clothes'] },
+    },
+  });
   return {
     profile,
     clips,
@@ -191,6 +210,7 @@ export async function seedRichData(db: AppDb, options: SeedOptions = {}) {
     scale,
     passport,
     keyring,
+    worksheet,
   };
 }
 

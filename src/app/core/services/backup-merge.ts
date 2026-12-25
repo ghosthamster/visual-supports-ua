@@ -12,6 +12,7 @@ import {
 import { recordingIdsOf } from '../recording';
 import { MAX_SCALE_TITLE_LENGTH, type Scale } from '../scale';
 import type { TalkBoard } from '../talk-board';
+import { mapWorksheetPictures, MAX_WORKSHEET_TITLE_LENGTH, type Worksheet } from '../worksheet';
 import { titleFromFile } from './record-utils';
 
 /** What to do with every item that is on this device and in the file with different content. */
@@ -150,6 +151,14 @@ export const MERGE_KINDS = {
     title: (set) => set.title,
     markFromFile: (set) => (set.title = titleFromFile(set.title, MAX_KEYRING_TITLE_LENGTH)),
     mapPictures: (set, map) => set.cards.forEach((card) => mapPicture(card, map)),
+    voices: () => [],
+    keepLocalClips: () => undefined,
+  }),
+  worksheets: kind<Worksheet>({
+    table: (db) => db.worksheets,
+    title: (sheet) => sheet.title,
+    markFromFile: (sheet) => (sheet.title = titleFromFile(sheet.title, MAX_WORKSHEET_TITLE_LENGTH)),
+    mapPictures: (sheet, map) => Object.assign(sheet, mapWorksheetPictures(sheet, map)),
     voices: () => [],
     keepLocalClips: () => undefined,
   }),

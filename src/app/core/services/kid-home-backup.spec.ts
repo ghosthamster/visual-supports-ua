@@ -80,7 +80,7 @@ describe('the child screen in backups', () => {
       ...(await exported()),
       schemaVersion: BACKUP_KID_HOME_SCHEMA_VERSION,
       kidHome: {
-        pin: '1234',
+        pin: 'pin-1234',
         tiles: [
           { kind: 'board', boardId, title: '<b>x</b>' },
           createStoryTile('missing'),
@@ -93,7 +93,7 @@ describe('the child screen in backups', () => {
     };
     await backups.importBackup(asFile(file), 'replace');
     expect(kid.tiles()).toEqual([createBoardTile(boardId), createTimerTile(60)]);
-    expect(JSON.stringify({ ...localStorage })).not.toContain('1234');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('pin-1234');
   });
 
   it.each([null, 'x', { tiles: 'x' }, []])(

@@ -120,7 +120,7 @@ export class StorageHealthService {
     if (this.watching || !this.canPersist) return;
     this.watching = true;
     const { boards, stories, talkBoards, scales, passports, keyringSets, childProfiles } = this.db;
-    const { symbols, recordings } = this.db;
+    const { symbols, recordings, worksheets } = this.db;
     const ask = () => {
       if (this.asked || this.kidSession.active()) return;
       // After the write has been queued: the hook itself must not do anything slow.
@@ -134,6 +134,7 @@ export class StorageHealthService {
         scales,
         passports,
         keyringSets,
+        worksheets,
         childProfiles,
         recordings,
       ]) {
@@ -150,7 +151,7 @@ export class StorageHealthService {
 
   private async hasContent(): Promise<boolean> {
     const { boards, stories, talkBoards, scales, passports, keyringSets } = this.db;
-    const { childProfiles, recordings, symbols } = this.db;
+    const { childProfiles, recordings, symbols, worksheets } = this.db;
     const counts = await Promise.all([
       boards.count(),
       stories.count(),
@@ -158,6 +159,7 @@ export class StorageHealthService {
       scales.count(),
       passports.count(),
       keyringSets.count(),
+      worksheets.count(),
       childProfiles.count(),
       recordings.count(),
       symbols.where('source').equals('photo').count(),

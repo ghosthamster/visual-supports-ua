@@ -39,12 +39,14 @@ export class SymbolInUseError extends Error implements SymbolUsage {
   readonly scales: number;
   readonly passports: number;
   readonly keyringSets: number;
+  readonly worksheets: number;
   readonly boardIds: readonly string[];
   readonly storyIds: readonly string[];
   readonly talkBoardIds: readonly string[];
   readonly scaleIds: readonly string[];
   readonly passportIds: readonly string[];
   readonly keyringSetIds: readonly string[];
+  readonly worksheetIds: readonly string[];
 
   constructor({
     boardIds,
@@ -53,9 +55,10 @@ export class SymbolInUseError extends Error implements SymbolUsage {
     scaleIds,
     passportIds,
     keyringSetIds,
+    worksheetIds,
   }: SymbolUsage) {
     super(
-      'Цей символ використовується на дошках, у соціальних історіях, на дошках спілкування, у шкалах, у паспортах дітей або в наборах карток на брелок.',
+      'Цей символ використовується на дошках, у соціальних історіях, на дошках спілкування, у шкалах, у паспортах дітей, у наборах карток на брелок або в збережених завданнях.',
     );
     this.boardIds = [...boardIds];
     this.storyIds = [...storyIds];
@@ -63,12 +66,14 @@ export class SymbolInUseError extends Error implements SymbolUsage {
     this.scaleIds = [...scaleIds];
     this.passportIds = [...passportIds];
     this.keyringSetIds = [...keyringSetIds];
+    this.worksheetIds = [...worksheetIds];
     this.boards = boardIds.length;
     this.stories = storyIds.length;
     this.talkBoards = talkBoardIds.length;
     this.scales = scaleIds.length;
     this.passports = passportIds.length;
     this.keyringSets = keyringSetIds.length;
+    this.worksheets = worksheetIds.length;
   }
 }
 
@@ -80,6 +85,7 @@ export interface DeleteSymbolOptions {
   confirmedScaleIds?: readonly string[];
   confirmedPassportIds?: readonly string[];
   confirmedKeyringSetIds?: readonly string[];
+  confirmedWorksheetIds?: readonly string[];
 }
 
 /** What was replaced can be undone; nothing here is a picture, so it costs next to no memory. */
@@ -413,7 +419,14 @@ export class SymbolLibraryService implements OnDestroy {
     const places = forEachOwner((key) =>
       items[key].reduce((sum, item) => sum + SYMBOL_OWNERS[key].places(item, id), 0),
     );
-    const loss = { blankCards: 0, voices: 0, blankPages: 0, passportItems: 0, tokenBoards: 0 };
+    const loss = {
+      blankCards: 0,
+      voices: 0,
+      blankPages: 0,
+      passportItems: 0,
+      tokenBoards: 0,
+      worksheetSteps: 0,
+    };
     for (const key of SYMBOL_USAGE_KEYS) {
       for (const item of items[key]) {
         const lost = SYMBOL_OWNERS[key].loses?.(item, id) ?? {};
@@ -441,6 +454,7 @@ export class SymbolLibraryService implements OnDestroy {
       scaleIds: options.confirmedScaleIds ?? [],
       passportIds: options.confirmedPassportIds ?? [],
       keyringSetIds: options.confirmedKeyringSetIds ?? [],
+      worksheetIds: options.confirmedWorksheetIds ?? [],
     };
     const { symbols, childProfiles, recordings } = this.db;
     const tables = [...ownerTables(this.db), symbols, recordings, childProfiles];

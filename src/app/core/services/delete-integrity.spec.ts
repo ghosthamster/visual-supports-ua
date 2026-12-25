@@ -71,6 +71,7 @@ describe('delete and duplicate integrity', () => {
       confirmedScaleIds: usage.scaleIds,
       confirmedPassportIds: usage.passportIds,
       confirmedKeyringSetIds: usage.keyringSetIds,
+      confirmedWorksheetIds: usage.worksheetIds,
     });
   }
 

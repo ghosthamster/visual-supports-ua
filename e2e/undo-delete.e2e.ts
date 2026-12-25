@@ -123,6 +123,21 @@ const KINDS: Kind[] = [
     }),
   },
   {
+    store: 'worksheets',
+    list: '/activities',
+    thing: 'завдання',
+    returned: 'Завдання повернуто.',
+    // «Мої завдання» once there are some.
+    heading: 'авдання',
+    card: '.saved-card',
+    item: (title) => ({
+      title,
+      kind: 'pairs',
+      pictures: [PHOTO, 'word:кіт', 'word:собака'],
+      settings: { count: 3, labels: true, seed: 1, words: false },
+    }),
+  },
+  {
     store: 'passports',
     list: '/passports',
     thing: 'паспорт',
@@ -204,6 +219,10 @@ async function seed(page: Page, kind: Kind, titles = TITLES): Promise<void> {
     },
   );
   await page.reload();
+  // «Мої завдання» stands above the form of the page, so a long list starts short.
+  if (kind.store === 'worksheets' && titles.length > 4) {
+    await page.getByRole('button', { name: /^Показати всі/ }).click();
+  }
   await expect(cards(page, kind)).toHaveCount(titles.length);
 }
 
@@ -446,7 +465,8 @@ for (const kind of KINDS) {
         await expect(undoButton(page, kind)).toBeFocused();
         await expectUncovered(page, undoButton(page, kind));
         await expectUncovered(page, page.getByRole('button', { name: 'Сховати', exact: true }));
-        expect(await covered(page, 'main input')).toEqual([]);
+        // The form under «Мої завдання» can be scrolled clear of the offer; a search stays at the top.
+        expect(await covered(page, 'main input:not(.controls input)')).toEqual([]);
         expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
         await scrollToEnd(page);
         const last = `:nth-last-child(1 of ${kind.card})`;
