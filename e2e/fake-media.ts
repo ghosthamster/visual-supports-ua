@@ -47,6 +47,8 @@ export async function mockMedia(page: Page, mic: Mic = 'ok') {
       const play = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
         Reflect.get(window, 'recordPlayed')(this.src.slice(0, 5));
+        // A test machine has no loudspeaker: Firefox then stops a clip with an error, unless it is silent.
+        this.volume = 0;
         return play.call(this);
       };
       const micStops = (): number => Reflect.get(window, '__tracksStopped') ?? 0;
