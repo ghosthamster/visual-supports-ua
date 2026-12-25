@@ -133,6 +133,33 @@ describe('BoardRepository', () => {
     await expect(repo.rename(copy.id, 'нова')).rejects.toThrow('Дошку не знайдено');
   });
 
+  it('copies a board for several children at once: all copies or none', async () => {
+    const profiles = TestBed.inject(ChildProfileRepository);
+    const ids: string[] = [];
+    for (const displayName of ['Лев', 'Соня', 'Тимко'])
+      ids.push(
+        (await profiles.create({ displayName, boardColor: '#ffffff', preferredSymbolSize: 'M' }))
+          .id,
+      );
+    const [lev, sonia, tymko] = ids;
+    const created = await repo.create('schedule', { childProfileId: lev });
+    const board = await repo.setDone(created, 0, true);
+    await expect(repo.duplicateForEach(board.id, [sonia, 'gone'])).rejects.toThrow('Профіль');
+    expect(await repo.list()).toHaveLength(1);
+
+    await repo.duplicate(board.id, tymko);
+    // A child asked for twice gets one copy.
+    const copies = await repo.duplicateForEach(board.id, [sonia, tymko, sonia]);
+    expect(copies.map(({ title, childProfileId }) => [title, childProfileId])).toEqual([
+      [board.title, sonia],
+      [board.title + ' (копія)', tymko],
+    ]);
+    expect(copies.every((copy) => copy.items.every((item) => !item.done))).toBe(true);
+    expect(new Set(copies.map(({ id }) => id)).size).toBe(2);
+    expect(await repo.get(copies[1].id)).toEqual(copies[1]);
+    expect(await repo.get(board.id)).toEqual(board);
+  });
+
   it('patches only done flags so a concurrent title edit survives', async () => {
     const board = await repo.create('schedule');
     const renamed = await repo.rename(board.id, 'Нова назва');

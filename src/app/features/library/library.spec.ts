@@ -17,7 +17,13 @@ describe('Library', () => {
   let fixture: ComponentFixture<Library>;
   let root: HTMLElement;
   const boards = new BehaviorSubject<Board[]>([]);
-  const repo = { boards, create: vi.fn(), rename: vi.fn(), duplicate: vi.fn(), delete: vi.fn() };
+  const repo = {
+    boards,
+    create: vi.fn(),
+    rename: vi.fn(),
+    duplicateForEach: vi.fn(),
+    delete: vi.fn(),
+  };
   const templateService = { create: vi.fn() };
   const symbols = {
     pictureWords: of(new Map([['a', 'чистити зуби']])),
@@ -396,15 +402,15 @@ describe('Library', () => {
     };
     await click('•••');
     await click('Дублювати');
-    expect(repo.duplicate).not.toHaveBeenCalled();
+    expect(repo.duplicateForEach).not.toHaveBeenCalled();
     const choices = [...root.querySelectorAll('app-copy-for-dialog .choices button')];
-    expect(choices.map((choice) => choice.textContent)).toEqual([
+    expect(choices.map((choice) => choice.textContent!.trim())).toEqual([
       'Соня',
       'Лев (ще одна копія)',
       'Без профілю',
     ]);
     await click('Соня');
-    expect(repo.duplicate).toHaveBeenCalledWith('one', 's');
+    expect(repo.duplicateForEach).toHaveBeenCalledWith('one', ['s']);
     await click('•••');
     await click('Перейменувати');
     enter(root, 'article input', ' ');

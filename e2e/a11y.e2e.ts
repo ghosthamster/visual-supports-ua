@@ -719,7 +719,7 @@ for (const theme of ['day', 'night', 'contrast']) {
       [THEME_STORAGE_KEY, theme],
     );
     await seedChildren(page, {
-      children: { m: 'Максим', s: 'Соня' },
+      children: { m: 'Максим', s: 'Соня', t: 'Тимко' },
       boards: Array.from({ length: 10 }, (_, i) => ({
         id: `b${i}`,
         title: `Дошка ${i}`,
@@ -735,6 +735,9 @@ for (const theme of ['day', 'night', 'contrast']) {
     await page.getByRole('button', { name: 'Інші дії для «Дошка 1»' }).click();
     await page.getByRole('button', { name: 'Дублювати' }).click();
     await expect(page.getByRole('dialog', { name: 'Для кого копія?' })).toBeVisible();
+    await expectNoSeriousViolations(page);
+    await page.getByRole('button', { name: 'Кільком дітям одразу' }).click();
+    await page.getByRole('checkbox', { name: 'Соня' }).check();
     await expectNoSeriousViolations(page);
     await page.goto('/board/b1/edit');
     await expect(page.getByLabel('Профіль дитини')).toHaveValue('m');

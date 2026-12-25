@@ -148,6 +148,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     with a new picture, and then so is the clip.
   - A copy of a board or story may be for another child (`duplicate(id, copyFor)`, asked by
     `<app-copy-for-dialog>` only where profiles exist). It starts without ticks, tokens or a choice.
+    Copies for several children go through `duplicateForEach`: one transaction, all copies or none.
     The app never puts a child's name into a title: titles are shared, names are not.
   - Every repository deletes through `deleteWithUndo` (`core/services/undo-delete.ts`), which returns
     the way back: a function holding the only copy, with in-memory clips. It never overwrites an item

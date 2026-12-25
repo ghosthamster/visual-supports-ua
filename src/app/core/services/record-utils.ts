@@ -1,3 +1,6 @@
+import type { EntityTable } from 'dexie';
+import type { ChildProfile } from '../models';
+
 export function newId(): string {
   if (crypto.randomUUID) return crypto.randomUUID();
 
@@ -52,6 +55,44 @@ export function copyTitleFor(
   const taken =
     original.childProfileId === childProfileId || siblings.some((other) => other.title === title);
   return taken ? title + COPY_SUFFIX : title;
+}
+
+/** What a copy does not take from its original. */
+export interface CopyOwn {
+  title: string;
+  childProfileId?: string;
+}
+
+/**
+ * Makes one copy for each entry of `copyFor`; the caller stores them. Call it inside a transaction
+ * on both tables: a child deleted meanwhile stops all the copies.
+ */
+export async function copiesForEach<T extends CopyOwn & { id: string }>(
+  original: T,
+  copyFor: readonly CopyFor[],
+  table: EntityTable<T, 'id'>,
+  childProfiles: EntityTable<ChildProfile, 'id'>,
+  make: (own: CopyOwn, index: number) => T,
+): Promise<T[]> {
+  const owners = [
+    ...new Set(copyFor.map((id) => (id === undefined ? original.childProfileId : id || undefined))),
+  ];
+  const asked = [...new Set(copyFor.filter((id): id is string => !!id))];
+  const found = await childProfiles.where(':id').anyOf(asked).primaryKeys();
+  if (found.length < asked.length) throw new Error('Профіль не знайдено.');
+  // One pass over the table, however many children there are.
+  const siblings = await table.filter((other) => owners.includes(other.childProfileId)).toArray();
+  return owners.map((childProfileId, index) => {
+    const own: CopyOwn = {
+      title: copyTitleFor(
+        original,
+        childProfileId,
+        siblings.filter((other) => other.childProfileId === childProfileId),
+      ),
+    };
+    if (childProfileId) own.childProfileId = childProfileId;
+    return make(own, index);
+  });
 }
 
 const FROM_FILE_SUFFIX = ' (з файлу)';

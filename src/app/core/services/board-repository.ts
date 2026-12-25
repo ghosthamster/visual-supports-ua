@@ -7,7 +7,7 @@ import { isCancelled } from '../plan-change';
 import { parseDays, resetProgress, resizeWeek, usualBoard } from '../week';
 import { boardRecordingIds, type RecordingRecord, withoutRecording } from '../recording';
 import { APP_DB } from './app-db';
-import { type CopyFor, copyTitleFor, newId } from './record-utils';
+import { copiesForEach, type CopyFor, newId } from './record-utils';
 import {
   recordingCleanupTables,
   retireRecordings,
@@ -370,28 +370,30 @@ export class BoardRepository {
    * choice, and with the usual plan; the teacher's recordings, if any, are shared with it.
    */
   async duplicate(id: string, copyFor?: CopyFor): Promise<Board> {
+    return (await this.duplicateForEach(id, [copyFor]))[0];
+  }
+
+  /** One copy for each child, as {@link duplicate} makes it: all of them or none. */
+  async duplicateForEach(id: string, copyFor: readonly CopyFor[]): Promise<Board[]> {
     const { boards, childProfiles } = this.db;
     return this.db.transaction('rw', this.referenceTables(), async () => {
       const board = usualBoard(await this.withoutDeadReferences(await this.requireBoard(id)));
-      if (copyFor && !(await childProfiles.get(copyFor))) throw new Error('Профіль не знайдено.');
-      const childProfileId = copyFor === undefined ? board.childProfileId : (copyFor ?? undefined);
-      const siblings = await boards
-        .filter((other) => other.childProfileId === childProfileId)
-        .toArray();
       const now = Date.now();
-      const copy: Board = {
-        ...withoutContentEdit(board),
-        id: newId(),
-        title: copyTitleFor(board, childProfileId, siblings),
-        items: resetProgress(board),
-        createdAt: now,
-        updatedAt: now,
-      };
-      if (board.reward) copy.reward = { ...board.reward, done: false };
-      if (childProfileId) copy.childProfileId = childProfileId;
-      else delete copy.childProfileId;
-      await boards.add(copy);
-      return copy;
+      const copies = await copiesForEach(board, copyFor, boards, childProfiles, (own, index) => {
+        const copy: Board = {
+          ...withoutContentEdit(board),
+          ...own,
+          id: newId(),
+          items: resetProgress(board),
+          createdAt: now - index, // The list shows the newest first: keep the order of the children.
+          updatedAt: now - index,
+        };
+        if (board.reward) copy.reward = { ...board.reward, done: false };
+        if (!own.childProfileId) delete copy.childProfileId;
+        return copy;
+      });
+      await boards.bulkAdd(copies);
+      return copies;
     });
   }
 
