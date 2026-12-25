@@ -83,6 +83,40 @@ describe('CountRun', () => {
     expect(wakeLock.acquire).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['the page is turned', () => window.dispatchEvent(new Event('resize'))],
+    ['the window loses the focus', () => window.dispatchEvent(new Event('blur'))],
+    ['the page is hidden', () => document.dispatchEvent(new Event('visibilitychange'))],
+    [
+      'the finger slides off',
+      () =>
+        button('Забрати').dispatchEvent(
+          new MouseEvent('pointermove', { bubbles: true, clientX: 0, clientY: -40 }),
+        ),
+    ],
+  ])('gives up a hold when %s', (_name, happens) => {
+    create();
+    button('Забрати').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    vi.advanceTimersByTime(HOLD_MS - 100);
+    happens();
+    vi.advanceTimersByTime(HOLD_MS);
+    fixture.detectChanges();
+    expect(last.left).toBe(3);
+    hold('Забрати');
+    expect(last.left).toBe(2);
+  });
+
+  it('a finger that only rolls a little still holds', () => {
+    create();
+    button('Забрати').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    button('Забрати').dispatchEvent(
+      new MouseEvent('pointermove', { bubbles: true, clientX: 5, clientY: -5 }),
+    );
+    vi.advanceTimersByTime(HOLD_MS);
+    fixture.detectChanges();
+    expect(last.left).toBe(2);
+  });
+
   it('goes on after a reload; the first touch allows the sound again', () => {
     create({
       pieces: 5,

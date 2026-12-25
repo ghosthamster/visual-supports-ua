@@ -192,6 +192,35 @@ test('the timer tile of a child stays a timer when the adult uses the countdown'
   await expect(take(page)).toHaveCount(0);
 });
 
+for (const [width, height] of [
+  [320, 640],
+  [844, 390],
+]) {
+  test(`a long word stays whole at ${width}×${height} with 200 % text`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    // As a reload finds it: the longest word of the dictionary.
+    await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find((one) =>
+        sessionStorage.getItem(one)!.includes('"count"'),
+      )!;
+      const run = JSON.parse(sessionStorage.getItem(key)!);
+      run.look.then.label = 'різнокольоровий';
+      addEventListener('pagehide', () => sessionStorage.setItem(key, JSON.stringify(run)));
+    });
+    await page.reload();
+    await expect(page.locator('.then figcaption')).toHaveText('різнокольоровий');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    const lines = () =>
+      page.locator('.then figcaption').evaluate((caption) => {
+        const words = document.createRange();
+        words.selectNodeContents(caption);
+        return words.getClientRects().length;
+      });
+    await expect.poll(lines).toBe(1);
+  });
+}
+
 test.describe('with a finger', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -202,6 +231,17 @@ test.describe('with a finger', () => {
     const box = (await take(page).boundingBox())!;
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const input = await page.context().newCDPSession(page);
+
+    // Slid off the button: the adult has changed their mind.
+    await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await input.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: point.x, y: point.y - 200 }],
+    });
+    await page.waitForTimeout(1000);
+    await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await showsLeft(page, 5, 5);
+
     await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await showsLeft(page, 4, 5);
     await page.waitForTimeout(1000);
