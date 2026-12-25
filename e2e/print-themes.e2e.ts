@@ -115,7 +115,7 @@ for (const [name, open, sheet] of VIEWS) {
 test('worksheets', async ({ page }) => {
   await page.goto('/activities');
   const kinds = page.getByRole('group', { name: 'Вид завдання' }).getByRole('button');
-  await expect(kinds).toHaveCount(8);
+  await expect(kinds).toHaveCount(9);
   for (const kind of await kinds.all()) {
     await kind.click();
     await expectSameInThemes(page, '.print-sheet');

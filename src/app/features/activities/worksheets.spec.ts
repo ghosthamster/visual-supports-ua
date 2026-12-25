@@ -10,6 +10,7 @@ import {
   STARTER,
   STORAGE_KEY,
   TYPES,
+  WORK_SIGNS,
   vocabularyPicture,
   withPictures,
 } from './activity-config';
@@ -54,7 +55,11 @@ describe('worksheet settings and page composition', () => {
       void lists;
       storage.setItem(STORAGE_KEY, JSON.stringify(old));
       const config = loadConfig(storage);
-      for (const { id } of TYPES) expect(picturesOf(config, id)).toEqual(['word:кіт', 'photo:1']);
+      for (const { id } of TYPES) {
+        // «Моя робота» is newer than the common list and starts with simple signs.
+        const start = id === 'work' ? WORK_SIGNS[0].keys : ['word:кіт', 'photo:1'];
+        expect(picturesOf(config, id)).toEqual(start);
+      }
     } finally {
       storage.removeItem(STORAGE_KEY);
     }

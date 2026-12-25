@@ -196,6 +196,29 @@ describe('ImportPage', () => {
     });
   });
 
+  it.each([
+    ['word:перерва', false],
+    ['word:немає такого слова', true],
+  ])('previews «Моя робота» with «Потім» %s', async (then, incomplete) => {
+    const payload = buildWorksheetSharePayload(
+      {
+        title: 'Моя робота',
+        kind: 'work',
+        pictures: ['word:коло', 'word:квадрат'],
+        settings: { count: 2, labels: true, seed: 1, work: { then, direction: 'down' } },
+      },
+      [],
+      { includePhotos: false },
+    ).payload;
+    await open(await encodeLinkParam(payload));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent!.includes('може відрізнятися від надісланого')).toBe(incomplete);
+      expect(root.querySelectorAll('.work-card')).toHaveLength(incomplete ? 0 : 2);
+      expect(root.textContent).toContain(incomplete ? 'Виберіть малюнок «Потім»' : 'перерва');
+    });
+  });
+
   it('saves a copy and opens the editor', async () => {
     await open(await link());
     root.querySelector<HTMLButtonElement>('button.primary')!.click();

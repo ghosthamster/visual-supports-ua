@@ -130,7 +130,8 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
   - Backups carry a schema number chosen by content (`backupSchemaVersionFor`: 8 when passports
     exist, 9 when keyrings exist, 10 when child-screen tiles are chosen, 11 when a board card has a
     recording, 12 when a step is cancelled, 13 when worksheets are saved, 14 when a child has own
-    child-screen tiles).
+    child-screen tiles, 15 when a worksheet of the kind `work` is saved). An older app calls an unknown
+    kind of worksheet a damaged file, so a new kind needs the next number.
   - `kidHome` in a backup holds only the child screen's tiles, each rebuilt from known fields; tiles
     whose item is missing are dropped. A merge keeps this device's own tiles when it has any; a full
     restore takes the file's. Session state, and any PIN added later, must never go into a file.
@@ -221,7 +222,10 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     never touched by opening or saving one. `WorksheetSession` stores the opened one, and says so when
     another tab changed or deleted it. A new setting of a kind needs a default in `cleanWorksheet`, or
     older backups and worksheets are refused. Only picture ids count as uses of a picture: the
-    `word:` keys are words of the dictionary.
+    `word:` keys are words of the dictionary. A picture kept in a setting (`work.then`) joins `pictureKeys` and
+    `mapWorksheetPictures`.
+  - «Моя робота» (`work`) is laid out in mm: `workCell` gives the side of a card and of its place on the strip,
+    `e2e/work-system.e2e.ts` checks the fit. Its signs must differ by more than colour.
   - The child screen has one common set of tiles, and a child (profile) may have an own one
     (`KidHomeStore.sets`, `kidHomeSets` in a backup). A child without one has the common tiles, and the
     first change on `/kid/setup` makes an own set, so the common one never changes by accident.

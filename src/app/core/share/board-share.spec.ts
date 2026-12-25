@@ -975,6 +975,7 @@ describe('shared worksheets', () => {
       },
     },
     connect: { connect: { letterCase: 'lower', answerKey: true } },
+    work: { work: { then: photo.id, direction: 'across' } },
   };
   const sheet = (kind: Kind): WorksheetContent => ({
     title: 'Для групи',
@@ -997,7 +998,9 @@ describe('shared worksheets', () => {
     expect(decodeShareFile(encodeShareFile(payload))).toEqual(payload);
 
     const light = build(sheet(kind), false);
-    expect(light.photoSlots).toBe(kind === 'sort' ? 2 : kind === 'colour' ? 0 : 1);
+    expect(light.photoSlots).toBe(
+      kind === 'colour' ? 0 : kind === 'sort' || kind === 'work' ? 2 : 1,
+    );
     expect(JSON.stringify(light.payload)).not.toContain('photo:');
     expect(await decodeLinkParam(await encodeLinkParam(light.payload))).toEqual(light.payload);
     // Colouring has no photo to refuse.
@@ -1048,6 +1051,18 @@ describe('shared worksheets', () => {
     expect(validateReceivedShare(JSON.parse(JSON.stringify(hostile)))).toEqual(payload);
   });
 
+  it('sends «Потім» when it is not among the signs, and leaves it empty without its photo', () => {
+    const work = sheet('work');
+    work.pictures = ['word:коло', 'word:квадрат'];
+    const full = build(work).payload;
+    expect(full.symbols.map(({ id }) => id)).toEqual([photo.id]);
+    expect(full.worksheet.settings.work!.then).toBe(photo.id);
+    const light = build(work, false);
+    expect(light.photoSlots).toBe(1);
+    expect(light.payload.worksheet.settings.work).toEqual({ then: null, direction: 'across' });
+    expect(decodeShareFile(encodeShareFile(light.payload))).toEqual(light.payload);
+  });
+
   it('says «newer version» about a kind it does not know', async () => {
     const newer = rawSheet('pairs');
     newer.worksheet.kind = 'maze';
@@ -1079,6 +1094,9 @@ describe('shared worksheets', () => {
         (v) =>
           (v.worksheet.settings.sequencing.customSteps = Array(7).fill(step('word:кіт', 'кіт'))),
       ],
+      ['work', (v) => (v.worksheet.settings.work.then = 'arasaac:999')],
+      ['work', (v) => (v.worksheet.settings.work.direction = 'up')],
+      ['work', (v) => delete v.worksheet.settings.work],
       ['pairs', (v) => v.symbols.push(v.symbols[0])],
       ['pairs', (v) => (v.symbols[0].id = 'arasaac:1')],
     ];
