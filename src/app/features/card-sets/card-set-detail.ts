@@ -108,6 +108,7 @@ export class CardSetDetail {
     const missing = this.enabledCards().filter(({ imageUrl }) => failed?.has(imageUrl)).length;
     return missing ? this.missingNote(missing) : '';
   });
+  protected readonly missingAdvice = 'Щоб картки були з малюнками, відкрийте набір з інтернетом.';
   protected readonly missingRoom = computed(() => this.missingNote(this.totalCount()));
 
   constructor() {
@@ -135,7 +136,7 @@ export class CardSetDetail {
   }
 
   private missingNote(missing: number): string {
-    return `Малюнки цього набору ще не завантажені: ${missing} із ${this.enabledCount()}. Відкрийте набір з інтернетом, перш ніж друкувати.`;
+    return `Малюнки цього набору ще не завантажені: ${missing} із ${this.enabledCount()}.`;
   }
 
   private resolveStorage(): Storage | null {

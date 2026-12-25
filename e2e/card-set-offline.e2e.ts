@@ -29,10 +29,17 @@ for (const [width, height] of [
     await page.evaluate(() => document.fonts.ready);
     await expect(hint).toBeVisible();
     const before = await top();
+    // The place kept for the longer note is no hole under the hint: less than two lines of it.
+    const spare = await page.locator('.print-notes').evaluate((notes) => {
+      const text = document.createRange();
+      text.selectNodeContents(notes.querySelector('app-print-hint')!);
+      return notes.getBoundingClientRect().height - text.getBoundingClientRect().height;
+    });
+    expect(spare).toBeLessThan(50);
 
     fail();
     await expect(note).toHaveText(
-      'Малюнки цього набору ще не завантажені: 16 із 16. Відкрийте набір з інтернетом, перш ніж друкувати.',
+      'Малюнки цього набору ще не завантажені: 16 із 16. Щоб картки були з малюнками, відкрийте набір з інтернетом.',
     );
     await expect(hint).toBeHidden();
     expect(await top()).toBeCloseTo(before, 0);

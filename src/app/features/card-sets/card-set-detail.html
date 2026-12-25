@@ -55,8 +55,13 @@
       <!-- One place for both, as high as the taller one: the page stays still when they change. -->
       <div class="print-notes">
         <app-print-hint [class.is-covered]="!!missingText()" />
-        <p class="missing-note missing-note--room" aria-hidden="true">{{ missingRoom() }}</p>
-        <p class="missing-note" id="missing-note" role="status">{{ missingText() }}</p>
+        <p class="missing-note missing-note--room" aria-hidden="true">
+          {{ missingRoom() }} {{ missingAdvice }}
+        </p>
+        <!-- Only the advice is announced: the number changes with every picture that fails. -->
+        <p class="missing-note" id="missing-note">
+          {{ missingText() }} <span role="status">{{ missingText() && missingAdvice }}</span>
+        </p>
       </div>
     </header>
 

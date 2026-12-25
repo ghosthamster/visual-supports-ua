@@ -19,6 +19,7 @@ import { paginateCards } from './card-sets.print';
   templateUrl: './card-sets-print-pages.html',
   styleUrl: './card-sets-print-pages.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:online)': 'forgetAbsent()' },
 })
 export class CardSetsPrintPages {
   readonly cards = input.required<readonly CardSetItem[]>();
@@ -51,6 +52,15 @@ export class CardSetsPrintPages {
     if (loaded) failed.delete(url);
     else failed.add(url);
     this.failed.set(failed);
+  }
+
+  /**
+   * A card switched off has no picture here that would be asked for again. When it comes back, its
+   * picture loads anew, so it must not count as missing until that fails too.
+   */
+  protected forgetAbsent(): void {
+    const present = new Set(this.cards().map(({ imageUrl }) => imageUrl));
+    this.failed.update((failed) => new Set([...failed].filter((url) => present.has(url))));
   }
 
   protected formatLabel(label: string): string {
