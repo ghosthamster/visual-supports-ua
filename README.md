@@ -23,7 +23,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Visual boards (`/`, `/templates`):** first-then («Спочатку → Потім»), daily schedules
   («Розклад дня», with check-off and step-by-step «По одному кроку» show modes), 5- or 7-day
   weekly schedules («Тиждень»), token boards («Жетони»), and choice boards («Вибір»). The
-  «Готові дошки» gallery (`/templates`) provides **61 ready-made board templates** in 9 groups
+  «Готові дошки» gallery (`/templates`) provides **62 ready-made board templates** in 9 groups
   (6 featured on `/`). A teacher or parent can record their own voice for a card (not on token
   boards): the child hears it on a tap in show mode, and a schedule's steps also in the game «Що
   спочатку?». When the plan changes («Змінити план» in a card of a schedule or a week), a step can be
@@ -169,7 +169,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   set or switched off in it are remembered on the device; «Повернути початковий набір» resets it.
   For a classroom: «Правила класу», «Прохання на уроці» (desk cards), «Предмети НУШ: 1–4 класи» and «Підписи для
   полиць і зон класу».
-- **Classroom & child tools:** visual timer (`/timer`, goes on after a reload), child-facing home screen (`/kid`,
+- **Classroom & child tools:** visual timer (`/timer`, goes on after a reload; its second mode «Відлік без хвилин» is a 5-4-3-2-1 or 3-2-1
+  countdown for when nobody can promise minutes: the adult holds a button to take each square away, then what comes
+  next is shown large; also as strips on A4 paper), child-facing home screen (`/kid`,
   «Дитячий екран», where a finished item leads back to the tiles) with guarded exit that the installed app reopens after a relaunch (its tiles go
   into backups, schema 10; a child with a profile may have tiles of their own instead of the common ones,
   schema 14; an empty setup page offers games, the timer and ready boards and stories

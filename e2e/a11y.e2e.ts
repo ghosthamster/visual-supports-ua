@@ -584,6 +584,27 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('countdown without a clock: choices, paper strips, start and end', async ({ page }) => {
+      await page.goto('/timer');
+      await page.getByRole('button', { name: 'Відлік без хвилин' }).click();
+      await page.getByRole('button', { name: '3', exact: true }).click();
+      await page.getByRole('button', { name: 'обід', exact: true }).click();
+      await expect(page.locator('app-print-sheet')).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await page.getByRole('button', { name: 'Почати відлік' }).click();
+      const take = page.getByRole('button', { name: /^Забрати один/ });
+      await take.focus();
+      for (const left of [2, 1, 0]) {
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Enter');
+        await expect(page.locator('.piece:not(.is-taken)')).toHaveCount(left);
+        if (left === 2) await expectNoSeriousViolations(page);
+        await page.waitForTimeout(1050);
+      }
+      await expect(page.locator('.done')).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test('social story editor, reader, and print', async ({ page }) => {
       await page.goto('/stories');
       await page.getByRole('button', { name: /^Я мию руки/ }).click();

@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  DOCUMENT,
   ElementRef,
   inject,
   signal,
@@ -16,12 +17,17 @@ import { ShowBoard } from '../boards/show-board/show-board';
 import { ShowSoundService } from '../boards/show-sound.service';
 import { VocabularyService } from '../../core/services/vocabulary.service';
 import { KidSession } from '../kid-home/kid-session';
+import { CountRun } from './count-run';
+import { loadCountRun, saveCountRun, type CountRunState } from './count-session';
+import { CountStrip } from './count-strip';
+import { PrintHint } from '../boards/print-hint/print-hint';
 import {
   clampSeconds,
   buildThenOptions,
   loadTimerSettings,
   MAX_SECONDS,
   MIN_SECONDS,
+  PIECE_COUNTS,
   PRESET_MINUTES,
   pictogramThumbUrl,
   pictogramUrl,
@@ -29,7 +35,9 @@ import {
   searchThenOptions,
   TIMER_COLORS,
   type ThenOption,
+  type PieceCount,
   type TimerColor,
+  type TimerMode,
   type TimerSettings,
 } from './timer-settings';
 import { spokenDuration } from './timer-clock';
@@ -44,10 +52,10 @@ function parseDurationParam(raw: string | null | undefined): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? clampSeconds(parsed) : null;
 }
 
-/** «Таймер»: teacher setup, then the full-screen visual timer. */
+/** «Таймер»: teacher setup, then the full-screen visual timer or the countdown without a clock. */
 @Component({
   selector: 'app-timer-page',
-  imports: [ShowBoard, TimerRun],
+  imports: [CountRun, CountStrip, PrintHint, ShowBoard, TimerRun],
   providers: [ShowSoundService],
   templateUrl: './timer-page.html',
   styleUrl: './timer-page.scss',
@@ -59,7 +67,10 @@ export class TimerPage {
   private readonly router = inject(Router, { optional: true });
   private readonly kidSession = inject(KidSession);
 
+  private readonly window = inject(DOCUMENT).defaultView;
+
   protected readonly presets = PRESET_MINUTES;
+  protected readonly pieceCounts = PIECE_COUNTS;
   protected readonly colors = TIMER_COLORS;
   protected readonly settings = signal<TimerSettings>(loadTimerSettings());
   private readonly fromKidParam = signal(this.route?.snapshot.queryParamMap.get('from') === 'kid');
@@ -69,13 +80,16 @@ export class TimerPage {
   );
   protected readonly runSettings = computed<TimerSettings>(() => {
     const base = this.settings();
-    const duration = this.kidDurationSec();
-    return this.fromKid() && duration !== null ? { ...base, durationSec: duration } : base;
+    if (!this.fromKid()) return base;
+    // A child opens a tile alone, and only an adult can move the countdown on.
+    return { ...base, mode: 'clock', durationSec: this.kidDurationSec() ?? base.durationSec };
   });
+  protected readonly counting = computed(() => this.runSettings().mode === 'count');
   protected readonly running = signal(false);
   protected readonly query = signal('');
   /** The timer that was on screen before a reload. */
   protected readonly resume = signal<TimerRunState | null>(null);
+  protected readonly resumeCount = signal<CountRunState | null>(null);
   /** Who started the timer on screen: the teacher, or a child tile of one length. */
   private owner = '';
   private readonly startButton = viewChild<ElementRef<HTMLButtonElement>>('startButton');
@@ -102,6 +116,11 @@ export class TimerPage {
       this.fromKidParam.set(fromKidParam);
       this.kidDurationSec.set(parseDurationParam(params.get('duration')));
       if (this.running()) return;
+      const count = reloaded && !this.fromKid() ? loadCountRun() : null;
+      if (count) {
+        this.launchCount(count);
+        return;
+      }
       const saved = reloaded ? loadTimerRun(this.currentOwner()) : null;
       if (saved || this.fromKid()) this.launch(false, saved);
     });
@@ -151,6 +170,18 @@ export class TimerPage {
     return pictogramUrl(id);
   }
 
+  protected setMode(mode: TimerMode): void {
+    this.patch({ mode });
+  }
+
+  protected setPieces(pieces: PieceCount): void {
+    this.patch({ pieces });
+  }
+
+  protected print(): void {
+    this.window?.print();
+  }
+
   protected setPreset(minutes: number): void {
     this.patch({ durationSec: minutes * 60 });
   }
@@ -188,11 +219,16 @@ export class TimerPage {
   }
 
   protected start(): void {
-    this.launch(true);
+    if (this.counting()) this.launchCount();
+    else this.launch(true);
   }
 
   protected remember(state: TimerRunState): void {
     if (this.running()) saveTimerRun(this.owner, state);
+  }
+
+  protected rememberCount(state: CountRunState): void {
+    if (this.running()) saveCountRun(state);
   }
 
   private currentOwner(): string {
@@ -209,7 +245,9 @@ export class TimerPage {
   }
 
   private launch(persist: boolean, saved: TimerRunState | null = null): void {
-    if (saved) this.settings.update((current) => ({ ...current, ...saved.look }));
+    // Another tab may have chosen the countdown meanwhile.
+    if (saved)
+      this.settings.update((current) => ({ ...current, ...saved.look, mode: 'clock' as const }));
     const active = this.runSettings();
     this.owner = this.currentOwner();
     this.resume.set(saved);
@@ -218,6 +256,20 @@ export class TimerPage {
     this.sound.setEnabled(saved?.sound ?? active.sound);
     // The start tap is the user gesture that lets the end-of-timer chime play later. After a
     // reload there was none: `TimerRun` unlocks the sound on the first touch.
+    if (!saved) this.sound.unlock();
+    this.running.set(true);
+  }
+
+  private launchCount(saved: CountRunState | null = null): void {
+    if (saved) {
+      const { look, pieces } = saved;
+      this.settings.update((current) => ({ ...current, ...look, pieces, mode: 'count' as const }));
+    } else {
+      saveTimerSettings(this.settings());
+    }
+    this.resumeCount.set(saved);
+    this.sound.stopAll();
+    this.sound.setEnabled(saved?.sound ?? this.settings().sound);
     if (!saved) this.sound.unlock();
     this.running.set(true);
   }

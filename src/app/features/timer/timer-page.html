@@ -1,74 +1,131 @@
 @if (!fromKid()) {
-  <header class="head">
+  <header class="head" [class.no-print]="counting()">
     <h1>Таймер</h1>
-    <p>Диск повільно зменшується — дитина бачить, скільки часу лишилось, і готується до зміни.</p>
+    @if (counting()) {
+      <p>
+        Відлік 5-4-3-2-1, коли точного часу не знаєте: у черзі, на гойдалці, перед кінцем заняття.
+        Квадратики забираєте ви, коли готові.
+      </p>
+    } @else {
+      <p>Диск повільно зменшується — дитина бачить, скільки часу лишилось, і готується до зміни.</p>
+    }
   </header>
 
-  <form class="setup" (submit)="$event.preventDefault(); start()">
-    <fieldset class="group">
-      <legend>Скільки часу?</legend>
-      <div class="presets">
-        @for (m of presets; track m) {
-          <button
-            type="button"
-            class="choice"
-            [attr.aria-pressed]="isPreset(m)"
-            (click)="setPreset(m)"
-          >
-            {{ m }} хв
-          </button>
-        }
-      </div>
+  <form class="setup" [class.no-print]="counting()" (submit)="$event.preventDefault(); start()">
+    <div class="modes" role="group" aria-label="Вид таймера">
+      <button
+        type="button"
+        class="choice"
+        [attr.aria-pressed]="!counting()"
+        (click)="setMode('clock')"
+      >
+        На час
+      </button>
+      <button
+        type="button"
+        class="choice"
+        [attr.aria-pressed]="counting()"
+        (click)="setMode('count')"
+      >
+        Відлік без хвилин
+      </button>
+    </div>
 
-      <div class="custom" role="group" aria-label="Свій час">
-        <div class="stepper" role="group" aria-label="Хвилини">
-          <button
-            type="button"
-            class="choice step"
-            aria-label="Менше хвилин"
-            [disabled]="!canRemoveMinute()"
-            (click)="step(-60)"
-          >
-            −
-          </button>
-          <output class="value" aria-live="off">{{ minutes() }} <small>хв</small></output>
-          <button
-            type="button"
-            class="choice step"
-            aria-label="Більше хвилин"
-            [disabled]="!canAddMinute()"
-            (click)="step(60)"
-          >
-            +
-          </button>
+    @if (counting()) {
+      <fieldset class="group">
+        <legend>Скільки квадратиків?</legend>
+        <div class="modes">
+          @for (count of pieceCounts; track count) {
+            <button
+              type="button"
+              class="choice"
+              [attr.aria-pressed]="settings().pieces === count"
+              (click)="setPieces(count)"
+            >
+              {{ count }}
+            </button>
+          }
         </div>
-        <div class="stepper" role="group" aria-label="Секунди">
-          <button
-            type="button"
-            class="choice step"
-            aria-label="Менше секунд"
-            [disabled]="!canRemoveSeconds()"
-            (click)="step(-5)"
-          >
-            −
-          </button>
-          <output class="value" aria-live="off">{{ seconds() }} <small>с</small></output>
-          <button
-            type="button"
-            class="choice step"
-            aria-label="Більше секунд"
-            [disabled]="!canAddSeconds()"
-            (click)="step(5)"
-          >
-            +
-          </button>
+        <div class="advice">
+          <h2>Як показувати</h2>
+          <ul>
+            <li>На початку скажіть, що буде далі: «Ще п’ять, а потім обід».</li>
+            <li>
+              Щоб забрати квадратик, утримуйте кнопку «Забрати». Від дотиків дитини нічого не
+              зникає.
+            </li>
+            <li>Час між квадратиками може бути різний. Ще не пора? Просто почекайте довше.</li>
+            <li>Не додавайте квадратиків і не лякайте відліком: це підказка, а не покарання.</li>
+            <li>Коли квадратики скінчилися, одразу переходьте до того, що обіцяли.</li>
+          </ul>
         </div>
-      </div>
-      <p class="total" role="status">Тривалість: {{ durationText() }}</p>
-    </fieldset>
+      </fieldset>
+    } @else {
+      <fieldset class="group">
+        <legend>Скільки часу?</legend>
+        <div class="presets">
+          @for (m of presets; track m) {
+            <button
+              type="button"
+              class="choice"
+              [attr.aria-pressed]="isPreset(m)"
+              (click)="setPreset(m)"
+            >
+              {{ m }} хв
+            </button>
+          }
+        </div>
+
+        <div class="custom" role="group" aria-label="Свій час">
+          <div class="stepper" role="group" aria-label="Хвилини">
+            <button
+              type="button"
+              class="choice step"
+              aria-label="Менше хвилин"
+              [disabled]="!canRemoveMinute()"
+              (click)="step(-60)"
+            >
+              −
+            </button>
+            <output class="value" aria-live="off">{{ minutes() }} <small>хв</small></output>
+            <button
+              type="button"
+              class="choice step"
+              aria-label="Більше хвилин"
+              [disabled]="!canAddMinute()"
+              (click)="step(60)"
+            >
+              +
+            </button>
+          </div>
+          <div class="stepper" role="group" aria-label="Секунди">
+            <button
+              type="button"
+              class="choice step"
+              aria-label="Менше секунд"
+              [disabled]="!canRemoveSeconds()"
+              (click)="step(-5)"
+            >
+              −
+            </button>
+            <output class="value" aria-live="off">{{ seconds() }} <small>с</small></output>
+            <button
+              type="button"
+              class="choice step"
+              aria-label="Більше секунд"
+              [disabled]="!canAddSeconds()"
+              (click)="step(5)"
+            >
+              +
+            </button>
+          </div>
+        </div>
+        <p class="total" role="status">Тривалість: {{ durationText() }}</p>
+      </fieldset>
+    }
 
     <fieldset class="group">
-      <legend>Колір диска</legend>
+      <legend>{{ counting() ? 'Колір квадратиків' : 'Колір диска' }}</legend>
       <div class="colors">
         @for (c of colors; track c.id) {
           <label class="color" [attr.data-color]="c.id">
@@ -158,17 +215,19 @@
 
     <fieldset class="group">
       <legend>Показ</legend>
-      <label class="check">
-        <input
-          type="checkbox"
-          [checked]="settings().showDigits"
-          (change)="setShowDigits($any($event.target).checked)"
-        />
-        <span>
-          Показувати цифри (хв:сек)
-          <small>Багатьом дітям цифри заважають, тому за замовчуванням їх приховано.</small>
-        </span>
-      </label>
+      @if (!counting()) {
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="settings().showDigits"
+            (change)="setShowDigits($any($event.target).checked)"
+          />
+          <span>
+            Показувати цифри (хв:сек)
+            <small>Багатьом дітям цифри заважають, тому за замовчуванням їх приховано.</small>
+          </span>
+        </label>
+      }
       <label class="check">
         <input
           type="checkbox"
@@ -177,16 +236,46 @@
         />
         <span>
           М’який звук наприкінці
-          <small>Тихий дзвіночок, коли час вийшов.</small>
+          <small
+            >Тихий дзвіночок, коли {{ counting() ? 'квадратики скінчилися' : 'час вийшов' }}.</small
+          >
         </span>
       </label>
     </fieldset>
 
-    <button type="submit" class="start vs-btn" #startButton>Запустити таймер</button>
+    <button type="submit" class="start vs-btn" #startButton>
+      {{ counting() ? 'Почати відлік' : 'Запустити таймер' }}
+    </button>
   </form>
+
+  @if (counting()) {
+    <section class="paper" aria-labelledby="strip-title">
+      <div class="paper-words no-print">
+        <h2 id="strip-title">Відлік на папері</h2>
+        <p>
+          Чотири смужки на аркуші. Відривайте або загинайте квадратики зліва направо, починаючи з
+          {{ settings().pieces }}. На порожнє місце «Потім» покладіть картинку або намалюйте, що
+          буде далі.
+        </p>
+        <button type="button" class="vs-btn" aria-describedby="print-hint" (click)="print()">
+          Надрукувати смужки
+        </button>
+        <app-print-hint />
+      </div>
+      <app-count-strip [pieces]="settings().pieces" />
+    </section>
+  }
 }
 
-@if (running()) {
+@if (running() && counting()) {
+  <app-show-board title="Відлік" [soundToggle]="false" (exit)="stop()">
+    <app-count-run
+      [settings]="settings()"
+      [resume]="resumeCount()"
+      (runChange)="rememberCount($event)"
+    />
+  </app-show-board>
+} @else if (running()) {
   <app-show-board title="Таймер" [soundToggle]="false" (exit)="stop()">
     <app-timer-run
       [settings]="runSettings()"
