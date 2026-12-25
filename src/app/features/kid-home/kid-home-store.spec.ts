@@ -4,11 +4,15 @@ import {
   createBoardTile,
   createStoryTile,
   createTimerTile,
+  KID_HOME_SETS_KEY,
   KID_HOME_STORAGE_KEY,
   loadKidHomeConfig,
+  parseKidHomeSets,
   saveKidHomeConfig,
+  saveKidHomeSets,
 } from './kid-home-config';
 import { KidHomeStore } from './kid-home-store';
+import { KidSession } from './kid-session';
 
 describe('KidHomeStore', () => {
   beforeEach(() => {
@@ -126,5 +130,115 @@ describe('KidHomeStore', () => {
     });
     window.dispatchEvent(new StorageEvent('storage', { key: KID_HOME_STORAGE_KEY }));
     expect(store.tiles()).toEqual([createTimerTile(60)]);
+  });
+
+  describe('tiles of one child', () => {
+    const [a, b, c] = ['a', 'b', 'c'].map(createBoardTile);
+    afterEach(() => sessionStorage.clear());
+
+    it('shows a session the set of its child, or the common one', () => {
+      const store = TestBed.inject(KidHomeStore);
+      const session = TestBed.inject(KidSession);
+      store.setTiles([a]);
+      store.setTiles([b], 'anna');
+      expect(store.tiles()).toEqual([a]);
+      session.start('anna');
+      expect(store.tiles()).toEqual([b]);
+      // The tiles do not change under the adult who is leaving.
+      session.end();
+      expect(store.tiles()).toEqual([b]);
+      session.start('ben');
+      expect(store.tiles()).toEqual([a]);
+      session.start('anna');
+      expect(store.dropSet('anna')).toEqual([b]);
+      expect(store.tiles()).toEqual([a]);
+      expect(localStorage.getItem(KID_HOME_SETS_KEY)).toBeNull();
+    });
+
+    it('puts the tile of a returned item back in every set that had it', async () => {
+      const store = TestBed.inject(KidHomeStore);
+      store.setTiles([a, b]);
+      store.setTiles([b, c], 'anna');
+      store.setTiles([c], 'ben');
+      store.setTiles([b], 'gone');
+      const undo = store.keepTile(b.id)(async () => true)!;
+      store.setTiles([a]);
+      store.setTiles([c], 'anna');
+      store.dropSet('gone');
+      await undo();
+      expect(store.commonTiles()).toEqual([a, b]);
+      expect(store.tilesOf('anna')).toEqual([b, c]);
+      expect(store.tilesOf('ben')).toEqual([c]);
+      expect(store.sets().has('gone')).toBe(false);
+    });
+
+    it('does not lose what another tab stored for another child', () => {
+      const store = TestBed.inject(KidHomeStore);
+      // No storage event: the browser had put this page aside.
+      saveKidHomeSets(new Map([['anna', [a]]]));
+      store.setTiles([b], 'ben');
+      expect([...store.sets().keys()]).toEqual(['anna', 'ben']);
+      saveKidHomeSets(new Map());
+      window.dispatchEvent(new StorageEvent('storage', { key: KID_HOME_SETS_KEY }));
+      expect(store.sets().size).toBe(0);
+    });
+
+    it('keeps all sets in memory while the browser cannot store them', () => {
+      const store = TestBed.inject(KidHomeStore);
+      const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('QuotaExceededError');
+      });
+      expect(store.setTiles([a], 'anna')).toBe(false);
+      expect(store.setTiles([b], 'ben')).toBe(false);
+      expect(store.saveFailed()).toBe(true);
+      expect(store.saveTiles([c], 'ben')).toBe(false);
+      expect(store.sets()).toEqual(
+        new Map([
+          ['anna', [a]],
+          ['ben', [b]],
+        ]),
+      );
+      full.mockRestore();
+      expect(store.saveTiles([c], 'ben')).toBe(true);
+      expect(store.tilesOf('anna')).toEqual([a]);
+    });
+
+    it('goes on warning about an unsaved set after the common tiles were saved', () => {
+      const store = TestBed.inject(KidHomeStore);
+      const setItem = Storage.prototype.setItem;
+      const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+        this: Storage,
+        key,
+        value,
+      ) {
+        if (key === KID_HOME_SETS_KEY) throw new Error('QuotaExceededError');
+        setItem.call(this, key, value);
+      });
+      expect(store.setTiles([a], 'anna')).toBe(false);
+      expect(store.setTiles([b])).toBe(true);
+      expect(store.saveFailed()).toBe(true);
+      // Another tab changed the common tiles: that says nothing about Anna's.
+      saveKidHomeConfig({ tiles: [c] });
+      window.dispatchEvent(new StorageEvent('storage', { key: KID_HOME_STORAGE_KEY }));
+      expect(store.commonTiles()).toEqual([c]);
+      expect(store.tilesOf('anna')).toEqual([a]);
+      expect(store.saveFailed()).toBe(true);
+      full.mockRestore();
+      expect(store.setTiles([a], 'anna')).toBe(true);
+      expect(store.saveFailed()).toBe(false);
+    });
+
+    it('rebuilds stored sets from known fields', () => {
+      const tiles = [{ kind: 'timer', durationSec: 60, x: 1 }, { kind: 'link' }];
+      const sets = parseKidHomeSets([
+        { childProfileId: '__proto__', tiles, name: 'x' },
+        { childProfileId: '__proto__', tiles: [] },
+        { childProfileId: 7, tiles },
+        { childProfileId: 'b' },
+        null,
+      ]);
+      expect([...sets]).toEqual([['__proto__', [createTimerTile(60)]]]);
+      expect(parseKidHomeSets({ a: 1 }).size).toBe(0);
+    });
   });
 });

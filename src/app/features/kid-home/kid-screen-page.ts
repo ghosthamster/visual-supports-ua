@@ -36,7 +36,12 @@ import {
   SHELTER_TILE,
 } from './kid-home-config';
 import { KidHomeStore } from './kid-home-store';
-import { KID_GROUP_PARAM, KID_SHELTER_GROUP, KidSession } from './kid-session';
+import {
+  KID_GROUP_PARAM,
+  KID_SHELTER_GROUP,
+  KID_TILE_CHILD_STATE,
+  KidSession,
+} from './kid-session';
 import { KidTileVisual } from './kid-tile-visual';
 
 export const ADULT_EXIT_HOLD_MS = 2000;
@@ -201,7 +206,10 @@ export class KidScreenPage {
 
   protected openTile(tile: ResolvedKidTile): void {
     if (this.justSwitched()) return;
-    void this.router.navigate(tile.route, { queryParams: tile.queryParams });
+    void this.router.navigate(tile.route, {
+      queryParams: tile.queryParams,
+      state: { [KID_TILE_CHILD_STATE]: this.kidSession.child() },
+    });
   }
 
   /** The ignored second tap must not take the focus off the heading (or tile) it moved to. */

@@ -7,6 +7,7 @@ import { INSTALLED_APP, runsInstalled } from '../../core/installed-app';
 import { KidLock } from './kid-lock';
 import {
   isKidShellRoute,
+  KID_HOME_CHILD_KEY,
   KID_SESSION_INSTALLED_KEY,
   KID_SESSION_STORAGE_KEY,
   KidSession,
@@ -129,6 +130,29 @@ describe('KidSession and kidSessionGuard', () => {
       launch(true).end();
       expect(localStorage.getItem(KID_SESSION_INSTALLED_KEY)).toBeNull();
       expect(launch(true).active()).toBe(false);
+    });
+
+    it('opens the screen of the same child again, also when another was chosen since', () => {
+      launch(true).start('anna');
+      localStorage.setItem(KID_HOME_CHILD_KEY, 'ben');
+      const relaunched = launch(true);
+      expect(relaunched.active()).toBe(true);
+      expect(relaunched.child()).toBe('anna');
+      // The page itself starts the session again: whose it is stays.
+      relaunched.start();
+      expect(relaunched.child()).toBe('anna');
+      expect(sessionStorage.getItem(KID_SESSION_STORAGE_KEY)).toBe('1:anna');
+      relaunched.end();
+      // Opened by its address: the screen chosen last.
+      relaunched.start();
+      expect(relaunched.child()).toBe('ben');
+      relaunched.start('');
+      expect(relaunched.child()).toBe('');
+      expect(sessionStorage.getItem(KID_SESSION_STORAGE_KEY)).toBe('1');
+      // A page from the back/forward cache learns whose session it is now.
+      sessionStorage.setItem(KID_SESSION_STORAGE_KEY, '1:ben');
+      relaunched.syncFromStorage();
+      expect(relaunched.child()).toBe('ben');
     });
 
     it('leaves ordinary browser tabs as they were', () => {

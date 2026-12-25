@@ -4,6 +4,9 @@ import { liveQuerySignal } from '../../core/live-query-signal';
 import type { ChildProfile } from '../../core/models';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
+import { RemovalStatus } from '../../core/services/removal-status';
+import { UndoOffer } from '../../core/undo-offer';
+import { KidHomeStore } from '../kid-home/kid-home-store';
 import {
   ChildProfileRepository,
   type ProfileDetails,
@@ -11,7 +14,7 @@ import {
 
 @Component({
   selector: 'app-profile-panel',
-  imports: [FormsModule],
+  imports: [FormsModule, UndoOffer],
   templateUrl: './profile-panel.html',
   styleUrls: ['../library/controls.scss', './panel.scss'],
   styles: `
@@ -35,11 +38,16 @@ import {
 })
 export class ProfilePanel {
   private readonly repo = inject(ChildProfileRepository);
+  private readonly kidHome = inject(KidHomeStore);
+  private readonly status = inject(RemovalStatus);
   private readonly profilesQuery = liveQuerySignal(this.repo.profiles, { fallback: [] });
   protected readonly profiles = computed(() => this.profilesQuery.value() ?? []);
   /** True when the saved profiles could not be read (private mode, blocked storage). */
   protected readonly loadFailed = this.profilesQuery.failed;
   protected readonly current = signal<ChildProfile | undefined>(undefined);
+  protected readonly hasOwnTiles = computed(() =>
+    this.kidHome.sets().has(this.current()?.id ?? ''),
+  );
   protected readonly draft = signal<ProfileDetails | undefined>(undefined);
   protected readonly error = signal('');
   protected readonly busy = signal(false);
@@ -70,7 +78,7 @@ export class ProfilePanel {
     try {
       if (details && profile) await this.repo.update(profile.id, details);
       else if (details) await this.repo.create(details);
-      else if (profile) await this.repo.delete(profile.id);
+      else if (profile) await this.remove(profile);
       dialog.close();
       if (restoreFocus) swallowClicksBriefly();
       restoreFocus?.();
@@ -81,5 +89,22 @@ export class ProfilePanel {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** The child's own tiles of the child screen go, and come back, with the profile. */
+  private async remove({ id, displayName }: ChildProfile): Promise<void> {
+    const owner = this.status.owner();
+    const undo = await this.repo.delete(id);
+    const tiles = this.kidHome.dropSet(id);
+    this.status.announce(
+      `Профіль «${displayName}» видалено.`,
+      owner,
+      undo &&
+        (async () => {
+          const restored = await undo();
+          if (restored && tiles && !this.kidHome.sets().has(id)) this.kidHome.setTiles(tiles, id);
+          return restored;
+        }),
+    );
   }
 }

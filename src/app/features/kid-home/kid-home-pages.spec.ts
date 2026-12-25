@@ -204,7 +204,7 @@ describe('Kid home pages and ?from=kid child modes', () => {
     harness.detectChanges();
 
     // Filter by profile A: shows Olena's board & story, hides Maxim's board, keeps talk board.
-    const select = root.querySelector<HTMLSelectElement>('select')!;
+    const select = root.querySelector<HTMLSelectElement>('.profile-filter select')!;
     select.value = profileA.id;
     select.dispatchEvent(new Event('change'));
     harness.detectChanges();
@@ -265,6 +265,83 @@ describe('Kid home pages and ?from=kid child modes', () => {
       'timer:120',
     ]);
     expect(page).toBeTruthy();
+  });
+
+  it('setup gives a child tiles of their own by the first change, and takes them back', async () => {
+    const { profileA, profileB, boardA } = await seedData();
+    saveKidHomeConfig({ tiles: [createTimerTile(300)] });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/kid/setup', KidSetupPage);
+    const root = harness.routeNativeElement as HTMLElement;
+    const store = TestBed.inject(KidHomeStore);
+    const ids = (child: string) => store.tilesOf(child).map((tile) => tile.id);
+    const see = (check: () => unknown, label: string) =>
+      waitFor(() => (harness.detectChanges(), check()), label);
+    const press = (text: string) =>
+      [...root.querySelectorAll('button')]
+        .find((b) => (b.getAttribute('aria-label') ?? b.textContent)?.includes(text))!
+        .click();
+    await see(() => root.textContent?.includes('Ранковий план'), 'the boards');
+
+    const whose = root.querySelector<HTMLSelectElement>('app-kid-screen-for select')!;
+    expect([...whose.options].map((o) => o.text.trim())).toEqual([
+      'Спільний екран',
+      'Максим · спільні плитки',
+      'Оленка · спільні плитки',
+    ]);
+    whose.value = profileA.id;
+    whose.dispatchEvent(new Event('change'));
+    await see(() => root.textContent?.includes('Зараз у цієї дитини спільні плитки'), 'the note');
+    expect(store.sets().size).toBe(0);
+
+    press('Додати дошку «Ранковий план»');
+    harness.detectChanges();
+    const own = ['timer:300', `board:${boardA.id}`];
+    expect(ids(profileA.id)).toEqual(own);
+    expect(ids('')).toEqual(['timer:300']);
+    expect(ids(profileB.id)).toEqual(['timer:300']);
+
+    press('Повернутися до спільних плиток');
+    harness.detectChanges();
+    expect(store.sets().size).toBe(0);
+    press('Повернути окремі плитки');
+    harness.detectChanges();
+    expect(ids(profileA.id)).toEqual(own);
+
+    press('Відкрити дитячий екран');
+    const kid = TestBed.inject(KidSession);
+    expect(kid.child()).toBe(profileA.id);
+    await see(
+      () => harness.routeNativeElement?.querySelectorAll('.kid-tile').length === 2,
+      'the tiles of the child',
+    );
+    // The child's screen never says whose it is.
+    expect(harness.routeNativeElement?.textContent).not.toContain('Оленка');
+  });
+
+  it('leaving setup takes a deleted item off without giving the child tiles of their own', async () => {
+    const { profileA, boardA } = await seedData();
+    saveKidHomeConfig({ tiles: [createBoardTile(boardA.id), createTimerTile(300)] });
+    const store = TestBed.inject(KidHomeStore);
+    store.choose(profileA.id);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/kid/setup', KidSetupPage);
+    const root = harness.routeNativeElement as HTMLElement;
+    await waitFor(
+      () => (
+        harness.detectChanges(),
+        root.querySelector('.set-note') && root.querySelectorAll('.selected-item').length === 2
+      ),
+      'both tiles and the note',
+    );
+    await TestBed.inject(BoardRepository).delete(boardA.id);
+    await waitFor(
+      () => (harness.detectChanges(), root.querySelectorAll('.selected-item').length === 1),
+      'the tile to go',
+    );
+    await harness.navigateByUrl('/about');
+    expect(store.commonTiles()).toEqual([createTimerTile(300)]);
+    expect(store.sets().size).toBe(0);
   });
 
   async function openKidScreen() {
