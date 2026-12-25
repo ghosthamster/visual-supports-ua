@@ -6,6 +6,7 @@ import { BoardRepository } from '../../core/services/board-repository';
 import { PassportRepository } from '../../core/services/passport-repository';
 import { StoryRepository } from '../../core/services/story-repository';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
+import { WorksheetRepository } from '../../core/services/worksheet-repository';
 import { setupTestDb } from '../../core/services/test-db';
 import { SymbolsPage } from './symbols-page';
 
@@ -303,11 +304,27 @@ describe('SymbolsPage', () => {
         'Дошки спілкування (1), 1 картка: «Їдальня»',
       ]);
       expect(texts('dialog .loss')).toEqual([
+        'Карток із підписом, яких дитина не побачить, доки ви не виберете іншу картинку: 1.',
         'Карток без підпису, які стануть порожніми: 2.',
         'Записів голосу, які зникнуть разом із ними: 1.',
         'Решта слів і записів голосу залишиться.',
       ]);
     });
+  });
+
+  it('does not promise that the words of a worksheet stay', async () => {
+    await TestBed.inject(WorksheetRepository).create({
+      title: 'Лото',
+      kind: 'lotto',
+      pictures: ['arasaac:2'],
+      settings: { count: 4, labels: true, seed: 1, side: 2, boards: 2 },
+    });
+    await click('[aria-label="Видалити: вода"]');
+    await waitForUi(() =>
+      expect(
+        [...el.querySelectorAll('dialog .loss')].map((item) => item.textContent.trim()),
+      ).toEqual(['У завданнях картинка зникне разом із підписом.']),
+    );
   });
 
   describe('deleting a symbol that boards use', () => {

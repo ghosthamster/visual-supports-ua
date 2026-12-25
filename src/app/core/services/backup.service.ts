@@ -73,7 +73,7 @@ import {
   withSpokenWords,
 } from './backup-merge';
 import { clearBoardSymbol } from './board-repository';
-import { newId } from './record-utils';
+import { newId, titleWithChild } from './record-utils';
 import { deleteUnreferencedRecordings } from './recording-cleanup';
 import { clearStorySymbol } from './story-repository';
 
@@ -731,6 +731,8 @@ interface MergePlan {
   symbols: { incoming: SymbolRecord; existing?: SymbolRecord }[];
   rows: MergeRow[];
   newProfiles: ChildProfile[];
+  /** Those of this device: they say whose an item here is. */
+  localProfiles: ChildProfile[];
   recordings: RecordingRecord[];
   clips: ReadonlyMap<string, ClipState>;
 }
@@ -992,12 +994,20 @@ export class BackupService {
       recordingsOmitted,
       kidTiles: kidTiles.length,
     };
-    const { rows } = await this.db.transaction('r', this.db.tables, () => this.planMerge(parsed));
+    const { rows, localProfiles } = await this.db.transaction('r', this.db.tables, () =>
+      this.planMerge(parsed),
+    );
     const merge: MergePreview = {
       fresh: rows.filter(({ state }) => state === 'fresh').length,
       differing: rows.flatMap(({ state, kind, local, newer }) =>
         state === 'differs' && local
-          ? [{ kind, title: MERGE_KINDS[kind].title(local), newer }]
+          ? [
+              {
+                kind,
+                title: titleWithChild(MERGE_KINDS[kind].title(local), local, localProfiles),
+                newer,
+              },
+            ]
           : [],
       ),
     };
@@ -1197,9 +1207,10 @@ export class BackupService {
       profile.favouriteRewardSymbolIds = profile.favouriteRewardSymbolIds.map(mapId);
     }
     // Profiles have no date, so local profiles win and only new ones are added.
-    const localProfiles = new Set(await db.childProfiles.toCollection().primaryKeys());
-    const newProfiles = file.childProfiles.filter(({ id }) => !localProfiles.has(id));
-    const knownProfiles = new Set([...localProfiles, ...newProfiles.map(({ id }) => id)]);
+    const localProfiles = await db.childProfiles.toArray();
+    const localIds = new Set(localProfiles.map(({ id }) => id));
+    const newProfiles = file.childProfiles.filter(({ id }) => !localIds.has(id));
+    const knownProfiles = new Set([...localIds, ...newProfiles.map(({ id }) => id)]);
     const items: Record<MergeKindKey, DatedItem[]> = {
       ...file,
       boards: file.boards.map(withKnownProfile(knownProfiles)),
@@ -1251,7 +1262,7 @@ export class BackupService {
     }
     const same = await this.soundAlike(alike, { recordings, clips }, parsed);
     for (const row of rows) if (same.has(row as VoicePair)) row.state = 'same';
-    return { symbols: pairs, rows, newProfiles, recordings, clips };
+    return { symbols: pairs, rows, newProfiles, localProfiles, recordings, clips };
   }
 
   /** Stores the clips of the items taken from the file; one whose id is taken here gets a new id. */
@@ -1314,7 +1325,7 @@ export class BackupService {
         outcome.added++;
         taken.push(row);
       } else if (choice === 'newer' && row.newer === 'file') {
-        outcome.replaced.push(title(row.local));
+        outcome.replaced.push(titleWithChild(title(row.local), row.local, plan.localProfiles));
         taken.push(row);
         replaced.push(row);
       } else if (choice === 'both') {

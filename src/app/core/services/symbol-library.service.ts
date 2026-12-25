@@ -17,7 +17,7 @@ import { storageErrorKind } from '../storage-errors';
 import { APP_DB } from './app-db';
 import { ArasaacClient } from './arasaac-client';
 import { retireRecordings, storeDraftRecordings } from './recording-cleanup';
-import { newId, requiredLabel } from './record-utils';
+import { newId, requiredLabel, titleWithChild } from './record-utils';
 import {
   forEachOwner,
   type OwnerItem,
@@ -100,7 +100,7 @@ export interface PictureReplacement {
 /** Where a picture is, by kind, and what goes away with it. */
 export interface PictureUsage {
   usage: SymbolUsage;
-  /** The names of the items, the last changed first. */
+  /** The names of the items with the child they are for, the last changed first. */
   titles: Record<SymbolUsageKey, string[]>;
   /** How many cards, pages or levels show the picture. */
   places: Record<SymbolUsageKey, number>;
@@ -408,13 +408,16 @@ export class SymbolLibraryService implements OnDestroy {
 
   /** Where a picture is used, and what a delete of it would change. */
   async describeUsage(id: string): Promise<PictureUsage> {
-    const { items, usage } = await this.db.transaction('r', ownerTables(this.db), () =>
-      this.readUsage(id),
+    const { childProfiles } = this.db;
+    const [{ items, usage }, profiles] = await this.db.transaction(
+      'r',
+      [...ownerTables(this.db), childProfiles],
+      () => Promise.all([this.readUsage(id), childProfiles.toArray()]),
     );
     const titles = forEachOwner((key) =>
       [...items[key]]
         .sort((a, b) => b.updatedAt - a.updatedAt)
-        .map((item) => SYMBOL_OWNERS[key].title(item)),
+        .map((item) => titleWithChild(SYMBOL_OWNERS[key].title(item), item, profiles)),
     );
     const places = forEachOwner((key) =>
       items[key].reduce((sum, item) => sum + SYMBOL_OWNERS[key].places(item, id), 0),

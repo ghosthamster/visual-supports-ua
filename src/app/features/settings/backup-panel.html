@@ -66,6 +66,7 @@
   <div class="row between divided">
     <p>Перед видаленням даних збережіть резервну копію.</p>
     <button
+      #eraseButton
       type="button"
       class="remove"
       [disabled]="busy()"
@@ -250,7 +251,7 @@
     <button
       class="danger"
       [disabled]="!confirmed(typed(), 'ВИДАЛИТИ') || busy()"
-      (click)="clear(erase)"
+      (click)="clear(erase, eraseButton)"
     >
       Видалити всі дані
     </button>

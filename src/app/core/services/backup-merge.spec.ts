@@ -125,6 +125,23 @@ describe('merging two devices that both went on', () => {
       await assertIntegrity(db);
     });
 
+    it('says whose the boards are: copies for several children share a title', async () => {
+      const profiles = TestBed.inject(ChildProfileRepository);
+      const child = (displayName: string) =>
+        profiles.create({ displayName, preferredSymbolSize: 'M', boardColor: '#ffffff' });
+      const [lev, ada] = [await child('Лев'), await child('Ада')];
+      const { board } = await schedule();
+      const copies = await boards.duplicateForEach(board.id, [lev.id, ada.id]);
+      const file = await diverge(async () => {
+        for (const copy of copies) await edit(copy);
+      }, nothing);
+      const names = ['Ранок — Ада', 'Ранок — Лев'];
+      expect((await question(file)).differing.map(({ title }) => title).sort()).toEqual(names);
+      expect((await merge(file))!.replaced.sort()).toEqual(names);
+      // Only a message: the stored titles stay without a name.
+      expect((await db.boards.toArray()).map(({ title }) => title)).toEqual(Array(3).fill('Ранок'));
+    });
+
     it('moves the date on, so that an editor open in another tab notices', async () => {
       const { board } = await schedule();
       const file = await diverge(
