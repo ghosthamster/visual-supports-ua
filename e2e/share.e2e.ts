@@ -42,8 +42,11 @@ test.describe('sharing a board', () => {
   test('link: copy it, open it in a fresh browser, save, and the board is in the library', async ({
     page,
     browser,
+    browserName,
   }) => {
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    // Only Chromium lets a test read the clipboard.
+    const chromium = browserName === 'chromium';
+    if (chromium) await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     const original = await boardWithCard(page, 'Дошка для колеги');
 
     await page.getByRole('button', { name: 'Поділитися' }).click();
@@ -52,7 +55,7 @@ test.describe('sharing a board', () => {
     await dialog.getByRole('button', { name: 'Скопіювати посилання' }).click();
     await expect(dialog.getByText('Посилання скопійовано.')).toBeVisible();
     const link = await dialog.getByLabel('Посилання на дошку').inputValue();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+    if (chromium) expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
     // Links still carry the board in the query until fragment reading has reached installed
     // copies of the app (see buildImportUrl).
     expect(new URL(link).pathname).toBe('/import');
@@ -223,6 +226,7 @@ function pdfInfo(pdf: Buffer): { pages: number; width: number; height: number } 
 }
 
 test.describe('paper sizes', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium makes PDFs');
   const POINTS_PER_MM = 72 / 25.4;
 
   test('A5 and A3 sheets print on matching pages and the choice is remembered', async ({

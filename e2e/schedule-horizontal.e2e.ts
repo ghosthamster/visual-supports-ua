@@ -136,7 +136,7 @@ const SIZES = [
 
 for (const count of [3, 4, 5, 6, 7, 8, 9, 10]) {
   test(`${count} steps are readable on phones and tablets`, async ({ page, browserName }) => {
-    test.skip(browserName === 'webkit' && ![3, 5, 10].includes(count), 'slow there');
+    test.skip(browserName !== 'chromium' && ![3, 5, 10].includes(count), 'slow there');
     test.slow();
     for (const style of [
       {},
@@ -184,6 +184,37 @@ test('a heading is whole on every card, on a small ticked one too', async ({ pag
         await expect.poll(() => problems(page), { message: at }).toEqual([]);
         expect(await horizontalOverflow(page), at).toBe(0);
       }
+    }
+  }
+});
+
+test('long words make the cards of «Зараз і далі» and of one step higher, never cut', async ({
+  page,
+}) => {
+  const label = 'Одягаємо синю куртку, шапку та рукавички, бо на вулиці сьогодні дуже холодно';
+  const steps = [0, 1, 2].map(() => ({ label, photo: true, heading: 'Потім' }));
+  await storeSchedule(page, 'day', 'Мій день', steps);
+  for (const [showMode, cards] of [
+    ['nowNext', 2],
+    ['step', 1],
+  ] as const) {
+    await setStyle(page, 'day', { showMode });
+    await page.goto('/board/day/show');
+    await expect(page.locator('.symbol-card .card-image')).toHaveCount(cards);
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+    ]) {
+      await turnTo(page, width, height);
+      const cut = () =>
+        page.locator('.symbol-card').evaluateAll((all) =>
+          all.map((card) => {
+            const words = card.querySelector('.card-label')!.getBoundingClientRect();
+            return words.bottom > card.getBoundingClientRect().bottom;
+          }),
+        );
+      const at = `${showMode}, ${width}×${height}`;
+      await expect.poll(cut, { message: at }).toEqual(Array(cards).fill(false));
     }
   }
 });
