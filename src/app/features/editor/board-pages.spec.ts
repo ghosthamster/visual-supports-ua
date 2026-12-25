@@ -752,6 +752,25 @@ describe('Board routes', () => {
     expect(repo.save).not.toHaveBeenCalled();
   });
 
+  it('says beside the observation sheet too that a print setting was not stored', async () => {
+    board.type = 'schedule';
+    await harness.navigateByUrl('/board/a/print');
+    await settle();
+    repo.save.mockRejectedValueOnce(new Error('disk'));
+    selectPrintOption(1, 'workbook');
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(el('[role=alert]')).toBeTruthy();
+    }, 3000);
+    selectPrintOption(0, 'observation');
+    expect(el('app-observation-sheet')).toBeTruthy();
+    expect(el('[role=alert]').textContent).toContain('Не вдалося зберегти формат друку.');
+    button('Повторити').click();
+    await settle();
+    expect(el('[role=alert]')).toBeNull();
+    expect(board.style.printFormat).toBe('workbook');
+  });
+
   it('auto-prints once after rendering when requested', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {
       expect(el('.print-attribution').textContent).toContain('Авторство символів');

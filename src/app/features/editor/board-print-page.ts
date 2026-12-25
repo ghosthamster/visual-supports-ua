@@ -230,17 +230,18 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
               }
             }
           }
-          @if (session.status() === 'failed') {
-            <div role="alert">
-              Не вдалося зберегти формат друку.
-              <button class="vs-btn" type="button" (click)="session.flush()">Повторити</button>
-            </div>
-          } @else if (session.status() === 'conflict') {
-            <div role="alert">
-              Дошку змінено в іншій вкладці. Налаштування друку не збережено.
-              <button class="vs-btn" type="button" (click)="session.reload()">Оновити дошку</button>
-            </div>
-          }
+        </div>
+      }
+      <!-- Outside the options: a setting that was not stored matters beside the observation sheet too. -->
+      @if (session.status() === 'failed') {
+        <div class="print-options no-print" role="alert">
+          Не вдалося зберегти формат друку.
+          <button class="vs-btn" type="button" (click)="session.flush()">Повторити</button>
+        </div>
+      } @else if (session.status() === 'conflict') {
+        <div class="print-options no-print" role="alert">
+          Дошку змінено в іншій вкладці. Налаштування друку не збережено.
+          <button class="vs-btn" type="button" (click)="session.reload()">Оновити дошку</button>
         </div>
       }
       @if (attribution() !== undefined && observation()) {
