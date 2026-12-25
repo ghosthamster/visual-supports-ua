@@ -61,6 +61,8 @@ export interface MyDayLayout {
   readonly columns: 1 | 2;
   readonly cardMm: number;
   readonly pictureMm: number;
+  /** The most that a text can take: a longer one is cut, so that the box to tick stays in its card. */
+  readonly wordRoomMm: number;
 }
 
 /** The steps of this very day, with its change of plan, in the letters the child knows them by. */
@@ -139,9 +141,10 @@ export function layOutMyDay(
       continue;
     }
 
+    const wordRoomMm = cardMm - besideWordMm;
     const cards = steps.map((step): MyDayCard => ({
       ...step,
-      pt: wordPt(step.text, wordMm, cardMm - besideWordMm, MAX_PT[columns], font),
+      pt: wordPt(step.text, wordMm, wordRoomMm, MAX_PT[columns], font),
     }));
     let from = 0;
     const pages = counts.map((count, i): MyDayPage => {
@@ -149,6 +152,6 @@ export function layOutMyDay(
       const free = fullMm - TELL_MM - count * (cardMm + GAP_MM);
       return { cards: page, likedMm: i === counts.length - 1 ? free : 0 };
     });
-    return { pages, columns, cardMm, pictureMm };
+    return { pages, columns, cardMm, pictureMm, wordRoomMm };
   }
 }

@@ -71,9 +71,13 @@ import {
               </span>
               <span class="beside">
                 <span class="number" [style.height.mm]="numberMm">{{ card.number ?? '–' }}</span>
-                <span class="word" [style.font-size.pt]="card.pt" [style.font-family]="font()">{{
-                  card.text
-                }}</span>
+                <span
+                  class="word"
+                  [style.max-height.mm]="sheet.wordRoomMm"
+                  [style.font-size.pt]="card.pt"
+                  [style.font-family]="font()"
+                  >{{ card.text }}</span
+                >
                 @if (card.number !== null) {
                   <span class="mark" [style.height.mm]="markMm">
                     <span class="box"></span><span class="line"></span>

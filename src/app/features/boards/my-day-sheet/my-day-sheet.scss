@@ -111,9 +111,8 @@ img {
   line-height: 1;
 }
 
-/* A text that fits on no sheet is cut, so that the box to tick stays in its card. */
+/* The limit of its height is in the layout: in a PDF Chromium does not shrink it to the card. */
 .word {
-  min-height: 0;
   overflow: hidden;
   font-weight: 700;
   overflow-wrap: anywhere;
