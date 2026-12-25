@@ -223,6 +223,7 @@ function pdfInfo(pdf: Buffer): { pages: number; width: number; height: number } 
 }
 
 test.describe('paper sizes', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium makes PDFs');
   const POINTS_PER_MM = 72 / 25.4;
 
   test('A5 and A3 sheets print on matching pages and the choice is remembered', async ({

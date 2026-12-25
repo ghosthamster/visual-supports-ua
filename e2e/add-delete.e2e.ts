@@ -23,18 +23,22 @@ function knownBug(): void {
   if (!process.env['E2E_SHOW_BUGS']) test.fail();
 }
 
+/** Firefox reports a font whose download ended because the page was left (NS_BINDING_ABORTED). */
+const CANCELLED_FONT = /downloadable font: download failed .* status=2152398850 /;
+
 /** Every console error and uncaught exception of every page in the test fails the test. */
 const test = base.extend<{ pageErrors: string[] }>({
   pageErrors: [
-    async ({ page, context }, use) => {
+    async ({ page, context, browserName }, use) => {
       const errors: string[] = [];
       const watch = (watched: Page) => {
         watched.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
         watched.on('console', (message) => {
           // The shared fixture answers the voice manifest with 404 on purpose.
-          if (message.type() === 'error' && !message.location().url.endsWith('/manifest.json')) {
-            errors.push(`console.error: ${message.text()}`);
-          }
+          if (message.type() !== 'error' || message.location().url.endsWith('/manifest.json'))
+            return;
+          if (browserName === 'firefox' && CANCELLED_FONT.test(message.text())) return;
+          errors.push(`console.error: ${message.text()}`);
         });
       };
       context.pages().forEach(watch);

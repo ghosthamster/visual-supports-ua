@@ -8,6 +8,8 @@ import {
   type PrintedBoard,
 } from './print-boards';
 
+// Only Chromium makes PDFs. In Firefox these tests check what is on the sheets.
+
 const LONG_LABELS = ['образотворче мистецтво', 'взяти з собою теплу ковдру', 'температура'];
 
 /** How much the A4 layout is scaled to fit A5. */
@@ -107,7 +109,7 @@ function sheetFill(page: Page): Promise<number[]> {
   );
 }
 
-test('first-then boards fill the sheet and cut nothing', async ({ page }) => {
+test('first-then boards fill the sheet and cut nothing', async ({ page, browserName }) => {
   test.slow(); // Opens 7 print pages.
   const header = 'Дуже довга назва дошки для занять у нашому класі сьогодні';
   const boards: PrintedBoard[] = [
@@ -142,7 +144,7 @@ test('first-then boards fill the sheet and cut nothing', async ({ page }) => {
     expect(picture.heightMm).toBeGreaterThan(12);
   }
   expect(await damagedLabels(page, '.card-label, .board-header')).toEqual([]);
-  expect(await pdfPageCount(page)).toBe(1);
+  if (browserName === 'chromium') expect(await pdfPageCount(page)).toBe(1);
 
   for (const { id } of boards) {
     await openPrinted(page, id);
@@ -152,7 +154,7 @@ test('first-then boards fill the sheet and cut nothing', async ({ page }) => {
     expect(await damagedLabels(page, '.card-label, .card-heading, .board-header'), id).toEqual([]);
     const small = (await printedBoxes(page, '.card-label, .card-heading')).filter((l) => l.pt < 9);
     expect(small, id).toEqual([]);
-    expect(await pdfPageCount(page), id).toBe(1);
+    if (browserName === 'chromium') expect(await pdfPageCount(page), id).toBe(1);
   }
 
   // The teacher can go back to the board's own card size, and the choice stays.
@@ -170,7 +172,10 @@ test('first-then boards fill the sheet and cut nothing', async ({ page }) => {
     .toEqual([48, 48]);
 });
 
-test('a token board and its pieces share a sheet at their full size', async ({ page }) => {
+test('a token board and its pieces share a sheet at their full size', async ({
+  page,
+  browserName,
+}) => {
   test.slow(); // Opens 9 print pages.
   const long = { labels: LONG_LABELS, header: 'Я працюю, щоб отримати свою улюблену нагороду' };
   const boards: (PrintedBoard & { sheets: number })[] = [
@@ -203,11 +208,14 @@ test('a token board and its pieces share a sheet at their full size', async ({ p
     expect(await damagedLabels(page, '.card-label, .reward-heading, .cutout-title'), id).toEqual(
       [],
     );
-    expect(await pdfPageCount(page), id).toBe(sheets);
+    if (browserName === 'chromium') expect(await pdfPageCount(page), id).toBe(sheets);
   }
 });
 
-test('a schedule of 5 or more steps goes on one sheet when the teacher asks', async ({ page }) => {
+test('a schedule of 5 or more steps goes on one sheet when the teacher asks', async ({
+  page,
+  browserName,
+}) => {
   test.slow(); // Opens 9 print pages.
   const boards: PrintedBoard[] = [
     { id: 'five', type: 'schedule', count: 5 },
@@ -243,7 +251,7 @@ test('a schedule of 5 or more steps goes on one sheet when the teacher asks', as
     );
     for (const fill of await sheetFill(page)) expect(fill, id).toBeLessThanOrEqual(1);
     expect(await damagedLabels(page, '.card-label'), id).toEqual([]);
-    expect(await pdfPageCount(page), id).toBe(1);
+    if (browserName === 'chromium') expect(await pdfPageCount(page), id).toBe(1);
   }
   await openPrinted(page, 'five');
   // The cards are not cut smaller than on two sheets.
@@ -305,7 +313,10 @@ const LONG_LEVEL = {
 };
 
 for (const orientation of ['vertical', 'horizontal'] as const) {
-  test(`a ${orientation} scale poster is big, whole and on one sheet`, async ({ page }) => {
+  test(`a ${orientation} scale poster is big, whole and on one sheet`, async ({
+    page,
+    browserName,
+  }) => {
     await page.goto('/scales');
     await page.getByRole('button', { name: /^Мій голос/ }).click();
     await page.waitForURL(/\/scales\/[^/]+$/);
@@ -357,7 +368,7 @@ for (const orientation of ['vertical', 'horizontal'] as const) {
           levels.map((level) => level.scrollHeight - level.clientHeight).filter((px) => px > 1),
         );
       expect(cut, `long: ${long}`).toEqual([]);
-      expect(await pdfPageCount(page)).toBe(1);
+      if (browserName === 'chromium') expect(await pdfPageCount(page)).toBe(1);
     }
   });
 }

@@ -90,3 +90,14 @@
   --color-card-border: #2b3a4a;
   --color-pictogram-bg: #ffffff;
 }
+
+/* On an app-symbol-card whose --show-card-min-height is min-content: a card with many words gets
+   higher instead of cutting them. Firefox takes that min-height for 0, so there a grid row, at least
+   as high as the card, does the same. */
+@mixin card-grows-with-words {
+  @supports (-moz-appearance: none) {
+    --show-card-fill: auto;
+    display: grid;
+    grid-template-rows: minmax(var(--show-card-height), auto);
+  }
+}

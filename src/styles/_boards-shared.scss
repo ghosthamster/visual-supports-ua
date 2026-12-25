@@ -144,6 +144,8 @@ app-symbol-card.has-small-paper-label .symbol-card:not(.is-label-only) {
   .card-body {
     display: grid;
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    /* The copy below gives the height. Firefox would keep a square and leave the label less room. */
+    aspect-ratio: var(--card-body-aspect, auto);
 
     &:has(.card-label--above) {
       grid-template-rows: auto minmax(0, 1fr);
