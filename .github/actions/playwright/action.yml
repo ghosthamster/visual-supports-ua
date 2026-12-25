@@ -2,7 +2,7 @@ name: Playwright browser
 description: Installs one Playwright browser and the system packages it needs, both from a cache.
 inputs:
   browser:
-    description: chromium or webkit
+    description: chromium, firefox or webkit
     required: true
 runs:
   using: composite
