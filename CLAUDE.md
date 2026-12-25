@@ -314,7 +314,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 - **The filters of a list** (search, child, kind) stay with the entry of the browser's history through
   `ListFilterMemory` (`core/list-filters.ts`): Back finds the same list, a new visit starts clean. The list
   waits for what its kept filters need (`filterReady`), and then `returnToPlace` (`core/return-to-place.ts`) scrolls back.
-  A list that is there at once (ready boards, card sets) only needs `keptFilters()`.
+  A list with nothing to wait for but its own data (ready boards, card sets, the dictionary) only needs `keptFilters()`.
 - **Vocabulary is lazy.** Never statically import `src/app/data/vocabulary-uk.ts` from eager or
   shared code.
   - Built-in datasets use the slim pin index (`vocabulary-pins.ts`, from

@@ -196,3 +196,29 @@ test('the ready boards and card sets keep the search and the section, but not fo
   await expect(sets).toHaveCount(all);
   await expect(search(page)).toHaveValue('');
 });
+
+test('the dictionary keeps its search after coming back', async ({ page }) => {
+  await page.goto('/vocabulary');
+  const words = page.locator('.tile');
+  const filter = page.getByLabel('Пошук у словнику');
+  await expect(words).not.toHaveCount(0);
+  const all = await words.count();
+  await filter.fill('ма');
+  await expect(words).not.toHaveCount(all);
+  const some = await words.count();
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await expect.poll(() => scrollY(page)).toBe(500);
+  await menu(page, 'Дошки');
+  await expect(page).toHaveURL(/\/$/);
+  await page.goBack();
+  await expect(filter).toHaveValue('ма');
+  await expect(words).toHaveCount(some);
+  await expect.poll(() => scrollY(page)).toBe(500);
+
+  await page.getByRole('checkbox', { name: /Лише без піктограми/ }).check();
+  await expect(words).not.toHaveCount(some);
+  await page.waitForTimeout(400);
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: /Лише без піктограми/ })).toBeChecked();
+  await expect(filter).toHaveValue('ма');
+});
