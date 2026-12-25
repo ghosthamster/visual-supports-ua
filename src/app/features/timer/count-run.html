@@ -1,0 +1,71 @@
+<div class="stage">
+  <div
+    class="count"
+    [class.has-then]="settings().then"
+    [class.is-done]="done()"
+    [style.--count]="pieces().length"
+  >
+    <div class="pieces-block" data-start role="group" aria-label="Відлік">
+      @if (done()) {
+        <p #doneWords class="done" tabindex="-1">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          <span>Готово!</span>
+        </p>
+      } @else {
+        <div class="pieces" role="img" [attr.aria-label]="piecesLabel()">
+          @for (number of pieces(); track number) {
+            <span class="piece" [class.is-taken]="number > left()">
+              @if (number <= left()) {
+                {{ number }}
+              }
+            </span>
+          }
+        </div>
+      }
+    </div>
+
+    @if (settings().then; as then) {
+      <figure class="then">
+        <span class="then-kicker">{{ done() ? 'Тепер' : 'Потім' }}</span>
+        <span class="then-room">
+          <span class="then-frame">
+            <img appHideBroken crossorigin="anonymous" [src]="thenUrl()" alt="" decoding="async" />
+          </span>
+        </span>
+        <figcaption [style.--longest]="longestWord()">{{ then.label }}</figcaption>
+      </figure>
+    }
+  </div>
+</div>
+
+<p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
+
+<div class="teacher-controls no-print" role="toolbar" aria-label="Керування відліком">
+  <app-hold-button label="Забрати" what="один квадратик" [disabled]="done()" (held)="take()" />
+  <button
+    type="button"
+    class="tbtn"
+    [attr.aria-pressed]="sound.enabled()"
+    (click)="toggleSound()"
+    (contextmenu)="$event.preventDefault()"
+  >
+    <span>Звук</span>
+  </button>
+  <app-hold-button
+    label="Повернути"
+    what="останній квадратик, якщо забрали помилково"
+    [disabled]="!canReturn()"
+    (held)="putBack()"
+  />
+</div>

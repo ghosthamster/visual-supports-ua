@@ -172,6 +172,8 @@ test('the ready boards and card sets keep the search and the section, but not fo
 
   await page.goto('/sets');
   const sets = page.locator('.set-tile');
+  // `count` does not wait for the list.
+  await expect(sets).not.toHaveCount(0);
   const all = await sets.count();
   await search(page).fill('ма');
   await expect(sets).not.toHaveCount(all);
@@ -201,6 +203,8 @@ test('the dictionary keeps its search after coming back', async ({ page }) => {
   await page.goto('/vocabulary');
   const words = page.locator('.tile');
   const filter = page.getByLabel('Пошук у словнику');
+  await expect(words).not.toHaveCount(0);
+  // `count` does not wait for the list.
   await expect(words).not.toHaveCount(0);
   const all = await words.count();
   await filter.fill('ма');

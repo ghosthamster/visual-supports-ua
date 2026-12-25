@@ -94,3 +94,13 @@ test('320 px with 200 % text: the number shapes and the timer keep their touch t
   expect(value.x).toBeGreaterThanOrEqual(less.x + less.width);
   expect(value.x + value.width).toBeLessThanOrEqual(more.x);
 });
+
+test('320 px with 200 % text: the choices of the countdown and its paper strips fit', async ({
+  page,
+}) => {
+  await page.goto('/timer');
+  await page.getByRole('button', { name: 'Відлік без хвилин' }).click();
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  await expect(page.locator('app-count-strip')).toBeVisible();
+  await expect.poll(() => horizontalOverflow(page)).toBe(0);
+});

@@ -23,7 +23,14 @@ export interface TimerThen {
   label: string;
 }
 
+/** The disc that follows the clock, or pieces an adult takes away when the time is unknown. */
+export type TimerMode = 'clock' | 'count';
+export const PIECE_COUNTS = [3, 5] as const;
+export type PieceCount = (typeof PIECE_COUNTS)[number];
+
 export interface TimerSettings {
+  mode: TimerMode;
+  pieces: PieceCount;
   durationSec: number;
   color: TimerColor;
   then: TimerThen | null;
@@ -32,6 +39,8 @@ export interface TimerSettings {
 }
 
 export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
+  mode: 'clock',
+  pieces: 5,
   durationSec: 5 * 60,
   color: 'red',
   then: null,
@@ -71,6 +80,8 @@ export function parseTimerSettings(raw: unknown): TimerSettings {
       ? { arasaacId: then.arasaacId, label: then.label }
       : null;
   return {
+    mode: value['mode'] === 'count' ? 'count' : defaults.mode,
+    pieces: PIECE_COUNTS.find((count) => count === value['pieces']) ?? defaults.pieces,
     durationSec:
       typeof value['durationSec'] === 'number'
         ? clampSeconds(value['durationSec'])

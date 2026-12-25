@@ -1,0 +1,67 @@
+@use 'run-shared';
+@include run-shared.controls;
+
+:host {
+  position: relative;
+  display: inline-flex;
+}
+
+.tbtn {
+  position: relative;
+  min-height: 56px;
+  padding-inline: min(1rem, 3.2vw);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.tbtn[aria-disabled='true'] {
+  border-style: dashed;
+  opacity: 0.5;
+  cursor: default;
+}
+
+.words {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  line-height: 1.15;
+}
+
+small {
+  display: grid;
+  justify-items: center;
+  font-size: 0.8em;
+  font-weight: var(--weight-regular, 400);
+
+  > span {
+    grid-area: 1 / 1;
+  }
+}
+
+.is-off {
+  visibility: hidden;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  background: var(--color-surface-raised);
+  border-bottom: 0.4rem solid var(--color-primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.is-holding .fill {
+  animation: fill 700ms linear forwards; // HOLD_MS
+}
+
+.is-holding.is-still .fill {
+  animation: none;
+  transform: none;
+}
+
+@keyframes fill {
+  to {
+    transform: scaleX(1);
+  }
+}
