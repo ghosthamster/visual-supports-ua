@@ -308,7 +308,7 @@ describe('Board routes', () => {
       harness.detectChanges();
     }
     expect(el<HTMLInputElement>('.board-title').value).toBe('1');
-    expect(el<HTMLButtonElement>('.undo').disabled).toBe(true);
+    expect(el('.undo').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('flushes the last edit before duplicating and resets history for the new id', async () => {
@@ -321,7 +321,7 @@ describe('Board routes', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/board/copy/edit'));
     await settle();
     expect(el<HTMLInputElement>('.board-title').value).toBe('Нова (копія)');
-    expect(el<HTMLButtonElement>('.undo').disabled).toBe(true);
+    expect(el('.undo').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('patches only done flags from Show, resets in one write via celebration, and exits on double activation', async () => {
@@ -1215,7 +1215,7 @@ describe('Board routes', () => {
       el('.undo').click();
       harness.detectChanges();
       expect(el<HTMLInputElement>('.board-title').value).toBe('Ранок');
-      expect(el<HTMLButtonElement>('.undo').disabled).toBe(true);
+      expect(el('.undo').getAttribute('aria-disabled')).toBe('true');
     });
 
     it('merges quick label edits and never merges different fields', async () => {

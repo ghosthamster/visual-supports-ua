@@ -102,7 +102,7 @@
 
 <section class="panel vs-card" aria-labelledby="selected-heading">
   <div class="section-head">
-    <h2 id="selected-heading">Обрані плитки ({{ activeConfigs().length }} з {{ maxTiles }})</h2>
+    <h2 id="selected-heading" tabindex="-1">Обрані плитки ({{ activeConfigs().length }} з {{ maxTiles }})</h2>
     @if (isFull()) {
       <p class="limit-note" role="status">Досягнуто максимуму — 6 плиток.</p>
     }

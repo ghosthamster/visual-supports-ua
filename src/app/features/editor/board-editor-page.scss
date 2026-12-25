@@ -89,7 +89,7 @@ app-board-editor-page {
   .vs-btn {
     min-width: var(--touch-target-min);
     padding-inline: var(--space-4);
-    &:disabled {
+    &[aria-disabled='true'] {
       opacity: 0.5;
       cursor: default;
     }
@@ -274,7 +274,7 @@ app-board-editor-page {
     /* The sticky bar below floats over the board while scrolling: a card the keyboard moves to
        is scrolled clear of it (bar height + its offset + a gap). */
     .canvas :is(button, a, input, [tabindex]) {
-      scroll-margin-bottom: 11rem;
+      scroll-margin-bottom: calc(11rem - var(--nav-room));
     }
     .open-sheet {
       position: sticky;
@@ -292,10 +292,6 @@ app-board-editor-page {
   @media (max-width: 40rem) {
     .week-editor .week-options:first-of-type {
       margin-top: 0;
-    }
-    .week-editor .day-tab,
-    .week-editor .card-action {
-      scroll-margin-block: 6rem;
     }
     .open-sheet {
       bottom: calc(5rem + env(safe-area-inset-bottom, 0px));

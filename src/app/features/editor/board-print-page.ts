@@ -54,6 +54,7 @@ import { printWhenReady } from '../boards/print-sheet/print-when-ready';
   styleUrl: './board-print-page.scss',
   template: `
     @if (session.preview(); as board) {
+      <h1 class="sr-only no-print">Друк дошки «{{ board.title }}»</h1>
       <div class="print-tools no-print">
         <button class="vs-btn vs-btn--secondary" type="button" (click)="session.goBack()">
           ← Назад

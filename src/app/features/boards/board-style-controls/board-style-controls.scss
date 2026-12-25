@@ -125,7 +125,7 @@
   font-weight: 700;
   cursor: pointer;
 
-  &:disabled {
+  &[aria-disabled='true'] {
     opacity: 0.4;
     cursor: not-allowed;
   }

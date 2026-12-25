@@ -6,8 +6,6 @@
 h2 {
   margin: var(--space-5) 0 var(--space-3);
   font-size: var(--text-xl);
-  /* It can get the focus: not under the sticky header. */
-  scroll-margin-top: 6rem;
 }
 
 .error {
