@@ -17,12 +17,15 @@ import { BoardCelebration, useCelebrationState } from '../board-celebration/boar
 import { reducedMotionSignal } from '../board-motion';
 import {
   BoardMode,
+  formatLabelCase,
+  normalizeFontName,
   resolveBoardFontStack,
   resolveItemImage,
   resolveItemLabel,
   SymbolImageMap,
   SymbolLabelMap,
 } from '../board-ui.types';
+import { textEms, widestWordEms } from '../label-fit';
 import { boardPaper, paperScale } from '../print-layout';
 import { MissingPictures } from '../missing-pictures';
 import { ShowSoundService } from '../show-sound.service';
@@ -132,6 +135,18 @@ export class TokenBoard implements OnDestroy {
   protected readonly rewardLabel = computed(() =>
     resolveItemLabel(this.board().reward, this.symbolLabels()),
   );
+
+  /** How long the reward's name is: its size on the child's screen follows from this. */
+  protected readonly rewardFit = computed(() => {
+    const { letterCase, fontFamily } = this.style();
+    const font = normalizeFontName(fontFamily);
+    const label = formatLabelCase(this.rewardLabel().trim(), letterCase);
+    return {
+      word: Math.max(1, widestWordEms(label, font)),
+      // A text with four times the letters gets letters half as large in the same place.
+      share: 1 / Math.sqrt(Math.max(1, textEms(label, font))),
+    };
+  });
 
   protected readonly rewardIsEmpty = computed(() => !this.board().reward?.symbolId);
 

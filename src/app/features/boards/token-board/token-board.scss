@@ -30,7 +30,9 @@
     width: 100%;
     height: 100%;
     justify-content: center;
-    padding: clamp(0.6rem, 2.5vmin, 3rem);
+    /* Large text grows only while everything keeps its place on the screen: hence min(…, cq…) here
+       and below. At the usual text size they change nothing. */
+    padding: min(clamp(0.6rem, 2.5vmin, 3rem), 4.4cqmin);
     border-radius: var(--radius-xl, 28px);
     overflow: hidden;
   }
@@ -61,11 +63,23 @@
   gap: 0.85rem;
   .mode-show & {
     flex: 0 0 auto;
-    gap: clamp(0.4rem, 1.5vh, 1.5rem);
+    gap: min(clamp(0.4rem, 1.5vh, 1.5rem), 3cqb);
     --show-card-size: clamp(170px, min(32cqi, 54cqb), 1250px);
     --show-card-height: min(58cqb, 1250px);
-    --show-card-font: clamp(1.6rem, 4.4vh, 9.5rem);
-    @media (max-height: 500px) { --show-card-font: 1.1rem; --show-media-min-height: 48px; }
+    --reward-font: clamp(1.6rem, 4.4vh, 9.5rem);
+    --show-card-padding: min(clamp(0.45rem, 1.2vmin, 1.4rem), 3.4cqb);
+    --show-card-gap: min(clamp(0.35rem, 1vmin, 1.1rem), 2.6cqb);
+    /* The widest word fits the card, so none needs a hyphen, and the whole name leaves the picture its place. */
+    --show-label-hyphens: manual;
+    --show-label-wrap: break-word;
+    --word-font: calc((var(--show-card-size) - 2 * var(--show-card-padding) - 12px) / var(--reward-word));
+    --show-card-font: max(12.5px, min(var(--reward-font), var(--word-font), var(--name-room, 24cqb) * var(--reward-share)));
+    @media (max-height: 500px) {
+      --reward-font: 1.1rem;
+      --show-media-min-height: 42px;
+      /* A long name gets a wider card: the tokens leave the room. */
+      &.long-reward { --show-card-size: clamp(170px, max(min(32cqi, 54cqb), min(36cqi, 210px)), 1250px); }
+    }
   }
   .mode-print & { gap: 3mm; }
 }
@@ -75,7 +89,7 @@
   font-size: var(--text-xl, 1.5rem);
   font-weight: var(--weight-extrabold, 800);
   text-align: center;
-  .mode-show & { line-height: 1.2; font-size: clamp(1.65rem, 4.4vh, 5.2rem); @media (max-height: 500px) { font-size: 1.25rem; } }
+  .mode-show & { line-height: 1.2; font-size: min(clamp(1.65rem, 4.4vh, 5.2rem), 9cqb, 10cqi); @media (max-height: 500px) { font-size: min(1.25rem, 9cqb); } }
 }
 
 .token-progress {
@@ -89,7 +103,11 @@
   color: var(--color-accent, #8f4c12);
   font-weight: var(--weight-extrabold, 800);
   font-size: clamp(1.1rem, 2.6vh, 2.6rem);
-  .mode-show & { @media (max-height: 500px) { padding-block: 0.1rem; font-size: 1rem; } }
+  .mode-show & {
+    padding: min(0.35rem, 1.4cqb) min(1rem, 4cqb);
+    font-size: min(clamp(1.1rem, 2.6vh, 2.6rem), 7.5cqb, 7cqi);
+    @media (max-height: 500px) { padding-block: min(0.1rem, 1cqb); font-size: min(1rem, 7.5cqb); }
+  }
 }
 
 .token-count { display: inline-block; text-align: center; font-variant-numeric: tabular-nums; }
@@ -99,15 +117,30 @@
 .board-finished-bar {
   position: absolute;
   inset: auto 0 0 auto;
+  --kid-return-height: min(clamp(3.5rem, 9vh, 5.5rem), 12.4cqmin);
+  --kid-return-padding: min(clamp(1.25rem, 3vw, 2.5rem), 4.4cqmin);
+  --kid-return-font: min(clamp(1.25rem, 3.2vh, 2rem), 4.4cqmin);
+  --kid-return-picture: min(clamp(2rem, 5.5vh, 3.25rem), 7.2cqmin);
+  .board-finished-btn {
+    min-height: min(clamp(3rem, 6vh, 4.75rem), 10cqmin);
+    padding-inline: var(--kid-return-padding);
+    font-size: min(clamp(1.1rem, 2.6vh, 2.25rem), 4.4cqmin);
+  }
   /* Both buttons side by side on a phone. */
   @media (max-width: 640px), (max-height: 500px) {
     flex-wrap: nowrap;
     gap: 0.5rem;
     --kid-return-gap: 0.4rem;
-    --kid-return-height: 3rem;
-    --kid-return-padding: 0.65rem;
-    --kid-return-font: 1rem;
-    .board-finished-btn { min-height: 3rem; padding-inline: 0.65rem; font-size: 1rem; }
+    --kid-return-height: min(3rem, max(44px, 10.8cqb));
+    --kid-return-padding: min(0.65rem, 12px);
+    --kid-return-font: min(1rem, 6.2cqmin);
+    --kid-return-picture: min(2rem, 36px, 13cqb);
+    --kid-return-ends: min(0.25rem, 4px);
+    .board-finished-btn {
+      min-height: var(--kid-return-height);
+      padding-inline: var(--kid-return-padding);
+      font-size: var(--kid-return-font);
+    }
   }
 }
 
@@ -125,7 +158,7 @@
   .mode-show & {
     flex: 1 1 auto;
     max-width: min(64cqi, 1800px);
-    gap: clamp(0.4rem, 2vmin, 2.25rem);
+    gap: min(clamp(0.4rem, 2vmin, 2.25rem), 2.9cqmin);
     /* The tokens shrink with the screen, but stay large enough for a finger. */
     &.grid-3 { grid-template-columns: repeat(3, minmax(44px, min(17cqi, 34cqb))); }
     &.grid-5 { grid-template-columns: repeat(5, minmax(44px, min(11cqi, 28cqb))); }
@@ -246,11 +279,10 @@
 @container show-stage (max-aspect-ratio: 1/1) {
   .token-board.mode-show {
     /* A line at the bottom is always kept for «Ще раз» and «До вибору». */
-    .token-board-inner { flex-direction: column; justify-content: center; gap: clamp(0.6rem, 2.5cqb, 2.5rem); padding-bottom: calc(clamp(3rem, 9vh, 5.5rem) + 0.5rem); }
+    .token-board-inner { flex-direction: column; justify-content: center; gap: min(clamp(0.6rem, 2.5cqb, 2.5rem), 2.6cqb); padding-bottom: min(clamp(3rem, 9vh, 5.5rem) + 0.5rem, 12.8cqb); }
     .board-finished-bar { inset-inline: 0; }
     .reward-zone { --show-card-size: clamp(200px, min(72cqi, 38cqb), 680px); --show-card-height: min(38cqb, 560px); }
-    /* A short word keeps its size; a long one needs the room of a narrow screen. */
-    .long-reward { --show-card-font: clamp(1.2rem, min(4.4vh, 7cqi), 9.5rem); }
+    .reward-zone { --name-room: 17.5cqb; --show-media-min-height: min(clamp(72px, 12vh, 280px), 14.5cqb); }
     .token-grid {
       flex: 0 0 auto;
       max-width: 100%;
