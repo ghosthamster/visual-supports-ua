@@ -79,7 +79,6 @@ export function clearBoardSymbols(
   const clear = (item: BoardItem): BoardItem => {
     if (!item.symbolId || !symbolIds.has(item.symbolId)) return item;
     const empty = { ...item, symbolId: null, done: false };
-    delete empty.cancelled;
     return item.label?.trim() ? empty : withoutRecording(empty);
   };
   const shape = board.style.tokenShape;
