@@ -43,6 +43,12 @@ html {
   }
 }
 
+/* The header is in view already: the focus on a control of it must not take the page to its top. Its
+   menus scroll by themselves. */
+.app-header :is(a, button):not([popover] *) {
+  scroll-margin-block: calc(-1 * var(--header-room)) var(--header-room);
+}
+
 html,
 body {
   margin: 0;
