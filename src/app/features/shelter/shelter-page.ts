@@ -40,6 +40,8 @@ import {
 } from '../kid-home/kid-home-config';
 import { boardPicture, scalePicture, storyPicture, talkPicture } from '../kid-home/tile-picture';
 import { KidHomeStore } from '../kid-home/kid-home-store';
+import { KidScreenChoice } from '../kid-home/kid-screen-choice';
+import { KidScreenFor } from '../kid-home/kid-screen-for';
 import { KidTileVisual } from '../kid-home/kid-tile-visual';
 import { freeKidTiles, planKidTiles, SHELTER_KID_DEFAULT_SLOTS } from './shelter-kid';
 import { ShelterPackBuilder } from './shelter-pack-builder';
@@ -81,7 +83,8 @@ interface PickerChoice {
 /** «Укриття» (`/shelter`): the teacher's own shelter supports, one tap away. */
 @Component({
   selector: 'app-shelter-page',
-  imports: [NgTemplateOutlet, RouterLink, KidTileVisual],
+  imports: [KidScreenFor, NgTemplateOutlet, RouterLink, KidTileVisual],
+  providers: [KidScreenChoice],
   templateUrl: './shelter-page.html',
   styleUrl: './shelter-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -91,6 +94,12 @@ export class ShelterPage {
   private readonly packs = inject(ShelterPackService);
   private readonly builder = inject(ShelterPackBuilder);
   private readonly kidStore = inject(KidHomeStore);
+  protected readonly kidChoice = inject(KidScreenChoice);
+  /** Whose child screen gets the tiles. Nobody is asked until a child has tiles of their own. */
+  private readonly kidChild = computed(() =>
+    this.kidChoice.anyOwn() ? this.kidChoice.child() : '',
+  );
+  private readonly kidTiles = computed(() => this.kidStore.tilesOf(this.kidChild()));
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   protected readonly readiness = inject(ShelterReadiness);
@@ -273,12 +282,12 @@ export class ShelterPage {
   protected readonly kidPicked = signal<ReadonlySet<ShelterSlot>>(
     new Set(SHELTER_KID_DEFAULT_SLOTS),
   );
-  protected readonly kidFree = computed(() => freeKidTiles(this.kidStore.tiles()));
+  protected readonly kidFree = computed(() => freeKidTiles(this.kidTiles()));
   protected readonly kidError = signal('');
   /** Whether a slot's tile is on the child screen already. */
   protected kidHas(view: ShelterSlotView): boolean {
     const id = shelterKidTile(view.slot, view.id).id;
-    return this.kidStore.tiles().some((tile) => tile.id === id);
+    return this.kidTiles().some((tile) => tile.id === id);
   }
   protected readonly kidChoices = computed(() =>
     this.slots().filter((view) => view.state === 'ready'),
@@ -291,7 +300,7 @@ export class ShelterPage {
   /** «Увесь набір однією плиткою»: one tile that opens every ready item. */
   protected readonly kidWhole = signal(false);
   protected readonly kidHasWhole = computed(() =>
-    this.kidStore.tiles().some((tile) => tile.id === SHELTER_TILE.id),
+    this.kidTiles().some((tile) => tile.id === SHELTER_TILE.id),
   );
   /** Every ticked tile that is not on the child screen yet. */
   protected readonly kidWantedTiles = computed<KidTileConfig[]>(() => [
@@ -425,6 +434,12 @@ export class ShelterPage {
   }
 
   protected openKidDialog(): void {
+    this.suggestKidTiles();
+    this.kidDialog()?.nativeElement.showModal();
+  }
+
+  /** What is ticked at first, for the screen chosen now. */
+  protected suggestKidTiles(): void {
     this.kidError.set('');
     // The schedule and the talk board, unless they are on the screen already or do not fit.
     const free = this.kidFree();
@@ -434,7 +449,6 @@ export class ShelterPage {
       .map((view) => view.slot);
     this.kidPicked.set(new Set(ticked));
     this.kidWhole.set(false);
-    this.kidDialog()?.nativeElement.showModal();
   }
 
   protected toggleKid(view: ShelterSlotView, checked: boolean): void {
@@ -451,10 +465,10 @@ export class ShelterPage {
   }
 
   protected addToKidScreen(): void {
-    const plan = planKidTiles(this.kidStore.tiles(), this.kidWantedTiles());
+    const plan = planKidTiles(this.kidTiles(), this.kidWantedTiles());
     if (plan.added.length) {
       // Saved first: when the browser refuses, the screen keeps its old tiles and this stays retryable.
-      if (!this.kidStore.saveTiles(plan.tiles)) {
+      if (!this.kidStore.saveTiles(plan.tiles, this.kidChild())) {
         this.kidError.set(
           'Не вдалося зберегти дитячий екран: браузер не дає записати налаштування. Спробуйте ще раз.',
         );

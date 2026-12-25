@@ -74,4 +74,37 @@ describe('ChildProfileRepository', () => {
     expect((await boards.get(board.id))?.childProfileId).toBeUndefined();
     expect((await stories.get(story.id))?.childProfileId).toBeUndefined();
   });
+
+  it('brings a deleted profile back with its boards and stories', async () => {
+    const profile = await repo.create(details);
+    const other = await repo.create({ ...details, displayName: 'Аня' });
+    await db.childProfiles.update(profile.id, { favouriteRewardSymbolIds: ['gone'] });
+    const boards = TestBed.inject(BoardRepository);
+    const stories = TestBed.inject(StoryRepository);
+    const mine = { childProfileId: profile.id };
+    const [kept, moved, removed] = [
+      await boards.create('choice', mine),
+      await boards.create('choice', mine),
+      await boards.create('choice', mine),
+    ];
+    const free = await boards.create('choice');
+    const story = await stories.create(mine);
+    const undo = (await repo.delete(profile.id))!;
+    await db.boards.update(moved.id, { childProfileId: other.id });
+    await db.boards.delete(removed.id);
+    const before = (await boards.get(kept.id))!.updatedAt;
+
+    expect(await undo()).toBe(true);
+    expect(await db.childProfiles.get(profile.id)).toEqual(profile);
+    expect((await boards.get(kept.id))?.childProfileId).toBe(profile.id);
+    expect((await boards.get(kept.id))!.updatedAt).toBeGreaterThan(before);
+    expect((await stories.get(story.id))?.childProfileId).toBe(profile.id);
+    expect((await boards.get(moved.id))?.childProfileId).toBe(other.id);
+    expect((await boards.get(free.id))?.childProfileId).toBeUndefined();
+    expect(await db.boards.count()).toBe(3);
+
+    // Back already: nothing is written over.
+    expect(await undo()).toBe(false);
+    expect(await repo.delete('no-such')).toBeUndefined();
+  });
 });

@@ -1,9 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
-import { stampedAside } from '../content-edit';
+import { type DatedItem, stampedAside } from '../content-edit';
 import type { ChildProfile } from '../models';
 import { APP_DB } from './app-db';
 import { newId } from './record-utils';
+import type { UndoDelete } from './undo-delete';
 
 export type ProfileDetails = Pick<
   ChildProfile,
@@ -40,10 +41,19 @@ export class ChildProfileRepository {
     }
   }
 
-  async delete(id: string): Promise<void> {
+  /**
+   * The child's boards and stories stay, without the child. Returns the way back (see
+   * {@link UndoDelete}), which also gives them their child again.
+   */
+  async delete(id: string): Promise<UndoDelete | undefined> {
     const { boards, stories, childProfiles } = this.db;
     const now = Date.now();
-    await this.db.transaction('rw', boards, stories, childProfiles, async () => {
+    return this.db.transaction('rw', boards, stories, childProfiles, async () => {
+      const profile = await childProfiles.get(id);
+      const owned = {
+        boards: await boards.where('childProfileId').equals(id).primaryKeys(),
+        stories: await stories.where('childProfileId').equals(id).primaryKeys(),
+      };
       await boards
         .where('childProfileId')
         .equals(id)
@@ -61,6 +71,46 @@ export class ChildProfileRepository {
           ref.value = stampedAside(story, next, Math.max(now, story.updatedAt + 1));
         });
       await childProfiles.delete(id);
+      return profile && (() => this.restore(profile, owned));
+    });
+  }
+
+  private restore(
+    profile: ChildProfile,
+    owned: { boards: string[]; stories: string[] },
+  ): Promise<boolean> {
+    const { boards, stories, childProfiles, symbols } = this.db;
+    const now = Date.now();
+    /** The item with its child again, unless it got another one meanwhile. */
+    const giveBack = <T extends DatedItem & { childProfileId?: string }>(item: T): T =>
+      item.childProfileId
+        ? item
+        : stampedAside(
+            item,
+            { ...item, childProfileId: profile.id },
+            Math.max(now, item.updatedAt + 1),
+          );
+    return this.db.transaction('rw', boards, stories, childProfiles, symbols, async () => {
+      // Already back, from another tab or a backup: that one may be newer.
+      if (await childProfiles.get(profile.id)) return false;
+      const rewards = await symbols.bulkGet(profile.favouriteRewardSymbolIds);
+      await childProfiles.add({
+        ...profile,
+        favouriteRewardSymbolIds: profile.favouriteRewardSymbolIds.filter((_, i) => rewards[i]),
+      });
+      await boards
+        .where('id')
+        .anyOf(owned.boards)
+        .modify((board, ref) => {
+          ref.value = giveBack(board);
+        });
+      await stories
+        .where('id')
+        .anyOf(owned.stories)
+        .modify((story, ref) => {
+          ref.value = giveBack(story);
+        });
+      return true;
     });
   }
 }
