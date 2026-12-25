@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
+import { seedChildren } from './children-helpers';
 import { expect, horizontalOverflow, test } from './fixtures';
-import { launchKidScreen } from './kid-helpers';
+import { exitAsAdult, launchKidScreen } from './kid-helpers';
 import { storeSchedule } from './own-schedule';
 import { storeTalkBoards, talkBoard } from './talk-helpers';
 
@@ -186,5 +187,43 @@ test.describe('the child screen', () => {
     await expect(word(page, 'я хочу')).toBeVisible();
     await page.waitForTimeout(500);
     await expect(opener(page)).toHaveCount(0);
+  });
+
+  test('of one child leads only to the boards of that child', async ({ page }) => {
+    test.slow();
+    await seedChildren(page, { children: { m: 'Максим', s: 'Соня' } });
+    await store(page, core, food, games);
+    await chosen(page, ['food', 'core']);
+    await page.evaluate(() =>
+      localStorage.setItem(
+        'vs-ua-kid-home-sets',
+        JSON.stringify([
+          {
+            childProfileId: 's',
+            tiles: ['games', 'core'].map((id) => ({ kind: 'talk', talkBoardId: id })),
+          },
+        ]),
+      ),
+    );
+    await page.goto('/kid/setup');
+    // Максим has the common tiles, Соня her own.
+    for (const [child, titles] of [
+      ['s', ['Ігри', 'Базові слова']],
+      ['m', ['Їжа', 'Базові слова']],
+    ] as const) {
+      await page.getByLabel('Для кого екран').selectOption(child);
+      await launchKidScreen(page, 2);
+      await page.locator('.kid-tile').filter({ hasText: 'Базові слова' }).click();
+      await expect(word(page, 'я хочу')).toBeVisible();
+      // Whose session it is stays after a reload.
+      await page.reload();
+      await opener(page).click();
+      await expect(picker(page).locator('.board')).toHaveText([...titles]);
+      await page.keyboard.press('Escape');
+      await goTo(page, titles[0]);
+      await page.keyboard.press('Escape');
+      await page.waitForURL(/\/kid$/);
+      await exitAsAdult(page);
+    }
   });
 });

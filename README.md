@@ -166,7 +166,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   полиць і зон класу».
 - **Classroom & child tools:** visual timer (`/timer`, goes on after a reload), child-facing home screen (`/kid`,
   «Дитячий екран», where a finished item leads back to the tiles) with guarded exit that the installed app reopens after a relaunch (its tiles go
-  into backups, schema 10; an empty setup page offers games, the timer and ready boards and stories
+  into backups, schema 10; a child with a profile may have tiles of their own instead of the common ones,
+  schema 14; an empty setup page offers games, the timer and ready boards and stories
   to begin with), custom symbols and photos (`/symbols`), 4 colour themes +
   auto (`/themes`), and voice, profile, and backup settings (`/settings`). Merging a backup from another
   device compares when the content was last edited (a ticked step is not an edit), lists the items that

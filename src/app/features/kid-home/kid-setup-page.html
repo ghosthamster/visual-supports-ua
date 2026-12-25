@@ -7,6 +7,9 @@
     </p>
   </div>
   <div class="page-head__actions">
+    @if (profiles().length) {
+      <app-kid-screen-for (changed)="announceScreen()" />
+    }
     <button
       type="button"
       class="primary launch-btn"
@@ -111,6 +114,29 @@
     Щоб вийти з дитячого екрана, 2 секунди тримайте палець на замку вгорі праворуч і розв’яжіть
     приклад.
   </p>
+
+  @if (choice.child()) {
+    <div class="set-note">
+      @if (choice.hasOwn()) {
+        <p>
+          Це окремі плитки цієї дитини. Спільні плитки й екрани інших дітей від змін не залежать.
+        </p>
+        <button type="button" class="quiet set-btn" (click)="useCommon()">
+          Повернутися до спільних плиток
+        </button>
+      } @else {
+        <p>
+          Зараз у цієї дитини спільні плитки. Змініть їх тут, і вона матиме окремі, а спільні
+          залишаться, як були.
+        </p>
+        @if (canReturnOwn()) {
+          <button type="button" class="quiet set-btn" (click)="returnOwn()">
+            Повернути окремі плитки
+          </button>
+        }
+      }
+    </div>
+  }
 
   @if (unresolvedCount() > 0) {
     <p class="empty-note">

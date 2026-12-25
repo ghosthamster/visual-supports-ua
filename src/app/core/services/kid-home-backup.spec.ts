@@ -13,11 +13,13 @@ import type { AppDb } from '../db';
 import {
   BACKUP_BASE_SCHEMA_VERSION,
   BACKUP_KID_HOME_SCHEMA_VERSION,
+  BACKUP_KID_SETS_SCHEMA_VERSION,
   type BackupFile,
   backupSchemaVersionFor,
 } from '../models';
 import { BackupService } from './backup.service';
 import { BoardRepository } from './board-repository';
+import { ChildProfileRepository } from './child-profile-repository';
 import { setupTestDb } from './test-db';
 
 const asFile = (data: unknown) => new Blob([JSON.stringify(data)]);
@@ -157,5 +159,87 @@ describe('the child screen in backups', () => {
     const file = await exported();
     expect(file.kidHome).toEqual({ tiles: [GAMES_TILE] });
     expect(JSON.stringify(file)).not.toContain('session');
+  });
+
+  describe('tiles of single children', () => {
+    let anna: string;
+    let ben: string;
+    beforeEach(async () => {
+      const profiles = TestBed.inject(ChildProfileRepository);
+      const details = { boardColor: '#ffffff', preferredSymbolSize: 'M' as const };
+      anna = (await profiles.create({ ...details, displayName: 'Аня' })).id;
+      ben = (await profiles.create({ ...details, displayName: 'Лев' })).id;
+    });
+    const own = () =>
+      Object.fromEntries([...kid.sets()].map(([id, t]) => [id, t.map((x) => x.id)]));
+
+    it('go to another device and give the file its number', async () => {
+      kid.setTiles([GAMES_TILE]);
+      expect((await exported()).schemaVersion).toBe(BACKUP_KID_HOME_SCHEMA_VERSION);
+      kid.setTiles([createBoardTile(boardId), createBoardTile('deleted')], anna);
+      // Nothing usable, and a child who is gone: not in the file.
+      kid.setTiles([createBoardTile('deleted')], ben);
+      kid.setTiles([GAMES_TILE], 'gone');
+      const file = await exported();
+      expect(file.schemaVersion).toBe(BACKUP_KID_SETS_SCHEMA_VERSION);
+      expect(file.kidHomeSets).toEqual([
+        { childProfileId: anna, tiles: [createBoardTile(boardId)] },
+      ]);
+      expect((await backups.inspectBackup(asFile(file))).kidSets).toBe(1);
+
+      await backups.clearAll();
+      kid.reset();
+      expect(await backups.importBackup(asFile(file), 'merge')).toMatchObject({
+        kidHome: 'restored',
+        kidSets: { taken: 1, kept: 0, saved: true },
+      });
+      kid.reloadFromStorage();
+      expect(own()).toEqual({ [anna]: [`board:${boardId}`] });
+    });
+
+    it('stay as they are here on a merge, which adds those of other children', async () => {
+      kid.setTiles([createTimerTile(60)], anna);
+      kid.setTiles([createTimerTile(120)], ben);
+      const file = await exported();
+      kid.setTiles([GAMES_TILE], anna);
+      kid.dropSet(ben);
+      expect((await backups.importBackup(asFile(file), 'merge')).kidSets).toEqual({
+        taken: 1,
+        kept: 1,
+        saved: true,
+      });
+      expect(own()).toEqual({ [anna]: ['games'], [ben]: ['timer:120'] });
+    });
+
+    it('are those of the file after a full restore; an older file leaves what works', async () => {
+      const old = { ...(await exported()), schemaVersion: 9 };
+      kid.setTiles([createTimerTile(60)], anna);
+      const file = await exported();
+      kid.setTiles([GAMES_TILE], ben);
+      kid.setTiles([GAMES_TILE], 'gone');
+      const outcome = await backups.importBackup(asFile(old), 'replace');
+      expect(outcome).toEqual({ kidHome: 'none' });
+      expect(own()).toEqual({ [anna]: ['timer:60'], [ben]: ['games'] });
+      await backups.importBackup(asFile(file), 'replace');
+      expect(own()).toEqual({ [anna]: ['timer:60'] });
+    });
+
+    it('are untrusted: unknown children, items and fields are dropped', async () => {
+      const file = {
+        ...(await exported()),
+        schemaVersion: 14,
+        kidHomeSets: [
+          { childProfileId: 'unknown', tiles: [GAMES_TILE] },
+          { childProfileId: anna, pin: 'pin-1234', tiles: [createStoryTile('no'), GAMES_TILE, 5] },
+          { childProfileId: ben, tiles: 'x' },
+          'x',
+        ],
+      };
+      await backups.importBackup(asFile(file), 'merge');
+      expect(own()).toEqual({ [anna]: ['games'] });
+      expect(JSON.stringify({ ...localStorage })).not.toContain('pin-1234');
+      const broken = { ...file, kidHomeSets: { a: 1 } };
+      expect(await backups.importBackup(asFile(broken), 'merge')).not.toHaveProperty('kidSets');
+    });
   });
 });

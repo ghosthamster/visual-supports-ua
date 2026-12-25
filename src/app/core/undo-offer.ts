@@ -88,7 +88,7 @@ const FOCUS_GAP_PX = 12;
 export class UndoOffer {
   /** What is brought back, in the accusative: «Повернути …», «… повернуто.» */
   readonly thing = input.required<
-    'дошку' | 'історію' | 'шкалу' | 'набір' | 'паспорт' | 'картинку' | 'завдання'
+    'дошку' | 'історію' | 'шкалу' | 'набір' | 'паспорт' | 'картинку' | 'завдання' | 'профіль'
   >();
   /** The id of the list's heading: it gets the focus when the list has no other place for it. */
   readonly heading = input.required<string>();

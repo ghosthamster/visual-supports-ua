@@ -13,6 +13,7 @@ import { KID_GROUP_PARAM, KID_SHELTER_GROUP } from './kid-session';
 import { boardPicture, scalePicture, storyPicture, talkPicture } from './tile-picture';
 
 export const KID_HOME_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.kidHome;
+export const KID_HOME_SETS_KEY = APP_LOCAL_STORAGE_KEYS.kidHomeSets;
 export const MAX_KID_TILES = 6;
 
 export type KidTileKind = 'board' | 'story' | 'talk' | 'scale' | 'timer' | 'games' | 'shelter';
@@ -64,6 +65,14 @@ export type KidTileConfig =
 export interface KidHomeConfig {
   readonly tiles: readonly KidTileConfig[];
 }
+
+/** The tiles of a child who has a set of their own, as stored and in a backup. */
+export interface KidHomeSet extends KidHomeConfig {
+  readonly childProfileId: string;
+}
+
+/** The children's own sets by profile id. A child without one has the common tiles. */
+export type KidHomeSets = ReadonlyMap<string, readonly KidTileConfig[]>;
 
 export interface KidTileSources {
   readonly boards: readonly Board[];
@@ -192,6 +201,54 @@ export function parseKidHomeConfig(raw: unknown): KidHomeConfig {
     tiles.push(tile);
   }
   return { tiles };
+}
+
+/** Untrusted input (a backup, the browser storage): each set is rebuilt, a broken one is dropped. */
+export function parseKidHomeSets(raw: unknown): KidHomeSets {
+  const sets = new Map<string, readonly KidTileConfig[]>();
+  for (const entry of Array.isArray(raw) ? (raw as unknown[]) : []) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const { childProfileId: id, tiles } = entry as Record<string, unknown>;
+    if (typeof id !== 'string' || !id || sets.has(id) || !Array.isArray(tiles)) continue;
+    sets.set(id, parseKidHomeConfig({ tiles }).tiles);
+  }
+  return sets;
+}
+
+export function kidHomeSetList(sets: KidHomeSets): KidHomeSet[] {
+  return [...sets].map(([childProfileId, tiles]) => ({ childProfileId, tiles }));
+}
+
+/** `null` when the storage cannot be read. */
+export function tryLoadKidHomeSets(
+  storage: Pick<Storage, 'getItem'> | null = safeStorage(),
+): KidHomeSets | null {
+  let raw: string | null;
+  try {
+    if (!storage) return null;
+    raw = storage.getItem(KID_HOME_SETS_KEY);
+  } catch {
+    return null;
+  }
+  try {
+    return parseKidHomeSets(JSON.parse(raw ?? '[]'));
+  } catch {
+    return new Map();
+  }
+}
+
+export function saveKidHomeSets(
+  sets: KidHomeSets,
+  storage: Pick<Storage, 'setItem' | 'removeItem'> | null = safeStorage(),
+): boolean {
+  if (!storage) return false;
+  try {
+    if (sets.size) storage.setItem(KID_HOME_SETS_KEY, JSON.stringify(kidHomeSetList(sets)));
+    else storage.removeItem(KID_HOME_SETS_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function tryLoadKidHomeConfig(
