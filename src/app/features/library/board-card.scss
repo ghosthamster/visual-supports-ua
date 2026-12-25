@@ -93,6 +93,6 @@ app-share-dialog {
   min-height: 0;
   height: var(--space-6);
   accent-color: var(--primary);
-  /* Moving by keyboard, keep it clear of the page header and of the bar with the count. */
-  scroll-margin-block: 7rem 14rem;
+  /* Moving by keyboard, keep it clear of the bar with the count. */
+  scroll-margin-bottom: calc(14rem - var(--nav-room));
 }

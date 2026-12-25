@@ -161,7 +161,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   «Зберегти завдання» keeps the worksheet under its title in «Мої завдання», at its own address
   (`/activities/<id>`). An opened one stores its changes by itself; the list copies and deletes them.
   They are in backups (schema 13, or 15 with a «Моя робота»; table `worksheets`,
-  Dexie v9). They cannot be shared or given to a child's profile yet.
+  Dexie v9). «Поділитися» sends one by link or file (share format 6): own steps and pictures too, photos
+  only in a file and only when asked. The receiver sees the sheets before saving. They cannot be given
+  to a child's profile.
 - **Card sets (`/sets`, «Набори карток»):** **63 ready-made printable card sets** with S/M/L
   sizes, borders coloured by word type (Fitzgerald key), and cut/key-ring guides. Words added to a
   set or switched off in it are remembered on the device; «Повернути початковий набір» resets it.
@@ -255,7 +257,7 @@ https://visualhelp.party
   runs after the unit, PWA and e2e jobs pass, builds the app and runs `wrangler deploy`.
 - Config lives in `wrangler.jsonc`. `not_found_handling: single-page-application` serves
   `index.html` for client-side routes such as `/board/<id>/show` and `/import`.
-- `/import` reads a shared board, social story, communication board, scale or set of keyring cards from the fragment (`#b=…`, never sent to the server) or the query
+- `/import` reads a shared board, social story, communication board, scale, set of keyring cards or saved worksheet from the fragment (`#b=…`, never sent to the server) or the query
   (`?b=…`). New links still use the query so that copies of the app installed before fragment
   reading can open them; once this release has reached installed devices, switch
   `buildImportUrl` to the fragment so boards stay out of server and CDN logs.

@@ -535,7 +535,7 @@ test.describe('the shelter pack', () => {
     await createPack(page);
     await page.getByRole('link', { name: 'Дошки', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Мої дошки' })).toBeVisible();
-    await page.getByRole('main').getByRole('link', { name: 'Укриття' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Укриття', exact: true }).click();
     await page.waitForURL(/\/shelter$/);
     await expect(page.getByRole('link', { name: /^Шкала Як я почуваюся/ })).toBeVisible();
   });

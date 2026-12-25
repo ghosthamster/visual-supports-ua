@@ -36,9 +36,22 @@
     }
     @if (!editing()) {
       <div class="actions">
-        <a class="secondary" [routerLink]="['/stories', s.id, 'edit']">Редагувати</a>
-        <a [routerLink]="['/stories', s.id, 'read']">Читати</a>
-        <a [routerLink]="['/stories', s.id, 'print']">Друк</a>
+        <a
+          class="secondary"
+          [routerLink]="['/stories', s.id, 'edit']"
+          [attr.aria-label]="'Редагувати історію «' + s.title + '»'"
+          >Редагувати</a
+        >
+        <a
+          [routerLink]="['/stories', s.id, 'read']"
+          [attr.aria-label]="'Читати історію «' + s.title + '»'"
+          >Читати</a
+        >
+        <a
+          [routerLink]="['/stories', s.id, 'print']"
+          [attr.aria-label]="'Друк історії «' + s.title + '»'"
+          >Друк</a
+        >
         <button
           #menuButton
           type="button"

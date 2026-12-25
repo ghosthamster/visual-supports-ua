@@ -12,9 +12,6 @@ h2 {
   align-items: center;
   gap: var(--space-3, 12px);
 }
-h2[id] {
-  scroll-margin-top: calc(var(--touch-target-min, 3.5rem) + var(--space-8, 2rem));
-}
 h2 svg {
   width: 30px;
   flex: none;

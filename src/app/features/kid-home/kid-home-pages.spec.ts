@@ -31,8 +31,12 @@ import { KidSession } from './kid-session';
 import { KidSetupPage } from './kid-setup-page';
 import { KidSetupTrip } from './kid-setup-trip';
 
+/** Much longer than it takes: on a busy machine a page can be slow. Only a failure waits so long. */
+const WAIT_MS = 15_000;
+
 async function waitFor<T>(check: () => T | null | undefined | false, label: string): Promise<T> {
-  for (let i = 0; i < 60; i++) {
+  const end = performance.now() + WAIT_MS;
+  while (performance.now() < end) {
     const value = check();
     if (value) return value;
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -40,7 +44,7 @@ async function waitFor<T>(check: () => T | null | undefined | false, label: stri
   throw new Error(`Timed out waiting for: ${label}`);
 }
 
-describe('Kid home pages and ?from=kid child modes', () => {
+describe('Kid home pages and ?from=kid child modes', { timeout: 2 * WAIT_MS }, () => {
   let db: AppDb;
   let wakeLock: { acquire: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn> };
 

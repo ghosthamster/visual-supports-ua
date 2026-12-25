@@ -27,6 +27,7 @@ import { saveErrorMessage } from '../../core/storage-errors';
 import { findCardSetPreset, resolvePresetCards, WORD_CARD_SETS } from '../card-sets/card-sets.data';
 import { PrintHint } from '../boards/print-hint/print-hint';
 import { SaveProblem } from '../saving/save-problem';
+import { ShareDialog } from '../share/share-dialog';
 import { SymbolImage } from '../symbols/symbol-image';
 import { SymbolPicker } from '../symbols/symbol-picker';
 import { GAME_TOPICS } from '../games/game-topics';
@@ -39,6 +40,7 @@ import {
   COLOURING_PER_PAGE,
   configOf,
   contentOf,
+  JUST_SAVED,
   Kind,
   loadConfig,
   mergeConfig,
@@ -68,7 +70,7 @@ import { nextConnectSeed, nextSequenceSeed, nextShuffleSeed } from './generator'
 import { SavedWorksheets } from './saved-worksheets';
 import { BUILTIN_SEQUENCES, findBuiltinSequence, isRightOrder } from './sequences';
 import { clampRows, MAX_WORD_LENGTH, MAX_WORDS, rowChoices } from './tracing';
-import { JUST_SAVED, WorksheetSession } from './worksheet-session';
+import { WorksheetSession } from './worksheet-session';
 import { minimum, usablePictures, WORK_NOTES, worksheets } from './worksheets';
 
 /** How many missing pictures the message names; the rest are counted. */
@@ -84,6 +86,7 @@ const NAMED_PICTURES = 6;
     RevealAlert,
     SavedWorksheets,
     SaveProblem,
+    ShareDialog,
     SymbolImage,
     SymbolPicker,
   ],
@@ -240,6 +243,8 @@ export class ActivitiesPage {
     const max = Math.min(this.type().max, this.available());
     return Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => min + index);
   });
+  /** What the page shows, for «Поділитися». */
+  protected readonly content = computed(() => contentOf(this.config()));
   protected readonly count = computed(() => Math.min(this.available(), this.options().count));
   protected readonly presetSteps = computed(() => {
     const preset = findBuiltinSequence(this.config().sequencing.presetId);
@@ -556,6 +561,7 @@ export class ActivitiesPage {
     if (removed) {
       const label = removed.label || this.symbols().get(removed.key)?.labelUk || '';
       this.notice.set('Крок «' + label + '» вилучено з послідовності.');
+      this.focusNext('.sequence-step-row .step-actions button:last-child', index);
     }
   }
 
@@ -640,8 +646,21 @@ export class ActivitiesPage {
   }
 
   protected remove(key: string) {
+    const index = this.pictures().indexOf(key);
     this.setPictures(picturesOf(this.config()).filter((item) => item !== key));
     this.notice.set('Малюнок «' + this.symbols().get(key)?.labelUk + '» вилучено із завдання.');
+    this.focusNext('.thumb', index);
+  }
+
+  /** A removed entry takes its button away: on to the next one, else the last, else the heading. */
+  private focusNext(buttons: string, index: number) {
+    afterNextRender(
+      () => {
+        const left = this.document.querySelectorAll<HTMLElement>('app-activities-page ' + buttons);
+        (left[index] ?? left[left.length - 1] ?? this.listTitle()?.nativeElement)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected shuffle() {

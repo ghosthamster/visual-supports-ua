@@ -25,6 +25,7 @@ import { SymbolImage } from './symbol-image';
 import { SymbolTile } from './symbol-tile';
 import { HAIR_LABELS, SKIN_LABELS } from './symbol-options';
 import { saveErrorMessage } from '../../core/storage-errors';
+import { announceText, clearAnnouncement } from '../../core/announce';
 
 export type PickerTab = 'search' | 'recent' | 'favourites' | 'photos';
 
@@ -34,6 +35,8 @@ type Pending =
   | { kind: 'photo'; file: File; previewUrl: string };
 
 export const SEARCH_DEBOUNCE_MS = 250;
+/** How long the teacher must have stopped typing, after the answer, before it is read aloud. */
+const FOUND_DELAY_MS = 700;
 const RECENT_LIMIT = 30;
 
 function messageOf(error: unknown): string {
@@ -71,6 +74,7 @@ export class SymbolPicker implements OnDestroy {
   readonly closed = output<void>();
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly queryInput = viewChild<ElementRef<HTMLInputElement>>('queryInput');
   private readonly labelInput = viewChild<ElementRef<HTMLInputElement>>('labelInput');
 
@@ -99,6 +103,8 @@ export class SymbolPicker implements OnDestroy {
   protected readonly searching = signal(false);
   protected readonly searched = signal(false);
   protected readonly searchError = signal('');
+  /** What a search found, for a screen reader. */
+  protected readonly found = signal('');
   protected readonly records = signal<SymbolRecord[]>([]);
   protected readonly recordsLoaded = signal(false);
 
@@ -129,6 +135,7 @@ export class SymbolPicker implements OnDestroy {
   protected readonly isPhoto = computed(() => this.pending()?.kind === 'photo');
 
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private foundTimer: ReturnType<typeof setTimeout> | undefined;
   private controller: AbortController | undefined;
   /** The save in progress; aborted when the teacher leaves it. */
   private saving: AbortController | undefined;
@@ -297,7 +304,7 @@ export class SymbolPicker implements OnDestroy {
       return;
     }
     this.beginSearch();
-    this.timer = setTimeout(() => void this.runSearch(), SEARCH_DEBOUNCE_MS);
+    this.timer = setTimeout(() => void this.runSearch(FOUND_DELAY_MS), SEARCH_DEBOUNCE_MS);
   }
 
   protected searchNow(): void {
@@ -307,7 +314,22 @@ export class SymbolPicker implements OnDestroy {
 
   protected useExample(text: string): void {
     this.query.set(text);
+    this.searchAgain();
+  }
+
+  /** The pressed button goes away. Not to the field: on a phone the keyboard would hide the pictures. */
+  protected searchAgain(): void {
     this.searchNow();
+    this.panel()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  /** From «Нічого не знайдено», which goes away with its button. */
+  protected showPhotos(): void {
+    void this.selectTab('photos');
+    afterNextRender(
+      () => this.dialog().nativeElement.querySelector<HTMLElement>('.upload button')?.focus(),
+      { injector: this.injector },
+    );
   }
 
   protected onSkin(event: Event): void {
@@ -320,7 +342,7 @@ export class SymbolPicker implements OnDestroy {
     this.searchNow();
   }
 
-  private async runSearch(): Promise<void> {
+  private async runSearch(sayAfter = 0): Promise<void> {
     const text = this.query().trim();
     if (!text) return;
     this.controller?.abort();
@@ -336,6 +358,7 @@ export class SymbolPicker implements OnDestroy {
       this.results.set(response.results);
       this.partial.set(response.partial);
       this.searched.set(true);
+      this.sayFound(response.results.length, response.partial, sayAfter);
     } catch {
       if (controller.signal.aborted) return;
       this.results.set([]);
@@ -350,8 +373,28 @@ export class SymbolPicker implements OnDestroy {
     }
   }
 
+  /** While the teacher types, only once they pause: not a number for every letter. */
+  private sayFound(count: number, partial: boolean, delay: number): void {
+    const text = [
+      count ? `Знайдено символів: ${count}` : partial ? '' : 'Нічого не знайдено',
+      partial ? 'Не вдалося завантажити всі результати пошуку.' : '',
+    ]
+      .filter(Boolean)
+      .join('. ');
+    this.foundTimer = setTimeout(() => {
+      // Not over another tab or the chosen picture: the teacher has moved on.
+      if (this.tab() === 'search' && !this.pending()) announceText(this.found, text);
+    }, delay);
+  }
+
+  private clearFound(): void {
+    clearTimeout(this.foundTimer);
+    clearAnnouncement(this.found);
+  }
+
   /** Old tiles answer an older question: drop them at once and show the loading line. */
   private beginSearch(): void {
+    this.clearFound();
     this.results.set([]);
     this.partial.set(false);
     this.searchError.set('');
@@ -359,6 +402,7 @@ export class SymbolPicker implements OnDestroy {
   }
 
   private clearResults(): void {
+    this.clearFound();
     this.results.set([]);
     this.partial.set(false);
     this.searched.set(false);
@@ -368,6 +412,7 @@ export class SymbolPicker implements OnDestroy {
 
   private cancelSearch(): void {
     clearTimeout(this.timer);
+    this.clearFound();
     this.controller?.abort();
     this.controller = undefined;
   }

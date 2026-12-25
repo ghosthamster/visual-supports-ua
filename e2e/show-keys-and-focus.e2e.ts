@@ -224,7 +224,7 @@ test('the way back from a board leads to its link in the list', async ({ page })
   await store(page, 'schedule', 3);
   await page.reload();
   const card = page.locator('app-board-card').filter({ hasText: 'Моя дошка' });
-  const link = card.getByRole('link', { name: 'Показати', exact: true });
+  const link = card.getByRole('link', { name: /^Показати дошку/ });
   await link.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.show-stage')).toBeVisible();
@@ -237,7 +237,7 @@ test('the way back from a board leads to its link in the list', async ({ page })
 test('leaving with a held key does not open the board again', async ({ page }) => {
   await store(page, 'schedule', 3);
   await page.reload();
-  const link = page.locator('app-board-card').getByRole('link', { name: 'Показати', exact: true });
+  const link = page.locator('app-board-card').getByRole('link', { name: /^Показати дошку/ });
   await link.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.show-stage')).toBeVisible();

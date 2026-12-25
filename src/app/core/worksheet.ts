@@ -372,6 +372,41 @@ export function cleanWorksheet(value: unknown): Worksheet | undefined {
   };
 }
 
+/** `info` of the navigation that opens a worksheet right after it was saved. */
+export const JUST_SAVED = 'worksheet-saved';
+
+/**
+ * What the page of the worksheet shows, for sharing. Its editor also keeps what another choice hid
+ * (own steps behind a ready sequence, own categories behind ready topics, typed words behind
+ * pictures): the sender cannot see that, so it must not travel unnoticed. Colouring never uses a
+ * photo, so the sheets do not have it and there is nothing to send it for.
+ */
+export function visibleContent({
+  title,
+  kind,
+  pictures,
+  settings,
+}: WorksheetContent): WorksheetContent {
+  const { sorting, columns, categories, tracing, sequencing } = settings;
+  const topics = sorting?.source === 'topics';
+  const shown = kind === 'colour' ? pictures.filter((key) => !key.startsWith('photo:')) : pictures;
+  return {
+    title,
+    kind,
+    pictures: topics || kind === 'sequence' ? [] : shown,
+    settings: {
+      ...settings,
+      ...(categories && {
+        categories: categories.map((category, index) =>
+          topics || index >= columns! ? { name: '', image: null } : category,
+        ),
+      }),
+      ...(tracing?.source === 'pictures' && { tracing: { ...tracing, text: '' } }),
+      ...(sequencing?.source === 'preset' && { sequencing: { ...sequencing, customSteps: [] } }),
+    },
+  };
+}
+
 function pictureKeys({ pictures, settings }: WorksheetContent): string[] {
   return [
     ...pictures,

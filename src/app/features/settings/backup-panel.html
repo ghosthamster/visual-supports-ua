@@ -13,7 +13,8 @@
   </p>
   <p data-testid="last-copy">{{ lastCopyText() }}</p>
   <div class="row">
-    <button type="button" [disabled]="busy()" (click)="download(voiceChoice)">
+    <!-- Not disabled while it works: that would take the focus away. -->
+    <button type="button" [attr.aria-disabled]="busy() || null" (click)="download(voiceChoice)">
       Зберегти резервну копію
     </button>
     <button #restoreButton [disabled]="busy()" (click)="picker.click()">Відновити</button>
@@ -127,7 +128,11 @@
             : 'залишаться лише ті, що працюють із відновленими даними'
         }}. Цю дію неможливо скасувати.
       </p>
-      <button [disabled]="busy()" (click)="download(voiceChoice)">
+      <button
+        [disabled]="restoring()"
+        [attr.aria-disabled]="busy() || null"
+        (click)="download(voiceChoice)"
+      >
         Спершу зберегти поточні дані
       </button>
       <label

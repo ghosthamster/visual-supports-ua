@@ -131,15 +131,13 @@
                 @if (showDoneColumn()) {
                   <div class="done-slot" [class.is-filled]="!step.isEmpty && step.item.done">
                     @if (mode() === 'show' && step.filledNumber) {
+                      <!-- For a finger only: the card beside it is the same switch, and has the word. -->
                       <button
                         type="button"
                         class="done-slot-btn"
-                        [attr.aria-pressed]="step.item.done"
-                        [attr.aria-label]="
-                          step.item.done
-                            ? 'Зняти позначку Готово для кроку ' + step.filledNumber
-                            : 'Позначити Готово для кроку ' + step.filledNumber
-                        "
+                        tabindex="-1"
+                        aria-hidden="true"
+                        (mousedown)="$event.preventDefault()"
                         (click)="onTapDone(step.index, $event)"
                       >
                         @if (step.item.done) {
