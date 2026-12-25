@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { inject, Injectable } from '@angular/core';
+import { effect, inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { APP_LOCAL_STORAGE_KEYS } from './app-storage';
 
@@ -52,6 +52,40 @@ export class ListFilterMemory {
     const used = FIELDS.some((field) => filters[field]);
     return { [STATE]: used ? { ...filters, mark: readMark() ?? newMark() } : undefined };
   }
+}
+
+/**
+ * {@link ListFilterMemory} for a page whose list is ready at once, for its field: `kept` is what to
+ * start from. In the constructor, `follow` keeps every later change after a pause; `save`, on the
+ * `change` event of the search field, keeps it before a press on an item leaves the page.
+ */
+export function keptFilters() {
+  const router = inject(Router);
+  const memory = inject(ListFilterMemory);
+  const kept = memory.kept();
+  let read = (): ListFilters => kept;
+  let saved = '';
+  const save = () => {
+    // While the page is being left, the history may already be at another entry.
+    if (router.currentNavigation()) return;
+    const filters = read();
+    if (JSON.stringify(filters) === saved) return;
+    saved = JSON.stringify(filters);
+    memory.keep(filters);
+  };
+  return {
+    kept,
+    save,
+    follow(filters: () => ListFilters): void {
+      read = filters;
+      saved = JSON.stringify(filters());
+      effect((onCleanup) => {
+        filters();
+        const timer = setTimeout(save, KEEP_FILTERS_DELAY_MS);
+        onCleanup(() => clearTimeout(timer));
+      });
+    },
+  };
 }
 
 function readMark(): string | null {

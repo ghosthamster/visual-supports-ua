@@ -282,6 +282,8 @@
     /* A line at the bottom is always kept for «Ще раз» and «До вибору». */
     .token-board-inner { flex-direction: column; justify-content: center; gap: min(clamp(0.6rem, 2.5cqb, 2.5rem), 2.6cqb); padding-bottom: min(clamp(3rem, 9vh, 5.5rem) + 0.5rem, 12.8cqb); }
     .board-finished-bar { inset-inline: 0; }
+    /* On an upright tablet the heading stands beside the corner buttons, not under them. */
+    @media (min-width: 640.02px) { .reward-heading { font-size: min(clamp(1.65rem, 4.4vh, 5.2rem), 9cqb, 5.2cqi); } }
     .reward-zone { --show-card-size: clamp(200px, min(72cqi, 38cqb), 680px); --show-card-height: min(38cqb, 560px); }
     /* A short word keeps its size; a longer name leaves a phone's width to the picture. */
     .long-reward { --reward-font: clamp(1.2rem, min(4.4vh, 7cqi), 9.5rem); }

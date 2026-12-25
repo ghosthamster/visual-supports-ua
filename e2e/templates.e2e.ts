@@ -304,7 +304,8 @@ test.describe('ready boards gallery', () => {
     await page.getByRole('searchbox', { name: 'Пошук готових дошок' }).fill('qwertyuiop');
     await check();
 
-    // The step view in show mode, on a step and on the finish screen.
+    // The step view in show mode, on a step and on the finish screen. (A reload would keep the search.)
+    await page.goto('/');
     await createFromGallery(page, 'Гігієна', 'Розчесатися');
     await page.getByRole('link', { name: 'Показати дитині' }).click();
     const dialog = page.getByRole('dialog', { name: /Режим показу/ });

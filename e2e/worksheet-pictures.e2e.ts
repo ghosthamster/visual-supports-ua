@@ -107,6 +107,8 @@ test('«Очистити» is taken back, with the focus on the way back', async
 
   // The offer ends with the next change of the list, and when the worksheet is left.
   await usePreset(page, 'Тварини');
+  await expect(back(page)).toBeVisible();
+  await page.locator('.thumb').first().click();
   await expect(back(page)).toHaveCount(0);
   await clear(page).click();
   await kind(page, 'Лото').click();
@@ -237,3 +239,65 @@ for (const [width, percent] of [
     expect(await place()).toBe(before);
   });
 }
+
+test('a set of cards over the own pictures is taken back, beside the work of another tab', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/activities');
+  await page.locator('.thumb').first().click();
+  const own = await thumbs(page);
+  await usePreset(page, 'Тварини');
+  await expect(page.getByRole('button', { name: 'Застосувати' })).toBeFocused();
+  await usePreset(page, 'Транспорт');
+  expect(await thumbs(page)).not.toEqual(own);
+  await expect(back(page)).toHaveAccessibleDescription(/Малюнки замінено/);
+
+  const other = await context.newPage();
+  await other.route('https://static.arasaac.org/**', (route) => route.abort());
+  await other.goto('/activities');
+  await kind(other, 'Лото').click();
+  await usePreset(other, 'Тварини');
+  const animals = await thumbs(other);
+
+  await back(page).click();
+  await expect(page.locator('#list-status')).toHaveText('Малюнки повернуто.');
+  await expect(heading(page, own.length)).toBeFocused();
+  expect(await thumbs(page)).toEqual(own);
+  await page.reload();
+  expect(await thumbs(page)).toEqual(own);
+  await kind(page, 'Лото').click();
+  expect(await thumbs(page)).toEqual(animals);
+});
+
+test('a saved worksheet takes a set back too, and stores it', async ({ page }) => {
+  await page.goto('/activities');
+  const own = await thumbs(page);
+  await page.getByRole('button', { name: 'Зберегти завдання' }).click();
+  await page.waitForURL(/\/activities\/[^/]+$/);
+  await usePreset(page, 'Тварини');
+  await expect(page.getByText('✓ Збережено', { exact: true })).toBeVisible();
+  await back(page).click();
+  await expect(page.getByText('✓ Збережено', { exact: true })).toBeVisible();
+  await page.reload();
+  expect(await thumbs(page)).toEqual(own);
+});
+
+test('«Редагувати як власну» gives the own steps back', async ({ page }) => {
+  await page.goto('/activities');
+  await kind(page, 'Послідовність').click();
+  const edit = page.getByRole('button', { name: 'Редагувати як власну' });
+  const labels = page.locator('.sequence-step-row input');
+  await edit.click();
+  // Nothing of the teacher's was there yet.
+  await expect(back(page)).toHaveCount(0);
+  await labels.first().fill('Мій перший крок');
+  const source = page.locator('select').filter({ hasText: 'Власна' }).first();
+  await source.selectOption('preset');
+  await edit.click();
+  await expect(labels.first()).not.toHaveValue('Мій перший крок');
+  await expect(back(page)).toBeFocused();
+  await back(page).click();
+  await expect(labels.first()).toHaveValue('Мій перший крок');
+  await expect(page.locator('#list-status')).toHaveText('Ваші попередні кроки повернуто.');
+});

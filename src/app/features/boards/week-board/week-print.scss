@@ -118,8 +118,8 @@ span {
   }
 }
 
-/* CVI high contrast, like the other boards: white paper, thick solid black lines. */
-:host-context([data-theme='contrast']) {
+/* The board's own CVI high contrast (not the theme of the app), like the other boards: white paper, thick solid black lines. */
+:host-context(:is(app-week-board, app-print-sheet)[data-theme='contrast']) {
   section {
     color: #000000;
   }

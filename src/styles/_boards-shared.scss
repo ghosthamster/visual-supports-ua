@@ -3,8 +3,20 @@
  */
 @use '../app/features/boards/board-theme';
 
-$contrast-board: ":is([data-theme='contrast'] app-first-then-board, app-first-then-board[data-theme='contrast'], [data-theme='contrast'] app-choice-board, app-choice-board[data-theme='contrast'], [data-theme='contrast'] app-schedule-board, app-schedule-board[data-theme='contrast'], [data-theme='contrast'] app-token-board, app-token-board[data-theme='contrast'])";
-$contrast-card: ":is([data-theme='contrast'] app-symbol-card, app-symbol-card[data-theme='contrast'])";
+/*
+ * The contrast theme of the app reaches the boards on the screen, but never a sheet of paper: a print is
+ * the same in every theme. On paper only the board's own «Високий контраст» counts, which stands as
+ * `data-theme` on the board, its cards and its sheets. (`:where` keeps the weight of the selectors.)
+ */
+@function _contrast($tags) {
+  $contrast: "[data-theme='contrast']";
+  @return ':is(#{$tags}):is(#{$contrast}, :where(:not(html))#{$contrast} *, #{$contrast} :not(:where(app-print-sheet *)))';
+}
+
+$contrast-board: _contrast(
+  'app-first-then-board, app-choice-board, app-schedule-board, app-token-board'
+);
+$contrast-card: _contrast('app-symbol-card');
 
 /* Standalone .mode-print boards outside app-print-sheet also stay white-paper light. */
 :is(app-first-then-board, app-choice-board, app-schedule-board, app-token-board, app-symbol-card)
