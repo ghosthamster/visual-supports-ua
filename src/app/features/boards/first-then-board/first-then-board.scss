@@ -62,10 +62,14 @@
   text-align: center;
 
   .mode-show & {
-    font-size: clamp(1.75rem, 4.4vh, 5rem);
+    /* Limited by the width: on an upright screen a card would cover the third line of a long heading. */
+    font-size: clamp(1.75rem, min(4.4vh, 7vw), 5rem);
     @include board-theme.heading-beside-corner;
+    @media (min-width: 640.02px) {
+      font-size: clamp(min(1.75rem, 4.4vw), min(4.4vh, 5vw), 5rem);
+    }
     @media (max-height: 500px) {
-      font-size: 1.3rem;
+      font-size: min(1.3rem, 4.4vw);
     }
   }
 }

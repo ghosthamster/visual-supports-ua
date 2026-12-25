@@ -57,8 +57,9 @@
   flex-wrap: wrap;
   flex-shrink: 0;
   .mode-show & {
-    /* The fixed corner toolbar inside the frame: five 44px buttons and four 0.45rem gaps. */
-    padding-right: calc(220px + 1.8rem);
+    /* The fixed corner toolbar inside the frame: five 44px buttons and four 0.45rem gaps, less the 4px by
+       which the padding of the board is wider than their distance to it. More would wrap «Готово» on a phone. */
+    padding-right: calc(220px + 1.55rem);
     /* Narrow phones: the show toolbar gets its own row above the content (see show-board.scss). */
     @media (max-width: 640px) { padding-right: 0; }
   }

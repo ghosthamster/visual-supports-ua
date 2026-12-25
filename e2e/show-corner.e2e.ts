@@ -7,6 +7,8 @@ import { setStyle, storeSchedule, type ScheduleStep } from './own-schedule';
 const SIZES = [
   [1024, 768],
   [768, 1024],
+  [800, 1280],
+  [700, 900],
   [1280, 800],
   [844, 390],
   [390, 844],
@@ -49,6 +51,16 @@ function cornerProblems(page: Page): Promise<string[]> {
         ),
       );
       if (hit) problems.push(element.getAttribute('class') ?? element.tagName);
+    }
+    // A card over the last line of the heading.
+    const heading = board.querySelector('.board-header')?.firstChild;
+    if (heading) {
+      const range = document.createRange();
+      range.selectNode(heading);
+      const bottom = Math.max(...[...range.getClientRects()].map((line) => ink(line).bottom));
+      const cards = [...board.querySelectorAll('.symbol-card')];
+      if (cards.some((card) => card.getBoundingClientRect().top < bottom))
+        problems.push('a card covers the heading');
     }
     return problems;
   });
