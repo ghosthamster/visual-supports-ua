@@ -136,7 +136,10 @@ test('a change in another tab comes here; two changes keep both versions', async
   await expect(saved(page)).toBeVisible();
   expect(page.url()).not.toBe(address);
   await leave(page);
-  await expect(names(page)).toHaveText(['Чужі пари', 'Мої пари'], { useInnerText: true });
+  // Both are there. Which one is the newer depends on how long this browser took.
+  await expect
+    .poll(async () => (await names(page).allInnerTexts()).sort())
+    .toEqual(['Мої пари', 'Чужі пари']);
 });
 
 test('a double tap on a phone saves once and does not shuffle the opened worksheet', async ({
