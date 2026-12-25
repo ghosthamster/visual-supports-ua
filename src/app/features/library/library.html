@@ -59,6 +59,9 @@
        (and focus) when the first board arrives; only the saved section moves in front of them. -->
   <!-- Outside the moving sections, so the live region exists before any message. -->
   <app-undo-offer thing="дошку" heading="saved" />
+  @if (!loadFailed() && backupReason(); as reason) {
+    <app-backup-note [reason]="reason" (later)="remindLater()" />
+  }
   @if (savedFirst()) {
     <ng-container *ngTemplateOutlet="savedSection" />
   }

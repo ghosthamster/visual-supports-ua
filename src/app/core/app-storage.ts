@@ -37,6 +37,8 @@ export const APP_LOCAL_STORAGE_KEYS = {
   printChildName: 'vs-ua-print-child-name',
   /** Without it, filters of lists kept in the browser's history are not read; see `list-filters.ts`. */
   listFilters: 'vs-ua-list-filters',
+  /** When everything was last saved to a file, and when the reminder of it was put off. */
+  backupReminder: 'vs-ua-backup-reminder',
 } as const;
 
 export const APP_SESSION_STORAGE_KEYS = {

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VOICE_OFFLINE_STORAGE_KEY } from '../../core/services/voice-download.service';
 import { VOICE_STORAGE_KEY } from '../../core/services/voice-settings.service';
 import { BackupService } from '../../core/services/backup.service';
+import { BACKUP_REMINDER_KEY } from '../../core/services/backup-reminder';
 import { THEME_STORAGE_KEY } from '../../core/theme.service';
 import { STORAGE_KEY as ACTIVITIES_KEY } from '../activities/activity-config';
 import { CARD_SET_CHANGES_KEY } from '../card-sets/card-set-changes';
@@ -41,6 +42,7 @@ describe('«Видалити всі дані» and browser storage', () => {
     'card sets print settings': CARD_SETS_PRINT_SETTINGS_KEY,
     'card set changes': CARD_SET_CHANGES_KEY,
     welcome: WELCOME_DISMISSED_KEY,
+    'backup reminder': BACKUP_REMINDER_KEY,
   };
   const session = { 'kid session': KID_SESSION_STORAGE_KEY };
 

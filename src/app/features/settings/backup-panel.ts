@@ -22,6 +22,12 @@ import {
   type RecordingExportInfo,
   type UnreadableFiles,
 } from '../../core/services/backup.service';
+import {
+  BackupReminder,
+  copyDate,
+  type LastCopy,
+  REMINDER_TABLES,
+} from '../../core/services/backup-reminder';
 import type { MergeChoice, MergeKindKey } from '../../core/services/backup-merge';
 import { StorageHealthService } from '../../core/services/storage-health.service';
 import { saveErrorMessage } from '../../core/storage-errors';
@@ -165,6 +171,18 @@ function warnOnUnload(event: BeforeUnloadEvent): void {
 export class BackupPanel {
   private readonly service = inject(BackupService);
   private readonly storageHealth = inject(StorageHealthService);
+  private readonly reminder = inject(BackupReminder);
+  private readonly lastCopy = signal(this.reminder.lastCopy());
+  /** Read at once, not later: a line that comes in above would push the section away from its link. */
+  protected readonly lastCopyText = computed(() => {
+    const copy = this.lastCopy();
+    // Not «ще не зберігали»: a copy made before the app kept the date is not known here.
+    if (!copy) return 'Остання копія: дата з’явиться тут, коли ви збережете копію.';
+    // The date is of the restore, not of the file.
+    if (copy.restored) return `${copyDate(copy)} дані на цьому пристрої відновлено з копії.`;
+    const voices = copy.withoutRecordings ? ' (без записів голосу)' : '';
+    return `Остання копія: ${copyDate(copy)}${voices}`;
+  });
   private readonly theme = inject(ThemeService);
   private readonly voice = inject(VoiceSettingsService);
   private readonly feedbackSound = inject(FeedbackSoundService);
@@ -304,6 +322,8 @@ export class BackupPanel {
 
   private async save(recordings: 'include' | 'omit', info: RecordingExportInfo) {
     let lost: UnreadableFiles = { photos: [], recordings: 0 };
+    // An edit made while the file is being written may not be in it.
+    const at = Date.now();
     const file = await this.service.exportBackup({
       recordings,
       onUnreadable: (files) => (lost = files),
@@ -319,6 +339,8 @@ export class BackupPanel {
       // Keep the link alive even if the teacher leaves Settings before the browser finishes saving.
       setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
     }
+    // Without the recordings it is a copy too: the teacher chose so, and a reminder would not help.
+    this.rememberCopy({ at, withoutRecordings: recordings === 'omit' });
     this.status.set(
       (recordings === 'omit'
         ? `Резервну копію збережено без записів голосу (пропущено: ${info.count}). Вони залишилися на цьому пристрої.`
@@ -329,6 +351,11 @@ export class BackupPanel {
             : 'Резервну копію збережено. Записів голосу немає.') + unreadableNote(lost),
     );
     this.savedFile.set(link.download);
+  }
+
+  private rememberCopy(copy: LastCopy): void {
+    this.reminder.remember(copy);
+    this.lastCopy.set(this.reminder.lastCopy());
   }
 
   protected inspect(input: HTMLInputElement, dialog: HTMLDialogElement) {
@@ -358,12 +385,17 @@ export class BackupPanel {
     // On the window, not on this component: the work goes on when the teacher leaves the page.
     window.addEventListener('beforeunload', warnOnUnload);
     let done = '';
+    const at = Date.now();
     await this.run(async () => {
       const { kidHome, kidSets, merged } = await this.service.importBackup(
         backup.file,
         mode,
         this.choice(),
       );
+      // Now the file holds all this device has, unless a merge added it to items that were here.
+      if (mode === 'replace' || REMINDER_TABLES.every((kind) => !backup.local[kind])) {
+        this.rememberCopy({ at, restored: true });
+      }
       if (this.destroyRef.destroyed) return;
       if (mode === 'replace') this.resetSettings.emit();
       void this.storageHealth.refresh();
@@ -405,6 +437,8 @@ export class BackupPanel {
       this.kidHome.reset();
       this.kidSession.end();
       this.welcome.reset();
+      this.reminder.reset();
+      this.lastCopy.set(undefined);
       this.resetSettings.emit();
       void this.storageHealth.refresh();
       this.status.set('Усі локальні дані видалено.');
