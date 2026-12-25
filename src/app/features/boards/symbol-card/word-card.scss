@@ -1,0 +1,119 @@
+/* A card of a board of words only: the word has the room of the picture and the label together. */
+.card-word {
+  position: relative;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  /* Clear of the listen sign in the corner of «По одному кроку». */
+  margin-top: var(--word-top, 0);
+  min-height: var(--show-media-min-height, 0px);
+  container-type: inline-size;
+
+  /* An invisible copy at the size the word has under a picture: the card gets taller for a long text
+     rather than make it smaller than that. */
+  &::before {
+    content: attr(data-word);
+    display: block;
+    visibility: hidden;
+    font-size: min(var(--card-font), 96cqi / var(--longest));
+    font-weight: var(--weight-extrabold, 800);
+    line-height: 1.15;
+  }
+}
+
+/* The size is the largest at which the text stands in this box in one, two, three or four lines, but
+   at most twice the usual one. 96 of 100: small letters are drawn a little wider than their share. */
+.word-box {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  container-type: size;
+}
+.card-word .card-label {
+  --fit: max(
+    min(96cqi / var(--w1), 100cqb / 1.2),
+    min(96cqi / var(--w2), 100cqb / 2.4),
+    min(96cqi / var(--w3), 100cqb / 3.6),
+    min(96cqi / var(--w4), 100cqb / 4.8)
+  );
+  font-size: min(
+    var(--word-most, 2) * var(--card-font),
+    max(var(--fit), min(var(--card-font), 96cqi / var(--longest)))
+  );
+  overflow-wrap: break-word;
+  :host(.mode-show) & {
+    hyphens: manual;
+    overflow-wrap: break-word;
+  }
+  .is-cancelled & {
+    text-decoration: line-through;
+  }
+}
+
+/* The place of the tick and of «Скасовано» is there from the start, so that nothing moves. */
+.word-mark {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: calc(var(--card-font) * 1.3);
+  container-type: size;
+
+  .done-check {
+    width: auto;
+    height: 100%;
+    filter: none;
+  }
+  .cancel-word {
+    font-size: min(12cqi, 62cqb);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+}
+
+/* A row of the list on the child's screen: its number and «Скасовано» stand beside the card. */
+:host(.mode-show.layout-horizontal) {
+  .card-word {
+    --word-most: 1.4;
+    min-height: var(--show-row-media);
+  }
+  .card-word .card-label {
+    text-align: left;
+  }
+  .is-word-alone .card-body {
+    flex-wrap: nowrap;
+    @media (max-width: 640px) {
+      padding-inline: 0.25rem;
+    }
+  }
+}
+
+/* On paper the size comes in pt (`wordCardPt`): print engines lay containers out in their own way. */
+:host(.mode-print) {
+  .is-word-alone .card-body {
+    padding: 1.5mm;
+  }
+  .card-word {
+    display: flex;
+    align-items: center;
+    container-type: normal;
+    &::before {
+      content: none;
+    }
+  }
+  .word-box {
+    position: static;
+    width: 100%;
+    container-type: normal;
+  }
+  .word-mark {
+    height: calc(var(--card-size) * 0.13);
+    container-type: normal;
+  }
+  .cancel-word {
+    font-size: calc(var(--card-size) * 0.07);
+  }
+}

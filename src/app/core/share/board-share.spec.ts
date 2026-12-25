@@ -218,6 +218,7 @@ describe('file round trip', () => {
         printFormat: 'a4',
         paperSize: 'a3',
         fitSheet: true,
+        wordsOnly: true,
       },
     });
     const choice = board({
@@ -569,6 +570,18 @@ describe('validateSharePayload', () => {
       const result = validateSharePayload(schedule(unknown as string));
       expect(result.board.style).not.toHaveProperty('showMode');
       expect(result.board.items).toHaveLength(3);
+    }
+  });
+
+  it('takes «words only» for a schedule and a first-then board, and for no other', () => {
+    for (const [type, kept] of [
+      ['firstThen', true],
+      ['choice', undefined],
+    ] as const) {
+      const payload = raw();
+      payload.board.type = type;
+      payload.board.style.wordsOnly = true;
+      expect(validateSharePayload(payload).board.style.wordsOnly).toBe(kept);
     }
   });
 

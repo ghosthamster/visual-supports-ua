@@ -214,9 +214,9 @@ export class ScheduleBoard {
     equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
   private readonly shownLabels = computed(() => {
-    const { labelPosition, letterCase } = this.style();
+    const { labelPosition, letterCase, wordsOnly } = this.style();
     return this.shownSteps().map((step) =>
-      labelPosition === 'none' ? '' : formatLabelCase(step.label.trim(), letterCase),
+      labelPosition === 'none' && !wordsOnly ? '' : formatLabelCase(step.label.trim(), letterCase),
     );
   });
   private readonly shownHeadings = computed(() =>
@@ -230,7 +230,8 @@ export class ScheduleBoard {
   protected readonly grid = computed(() => {
     const room = this.room();
     if (!room || this.mode() !== 'show') return null;
-    return scheduleGrid(this.shownLabels(), this.style().fontFamily, room, this.shownHeadings());
+    const { fontFamily, wordsOnly } = this.style();
+    return scheduleGrid(this.shownLabels(), fontFamily, room, this.shownHeadings(), wordsOnly);
   });
   /** The widest word of each step by its index, in ems. In rows all labels have one size. */
   protected readonly wordEms = computed(() => {

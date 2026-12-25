@@ -11,7 +11,7 @@ import type { ScheduleStep } from './schedule-now-next';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (step of cancelled(); track step.key) {
-      @if (step.imageUrl; as url) {
+      @if (wordsOnly() && step.label ? null : step.imageUrl; as url) {
         <span class="picture">
           <img appHideBroken crossorigin="anonymous" [src]="url" alt="" />
           <app-cancel-mark />
@@ -59,6 +59,9 @@ export class PlanChangeNote {
   readonly cancelled = input.required<readonly ScheduleStep[]>();
   /** The step that stands in for the cancelled one; '' when nothing does. */
   readonly next = input('');
+
+  /** The board hides its pictures, so the note does too. */
+  readonly wordsOnly = input(false);
 
   protected readonly text = computed(() => {
     const words = this.cancelled().map(({ label }) => label);

@@ -124,6 +124,10 @@
   animation: stepIn 260ms ease-out both;
 }
 
+.step-slot.has-voice {
+  --word-top: 3.25rem;
+}
+
 .step-hear {
   position: absolute;
   inset: 0;

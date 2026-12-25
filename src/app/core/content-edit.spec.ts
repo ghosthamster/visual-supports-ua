@@ -90,3 +90,8 @@ describe('the time of the last content edit', () => {
     });
   });
 });
+
+it('hiding the pictures of a board is an edit', () => {
+  expect(contentKey({ style: { wordsOnly: true } })).not.toBe(contentKey({ style: {} }));
+  expect(contentKey({ style: { wordsOnly: undefined } })).toBe(contentKey({ style: {} }));
+});

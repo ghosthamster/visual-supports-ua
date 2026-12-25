@@ -20,6 +20,14 @@ const BOARDS: PrintedBoard[] = [
   { id: 'first', type: 'firstThen', count: 3, header, style: { highContrast: true } },
   { id: 'steps', type: 'schedule', count: 10, headings: true, style: { symbolSize: 'L' } },
   { id: 'small', type: 'schedule', count: 10, headings: true, style: { symbolSize: 'S' } },
+  { id: 'words', type: 'firstThen', count: 3, header, style: { wordsOnly: true } },
+  {
+    id: 'steps-words',
+    type: 'schedule',
+    count: 10,
+    headings: true,
+    style: { symbolSize: 'L', wordsOnly: true },
+  },
   { id: 'choice', type: 'choice', count: 4, header, style: { symbolSize: 'XL' } },
   { id: 'tokens', type: 'token', count: 10 },
   { id: 'strips', type: 'schedule', count: 10, style: { printFormat: 'workbook' } },
@@ -63,7 +71,7 @@ for (const landscape of [false, true]) {
   test(`${size} mm sheets keep their size, and the ${short} ones of Firefox cut no card`, async ({
     page,
   }) => {
-    test.slow(); // Opens 3 or 6 print pages.
+    test.slow(); // Opens 3 or 8 print pages.
     await storePrintedBoards(page, boards);
     for (const { id } of boards) {
       await openPrinted(page, id);

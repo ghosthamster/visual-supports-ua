@@ -36,6 +36,8 @@
                 [highContrast]="style().highContrast"
                 [letterCase]="style().letterCase"
                 [labelPosition]="style().labelPosition"
+                [wordsOnly]="!!style().wordsOnly"
+                [fontFamily]="style().fontFamily"
                 [showVelcroDot]="showVelcroDots()"
               />
               @if (board().type === 'schedule' && !cell.empty) {

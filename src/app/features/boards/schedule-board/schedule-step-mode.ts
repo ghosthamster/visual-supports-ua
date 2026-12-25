@@ -80,19 +80,24 @@ import { ScheduleStep } from './schedule-now-next';
       </div>
 
       @if (off().length) {
-        <app-plan-change-note [cancelled]="off()" />
+        <app-plan-change-note [wordsOnly]="!!style().wordsOnly" [cancelled]="off()" />
       }
       @if (replaced(); as old) {
-        <app-plan-change-note [cancelled]="[old]" [next]="shown()[0].label" />
+        <app-plan-change-note
+          [wordsOnly]="!!style().wordsOnly"
+          [cancelled]="[old]"
+          [next]="shown()[0].label"
+        />
       }
 
       <div class="step-stage">
         @for (step of shown(); track step.index) {
-          <div class="step-slot">
+          <div class="step-slot" [class.has-voice]="step.item.recordingId">
             <app-symbol-card
               [imageUrl]="step.imageUrl"
               [label]="step.label"
               [labelPosition]="style().labelPosition"
+              [wordsOnly]="!!style().wordsOnly"
               [letterCase]="style().letterCase"
               [size]="cardSize()"
               [heading]="step.item.heading ?? ''"
