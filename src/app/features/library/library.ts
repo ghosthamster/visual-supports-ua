@@ -19,6 +19,7 @@ import { LIVE_QUERY_TIMEOUT_MS, liveQuerySignal } from '../../core/live-query-si
 import { KEEP_FILTERS_DELAY_MS, ListFilterMemory } from '../../core/list-filters';
 import type { Board, BoardType } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
+import { type BackupReason, BackupReminder } from '../../core/services/backup-reminder';
 import { BoardRepository } from '../../core/services/board-repository';
 import { BoardShareService } from '../../core/services/board-share.service';
 import { shareErrorMessage } from '../../core/share/board-share';
@@ -27,6 +28,7 @@ import { SymbolLibraryService } from '../../core/services/symbol-library.service
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { hasShelterPack, type ShelterPack } from '../../core/shelter-pack';
 import { ReadyStoriesLink } from '../stories/ready-stories-link';
+import { BackupNote } from './backup-note';
 import { BoardCard } from './board-card';
 import { type FoundBoard, findBoards, searchableBoards } from './board-search';
 import {
@@ -75,6 +77,7 @@ const chosenSet = (ids: string[] | undefined) => ids && new Set(ids);
 @Component({
   selector: 'app-library',
   imports: [
+    BackupNote,
     BoardCard,
     NgTemplateOutlet,
     ReadyStoriesLink,
@@ -105,6 +108,7 @@ export class Library {
   private readonly share = inject(BoardShareService);
   private readonly welcomeState = inject(WelcomeState);
   private readonly symbols = inject(SymbolLibraryService);
+  private readonly backupReminder = inject(BackupReminder);
   protected readonly templates = templates;
   /** All ready boards, for the «Усі готові дошки» link; only the featured ones are drawn here. */
   protected readonly templateCount = TEMPLATE_COUNT;
@@ -131,7 +135,15 @@ export class Library {
   });
   protected readonly shelterReady = computed(() => hasShelterPack(this.shelterQuery.value()));
   protected readonly welcomeDismissed = signal(this.welcomeState.isDismissed());
-  protected readonly boards = this.boardsQuery.value;
+  /** Why to remind of a backup copy; null while that is being found out. */
+  protected readonly backupReason = signal<BackupReason | undefined | null>(null);
+  /**
+   * They wait until the reminder is decided, a few milliseconds and only when one may be due: it
+   * stands above the list and must not push it down later.
+   */
+  protected readonly boards = computed(() =>
+    this.backupReason() === null ? undefined : this.boardsQuery.value(),
+  );
   /** Saved items come first once there are some; see savedFirst. */
   protected readonly savedFirst = savedFirst(this.boards);
   /**
@@ -144,9 +156,11 @@ export class Library {
       !this.loadFailed() &&
       shouldShowWelcome(this.boards(), this.welcomeDismissed()),
   );
-  /** True while the saved boards are still being read and the welcome banner is undecided. */
+  /** True while the welcome banner or the reminder of a backup copy is undecided. */
   protected readonly pending = computed(
-    () => !this.loadFailed() && !this.welcomeDismissed() && this.boards() === undefined,
+    () =>
+      !this.loadFailed() &&
+      (this.backupReason() === null || (!this.welcomeDismissed() && this.boards() === undefined)),
   );
   // A blocked IndexedDB must not leave the profile picker broken: no profiles, no picker.
   private readonly profilesQuery = liveQuerySignal(inject(ChildProfileRepository).profiles, {
@@ -267,6 +281,9 @@ export class Library {
   });
 
   constructor() {
+    const reminder = this.backupReminder.check();
+    if (reminder) void reminder.then((reason) => this.backupReason.set(reason));
+    else this.backupReason.set(undefined);
     effect((onCleanup) => {
       const list = this.visible() ?? [];
       if (this.drawn().size === list.length) return;
@@ -354,6 +371,14 @@ export class Library {
     afterNextRender(() => (find(selector) ?? find(fallback))?.focus(), {
       injector: this.injector,
     });
+  }
+
+  protected remindLater(): void {
+    this.backupReminder.snooze();
+    this.backupReason.set(undefined);
+    // The page moves up under the finger.
+    swallowClicksBriefly();
+    this.focusAfterRender(this.savedFirst() ? '#saved' : '.tile', '#saved');
   }
 
   protected dismissWelcome(): void {

@@ -2,6 +2,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Navigation, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, type Observable, of, Subject, throwError } from 'rxjs';
 import type { Board, SymbolRecord } from '../../core/models';
+import { type BackupReason, BackupReminder } from '../../core/services/backup-reminder';
 import { BoardRepository } from '../../core/services/board-repository';
 import { BoardShareService } from '../../core/services/board-share.service';
 import { ShareError, type SharePayload } from '../../core/share/board-share';
@@ -24,6 +25,7 @@ describe('Library', () => {
     duplicateForEach: vi.fn(),
     delete: vi.fn(),
   };
+  const reminder = { check: vi.fn(), snooze: vi.fn() };
   const templateService = { create: vi.fn() };
   const symbols = {
     pictureWords: of(new Map([['a', 'чистити зуби']])),
@@ -61,6 +63,7 @@ describe('Library', () => {
       providers: [
         provideRouter([]),
         { provide: BoardRepository, useValue: repo },
+        { provide: BackupReminder, useValue: reminder },
         {
           provide: ChildProfileRepository,
           useValue: {
@@ -78,6 +81,49 @@ describe('Library', () => {
     root = fixture.nativeElement;
     await fixture.whenStable();
     setupDialogs(root);
+  });
+
+  describe('the reminder of a backup copy', () => {
+    async function open(answer: Promise<BackupReason | undefined> | undefined) {
+      reminder.check.mockReturnValue(answer);
+      const page = TestBed.createComponent(Library);
+      const el = page.nativeElement as HTMLElement;
+      document.body.append(el);
+      await page.whenStable();
+      return { page, el, note: () => el.querySelector('app-backup-note') };
+    }
+
+    it('is not there, and nothing waits for it, when none is due', async () => {
+      const { page, el, note } = await open(undefined);
+      expect(note()).toBeNull();
+      expect(el.querySelectorAll('app-board-card')).toHaveLength(1);
+      page.destroy();
+    });
+
+    it('is decided before the list is drawn', async () => {
+      let decide!: (reason: BackupReason) => void;
+      const { page, el, note } = await open(new Promise((resolve) => (decide = resolve)));
+      expect(el.querySelector('app-board-card')).toBeNull();
+      decide({});
+      await vi.waitFor(() => expect(note()).not.toBeNull());
+      expect(el.querySelectorAll('app-board-card')).toHaveLength(1);
+      expect(note()!.textContent).toContain('Збережіть копію своїх матеріалів');
+      expect(note()!.querySelector('a')!.getAttribute('href')).toBe('/settings#backup');
+      page.destroy();
+    });
+
+    it('goes away for a while and leaves the focus at the list', async () => {
+      const at = new Date(2026, 10, 3).getTime();
+      const { page, note } = await open(Promise.resolve({ copy: { at } }));
+      await vi.waitFor(() => expect(note()).not.toBeNull());
+      expect(note()!.textContent).toContain('Остання копія: 3 листопада 2026 р.');
+      note()!.querySelector('button')!.click();
+      await page.whenStable();
+      expect(reminder.snooze).toHaveBeenCalledOnce();
+      expect(note()).toBeNull();
+      expect(document.activeElement?.id).toBe('saved');
+      page.destroy();
+    });
   });
 
   it('creates all five templates and navigates to the editor', async () => {
@@ -656,6 +702,7 @@ describe('Library', () => {
           providers: [
             provideRouter([]),
             { provide: BoardRepository, useValue: { ...repo, boards: boardsStream } },
+            { provide: BackupReminder, useValue: reminder },
             { provide: ChildProfileRepository, useValue: { profiles: profilesStream } },
             { provide: SymbolLibraryService, useValue: symbols },
             { provide: BoardTemplateService, useValue: templateService },

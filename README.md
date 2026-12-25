@@ -166,7 +166,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   to begin with), custom symbols and photos (`/symbols`), 4 colour themes +
   auto (`/themes`), and voice, profile, and backup settings (`/settings`). Merging a backup from another
   device compares when the content was last edited (a ticked step is not an edit), lists the items that
-  differ and asks once: keep the newer ones, mine, or both.
+  differ and asks once: keep the newer ones, mine, or both. The settings say when the last copy was saved, and
+  the home page calmly reminds of one when there is work to lose («Нагадати пізніше» puts it off for two weeks).
 
 ## Voice files and read-aloud
 
