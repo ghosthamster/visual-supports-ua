@@ -52,12 +52,7 @@
 <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
 
 <div class="teacher-controls no-print" role="toolbar" aria-label="Керування відліком">
-  <app-hold-button
-    label="Забрати"
-    name="Забрати один квадратик"
-    [disabled]="done()"
-    (held)="take()"
-  />
+  <app-hold-button label="Забрати" what="один квадратик" [disabled]="done()" (held)="take()" />
   <button
     type="button"
     class="tbtn"
@@ -69,7 +64,7 @@
   </button>
   <app-hold-button
     label="Повернути"
-    name="Повернути останній квадратик, якщо забрали помилково"
+    what="останній квадратик, якщо забрали помилково"
     [disabled]="!canReturn()"
     (held)="putBack()"
   />

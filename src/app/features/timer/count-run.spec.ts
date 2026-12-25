@@ -35,7 +35,7 @@ describe('CountRun', () => {
     root = fixture.nativeElement;
   }
   const button = (name: string) =>
-    root.querySelector<HTMLButtonElement>(`button[aria-label^="${name}"]`)!;
+    [...root.querySelectorAll('button')].find((one) => one.textContent!.trim().startsWith(name))!;
   const status = () => root.querySelector(':scope > [role="status"]')!.textContent!.trim();
 
   function hold(name: string, ms = HOLD_MS): void {

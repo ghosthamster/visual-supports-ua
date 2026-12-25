@@ -191,3 +191,23 @@ test('the timer tile of a child stays a timer when the adult uses the countdown'
   await expect(page.getByRole('timer')).toBeVisible();
   await expect(take(page)).toHaveCount(0);
 });
+
+test.describe('with a finger', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('taps do nothing, and one long hold takes one piece', async ({ page }) => {
+    await open(page);
+    for (let i = 0; i < 6; i++) await take(page).tap();
+    await showsLeft(page, 5, 5);
+    const box = (await take(page).boundingBox())!;
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const input = await page.context().newCDPSession(page);
+    await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await showsLeft(page, 4, 5);
+    await page.waitForTimeout(1000);
+    await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(150);
+    await showsLeft(page, 4, 5);
+    await expect(page.getByText('Натисніть ще раз.')).toHaveCount(0);
+  });
+});

@@ -33,7 +33,6 @@ const QUIET_MS = 1000;
       class="tbtn"
       [class.is-holding]="holding()"
       [class.is-still]="reducedMotion()"
-      [attr.aria-label]="name() + '. Утримуйте або натисніть двічі'"
       [attr.aria-disabled]="disabled() || null"
       (contextmenu)="$event.preventDefault()"
       (pointerdown)="press($event)"
@@ -44,10 +43,14 @@ const QUIET_MS = 1000;
     >
       <span class="fill" aria-hidden="true"></span>
       <span class="words">
-        <span>{{ label() }}</span>
+        <span>
+          {{ label() }} <span class="sr-only">{{ what() }},</span>
+        </span>
         <!-- Both hints share one place, so the button never changes its size. -->
-        <small aria-hidden="true">
-          <span [class.is-off]="armed()">утримуйте</span>
+        <small>
+          <span [class.is-off]="armed()">
+            утримуйте <span class="sr-only">або натисніть двічі</span>
+          </span>
           <span [class.is-off]="!armed()">ще раз</span>
         </small>
       </span>
@@ -58,9 +61,9 @@ const QUIET_MS = 1000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HoldButton {
-  /** The words on the button; `name`, which begins with them, says all of it. */
   readonly label = input.required<string>();
-  readonly name = input.required<string>();
+  /** The rest of the name, for a screen reader. */
+  readonly what = input.required<string>();
   readonly disabled = input(false);
   readonly held = output<void>();
 
