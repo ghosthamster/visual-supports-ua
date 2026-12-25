@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import {
   countRules,
   hashedPaths,
@@ -23,6 +23,7 @@ const BASE = `/*
 
 function outputDir(files) {
   const dir = mkdtempSync(join(tmpdir(), 'headers-'));
+  after(() => rmSync(dir, { recursive: true }));
   mkdirSync(join(dir, 'media'));
   for (const file of files) writeFileSync(join(dir, file), '');
   writeFileSync(join(dir, '_headers'), BASE);
