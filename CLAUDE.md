@@ -98,6 +98,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - the child's name prints on the line above the attribution (`owner` of `PrintSheet`), in 4.5 mm no
     board uses, so it moves nothing. It is off by default and remembered only on the device
     (`printedName`). On the screen a list of boards always says whose they are;
+  - the observation sheet (`boards/observation-sheet`) is for the adult: it stores nothing, neither marks nor
+    the choice of it. Its styles take their heights from `observation-layout.ts`, which fits Firefox's sheet;
   - content too wide for the page adds no page: Chromium shrinks the whole job. A page count does not
     show it, so check the scale in the PDF as `pdfPages` in `e2e/print-several.e2e.ts` does.
 - **Stored data:**

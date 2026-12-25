@@ -44,6 +44,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   portrait (A5 sheets keep their size, A3 ones are reduced, landscape ones lie on their side). The
   child's name stands over each preview; «Надрукувати ім’я дитини» (off by default) prints it small
   at the bottom of every sheet, also for one board.
+- **Observation sheet («Аркуш спостереження»):** on the print page of a schedule, «Що друкувати» offers
+  an A4 sheet for the adult: the steps with their pictures, 5 or 10 days, empty cells to mark by hand
+  (сам, з підказкою, з допомогою, не робили) and lines for notes. The app stores no marks.
 - **Undo a delete:** a board, story, communication board, scale, keyring set or child passport
   deleted by mistake comes back with «Повернути …» above the list (on a phone in a bar at the bottom,
   so the teacher stays at the same place): with its pictures, teacher recordings and child-screen tile.
