@@ -132,6 +132,12 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     `updatedAt` (`stampedOver`): an open editor or show mode sees a change only by that.
   - Inside a Dexie transaction, read first and compare after: over a long chain of `await`s that touch
     no table Dexie forgets the transaction, and the next write runs outside it.
+  - The home page reminds of a backup copy (`core/services/backup-reminder.ts`, `library/backup-note.ts`):
+    5 own items without any copy, the oldest 3 days old, or 3 items edited since a copy 30 days old
+    (`contentTime`, so ticks do not count). «Нагадати пізніше» is for 14 days. An export counts as a copy, also
+    without recordings; so does a full restore, and a merge into a device without own items. The date is only
+    in browser storage. The list waits for the answer (at most 1 s, and only when a reminder may be due), so
+    the note never pushes it down. A new kind of item joins `REMINDER_TABLES`.
   - Browser-storage keys (`localStorage`/`sessionStorage`) live only in `src/app/core/app-storage.ts`;
     «Видалити всі дані» removes them all and `scripts/storage-keys.test.mjs` enforces it.
   - The child session is per tab (`sessionStorage`). Only the installed app also keeps it in
