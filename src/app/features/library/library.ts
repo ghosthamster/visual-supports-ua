@@ -1,4 +1,4 @@
-import { NgTemplateOutlet, ViewportScroller } from '@angular/common';
+import { Location, NgTemplateOutlet, ViewportScroller } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -97,6 +97,7 @@ export class Library {
   private readonly document = inject(DOCUMENT);
   private readonly repo = inject(BoardRepository);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly injector = inject(Injector);
   private readonly arasaac = inject(ArasaacClient);
   private readonly share = inject(BoardShareService);
@@ -153,7 +154,13 @@ export class Library {
   protected readonly names = computed(
     () => new Map(this.profiles().map((p) => [p.id, p.displayName])),
   );
-  protected readonly profileId = signal('');
+  /**
+   * Kept with this entry of the browser's history, so the way back from another page finds the same
+   * list. Never in the address, and only the id of the profile.
+   */
+  protected readonly profileId = signal<string>(
+    this.router.currentNavigation()?.extras.state?.['childProfileId'] ?? '',
+  );
   protected readonly selected = computed(() =>
     this.names().has(this.profileId()) ? this.profileId() : '',
   );
@@ -296,6 +303,12 @@ export class Library {
         { injector: this.injector },
       );
     });
+  }
+
+  protected chooseProfile(childProfileId: string): void {
+    this.profileId.set(childProfileId);
+    const state = this.location.getState() as object | null;
+    this.location.replaceState(this.location.path(true), '', { ...state, childProfileId });
   }
 
   protected startChoosing(): void {

@@ -402,3 +402,37 @@ for (const width of [320, 390]) {
     await expect(sheets(page).first()).toBeVisible();
   });
 }
+
+test('the filter by child is there again after the print page, and never in the address', async ({
+  page,
+}) => {
+  await seedChildren(page, {
+    children: { c1: 'Марко', c2: 'Соня' },
+    boards: [
+      { id: 'one', title: 'Ранок', child: 'c1' },
+      { id: 'two', title: 'Вечір', child: 'c1' },
+      { id: 'three', title: 'Обід', child: 'c2' },
+    ],
+  });
+  const filter = page.getByLabel('Профіль дитини');
+  const cards = page.locator('app-board-card');
+  await expect(cards).toHaveCount(3);
+  await filter.selectOption('Марко');
+  await expect(cards).toHaveCount(2);
+  await expect(page).toHaveURL(/\/$/);
+  await start(page).click();
+  await tick(page, 'Ранок').check();
+  await next(page).click();
+  await page.getByRole('button', { name: '← Назад' }).click();
+  await expect(cards).toHaveCount(2);
+  await expect(filter).toHaveValue('c1');
+  await expect(tick(page, 'Ранок')).toBeChecked();
+  await expect(page).toHaveURL(/\/$/);
+
+  // Another visit by a link starts with all children again.
+  await page.getByRole('navigation').getByRole('link', { name: 'Історії' }).first().click();
+  await expect(page).toHaveURL(/\/stories$/);
+  await page.getByRole('navigation').getByRole('link', { name: 'Дошки' }).first().click();
+  await expect(cards).toHaveCount(3);
+  await expect(filter).toHaveValue('');
+});
