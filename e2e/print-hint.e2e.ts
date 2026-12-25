@@ -35,6 +35,7 @@ const SCREENS: [string, (page: Page) => Promise<unknown>, string][] = [
   ['story', (page) => printNew(page, '/stories', /^Я мию руки/), 'A4'],
   ['passport', (page) => printNew(page, '/passports', /паспорт/i), 'A4'],
   ['card set', (page) => page.goto('/sets/emotions'), 'A4'],
+  ['who is here', (page) => page.goto('/sets/who-is-here'), 'A4'],
   ['worksheets', (page) => page.goto('/activities'), 'A4'],
 ];
 
