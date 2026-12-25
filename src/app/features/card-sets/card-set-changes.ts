@@ -1,4 +1,5 @@
 import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
+import { storageErrorKind } from '../../core/storage-errors';
 import {
   type CardSetItem,
   type CardSetPreset,
@@ -57,12 +58,24 @@ export function loadCardSet(preset: CardSetPreset, storage: Storage | null): Car
   return cards.map((card) => (off.has(card.word) ? { ...card, enabled: false } : card));
 }
 
-/** Remembers the changes of one set; a set without any leaves nothing behind. */
+const NOT_KEPT = 'Вони діють, доки відкрита ця сторінка: надрукуйте картки зараз.';
+
+function notKept(error?: unknown): string {
+  return storageErrorKind(error) === 'quota'
+    ? `Зміни в наборі не збережено: у сховищі браузера закінчилося місце. ${NOT_KEPT}`
+    : `Зміни в наборі не збережено: браузер не дозволяє зберігати дані. ${NOT_KEPT}`;
+}
+
+/**
+ * Remembers the changes of one set; a set without any leaves nothing behind. Returns what to tell
+ * the teacher when the browser did not keep them, else ''.
+ */
 export function saveCardSet(
   preset: CardSetPreset,
   cards: readonly CardSetItem[],
   storage: Storage | null,
-): void {
+): string {
+  if (!storage) return isChangedSet(cards) ? notKept() : '';
   // Read again: another tab may have changed another set.
   const { [preset.id]: _old, ...others } = readAll(storage);
   void _old;
@@ -72,9 +85,10 @@ export function saveCardSet(
   };
   const all = isChangedSet(cards) ? { ...others, [preset.id]: changes } : others;
   try {
-    if (Object.keys(all).length) storage?.setItem(CARD_SET_CHANGES_KEY, JSON.stringify(all));
-    else storage?.removeItem(CARD_SET_CHANGES_KEY);
-  } catch {
-    // Full or blocked storage: the changes last until the page is left.
+    if (Object.keys(all).length) storage.setItem(CARD_SET_CHANGES_KEY, JSON.stringify(all));
+    else storage.removeItem(CARD_SET_CHANGES_KEY);
+    return '';
+  } catch (error) {
+    return notKept(error);
   }
 }

@@ -1,4 +1,4 @@
-import { normalizeFontName } from '../board-ui.types';
+import { type BoardFontName, normalizeFontName } from '../board-ui.types';
 import { textLines, widestWordEms } from '../label-fit';
 
 /** The room of a horizontal schedule on the child's screen, in CSS px. */
@@ -25,6 +25,17 @@ export interface ScheduleGrid {
   readonly picture: number;
 }
 
+/** Over the words of a heading: the space between its letters, and its padding of 0.35em twice. */
+const HEADING_SPACING = 0.03;
+const HEADING_ENDS = 0.7;
+const HEADING_LINE = 1.2;
+
+/** The widest word of a step's heading in ems, with the space between its letters. */
+export function headingWordEms(heading: string, font: BoardFontName): number {
+  const words = heading.split(/\s+/u).filter(Boolean);
+  return Math.max(0, ...words.map((w) => widestWordEms(w, font) + w.length * HEADING_SPACING));
+}
+
 /** Label size in rem that `schedule-fit.scss` never goes below. */
 const MIN_FONT = 0.7;
 /** A smaller picture is hard to recognise: from here on the list scrolls instead. */
@@ -39,10 +50,16 @@ export function scheduleGrid(
   labels: readonly string[],
   fontFamily: string,
   room: ScheduleRoom,
+  headings: readonly string[] = [],
 ): ScheduleGrid | null {
   const font = normalizeFontName(fontFamily);
   const count = labels.length;
-  const word = Math.max(0, ...labels.map((label) => widestWordEms(label, font)));
+  // A heading has as much at its sides as a label.
+  const word = Math.max(
+    0,
+    ...labels.map((label) => widestWordEms(label, font)),
+    ...headings.map((heading) => headingWordEms(heading, font)),
+  );
   const inOneRow = (size: number) => {
     const minWidth = Math.max(MIN_PICTURE, word * size) + room.sides;
     return Math.floor((room.width + room.gap) / (minWidth + room.gap));
@@ -63,7 +80,9 @@ export function scheduleGrid(
     // `inner / size` alone may round to just under the widest word, which then would not fit.
     const ems = Math.max(word, inner / size);
     const lines = Math.max(0, ...labels.map((label) => textLines(label, font, ems)));
-    const extras = room.meta + room.ends + lines * size * 1.15;
+    const over = Math.max(0, ...headings.map((text) => (text ? textLines(text, font, ems) : 0)));
+    const heading = over && (over * HEADING_LINE + HEADING_ENDS) * size;
+    const extras = room.meta + room.ends + lines * size * 1.15 + heading;
     const share = (room.height - (rows - 1) * room.gap) / rows - extras;
     const fits = share >= MIN_PICTURE;
     const score = Math.min(inner, Math.max(share, MIN_PICTURE));

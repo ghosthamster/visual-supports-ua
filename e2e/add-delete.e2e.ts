@@ -526,6 +526,29 @@ for (const section of SECTIONS) {
     }
 
     if (section.duplicate) {
+      test('two quick taps on «Дублювати», each counted as a first, make one copy', async ({
+        page,
+      }) => {
+        const id = await section.create(page);
+        await page.goto(section.list);
+        const row = section.row(page, id);
+        await expect(row).toBeVisible();
+        const more = row.getByRole('button', { name: /^Інші дії/ });
+        if (await more.count()) await more.click();
+        const button = row.getByRole('button', { name: /^Дублювати/ });
+        await button.scrollIntoViewIfNeeded();
+        const { x, y, width, height } = (await button.boundingBox())!;
+        const address = page.url();
+        // As on an iPad: both clicks say `detail: 1`. The first copy is made before the second tap.
+        for (let tap = 0; tap < 2; tap++) {
+          await page.mouse.click(x + width / 2, y + height / 2);
+          await page.waitForTimeout(tap ? 500 : 200);
+        }
+        expect(await count(page, section.store), 'original plus one copy').toBe(2);
+        expect(page.url()).toBe(address);
+        await expectIntegrity(page);
+      });
+
       test('keyboard focus stays in the list after «Дублювати»', async ({ page }) => {
         const id = await section.create(page);
         await page.goto(section.list);

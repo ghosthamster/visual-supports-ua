@@ -9,6 +9,7 @@ import {
   type Passport,
 } from '../../core/passport';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
+import { swallowTapBurst } from '../../core/repeated-tap';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { PassportRepository } from '../../core/services/passport-repository';
 import { VocabularyService } from '../../core/services/vocabulary.service';
@@ -105,15 +106,16 @@ export class PassportsListPage {
     });
   }
 
-  protected async duplicate(passport: Passport): Promise<void> {
+  protected async duplicate(passport: Passport, tap: Event): Promise<void> {
     if (this.busy()) return;
+    // The second tap of a double tap must not make another copy.
+    swallowTapBurst(document, tap);
     this.busy.set(true);
     this.error.set('');
     // The page that is showing the status line now; a late message must not reach another page.
     const statusOwner = this.status.owner();
     try {
       await this.repo.duplicate(passport.id);
-      swallowClicksBriefly(); // The second click of a double click must not make another copy.
       this.status.note(`Копію паспорта «${passportLabel(passport)}» створено.`, statusOwner);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію паспорта.'));

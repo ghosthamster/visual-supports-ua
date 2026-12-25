@@ -31,7 +31,7 @@ export interface ScheduleStep {
     <!-- The editor tells the teacher about an empty schedule; the child's screen stays empty. -->
     @if (steps().length) {
       @if (change(); as change) {
-        <app-plan-change-note [cancelled]="[change.old]" [next]="change.next" />
+        <app-plan-change-note [cancelled]="[change.old]" [next]="change.step.label" />
       }
       <div class="now-next-stage">
         @if (allDone() && !showCelebration()) {
@@ -73,7 +73,7 @@ export interface ScheduleStep {
                 [heading]="nowStep.item.heading ?? ''"
                 [stepColor]="nowStep.item.color || '#1b6b63'"
                 [done]="nowStep.item.done"
-                [instead]="nowStep.instead"
+                [instead]="insteadOn(nowStep)"
                 [highlighted]="true"
                 [empty]="nowStep.isEmpty"
                 [highContrast]="style().highContrast"
@@ -102,7 +102,7 @@ export interface ScheduleStep {
                 [heading]="upcomingStep.item.heading ?? ''"
                 [stepColor]="upcomingStep.item.color ?? ''"
                 [done]="upcomingStep.item.done"
-                [instead]="upcomingStep.instead"
+                [instead]="insteadOn(upcomingStep)"
                 [empty]="upcomingStep.isEmpty"
                 [highContrast]="style().highContrast"
                 mode="show"
@@ -162,6 +162,11 @@ export class ScheduleNowNext {
   protected readonly change = computed(() => {
     const step = [this.currentStep(), this.nextStep()].find((step) => step?.instead);
     const old = step && this.steps().find(({ index }) => index === step.index - 1);
-    return old && { old, next: step.label };
+    return old && { old, step };
   });
+
+  /** The note above the cards is read before them: its step does not say the same once more. */
+  protected insteadOn(step: ScheduleStep): string {
+    return this.change()?.step === step ? '' : step.instead;
+  }
 }

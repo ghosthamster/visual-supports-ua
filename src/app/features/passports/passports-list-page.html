@@ -106,7 +106,7 @@
           class="vs-btn vs-btn--quiet"
           [attr.aria-disabled]="busy()"
           [attr.aria-label]="'Дублювати паспорт «' + card.label + '»'"
-          (click)="duplicate(card.passport)"
+          (click)="duplicate(card.passport, $event)"
         >
           Дублювати
         </button>

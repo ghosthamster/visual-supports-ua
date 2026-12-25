@@ -17,6 +17,7 @@ import {
 import { RouterLink } from '@angular/router';
 import type { Board, ChildProfile } from '../../core/models';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
+import { swallowTapBurst } from '../../core/repeated-tap';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { BoardRepository } from '../../core/services/board-repository';
 import { createBoardTile } from '../kid-home/kid-home-config';
@@ -103,8 +104,11 @@ export class BoardCard {
   }
 
   /** With child profiles the copy may be for another child; without them it is made at once. */
-  protected startCopy(): void {
+  protected startCopy(tap: Event): void {
     if (this.busy()) return;
+    // The menu closes, or the dialog opens, under the finger: the second tap of a double tap must
+    // not reach what lies there.
+    swallowTapBurst(document, tap);
     const copyFor = this.copyFor();
     if (copyFor) copyFor.open();
     else void this.act('duplicate');
@@ -147,7 +151,6 @@ export class BoardCard {
           this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner, undo);
         } else {
           await this.repo.duplicateForEach(id, copiesFor ?? [undefined]);
-          swallowClicksBriefly(); // The menu closes under the pointer.
           this.status.note(
             copyMadeText('дошки', this.board(), this.profiles(), copiesFor) +
               (hasPlanChange(this.board().items)

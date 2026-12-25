@@ -12,6 +12,29 @@
   overflow-wrap: anywhere;
 }
 
+/* In view beside whichever card was changed, above the bottom navigation of a phone. */
+.save-error {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: 5;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+  box-shadow: var(--shadow-md);
+
+  @media (max-width: 639.98px) {
+    bottom: calc(
+      var(--touch-target-min) + 2 * var(--space-1) + var(--border-width) + 8px +
+        env(safe-area-inset-bottom, 0px)
+    );
+    font-size: min(1em, 5vmin);
+  }
+}
+
 .detail-header {
   display: flex;
   flex-wrap: wrap;

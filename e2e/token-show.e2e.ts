@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import type { Board } from '../src/app/core/models';
-import { expect, test } from './fixtures';
+import { brokenWords, expect, test } from './fixtures';
 import { setStyle, storeSchedule } from './own-schedule';
 
 // A token board on the child's screen: the reward and every token in view, and nothing moves.
@@ -145,6 +145,57 @@ for (const count of [3, 5, 10]) {
   });
 }
 
+const VERY_LONG = 'Пограти з друзями у велику настільну гру на килимку біля вікна';
+
+const textAt = (page: Page, size: string) =>
+  page.addStyleTag({ content: `html { font-size: ${size} !important }` });
+
+for (const count of [3, 5, 10]) {
+  for (const name of [LONG, 'Мультик']) {
+    test(`text at 200 %, ${count} tokens: nothing covers or moves «${name}»`, async ({ page }) => {
+      test.slow();
+      await show(page, count, count, true, name);
+      await textAt(page, '200%');
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        const at = `${width}×${height}`;
+        await expect(page.getByRole('button', { name: 'До вибору' })).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await expect.poll(() => problems(page), { message: at }).toEqual([]);
+        const start = await places(page);
+        await page.locator('.token-slot').last().click();
+        await expect(page.locator('.board-finished-bar')).toHaveCount(0);
+        await page.mouse.move(0, 0);
+        await expect.poll(() => places(page), { message: at }).toEqual(start);
+        await page.waitForTimeout(600);
+        await page.locator('.token-slot').last().click();
+        await expect(page.getByText('Молодець!')).toBeVisible();
+        await page.reload();
+        await textAt(page, '200%');
+      }
+    });
+  }
+}
+
+for (const name of [VERY_LONG, 'Фізкультхвилинка']) {
+  test(`a long name of the reward is whole and readable: ${name}`, async ({ page }) => {
+    test.slow();
+    await show(page, 10, 10, true, name);
+    for (const size of ['100%', '200%']) {
+      await textAt(page, size);
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        const at = `${size}, ${width}×${height}`;
+        await expect.poll(() => problems(page), { message: at }).toEqual([]);
+        const label = page.locator('.reward-zone .card-label');
+        const font = await label.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+        expect(font, at).toBeGreaterThanOrEqual(12.5);
+        expect(await brokenWords(label), at).toEqual([]);
+      }
+    }
+  });
+}
+
 for (const count of [5, 10]) {
   test(`a short name of the reward stays large on a phone, ${count} tokens`, async ({ page }) => {
     await show(page, count, count, true, 'Мультик');
@@ -161,6 +212,14 @@ for (const count of [5, 10]) {
     }
   });
 }
+
+test('a longer name of the reward leaves the picture its size on a phone', async ({ page }) => {
+  await show(page, 5, 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => problems(page)).toEqual([]);
+  const picture = await page.locator('.reward-zone .card-image').boundingBox();
+  expect(picture!.height).toBeGreaterThanOrEqual(160);
+});
 
 test('no serious axe problems, by day and in contrast', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });

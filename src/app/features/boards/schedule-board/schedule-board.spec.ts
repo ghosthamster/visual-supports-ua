@@ -340,12 +340,24 @@ describe('ScheduleBoard', () => {
     it('skips it in «Зараз і далі», and says what is instead of what', () => {
       const { el } = show({ showMode: 'nowNext' });
       expect(names(el).length).toBe(2);
-      expect(names(el)[0]).toContain('Кіно');
+      expect(names(el)[0]).toMatch(/^Кіно,/);
       expect(names(el)[1]).toContain('Обід');
       expect(el.querySelector('app-plan-change-note')?.textContent).toContain(
         'Замість «Прогулянка» буде «Кіно»',
       );
       expect(el.querySelector('.strip-dot.is-cancelled')?.textContent).toContain('Скасовано');
+    });
+
+    it('says in «Зараз і далі» once for each of two replaced steps', () => {
+      const { el } = show({ showMode: 'nowNext' }, [
+        { symbolId: 'b', done: false, cancelled: true },
+        { symbolId: 'c', done: false, replaces: true },
+        { symbolId: 'a', done: false, cancelled: true },
+        { symbolId: 'd', done: false, replaces: true },
+      ]);
+      expect(el.querySelectorAll('app-plan-change-note').length).toBe(1);
+      expect(names(el)[0]).toMatch(/^Кіно,/);
+      expect(names(el)[1]).toMatch(/^Замість «Коло» буде «Обід»/);
     });
 
     it('skips it in «По одному кроку», and tells of it before the next step', () => {

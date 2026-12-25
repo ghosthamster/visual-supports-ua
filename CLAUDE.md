@@ -186,6 +186,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     could not be read stays in its list and is not shown; only one that is surely gone is dropped.
     The changes of a ready card set are stored as words (`card-sets/card-set-changes.ts`), so a set
     still gets its new words and pictures. Both live in browser storage and are not in a backup.
+    `saveCardSet` returns what to tell the teacher when the browser did not keep them.
   - A saved worksheet (`worksheets`, `core/worksheet.ts`) holds its title, one kind, the picture keys
     and the settings of that kind only. The draft of `/activities` stays in browser storage and is
     never touched by opening or saving one. `WorksheetSession` stores the opened one, and says so when
@@ -235,6 +236,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     where they cannot be, a sign over the grid shows that there is more below.
   - On a token board in show mode the reward and all tokens are in view, and giving or taking one
     moves nothing (`e2e/token-show.e2e.ts`): «Ще раз» of a board opened finished has a place of its own.
+    Sizes in `rem` there have a limit in container units, for 200 % text; the reward's name is sized by
+    its length and its longest word (`rewardFit`).
   - A child finds a scale's level by its place: in show mode every level is in view at once on usual
     screens, and nothing may move them (`scale-show.scss`). The place of the chosen level's text has
     the height of the longest one from the start: hidden copies of all texts lie in the same grid cell.
@@ -242,6 +245,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
   - A horizontal schedule stays in one row where its words fit at a readable size (larger on a
     whiteboard). `schedule-fit.ts` splits longer ones into a grid, which scrolls on a small screen;
     it and the label sizes need the `ADVANCES` widths of `label-fit.ts`, so a new board font needs its widths there.
+    A step's heading counts in the width of its card like the label.
   - The board editor says beside «Показати дитині» which cards the child would see as blank places
     (`emptyCardsNote`, `boards/empty-cards.ts`). Such a message never goes on the child's screen.
   - One unreadable photo or recording never stops an export, a merge or a shared file. The backup

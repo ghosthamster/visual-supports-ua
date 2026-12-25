@@ -40,7 +40,8 @@ import { kidReturnQuery, KidSession } from './kid-session';
       gap: var(--kid-return-gap, 0.75rem);
       min-height: var(--kid-return-height, clamp(3.5rem, 9vh, 5.5rem));
       max-width: 100%;
-      padding: 0.25rem var(--kid-return-padding, clamp(1.25rem, 3vw, 2.5rem));
+      padding: var(--kid-return-ends, 0.25rem)
+        var(--kid-return-padding, clamp(1.25rem, 3vw, 2.5rem));
       border: var(--border-width-card, 2px) solid var(--color-primary);
       border-radius: var(--radius-pill, 9999px);
       background: var(--color-primary);
@@ -62,8 +63,8 @@ import { kidReturnQuery, KidSession } from './kid-session';
 
     svg {
       flex-shrink: 0;
-      width: clamp(2rem, 5.5vh, 3.25rem);
-      height: clamp(2rem, 5.5vh, 3.25rem);
+      width: var(--kid-return-picture, clamp(2rem, 5.5vh, 3.25rem));
+      height: var(--kid-return-picture, clamp(2rem, 5.5vh, 3.25rem));
       fill: currentColor;
     }
   `,

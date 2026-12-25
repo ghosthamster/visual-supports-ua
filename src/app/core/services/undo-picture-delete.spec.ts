@@ -4,7 +4,14 @@ import { contentTime } from '../content-edit';
 import type { AppDb } from '../db';
 import { backupSchemaVersionFor } from '../models';
 import { assertIntegrity } from '../testing/integrity';
-import { audioBlob, PHOTO_ID, photoRecord, seedRichData, snapshot } from '../testing/seed';
+import {
+  audioBlob,
+  PHOTO_ID,
+  photoRecord,
+  PICTOGRAM_ID,
+  seedRichData,
+  snapshot,
+} from '../testing/seed';
 import { BoardConflictError, BoardRepository } from './board-repository';
 import { SYMBOL_OWNERS, SYMBOL_USAGE_KEYS } from './symbol-owners';
 import { SymbolLibraryService } from './symbol-library.service';
@@ -66,10 +73,27 @@ describe('deleting a picture', () => {
     expect(loss).toEqual({
       blankCards: 3,
       voices: 1,
+      blankPages: 0,
       passportItems: 1,
       tokenBoards: 1,
       worksheetSteps: 0,
     });
+  });
+
+  it('counts the story pages that show nothing without the picture', async () => {
+    const page = { symbolIds: [PHOTO_ID], text: ' ' };
+    await db.stories.update(world.story.id, {
+      pages: [
+        page,
+        { ...page, recordingId: world.clips.story },
+        { ...page, text: 'Є текст' },
+        { ...page, symbolIds: [PHOTO_ID, PICTOGRAM_ID] },
+        { ...page, symbolIds: [] },
+      ],
+    });
+    const { places, loss } = await library.describeUsage(PHOTO_ID);
+    expect(places.storyIds).toBe(4);
+    expect(loss.blankPages).toBe(2);
   });
 
   it('gives back the picture, its star, every place and the voice', async () => {

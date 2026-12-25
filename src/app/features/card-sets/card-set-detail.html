@@ -296,6 +296,11 @@
         }
       </div>
     </section>
+
+    <!-- After the cards, so that none of them moves under the finger when it appears. -->
+    @if (saveError()) {
+      <p class="save-error" role="alert">{{ saveError() }}</p>
+    }
   </div>
 
   <div class="print-only">

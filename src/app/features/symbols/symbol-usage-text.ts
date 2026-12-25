@@ -114,14 +114,17 @@ export function lossLines({ usage, places, loss }: PictureUsage): string[] {
   const add = (count: number, text: string) => count && lines.push(`${text}: ${count}.`);
   add(loss.blankCards, 'Карток без підпису, які стануть порожніми');
   add(loss.voices, 'Записів голосу, які зникнуть разом із ними');
+  add(loss.blankPages, 'Сторінок історій без тексту, які залишаться й без картинки');
   add(loss.passportItems, 'Пунктів паспорта без тексту, які зникнуть');
   add(loss.worksheetSteps, 'Кроків у завданнях «Послідовність», які зникнуть');
   add(loss.tokenBoards, 'Дошок, де жетони стануть зірочками');
   if (usage.worksheetIds.length) lines.push('У завданнях картинка зникне разом із підписом.');
   // A worksheet has no words or voice of its own that could stay.
   if (SYMBOL_USAGE_KEYS.some((key) => key !== 'worksheetIds' && usage[key].length)) {
+    // A page without text has no words to lose, and its recording stays.
+    const loses = lines.length > (loss.blankPages ? 1 : 0);
     lines.push(
-      lines.length
+      loses
         ? 'Решта слів і записів голосу залишиться.'
         : 'Слова на картках і записи голосу залишаться.',
     );

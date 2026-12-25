@@ -87,7 +87,7 @@ const advanceMaps = Object.fromEntries(
 ) as Record<BoardFontName, Map<string, number>>;
 
 /** Width of a text in ems (multiply by the font size). */
-function textEms(text: string, font: BoardFontName): number {
+export function textEms(text: string, font: BoardFontName): number {
   let sum = 0;
   for (const char of text.replace(/\s/gu, ' ')) {
     // A stress mark sits above its vowel and takes no room.

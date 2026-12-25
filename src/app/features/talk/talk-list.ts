@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { liveQuerySignal } from '../../core/live-query-signal';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
+import { swallowTapBurst } from '../../core/repeated-tap';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
 import { saveErrorMessage } from '../../core/storage-errors';
@@ -105,7 +106,7 @@ import { savedFirst } from '../../core/saved-first';
               class="vs-btn vs-btn--quiet"
               [attr.aria-disabled]="busy()"
               [attr.aria-label]="'Дублювати дошку «' + board.title + '»'"
-              (click)="duplicate(board)"
+              (click)="duplicate(board, $event)"
             >
               Дублювати
             </button>
@@ -200,15 +201,16 @@ export class TalkList {
     }
   }
 
-  protected async duplicate(board: TalkBoard): Promise<void> {
+  protected async duplicate(board: TalkBoard, tap: Event): Promise<void> {
     if (this.busy()) return;
+    // The second tap of a double tap must not make another copy.
+    swallowTapBurst(document, tap);
     this.busy.set(true);
     this.error.set('');
     // The page that is showing the status line now; a late message must not reach another page.
     const statusOwner = this.status.owner();
     try {
       await this.repo.duplicate(board.id);
-      swallowClicksBriefly(); // The second click of a double click must not make another copy.
       this.status.note(`Копію дошки «${board.title}» створено.`, statusOwner);
     } catch (error) {
       this.error.set(saveErrorMessage(error, 'Не вдалося створити копію дошки.'));

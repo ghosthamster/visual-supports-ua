@@ -94,7 +94,7 @@
             class="vs-btn vs-btn--quiet"
             [attr.aria-disabled]="busy()"
             [attr.aria-label]="'Дублювати шкалу «' + scale.title + '»'"
-            (click)="duplicate(scale)"
+            (click)="duplicate(scale, $event)"
           >
             Дублювати
           </button>

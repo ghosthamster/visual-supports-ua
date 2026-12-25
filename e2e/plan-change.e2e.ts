@@ -204,6 +204,26 @@ test('a day of a week takes a change of its own', async ({ page }) => {
   await expect(page.locator('.week-card app-cancel-mark')).toHaveCount(1);
 });
 
+test('the usual plan of one day of a week comes back, another day keeps its change', async ({
+  page,
+}) => {
+  await page.goto('/templates');
+  await page.locator('.template-tile').filter({ hasText: 'Шкільний тиждень' }).click();
+  for (const day of ['Понеділок', 'Вівторок']) {
+    await page.getByRole('button', { name: new RegExp(`^${day}, \\d картки`) }).click();
+    await card(page, 1).click();
+    await tools(page).getByRole('button', { name: 'Скасувати крок' }).click();
+    await tools(page).getByRole('button', { name: 'Готово' }).click();
+  }
+  const cancelled = (day: string) =>
+    page.getByRole('button', { name: new RegExp(`^${day}, 1\\. скасовано`) });
+  await expect(cancelled('Понеділок')).toBeVisible();
+  await expect(page.locator('.plan-changed')).toContainText('План цього дня змінено');
+  await page.getByRole('button', { name: 'Повернути звичайний план' }).click();
+  await expect(cancelled('Вівторок')).toHaveCount(0);
+  await expect(cancelled('Понеділок')).toBeVisible();
+});
+
 for (const [name, style] of Object.entries({
   vertical: {},
   horizontal: { orientation: 'horizontal' },

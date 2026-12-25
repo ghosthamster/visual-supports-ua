@@ -28,6 +28,18 @@ const ITEMS = {
       ...dates,
     },
   ],
+  stories: [
+    {
+      id: 's',
+      title: 'У їдальні',
+      pages: [
+        { symbolIds: [PHOTO], text: '' },
+        { symbolIds: [PHOTO], text: 'Я п’ю чай.' },
+      ],
+      style: { fontSize: 'M', letterCase: 'asTyped' },
+      ...dates,
+    },
+  ],
   talkBoards: [
     {
       id: 't',
@@ -173,12 +185,14 @@ test('a communication board keeps its word and voice, and the picture comes back
   await ask(page, 'чашка');
   await expect(question(page).locator('.uses li')).toHaveText([
     /Дошки \(1\), 2 картки:\s+«Ранок»/,
+    /Історії \(1\), 2 сторінки:\s+«У їдальні»/,
     /Дошки спілкування \(1\), 1 картка:\s+«Їдальня»/,
   ]);
   await expect(question(page).locator('.loss')).toHaveText([
     'Карток із підписом, яких дитина не побачить, доки ви не виберете іншу картинку: 1.',
     'Карток без підпису, які стануть порожніми: 1.',
     'Записів голосу, які зникнуть разом із ними: 1.',
+    'Сторінок історій без тексту, які залишаться й без картинки: 1.',
     'Решта слів і записів голосу залишиться.',
   ]);
   await page.keyboard.press('Escape');
