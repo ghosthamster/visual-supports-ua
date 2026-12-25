@@ -32,6 +32,7 @@ npm run test:csp                # after a build: main pages under the built _hea
 npx playwright test --project=chromium e2e/<spec>.e2e.ts --trace=off   # targeted e2e
 npm run e2e                     # full suite (~720 tests, ~13 min on a CI machine; CI runs 4 shards)
 npm run e2e:webkit              # child screen, recordings, main flows as on an iPad; needs `npx playwright install --with-deps webkit`
+npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); here only in the Playwright Docker image
 ```
 
 - Run the targeted e2e specs for the area you changed. The full suite is slow and writes large
@@ -52,7 +53,7 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
 | `public/audio/`               | Pre-generated MP3s (`uk/`) plus `manifest.json`                                                                        |
 | `scripts/`                    | Build steps and generators. Each has a `*.test.mjs`.                                                                   |
 | `e2e/`                        | Playwright specs, including `a11y.e2e.ts` (axe in day/night/contrast themes)                                           |
-| `.github/workflows/ci.yml`    | build, pwa (service worker, CSP), 4 e2e shards and webkit, then deploy (never over a newer live version)               |
+| `.github/workflows/ci.yml`    | build, pwa (service worker, CSP), 4 e2e, 2 webkit and 2 firefox shards, then deploy (never over a newer live version)  |
 
 ## Conventions
 
@@ -303,6 +304,8 @@ npm run e2e:webkit              # child screen, recordings, main flows as on an 
     whiteboard). `schedule-fit.ts` splits longer ones into a grid, which scrolls on a small screen;
     it and the label sizes need the `ADVANCES` widths of `label-fit.ts`, so a new board font needs its widths there.
     A step's heading counts in the width of its card like the label.
+  - Firefox takes `min-height: min-content` for 0, so a long label is cut there: a card that has it also
+    gets `card-grows-with-words` (`_board-theme.scss`).
   - The board editor says beside «Показати дитині» which cards the child would see as blank places
     (`emptyCardsNote`, `boards/empty-cards.ts`). Such a message never goes on the child's screen.
   - One unreadable photo or recording never stops an export, a merge or a shared file. The backup
@@ -436,6 +439,8 @@ pages, sequence captions, preset labels, prompts.
   list that is still rendering gives a mixed answer. Use `await expect.poll(read).toEqual(…)`.
 - WebKit test contexts behave like Safari's private windows, which cannot store Blobs. Keep the
   persistent profile from `e2e/fixtures.ts`.
+- Firefox applies `:hover` under a resting pointer after a reload: move the mouse away before measuring.
+  `page.pdf` works only in Chromium.
 - **Semantic conflicts between PRs.** Two PRs can each be green and still break `main` together.
   This happened when the keyrings PR read dictionary aliases just as the lazy-vocabulary PR
   removed them. If anything has merged since a PR branch was last tested, merge `origin/main` into

@@ -71,7 +71,10 @@
   gap: clamp(0.3rem, 1.2vh, 1.25rem);
   min-height: 0;
 
-  app-symbol-card { min-width: min-content; }
+  app-symbol-card {
+    min-width: min-content;
+    @include board-theme.card-grows-with-words;
+  }
 
   /* The speaker button is taller than a small pill: leave room for it above the card. */
   &.has-voice {
