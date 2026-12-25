@@ -74,7 +74,7 @@ import {
                     <span class="number">{{ row.number }}</span>
                     <span class="picture">
                       @if (symbolImages()[row.symbolId]; as image) {
-                        <img appHideBroken [src]="image" alt="" />
+                        <img appHideBroken crossorigin="anonymous" [src]="image" alt="" />
                       }
                     </span>
                     <span class="word" [style.font-size.pt]="row.pt">{{ row.text }}</span>
