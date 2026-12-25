@@ -381,7 +381,10 @@ export class SymbolPicker implements OnDestroy {
     ]
       .filter(Boolean)
       .join('. ');
-    this.foundTimer = setTimeout(() => announceText(this.found, text), delay);
+    this.foundTimer = setTimeout(() => {
+      // Not over another tab or the chosen picture: the teacher has moved on.
+      if (this.tab() === 'search' && !this.pending()) announceText(this.found, text);
+    }, delay);
   }
 
   private clearFound(): void {

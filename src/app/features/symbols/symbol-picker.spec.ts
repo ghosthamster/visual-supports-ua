@@ -222,6 +222,14 @@ describe('SymbolPicker', () => {
     expect(el.querySelector('.empty')).toBeNull();
   });
 
+  it('does not say what was found over another tab', async () => {
+    await searchFor({ results: [], partial: false }, 'ффф');
+    tabButton(3).click();
+    await vi.advanceTimersByTimeAsync(2000);
+    fixture.detectChanges();
+    expect(text('.found')).toBe('');
+  });
+
   it('shows tips when nothing is found and «без підпису» for a blank label', async () => {
     await searchFor({ results: [], partial: false }, 'ффф');
     expect(text('.empty')).toContain('Нічого не знайдено');
