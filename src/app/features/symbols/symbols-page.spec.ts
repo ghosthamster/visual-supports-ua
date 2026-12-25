@@ -327,6 +327,22 @@ describe('SymbolsPage', () => {
     );
   });
 
+  it('does not say that words go with the only picture of a story page', async () => {
+    await TestBed.inject(StoryRepository).create({}, (story) => ({
+      ...story,
+      pages: [{ symbolIds: ['arasaac:2'], text: '' }],
+    }));
+    await click('[aria-label="Видалити: вода"]');
+    await waitForUi(() =>
+      expect(
+        [...el.querySelectorAll('dialog .loss')].map((item) => item.textContent.trim()),
+      ).toEqual([
+        'Сторінок історій без тексту, які залишаться й без картинки: 1.',
+        'Слова на картках і записи голосу залишаться.',
+      ]),
+    );
+  });
+
   describe('deleting a symbol that boards use', () => {
     async function useOnBoards() {
       const boards = TestBed.inject(BoardRepository);

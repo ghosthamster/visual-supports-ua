@@ -213,6 +213,14 @@ for (const count of [5, 10]) {
   });
 }
 
+test('a longer name of the reward leaves the picture its size on a phone', async ({ page }) => {
+  await show(page, 5, 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => problems(page)).toEqual([]);
+  const picture = await page.locator('.reward-zone .card-image').boundingBox();
+  expect(picture!.height).toBeGreaterThanOrEqual(160);
+});
+
 test('no serious axe problems, by day and in contrast', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await show(page, 10, 10, true);
