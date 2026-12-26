@@ -5,7 +5,7 @@ import { brokenWords, expect, horizontalOverflow, test } from './fixtures';
 import { setStyle, storeSchedule, type ScheduleStep } from './own-schedule';
 import { openPrinted, pdfPages, printedBoxes, storePrintedBoards } from './print-boards';
 
-// A schedule or a first-then board for a pupil who reads: words without the pictures.
+// A schedule, a week or a first-then board for a pupil who reads: words without the pictures.
 
 const DAY = ['Математика', 'Їмо', 'Музично-ритмічне заняття', 'Прогулянка', 'Самообслуговування'];
 const steps = (labels: (string | undefined)[], more: Partial<ScheduleStep>[] = []) =>
@@ -119,7 +119,7 @@ test('the teacher hides the pictures in the editor and gets them back', async ({
   );
 });
 
-test('only schedules and first-then boards offer it', async ({ page }) => {
+test('only schedules, weeks and first-then boards offer it', async ({ page }) => {
   for (const type of ['firstThen', 'choice'] as const) {
     await store(page, steps(['Гра', 'Сон']), { wordsOnly: undefined }, type);
     await page.goto('/board/day/edit');
@@ -128,6 +128,9 @@ test('only schedules and first-then boards offer it', async ({ page }) => {
       type === 'choice' ? 0 : 1,
     );
   }
+  await storeWeek(page, 5, ['Гра'], { wordsOnly: undefined });
+  await page.goto('/board/day/edit');
+  await expect(page.getByRole('button', { name: 'Лише слова' })).toHaveCount(1);
 });
 
 const VIEWS: [string, Board['type'], Partial<Board['style']>, number][] = [
@@ -314,4 +317,197 @@ test('on paper: whole words, the same sheets as with pictures', async ({ page, b
       expect(sheets.every(({ scale }) => scale === sheets[0].scale)).toBe(true);
     }
   }
+});
+
+/** A week with the same lessons every day, so that it does not matter which day is today. */
+async function storeWeek(
+  page: Page,
+  length: 5 | 7,
+  labels: (string | undefined)[],
+  style: Partial<Board['style']> = {},
+) {
+  const day = steps(labels, [
+    { recorded: true, done: true },
+    { cancelled: true },
+    { replaces: true, recorded: true },
+  ]);
+  const days = Array.from({ length }, () => ({ count: day.length, note: 'Взяти воду' }));
+  await storeSchedule(
+    page,
+    'day',
+    'Мій тиждень',
+    days.flatMap(() => day),
+    'week',
+    days,
+  );
+  await setStyle(page, 'day', { wordsOnly: true, ...style });
+}
+
+test('a week: the editor hides the pictures and gives every column whole words', async ({
+  page,
+}, info) => {
+  test.slow();
+  await storeWeek(page, 7, [...DAY, undefined], { wordsOnly: undefined, letterCase: 'upper' });
+  await page.goto('/board/day/edit');
+  const canvas = page.locator('app-week-board');
+  await expect(canvas.locator('.card-image')).toHaveCount(42);
+  await page.getByRole('button', { name: 'Лише слова' }).click();
+  await expect(canvas.locator('.card-image')).toHaveCount(0);
+  await expect(page.getByText('✓ Збережено')).toBeVisible();
+  // A card without a caption of its own shows the word of its picture.
+  await expect(canvas.locator('.column.active .card-label').last()).toHaveText('МОЄ ФОТО');
+  await expect(canvas.locator('.column.active .done-check')).toHaveCount(1);
+  await expect(canvas.locator('.column.active .cancel-word')).toHaveText('СКАСОВАНО');
+
+  const words = canvas.locator('.column:visible .card-label');
+  for (const [length, letterCase] of [
+    [7, 'upper'],
+    [5, 'asTyped'],
+  ] as const) {
+    await storeWeek(page, length, [...DAY, undefined], { letterCase });
+    await page.goto('/board/day/edit');
+    for (const [width, height] of [[1280, 900], [1100, 800], ...SIZES]) {
+      await page.setViewportSize({ width, height });
+      const at = `${length} days ${width}×${height}`;
+      await expect(words.first()).toBeVisible();
+      await expect.poll(() => misplaced(words), { message: at }).toEqual([]);
+      await expect.poll(() => brokenWords(words), { message: at }).toEqual([]);
+      const smallest = async () => Math.min(...(await fontSizes(words)));
+      await expect.poll(smallest, { message: at }).toBeGreaterThanOrEqual(9);
+      expect(await horizontalOverflow(page), at).toBe(0);
+      await page.screenshot({ path: info.outputPath(`${length}-${width}.png`), fullPage: true });
+    }
+  }
+  // Ordinary words leave the overview of the week where there is room for it.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(canvas.locator('.column:visible')).toHaveCount(5);
+  // With 200 % text on a phone half of the width is too little even for them.
+  await storeWeek(page, 5, ['Математика', 'Прогулянка']);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/board/day/edit');
+  await expect(words.first()).toBeVisible();
+  const large = await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  await expect.poll(() => brokenWords(words)).toEqual([]);
+  expect(await horizontalOverflow(page)).toBe(0);
+  await large.evaluate((style) => (style as HTMLElement).remove());
+  const { violations } = await new AxeBuilder({ page }).include('.workspace').analyze();
+  expect(violations.filter(({ impact }) => /serious|critical/.test(impact ?? ''))).toEqual([]);
+});
+
+test('a week: each day on the child’s screen shows large whole words', async ({ page }, info) => {
+  test.slow();
+  await storeWeek(page, 5, DAY, { labelPosition: 'none' });
+  const words = await show(page, 5);
+  const nav = page.locator('dialog[open] .day-nav');
+  const day = (await nav.textContent())!;
+  await page.getByRole('button', { name: 'Наступний день' }).click();
+  await expect(nav).not.toHaveText(day);
+  await expect(page.locator('dialog[open] .card-image')).toHaveCount(0);
+  await expect(page.locator('dialog[open] .note')).toHaveText('Взяти воду');
+  const rows = page.locator('dialog[open] .schedule-row');
+  await expect(rows.locator('.step-index')).toHaveText(['✓', '–', '2', '3', '4']);
+  await expect(rows.nth(1).getByText('Скасовано')).toBeVisible();
+  await expect(rows.nth(0).getByRole('button', { name: 'Прослухати: Математика' })).toBeVisible();
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    const at = `${width}×${height}`;
+    await expect.poll(() => misplaced(words), { message: at }).toEqual([]);
+    await expect.poll(() => brokenWords(words), { message: at }).toEqual([]);
+    const smallest = async () => Math.min(...(await fontSizes(words)));
+    await expect.poll(smallest, { message: at }).toBeGreaterThan(12);
+    expect(await horizontalOverflow(page), at).toBe(0);
+    await page.screenshot({ path: info.outputPath(`${width}.png`) });
+  }
+  // Every card stands where it does with pictures, also after a tick.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const card = page.locator('dialog[open] button.symbol-card').last();
+  const places = async (wordsOnly: true | undefined) => {
+    await page.goto('/about'); // Nothing here saves the board once more.
+    await storeWeek(page, 5, DAY, { wordsOnly });
+    await page.goto('/board/day/show');
+    await expect(page.locator('dialog[open] .card-image')).toHaveCount(wordsOnly ? 0 : 5);
+    await expect(card).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await cardBoxes(page);
+    await card.click();
+    await expect(card).toHaveAttribute('aria-pressed', 'true');
+    // A done step is lower than the others (the first one is done from the start). With reduced motion
+    // it gets that height a frame after the tick.
+    const heights = async () => (await cardBoxes(page)).map(([, , , height]) => height);
+    await expect.poll(async () => (await heights()).at(-1)).toBe((await heights())[0]);
+    return [before, await cardBoxes(page)];
+  };
+  expect(await places(true)).toEqual(await places(undefined));
+});
+
+test('a week on paper: larger whole words, clear of the velcro dots, on one sheet', async ({
+  page,
+  browserName,
+}, info) => {
+  test.slow();
+  const labels = [...DAY, 'мені потрібна перерва', 'взяти з собою теплу ковдру', 'Гра'];
+  const read = () =>
+    page.locator('.week-card').evaluateAll((cards) =>
+      cards.map((card) => {
+        const label = card.querySelector('span:not(app-cancel-mark *)')!;
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const text = range.getBoundingClientRect();
+        const box = card.getBoundingClientRect();
+        const over = [...card.querySelectorAll('.velcro-dot, .cancel-word')].some((other) => {
+          const { left, top } = other.getBoundingClientRect();
+          return text.right > left + 1 && text.bottom > top + 3;
+        });
+        const out = text.left < box.left || text.right > box.right || text.top < box.top;
+        const size = parseFloat(getComputedStyle(label).fontSize);
+        const cut = text.bottom > label.getBoundingClientRect().bottom + size / 3;
+        return { word: label.textContent!, pt: size * 0.75, bad: over || out || cut };
+      }),
+    );
+  for (const [length, count, style] of [
+    [5, 3, {}],
+    [5, 8, { highContrast: true, letterCase: 'upper' }],
+    [7, 5, { fontFamily: 'Andika', labelPosition: 'above' }],
+    [7, 8, { letterCase: 'upper' }],
+  ] as [5 | 7, number, Partial<Board['style']>][]) {
+    const at = `${length} days, ${count} lessons`;
+    await storeWeek(page, length, labels.slice(0, count), { ...style, wordsOnly: undefined });
+    await openPrinted(page, 'day');
+    await expect(page.locator('.week-card')).toHaveCount(length * count);
+    const usual = await read();
+    const broken = await brokenWords(page.locator('.week-card span'));
+    await setStyle(page, 'day', { wordsOnly: true });
+    await openPrinted(page, 'day');
+    await expect(page.locator('.week-card .word')).toHaveCount(length * count);
+    await expect(page.locator('.week-card img')).toHaveCount(0);
+    await expect(page.locator('.week-card .cancel-word')).toHaveCount(length);
+    await page.screenshot({ path: info.outputPath(`${length}-${count}.png`), fullPage: true });
+    const alone = await read();
+    alone.forEach(({ word, pt, bad }, i) => {
+      // Under a picture the longest word is broken in a narrow column: whole, it is smaller.
+      expect(pt, `${at}, ${i}`).toBeGreaterThan(broken.includes(word.trim()) ? 6 : usual[i].pt);
+      expect(bad, `${at}, ${i}`).toBe(false);
+    });
+    expect(await brokenWords(page.locator('.week-card .word')), at).toEqual([]);
+    if (browserName === 'chromium') {
+      expect(await pdfPages(page), at).toEqual([{ mm: [297, 210], scale: 1 }]);
+    }
+  }
+});
+
+test('a week sent to another teacher arrives with words only', async ({ page }) => {
+  await storeWeek(page, 5, ['Читання', 'Гра', 'Обід']);
+  await page.goto('/board/day/edit');
+  await page.getByRole('button', { name: 'Поділитися', exact: true }).click();
+  await page.getByRole('checkbox', { name: /фото/i }).check();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Завантажити файл/ }).click();
+  // The file first: leaving the page while it is being made cancels it.
+  const file = await (await download).path();
+  await page.goto('/import');
+  await page.locator('input[type=file]').setInputFiles(file);
+  const preview = page.locator('app-week-board');
+  await expect(preview.locator('.column.active .card-word').first()).toBeAttached();
+  await expect(preview.locator('.card-image')).toHaveCount(0);
 });

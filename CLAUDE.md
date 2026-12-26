@@ -114,6 +114,7 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
   - keep content away from the paper edge;
   - a preview shrinks to the screen with `fitPaperToScreen()` (`print-sheet/fit-paper.ts`) and unitless
     `calc()`: older browsers cannot divide a length by a length.
+    A `ResizeObserver` that changes the height of what it observes writes in the next frame, as there;
   - a job of different boards has one paper and is all portrait (`sharedPage` of `PrintSheet` turns a
     landscape sheet): Safari cannot mix orientations. The turned sheet fills
     the 190 × 275 mm of a portrait one exactly: WebKit prints a taller one on an extra sheet and
@@ -300,7 +301,7 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     Each word holds its recording itself, and the pictures of visited boards are kept until the show
     ends. In a child session it offers only the boards that are tiles, and the one that was opened.
     Its button is the leftmost in the corner, and `--corner` in `talk-show.scss` counts its width.
-  - «Лише слова» (`style.wordsOnly`, schedules and first-then boards) hides the pictures and deletes
+  - «Лише слова» (`style.wordsOnly`, schedules, weeks and first-then boards) hides the pictures and deletes
     none. It needs no schema or share version: an older app ignores it and shows the pictures. Each view of
     these boards passes it to `app-symbol-card`, which draws the word (`word-card.scss`): on the screen CSS
     finds the size from `emsForLines`, on paper `wordCardPt` gives it in pt. The tick and «Скасовано» have a
@@ -308,6 +309,8 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     tiles, the list of boards and the observation sheet keep the pictures too.
     On a phone a list with a long word (`hasLongWord`), and any list with 200 % text, has the number and the
     listen button over the card. A word is never under 9 px on the screen: it wraps instead.
+    The editor of a week shows one day at a time where a column is too narrow for the longest word
+    (`oneDay` in `week-board.ts`). The printed week draws its words itself (`fitWord` in `week-print.ts`).
   - On a token board in show mode the reward and all tokens are in view, and giving or taking one
     moves nothing (`e2e/token-show.e2e.ts`): «Ще раз» of a board opened finished has a place of its own.
     Sizes in `rem` there have a limit in container units, for 200 % text; the reward's name is sized by

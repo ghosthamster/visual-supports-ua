@@ -192,6 +192,64 @@ describe('WeekBoard', () => {
     expect(fixture.componentInstance.day()).toBe(1);
   });
 
+  describe('words only', () => {
+    const words = (mode: string, change: (board: Board) => void = () => undefined) => {
+      const board = week();
+      board.style.wordsOnly = true;
+      change(board);
+      const fixture = TestBed.createComponent(WeekBoard);
+      fixture.componentRef.setInput('board', board);
+      fixture.componentRef.setInput('symbolImages', { А: 'a.png', Б: 'b.png', В: 'c.png' });
+      fixture.componentRef.setInput('mode', mode);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const oneDay = (root: HTMLElement) => root.querySelector('.week')!.getAttribute('data-one-day');
+
+    it('hides the pictures in the editor, for a day and on paper', () => {
+      for (const mode of ['edit', 'show', 'print']) {
+        const root = words(mode);
+        expect(root.querySelector('img'), mode).toBeNull();
+        expect(root.textContent, mode).toContain('А');
+      }
+    });
+
+    it('keeps the picture of a card without any word', () => {
+      for (const mode of ['edit', 'show', 'print']) {
+        const root = words(mode, (board) => delete board.items[0].label);
+        expect(root.querySelector('img')?.getAttribute('src'), mode).toBe('a.png');
+      }
+    });
+
+    it('prints a cancelled lesson crossed out, with its word', () => {
+      const root = words('print', (board) => (board.items[0].cancelled = true));
+      expect(root.querySelector('.word.cancelled')?.textContent).toBe('А');
+      expect(root.querySelector('.cancel-word')?.textContent).toBe('Скасовано');
+    });
+
+    it('cuts a very long cancelled text before it reaches «Скасовано»', () => {
+      const lines = (cancelled: true | undefined) => {
+        const root = words('print', (board) => {
+          board.items[0].label = 'піти з мамою до лікаря '.repeat(20);
+          board.items[0].cancelled = cancelled;
+        });
+        const word = root.querySelector<HTMLElement>('.word')!;
+        return Number(word.style.getPropertyValue('--lines'));
+      };
+      expect(lines(true)).toBeGreaterThan(1);
+      expect(lines(true)).toBeLessThan(lines(undefined));
+    });
+
+    it('shows one day at a time only where a long word would break in its column', () => {
+      expect(oneDay(words('edit'))).toBeNull();
+      const long = (board: Board) => (board.items[2].label = 'ПРИРОДОЗНАВСТВО'.repeat(2));
+      expect(oneDay(words('edit', long))).toBe('always');
+      expect(
+        oneDay(words('edit', (board) => (long(board), (board.style.wordsOnly = undefined)))),
+      ).toBeNull();
+    });
+  });
+
   it('uses a single dedicated sheet even when the received style specifies a strip', () => {
     const board = week();
     board.style.printFormat = 'workbook';

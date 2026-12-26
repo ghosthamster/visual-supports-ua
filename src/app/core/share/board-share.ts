@@ -778,7 +778,7 @@ export function validateSharePayload(
     delete boardStyle.orientation;
     delete boardStyle.showDoneColumn;
     delete boardStyle.showMode;
-    if (boardType !== 'firstThen') delete boardStyle.wordsOnly;
+    if (boardType !== 'firstThen' && boardType !== 'week') delete boardStyle.wordsOnly;
   }
 
   const title = text(boardRaw['title']);

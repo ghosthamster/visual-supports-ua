@@ -101,7 +101,7 @@
 .blank {
   padding-block: var(--space-4);
 }
-@container (max-width: 40rem) {
+@mixin one-day {
   .columns {
     grid-template-columns: 1fr;
   }
@@ -117,6 +117,35 @@
   }
   app-symbol-card {
     max-width: calc(50% - var(--space-2));
+  }
+}
+@container (max-width: 40rem) {
+  @include one-day;
+}
+/* Words only: a column too narrow for its longest word would break it (see `oneDay`). */
+@container (max-width: 44rem) {
+  [data-one-day='44'] {
+    @include one-day;
+  }
+}
+@container (max-width: 50rem) {
+  [data-one-day='50'] {
+    @include one-day;
+  }
+}
+[data-one-day='always'] {
+  @include one-day;
+}
+/* On a phone half of the width is too little for such a word. */
+@container (max-width: 24rem) {
+  [data-one-day] app-symbol-card {
+    max-width: 100%;
+  }
+}
+/* With 200 % text it is too little for any word. */
+@container (max-width: 12rem) {
+  .words-only app-symbol-card {
+    max-width: 100%;
   }
 }
 

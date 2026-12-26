@@ -139,6 +139,19 @@ const WORDS_MAX = 0.16;
 /** Padding (word-card.scss) and the thick high-contrast border on both sides. */
 const WORDS_SIDES_MM = 5.7;
 
+/** The largest size at which a text that stands alone fits its box in whole words, else `floorPt`. */
+export function wordsPt(
+  label: string,
+  font: BoardFontName,
+  box: { widthMm: number; heightMm: number; maxPt: number; floorPt: number },
+): number {
+  const heightPt = (box.heightMm * 72) / 25.4;
+  for (let pt = Math.max(box.maxPt, box.floorPt); pt > box.floorPt; pt -= 0.5) {
+    if (labelLines(label, font, box.widthMm, pt) * pt * LABEL_LINE_HEIGHT <= heightPt) return pt;
+  }
+  return box.floorPt;
+}
+
 /** Size of the word on a printed card of a board of words only, in pt of A4. */
 export function wordCardPt({
   cardMm,
@@ -146,12 +159,11 @@ export function wordCardPt({
   scale,
   label,
 }: Pick<CardText, 'cardMm' | 'font' | 'scale' | 'label'>): number {
-  const cardPt = (cardMm * 72) / 25.4;
-  // Smaller than the other texts may be, but whole: the word is all that the card has.
-  const floorPt = 6 / scale;
-  for (let pt = Math.max(cardPt * WORDS_MAX, floorPt); pt > floorPt; pt -= 0.5) {
-    const lines = labelLines(label, font, cardMm - WORDS_SIDES_MM, pt);
-    if (lines * pt * LABEL_LINE_HEIGHT <= cardPt * WORDS_HEIGHT) return pt;
-  }
-  return floorPt;
+  return wordsPt(label, font, {
+    widthMm: cardMm - WORDS_SIDES_MM,
+    heightMm: cardMm * WORDS_HEIGHT,
+    maxPt: ((cardMm * 72) / 25.4) * WORDS_MAX,
+    // Smaller than the other texts may be, but whole: the word is all that the card has.
+    floorPt: 6 / scale,
+  });
 }
