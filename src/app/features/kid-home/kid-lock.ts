@@ -77,6 +77,6 @@ export class KidLock {
 }
 
 /** `/kid` itself, with or without a trailing slash or query: never redirect it onto itself. */
-function isKidRootUrl(url: string): boolean {
+export function isKidRootUrl(url: string): boolean {
   return /^\/kid\/?(?:[?#]|$)/.test(url);
 }

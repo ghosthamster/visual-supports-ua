@@ -9,7 +9,8 @@
     </span>
   }
   @if (pageLoad.failed(); as failed) {
-    <div class="update-banner page-failure">
+    <!-- An alert: in a child session the live region comes together with the message. -->
+    <div class="update-banner page-failure" role="alert">
       <span>{{ failed.text }}</span>
       <button
         type="button"
@@ -19,8 +20,7 @@
       >
         Спробувати ще раз
       </button>
-      <!-- Before the first page there is nothing under the message. -->
-      @if (router.navigated) {
+      @if (failed.closable) {
         <button type="button" class="later-button" (click)="closeFailure()">Закрити</button>
       }
     </div>

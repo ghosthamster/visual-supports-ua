@@ -1,5 +1,5 @@
 import { DOCUMENT, inject, Injectable } from '@angular/core';
-import { NavigationEnd, NavigationStart, Router } from '@angular/router';
+import { NavigationEnd, NavigationError, NavigationStart, Router } from '@angular/router';
 
 /** What finds the same control again when its page is drawn anew. */
 const MARKS = ['data-tile', 'href', 'id'] as const;
@@ -9,6 +9,11 @@ interface Used {
   mark: (typeof MARKS)[number];
   value: string;
   nth: number;
+}
+
+function focus(element: HTMLElement): boolean {
+  element.focus({ preventScroll: true });
+  return element.ownerDocument.activeElement === element;
 }
 
 /** How long a page may take to show its heading, or the list its link, before the focus is left alone. */
@@ -51,6 +56,9 @@ export class PageFocus {
         if (!changed) return;
         this.stopWaiting();
         if (fragment === undefined) this.focusPage(back ? this.used.get(next) : undefined);
+      } else if (event instanceof NavigationError) {
+        // The first page did not load: the one that opens after «Спробувати ще раз» is another.
+        page ??= '';
       }
     });
   }
@@ -70,27 +78,29 @@ export class PageFocus {
     );
   }
 
+  /** Gives the focus to the heading of the page, and returns it. */
+  focusHeading(): HTMLElement | undefined {
+    return [...this.document.querySelectorAll<HTMLElement>('main h1')].find((heading) => {
+      if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+      return focus(heading);
+    });
+  }
+
   /** The page may still be loading, and its heading may be replaced once it has loaded. */
   private focusPage(used: Used | undefined): void {
     const { document } = this;
     let own: HTMLElement | undefined;
     const update = (): void => {
       const { activeElement: active, body } = document;
-      const lost = !active || active === body;
+      // The message about a page that did not load goes away with its pressed button.
+      const lost = !active || active === body || !!active.closest('.page-failure');
       if (!lost && active !== own) return stop();
       // The teacher has pressed beside it.
       if (lost && own?.isConnected) return stop();
       const back = used && this.all(used.mark, used.value)[used.nth];
       if (back instanceof HTMLElement && focus(back)) return stop();
       if (!lost) return;
-      own = [...document.querySelectorAll<HTMLElement>('main h1')].find((heading) => {
-        if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
-        return focus(heading);
-      });
-    };
-    const focus = (element: HTMLElement): boolean => {
-      element.focus({ preventScroll: true });
-      return document.activeElement === element;
+      own = this.focusHeading();
     };
     const observer = new MutationObserver(update);
     const timer = setTimeout(() => stop(), WAIT_MS);

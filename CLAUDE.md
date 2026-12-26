@@ -370,7 +370,8 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
   Its cache names come from Angular's `ngsw-worker.js`; `npm run test:sw` fails if they change.
 - **A page whose code does not load** (`core/page-load-failure.ts`, shown by `<app-update>`): the shell says it
   and offers a retry, first by the router, then by loading the address in full, only on a press and only when
-  the server answers. Never reload by yourself. It covers routes only: an `import()` or `@defer` inside a page
+  the server answers. Never reload by yourself. In a child session it shows only when `/kid` itself did not load and
+  the screen would stay blank, with the retry and no way out; `/kid/setup` starts the session only once `/kid` is open. It covers routes only: an `import()` or `@defer` inside a page
   needs its own message.
 - **A recorder or editor inside a dialog with its own «Зберегти»** must not say «збережено» before
   that button is pressed (`storedMessage` of `app-voice-recorder`).

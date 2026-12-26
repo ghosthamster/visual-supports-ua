@@ -501,10 +501,12 @@ export class KidSetupPage {
     );
   }
 
-  protected openKidScreen(): void {
+  /** The session starts with the child screen: when its code does not load, the adult stays here. */
+  protected async openKidScreen(): Promise<void> {
     if (!this.selectedTiles().length) return;
-    this.kidSession.start(this.choice.child());
-    void this.router.navigate(['/kid'], { replaceUrl: true });
+    const child = this.choice.child();
+    const opened = await this.router.navigate(['/kid'], { replaceUrl: true }).catch(() => false);
+    if (opened) this.kidSession.start(child);
   }
 
   private toggleTile(tile: KidTileConfig, label: string): void {

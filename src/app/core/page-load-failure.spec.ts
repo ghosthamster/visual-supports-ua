@@ -16,6 +16,8 @@ describe('isChunkLoadError', () => {
     'Failed to fetch dynamically imported module: https://visualhelp.party/chunk-A.js',
     'error loading dynamically imported module: https://visualhelp.party/chunk-A.js',
     'Importing a module script failed.',
+    'Importing a module script is canceled.',
+    "'text/html' is not a valid JavaScript MIME type for module script 'https://x/chunk-A.js'.",
     "'text/html' is not a valid JavaScript MIME type.",
   ])('knows «%s»', (message) => expect(isChunkLoadError(new TypeError(message))).toBe(true));
 
@@ -141,7 +143,7 @@ describe('a page whose code does not load', () => {
     const { message, press } = await open('/', '/lazy');
     answer.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await press('Спробувати ще раз');
-    expect(message()?.textContent).toContain('Поки не вийшло.');
+    expect(message()?.textContent).toContain('Поки немає зв’язку.');
     answer.mockResolvedValueOnce(new Response(null, { status: 504 }));
     await press('Спробувати ще раз');
     expect(openAddress).not.toHaveBeenCalled();
@@ -155,12 +157,26 @@ describe('a page whose code does not load', () => {
     expect(message()?.textContent).toContain('Сторінка не відкрилася.');
   });
 
+  it('says nothing more once another link is pressed, also while its page still loads', async () => {
+    const { message, press } = await open('/', '/lazy');
+    let respond: (response: Response) => void = () => undefined;
+    answer.mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    await press('Спробувати ще раз');
+    load.mockReturnValue(new Promise(() => undefined));
+    void TestBed.inject(Router).navigateByUrl('/lazy?other=1');
+    respond(new Response());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(openAddress).not.toHaveBeenCalled();
+    TestBed.tick();
+    expect(message()).toBeNull();
+  });
+
   it('ignores a second press, and forgets the attempt when another page opens', async () => {
     const { go, message, press } = await open('/', '/lazy');
     let respond: (response: Response) => void = () => undefined;
     answer.mockReturnValue(new Promise((resolve) => (respond = resolve)));
     await press('Спробувати ще раз');
-    expect(message()?.textContent).toContain('Пробуємо відкрити…');
+    expect(message()?.textContent).toContain('Пробуємо…');
     await press('Спробувати ще раз');
     expect(answer).toHaveBeenCalledTimes(1);
     await go('/other');

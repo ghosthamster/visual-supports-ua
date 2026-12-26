@@ -105,10 +105,7 @@
 /* Longer than the others: it wraps, and scrolls where enlarged text leaves it too little height. */
 .page-failure {
   flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: var(--space-1) min(var(--space-3), 1.2vw);
   max-height: calc(100dvh - 5.5rem - var(--undo-room, 0px));
-  padding-inline-start: var(--space-3);
   overflow-y: auto;
   /* The longest word of the button fits at 320 px with enlarged text, too. */
   font-size: min(var(--text-base), 9vw);

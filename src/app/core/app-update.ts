@@ -8,9 +8,9 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 import { filter } from 'rxjs';
+import { PageFocus } from './page-focus';
 import { PageLoad } from './page-load-failure';
 
 /** Reloads the page; an injection token so tests can replace it (jsdom cannot reload). */
@@ -139,8 +139,7 @@ export class AppUpdateService {
 export class AppUpdate {
   private readonly service = inject(AppUpdateService);
   protected readonly pageLoad = inject(PageLoad);
-  protected readonly router = inject(Router);
-  private readonly document = inject(DOCUMENT);
+  private readonly pageFocus = inject(PageFocus);
 
   protected readonly online = this.service.online;
   protected readonly updateReady = this.service.updateReady;
@@ -150,10 +149,7 @@ export class AppUpdate {
   /** The pressed button goes away: the page that stayed gets the focus. */
   protected closeFailure(): void {
     this.pageLoad.failed.set(null);
-    const heading = this.document.querySelector<HTMLElement>('main h1');
-    if (!heading) return;
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
+    this.pageFocus.focusHeading();
   }
 
   protected dismissUpdate(): void {

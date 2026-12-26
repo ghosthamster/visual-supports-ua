@@ -1,30 +1,40 @@
-import { DOCUMENT, inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 /**
  * Whether the code of a page could not be loaded: no network, or a file of an older version that a
  * deploy has removed (the server then answers with `index.html`). In the words of Chromium and
- * Firefox, of WebKit, and of WebKit for a wrong MIME type.
+ * Firefox, and of WebKit («Importing a module script failed.» or «… is canceled.», and for a wrong
+ * MIME type «'text/html' is not a valid JavaScript MIME type»).
  */
 export function isChunkLoadError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    /dynamically imported module|module script failed|JavaScript MIME type/.test(error.message)
-  );
+  return /imported module|module script|JavaScript MIME/.test(`${(error as Error)?.message}`);
+}
+
+interface Failure {
+  url: string;
+  text: string;
+  /** There is a page under the message. */
+  closable: boolean;
+  busy?: boolean;
 }
 
 /** The page that a link should have opened but whose code did not load. `<app-update>` shows it. */
 @Injectable({ providedIn: 'root' })
 export class PageLoad {
   private readonly router = inject(Router);
-  private readonly document = inject(DOCUMENT);
-  readonly failed = signal<{ url: string; busy?: boolean; text: string } | null>(null);
+  readonly failed = signal<Failure | null>(null);
 
-  report(url: string): void {
+  /** Any other navigation ends the message, and with it an attempt that still waits for an answer. */
+  started(url: string): void {
     const now = this.failed();
+    if (!now?.busy || now.url !== url) this.failed.set(null);
+  }
+
+  report(url: string, closable: boolean): void {
     // The attempt of `retry` goes on by itself.
-    if (now?.busy && now.url === url) return;
-    this.failed.set({ url, text: 'Сторінка не відкрилася. Перевірте інтернет.' });
+    if (this.failed()?.busy) return;
+    this.failed.set({ url, closable, text: 'Сторінка не відкрилася. Перевірте інтернет.' });
   }
 
   /**
@@ -36,32 +46,26 @@ export class PageLoad {
   async retry(): Promise<void> {
     const now = this.failed();
     if (!now || now.busy) return;
-    const { url } = now;
-    const trying = { url, busy: true, text: 'Пробуємо відкрити…' };
+    const trying = { ...now, busy: true, text: 'Пробуємо…' };
     this.failed.set(trying);
-    let answers = false;
+    let answers: boolean | undefined;
     let text = now.text;
     try {
-      await this.router.navigateByUrl(url);
+      await this.router.navigateByUrl(now.url);
     } catch {
-      answers = await fetch('/', {
-        method: 'HEAD',
-        cache: 'no-store',
-        signal: AbortSignal.timeout(8000),
-      }).then(
-        ({ ok }) => ok,
-        () => false,
-      );
-      if (!answers) text = 'Поки не вийшло. Перевірте інтернет і спробуйте трохи пізніше.';
+      const signal = AbortSignal.timeout(8000);
+      const answer = fetch('/', { method: 'HEAD', cache: 'no-store', signal });
+      answers = (await answer.catch(() => null))?.ok;
+      if (!answers) text = 'Поки немає зв’язку.';
     }
     // Another page has opened, or another one has failed meanwhile.
     if (this.failed() !== trying) return;
-    this.failed.set({ url, text });
-    if (answers) this.open(url);
+    this.failed.set({ ...now, text });
+    if (answers) this.open(now.url);
   }
 
   /** Apart, so that tests can replace it (jsdom cannot navigate). */
   open(url: string): void {
-    this.document.location.assign(url);
+    location.assign(url);
   }
 }
