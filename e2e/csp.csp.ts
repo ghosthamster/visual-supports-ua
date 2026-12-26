@@ -74,6 +74,7 @@ for (const [path, heading] of [
   ['/games', 'Ігри'],
   ['/activities', 'Завдання'],
   ['/sets', 'Набори карток'],
+  ['/sets/who-is-here', 'Хто сьогодні в класі'],
   ['/keyrings', 'Картки на брелок'],
   ['/passports', 'Паспорт дитини'],
   ['/number-shapes', 'Числові фігури'],

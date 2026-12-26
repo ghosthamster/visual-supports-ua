@@ -131,3 +131,27 @@ export function filledCardText(card: Omit<CardText, 'size'>): CardLabelSizes {
   }
   return { labelPt, headingPt };
 }
+
+/** What the words of a card without a picture may take of its height: the rest is for a tick or
+ * «Скасовано» under them, the padding, and a heading of two lines. */
+const WORDS_HEIGHT = 0.5;
+const WORDS_MAX = 0.16;
+/** Padding (word-card.scss) and the thick high-contrast border on both sides. */
+const WORDS_SIDES_MM = 5.7;
+
+/** Size of the word on a printed card of a board of words only, in pt of A4. */
+export function wordCardPt({
+  cardMm,
+  font,
+  scale,
+  label,
+}: Pick<CardText, 'cardMm' | 'font' | 'scale' | 'label'>): number {
+  const cardPt = (cardMm * 72) / 25.4;
+  // Smaller than the other texts may be, but whole: the word is all that the card has.
+  const floorPt = 6 / scale;
+  for (let pt = Math.max(cardPt * WORDS_MAX, floorPt); pt > floorPt; pt -= 0.5) {
+    const lines = labelLines(label, font, cardMm - WORDS_SIDES_MM, pt);
+    if (lines * pt * LABEL_LINE_HEIGHT <= cardPt * WORDS_HEIGHT) return pt;
+  }
+  return floorPt;
+}

@@ -73,7 +73,8 @@ const LIVE_IDS = {
     holidays-dates professions-2 city emotions-2 food-2 chores favorite-activities
     sensory-break kitchen cooking cleaning-home bathroom school-supplies shapes-patterns
     positions quantity soups-porridge snacks drinks doctors-health family phrases
-    body-feelings pe-moves birthday school-people school-places`,
+    body-feelings pe-moves birthday school-people school-places
+    who-is-here`,
   '/templates/': `
     morning lesson-break tokens snack shelter after-school school-week leisure-week
     wash-hands brush-teeth toilet shower comb-hair wash-face blow-nose dress-winter

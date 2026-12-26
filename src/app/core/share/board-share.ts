@@ -710,6 +710,8 @@ function style(value: unknown, symbolIds: ReadonlySet<string>): BoardStyle {
   const orientation = optOneOf(raw['orientation'], ['vertical', 'horizontal'] as const);
   if (orientation) out.orientation = orientation;
   if (raw['showDoneColumn'] !== undefined) out.showDoneColumn = bool(raw['showDoneColumn']);
+  // An older app drops this one and shows the pictures too.
+  if (raw['wordsOnly'] !== undefined && bool(raw['wordsOnly'])) out.wordsOnly = true;
   // Forward compatible: a mode this version does not know shows as the default instead of
   // making the whole share look corrupt.
   const showMode = raw['showMode'];
@@ -776,6 +778,7 @@ export function validateSharePayload(
     delete boardStyle.orientation;
     delete boardStyle.showDoneColumn;
     delete boardStyle.showMode;
+    if (boardType !== 'firstThen') delete boardStyle.wordsOnly;
   }
 
   const title = text(boardRaw['title']);

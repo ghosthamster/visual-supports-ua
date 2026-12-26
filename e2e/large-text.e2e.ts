@@ -13,6 +13,7 @@ const PAGES = [
   '/import',
   '/sets',
   '/sets/requests',
+  '/sets/who-is-here',
   '/talk',
   '/talk/ready/canteen',
   '/scales',

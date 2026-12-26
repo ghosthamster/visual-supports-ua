@@ -68,6 +68,7 @@ for (const theme of THEMES) {
       ['reading by syllables', '/syllables', 'Читання по складах'],
       ['card sets', '/sets', 'Набори карток'],
       ['card set «Прохання»', '/sets/requests', 'Прохання'],
+      ['who is here today', '/sets/who-is-here', 'Хто сьогодні в класі'],
       ['social stories', '/stories', 'Соціальні історії'],
       ['a ready story', '/stories/ready/haircut', 'Я йду до перукаря'],
       ['the guide for a start', '/start', 'Візуальний розклад: як почати'],
