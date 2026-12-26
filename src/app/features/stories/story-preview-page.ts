@@ -5,9 +5,10 @@ import { map } from 'rxjs';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { OWN_COPY } from '../../core/own-copy-focus';
+import { FROM_READY_PAGE } from '../../core/ready-page';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { pageCountLabel } from './story-pages';
-import { FROM_READY_PAGE, StoryTemplateService } from './story-template.service';
+import { StoryTemplateService } from './story-template.service';
 import { findStoryTemplate, STORY_TEMPLATES, storyTemplatePinnedId } from './story-templates';
 
 /** How many other ready stories are offered below the text. */

@@ -28,6 +28,7 @@ import { othersAfter, ReadyPreview } from './ready-preview';
       [cards]="cards()"
       othersTitle="Інші готові дошки"
       [others]="others()"
+      [show]="'/templates/' + template()?.id + '/show'"
       [make]="make"
     />
   `,
