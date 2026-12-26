@@ -224,10 +224,14 @@ describe('Kid home pages and ?from=kid child modes', { timeout: 2 * WAIT_MS }, (
 
     // Add board, story, talk board, and a 2-minute timer.
     root
-      .querySelector<HTMLButtonElement>('button[aria-label="Додати дошку «Ранковий план»"]')!
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Додати дошку «Ранковий план — Оленка»"]',
+      )!
       .click();
     root
-      .querySelector<HTMLButtonElement>('button[aria-label="Додати історію «Я мию руки»"]')!
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Додати історію «Я мию руки — Оленка»"]',
+      )!
       .click();
     root
       .querySelector<HTMLButtonElement>('button[aria-label="Додати дошку спілкування «Урок»"]')!
@@ -248,7 +252,7 @@ describe('Kid home pages and ?from=kid child modes', { timeout: 2 * WAIT_MS }, (
 
     // Move story up to position 1 via keyboard-accessible button.
     const moveUpStory = root.querySelector<HTMLButtonElement>(
-      'button[aria-label="Перемістити «Я мию руки» вище"]',
+      'button[aria-label="Перемістити «Я мию руки — Оленка» вище"]',
     )!;
     moveUpStory.click();
     harness.detectChanges();
@@ -302,7 +306,7 @@ describe('Kid home pages and ?from=kid child modes', { timeout: 2 * WAIT_MS }, (
     await see(() => root.textContent?.includes('Зараз у цієї дитини спільні плитки'), 'the note');
     expect(store.sets().size).toBe(0);
 
-    press('Додати дошку «Ранковий план»');
+    press('Додати дошку «Ранковий план — Оленка»');
     harness.detectChanges();
     const own = ['timer:300', `board:${boardA.id}`];
     expect(ids(profileA.id)).toEqual(own);
@@ -536,9 +540,13 @@ describe('Kid home pages and ?from=kid child modes', { timeout: 2 * WAIT_MS }, (
     });
 
     // Replace the board with the story while localStorage writes fail.
-    root.querySelector<HTMLButtonElement>('button[aria-label="Прибрати «Ранковий план»"]')!.click();
     root
-      .querySelector<HTMLButtonElement>('button[aria-label="Додати історію «Я мию руки»"]')!
+      .querySelector<HTMLButtonElement>('button[aria-label="Прибрати «Ранковий план — Оленка»"]')!
+      .click();
+    root
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Додати історію «Я мию руки — Оленка»"]',
+      )!
       .click();
     harness.detectChanges();
 

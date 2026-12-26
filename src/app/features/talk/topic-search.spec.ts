@@ -23,6 +23,7 @@ describe('searchTopics', () => {
     expect(ids('лікар')).toEqual(['doctor']);
     expect(ids('суп')).toContain('canteen');
     expect(ids('стоматолог')).toEqual(['doctor']);
+    expect(ids('горщик')).toEqual(['toilet']);
   });
 
   it('finds nothing for other words and for an empty search', () => {

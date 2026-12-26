@@ -125,7 +125,7 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
   - the child's name prints on the line above the attribution (`owner` of `PrintSheet`), in 4.5 mm no
     board uses, so it moves nothing. It is off by default and remembered only on the device
     (`printedName`). On the screen a list of boards always says whose they are,
-    also the names in a question or a message (`titleWithChild`);
+    also the names of links and buttons, in a question or a message (`titleWithChild`); the child's screen never;
   - the observation sheet (`boards/observation-sheet`) is for the adult: it stores nothing, neither marks nor
     the choice of it. Its styles take their heights from `observation-layout.ts`, which fits Firefox's sheet;
   - «Мій день» (`boards/my-day-sheet`) goes home with the child and stores nothing either. It says what the
@@ -263,7 +263,7 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     (`isAssistiveClick`) always goes ahead. An e2e test that taps the same control twice waits 600 ms.
   - A press too many harms nothing in show mode. `ShowBoard` starts on the first open card or a heading,
     never on the exit; a view marks another place with `data-start` (a control, a heading, or what holds
-    its cards). Never on an element whose name changes by itself, as the timer's: a screen reader says each change. It goes there again when a pressed button leaves the page with the focus. At an end the focus
+    its cards). Never on an element whose name changes by itself, as the timer's: a screen reader says each change. After a reload on a touch screen that focus has no ring until a key is pressed (`data-quiet-focus`). It goes there again when a pressed button leaves the page with the focus. At an end the focus
     goes to the words («Молодець!», «Готово!»), never to a button that starts anew or leaves.
   - A held Enter is one press: `ignoreHeldKeys` (`core/held-key.ts`) drops its repeats inside
     `[data-one-press]` (every `ShowBoard`, `/kid`), and anywhere once the focus has moved. A child's view

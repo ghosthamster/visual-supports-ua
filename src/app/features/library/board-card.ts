@@ -18,6 +18,7 @@ import { RouterLink } from '@angular/router';
 import type { Board, ChildProfile } from '../../core/models';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { swallowTapBurst } from '../../core/repeated-tap';
+import { titleWithChild } from '../../core/services/record-utils';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { BoardRepository } from '../../core/services/board-repository';
 import { createBoardTile } from '../kid-home/kid-home-config';
@@ -59,6 +60,10 @@ export class BoardCard {
   readonly profiles = input<readonly ChildProfile[]>([]);
   protected readonly profileName = computed(
     () => this.profiles().find(({ id }) => id === this.board().childProfileId)?.displayName,
+  );
+  /** Copies for several children have one title: links, questions and messages say whose it is. */
+  protected readonly name = computed(() =>
+    titleWithChild(this.board().title, this.board(), this.profiles()),
   );
   /** The card words a search found, when the title does not show why the board is here. */
   readonly foundWords = input('');
@@ -126,7 +131,8 @@ export class BoardCard {
   ) {
     if (this.busy()) return;
     this.error.set('');
-    const { id, title: boardTitle } = this.board();
+    const { id } = this.board();
+    const name = this.name();
     const restoreFocus =
       action === 'delete'
         ? rememberRemovalFocus(this.host.nativeElement, 'app-board-card', '#saved')
@@ -148,7 +154,7 @@ export class BoardCard {
           const keepTile = this.kidHome.keepTile(createBoardTile(id).id);
           const undo = keepTile(await this.repo.delete(id));
           deleted = true;
-          this.status.announce(`Дошку «${boardTitle}» видалено.`, statusOwner, undo);
+          this.status.announce(`Дошку «${name}» видалено.`, statusOwner, undo);
         } else {
           await this.repo.duplicateForEach(id, copiesFor ?? [undefined]);
           this.status.note(
