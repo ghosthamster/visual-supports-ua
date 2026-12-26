@@ -249,7 +249,10 @@ test('shelter pack: prepared online, it opens and shows its items offline', asyn
     timeout: 30_000,
   });
   await page.getByRole('button', { name: 'Створити набір' }).click();
-  await expect(page.getByRole('link', { name: /^Шкала Як я почуваюся/ })).toBeVisible();
+  // The new worker is still caching the whole app, so the lazy chunks of the pack wait their turn.
+  await expect(page.getByRole('link', { name: /^Шкала Як я почуваюся/ })).toBeVisible({
+    timeout: 30_000,
+  });
   // Both pictures and clips are in IndexedDB.
   await expect(page.getByTestId('readiness')).toHaveText(READY, {
     timeout: 60_000,
