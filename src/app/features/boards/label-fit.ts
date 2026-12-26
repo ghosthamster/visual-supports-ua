@@ -130,6 +130,19 @@ export function widestWordEms(text: string, font: BoardFontName): number {
 /** Lines the text takes in a box this many ems wide, or Infinity when a word is wider than it. */
 export { lineCount as textLines };
 
+/** The narrowest box, in ems, in which the text takes no more than this many lines. */
+export function emsForLines(text: string, font: BoardFontName, lines: number): number {
+  let low = widestWordEms(text, font);
+  if (lineCount(text, font, low) <= lines) return low;
+  let high = textEms(text, font);
+  while (high - low > 0.05) {
+    const middle = (low + high) / 2;
+    if (lineCount(text, font, middle) <= lines) high = middle;
+    else low = middle;
+  }
+  return high;
+}
+
 /** Lines a label takes at one size, or Infinity when a word is wider than the box. */
 export function labelLines(text: string, font: BoardFontName, widthMm: number, pt: number): number {
   return lineCount(text, font, (widthMm * PT_PER_MM) / pt);

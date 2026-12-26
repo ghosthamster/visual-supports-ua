@@ -31,7 +31,11 @@ export interface ScheduleStep {
     <!-- The editor tells the teacher about an empty schedule; the child's screen stays empty. -->
     @if (steps().length) {
       @if (change(); as change) {
-        <app-plan-change-note [cancelled]="[change.old]" [next]="change.step.label" />
+        <app-plan-change-note
+          [wordsOnly]="!!style().wordsOnly"
+          [cancelled]="[change.old]"
+          [next]="change.step.label"
+        />
       }
       <div class="now-next-stage">
         @if (allDone() && !showCelebration()) {
@@ -68,6 +72,7 @@ export interface ScheduleStep {
                 [imageUrl]="nowStep.imageUrl"
                 [label]="nowStep.label"
                 [labelPosition]="style().labelPosition"
+                [wordsOnly]="!!style().wordsOnly"
                 [letterCase]="style().letterCase"
                 [size]="cardSize()"
                 [heading]="nowStep.item.heading ?? ''"
@@ -97,6 +102,7 @@ export interface ScheduleStep {
                 [imageUrl]="upcomingStep.imageUrl"
                 [label]="upcomingStep.label"
                 [labelPosition]="style().labelPosition"
+                [wordsOnly]="!!style().wordsOnly"
                 [letterCase]="style().letterCase"
                 [size]="cardSize()"
                 [heading]="upcomingStep.item.heading ?? ''"

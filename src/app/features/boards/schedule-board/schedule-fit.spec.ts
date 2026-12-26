@@ -95,3 +95,18 @@ describe('scheduleGrid', () => {
     expect(scheduleGrid(Array(10).fill(''), 'Nunito', phone)?.columns).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('scheduleGrid of words only', () => {
+  it('needs less height than with pictures, and never cuts the words', () => {
+    for (const room of [phone, narrow, sideways]) {
+      const words = scheduleGrid(DAY, 'Nunito', room, [], true)!;
+      expect(words.picture).toBeGreaterThanOrEqual(40);
+      expect(words.columns).toBeGreaterThanOrEqual(1);
+    }
+    const inView = (wordsOnly: boolean) => {
+      const { columns, picture } = scheduleGrid(DAY, 'Nunito', phone, [], wordsOnly)!;
+      return Math.ceil(DAY.length / columns) * picture;
+    };
+    expect(inView(true)).toBeLessThan(inView(false));
+  });
+});

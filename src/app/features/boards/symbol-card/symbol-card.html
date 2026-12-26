@@ -4,7 +4,8 @@
     class="symbol-card"
     [class.mode-print]="mode() === 'print'"
     [class.is-empty]="isEmpty()"
-    [class.is-label-only]="!showsPicture()"
+    [class.is-label-only]="!showsPicture() && !wordAlone()"
+    [class.is-word-alone]="wordAlone()"
     [class.is-done]="done() && !isEmpty()"
     [class.is-cancelled]="cancelled() && !isEmpty()"
     [class.is-selected]="selected() && !isEmpty()"
@@ -24,7 +25,10 @@
     }
 
     <span class="card-body">
-      @if (!isEmpty() && labelPosition() === 'above' && formattedLabel()) {
+      @if (wordAlone()) {
+        <ng-container *ngTemplateOutlet="word" />
+      }
+      @if (!isEmpty() && !wordAlone() && labelPosition() === 'above' && formattedLabel()) {
         <span class="card-label card-label--above" lang="uk">{{ formattedLabel() }}</span>
       }
 
@@ -57,20 +61,17 @@
               <app-cancel-mark [word]="cancelWord()" />
             } @else if (done()) {
               <span class="done-overlay" aria-hidden="true">
-                <svg viewBox="0 0 64 64" class="done-check" focusable="false">
-                  <circle cx="32" cy="32" r="28" />
-                  <path d="M18 33 L28 43 L47 22" />
-                </svg>
+                <ng-container *ngTemplateOutlet="check" />
               </span>
             }
           }
         </span>
       }
 
-      @if (!isEmpty() && labelPosition() === 'below' && formattedLabel()) {
+      @if (!isEmpty() && !wordAlone() && labelPosition() === 'below' && formattedLabel()) {
         <span class="card-label card-label--below" lang="uk">{{ formattedLabel() }}</span>
       }
-      @if (cancelled() && !isEmpty() && !showsPicture() && cancelWord()) {
+      @if (cancelled() && !isEmpty() && !showsPicture() && !wordAlone() && cancelWord()) {
         <span class="cancel-word" lang="uk">{{ cancelWord() }}</span>
       }
     </span>
@@ -80,7 +81,8 @@
     class="symbol-card symbol-card--static"
     [class.mode-print]="mode() === 'print'"
     [class.is-empty]="isEmpty()"
-    [class.is-label-only]="!showsPicture()"
+    [class.is-label-only]="!showsPicture() && !wordAlone()"
+    [class.is-word-alone]="wordAlone()"
     [class.is-done]="done() && !isEmpty()"
     [class.is-cancelled]="cancelled() && !isEmpty()"
     [class.is-selected]="selected() && !isEmpty()"
@@ -95,7 +97,10 @@
     }
 
     <span class="card-body" [attr.data-label]="textSizes()?.labelPt ? formattedLabel() : null">
-      @if (!isEmpty() && labelPosition() === 'above' && formattedLabel()) {
+      @if (wordAlone()) {
+        <ng-container *ngTemplateOutlet="word" />
+      }
+      @if (!isEmpty() && !wordAlone() && labelPosition() === 'above' && formattedLabel()) {
         <span class="card-label card-label--above" lang="uk">{{ formattedLabel() }}</span>
       }
 
@@ -127,20 +132,17 @@
               <app-cancel-mark [word]="cancelWord()" />
             } @else if (done()) {
               <span class="done-overlay" aria-hidden="true">
-                <svg viewBox="0 0 64 64" class="done-check" focusable="false">
-                  <circle cx="32" cy="32" r="28" />
-                  <path d="M18 33 L28 43 L47 22" />
-                </svg>
+                <ng-container *ngTemplateOutlet="check" />
               </span>
             }
           }
         </span>
       }
 
-      @if (!isEmpty() && labelPosition() === 'below' && formattedLabel()) {
+      @if (!isEmpty() && !wordAlone() && labelPosition() === 'below' && formattedLabel()) {
         <span class="card-label card-label--below" lang="uk">{{ formattedLabel() }}</span>
       }
-      @if (cancelled() && !isEmpty() && !showsPicture() && cancelWord()) {
+      @if (cancelled() && !isEmpty() && !showsPicture() && !wordAlone() && cancelWord()) {
         <span class="cancel-word" lang="uk">{{ cancelWord() }}</span>
       }
 
@@ -150,3 +152,38 @@
     </span>
   </div>
 }
+
+<!-- Styles: the word gets the room of the picture; the place under it never changes its height. -->
+<ng-template #word>
+  <span
+    class="card-word"
+    [attr.data-word]="formattedLabel()"
+    [style.--longest]="wordFit()?.longest"
+    [style.--w1]="wordFit()?.lines?.[0]"
+    [style.--w2]="wordFit()?.lines?.[1]"
+    [style.--w3]="wordFit()?.lines?.[2]"
+    [style.--w4]="wordFit()?.lines?.[3]"
+  >
+    <span class="word-box">
+      <span class="card-label" lang="uk" [style.font-size.pt]="wordPt()">{{
+        formattedLabel()
+      }}</span>
+    </span>
+  </span>
+  @if (layout() !== 'horizontal') {
+    <span class="word-mark">
+      @if (cancelled()) {
+        &ngsp;<span class="cancel-word" lang="uk">{{ cancelWord() }}</span>
+      } @else if (done()) {
+        <ng-container *ngTemplateOutlet="check" />
+      }
+    </span>
+  }
+</ng-template>
+
+<ng-template #check>
+  <svg viewBox="0 0 64 64" class="done-check" focusable="false" aria-hidden="true">
+    <circle cx="32" cy="32" r="28" />
+    <path d="M18 33 L28 43 L47 22" />
+  </svg>
+</ng-template>

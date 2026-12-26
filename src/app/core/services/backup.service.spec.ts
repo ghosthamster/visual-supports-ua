@@ -179,6 +179,22 @@ describe('BackupService', () => {
     },
   );
 
+  it('carries a board of words only in a file that older apps read too', async () => {
+    const created = await boards.create('schedule');
+    const board = await boards.save({ ...created, style: { ...created.style, wordsOnly: true } });
+    const file = await backups.exportBackup();
+    const parsed: BackupFile = JSON.parse(await file.text());
+    expect(parsed.schemaVersion).toBe(BACKUP_BASE_SCHEMA_VERSION);
+    await boards.delete(board.id);
+    await backups.importBackup(file, 'merge');
+    expect((await boards.get(board.id))?.style.wordsOnly).toBe(true);
+    expect((await boards.duplicate(board.id)).style.wordsOnly).toBe(true);
+
+    parsed.boards[0].style.wordsOnly = 'yes' as unknown as boolean;
+    const bad = new Blob([JSON.stringify(parsed)]);
+    await expect(backups.importBackup(bad, 'merge')).rejects.toThrow('пошкоджено');
+  });
+
   it('round-trips scales, merges by updatedAt, and rejects malformed v4 scale records', async () => {
     const scaleRepo = TestBed.inject(ScaleRepository);
     const created = await scaleRepo.create({
