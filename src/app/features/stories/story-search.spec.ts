@@ -23,6 +23,12 @@ describe('story search', () => {
     expect(ids('поїзд')).toContain('riding-train');
     expect(ids('злість')).toEqual(['feeling-angry']);
     expect(ids('сирена')).toContain('air-raid');
+    for (const query of ['кричить', "б'ється", 'вдарив']) {
+      expect(ids(query), query).toEqual(['feeling-angry']);
+    }
+    expect(ids('стригти волосся')).toEqual(['haircut']);
+    expect(ids('прививка')).toEqual(['vaccination']);
+    expect(ids('нова школа')[0]).toBe('first-day-school');
   });
 
   it('treats every apostrophe, and a missing one, alike', () => {

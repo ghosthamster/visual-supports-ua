@@ -63,13 +63,26 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'витирати рот|витерти рот',
       'усміхатися|усміхнутися',
     ),
+    keywords: ['зубки'],
   },
   {
     id: 'toilet',
     title: 'Піти в туалет крок за кроком',
     type: 'schedule',
     group: 'hygiene',
-    keywords: ['привчання до горщика', 'на горщик', 'горшок'],
+    keywords: [
+      'привчання до горщика',
+      'на горщик',
+      'горшок',
+      'памперси',
+      'підгузок',
+      'підгузки',
+      'підгузники',
+      'пісяти',
+      'попісяти',
+      'какати',
+      'покакати',
+    ],
     steps: steps(
       'піти в туалет',
       'зняти штани',
@@ -94,6 +107,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'витиратися|витертися рушником',
       'одягнутися',
     ),
+    keywords: ['купатися', 'купання'],
   },
   {
     id: 'comb-hair',
@@ -119,6 +133,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'витирати обличчя|витерти обличчя',
       'дзеркало|подивитися в дзеркало',
     ),
+    keywords: ['умиватися', 'вмиватися'],
   },
   {
     id: 'blow-nose',
@@ -131,6 +146,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'викидати серветку|викинути серветку',
       'мити руки',
     ),
+    keywords: ['ніс', 'нежить', 'соплі', 'сопельки'],
   },
 
   // ── Одягання ──────────────────────────────────────────────────────────────────────────────
@@ -140,6 +156,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     type: 'schedule',
     group: 'clothes',
     steps: steps('штани', 'светр', 'шкарпетки', 'черевики', 'куртка', 'шапка', 'шарф', 'рукавички'),
+    keywords: ['одягатися', 'вдягатися', 'одягання'],
   },
   {
     id: 'dress-summer',
@@ -154,6 +171,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'сонцезахисний крем|намазатися кремом',
       'кепка',
     ),
+    keywords: ['одягатися', 'вдягатися', 'одягання'],
   },
   {
     id: 'dress-rain',
@@ -166,6 +184,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'капюшон|накинути капюшон',
       'парасолька|взяти парасольку',
     ),
+    keywords: ['одягатися', 'вдягатися', 'одягання'],
   },
   {
     id: 'undress-school',
@@ -224,6 +243,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'пляшка|вода',
       'закривати рюкзак|застебнути рюкзак',
     ),
+    keywords: ['портфель'],
   },
   {
     id: 'school-break',
@@ -362,6 +382,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'на добраніч',
       'сон',
     ),
+    keywords: ['лягати спати', 'не спить', 'засинати', 'спатки'],
   },
   {
     id: 'tidy-toys',
@@ -463,6 +484,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'молодець',
       'додому',
     ),
+    keywords: ['лікарня', 'поліклініка'],
   },
   {
     // The order of the story «Я йду до стоматолога», with the sign for a pause agreed beforehand.
@@ -496,6 +518,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'пакет|взяти пакет',
       'додому',
     ),
+    keywords: ['супермаркет', 'крамниця'],
   },
   {
     id: 'bus-ride',
@@ -509,6 +532,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
       'сидіти в автобусі|сісти',
       'виходити з автобуса|вийти на зупинці',
     ),
+    keywords: ['маршрутка', 'тролейбус'],
   },
   {
     id: 'playground',
@@ -588,6 +612,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     group: 'choice',
     header: 'Мене заспокоїть…',
     steps: steps('антистрес', 'навушники', 'ковдра', 'куточок спокою'),
+    keywords: ['істерика', 'злість', 'кричить'],
   },
   {
     id: 'choice-playground',
@@ -618,6 +643,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     group: 'choice',
     header: 'Я почуваюся…',
     steps: steps('веселий', 'сумний', 'сердитий', 'наляканий'),
+    keywords: ['страх', 'боюся'],
   },
   {
     id: 'choice-feelings-more',
@@ -659,6 +685,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     type: 'firstThen',
     group: 'firstThen',
     steps: steps('завдання', 'планшет'),
+    keywords: ['гаджети'],
   },
   {
     id: 'ft-lunch-walk',
@@ -680,6 +707,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     type: 'firstThen',
     group: 'firstThen',
     steps: steps('прибирати|прибрати', 'мультфільм'),
+    keywords: ['мультики'],
   },
   {
     id: 'ft-teeth-story',
