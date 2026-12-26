@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { bundledPicture } from '../../core/bundled-pictures';
 import type { SymbolRecord } from '../../core/models';
 import type { Scale } from '../../core/scale';
 import { ScaleRepository } from '../../core/services/scale-repository';
@@ -93,9 +92,7 @@ export class ScaleShowPage {
       const records = this.records();
       const urls = new Map<string, string>();
       for (const record of records.values()) {
-        // The app's own copy does not wait for a network that may not be there.
-        const own = record.imageBlob ? undefined : bundledPicture(record.id);
-        urls.set(record.id, own ?? this.library.acquireObjectUrl(record));
+        urls.set(record.id, this.library.acquireObjectUrl(record));
       }
       this.images.set(urls);
       onCleanup(() => {

@@ -136,7 +136,9 @@ describe('shelter readiness', () => {
     it('counts pictures and voice files that are still to be stored', () => {
       const status = check({ missingPictures: 2, missingVoices: 3, unvoiced: 1 });
       expect(status).toEqual({ kind: 'incomplete', count: 5 });
-      expect(shelterStatusText(status)).toBe('Не все збережено: 5');
+      expect(shelterStatusText(status)).toBe(
+        'Збережено не все: бракує картинок або голосу (5). Підключіть інтернет і натисніть «Спробувати ще».',
+      );
     });
 
     it('shows that the device reads phrases without a voice file or recording', () => {

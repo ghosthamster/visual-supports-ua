@@ -80,7 +80,22 @@ describe('ShelterReadiness', () => {
     await db.delete();
   });
 
+  /** The words as if their pictures did not ship with the app, like those of a set of one's own. */
+  const useOwnPictures = () =>
+    db.symbols.toCollection().modify((record) => {
+      record.imageUrl = record.imageUrl!.replace(/(\d+)\/\d+_/, '9$1/9$1_');
+    });
+
+  it('does not miss a picture that ships with the app', async () => {
+    const readiness = TestBed.inject(ShelterReadiness);
+    fetchImageBlob.mockRejectedValue(new Error('offline'));
+    await readiness.prepare();
+    expect(await withoutImage(await packSymbols())).toBeGreaterThan(0);
+    expect(readiness.status()).toEqual({ kind: 'ready' });
+  });
+
   it('counts the pictures that have no image yet', async () => {
+    await useOwnPictures();
     const readiness = TestBed.inject(ShelterReadiness);
     await readiness.check();
     const missing = await withoutImage(await packSymbols());
@@ -147,6 +162,7 @@ describe('ShelterReadiness', () => {
   });
 
   it('keeps going when a picture cannot be fetched, and succeeds on «Спробувати ще»', async () => {
+    await useOwnPictures();
     const readiness = TestBed.inject(ShelterReadiness);
     fetchImageBlob.mockRejectedValue(new Error('offline'));
     await readiness.prepare();

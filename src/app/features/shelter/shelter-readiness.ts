@@ -75,7 +75,7 @@ export function shelterRecordedTexts(
 
 /** What a check of the stored pictures and voice files found. */
 export interface ShelterCheck {
-  /** Pictures that are stored without their image, so they need the network. */
+  /** Pictures without a stored image that do not ship with the app, so they need the network. */
   readonly missingPictures: number;
   /** Dictionary clips still needed, or unresolved texts if the manifest could not be read. */
   readonly missingVoices: number;
@@ -122,7 +122,7 @@ export function shelterStatusText(status: ShelterStatus): string {
     case 'ready':
       return 'Готово до роботи без інтернету';
     case 'incomplete':
-      return `Не все збережено: ${status.count}`;
+      return `Збережено не все: бракує картинок або голосу (${status.count}). Підключіть інтернет і натисніть «Спробувати ще».`;
     case 'device-voice':
       return `Картинки збережено. Деякі фрази читатиме голос пристрою (${status.count}).`;
     case 'app-saving':

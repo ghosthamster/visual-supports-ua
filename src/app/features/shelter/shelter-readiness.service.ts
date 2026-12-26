@@ -1,4 +1,5 @@
 import { computed, DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
+import { pictureInstead } from '../../core/bundled-pictures';
 import { APP_DB } from '../../core/services/app-db';
 import {
   bytesMatchMimeType,
@@ -6,6 +7,7 @@ import {
   validRecordingMeta,
   validRecordingSize,
 } from '../../core/recording';
+import type { SymbolRecord } from '../../core/models';
 import { AUDIO_FOLDER, DictionaryAudioService } from '../../core/services/dictionary-audio.service';
 import { OfflineAppService } from '../../core/services/offline-app.service';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
@@ -33,11 +35,12 @@ const PICTURE_CONCURRENCY = 4;
 /**
  * Makes the shelter pack work without a network, and says whether it does. «Ready» means:
  *
- * - every picture the pack uses is stored with its image in the database (a plain Dexie check), and
+ * - every picture the pack uses is stored with its image in the database (a plain Dexie check) or
+ *   ships with the app, and
  * - each spoken text has a teacher recording or its dictionary clip stored in IndexedDB, and
  * - the service worker has stored the app itself ({@link OfflineAppService}).
  *
- * Nothing here throws or blocks the page: a failure only shows up as «Не все збережено», or as a
+ * Nothing here throws or blocks the page: a failure only shows up as «Збережено не все», or as a
  * message about what to do (`error`). Phrases that have no voice file are not hidden either: the
  * status then says that the device's voice reads them.
  */
@@ -154,12 +157,12 @@ export class ShelterReadiness {
     };
   }
 
-  /** Ids of stored pictures that have no image yet. A picture deleted since is not «missing». */
-  private async picturesWithoutImage(items: ShelterItems): Promise<string[]> {
+  /** Stored pictures that have no image yet. A picture deleted since is not «missing». */
+  private async picturesWithoutImage(items: ShelterItems): Promise<SymbolRecord[]> {
     const ids = shelterSymbolIds(items);
     if (!ids.length) return [];
     const records = await this.db.symbols.bulkGet(ids);
-    return records.flatMap((record) => (record && !record.imageBlob ? [record.id] : []));
+    return records.flatMap((record) => (record && !record.imageBlob ? [record] : []));
   }
 
   /**
@@ -173,7 +176,7 @@ export class ShelterReadiness {
     let message = '';
     const worker = async () => {
       while (next < queue.length) {
-        const { error } = await this.library.storeImage(queue[next++]);
+        const { error } = await this.library.storeImage(queue[next++].id);
         if (error) message ||= storageErrorMessage(error) ?? '';
         // The other pictures would only wait as long again.
         if (error instanceof ArasaacTimeoutError) next = queue.length;
@@ -184,7 +187,10 @@ export class ShelterReadiness {
   }
 
   private async inspect(items: ShelterItems, download: boolean): Promise<ShelterCheck> {
-    const missingPictures = (await this.picturesWithoutImage(items)).length;
+    const missingPictures = (await this.picturesWithoutImage(items)).filter(
+      // With a full disk nothing is «ready», though the app's own copies would show.
+      ({ imageUrl }) => this.error() || !pictureInstead(imageUrl ?? ''),
+    ).length;
     const recordingIds = recordingIdsOf([
       ...(items.talk?.cells ?? []),
       ...(items.scale?.levels ?? []),

@@ -73,8 +73,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   **13 ready-made templates**, full-screen show mode with read-aloud or teacher voice recordings,
   and A4 poster + cut-out card printing. In show mode all levels are in view at once, also on a
   phone, and stay in place when the child chooses one; what helps at that level shows beside them.
-  The pictures of the calming scales (voice, emotions, pain, anxiety and two more) come with the app,
-  so they show without a network from the first opening.
+  The pictures of the calming scales (voice, emotions, pain, anxiety and two more) and of
+  everything for the shelter come with the app, so they show
+  without a network from the first opening.
 - **Boards for several children:** where there are child profiles, «Дублювати» on a board or a story
   asks for whom the copy is: one tap on a child makes it, without the old ticks, tokens or choice.
   «Кільком дітям одразу» makes a copy for each ticked child at once.

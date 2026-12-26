@@ -7,6 +7,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { shownAddress } from '../../core/bundled-pictures';
 import { stamped } from '../../core/content-edit';
 import { ARASAAC_ATTRIBUTION, type Board, type SymbolRecord } from '../../core/models';
 import { LEAVE_SHOW, leaveToReadyPage } from '../../core/ready-page';
@@ -43,7 +44,7 @@ export class ReadyBoardRepository extends BoardRepository {
     );
     for (const { word } of [...template.steps, ...(template.reward ? [template.reward] : [])]) {
       const arasaacId = pinnedId(word)!;
-      const imageUrl = this.client.imageUrl(arasaacId, settings);
+      const imageUrl = shownAddress(this.client.imageUrl(arasaacId, settings));
       const labelUk = resolveVocabularyEntry(word)!.uk;
       this.pictures.set(word, {
         id: word,
@@ -76,6 +77,8 @@ class ReadyBoardPictures implements Pick<
   'get' | 'acquireObjectUrl' | 'releaseObjectUrl'
 > {
   private readonly board = inject(ReadyBoardRepository);
+  /** Never asked for anything: while it lives, it replaces pictures that do not load. */
+  protected readonly library = inject(SymbolLibraryService, { skipSelf: true });
 
   async get(id: string): Promise<SymbolRecord | undefined> {
     return this.board.pictures.get(id);
