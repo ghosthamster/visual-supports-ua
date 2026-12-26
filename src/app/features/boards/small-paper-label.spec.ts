@@ -1,4 +1,5 @@
-import { filledCardText, smallPaperLabel, type CardText } from './small-paper-label';
+import { labelLines } from './label-fit';
+import { filledCardText, smallPaperLabel, wordCardPt, type CardText } from './small-paper-label';
 
 const card = (patch: Partial<CardText>): CardText => ({
   size: 'M',
@@ -64,5 +65,26 @@ describe('filledCardText', () => {
     expect(text(92, 1, label).labelPt).toBeGreaterThanOrEqual(15);
     // 10.5 pt is the label of the M card that this board used before.
     expect(text(55, 0.673, label).labelPt).toBeGreaterThanOrEqual(10.5);
+  });
+});
+
+describe('wordCardPt', () => {
+  const size = (label: string, cardMm = 48, scale = 1) =>
+    wordCardPt({ label, cardMm, scale, font: 'Nunito' });
+
+  it('gives a short word more than the label under a picture has, but not all of the card', () => {
+    expect(size('ЇМО')).toBeGreaterThan(20);
+    expect(size('ЇМО')).toBeLessThan(23);
+  });
+
+  it('makes a long word smaller rather than break it', () => {
+    const word = 'САМООБСЛУГОВУВАННЯ';
+    for (const cardMm of [35, 48, 64, 80]) {
+      expect(labelLines(word, 'Nunito', cardMm - 5.7, size(word, cardMm))).toBe(1);
+    }
+  });
+
+  it('stays at 6 pt or more on the paper, also on A5', () => {
+    expect(size('я'.repeat(80), 35, 0.673) * 0.673).toBeCloseTo(6);
   });
 });

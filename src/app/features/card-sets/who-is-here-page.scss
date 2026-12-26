@@ -1,0 +1,231 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  overflow-wrap: anywhere;
+
+  p,
+  h1,
+  h2,
+  ol {
+    margin: 0;
+    max-width: 52rem;
+  }
+
+  h1 {
+    font-size: var(--text-2xl);
+    line-height: var(--leading-tight);
+  }
+
+  h2 {
+    font-size: var(--text-xl);
+    line-height: var(--leading-tight);
+  }
+
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  ol {
+    padding-inline-start: 1.5rem;
+  }
+
+  li + li {
+    margin-top: var(--space-2);
+  }
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--touch-target-min);
+  color: var(--color-primary);
+  font-weight: var(--weight-bold);
+  text-decoration: none;
+}
+
+.privacy {
+  font-weight: var(--weight-bold);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+
+  label {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    max-width: 100%;
+    font-weight: var(--weight-bold);
+  }
+
+  select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+@media screen {
+  app-print-sheet {
+    --paper-mm: 210;
+    width: 210mm;
+    margin-inline: auto;
+    zoom: min(1, calc(var(--screen-mm, 210) / var(--paper-mm)));
+
+    + app-print-sheet {
+      margin-top: 6mm;
+    }
+  }
+}
+
+/*
+ * The sheet, in mm. Both halves are 116 high, and with the title they need 249 of the 256 that a sheet
+ * has in Firefox, where it is shorter. They differ by the frame, the tint, the picture and the words,
+ * so also on a black-and-white printer.
+ */
+.field {
+  width: 180mm;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3.5mm;
+  color: #000000;
+}
+
+.field-title {
+  margin: 0;
+  height: 10mm;
+  font-size: 20pt;
+  font-weight: 800;
+  line-height: 10mm;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.zone {
+  box-sizing: border-box;
+  height: 116mm;
+  padding: 1.8mm;
+  border: 1.2mm solid #1d5fa8;
+  border-radius: 4mm;
+  display: flex;
+  gap: 2mm;
+  background: #e3effb;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.zone--away {
+  border-style: dashed;
+  border-color: #595959;
+  background: #ffffff;
+}
+
+.zone-name {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3mm;
+  font-size: 17pt;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+
+  img {
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0.8mm;
+    border-radius: 2mm;
+    background: #ffffff;
+    object-fit: contain;
+  }
+}
+
+/*
+ * The left half of the picture: the pale child whose place is empty. The other half is a child in colour
+ * at a desk, so a child who cannot read would see «at school» there.
+ */
+.zone--away .zone-name img {
+  width: 20mm;
+  aspect-ratio: 1 / 2;
+  margin-block: -6mm;
+  padding: 0;
+  object-fit: cover;
+  object-position: left;
+}
+
+.places {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--place-w));
+  grid-auto-rows: var(--place-h);
+  align-content: center;
+  gap: 1mm;
+}
+
+.place {
+  box-sizing: border-box;
+  border: 0.3mm solid #595959;
+  border-radius: 2mm;
+  background: #ffffff;
+  display: grid;
+  place-items: center;
+
+  &::after {
+    content: '';
+    width: 8mm;
+    height: 8mm;
+    border: 0.35mm dashed #595959;
+    border-radius: 50%;
+  }
+}
+
+/* Every card is cut out by itself: the gap leaves room for the scissors. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--card-w));
+  grid-auto-rows: var(--card-h);
+  justify-content: center;
+  gap: 5mm;
+  padding-top: 8mm;
+}
+
+.card {
+  box-sizing: border-box;
+  position: relative;
+  border: 0.35mm dashed #000000;
+
+  /* The line for the name. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto 1.5mm 2.5mm;
+    border-bottom: 0.3mm solid #000000;
+  }
+}
+
+.photo {
+  position: absolute;
+  box-sizing: border-box;
+  top: calc(1.5mm - 0.35mm);
+  left: calc(1.5mm - 0.35mm);
+  width: var(--photo-w);
+  height: var(--photo-h);
+  border: 0.3mm solid #767676;
+  border-radius: 1mm;
+}

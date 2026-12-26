@@ -43,16 +43,20 @@ test('boards', async ({ page }) => {
     { id: 'choice', type: 'choice', count: 4 },
     { id: 'token', type: 'token', count: 5 },
     { id: 'list', type: 'schedule', count: 6, style: { showDoneColumn: true } },
+    { id: 'words', type: 'schedule', count: 3, style: { wordsOnly: true } },
     { id: 'wide', type: 'schedule', count: 5, style: { printFormat: 'whiteboard' } },
     { id: 'strips', type: 'token', count: 5, style: { printFormat: 'workbook' } },
   ]);
-  for (const id of ['first', 'choice', 'token', 'list', 'wide', 'strips']) {
+  for (const id of ['first', 'choice', 'token', 'list', 'words', 'wide', 'strips']) {
     await page.goto(`/board/${id}/print`);
     await expectSameInThemes(page, '.print-sheet app-symbol-card');
   }
   await page.goto('/board/list/print');
-  await page.getByRole('combobox', { name: 'Що друкувати' }).selectOption('observation');
+  const what = page.getByRole('combobox', { name: 'Що друкувати' });
+  await what.selectOption('observation');
   await expectSameInThemes(page, 'app-observation-sheet .print-sheet');
+  await what.selectOption('myDay');
+  await expectSameInThemes(page, 'app-my-day-sheet .print-sheet');
 });
 
 test('a board with its own high contrast keeps it in every theme', async ({ page }) => {
@@ -100,6 +104,7 @@ const VIEWS: [string, (page: Page) => Promise<unknown>, string][] = [
     'app-keyring-print img',
   ],
   ['card set', (page) => page.goto('/sets/emotions'), '.print-sheet img'],
+  ['who is here', (page) => page.goto('/sets/who-is-here'), 'app-who-is-here-page .print-sheet'],
   ['writing paper', (page) => page.goto('/paper'), 'app-paper-page svg.sheet'],
   ['number shapes', (page) => page.goto('/number-shapes'), 'app-number-shape-page .sheet'],
   ['syllables', (page) => page.goto('/syllables'), 'app-syllables-page'],

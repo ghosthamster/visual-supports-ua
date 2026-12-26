@@ -229,6 +229,35 @@
     </fieldset>
   }
 
+  @if (board().type === 'schedule' || board().type === 'firstThen') {
+    <fieldset class="control-group">
+      <legend class="control-label">Що на картках</legend>
+      <div class="segmented">
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="!style().wordsOnly"
+          [attr.aria-pressed]="!style().wordsOnly"
+          (click)="updateStyle({ wordsOnly: undefined })"
+        >
+          З малюнками
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          [class.is-active]="style().wordsOnly"
+          [attr.aria-pressed]="!!style().wordsOnly"
+          (click)="updateStyle({ wordsOnly: true })"
+        >
+          Лише слова
+        </button>
+      </div>
+      <p class="sub-label">
+        «Лише слова»: для учня, який уже читає. Малюнки на дошці зберігаються.
+      </p>
+    </fieldset>
+  }
+
   <fieldset class="control-group">
     <legend class="control-label">Розмір символів</legend>
     <div class="segmented">
@@ -247,22 +276,25 @@
     </div>
   </fieldset>
 
-  <fieldset class="control-group">
-    <legend class="control-label">Розташування підпису</legend>
-    <div class="segmented">
-      @for (pos of labelPositions; track pos.value) {
-        <button
-          type="button"
-          class="seg-btn"
-          [class.is-active]="style().labelPosition === pos.value"
-          [attr.aria-pressed]="style().labelPosition === pos.value"
-          (click)="setLabelPosition(pos.value)"
-        >
-          {{ pos.labelUk }}
-        </button>
-      }
-    </div>
-  </fieldset>
+  <!-- Without pictures a word has no side of them to stand on; the choice is kept. -->
+  @if (!style().wordsOnly) {
+    <fieldset class="control-group">
+      <legend class="control-label">Розташування підпису</legend>
+      <div class="segmented">
+        @for (pos of labelPositions; track pos.value) {
+          <button
+            type="button"
+            class="seg-btn"
+            [class.is-active]="style().labelPosition === pos.value"
+            [attr.aria-pressed]="style().labelPosition === pos.value"
+            (click)="setLabelPosition(pos.value)"
+          >
+            {{ pos.labelUk }}
+          </button>
+        }
+      </div>
+    </fieldset>
+  }
 
   <fieldset class="control-group">
     <legend class="control-label">Великі чи малі літери</legend>

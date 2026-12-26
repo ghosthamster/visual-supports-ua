@@ -9,10 +9,14 @@ import {
   CARD_SETS_PRINT_SETTINGS_KEY,
   resolvePresetCards,
 } from './card-sets.data';
+import { WHO_IS_HERE } from './who-is-here';
 import { CARD_SETS_ROUTES } from './card-sets.routes';
 
 /** The dictionary is large: on a busy machine it takes seconds. Only a failure waits so long. */
 const DICTIONARY = { timeout: 15_000 };
+
+/** The ready sets and «Хто сьогодні в класі». */
+const ALL = CARD_SETS_PRESETS.length + 1;
 
 describe('Card sets feature', { timeout: 40_000 }, () => {
   let harness: RouterTestingHarness;
@@ -30,9 +34,10 @@ describe('Card sets feature', { timeout: 40_000 }, () => {
     const el = harness.routeNativeElement as HTMLElement;
 
     const tiles = Array.from(el.querySelectorAll<HTMLAnchorElement>('.set-tile'));
-    expect(tiles).toHaveLength(CARD_SETS_PRESETS.length);
+    expect(tiles).toHaveLength(ALL);
 
     for (const tile of tiles) {
+      if (tile.pathname.endsWith(WHO_IS_HERE.id)) continue;
       const imgs = Array.from(tile.querySelectorAll<HTMLImageElement>('img'));
       expect(imgs).toHaveLength(4);
       for (const img of imgs) {
@@ -47,13 +52,13 @@ describe('Card sets feature', { timeout: 40_000 }, () => {
     const el = harness.routeNativeElement as HTMLElement;
     const search = el.querySelector<HTMLInputElement>('input[type=search]')!;
     const tiles = () => el.querySelectorAll('.set-tile');
-    expect(el.textContent).toContain(`Наборів: ${CARD_SETS_PRESETS.length}`);
+    expect(el.textContent).toContain(`Наборів: ${ALL}`);
 
     search.value = CARD_SETS_PRESETS[0].titleUk.toUpperCase();
     search.dispatchEvent(new Event('input'));
     await harness.fixture.whenStable();
     expect(tiles().length).toBeGreaterThan(0);
-    expect(tiles().length).toBeLessThan(CARD_SETS_PRESETS.length);
+    expect(tiles().length).toBeLessThan(ALL);
     expect(el.textContent).toContain('Знайдено наборів');
 
     search.value = 'ДОПОМОЖИ';
@@ -69,7 +74,14 @@ describe('Card sets feature', { timeout: 40_000 }, () => {
 
     el.querySelector<HTMLButtonElement>('.sets-empty button')!.click();
     await harness.fixture.whenStable();
-    expect(tiles()).toHaveLength(CARD_SETS_PRESETS.length);
+    expect(tiles()).toHaveLength(ALL);
+
+    // A set of its own, found also by what a teacher may call it.
+    search.value = 'ранкове коло відсутні';
+    search.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(tiles()).toHaveLength(1);
+    expect(tiles()[0].getAttribute('href')).toBe('/sets/who-is-here');
   });
 
   it('says how many chosen cards would be printed without a picture, until the pictures arrive', async () => {

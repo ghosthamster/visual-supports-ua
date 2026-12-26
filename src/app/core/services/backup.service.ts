@@ -298,6 +298,7 @@ function validBoard(board: Board): boolean {
     (board.style.showDoneColumn === undefined || typeof board.style.showDoneColumn === 'boolean') &&
     (board.style.tokenCount === undefined || [3, 5, 10].includes(board.style.tokenCount)) &&
     optionalString(board.style.tokenShape) &&
+    (board.style.wordsOnly === undefined || typeof board.style.wordsOnly === 'boolean') &&
     (board.style.printFormat === undefined || PRINT_FORMATS.includes(board.style.printFormat)) &&
     (board.style.paperSize === undefined || PAPER_SIZES.includes(board.style.paperSize)) &&
     (board.style.fitSheet === undefined || typeof board.style.fitSheet === 'boolean') &&

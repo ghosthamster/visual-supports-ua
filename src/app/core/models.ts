@@ -85,6 +85,11 @@ export interface BoardStyle {
   fontFamily: string;
   boardColor: string;
   highContrast: boolean;
+  /**
+   * Schedule and first-then only, for a pupil who reads: the cards show their words without the
+   * pictures, which stay on the board. Absent means pictures too, as in every older app.
+   */
+  wordsOnly?: boolean;
   /** schedule only */
   orientation?: 'vertical' | 'horizontal';
   /** schedule only */

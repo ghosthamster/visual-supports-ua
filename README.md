@@ -30,7 +30,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   спочатку?». When the plan changes («Змінити план» in a card of a schedule or a week), a step can be
   cancelled or replaced: the old one stays in its place, crossed out with «Скасовано», the new one
   stands after it, on the screen and on paper. The list, «Зараз і далі» and «По одному кроку» also say
-  «Замість … буде …». One button brings the usual plan back. Supports board sharing by file or short link (`/import`), plus A4, A5, A3,
+  «Замість … буде …». One button brings the usual plan back. For a
+  pupil who already reads, a schedule or a first-then board can show «Лише слова»: larger words without the
+  pictures, which stay on the board. Supports board sharing by file or short link (`/import`), plus A4, A5, A3,
   workbook-strip, and classroom-board print layouts.
 - **How to begin (`/start`, «Візуальний розклад: як почати»):** a short guide for adults new to visual
   schedules, with buttons to the ready thing each part speaks of. Prints on one A4 sheet. Linked from
@@ -51,6 +53,10 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Observation sheet («Аркуш спостереження»):** on the print page of a schedule, «Що друкувати» offers
   an A4 sheet for the adult: the steps with their pictures, 5 or 10 days, empty cells to mark by hand
   (сам, з підказкою, з допомогою, не робили) and lines for notes. The app stores no marks.
+- **«Мій день» to take home:** «Що друкувати» of a schedule also offers an A4 sheet for a child who
+  speaks little: large pictures of the day's steps, each with a box to tick and a short line, a place to
+  draw what the child liked and a line for the adult. Marked by hand; the app stores nothing. More than
+  10 steps go on to a second sheet. A week board does not offer it.
 - **Undo a delete:** a board, story, communication board, scale, keyring set, saved worksheet or child
   passport deleted by mistake comes back with «Повернути …» above the list (on a phone in a bar at the bottom,
   so the teacher stays at the same place): with its pictures, teacher recordings and child-screen tile.
@@ -168,6 +174,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Card sets (`/sets`, «Набори карток»):** **63 ready-made printable card sets** with S/M/L
   sizes, borders coloured by word type (Fitzgerald key), and cut/key-ring guides. Words added to a
   set or switched off in it are remembered on the device; «Повернути початковий набір» resets it.
+  «Хто сьогодні в класі» (`/sets/who-is-here`) prints a field with the places «У школі» and «Не в школі»
+  and blank cards for 4–12 children, for the morning circle: photos and names go on the paper only.
   For a classroom: «Правила класу», «Прохання на уроці» (desk cards), «Предмети НУШ: 1–4 класи» and «Підписи для
   полиць і зон класу».
 - **Classroom & child tools:** visual timer (`/timer`, goes on after a reload; its second mode «Відлік без хвилин» is a 5-4-3-2-1 or 3-2-1

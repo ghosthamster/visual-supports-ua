@@ -118,6 +118,9 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     also the names in a question or a message (`titleWithChild`);
   - the observation sheet (`boards/observation-sheet`) is for the adult: it stores nothing, neither marks nor
     the choice of it. Its styles take their heights from `observation-layout.ts`, which fits Firefox's sheet;
+  - «Мій день» (`boards/my-day-sheet`) goes home with the child and stores nothing either. It says what the
+    child did, never how the child behaved, and always prints pictures, of 28 mm at least: more steps take
+    a second sheet;
   - a print is the same in every theme of the app (`e2e/print-themes.e2e.ts`): a contrast rule that can
     reach a sheet asks for the board's own `highContrast` (`:host([data-theme='contrast'])`, `_contrast` in
     `_boards-shared.scss`), never for the theme on `html`;
@@ -288,6 +291,14 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     Each word holds its recording itself, and the pictures of visited boards are kept until the show
     ends. In a child session it offers only the boards that are tiles, and the one that was opened.
     Its button is the leftmost in the corner, and `--corner` in `talk-show.scss` counts its width.
+  - «Лише слова» (`style.wordsOnly`, schedules and first-then boards) hides the pictures and deletes
+    none. It needs no schema or share version: an older app ignores it and shows the pictures. Each view of
+    these boards passes it to `app-symbol-card`, which draws the word (`word-card.scss`): on the screen CSS
+    finds the size from `emsForLines`, on paper `wordCardPt` gives it in pt. The tick and «Скасовано» have a
+    place of their own under the word, so nothing moves. A card without any word keeps its picture; the
+    tiles, the list of boards and the observation sheet keep the pictures too.
+    On a phone a list with a long word (`hasLongWord`), and any list with 200 % text, has the number and the
+    listen button over the card. A word is never under 9 px on the screen: it wraps instead.
   - On a token board in show mode the reward and all tokens are in view, and giving or taking one
     moves nothing (`e2e/token-show.e2e.ts`): «Ще раз» of a board opened finished has a place of its own.
     Sizes in `rem` there have a limit in container units, for 200 % text; the reward's name is sized by

@@ -54,7 +54,7 @@ async function builtIns() {
   const { outputFiles } = await build({
     stdin: {
       contents:
-        "export * from './card-sets/card-sets.data'; export * from './stories/story-templates';" +
+        "export * from './card-sets/card-sets.data'; export * from './card-sets/who-is-here'; export * from './stories/story-templates';" +
         "export * from './library/board-templates.gallery'; export * from './library/ready-boards';" +
         "export * from './scales/scale-templates'; export * from './talk/topics';" +
         "export * from './start/start-guide';",
@@ -85,6 +85,8 @@ export async function publicPages() {
   });
   const {
     CARD_SETS_PRESETS,
+    WHO_IS_HERE,
+    WHO_IS_HERE_STEPS,
     cardSetCaptions,
     cardSetPageTitle,
     formatCardCountUk,
@@ -112,6 +114,13 @@ export async function publicPages() {
     items: cardSetCaptions(preset),
     parent: section('/sets'),
   }));
+  sets.push({
+    path: `/sets/${WHO_IS_HERE.id}`,
+    title: WHO_IS_HERE.pageTitle,
+    description: withMore(WHO_IS_HERE.descriptionUk, 'Без введення імен і фото. Друк на A4.'),
+    items: WHO_IS_HERE_STEPS,
+    parent: section('/sets'),
+  });
   const stories = STORY_TEMPLATES.map((template) => ({
     path: `/stories/ready/${template.id}`,
     title: storyTemplatePageTitle(template),

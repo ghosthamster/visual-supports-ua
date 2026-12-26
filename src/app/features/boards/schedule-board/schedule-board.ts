@@ -40,6 +40,9 @@ import { headingWordEms, scheduleGrid, ScheduleRoom } from './schedule-fit';
 import { ScheduleNowNext, ScheduleStep } from './schedule-now-next';
 import { ScheduleStepMode } from './schedule-step-mode';
 
+/** In ems of the label: from here on a word is under about 15 px on a 320 px phone. */
+const LONG_WORD_EMS = 8;
+
 @Component({
   selector: 'app-schedule-board',
   imports: [
@@ -214,9 +217,17 @@ export class ScheduleBoard {
     equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
   private readonly shownLabels = computed(() => {
-    const { labelPosition, letterCase } = this.style();
+    const { labelPosition, letterCase, wordsOnly } = this.style();
     return this.shownSteps().map((step) =>
-      labelPosition === 'none' ? '' : formatLabelCase(step.label.trim(), letterCase),
+      labelPosition === 'none' && !wordsOnly ? '' : formatLabelCase(step.label.trim(), letterCase),
+    );
+  });
+  /** Words only: on a phone such a word gets very small beside its number and the done column. */
+  protected readonly hasLongWord = computed(() => {
+    const font = normalizeFontName(this.style().fontFamily);
+    return (
+      !!this.style().wordsOnly &&
+      this.shownLabels().some((label) => widestWordEms(label, font) > LONG_WORD_EMS)
     );
   });
   private readonly shownHeadings = computed(() =>
@@ -230,7 +241,8 @@ export class ScheduleBoard {
   protected readonly grid = computed(() => {
     const room = this.room();
     if (!room || this.mode() !== 'show') return null;
-    return scheduleGrid(this.shownLabels(), this.style().fontFamily, room, this.shownHeadings());
+    const { fontFamily, wordsOnly } = this.style();
+    return scheduleGrid(this.shownLabels(), fontFamily, room, this.shownHeadings(), wordsOnly);
   });
   /** The widest word of each step by its index, in ems. In rows all labels have one size. */
   protected readonly wordEms = computed(() => {
