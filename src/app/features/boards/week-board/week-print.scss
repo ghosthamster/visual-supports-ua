@@ -106,6 +106,8 @@ span {
 /* After «…» comes a hidden line: a mark over its «Й» or «Ї» must not show under the last one. */
 .cut {
   line-height: 1.23;
+  /* Two such lines take the room of two usual ones: the picture keeps its height. */
+  margin-block: -0.08em;
 }
 /* Words only. */
 .word {
