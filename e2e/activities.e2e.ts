@@ -1250,6 +1250,13 @@ test('on a phone the kind of worksheet comes before the actions; a wide screen h
   await expectOrder(print, kinds);
 
   // A saved worksheet has no choice of the kind: its actions stay on top.
+  // A turned tablet draws the row anew at its other place, and the focus goes along.
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expectOrder(kinds, print);
+  await expect(print).toBeFocused();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expectOrder(print, kinds);
+  await expect(print).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   await expectOrder(kinds, print);
   await page.getByRole('button', { name: 'Зберегти завдання' }).click();

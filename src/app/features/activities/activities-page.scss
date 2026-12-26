@@ -91,7 +91,7 @@ section,
 }
 
 .save-error {
-  flex: 1 1 100%;
+  margin-block: var(--space-4);
   color: var(--color-danger);
   font-weight: var(--weight-bold);
 }

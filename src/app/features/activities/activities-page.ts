@@ -120,6 +120,7 @@ export class ActivitiesPage {
   private readonly narrow = signal(false);
   /** On a narrow screen the choice of the worksheet comes before what can be done with it. */
   protected readonly kindsFirst = computed(() => this.narrow() && !this.session);
+  private readonly actionRow = viewChild<ElementRef<HTMLElement>>('actionRow');
   protected readonly saving = signal(false);
   protected readonly saveError = signal('');
   private readonly sheets = viewChild(ActivitySheets);
@@ -278,7 +279,15 @@ export class ActivitiesPage {
     if (media) {
       const resize = () => {
         // A sheet of paper is narrow too: «Друкувати» must stay where it is, and keep the focus.
-        if (!view?.matchMedia('print').matches) this.narrow.set(media.matches);
+        if (view?.matchMedia('print').matches) return;
+        // The row is drawn anew at its other place: a turned tablet must not lose the focus.
+        const row = () => [...(this.actionRow()?.nativeElement.children ?? [])] as HTMLElement[];
+        const focused = row().indexOf(this.document.activeElement as HTMLElement);
+        this.narrow.set(media.matches);
+        if (focused < 0) return;
+        afterNextRender(() => row()[focused]?.focus({ preventScroll: true }), {
+          injector: this.injector,
+        });
       };
       resize();
       media.addEventListener('change', resize);

@@ -112,9 +112,7 @@ type PrintedSheet = (typeof PRINTED_SHEETS)[number];
             Що друкувати
             <select class="vs-control" #what (change)="setSheet(what.value)">
               <option value="board">Розклад для дитини</option>
-              <option value="myDay" [selected]="sheet() === 'myDay'">
-                «Мій день» — розповісти батькам
-              </option>
+              <option value="myDay" [selected]="sheet() === 'myDay'">«Мій день» для батьків</option>
               <option value="observation" [selected]="sheet() === 'observation'">
                 Аркуш спостереження
               </option>
