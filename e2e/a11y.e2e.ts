@@ -69,6 +69,7 @@ for (const theme of THEMES) {
       ['card sets', '/sets', 'Набори карток'],
       ['card set «Прохання»', '/sets/requests', 'Прохання'],
       ['who is here today', '/sets/who-is-here', 'Хто сьогодні в класі'],
+      ['check the schedule', '/sets/check-schedule', 'Перевір розклад'],
       ['social stories', '/stories', 'Соціальні історії'],
       ['a ready story', '/stories/ready/haircut', 'Я йду до перукаря'],
       ['a ready story, read without a copy', '/stories/ready/haircut/read', 'Я йду до перукаря'],

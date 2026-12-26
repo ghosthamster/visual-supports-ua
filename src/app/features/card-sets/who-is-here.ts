@@ -12,7 +12,7 @@ export const WHO_IS_HERE = {
     'Аркуш із місцями «У школі» та «Не в школі» і картки для фото й імен дітей — для ранкового кола.',
 } as const;
 
-/** The set after which the list shows it. */
+/** The set after which the list shows it and «Перевір розклад». */
 export const WHO_IS_HERE_AFTER: CardSetPreset['id'] = 'school-day';
 
 /** Words for the search of the list, besides the title and the description. */

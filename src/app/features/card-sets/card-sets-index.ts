@@ -10,6 +10,7 @@ import {
   normalizeUkSearch,
   resolvePresetCards,
 } from './card-sets.data';
+import { CHECK_SCHEDULE, CHECK_SCHEDULE_PICTURE, CHECK_SCHEDULE_WORDS } from './check-schedule';
 import {
   WHO_IS_HERE,
   WHO_IS_HERE_AFTER,
@@ -27,16 +28,38 @@ interface CardSetTileView {
   readonly haystack: string;
 }
 
-const WHO_IS_HERE_TILE: CardSetTileView = {
-  id: WHO_IS_HERE.id,
-  title: WHO_IS_HERE.titleUk,
-  description: WHO_IS_HERE.descriptionUk,
-  pictures: WHO_IS_HERE_ZONES.map(({ arasaacId }) => arasaacImageUrl(arasaacId)),
-  countLabel: formatSheetCountUk(2),
-  haystack: normalizeUkSearch(
-    [WHO_IS_HERE.titleUk, WHO_IS_HERE.descriptionUk, WHO_IS_HERE_WORDS].join(' '),
+/** The tile of a printed kit, which has a page of its own. */
+function kitTile(
+  kit: { readonly id: string; readonly titleUk: string; readonly descriptionUk: string },
+  words: string,
+  arasaacIds: readonly number[],
+  sheets: number,
+): CardSetTileView {
+  return {
+    id: kit.id,
+    title: kit.titleUk,
+    description: kit.descriptionUk,
+    pictures: arasaacIds.map(arasaacImageUrl),
+    countLabel: formatSheetCountUk(sheets),
+    haystack: normalizeUkSearch([kit.titleUk, kit.descriptionUk, words].join(' ')),
+  };
+}
+
+const KIT_TILES: readonly CardSetTileView[] = [
+  kitTile(
+    WHO_IS_HERE,
+    WHO_IS_HERE_WORDS,
+    WHO_IS_HERE_ZONES.map(({ arasaacId }) => arasaacId),
+    2,
   ),
-};
+  // The same picture twice: a card and its place.
+  kitTile(
+    CHECK_SCHEDULE,
+    CHECK_SCHEDULE_WORDS,
+    [CHECK_SCHEDULE_PICTURE, CHECK_SCHEDULE_PICTURE],
+    1,
+  ),
+];
 
 @Component({
   selector: 'app-card-sets-index',
@@ -58,7 +81,7 @@ export class CardSetsIndex {
         [preset.titleUk, preset.descriptionUk, ...cards.map((card) => card.label)].join(' '),
       ),
     };
-    return preset.id === WHO_IS_HERE_AFTER ? [tile, WHO_IS_HERE_TILE] : [tile];
+    return preset.id === WHO_IS_HERE_AFTER ? [tile, ...KIT_TILES] : [tile];
   });
 
   protected readonly filters = keptFilters();

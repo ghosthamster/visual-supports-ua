@@ -2,6 +2,7 @@ import type { ActivatedRouteSnapshot, Routes } from '@angular/router';
 import { CardSetDetail } from './card-set-detail';
 import { CardSetsIndex } from './card-sets-index';
 import { cardSetPageTitle, findCardSetPreset } from './card-sets.data';
+import { CHECK_SCHEDULE } from './check-schedule';
 import { WHO_IS_HERE } from './who-is-here';
 import { WhoIsHerePage } from './who-is-here-page';
 
@@ -18,6 +19,13 @@ export const CARD_SETS_ROUTES: Routes = [
     component: WhoIsHerePage,
     title: WHO_IS_HERE.pageTitle,
     data: { canonical: `/sets/${WHO_IS_HERE.id}` },
+  },
+  {
+    path: CHECK_SCHEDULE.id,
+    // By itself: its picture picker brings the database, which the other pages here do not need.
+    loadComponent: () => import('./check-schedule-page').then((m) => m.CheckSchedulePage),
+    title: CHECK_SCHEDULE.pageTitle,
+    data: { canonical: `/sets/${CHECK_SCHEDULE.id}` },
   },
   {
     path: ':id',

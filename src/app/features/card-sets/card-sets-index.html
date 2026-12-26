@@ -57,7 +57,7 @@
     @for (item of visible(); track item.id) {
       <a class="set-tile" [routerLink]="['/sets', item.id]">
         <div class="preview-grid" aria-hidden="true">
-          @for (picture of item.pictures; track picture) {
+          @for (picture of item.pictures; track $index) {
             <span class="preview-frame">
               <img
                 crossorigin="anonymous"

@@ -1,0 +1,74 @@
+<div class="page no-print">
+  <a routerLink="/sets" class="back-link">← Усі набори</a>
+  <h1>{{ text.titleUk }}</h1>
+  <p>
+    Дайте дитині картку, коли час переходити до іншого заняття. Дитина несе її до розкладу, кладе в
+    кишеню з таким самим малюнком і бачить, що далі. Так не треба повторювати те саме словами.
+  </p>
+
+  <div class="controls">
+    <button #pickButton type="button" class="vs-btn vs-btn--secondary" (click)="pick()">
+      Вибрати інший малюнок
+    </button>
+    @if (own()) {
+      <button type="button" class="vs-btn vs-btn--secondary" (click)="reset()">
+        Повернути малюнок розкладу
+      </button>
+    }
+    <app-card-lettering [lettering]="lettering" />
+    <button type="button" class="vs-btn" aria-describedby="print-hint" (click)="print()">
+      Друкувати
+    </button>
+    <app-print-hint />
+  </div>
+  <p role="status">Малюнок на картках: «{{ own()?.labelUk || 'розклад' }}».</p>
+  <p>
+    Підійде також улюблений знак дитини або фото її розкладу. Слова на картках не зміняться. Вибір
+    діє, доки відкрита ця сторінка.
+  </p>
+  <p>
+    Мала картка — 55 × 58 мм, велика — 115 × 121 мм. Малі картки губляться, тож надрукуйте аркуш із
+    запасом.
+  </p>
+
+  <section aria-labelledby="check-schedule-steps">
+    <h2 id="check-schedule-steps">Як користуватися</h2>
+    <ol>
+      @for (step of steps; track step) {
+        <li>{{ step }}</li>
+      }
+    </ol>
+  </section>
+
+  <h2>Що надрукується: велика картка на кишеню й 8 малих</h2>
+</div>
+
+<app-print-sheet
+  lang="uk"
+  [style.font-family]="lettering.fontStack()"
+  [showCutMarks]="false"
+  [showVelcroDots]="false"
+  [matchPrintLayout]="true"
+  [isLast]="true"
+  [attribution]="attribution()"
+>
+  <div class="cards">
+    <div class="card card--pocket">
+      <img crossorigin="anonymous" [src]="imageUrl()" alt="" appHideBroken />
+      <span>{{ label() }}</span>
+    </div>
+    @for (card of cards; track card) {
+      <div class="card" aria-hidden="true">
+        <img crossorigin="anonymous" [src]="imageUrl()" alt="" appHideBroken />
+        <span>{{ label() }}</span>
+      </div>
+    }
+  </div>
+</app-print-sheet>
+
+<app-symbol-picker
+  class="no-print"
+  heading="Малюнок на картках"
+  action="Поставити на картки"
+  (picked)="own.set($event)"
+/>
