@@ -381,6 +381,15 @@ test('a week: the editor hides the pictures and gives every column whole words',
   // Ordinary words leave the overview of the week where there is room for it.
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(canvas.locator('.column:visible')).toHaveCount(5);
+  // With 200 % text on a phone half of the width is too little even for them.
+  await storeWeek(page, 5, ['Математика', 'Прогулянка']);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/board/day/edit');
+  await expect(words.first()).toBeVisible();
+  const large = await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  await expect.poll(() => brokenWords(words)).toEqual([]);
+  expect(await horizontalOverflow(page)).toBe(0);
+  await large.evaluate((style) => (style as HTMLElement).remove());
   const { violations } = await new AxeBuilder({ page }).include('.workspace').analyze();
   expect(violations.filter(({ impact }) => /serious|critical/.test(impact ?? ''))).toEqual([]);
 });
@@ -423,6 +432,10 @@ test('a week: each day on the child’s screen shows large whole words', async (
     const before = await cardBoxes(page);
     await card.click();
     await expect(card).toHaveAttribute('aria-pressed', 'true');
+    // A done step is lower than the others (the first one is done from the start). With reduced motion
+    // it gets that height a frame after the tick.
+    const heights = async () => (await cardBoxes(page)).map(([, , , height]) => height);
+    await expect.poll(async () => (await heights()).at(-1)).toBe((await heights())[0]);
     return [before, await cardBoxes(page)];
   };
   expect(await places(true)).toEqual(await places(undefined));
@@ -490,8 +503,10 @@ test('a week sent to another teacher arrives with words only', async ({ page }) 
   await page.getByRole('checkbox', { name: /фото/i }).check();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Завантажити файл/ }).click();
+  // The file first: leaving the page while it is being made cancels it.
+  const file = await (await download).path();
   await page.goto('/import');
-  await page.locator('input[type=file]').setInputFiles(await (await download).path());
+  await page.locator('input[type=file]').setInputFiles(file);
   const preview = page.locator('app-week-board');
   await expect(preview.locator('.column.active .card-word').first()).toBeAttached();
   await expect(preview.locator('.card-image')).toHaveCount(0);

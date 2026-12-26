@@ -120,8 +120,9 @@ export class WeekPrint {
       maxPt: 24,
       floorPt: 6,
     });
-    // A text too long even at the smallest size may use the free room before it is cut.
-    const lines = Math.floor(((card - 1) * 72) / 25.4 / (pt * 1.15));
+    // A text too long even at the smallest size may use the free room before it is cut, but never
+    // the place of «Скасовано».
+    const lines = Math.floor(((card - (cancelled ? 8.5 : 1)) * 72) / 25.4 / (pt * 1.15));
     return { pt, lines };
   }
 

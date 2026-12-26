@@ -227,6 +227,19 @@ describe('WeekBoard', () => {
       expect(root.querySelector('.cancel-word')?.textContent).toBe('Скасовано');
     });
 
+    it('cuts a very long cancelled text before it reaches «Скасовано»', () => {
+      const lines = (cancelled: true | undefined) => {
+        const root = words('print', (board) => {
+          board.items[0].label = 'піти з мамою до лікаря '.repeat(20);
+          board.items[0].cancelled = cancelled;
+        });
+        const word = root.querySelector<HTMLElement>('.word')!;
+        return Number(word.style.getPropertyValue('--lines'));
+      };
+      expect(lines(true)).toBeGreaterThan(1);
+      expect(lines(true)).toBeLessThan(lines(undefined));
+    });
+
     it('shows one day at a time only where a long word would break in its column', () => {
       expect(oneDay(words('edit'))).toBeNull();
       const long = (board: Board) => (board.items[2].label = 'ПРИРОДОЗНАВСТВО'.repeat(2));

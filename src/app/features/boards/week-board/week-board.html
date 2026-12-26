@@ -54,6 +54,7 @@
   <div
     class="week"
     [class.weekdays]="columns().length === 5"
+    [class.words-only]="style.wordsOnly"
     [attr.data-one-day]="oneDay()"
     [style.--days]="columns().length"
     [style.--board-raw-color]="style.boardColor"
