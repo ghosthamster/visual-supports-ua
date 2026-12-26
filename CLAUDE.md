@@ -118,6 +118,9 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     also the names in a question or a message (`titleWithChild`);
   - the observation sheet (`boards/observation-sheet`) is for the adult: it stores nothing, neither marks nor
     the choice of it. Its styles take their heights from `observation-layout.ts`, which fits Firefox's sheet;
+  - «Мій день» (`boards/my-day-sheet`) goes home with the child and stores nothing either. It says what the
+    child did, never how the child behaved, and always prints pictures, of 28 mm at least: more steps take
+    a second sheet;
   - a print is the same in every theme of the app (`e2e/print-themes.e2e.ts`): a contrast rule that can
     reach a sheet asks for the board's own `highContrast` (`:host([data-theme='contrast'])`, `_contrast` in
     `_boards-shared.scss`), never for the theme on `html`;
