@@ -15,7 +15,7 @@ import { ArasaacClient } from '../../core/services/arasaac-client';
 import { BoardDeletedError, BoardRepository, newBoard } from '../../core/services/board-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
-import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
+import { findPin } from '../../data/vocabulary-pins';
 import { BoardShowPage } from '../editor/board-show-page';
 import { fillBoard, pinnedId } from './board-template.service';
 import { findBoardTemplate } from './ready-boards';
@@ -45,7 +45,7 @@ export class ReadyBoardRepository extends BoardRepository {
     for (const { word } of [...template.steps, ...(template.reward ? [template.reward] : [])]) {
       const arasaacId = pinnedId(word)!;
       const imageUrl = this.client.imageUrl(arasaacId, settings);
-      const labelUk = resolveVocabularyEntry(word)!.uk;
+      const labelUk = findPin(word)!.uk;
       this.pictures.set(word, {
         id: word,
         source: 'arasaac',

@@ -1,5 +1,4 @@
 import { APP_LOCAL_STORAGE_KEYS } from '../../core/app-storage';
-import { findPin } from '../../data/vocabulary-pins';
 import type { VocabularyEntry } from '../../data/vocabulary-uk';
 
 export const TIMER_STORAGE_KEY = APP_LOCAL_STORAGE_KEYS.timer;
@@ -140,26 +139,6 @@ function normalize(text: string): string {
     .trim();
 }
 
-/** What a teacher is most likely to announce after a timer, shown before they type anything. */
-const POPULAR_LABELS = [
-  'їсти',
-  'пити',
-  'обід',
-  'сніданок',
-  'прогулянка',
-  'перерва',
-  'урок',
-  'мити руки',
-  'піти в туалет',
-  'малювати',
-  'читати',
-  'танцювати',
-  'співати',
-  'фізкультура',
-  'додому',
-  'сон',
-];
-
 function toOption(entry: VocabularyEntry): ThenOption | null {
   if (!entry.arasaacId) return null;
   return {
@@ -174,13 +153,32 @@ export function buildThenOptions(entries: readonly VocabularyEntry[]): readonly 
   return entries.map(toOption).filter((option): option is ThenOption => option !== null);
 }
 
-/** Shown before anything is typed. Resolved from the slim pins, so the dictionary is not needed. */
-export const POPULAR_THEN_OPTIONS: readonly ThenOption[] = POPULAR_LABELS.flatMap((label) => {
-  const pin = findPin(label);
-  return pin?.arasaacId
-    ? [{ arasaacId: pin.arasaacId, label: pin.uk, searchText: [normalize(pin.uk)] }]
-    : [];
-});
+/**
+ * What a teacher is most likely to announce after a timer, shown before they type anything. The
+ * pictures are written here, not read from the index of the dictionary: the home page and the child
+ * screen use this file too and would download the whole index (33 kB) for these words.
+ * `timer-settings.spec.ts` compares them with the dictionary.
+ */
+export const POPULAR_THEN_OPTIONS: readonly ThenOption[] = (
+  [
+    ['їсти', 2349],
+    ['пити', 2276],
+    ['обід', 4611],
+    ['сніданок', 4626],
+    ['прогулянка', 29951],
+    ['перерва', 36109],
+    ['урок', 40029],
+    ['мити руки', 8975],
+    ['піти в туалет', 10177],
+    ['малювати', 8088],
+    ['читати', 31680],
+    ['танцювати', 35747],
+    ['співати', 32015],
+    ['фізкультура', 10258],
+    ['додому', 29714],
+    ['сон', 2369],
+  ] as const
+).map(([label, arasaacId]) => ({ arasaacId, label, searchText: [normalize(label)] }));
 
 export const THEN_RESULT_LIMIT = 24;
 

@@ -438,7 +438,9 @@ Bundle budgets are set in `angular.json`: initial is about 377 kB, warning at 39
 library (about 110 kB) is not part of it: eager code (`app.config.ts`, `app.ts` and what they
 import) must not import `db.ts`, `app-db.ts` or a repository, else `preload-chunks.mjs` fails the
 build. Start-up work that needs the database goes into `core/services/start-up-storage.ts`, which
-loads by itself.
+loads by itself. The home page and `/timer` must not import the word index (`vocabulary-pins.ts`, 33 kB
+compressed), also not through another section: the same script checks it. A ready item gets its words with
+`findPin`, not through `card-sets.data.ts`, which brings all card sets.
 
 ## Voice files (read-aloud)
 

@@ -1,3 +1,4 @@
+import { findPin } from '../../data/vocabulary-pins';
 import { describe, expect, it, vi } from 'vitest';
 import { VOCABULARY_UK } from '../../data/vocabulary-uk';
 import {
@@ -96,6 +97,11 @@ describe('«Що потім?» options', () => {
     expect(options.length).toBeGreaterThanOrEqual(12);
     expect(options.every((o) => o.arasaacId > 0)).toBe(true);
     expect(options.map((o) => o.label)).toContain('обід');
+  });
+
+  it('shows the popular choices with the pictures of the dictionary', () => {
+    for (const { label, arasaacId } of POPULAR_THEN_OPTIONS)
+      expect(findPin(label)?.arasaacId, label).toBe(arasaacId);
   });
 
   it('finds words by prefix first, then by contents, and by alias', () => {

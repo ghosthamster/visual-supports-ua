@@ -5,7 +5,7 @@ import { liveQuerySignal } from '../../core/live-query-signal';
 import type { Board } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
-import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
+import { findPin } from '../../data/vocabulary-pins';
 import { BoardTemplateService } from './board-template.service';
 import { BOARD_TEMPLATES } from './board-templates.gallery';
 import {
@@ -128,7 +128,7 @@ export class TemplatesPage {
       badge: BOARD_TYPE_BADGE[template.type],
       steps: template.type === 'schedule' ? stepCountLabel(template.steps.length) : '',
       pictures: templatePreview(template).flatMap((word) => {
-        const id = resolveVocabularyEntry(word)?.arasaacId;
+        const id = findPin(word)?.arasaacId;
         return id ? [this.arasaac.imageUrl(id, { resolution: 300 })] : [];
       }),
     };

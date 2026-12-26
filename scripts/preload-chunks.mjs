@@ -120,6 +120,25 @@ export function assertNoEagerDatabase(outputs) {
   visit(main);
 }
 
+/** Pages that need no word index of the dictionary, the largest thing they could download (33 kB). */
+const NO_WORD_INDEX = ['/', '/timer'];
+
+/** Fails when an import brings the word index back to a page that shows only a few fixed words. */
+export function assertNoWordIndex(outputs, plan) {
+  for (const path of NO_WORD_INDEX) {
+    const chunk = plan[path].find((name) =>
+      Object.keys(outputs[name].inputs ?? {}).some((file) =>
+        file.endsWith('src/app/data/vocabulary-pins.generated.ts'),
+      ),
+    );
+    if (chunk)
+      throw new Error(
+        `${path} downloads the word index (${chunk}): it must not import vocabulary-pins.ts, ` +
+          'also not through another section (see CLAUDE.md, «Bundle budgets»)',
+      );
+  }
+}
+
 /** The inline script for a `{ path: [chunk, ...] }` plan. Runs before main.js executes. */
 export function snippet(plan) {
   return (
@@ -151,6 +170,7 @@ export function run(dir = DEFAULT_OUTPUT_DIR, statsFile = DEFAULT_STATS_FILE) {
   const plan = Object.fromEntries(
     Object.entries(ROUTE_ENTRIES).map(([path, entries]) => [path, chunksFor(outputs, entries)]),
   );
+  assertNoWordIndex(outputs, plan);
   const indexFile = join(dir, 'index.html');
   const html = inject(readFileSync(indexFile, 'utf8'), plan);
   const ngsw = join(dir, 'ngsw.json');

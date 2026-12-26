@@ -10,17 +10,17 @@ import { ArasaacClient, ArasaacTimeoutError } from '../../core/services/arasaac-
 import { BoardRepository, resizeTokens } from '../../core/services/board-repository';
 import { SettingsService } from '../../core/services/settings.service';
 import { pictogramId, SymbolLibraryService } from '../../core/services/symbol-library.service';
-import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
+import { findPin } from '../../data/vocabulary-pins';
 import type { BoardTemplate, TemplateStep } from './board-templates';
 
 /** Pinned ARASAAC id of a vocabulary word, or undefined when the word or its pin is missing. */
 export function pinnedId(word: string): number | undefined {
-  return resolveVocabularyEntry(word)?.arasaacId;
+  return findPin(word)?.arasaacId;
 }
 
 /** The record the template itself would store: the saved image, without local library edits. */
 function templateRecord(step: TemplateStep, saved: SymbolRecord): SymbolRecord {
-  const labelUk = resolveVocabularyEntry(step.word)!.uk;
+  const labelUk = findPin(step.word)!.uk;
   const record: SymbolRecord = {
     id: saved.id,
     source: saved.source,
@@ -44,7 +44,7 @@ export function fillBoard(
 ): Board {
   const filled = (s: TemplateStep): Partial<BoardItem> => ({
     symbolId: symbolId(s),
-    label: s.label ?? resolveVocabularyEntry(s.word)!.uk,
+    label: s.label ?? findPin(s.word)!.uk,
   });
   const next: Board = { ...board, title: template.title };
   switch (template.type) {
@@ -117,7 +117,7 @@ export class BoardTemplateService {
   ): Promise<SymbolRecord> {
     const arasaacId = pinnedId(step.word);
     if (!arasaacId) throw new Error(`Немає піктограми для «${step.word}».`);
-    const labelUk = resolveVocabularyEntry(step.word)!.uk;
+    const labelUk = findPin(step.word)!.uk;
     const pick = {
       arasaacId,
       labelUk,

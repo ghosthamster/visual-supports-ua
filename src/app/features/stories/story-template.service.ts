@@ -6,7 +6,7 @@ import { ArasaacClient, ArasaacTimeoutError } from '../../core/services/arasaac-
 import { SettingsService } from '../../core/services/settings.service';
 import { StoryRepository } from '../../core/services/story-repository';
 import { pictogramId, SymbolLibraryService } from '../../core/services/symbol-library.service';
-import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
+import { findPin } from '../../data/vocabulary-pins';
 import { storyTemplatePinnedId, type StoryTemplate } from './story-templates';
 
 @Injectable({ providedIn: 'root' })
@@ -94,7 +94,7 @@ export class StoryTemplateService {
   ): Promise<SymbolRecord> {
     const arasaacId = storyTemplatePinnedId(word);
     if (!arasaacId) throw new Error(`Немає піктограми для «${word}».`);
-    const labelUk = resolveVocabularyEntry(word)!.uk;
+    const labelUk = findPin(word)!.uk;
     const pick = {
       arasaacId,
       labelUk,

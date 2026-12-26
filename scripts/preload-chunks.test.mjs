@@ -5,7 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { assertNoEagerDatabase, chunksFor, inject, ROUTE_ENTRIES, run } from './preload-chunks.mjs';
+import {
+  assertNoEagerDatabase,
+  assertNoWordIndex,
+  chunksFor,
+  inject,
+  ROUTE_ENTRIES,
+  run,
+} from './preload-chunks.mjs';
 
 const outputs = {
   'main-AAA.js': { imports: [{ path: 'chunk-lib.js', kind: 'dynamic-import' }] },
@@ -53,6 +60,18 @@ test('the build fails when the first download contains the database library', ()
   });
   assertNoEagerDatabase(build('dynamic-import'));
   assert.throws(() => assertNoEagerDatabase(build('import-statement')), /database library/);
+});
+
+test('the build fails when the home page or the timer downloads the word index', () => {
+  const build = {
+    'chunk-a.js': { inputs: {} },
+    'chunk-pins.js': { inputs: { 'src/app/data/vocabulary-pins.generated.ts': {} } },
+  };
+  assertNoWordIndex(build, { '/': ['chunk-a.js'], '/timer': ['chunk-a.js'] });
+  assert.throws(
+    () => assertNoWordIndex(build, { '/': ['chunk-a.js'], '/timer': ['chunk-pins.js'] }),
+    /timer downloads the word index/,
+  );
 });
 
 test('every route entry exists in the source tree', async () => {
