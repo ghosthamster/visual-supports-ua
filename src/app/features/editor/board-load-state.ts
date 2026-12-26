@@ -8,6 +8,7 @@ import { BoardSession } from './board-session';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (session.error()) {
+      <h1>Не вдалося відкрити дошку</h1>
       <p role="alert">{{ session.error() }}</p>
       @if (session.fromKid()) {
         <a class="vs-btn" routerLink="/kid">Назад на дитячий екран</a>

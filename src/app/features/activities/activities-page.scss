@@ -194,6 +194,11 @@ label {
   overflow-wrap: break-word;
   hyphens: auto;
   min-width: 0;
+
+  /* A flex item is as wide as its longest word, so without a limit nothing would wrap. */
+  > span:not(.cross) {
+    max-width: 100%;
+  }
 }
 
 .cross {

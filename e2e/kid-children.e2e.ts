@@ -26,7 +26,7 @@ async function arrange(page: Page): Promise<void> {
   await page.getByRole('button', { name: /Додати таймер · 5 хв/ }).click();
   await whose(page).selectOption({ label: 'Соня · спільні плитки' });
   await expect(page.getByText('Зараз у цієї дитини спільні плитки.')).toBeVisible();
-  await page.getByRole('button', { name: 'Додати дошку «Ранок Соні»' }).click();
+  await page.getByRole('button', { name: 'Додати дошку «Ранок Соні — Соня»' }).click();
   await expect(chosenTiles(page)).toHaveText(['Таймер · 5 хв', 'Ранок Соні']);
 }
 
@@ -128,7 +128,7 @@ test('the tiles of a child go with the profile and come back with it', async ({ 
   await expect(chosenTiles(page)).toHaveText(['Таймер · 5 хв', 'Ранок Соні']);
   // The board is hers again too.
   await page.getByLabel('Профіль дитини').selectOption('s');
-  await expect(page.getByRole('button', { name: /дошка «Ранок Соні»/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /дошка «Ранок Соні — Соня»/ })).toBeVisible();
 });
 
 test('a deleted board comes back to the screen of the child who had it', async ({ page }) => {

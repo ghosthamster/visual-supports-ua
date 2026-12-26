@@ -104,6 +104,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
   /** The control of the view that had the focus last. */
   private lastFocused: Element | null = null;
   private contentChanges?: MutationObserver;
+  private quietFocus?: AbortController;
   private openerElement: HTMLElement | null = null;
   private focusRestored = false;
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
@@ -230,8 +231,37 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
       if (!place) continue;
       if (!place.matches('button, [tabindex]')) place.tabIndex = -1;
       place.focus({ preventScroll: true });
-      if (this.document.activeElement === place) return;
+      if (this.document.activeElement !== place) continue;
+      if (this.untouchedOnTouchScreen()) this.hideRingUntilKey(place);
+      return;
     }
+  }
+
+  /**
+   * After a reload a browser cannot know how the page is used, and shows the ring to be safe: on a
+   * tablet the child would see a frame that nobody has asked for.
+   */
+  private untouchedOnTouchScreen(): boolean {
+    const view = this.document.defaultView;
+    return (
+      view?.navigator.userActivation?.hasBeenActive === false &&
+      !!view.matchMedia?.('(hover: none)').matches
+    );
+  }
+
+  /** The focus stays where it is, and the first key (a keyboard, a switch) shows it. */
+  private hideRingUntilKey(place: HTMLElement): void {
+    this.quietFocus?.abort();
+    const stop = (this.quietFocus = new AbortController());
+    place.setAttribute('data-quiet-focus', '');
+    this.document.addEventListener(
+      'keydown',
+      () => {
+        place.removeAttribute('data-quiet-focus');
+        stop.abort();
+      },
+      { capture: true, signal: stop.signal },
+    );
   }
 
   private inSight(element: Element): boolean {
@@ -386,6 +416,7 @@ export class ShowBoard implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.contentChanges?.disconnect();
+    this.quietFocus?.abort();
     this.clearCompletedViaHold();
     this.clearHoldTimers();
     this.clearHintTimer();

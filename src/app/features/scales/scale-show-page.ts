@@ -34,6 +34,7 @@ import { ScaleShow } from './scale-show';
       />
     } @else if (error()) {
       <div class="state-box">
+        <h1>Не вдалося відкрити шкалу</h1>
         <p role="alert">{{ error() }}</p>
         @if (fromKid()) {
           <a class="vs-btn" routerLink="/kid">Назад на дитячий екран</a>

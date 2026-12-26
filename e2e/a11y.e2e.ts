@@ -876,7 +876,7 @@ for (const theme of ['day', 'night', 'contrast']) {
     await page.getByRole('searchbox').fill('мяч');
     await expect(page.getByText('Знайдено дошок: 10')).toBeVisible();
     await expectNoSeriousViolations(page);
-    await page.getByRole('button', { name: 'Інші дії для «Дошка 1»' }).click();
+    await page.getByRole('button', { name: 'Інші дії для «Дошка 1 — Максим»' }).click();
     await page.getByRole('button', { name: 'Дублювати' }).click();
     await expect(page.getByRole('dialog', { name: 'Для кого копія?' })).toBeVisible();
     await expectNoSeriousViolations(page);

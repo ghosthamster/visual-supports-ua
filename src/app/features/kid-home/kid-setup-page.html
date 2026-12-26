@@ -166,7 +166,7 @@
               class="icon-btn quiet"
               [attr.data-move]="'up-' + tile.id"
               [disabled]="$first"
-              [attr.aria-label]="'Перемістити «' + tile.label + '» вище'"
+              [attr.aria-label]="'Перемістити «' + tile.name + '» вище'"
               (click)="move(i, i - 1)"
             >
               ↑
@@ -176,7 +176,7 @@
               class="icon-btn quiet"
               [attr.data-move]="'down-' + tile.id"
               [disabled]="$last"
-              [attr.aria-label]="'Перемістити «' + tile.label + '» нижче'"
+              [attr.aria-label]="'Перемістити «' + tile.name + '» нижче'"
               (click)="move(i, i + 1)"
             >
               ↓
@@ -184,8 +184,8 @@
             <button
               type="button"
               class="quiet remove"
-              [attr.aria-label]="'Прибрати «' + tile.label + '»'"
-              (click)="remove(tile.id, tile.label)"
+              [attr.aria-label]="'Прибрати «' + tile.name + '»'"
+              (click)="remove(tile.id, tile.name)"
             >
               Прибрати
             </button>
@@ -250,10 +250,10 @@
                   [disabled]="!added && isFull()"
                   [attr.aria-label]="
                     added
-                      ? 'Додано: дошка «' + entry.board.title + '»'
-                      : 'Додати дошку «' + entry.board.title + '»'
+                      ? 'Додано: дошка «' + entry.name + '»'
+                      : 'Додати дошку «' + entry.name + '»'
                   "
-                  (click)="toggleBoard(entry.board)"
+                  (click)="toggleBoard(entry.board, entry.name)"
                 >
                   {{ added ? 'Додано' : 'Додати' }}
                 </button>
@@ -301,10 +301,10 @@
                   [disabled]="!added && isFull()"
                   [attr.aria-label]="
                     added
-                      ? 'Додано: історія «' + entry.story.title + '»'
-                      : 'Додати історію «' + entry.story.title + '»'
+                      ? 'Додано: історія «' + entry.name + '»'
+                      : 'Додати історію «' + entry.name + '»'
                   "
-                  (click)="toggleStory(entry.story)"
+                  (click)="toggleStory(entry.story, entry.name)"
                 >
                   {{ added ? 'Додано' : 'Додати' }}
                 </button>

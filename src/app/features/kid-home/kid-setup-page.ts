@@ -17,6 +17,7 @@ import type { Board, Story } from '../../core/models';
 import type { Scale } from '../../core/scale';
 import { BoardRepository } from '../../core/services/board-repository';
 import { ScaleRepository } from '../../core/services/scale-repository';
+import { titleWithChild } from '../../core/services/record-utils';
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { StoryRepository } from '../../core/services/story-repository';
 import { TalkBoardRepository } from '../../core/services/talk-board-repository';
@@ -238,8 +239,31 @@ export class KidSetupPage {
     });
   });
 
+  /** By tile: the child of its board or story. */
+  private readonly tileChildren = computed(() => {
+    const names = this.profileNames();
+    const children = new Map<string, string>();
+    const add = (id: string, childProfileId = '') => {
+      const name = names.get(childProfileId);
+      if (name) children.set(id, name);
+    };
+    for (const { id, childProfileId } of this.boards() ?? []) {
+      add(createBoardTile(id).id, childProfileId);
+    }
+    for (const { id, childProfileId } of this.stories() ?? []) {
+      add(createStoryTile(id).id, childProfileId);
+    }
+    return children;
+  });
+
+  /** Copies for several children have one title, so here, and only here, a tile says whose it is. */
   protected readonly selectedTiles = computed(() =>
-    resolveKidTiles(this.choice.tiles(), this.sources()),
+    resolveKidTiles(this.choice.tiles(), this.sources()).map((tile) => {
+      const child = this.tileChildren().get(tile.id);
+      return child
+        ? { ...tile, name: `${tile.label} — ${child}`, subtitle: `${tile.subtitle} · ${child}` }
+        : { ...tile, name: tile.label };
+    }),
   );
 
   protected readonly unresolvedCount = computed(() =>
@@ -257,6 +281,7 @@ export class KidSetupPage {
     const list = this.boards() ?? [];
     return (profile ? list.filter((b) => b.childProfileId === profile) : list).map((board) => ({
       board,
+      name: titleWithChild(board.title, board, this.profiles()),
       tileId: createBoardTile(board.id).id,
       typeLabel: boardTypeLabel(board.type),
       profileName: board.childProfileId ? this.profileNames().get(board.childProfileId) : undefined,
@@ -269,6 +294,7 @@ export class KidSetupPage {
     const list = this.stories() ?? [];
     return (profile ? list.filter((s) => s.childProfileId === profile) : list).map((story) => ({
       story,
+      name: titleWithChild(story.title, story, this.profiles()),
       tileId: createStoryTile(story.id).id,
       pagesLabel: pageCountLabel(story.pages.length),
       profileName: story.childProfileId ? this.profileNames().get(story.childProfileId) : undefined,
@@ -322,7 +348,11 @@ export class KidSetupPage {
     return made
       .filter(({ item, tile }) => item.createdAt >= since && !this.selectedIds().has(tile.id))
       .sort((a, b) => b.item.createdAt - a.item.createdAt)
-      .map(({ item, tile, symbolId }) => ({ tile, symbolId, title: item.title }));
+      .map(({ item, tile, symbolId }) => ({
+        tile,
+        symbolId,
+        title: titleWithChild(item.title, item, this.profiles()),
+      }));
   });
 
   protected readonly pendingTimerTile = computed(() => createTimerTile(this.timerMinutes() * 60));
@@ -379,12 +409,12 @@ export class KidSetupPage {
     });
   }
 
-  protected toggleBoard(board: Board): void {
-    this.toggleTile(createBoardTile(board.id), board.title);
+  protected toggleBoard(board: Board, name: string): void {
+    this.toggleTile(createBoardTile(board.id), name);
   }
 
-  protected toggleStory(story: Story): void {
-    this.toggleTile(createStoryTile(story.id), story.title);
+  protected toggleStory(story: Story, name: string): void {
+    this.toggleTile(createStoryTile(story.id), name);
   }
 
   protected toggleTalk(board: TalkBoard): void {
@@ -452,7 +482,7 @@ export class KidSetupPage {
     if (actualFrom < 0 || actualTo < 0) return;
     const next = moveKidTile(current, actualFrom, actualTo);
     this.commit(next);
-    this.announcement.set(`«${moved.label}» тепер на позиції ${toIndex + 1} з ${resolved.length}.`);
+    this.announcement.set(`«${moved.name}» тепер на позиції ${toIndex + 1} з ${resolved.length}.`);
 
     const movingUp = toIndex < fromIndex;
     const preferred = movingUp

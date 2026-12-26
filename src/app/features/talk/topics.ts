@@ -85,6 +85,7 @@ export const TOPICS: Topic[] = [
     id: 'toilet',
     title: 'Туалет і гігієна',
     preview: 8,
+    keywords: ['привчання до горщика', 'на горщик', 'горшок'],
     words: [
       'піти в туалет',
       'допоможи',
