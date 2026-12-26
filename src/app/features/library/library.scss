@@ -63,6 +63,16 @@ small {
   /* No row of its own in the grid, but still a live region. */
   position: absolute;
 }
+.elsewhere {
+  color: var(--muted);
+  font-size: var(--text-sm, 1rem);
+
+  a {
+    display: inline;
+    padding: 0;
+    text-decoration: underline;
+  }
+}
 .search svg {
   position: absolute;
   width: 22px;

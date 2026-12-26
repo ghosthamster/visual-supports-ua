@@ -172,6 +172,11 @@
         <app-ready-topics-link [query]="query()" />
         <app-ready-stories-link [query]="query()" [childNames]="childNames()" />
       </div>
+      <p class="elsewhere">
+        Тут шукаємо ваші дошки, а також готові дошки, теми спілкування й історії.
+        <a routerLink="/timer">Таймер</a> і <a routerLink="/sets">набори карток</a> — у меню
+        «Більше», аркуші — у <a routerLink="/activities">«Завданнях»</a>.
+      </p>
     }
     @if (loadFailed()) {
       <p role="alert">

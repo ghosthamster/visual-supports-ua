@@ -3,6 +3,7 @@ import { type Navigation, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, type Observable, of, Subject, throwError } from 'rxjs';
 import type { Board, SymbolRecord } from '../../core/models';
 import { type BackupReason, BackupReminder } from '../../core/services/backup-reminder';
+import { MORE_NAV_ITEMS, PRIMARY_NAV_ITEMS } from '../../app';
 import { BoardRepository } from '../../core/services/board-repository';
 import { BoardShareService } from '../../core/services/board-share.service';
 import { ShareError, type SharePayload } from '../../core/share/board-share';
@@ -402,6 +403,28 @@ describe('Library', () => {
       ]);
       await found('qwertyuiop', []);
       await found('ранок', []);
+    });
+
+    it('says where the rest is, quietly and only when no own board was found', async () => {
+      const elsewhere = () => root.querySelector('.elsewhere');
+      expect(elsewhere()).toBeNull();
+      await found('qwertyuiop', []);
+      expect(elsewhere()!.closest('[role], [aria-live]')).toBeNull();
+      // The names are those of the navigation.
+      const label = (path: string) =>
+        [...PRIMARY_NAV_ITEMS, ...MORE_NAV_ITEMS].find((item) => item.path === path)!.label;
+      const names = [...elsewhere()!.querySelectorAll('a')].map((a) => [
+        a.getAttribute('href')!,
+        a.textContent!.toLowerCase(),
+      ]);
+      expect(names.map(([path]) => path)).toEqual(['/timer', '/sets', '/activities']);
+      expect(names[0][1]).toBe(label('/timer').toLowerCase());
+      expect(label('/sets')).toBe('Набори карток');
+      expect(names[1][1]).toBe('набори карток');
+      expect(label('/activities')).toBe('Завдання');
+      expect(names[2][1]).toBe('«завданнях»');
+      await found('ранок', []);
+      expect(elsewhere()).toBeNull();
     });
 
     it('opens the gallery with the search, which is not in the address', async () => {
