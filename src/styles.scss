@@ -85,9 +85,12 @@ a {
   outline-offset: var(--focus-ring-offset);
 }
 
-/* Show mode sets it after a reload on a touch screen, until the first key (`ShowBoard`). */
+/*
+ * Show mode sets it after a reload on a touch screen, until the first key (`ShowBoard`). Only the
+ * colour of the ring goes: a chosen level of a scale has an outline too, and forced colours keep the ring.
+ */
 [data-quiet-focus] {
-  outline: none !important;
+  --color-focus-ring: transparent;
 }
 
 .sr-only {

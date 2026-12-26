@@ -350,14 +350,25 @@ test('after a reload on a tablet the first card has no ring until a key is press
   ]);
   await page.goto('/board/one/show');
   const first = page.locator('app-board-view button.symbol-card').first();
-  const ring = () => first.evaluate((card) => getComputedStyle(card).outlineStyle);
+  const ring = () => first.evaluate((card) => getComputedStyle(card).outlineColor);
   for (const reload of [false, true]) {
     if (reload) await page.reload();
     await expect(first).toBeFocused();
-    expect(await ring()).toBe('none');
+    expect(await ring()).toBe('rgba(0, 0, 0, 0)');
   }
   await page.keyboard.press('Shift');
   await expect(first).toBeFocused();
-  expect(await ring()).toBe('solid');
+  expect(await ring()).toMatch(/^rgb\(/);
+
+  // Only the ring is hidden: a chosen level of a scale is seen by an outline of its own colour.
+  await page.goto('/scales/ready/voice/show');
+  const level = page.locator('.level-btn').first();
+  await expect(level).toBeFocused();
+  await level.tap();
+  await expect(level).toHaveAttribute('aria-pressed', 'true');
+  expect(await level.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+  expect(await level.evaluate((el) => getComputedStyle(el).outlineColor)).toBe(
+    await level.evaluate((el) => getComputedStyle(el.querySelector('.level-num')!).backgroundColor),
+  );
   await context.close();
 });
