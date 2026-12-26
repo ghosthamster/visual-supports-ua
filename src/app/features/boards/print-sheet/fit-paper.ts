@@ -24,8 +24,21 @@ export function fitPaperToScreen(): void {
     if (mm > 0) root.style.setProperty('--screen-mm', mm.toFixed(2));
   };
   measure();
+  const destroyed = inject(DestroyRef);
+  // A resized window is measured before it is drawn, so a sheet never flickers.
+  window.addEventListener('resize', measure);
+  destroyed.onDestroy(() => window.removeEventListener('resize', measure));
   if (typeof ResizeObserver === 'undefined') return;
-  const observer = new ResizeObserver(measure);
+  // The rest: a scroll bar, larger text. In the next frame, because a sheet of another size changes the
+  // height of the page, and a change of what is observed is an error («ResizeObserver loop») at once.
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(measure);
+  });
   observer.observe(root);
-  inject(DestroyRef).onDestroy(() => observer.disconnect());
+  destroyed.onDestroy(() => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+  });
 }

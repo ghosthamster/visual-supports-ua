@@ -125,3 +125,34 @@ test('320 px with 200 % text: the words of the ready stories stay whole', async 
   await expect.poll(() => brokenWords(tiles)).toEqual([]);
   await expect.poll(() => horizontalOverflow(page)).toBe(0);
 });
+
+test('a resized window fits the sheets again without an error of the observer', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const errors: string[] = ((window as unknown as { errors: string[] }).errors = []);
+    window.addEventListener('error', ({ message }) => errors.push(message));
+  });
+  for (const [url, sheet] of [
+    ['/sets/who-is-here', 'app-print-sheet, .print-sheet, .sheet'],
+    ['/timer', 'app-count-strip'],
+  ]) {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(url);
+    if (url === '/timer') await page.getByRole('button', { name: 'Відлік без хвилин' }).click();
+    await expect(page.locator(sheet).first()).toBeVisible();
+    const fitted = () =>
+      page.evaluate(() => {
+        const root = document.documentElement;
+        const gutter = 2.5 * parseFloat(getComputedStyle(root).fontSize);
+        const room = ((root.clientWidth - gutter) * 25.4) / 96;
+        return Math.abs(parseFloat(root.style.getPropertyValue('--screen-mm')) - room) < 0.1;
+      });
+    for (const width of [700, 500, 390, 320, 600, 900]) {
+      await page.setViewportSize({ width, height: 768 });
+      await expect.poll(fitted, { message: `${url} ${width}` }).toBe(true);
+    }
+    const errors = await page.evaluate(() => (window as unknown as { errors: string[] }).errors);
+    expect(errors, url).toEqual([]);
+  }
+});

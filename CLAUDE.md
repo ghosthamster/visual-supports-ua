@@ -109,6 +109,7 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
   - keep content away from the paper edge;
   - a preview shrinks to the screen with `fitPaperToScreen()` (`print-sheet/fit-paper.ts`) and unitless
     `calc()`: older browsers cannot divide a length by a length.
+    A `ResizeObserver` that changes the height of what it observes writes in the next frame, as there;
   - a job of different boards has one paper and is all portrait (`sharedPage` of `PrintSheet` turns a
     landscape sheet): Safari cannot mix orientations. The turned sheet fills
     the 190 × 275 mm of a portrait one exactly: WebKit prints a taller one on an extra sheet and
