@@ -86,7 +86,7 @@ export interface BoardStyle {
   boardColor: string;
   highContrast: boolean;
   /**
-   * Schedule and first-then only, for a pupil who reads: the cards show their words without the
+   * Schedule, week and first-then only, for a pupil who reads: the cards show their words without the
    * pictures, which stay on the board. Absent means pictures too, as in every older app.
    */
   wordsOnly?: boolean;

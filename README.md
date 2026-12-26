@@ -31,7 +31,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   cancelled or replaced: the old one stays in its place, crossed out with «Скасовано», the new one
   stands after it, on the screen and on paper. The list, «Зараз і далі» and «По одному кроку» also say
   «Замість … буде …». One button brings the usual plan back. For a
-  pupil who already reads, a schedule or a first-then board can show «Лише слова»: larger words without the
+  pupil who already reads, a schedule, a week or a first-then board can show «Лише слова»: larger words without the
   pictures, which stay on the board. Supports board sharing by file or short link (`/import`), plus A4, A5, A3,
   workbook-strip, and classroom-board print layouts.
 - **How to begin (`/start`, «Візуальний розклад: як почати»):** a short guide for adults new to visual

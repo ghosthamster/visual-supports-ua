@@ -23,6 +23,8 @@ import {
 } from '../../../core/week';
 import {
   BoardMode,
+  formatLabelCase,
+  normalizeFontName,
   resolveBoardFontStack,
   resolveItemImage,
   resolveItemLabel,
@@ -32,6 +34,7 @@ import {
 import { cancelledText, isCancelled } from '../../../core/plan-change';
 import { ScheduleBoard } from '../schedule-board/schedule-board';
 import { WeekPrint } from './week-print';
+import { widestWordEms } from '../label-fit';
 import { SymbolCard } from '../symbol-card/symbol-card';
 
 @Component({
@@ -71,6 +74,22 @@ export class WeekBoard {
   protected readonly cancelledText = cancelledText;
   protected readonly font = computed(() => resolveBoardFontStack(this.board().style.fontFamily));
   protected readonly columns = computed(() => weekColumns(this.board()));
+  /**
+   * Words only: up to which width of the editor, in rem, its columns are too narrow for the longest
+   * word. Up to there it shows one day at a time, as every week does up to 40rem.
+   */
+  protected readonly oneDay = computed(() => {
+    const { wordsOnly, fontFamily, letterCase } = this.board().style;
+    if (!wordsOnly) return null;
+    const font = normalizeFontName(fontFamily);
+    const words = this.board()
+      .items.filter((item) => item.symbolId)
+      .map((item) => formatLabelCase(this.label(item, this.symbolLabels()), letterCase));
+    const ems = Math.max(0, ...words.map((word) => widestWordEms(word, font)));
+    // 0.56rem letters in 96 % of the card's width; its frames, paddings and the gap take 2.3rem.
+    const rem = this.columns().length * (ems * 0.58 + 2.3) + 0.75;
+    return rem <= 40 ? null : rem <= 44 ? '44' : rem <= 50 ? '50' : 'always';
+  });
   protected readonly selected = computed(() => this.columns()[this.day()]);
   protected readonly schedule = computed<Board>(() => {
     const { index, items } = this.selected();

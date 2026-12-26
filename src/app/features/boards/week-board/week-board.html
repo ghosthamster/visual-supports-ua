@@ -54,6 +54,7 @@
   <div
     class="week"
     [class.weekdays]="columns().length === 5"
+    [attr.data-one-day]="oneDay()"
     [style.--days]="columns().length"
     [style.--board-raw-color]="style.boardColor"
     [style.font-family]="font()"
@@ -97,13 +98,17 @@
                 (j + 1) +
                 '. ' +
                 (isCancelled(item)
-                  ? cancelledText(label(item, symbolLabels()), style.labelPosition === 'above')
+                  ? cancelledText(
+                      label(item, symbolLabels()),
+                      style.wordsOnly || style.labelPosition === 'above'
+                    )
                   : label(item, symbolLabels()) || 'Обрати символ')
               "
               [empty]="!item.symbolId"
               [size]="style.symbolSize"
               [fontFamily]="style.fontFamily"
               [labelPosition]="style.labelPosition"
+              [wordsOnly]="!!style.wordsOnly"
               [letterCase]="style.letterCase"
               [done]="item.done"
               [cancelled]="isCancelled(item)"

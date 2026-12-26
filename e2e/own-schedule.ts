@@ -16,19 +16,21 @@ export interface ScheduleStep {
   replaces?: true;
 }
 
-/** Stores a schedule with photos, as the board editor would. Open a page of the app first. */
+/** Stores a schedule with photos, as the board editor would: a week with its `days`. Open a page of the app first. */
 export async function storeSchedule(
   page: Page,
   id: string,
   title: string,
   steps: ScheduleStep[],
   type: Board['type'] = 'schedule',
+  days?: Board['days'],
 ): Promise<void> {
   const now = Date.now();
   const board: Board = {
     id,
     type,
     title,
+    ...(days && { days }),
     items: steps.map(
       ({ label, heading, color, photo, recorded, done, cancelled, replaces }, i) => ({
         symbolId: photo ? `photo:${id}-${i}` : null,

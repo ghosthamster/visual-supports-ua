@@ -573,14 +573,18 @@ describe('validateSharePayload', () => {
     }
   });
 
-  it('takes «words only» for a schedule and a first-then board, and for no other', () => {
+  it('takes «words only» for a schedule, a week and a first-then board, and for no other', () => {
     for (const [type, kept] of [
       ['firstThen', true],
+      ['week', true],
       ['choice', undefined],
     ] as const) {
       const payload = raw();
       payload.board.type = type;
       payload.board.style.wordsOnly = true;
+      if (type === 'week') {
+        payload.board.days = [payload.board.items.length, 0, 0, 0, 0].map((count) => ({ count }));
+      }
       expect(validateSharePayload(payload).board.style.wordsOnly).toBe(kept);
     }
   });

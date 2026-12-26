@@ -99,6 +99,24 @@ span {
   -webkit-line-clamp: var(--lines);
   line-clamp: var(--lines);
 }
+/* Words only. */
+.word {
+  /* Room over and under for «Ї» and «у», which are higher than the line. */
+  padding: 0.12em 0.2mm;
+  &.cancelled {
+    text-decoration: line-through;
+  }
+}
+.cancel-word {
+  position: absolute;
+  bottom: 0.8mm;
+  padding: 0.05em 0.35em;
+  border: 0.25mm solid currentColor;
+  border-radius: 0.3em;
+  font-size: 7.5pt;
+  font-weight: 800;
+  line-height: 1.15;
+}
 .velcro-dot {
   position: absolute;
   bottom: 1mm;

@@ -13,6 +13,11 @@ import {
 } from '../board-ui.types';
 import { CancelMark } from '../cancel-mark';
 import { fitLabel, type LabelBox, type LabelFit } from '../label-fit';
+import { wordsPt } from '../small-paper-label';
+
+/** Words only: kept free over and under the word, for the velcro dot; for «Скасовано» too, more. */
+const DOT_ROOM_MM = 7;
+const CANCELLED_ROOM_MM = 10;
 
 /**
  * Room for a label beside the velcro dot: the 268 mm sheet and its 1 mm gaps shared by the days, less
@@ -44,8 +49,22 @@ function labelWidthMm(days: number, highContrast: boolean): number {
             <p>{{ column.note }}</p>
             @for (item of column.items; track $index) {
               @let caption = label(item, symbolLabels());
-              <div class="week-card" [class.above]="style.labelPosition === 'above'">
-                @if (image(item, symbolImages()); as src) {
+              @let alone = style.wordsOnly && caption;
+              <div class="week-card" [class.above]="!alone && style.labelPosition === 'above'">
+                @if (alone) {
+                  @let text = format(caption, style.letterCase);
+                  @let size = fitWord(text, isCancelled(item));
+                  <span
+                    class="word"
+                    [class.cancelled]="isCancelled(item)"
+                    [style.font-size.pt]="size.pt"
+                    [style.--lines]="size.lines"
+                    >{{ text }}</span
+                  >
+                  @if (isCancelled(item)) {
+                    &ngsp;<b class="cancel-word">{{ format(cancelledWord, style.letterCase) }}</b>
+                  }
+                } @else if (image(item, symbolImages()); as src) {
                   <div class="picture" [class.cancelled]="isCancelled(item)">
                     <img crossorigin="anonymous" [src]="src" [alt]="caption || 'Символ'" />
                     @if (isCancelled(item)) {
@@ -53,7 +72,7 @@ function labelWidthMm(days: number, highContrast: boolean): number {
                     }
                   </div>
                 }
-                @if (caption && style.labelPosition !== 'none') {
+                @if (!alone && caption && style.labelPosition !== 'none') {
                   @let text = format(caption, style.letterCase);
                   @let size = fit(text);
                   <span [style.font-size.pt]="size.pt" [style.--lines]="size.lines">{{
@@ -86,6 +105,25 @@ export class WeekPrint {
   protected readonly rows = computed(() =>
     Math.max(3, ...this.columns().map((day) => day.items.length)),
   );
+
+  /** A word that stands alone has the whole card, less the velcro dot's height over and under it. */
+  protected fitWord(text: string, cancelled: boolean): { pt: number; lines: number } {
+    const { fontFamily, highContrast } = this.board().style;
+    // The day's borders, its name and the note (week-print.scss); then the card's border and padding.
+    const cards = 160 - 2 * (highContrast ? 1.3 : 0.4) - 8 - (this.hasNotes() ? 11.5 : 0);
+    const card = cards / this.rows() - (highContrast ? 0.8 : 0.3) - 0.6;
+    const heightMm = card - (cancelled ? CANCELLED_ROOM_MM : DOT_ROOM_MM);
+    const pt = wordsPt(text, normalizeFontName(fontFamily), {
+      // The label's own 3.2 mm at each side are free here: the dot is lower than the word.
+      widthMm: labelWidthMm(this.columns().length, highContrast) + 6,
+      heightMm,
+      maxPt: 24,
+      floorPt: 6,
+    });
+    // A text too long even at the smallest size may use the free room before it is cut.
+    const lines = Math.floor(((card - 1) * 72) / 25.4 / (pt * 1.15));
+    return { pt, lines };
+  }
 
   /** Fewer lessons leave room for bigger labels; narrow columns and long words need smaller ones. */
   protected fit(text: string): LabelFit {
