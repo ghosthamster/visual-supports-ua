@@ -54,16 +54,16 @@
   }
 
   <div class="sets-grid">
-    @for (item of visible(); track item.preset.id) {
-      <a class="set-tile" [routerLink]="['/sets', item.preset.id]">
+    @for (item of visible(); track item.id) {
+      <a class="set-tile" [routerLink]="['/sets', item.id]">
         <div class="preview-grid" aria-hidden="true">
-          @for (card of item.previewCards; track card.id) {
+          @for (picture of item.pictures; track picture) {
             <span class="preview-frame">
               <img
                 crossorigin="anonymous"
                 loading="lazy"
                 class="preview-img"
-                [src]="card.imageUrl"
+                [src]="picture"
                 [alt]="''"
                 appHideBroken
               />
@@ -73,10 +73,10 @@
 
         <div class="tile-body">
           <div class="tile-head">
-            <h2 class="tile-title">{{ item.preset.titleUk }}</h2>
+            <h2 class="tile-title">{{ item.title }}</h2>
             <span class="tile-count">{{ item.countLabel }}</span>
           </div>
-          <p class="tile-description">{{ item.preset.descriptionUk }}</p>
+          <p class="tile-description">{{ item.description }}</p>
           <span class="tile-cta" aria-hidden="true">
             Налаштувати і друкувати
             <svg

@@ -1,0 +1,106 @@
+@let size = layout();
+
+<div class="page no-print">
+  <a routerLink="/sets" class="back-link">← Усі набори</a>
+  <h1>{{ text.titleUk }}</h1>
+  <p>
+    {{ text.descriptionUk }} Кожна дитина щоранку знаходить свою картку й переносить її на «У
+    школі».
+  </p>
+  <p class="privacy">
+    Вводити імена чи додавати фото тут не треба: ви пишете й клеїте їх на папері, а застосунок
+    нічого не зберігає.
+  </p>
+
+  <div class="controls">
+    <label>
+      Скільки дітей
+      <select class="vs-control" [ngModel]="count()" (ngModelChange)="count.set($event)">
+        @for (value of counts; track value) {
+          <option [ngValue]="value">{{ value }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Літери
+      <select class="vs-control" [ngModel]="letterCase()" (ngModelChange)="letterCase.set($event)">
+        <option value="upper">ВЕЛИКІ</option>
+        <option value="lower">малі</option>
+        <option value="asTyped">Як у реченні</option>
+      </select>
+    </label>
+    <label>
+      Шрифт
+      <select class="vs-control" [ngModel]="font()" (ngModelChange)="font.set($event)">
+        @for (option of fonts; track option.value) {
+          <option [value]="option.value">{{ option.labelUk }}</option>
+        }
+      </select>
+    </label>
+    <button type="button" class="vs-btn" aria-describedby="print-hint" (click)="print()">
+      Друкувати
+    </button>
+    <app-print-hint />
+  </div>
+  <p role="status">
+    Картка {{ size.card.width }} × {{ size.card.height }} мм, місце для фото —
+    {{ size.photo.width }} × {{ size.photo.height }} мм.
+  </p>
+  <p>Дітей більше ніж 12? Надрукуйте два комплекти й повісьте аркуші поруч.</p>
+
+  <section aria-labelledby="who-is-here-steps">
+    <h2 id="who-is-here-steps">Як користуватися</h2>
+    <ol>
+      @for (step of steps; track step) {
+        <li>{{ step }}</li>
+      }
+    </ol>
+  </section>
+
+  <h2>Що надрукується: аркуш із місцями й аркуш із картками</h2>
+</div>
+
+<!-- Side by side as elements: a sheet that is the last child of its parent asks for no new page. -->
+<div
+  class="sheets"
+  lang="uk"
+  [style.font-family]="fontStack()"
+  [style.--columns]="size.columns"
+  [style.--card-w.mm]="size.card.width"
+  [style.--card-h.mm]="size.card.height"
+  [style.--place-w.mm]="size.place.width"
+  [style.--place-h.mm]="size.place.height"
+  [style.--photo-w.mm]="size.photo.width"
+  [style.--photo-h.mm]="size.photo.height"
+>
+  <app-print-sheet [showCutMarks]="false" [matchPrintLayout]="true">
+    <div class="field">
+      <p class="field-title">{{ title() }}</p>
+      @for (zone of zones(); track zone.id) {
+        <div class="zone" [class]="'zone--' + zone.id">
+          <div class="zone-name">
+            <img crossorigin="anonymous" [src]="zone.imageUrl" alt="" appHideBroken />
+            <span>{{ zone.label }}</span>
+          </div>
+          <div class="places" aria-hidden="true">
+            @for (child of children(); track child) {
+              <span class="place"></span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </app-print-sheet>
+  <app-print-sheet
+    attribution=""
+    [showVelcroDots]="false"
+    [matchPrintLayout]="true"
+    [isLast]="true"
+  >
+    <div class="cards" aria-hidden="true">
+      @for (child of children(); track child) {
+        <span class="card"><span class="photo"></span></span>
+      }
+    </div>
+  </app-print-sheet>
+</div>

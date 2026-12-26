@@ -173,6 +173,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Card sets (`/sets`, «Набори карток»):** **63 ready-made printable card sets** with S/M/L
   sizes, borders coloured by word type (Fitzgerald key), and cut/key-ring guides. Words added to a
   set or switched off in it are remembered on the device; «Повернути початковий набір» resets it.
+  «Хто сьогодні в класі» (`/sets/who-is-here`) prints a field with the places «У школі» and «Не в школі»
+  and blank cards for 4–12 children, for the morning circle: photos and names go on the paper only.
   For a classroom: «Правила класу», «Прохання на уроці» (desk cards), «Предмети НУШ: 1–4 класи» and «Підписи для
   полиць і зон класу».
 - **Classroom & child tools:** visual timer (`/timer`, goes on after a reload; its second mode «Відлік без хвилин» is a 5-4-3-2-1 or 3-2-1
