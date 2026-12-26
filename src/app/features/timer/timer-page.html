@@ -72,19 +72,6 @@
             </button>
           }
         </div>
-        <div class="advice">
-          <h2>Як показувати</h2>
-          <ul>
-            <li>На початку скажіть, що буде далі: «Ще п’ять, а потім обід».</li>
-            <li>
-              Щоб забрати квадратик, утримуйте кнопку «Забрати». Від дотиків дитини нічого не
-              зникає.
-            </li>
-            <li>Час між квадратиками може бути різний. Ще не пора? Просто почекайте довше.</li>
-            <li>Не додавайте квадратиків і не лякайте відліком: це підказка, а не покарання.</li>
-            <li>Коли квадратики скінчилися, одразу переходьте до того, що обіцяли.</li>
-          </ul>
-        </div>
       </fieldset>
     } @else {
       <fieldset class="group">
@@ -148,6 +135,29 @@
         </div>
         <p class="total" role="status">Тривалість: {{ durationText() }}</p>
       </fieldset>
+    }
+
+    <!-- Right after the one choice that matters; all that follows is optional. -->
+    <button type="submit" class="start vs-btn" aria-describedby="start-note" #startButton>
+      {{ counting() ? 'Почати відлік' : 'Запустити таймер' }}
+    </button>
+    <p id="start-note" class="note">
+      Нижче — за бажанням: колір, картинка «Що потім?» і звук. Вибране там теж діє.
+    </p>
+
+    @if (counting()) {
+      <section class="group advice" aria-labelledby="advice-title">
+        <h2 id="advice-title">Як показувати</h2>
+        <ul>
+          <li>На початку скажіть, що буде далі: «Ще п’ять, а потім обід».</li>
+          <li>
+            Щоб забрати квадратик, утримуйте кнопку «Забрати». Від дотиків дитини нічого не зникає.
+          </li>
+          <li>Час між квадратиками може бути різний. Ще не пора? Просто почекайте довше.</li>
+          <li>Не додавайте квадратиків і не лякайте відліком: це підказка, а не покарання.</li>
+          <li>Коли квадратики скінчилися, одразу переходьте до того, що обіцяли.</li>
+        </ul>
+      </section>
     }
 
     <fieldset class="group">
@@ -268,10 +278,6 @@
         </span>
       </label>
     </fieldset>
-
-    <button type="submit" class="start vs-btn" #startButton>
-      {{ counting() ? 'Почати відлік' : 'Запустити таймер' }}
-    </button>
   </form>
 
   @if (counting()) {

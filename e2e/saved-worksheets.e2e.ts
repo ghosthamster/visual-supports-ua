@@ -143,10 +143,11 @@ test('a change in another tab comes here; two changes keep both versions', async
     .toEqual(['Мої пари', 'Чужі пари']);
 });
 
-test('a double tap on a phone saves once and does not shuffle the opened worksheet', async ({
+test('a double tap on a tablet saves once and does not shuffle the opened worksheet', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 740 });
+  // On a phone the actions stand below the kinds, so another place of the new page is under the finger.
+  await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/activities');
   const keep = button(page, 'Зберегти завдання');
   await expect(keep).toBeVisible();

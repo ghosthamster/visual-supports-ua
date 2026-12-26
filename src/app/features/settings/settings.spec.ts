@@ -307,6 +307,9 @@ describe('Settings', () => {
       /соціальних історій —\s*4, дошок спілкування —\s*5, шкал —\s*6, паспортів дітей —\s*2, наборів на брелок —\s*4/,
     );
     expect(dialog().textContent).toContain('нічого не видалить на цьому пристрої');
+    expect(dialog().textContent!.replace(/\s+/g, ' ')).toContain(
+      'Профілі дітей, яких тут немає, додамо. Ваші налаштування, наявні профілі й назви картинок не зміняться.',
+    );
     expect(backup.importBackup).not.toHaveBeenCalled();
     await click('Об’єднати');
     expect(backup.importBackup).toHaveBeenCalledWith(file, 'merge', 'newer');

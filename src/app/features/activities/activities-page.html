@@ -1,80 +1,7 @@
 <header class="toolbar no-print">
   <h1>Завдання</h1>
-  @if (ready() && listReady()) {
-    <div class="actions">
-      @if (session) {
-        <a class="vs-btn vs-btn--secondary" routerLink="/activities">До всіх завдань</a>
-      }
-      @if (!['colour', 'trace', 'work'].includes(config().kind)) {
-        <button
-          type="button"
-          class="vs-btn vs-btn--secondary"
-          (click)="shuffle()"
-          [disabled]="!result().pages.length"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="22"
-            height="22"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path
-              d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3"
-            />
-          </svg>
-          Перемішати ще раз
-        </button>
-      }
-      @if (!session) {
-        <button
-          type="button"
-          class="vs-btn vs-btn--secondary"
-          [attr.aria-disabled]="saving() || null"
-          (click)="save($event)"
-        >
-          Зберегти завдання
-        </button>
-      } @else {
-        <button
-          type="button"
-          class="vs-btn vs-btn--quiet"
-          [disabled]="!options().title.trim()"
-          (click)="share.open()"
-        >
-          Поділитися
-        </button>
-      }
-      <button
-        type="button"
-        class="vs-btn vs-btn--secondary"
-        [attr.aria-describedby]="canPrint() ? 'print-hint' : 'print-hint print-block'"
-        (click)="print()"
-        [disabled]="!canPrint()"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="22"
-          height="22"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z" />
-        </svg>
-        Друкувати
-      </button>
-      @if (!session) {
-        <a class="vs-btn vs-btn--quiet" routerLink="/import">Відкрити надіслане</a>
-      }
-    </div>
-    <app-print-hint />
+  @if (ready() && listReady() && !kindsFirst()) {
+    <ng-container *ngTemplateOutlet="actions" />
   }
 </header>
 <app-share-dialog #share class="no-print" [worksheet]="content()" />
@@ -107,9 +34,6 @@
       <p role="status">{{ session.note() }}</p>
     </div>
   } @else {
-    @if (saveError()) {
-      <p class="save-error no-print" role="alert" appRevealAlert>{{ saveError() }}</p>
-    }
     <app-saved-worksheets class="no-print" [sheets]="savedSheets()" [failed]="savedFailed()" />
     <div class="types no-print" role="group" aria-label="Вид завдання">
       @for (item of types; track item.id) {
@@ -124,6 +48,14 @@
         </button>
       }
     </div>
+    @if (kindsFirst()) {
+      <div class="toolbar toolbar--below no-print">
+        <ng-container *ngTemplateOutlet="actions" />
+      </div>
+    }
+    @if (saveError()) {
+      <p class="save-error no-print" role="alert" appRevealAlert>{{ saveError() }}</p>
+    }
   }
 
   <div class="workspace">
@@ -858,3 +790,80 @@
 } @else {
   <p role="status">Завантажуємо малюнки…</p>
 }
+
+<ng-template #actions>
+  <div class="actions" #actionRow>
+    @if (session) {
+      <a class="vs-btn vs-btn--secondary" routerLink="/activities">До всіх завдань</a>
+    }
+    @if (!['colour', 'trace', 'work'].includes(config().kind)) {
+      <button
+        type="button"
+        class="vs-btn vs-btn--secondary"
+        (click)="shuffle()"
+        [disabled]="!result().pages.length"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3"
+          />
+        </svg>
+        Перемішати ще раз
+      </button>
+    }
+    @if (!session) {
+      <button
+        type="button"
+        class="vs-btn vs-btn--secondary"
+        [attr.aria-disabled]="saving() || null"
+        (click)="save($event)"
+      >
+        Зберегти завдання
+      </button>
+    } @else {
+      <button
+        type="button"
+        class="vs-btn vs-btn--quiet"
+        [disabled]="!options().title.trim()"
+        (click)="share.open()"
+      >
+        Поділитися
+      </button>
+    }
+    <button
+      type="button"
+      class="vs-btn vs-btn--secondary"
+      [attr.aria-describedby]="canPrint() ? 'print-hint' : 'print-hint print-block'"
+      (click)="print()"
+      [disabled]="!canPrint()"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="22"
+        height="22"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z" />
+      </svg>
+      Друкувати
+    </button>
+    @if (!session) {
+      <a class="vs-btn vs-btn--quiet" routerLink="/import">Відкрити надіслане</a>
+    }
+  </div>
+  <app-print-hint />
+</ng-template>

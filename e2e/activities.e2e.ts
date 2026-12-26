@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { TRACING_ADVANCES } from '../src/app/features/activities/tracing';
 import { GAME_TOPICS } from '../src/app/features/games/game-topics';
 import { brokenWords, COLOUR_PNG, expect, horizontalOverflow, test } from './fixtures';
@@ -1210,4 +1210,58 @@ test('connect: prevent printing a custom label across adjacent rows', async ({ p
   await expect(print).toBeDisabled();
   await page.locator('.pictures .thumb').first().click();
   await expect(print).toBeEnabled();
+});
+
+test('on a phone the kind of worksheet comes before the actions; a wide screen has them on top', async ({
+  page,
+}) => {
+  const kinds = page.getByRole('group', { name: 'Вид завдання' });
+  const print = page.getByRole('button', { name: 'Друкувати', exact: true });
+  /** The place on the screen and in the page agree, so the keyboard goes from top to bottom. */
+  const expectOrder = async (first: Locator, second: Locator) => {
+    await expect(first).toBeVisible();
+    await expect(second).toBeVisible();
+    const later = await second.elementHandle();
+    await expect
+      .poll(() =>
+        first.evaluate(
+          (a, b) =>
+            !!(a.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+            a.getBoundingClientRect().bottom <= b!.getBoundingClientRect().top,
+          later,
+        ),
+      )
+      .toBe(true);
+  };
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/activities');
+    await expectOrder(kinds, print);
+    // The first choice is there without scrolling.
+    await expect(kinds.getByRole('button').first()).toBeInViewport({ ratio: 1 });
+  }
+  // The sheet is narrower than a wide screen: printing moves nothing and keeps the focus.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expectOrder(print, kinds);
+  await expect(print).toBeEnabled();
+  await print.focus();
+  await page.pdf({ format: 'A4' });
+  await expect(print).toBeFocused();
+  await expectOrder(print, kinds);
+
+  // A turned tablet draws the row anew at its other place, and the focus goes along.
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expectOrder(kinds, print);
+  await expect(print).toBeFocused();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expectOrder(print, kinds);
+  await expect(print).toBeFocused();
+
+  // A saved worksheet has no choice of the kind: its actions stay on top.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectOrder(kinds, print);
+  await page.getByRole('button', { name: 'Зберегти завдання' }).click();
+  await page.waitForURL(/\/activities\/[^/]+$/);
+  await expectOrder(print, page.getByLabel('Назва завдання'));
+  await expect(kinds).toHaveCount(0);
 });

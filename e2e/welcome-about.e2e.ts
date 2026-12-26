@@ -8,7 +8,6 @@ test.describe('first-visit welcome and /about', () => {
     const hero = page.locator('app-welcome-hero');
     await expect(hero).toBeVisible();
     await expect(hero.getByRole('button', { name: /Створити дошку/ })).toBeVisible();
-    await expect(hero.getByRole('button', { name: /Взяти готовий шаблон/ })).toBeVisible();
     await expect(hero.getByRole('link', { name: /Надрукувати картки/ })).toHaveAttribute(
       'href',
       '/sets',
@@ -20,8 +19,12 @@ test.describe('first-visit welcome and /about', () => {
       '/settings#backup',
     );
 
-    await hero.getByRole('button', { name: /Взяти готовий шаблон/ }).click();
-    await expect(page.getByRole('heading', { name: 'Готові шаблони' })).toBeInViewport();
+    // All ready boards, with the search and the filters, not the few on the home page.
+    await hero.getByRole('link', { name: /Взяти готовий шаблон/ }).click();
+    await page.waitForURL('**/templates');
+    await expect(page.getByRole('heading', { level: 1, name: 'Готові дошки' })).toBeInViewport();
+    await expect(page.getByRole('searchbox', { name: 'Пошук готових дошок' })).toBeVisible();
+    await page.goBack();
 
     await hero.getByRole('button', { name: 'Сховати привітання' }).click();
     await expect(hero).toBeHidden();

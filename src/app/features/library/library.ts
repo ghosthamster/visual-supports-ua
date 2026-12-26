@@ -396,8 +396,8 @@ export class Library {
     this.welcomeState.dismiss();
   }
 
-  protected scrollToSection(sectionId: 'create' | 'ready'): void {
-    const heading = this.document.getElementById(sectionId);
+  protected scrollToCreate(): void {
+    const heading = this.document.getElementById('create');
     const section = heading?.closest('section') ?? heading;
     if (!section) return;
     const win = this.document.defaultView;

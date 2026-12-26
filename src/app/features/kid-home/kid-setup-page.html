@@ -139,6 +139,12 @@
         }
       }
     </div>
+  } @else if (choice.loaded() && !choice.failed() && !profiles().length) {
+    <p>
+      На пристрої кілька дітей? Додайте профілі в
+      <a class="text-link" routerLink="/settings" fragment="profiles">«Налаштуваннях»</a>, і для
+      кожної дитини можна буде вибрати свої плитки.
+    </p>
   }
 
   @if (unresolvedCount() > 0) {

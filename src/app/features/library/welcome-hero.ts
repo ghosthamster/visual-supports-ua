@@ -13,6 +13,5 @@ import { RouterLink } from '@angular/router';
 })
 export class WelcomeHero {
   readonly createBoard = output<void>();
-  readonly useTemplate = output<void>();
   readonly dismiss = output<void>();
 }
