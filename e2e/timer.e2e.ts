@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { brokenWords, expect, test } from './fixtures';
 import { launchKidScreen } from './kid-helpers';
 
 test.describe('visual timer', () => {
@@ -288,4 +288,15 @@ test('Enter in the picture search or on a colour does not start the timer', asyn
   // The button still does, also by keyboard.
   await page.getByRole('button', { name: 'Запустити таймер' }).press('Enter');
   await expect(page.getByRole('dialog', { name: /Таймер/ })).toBeVisible();
+});
+
+test('the names of the colours stay whole at every width', async ({ page }) => {
+  await page.goto('/timer');
+  const names = page.locator('.color-name');
+  await expect(names).toHaveCount(4);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 420, 440, 480, 700, 844, 890, 1024]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect.poll(() => brokenWords(names), { message: String(width) }).toEqual([]);
+  }
 });
