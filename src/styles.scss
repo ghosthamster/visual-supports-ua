@@ -85,6 +85,11 @@ a {
   outline-offset: var(--focus-ring-offset);
 }
 
+/* Show mode sets it after a reload on a touch screen, until the first key (`ShowBoard`). */
+[data-quiet-focus] {
+  outline: none !important;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

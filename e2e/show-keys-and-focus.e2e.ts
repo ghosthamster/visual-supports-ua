@@ -324,3 +324,40 @@ test('a tap gets no ring around the heading and never the keyboard of a phone', 
   );
   await context.close();
 });
+
+test('after a reload on a tablet the first card has no ring until a key is pressed', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'uk-UA',
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 1024, height: 768 },
+  });
+  const page = await context.newPage();
+  // Every `evaluate` of Playwright counts as a gesture, and one may come before the app is ready.
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: false } }),
+  );
+  await page.route(/arasaac/, (route) => route.abort());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Мої дошки' })).toBeVisible();
+  await storeSchedule(page, 'one', 'Ранок', [
+    { label: 'Сніданок', photo: true },
+    { label: 'Школа', photo: true },
+  ]);
+  await page.goto('/board/one/show');
+  const first = page.locator('app-board-view button.symbol-card').first();
+  const ring = () => first.evaluate((card) => getComputedStyle(card).outlineStyle);
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await expect(first).toBeFocused();
+    expect(await ring()).toBe('none');
+  }
+  await page.keyboard.press('Shift');
+  await expect(first).toBeFocused();
+  expect(await ring()).toBe('solid');
+  await context.close();
+});
