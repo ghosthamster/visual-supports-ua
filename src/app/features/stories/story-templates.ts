@@ -1,4 +1,4 @@
-import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
+import { findPin } from '../../data/vocabulary-pins';
 
 export interface StoryTemplatePage {
   /** 1–2 curated VOCABULARY_UK labels with pinned ARASAAC pictograms. */
@@ -1985,7 +1985,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
 ];
 
 export function storyTemplatePinnedId(word: string): number | undefined {
-  return resolveVocabularyEntry(word)?.arasaacId;
+  return findPin(word)?.arasaacId;
 }
 
 export function storyTemplateWords(template: StoryTemplate): string[] {

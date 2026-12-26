@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { assertNoEagerDatabase, chunksFor, inject, ROUTE_ENTRIES, run } from './preload-chunks.mjs';
+import {
+  assertNoEagerDatabase,
+  assertNoWordIndex,
+  chunksFor,
+  inject,
+  ROUTE_ENTRIES,
+  run,
+  WORD_INDEX,
+} from './preload-chunks.mjs';
 
 const outputs = {
   'main-AAA.js': { imports: [{ path: 'chunk-lib.js', kind: 'dynamic-import' }] },
@@ -55,8 +63,21 @@ test('the build fails when the first download contains the database library', ()
   assert.throws(() => assertNoEagerDatabase(build('import-statement')), /database library/);
 });
 
-test('every route entry exists in the source tree', async () => {
-  const { existsSync } = await import('node:fs');
+test('the build fails when the home page or the timer downloads the word index', () => {
+  const build = {
+    'chunk-a.js': { inputs: {} },
+    'chunk-pins.js': { inputs: { [WORD_INDEX]: {} } },
+  };
+  // After a rename the check would find nothing and always pass.
+  assert.ok(existsSync(WORD_INDEX), `missing source file ${WORD_INDEX}`);
+  assertNoWordIndex(build, { '/': ['chunk-a.js'], '/timer': ['chunk-a.js'] });
+  assert.throws(
+    () => assertNoWordIndex(build, { '/': ['chunk-a.js'], '/timer': ['chunk-pins.js'] }),
+    /timer downloads the word index/,
+  );
+});
+
+test('every route entry exists in the source tree', () => {
   for (const entries of Object.values(ROUTE_ENTRIES)) {
     for (const file of entries) assert.ok(existsSync(file), `${file} is missing`);
   }
