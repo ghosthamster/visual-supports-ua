@@ -43,10 +43,11 @@ test('boards', async ({ page }) => {
     { id: 'choice', type: 'choice', count: 4 },
     { id: 'token', type: 'token', count: 5 },
     { id: 'list', type: 'schedule', count: 6, style: { showDoneColumn: true } },
+    { id: 'words', type: 'schedule', count: 3, style: { wordsOnly: true } },
     { id: 'wide', type: 'schedule', count: 5, style: { printFormat: 'whiteboard' } },
     { id: 'strips', type: 'token', count: 5, style: { printFormat: 'workbook' } },
   ]);
-  for (const id of ['first', 'choice', 'token', 'list', 'wide', 'strips']) {
+  for (const id of ['first', 'choice', 'token', 'list', 'words', 'wide', 'strips']) {
     await page.goto(`/board/${id}/print`);
     await expectSameInThemes(page, '.print-sheet app-symbol-card');
   }

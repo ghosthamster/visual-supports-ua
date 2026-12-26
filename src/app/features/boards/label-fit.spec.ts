@@ -1,5 +1,12 @@
 import { TOPICS } from '../talk/topics';
-import { fitLabel, type LabelBox } from './label-fit';
+import {
+  emsForLines,
+  fitLabel,
+  textEms,
+  textLines,
+  widestWordEms,
+  type LabelBox,
+} from './label-fit';
 
 const box = (over: Partial<LabelBox> = {}): LabelBox => ({
   widthMm: 26.4,
@@ -73,5 +80,23 @@ describe('fitLabel', () => {
     const words = TOPICS.flatMap((topic) => topic.words);
     const cell = box({ widthMm: 25.4, maxPt: 12, lines: 3 });
     expect(words.filter((word) => !fitLabel(word, cell).fits)).toEqual([]);
+  });
+});
+
+describe('emsForLines', () => {
+  it('finds the narrowest box for each number of lines', () => {
+    const text = 'взяти з собою теплу ковдру';
+    expect(emsForLines(text, 'Nunito', 1)).toBeCloseTo(textEms(text, 'Nunito'), 1);
+    for (const lines of [1, 2, 3, 4]) {
+      const ems = emsForLines(text, 'Nunito', lines);
+      expect(textLines(text, 'Nunito', ems)).toBeLessThanOrEqual(lines);
+      if (ems > widestWordEms(text, 'Nunito')) {
+        expect(textLines(text, 'Nunito', ems - 0.1)).toBeGreaterThan(lines);
+      }
+    }
+  });
+
+  it('never goes below the longest word', () => {
+    expect(emsForLines('Їмо', 'Andika', 3)).toBe(widestWordEms('Їмо', 'Andika'));
   });
 });

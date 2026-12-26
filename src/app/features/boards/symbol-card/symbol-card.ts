@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,13 +24,14 @@ import {
   SYMBOL_SIZES,
 } from '../board-ui.types';
 import { pickReadableTextColor } from '../color-contrast';
-import { filledCardText, smallPaperLabel } from '../small-paper-label';
+import { emsForLines, widestWordEms } from '../label-fit';
+import { filledCardText, smallPaperLabel, wordCardPt } from '../small-paper-label';
 
 @Component({
   selector: 'app-symbol-card',
-  imports: [CancelMark],
+  imports: [CancelMark, NgTemplateOutlet],
   templateUrl: './symbol-card.html',
-  styleUrl: './symbol-card.scss',
+  styleUrls: ['./symbol-card.scss', './word-card.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:online)': 'retryPicture()',
@@ -96,6 +98,12 @@ export class SymbolCard implements OnDestroy {
    * no picture tile and no «?» placeholder. Has no effect on an empty slot.
    */
   readonly labelOnly = input<boolean>(false);
+
+  /**
+   * A board of words only: the word stands alone and larger, wherever the label was. A card without
+   * any word keeps its picture, so that it is never blank.
+   */
+  readonly wordsOnly = input<boolean>(false);
 
   /** Emitted when an empty slot is tapped, or when a card is tapped in edit mode. */
   readonly pick = output<void>();
@@ -175,11 +183,19 @@ export class SymbolCard implements OnDestroy {
   /** Stands in for the picture where the card shows no label. */
   protected readonly missingWord = computed(() => (this.hasLabel() ? '' : this.formattedLabel()));
 
+  protected readonly wordAlone = computed(
+    () => this.wordsOnly() && !this.isEmpty() && !!this.label().trim(),
+  );
+
   /** On paper a card without its picture is its label alone, not a label under an empty box. */
   protected readonly showsPicture = computed(
     () =>
       this.isEmpty() ||
-      !(this.labelOnly() || (this.mode() === 'print' && this.hasLabel() && this.pictureFailed())),
+      !(
+        this.wordAlone() ||
+        this.labelOnly() ||
+        (this.mode() === 'print' && this.hasLabel() && this.pictureFailed())
+      ),
   );
 
   protected readonly isInteractive = computed(
@@ -208,15 +224,45 @@ export class SymbolCard implements OnDestroy {
     formatLabelCase(this.heading().trim(), this.letterCase()),
   );
 
+  /** Print only: the size of a word that stands alone. */
+  protected readonly wordPt = computed(() => {
+    if (!this.wordAlone() || this.mode() !== 'print') return null;
+    return wordCardPt({
+      cardMm: this.cardMm(),
+      font: normalizeFontName(this.fontFamily()),
+      label: this.formattedLabel(),
+      scale: this.printScale() ?? 1,
+    });
+  });
+
+  /**
+   * On the screen: how wide a box must be, in ems, for the word to take one line, two and so on, and
+   * for its longest part. The styles find the largest size from it.
+   */
+  protected readonly wordFit = computed(() => {
+    if (!this.wordAlone()) return null;
+    const font = normalizeFontName(this.fontFamily());
+    const label = this.formattedLabel();
+    const lines = [1, 2, 3, 4].map((n) => Math.max(1, emsForLines(label, font, n)));
+    return { longest: Math.max(1, widestWordEms(label, font)), lines };
+  });
+
+  private readonly cardMm = computed(
+    () => this.printMm() ?? SYMBOL_SIZES.find((spec) => spec.size === this.size())!.printMm,
+  );
+
   protected readonly textSizes = computed(() => {
     const scale = this.printScale();
     const printMm = this.printMm();
     if (this.mode() !== 'print' || scale === null || (scale >= 1 && printMm === null)) return null;
     const size = this.size();
     const card = {
-      cardMm: printMm ?? SYMBOL_SIZES.find((spec) => spec.size === size)!.printMm,
+      cardMm: this.cardMm(),
       font: normalizeFontName(this.fontFamily()),
-      label: this.isEmpty() || this.labelPosition() === 'none' ? '' : this.formattedLabel(),
+      label:
+        this.isEmpty() || this.wordAlone() || this.labelPosition() === 'none'
+          ? ''
+          : this.formattedLabel(),
       heading: this.formattedHeading(),
       labelOnly: !this.showsPicture(),
       scale,

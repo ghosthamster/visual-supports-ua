@@ -103,7 +103,14 @@ export function printedBoxes(page: Page, selector: string): Promise<PrintedBox[]
   return page.locator(selector).evaluateAll((elements) =>
     elements.map((element) => {
       const { width, height } = element.getBoundingClientRect();
-      const zoom = (element as unknown as { currentCSSZoom: number }).currentCSSZoom;
+      // WebKit has no `currentCSSZoom`.
+      let zoom = (element as unknown as { currentCSSZoom?: number }).currentCSSZoom ?? 0;
+      if (!zoom) {
+        zoom = 1;
+        for (let up: Element | null = element; up; up = up.parentElement) {
+          zoom *= parseFloat(getComputedStyle(up).zoom) || 1;
+        }
+      }
       const round = (value: number) => Math.round(value * 10) / 10;
       return {
         text: element.textContent!.trim(),

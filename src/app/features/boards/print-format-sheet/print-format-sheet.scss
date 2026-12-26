@@ -140,3 +140,10 @@ footer {
 .workbook-strip .cell:has(.step-number) ::ng-deep .card-label--above {
   padding-inline: 4.5mm;
 }
+// The same for a word that stands alone.
+.cell:has(.step-number) ::ng-deep .card-word {
+  margin-top: 7mm;
+}
+.workbook-strip .cell:has(.step-number) ::ng-deep .card-word {
+  margin-top: 3mm;
+}

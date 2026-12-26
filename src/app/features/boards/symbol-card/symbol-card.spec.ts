@@ -209,3 +209,39 @@ describe('SymbolCard tapped quickly', () => {
     expect(activated).toBe(1);
   });
 });
+
+describe('SymbolCard of a board of words only', () => {
+  const draw = (inputs: Record<string, unknown>) => {
+    const fixture = TestBed.createComponent(SymbolCard);
+    const all = {
+      imageUrl: 'https://static.arasaac.org/pictograms/2248/2248_500.png',
+      label: 'вода',
+      wordsOnly: true,
+      ...inputs,
+    };
+    for (const [name, value] of Object.entries(all)) fixture.componentRef.setInput(name, value);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  it('shows the word without the picture, wherever the label was', () => {
+    for (const labelPosition of ['above', 'below', 'none']) {
+      const root = draw({ labelPosition });
+      expect(root.querySelector('img')).toBeNull();
+      expect(root.querySelectorAll('.card-label')).toHaveLength(1);
+      expect(root.querySelector('.card-label')?.textContent).toBe('ВОДА');
+    }
+  });
+
+  it('keeps the picture of a card without any word, and an empty place', () => {
+    expect(draw({ label: ' ' }).querySelector('img')).not.toBeNull();
+    expect(draw({ empty: true, imageUrl: null }).querySelector('.empty-slot')).not.toBeNull();
+  });
+
+  it('has a place for the tick from the start, and shows it or «Скасовано» there', () => {
+    expect(draw({ mode: 'show' }).querySelector('.word-mark')?.childElementCount).toBe(0);
+    expect(draw({ mode: 'show', done: true }).querySelector('.word-mark svg')).not.toBeNull();
+    const cancelled = draw({ mode: 'show', cancelled: true }).querySelector('.word-mark');
+    expect(cancelled?.textContent?.trim()).toBe('СКАСОВАНО');
+  });
+});

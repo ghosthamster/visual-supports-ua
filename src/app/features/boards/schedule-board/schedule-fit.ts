@@ -51,6 +51,8 @@ export function scheduleGrid(
   fontFamily: string,
   room: ScheduleRoom,
   headings: readonly string[] = [],
+  /** The words stand in the place of the picture, over a place for the tick. */
+  wordsOnly = false,
 ): ScheduleGrid | null {
   const font = normalizeFontName(fontFamily);
   const count = labels.length;
@@ -82,14 +84,20 @@ export function scheduleGrid(
     const lines = Math.max(0, ...labels.map((label) => textLines(label, font, ems)));
     const over = Math.max(0, ...headings.map((text) => (text ? textLines(text, font, ems) : 0)));
     const heading = over && (over * HEADING_LINE + HEADING_ENDS) * size;
-    const extras = room.meta + room.ends + lines * size * 1.15 + heading;
+    const text = lines * size * 1.15;
+    const least = wordsOnly ? Math.max(48, text) : MIN_PICTURE;
+    const extras = room.meta + room.ends + (wordsOnly ? size * 1.3 : text) + heading;
     const share = (room.height - (rows - 1) * room.gap) / rows - extras;
-    const fits = share >= MIN_PICTURE;
-    const score = Math.min(inner, Math.max(share, MIN_PICTURE));
+    const fits = share >= least;
+    const score = Math.min(inner, Math.max(share, least));
     if (!best || score > best.score || (score === best.score && rows < best.rows)) {
       // A scrolling list shows at least one whole step at a time; a single column, two of them.
       const shown = single ? (room.height - room.gap) / 2 : room.height;
-      const height = fits ? share : Math.max(shown - extras, single ? MIN_PICTURE : 72);
+      const height = fits
+        ? share
+        : wordsOnly
+          ? least
+          : Math.max(shown - extras, single ? MIN_PICTURE : 72);
       best = { columns, rows, score, picture: Math.floor(Math.min(inner, height)) };
     }
   }
