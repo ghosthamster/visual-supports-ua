@@ -7,6 +7,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { shownAddress } from '../../core/bundled-pictures';
 import { stamped } from '../../core/content-edit';
 import { ARASAAC_ATTRIBUTION, type Board, type SymbolRecord } from '../../core/models';
 import { LEAVE_SHOW, leaveToReadyPage } from '../../core/ready-page';
@@ -58,7 +59,7 @@ export class ReadyBoardRepository extends BoardRepository {
       // The next steps need no network then: the connection may be gone by the time they are shown.
       const image = new Image();
       image.crossOrigin = 'anonymous';
-      image.src = imageUrl;
+      image.src = shownAddress(imageUrl);
     }
     return this.board;
   }
@@ -76,13 +77,15 @@ class ReadyBoardPictures implements Pick<
   'get' | 'acquireObjectUrl' | 'releaseObjectUrl'
 > {
   private readonly board = inject(ReadyBoardRepository);
+  /** Knows where to show a picture from, and replaces one that does not load. */
+  private readonly library = inject(SymbolLibraryService, { skipSelf: true });
 
   async get(id: string): Promise<SymbolRecord | undefined> {
     return this.board.pictures.get(id);
   }
 
-  acquireObjectUrl({ imageUrl }: SymbolRecord): string {
-    return imageUrl ?? '';
+  acquireObjectUrl(symbol: SymbolRecord): string {
+    return this.library.acquireObjectUrl(symbol);
   }
 
   releaseObjectUrl(): void {

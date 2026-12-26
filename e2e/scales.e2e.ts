@@ -408,12 +408,12 @@ for (const title of ['Моя тривога', 'Мій біль']) {
 
 test('a picture that does not load is hidden and moves no level', async ({ page }) => {
   let offline = false;
-  // «Наскільки гучно» does not ship with its pictures.
+  // None of the pictures of «Наскільки складне завдання» ships with the app.
   await page.route('https://static.arasaac.org/**', (route) =>
     offline ? route.abort() : route.fallback(),
   );
   await page.route('https://api.arasaac.org/**', (route) => route.abort());
-  await createFromTemplate(page, 'Наскільки гучно');
+  await createFromTemplate(page, 'Наскільки складне завдання');
   const show = page.url() + '/show';
   // The pictures must come from their addresses, not from the database.
   await page.evaluate(

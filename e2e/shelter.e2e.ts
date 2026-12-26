@@ -36,6 +36,13 @@ test.describe('the shelter pack', () => {
   test('first visit: one button makes the pack and lands on the hub', async ({ page }) => {
     await page.goto('/shelter');
     await expect(page.getByRole('heading', { level: 1, name: 'Укриття' })).toBeVisible();
+    // «While there is a network» is no advice without one.
+    const hurry = page.getByText('Створіть набір зараз, поки є інтернет');
+    await expect(hurry).toBeVisible();
+    await page.context().setOffline(true);
+    await expect(hurry).toHaveCount(0);
+    await page.context().setOffline(false);
+    await expect(hurry).toBeVisible();
     // No explainer wall: one short line, one main button.
     await expect(page.getByRole('button', { name: 'Створити набір' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Розклад/ })).toHaveCount(0);

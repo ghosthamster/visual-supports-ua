@@ -200,6 +200,8 @@ test('picture-only cards have accessible names and fall back to text offline', a
   await expect(first.getByRole('img', { name: 'Мені потрібна перерва' })).toBeVisible();
   await expect(first.locator('.label')).toHaveCount(0);
   await page.route('https://static.arasaac.org/**', (route) => route.abort());
+  // Nor do the pictures that ship with the app.
+  await page.route('**/pictograms/*.png', (route) => route.abort());
   await page.reload();
   await expect(first.locator('.label--big')).toHaveText('Мені потрібна перерва');
   const notice = page.getByText(/Не всі малюнки завантажилися/);

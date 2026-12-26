@@ -127,10 +127,90 @@ async function checkSlowInstall(origin) {
       pictograms,
     );
     assert.deepEqual(missing.filter(Boolean), []);
-    console.log(pictograms.length + ' pictures of the ready scales opened offline.');
+    console.log(
+      pictograms.length + ' pictures of the ready scales and of the shelter opened offline.',
+    );
   } finally {
     release();
     held = undefined;
+    await context.close();
+  }
+}
+
+/**
+ * The worst day: the site was opened once, on another page, and the shelter set is made in the
+ * shelter, without a network. Every picture must be there, also with a skin and hair of the
+ * settings, whose own pictures were never downloaded.
+ */
+async function checkSetMadeOffline(origin) {
+  const { assetGroups } = await (await fetch(origin + '/ngsw.json')).json();
+  const files = assetGroups
+    .filter(({ installMode }) => installMode === 'prefetch')
+    .flatMap(({ urls }) => urls);
+  const site = 'http://offline.localhost:' + new URL(origin).port;
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    await page.goto(site + '/about');
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            async (urls) =>
+              (await Promise.all(urls.map((url) => caches.match(url)))).filter((hit) => !hit)
+                .length,
+            files,
+          ),
+        { timeout: 45_000 },
+      )
+      .toBe(0);
+    await context.setOffline(true);
+
+    const pictures = async (name, count) => {
+      const read = () =>
+        page
+          .locator('dialog[open] img, .reader-stage img')
+          .evaluateAll((images) => images.map((image) => image.complete && image.naturalWidth > 0));
+      await expect
+        .poll(async () => (await read()).filter(Boolean).length, { message: name })
+        .toBeGreaterThanOrEqual(count);
+      assert.ok(!(await read()).includes(false), name + ': a picture did not load');
+      if (process.env.SHOTS)
+        await page.screenshot({ path: join(process.env.SHOTS, name + '.png') });
+    };
+
+    await page.goto(site + '/shelter');
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'first.png') });
+    await page.getByRole('button', { name: 'Створити набір' }).click();
+    // Only the voice files are missing: the pictures ship with the app.
+    await expect(page.getByTestId('readiness')).toContainText('Збережено не все');
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'hub.png') });
+    for (const [name, count] of [
+      ['Розклад', 6],
+      ['Дошка спілкування', 16],
+      ['Шкала', 5],
+      ['Історія 1', 1],
+    ]) {
+      await page.getByRole('link', { name: new RegExp(`^${name} `) }).click();
+      await pictures(name, count);
+      await page.goto(site + '/shelter');
+    }
+
+    for (const look of ['usual', 'chosen']) {
+      if (look === 'chosen') {
+        await page.goto(site + '/settings');
+        await page.locator('select[name=skin]').selectOption({ index: 2 });
+        await page.locator('select[name=hair]').selectOption({ index: 2 });
+        await page.getByRole('button', { name: 'Зберегти налаштування' }).click();
+        await expect(page.getByText('Налаштування збережено.')).toBeVisible();
+      }
+      await page.goto(site + '/templates/shelter/show');
+      await pictures(`ready-board-${look}`, 6);
+      await page.goto(site + '/stories/ready/air-raid/read');
+      await pictures(`ready-story-${look}`, 1);
+    }
+    console.log('The shelter set was made offline, with all its pictures.');
+  } finally {
     await context.close();
   }
 }
@@ -142,6 +222,7 @@ try {
   const origin = 'http://127.0.0.1:' + server.address().port;
   const a = await checkBuild(origin, 'A');
   await checkSlowInstall(origin);
+  await checkSetMadeOffline(origin);
   const page = await browser.newPage();
   await page.context().route(/^https:\/\/(?:api|static)\.arasaac\.org\//, (route) =>
     route.fulfill({
@@ -243,7 +324,7 @@ try {
       }),
   );
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('readiness')).toHaveText(/^\s*Не все збережено: [1-9]\d*\s*$/);
+  await expect(page.getByTestId('readiness')).toHaveText(/Збережено не все: .* \([1-9]\d*\)/);
   assert.deepEqual(errors, []);
   console.log('B reported missing clips even though A had cached copies.');
 } finally {
