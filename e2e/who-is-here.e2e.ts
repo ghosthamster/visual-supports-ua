@@ -63,6 +63,13 @@ test('a card fits its place, on two A4 sheets at their real size', async ({ page
     await page.emulateMedia({ media: 'screen' });
   }
 
+  // Only the half with the empty place: the other one shows a child who is at school.
+  const away = page.locator('.zone--away img');
+  await expect(away).toHaveCSS('object-fit', 'cover');
+  await expect(away).toHaveCSS('object-position', '0% 50%');
+  const box = (await away.boundingBox())!;
+  expect(box.height / box.width).toBeCloseTo(2, 1);
+
   // The widest letters, and the shorter sheets of Firefox.
   await page.getByLabel('Шрифт').selectOption('Andika');
   expect(await asFirefox(page)).toBeGreaterThan(0);

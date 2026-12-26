@@ -25,14 +25,17 @@ export interface WhoIsHereZone {
   readonly arasaacId: number;
 }
 
-/** «Вдома» would be untrue for a child in hospital. The picture shows an empty place at a desk. */
+/**
+ * «Вдома» would be untrue for a child in hospital. The picture shows an empty place at a desk; the
+ * sheet prints only its left half (`.zone--away` in the styles).
+ */
 export const WHO_IS_HERE_ZONES: readonly WhoIsHereZone[] = [
   { id: 'here', label: 'У школі', arasaacId: 3082 },
   { id: 'away', label: 'Не в\u00a0школі', arasaacId: 29062 },
 ];
 
 export const WHO_IS_HERE_STEPS: readonly string[] = [
-  'Надрукуйте обидва аркуші. Наклейте на картки фото, підпишіть імена від руки, виріжте картки й прикріпіть липучки.',
+  'Надрукуйте обидва аркуші. Наклейте на картки фото, де обличчя видно великим, підпишіть імена від руки, виріжте картки й прикріпіть липучки.',
   'До приходу дітей усі картки висять на «Не в школі».',
   'Дитина приходить, знаходить свою картку й переносить її на «У школі». Якщо це важко, запропонуйте вибрати з двох карток.',
   'На ранковому колі разом подивіться, хто сьогодні є, а кого немає. Про відсутніх скажіть спокійно: «Сьогодні Марко не в школі».',

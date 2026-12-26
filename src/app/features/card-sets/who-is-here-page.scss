@@ -156,6 +156,19 @@
   }
 }
 
+/*
+ * The left half of the picture: the pale child whose place is empty. The other half is a child in colour
+ * at a desk, so a child who cannot read would see «at school» there.
+ */
+.zone--away .zone-name img {
+  width: 20mm;
+  aspect-ratio: 1 / 2;
+  margin-block: -6mm;
+  padding: 0;
+  object-fit: cover;
+  object-position: left;
+}
+
 .places {
   flex: none;
   display: grid;
