@@ -1,22 +1,27 @@
 @if (!fromKid()) {
-  <header class="head" [class.no-print]="counting()">
+  <header class="head" [class.no-print]="counting() || days()">
     <h1>Таймер</h1>
     @if (counting()) {
       <p>
         Відлік 5-4-3-2-1, коли точного часу не знаєте: у черзі, на гойдалці, перед кінцем заняття.
         Квадратики забираєте ви, коли готові.
       </p>
+    } @else if (days()) {
+      <p>
+        Аркуш для дитини, яка чекає на свято чи поїздку або хвилюється перед подією. Щовечора один
+        день закреслюють, а наприкінці — велика картинка події.
+      </p>
     } @else {
       <p>Диск повільно зменшується — дитина бачить, скільки часу лишилось, і готується до зміни.</p>
     }
   </header>
 
-  <form class="setup" [class.no-print]="counting()" (submit)="$event.preventDefault(); start()">
+  <div class="setup no-print">
     <div class="modes" role="group" aria-label="Вид таймера">
       <button
         type="button"
         class="choice"
-        [attr.aria-pressed]="!counting()"
+        [attr.aria-pressed]="!counting() && !days()"
         (click)="setMode('clock')"
       >
         На час
@@ -29,8 +34,29 @@
       >
         Відлік без хвилин
       </button>
+      <button
+        type="button"
+        class="choice"
+        [attr.aria-pressed]="days()"
+        (click)="showDays.set(true)"
+      >
+        Скільки днів до…
+      </button>
     </div>
+  </div>
+}
 
+@if (days()) {
+  <!-- Its picture picker is of no use to the timer. -->
+  @defer (on immediate) {
+    <app-days-until />
+  } @placeholder {
+    <p role="status">Готуємо аркуш…</p>
+  } @error {
+    <p role="alert">Не вдалося відкрити аркуш. Перевірте з’єднання й оновіть сторінку.</p>
+  }
+} @else if (!fromKid()) {
+  <form class="setup" [class.no-print]="counting()" (submit)="$event.preventDefault(); start()">
     @if (counting()) {
       <fieldset class="group">
         <legend>Скільки квадратиків?</legend>

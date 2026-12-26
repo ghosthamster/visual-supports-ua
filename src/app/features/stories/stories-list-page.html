@@ -105,11 +105,11 @@
     <div class="templates" id="story-templates">
       @for (item of shownTemplates(); track item.template.id) {
         <div class="template">
-          <button
-            type="button"
+          <!-- A tap only shows the story, to read it at once. A copy is the teacher's choice. -->
+          <a
             class="template-tile vs-card vs-card--interactive"
-            [disabled]="creating()"
-            (click)="createFromTemplate(item.template)"
+            [routerLink]="['/stories/ready', item.template.id]"
+            [queryParams]="filterParams()"
           >
             <span class="pictures">
               @for (src of item.pictures; track $index) {
@@ -127,14 +127,16 @@
               <small>{{ item.template.summary }}</small>
               <span class="badge">{{ item.badge }}</span>
             </span>
-          </button>
-          <a
-            class="preview-link"
-            [routerLink]="['/stories/ready', item.template.id]"
-            [queryParams]="filterParams()"
-            [attr.aria-label]="'Переглянути історію «' + item.template.title + '»'"
-            >Переглянути</a
+          </a>
+          <button
+            type="button"
+            class="copy-template quiet"
+            [attr.aria-disabled]="creating()"
+            [attr.aria-label]="'Створити копію історії «' + item.template.title + '»'"
+            (click)="createFromTemplate(item.template)"
           >
+            Створити копію
+          </button>
         </div>
       }
     </div>

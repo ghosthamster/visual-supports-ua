@@ -34,11 +34,8 @@ section {
   min-width: 0;
 }
 
-.preview-link {
-  display: inline-flex;
-  align-items: center;
+.copy-template {
   justify-self: start;
-  min-height: var(--touch-target-min);
   padding-inline: var(--space-2, 8px);
 }
 

@@ -253,4 +253,19 @@ describe('TimerPage', () => {
     ).find((b) => b.textContent?.trim() === 'Звук')!;
     expect(timerSoundBtn.getAttribute('aria-pressed')).toBe('false');
   });
+
+  it('opens the sheet «Скільки днів до…» without touching the stored timer', async () => {
+    create();
+    const modes = () =>
+      Array.from(root.querySelectorAll('.modes .choice'), (b) => b.getAttribute('aria-pressed'));
+    byText('.choice', 'Скільки днів до…').click();
+    await flush();
+    expect(modes()).toEqual(['false', 'false', 'true']);
+    expect(root.querySelector('.start')).toBeNull();
+    expect(stored()).toBeNull();
+    byText('.choice', 'На час').click();
+    await flush();
+    expect(modes()).toEqual(['true', 'false', 'false']);
+    expect(root.querySelector('.start')).not.toBeNull();
+  });
 });

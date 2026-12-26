@@ -96,7 +96,11 @@ const VIEWS: [string, (page: Page) => Promise<unknown>, string][] = [
     '.paper-cell',
   ],
   ['scale', (page) => printNew(page, '/scales', /^Мій голос/), '.poster-level'],
-  ['story', (page) => printNew(page, '/stories', /^Я мию руки/), '.print-sheet img'],
+  [
+    'story',
+    (page) => printNew(page, '/stories', /^Створити копію історії «Я мию руки»/),
+    '.print-sheet img',
+  ],
   ['passport', (page) => printNew(page, '/passports', /паспорт/i), '.print-sheet .p-title'],
   [
     'keyring cards',
@@ -108,6 +112,14 @@ const VIEWS: [string, (page: Page) => Promise<unknown>, string][] = [
   ['writing paper', (page) => page.goto('/paper'), 'app-paper-page svg.sheet'],
   ['number shapes', (page) => page.goto('/number-shapes'), 'app-number-shape-page .sheet'],
   ['syllables', (page) => page.goto('/syllables'), 'app-syllables-page'],
+  [
+    'days until an event',
+    async (page) => {
+      await page.goto('/timer');
+      await page.getByRole('button', { name: 'Скільки днів до…' }).click();
+    },
+    'app-days-until .print-sheet',
+  ],
   ['guide', (page) => page.goto('/start'), 'app-start-page'],
 ];
 for (const [name, open, sheet] of VIEWS) {

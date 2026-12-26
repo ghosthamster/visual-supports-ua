@@ -71,6 +71,7 @@ for (const theme of THEMES) {
       ['who is here today', '/sets/who-is-here', 'Хто сьогодні в класі'],
       ['social stories', '/stories', 'Соціальні історії'],
       ['a ready story', '/stories/ready/haircut', 'Я йду до перукаря'],
+      ['a ready story, read without a copy', '/stories/ready/haircut/read', 'Я йду до перукаря'],
       ['the guide for a start', '/start', 'Візуальний розклад: як почати'],
       ['a ready board', '/templates/lesson-break', 'Спочатку — потім: урок → перерва'],
       ['a ready scale', '/scales/ready/emotions', 'Термометр емоцій'],
@@ -476,7 +477,7 @@ for (const theme of THEMES) {
 
     test('share dialog and the received story', async ({ page }) => {
       await page.goto('/stories');
-      await page.getByRole('button', { name: /^Я мию руки/ }).click();
+      await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
       await page.waitForURL(/\/stories\/[^/]+\/edit$/);
       await expect(page.getByText('✓ Збережено')).toBeVisible();
       await page.goto('/stories');
@@ -612,9 +613,16 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('the sheet «Скільки днів до…»', async ({ page }) => {
+      await page.goto('/timer');
+      await page.getByRole('button', { name: 'Скільки днів до…' }).click();
+      await expect(page.locator('app-days-until app-print-sheet')).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test('social story editor, reader, and print', async ({ page }) => {
       await page.goto('/stories');
-      await page.getByRole('button', { name: /^Я мию руки/ }).click();
+      await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
       await page.waitForURL(/\/stories\/[^/]+\/edit$/);
       await expect(page.getByText('✓ Збережено')).toBeVisible();
       await expectNoSeriousViolations(page);

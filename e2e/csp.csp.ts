@@ -140,7 +140,7 @@ test('talk board: show mode plays a voice file', async ({ page }) => {
 
 test('story: template, reader and print', async ({ page }) => {
   await page.goto('/stories');
-  await page.getByRole('button', { name: /^Я мию руки/ }).click();
+  await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
   await page.waitForURL(/\/stories\/[^/]+\/edit$/);
   await page.getByRole('link', { name: 'Читати' }).click();
   await page.waitForURL(/\/stories\/[^/]+\/read$/);

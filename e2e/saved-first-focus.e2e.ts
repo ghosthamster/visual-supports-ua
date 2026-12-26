@@ -3,13 +3,13 @@ import { expect, test } from './fixtures';
 // A list shows its saved items first once it has some. When the first one arrives from another tab,
 // the ready-made tiles must stay the same elements, so a keyboard user keeps their place.
 const LISTS = [
-  { url: '/stories', tile: '.template-tile', saved: 'Збережені історії' },
+  { url: '/stories', tile: '.template-tile', make: '.copy-template', saved: 'Збережені історії' },
   { url: '/keyrings', tile: '.preset-card', saved: 'Збережені набори' },
   { url: '/passports', tile: '.template-card', saved: 'Збережені паспорти' },
   { url: '/scales', tile: '.template-card', saved: 'Збережені шкали' },
   { url: '/talk', tile: '.topic', saved: 'Збережені дошки' },
   { url: '/', tile: '#ready ~ .templates app-template-tile button', saved: 'Збережені дошки' },
-] as const;
+] as const satisfies readonly { url: string; tile: string; make?: string; saved: string }[];
 
 for (const list of LISTS) {
   test(`${list.url}: a focused template keeps focus when the first saved item arrives`, async ({
@@ -36,7 +36,10 @@ for (const list of LISTS) {
     // Another tab saves the first item.
     const other = await context.newPage();
     await other.goto(list.url);
-    await other.locator(list.tile).first().click();
+    await other
+      .locator('make' in list ? list.make : list.tile)
+      .first()
+      .click();
     await other.waitForURL((url) => url.pathname !== new URL(list.url, url).pathname);
 
     // This tab now lists the saved item first.

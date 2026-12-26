@@ -29,6 +29,7 @@ const PAGES = [
   '/activities',
   '/stories',
   '/stories/ready/haircut',
+  '/stories/ready/haircut/read',
   '/symbols',
   '/vocabulary',
   '/timer',
@@ -102,5 +103,15 @@ test('320 px with 200 % text: the choices of the countdown and its paper strips 
   await page.getByRole('button', { name: 'Відлік без хвилин' }).click();
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
   await expect(page.locator('app-count-strip')).toBeVisible();
+  await expect.poll(() => horizontalOverflow(page)).toBe(0);
+});
+
+test('320 px with 200 % text: the sheet «Скільки днів до…» and its choices fit', async ({
+  page,
+}) => {
+  await page.goto('/timer');
+  await page.getByRole('button', { name: 'Скільки днів до…' }).click();
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  await expect(page.locator('app-days-until app-print-sheet')).toBeVisible();
   await expect.poll(() => horizontalOverflow(page)).toBe(0);
 });

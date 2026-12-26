@@ -66,11 +66,16 @@ test('the snippet only preloads on the matching path', () => {
   const html = inject('<body></body>', {
     '/': ['home.js'],
     '/stories': ['stories.js', 'shared.js'],
+    '/stories/ready/*': ['preview.js'],
+    '/stories/ready/*/read': ['reader.js'],
   });
   for (const [path, expected] of [
     ['/', ['/home.js']],
     ['/stories/?page=2#top', ['/stories.js', '/shared.js']],
     ['/stories/123/edit', []],
+    ['/stories/ready/haircut', ['/preview.js']],
+    ['/stories/ready/haircut/read?q=1', ['/reader.js']],
+    ['/scales/ready/voice', []],
     ['/about', []],
   ]) {
     const { window } = new JSDOM(html, {

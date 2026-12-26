@@ -136,8 +136,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   always; the sentence waits and is there again on the next board that builds sentences.
 - **Social stories (`/stories`, «Соціальні історії»):** step-by-step illustrated stories with
   **56 ready-made templates**, editor, reader with a «Прочитати сторінку» read-aloud button (optional
-  auto-read), and A4 printing. Each ready story has a preview page (`/stories/ready/<id>`), which is
-  also what search engines index. One search on the page covers the teacher's own stories and the
+  auto-read), and A4 printing. A tap on a ready story opens its page (`/stories/ready/<id>`), which is
+  also what search engines index: «Читати» there opens the same reader without a copy and stores
+  nothing. «Створити копію», in the list and on that page, makes an own copy to edit. One search on the page covers the teacher's own stories and the
   ready ones (title, key words and text, in any word form and with any apostrophe), and the ready
   ones have **8 categories**. The search and the category are kept in the address
   (`/stories?q=…&category=…`), so they survive a preview. A board search that finds nothing, on the
@@ -180,7 +181,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   полиць і зон класу».
 - **Classroom & child tools:** visual timer (`/timer`, goes on after a reload; its second mode «Відлік без хвилин» is a 5-4-3-2-1 or 3-2-1
   countdown for when nobody can promise minutes: the adult holds a button to take each square away, then what comes
-  next is shown large; also as strips on A4 paper), child-facing home screen (`/kid`,
+  next is shown large; also as strips on A4 paper; its third choice «Скільки днів до…» is a printed sheet for a child who
+  waits for an event or worries about it: 3–14 boxes to cross off, one each evening, and a large picture of the
+  event, nothing is stored), child-facing home screen (`/kid`,
   «Дитячий екран», where a finished item leads back to the tiles) with guarded exit that the installed app reopens after a relaunch (its tiles go
   into backups, schema 10; a child with a profile may have tiles of their own instead of the common ones,
   schema 14; an empty setup page offers games, the timer and ready boards and stories

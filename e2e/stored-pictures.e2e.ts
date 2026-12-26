@@ -43,7 +43,7 @@ test('a ready board made again shows its stored pictures in the editor and the s
 test('a ready story shows its stored pictures in the editor and the reader', async ({ page }) => {
   for (const title of ['Я мию руки', 'Я мию руки']) {
     await page.goto('/stories');
-    await page.locator('.template-tile').filter({ hasText: title }).first().click();
+    await page.getByRole('button', { name: `Створити копію історії «${title}»` }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     await expectPictures(page, 'main', 4);
   }

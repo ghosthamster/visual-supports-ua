@@ -1,12 +1,16 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Location } from '@angular/common';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { routes } from '../../app.routes';
 import type { Story, SymbolRecord } from '../../core/models';
 import { ChildProfileRepository } from '../../core/services/child-profile-repository';
+import { DEFAULT_SETTINGS, SettingsService } from '../../core/services/settings.service';
 import { StoryRepository } from '../../core/services/story-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
+import { KidSession } from '../kid-home/kid-session';
+import { STORY_TEMPLATES } from './story-templates';
 import { StoryReaderPage } from './story-reader-page';
 
 const water: SymbolRecord = {
@@ -53,6 +57,8 @@ describe('StoryReaderPage', () => {
           provide: StoryRepository,
           useValue: {
             stories: of([story, emptyStory]),
+            create: vi.fn(),
+            save: vi.fn(),
             get: vi.fn(async (id: string) => {
               if (id === story.id) return story;
               if (id === emptyStory.id) return emptyStory;
@@ -189,5 +195,97 @@ describe('StoryReaderPage', () => {
     expect(root.querySelector('#story-done-title')).toBeNull();
     const link = root.querySelector<HTMLAnchorElement>('.empty-story a');
     expect(link?.getAttribute('href')).toBe('/stories/story-empty/edit');
+  });
+
+  describe('of a ready story, without a copy', () => {
+    const ready = STORY_TEMPLATES[0];
+    const url = `/stories/ready/${ready.id}/read`;
+
+    async function open(address = url): Promise<HTMLElement> {
+      await harness.navigateByUrl(address, StoryReaderPage);
+      const root = harness.routeNativeElement as HTMLElement;
+      // The settings come from the storage, or after a while without it.
+      await vi.waitFor(
+        () => {
+          harness.detectChanges();
+          expect(root.querySelector('.page-sentence, [role="alert"]')).not.toBeNull();
+        },
+        { timeout: 3000 },
+      );
+      return root;
+    }
+
+    it('shows its text and pictures and touches no stored story', async () => {
+      const root = await open();
+      expect(root.querySelector('.page-sentence')?.textContent?.trim()).toBe(ready.pages[0].text);
+      const images = [...root.querySelectorAll<HTMLImageElement>('.picture-card img')];
+      expect(images.map((image) => image.alt)).toEqual([...ready.pages[0].words]);
+      for (const image of images) expect(image.src).toContain('https://static.arasaac.org/');
+      expect(root.querySelectorAll('.dot-btn')).toHaveLength(ready.pages.length);
+      const repo = TestBed.inject(StoryRepository);
+      for (const call of [repo.get, repo.create, repo.save]) expect(call).not.toHaveBeenCalled();
+      expect(TestBed.inject(SymbolLibraryService).get).not.toHaveBeenCalled();
+    });
+
+    it('has the letters and the skin tone of the settings, as a copy would', async () => {
+      vi.spyOn(TestBed.inject(SettingsService), 'load').mockResolvedValue({
+        ...DEFAULT_SETTINGS,
+        letterCase: 'upper',
+        skin: 'black',
+      });
+      const root = await open();
+      expect(root.querySelector('.page-sentence')?.textContent?.trim()).toBe(
+        ready.pages[0].text.toLocaleUpperCase('uk'),
+      );
+      expect(root.querySelector<HTMLImageElement>('.picture-card img')?.src).toContain(
+        'skin=black',
+      );
+    });
+
+    it('opens also when the storage does not work or does not answer', async () => {
+      const load = vi.spyOn(TestBed.inject(SettingsService), 'load');
+      load.mockRejectedValue(new Error('blocked'));
+      expect((await open()).querySelector('.page-sentence')).not.toBeNull();
+      load.mockReturnValue(new Promise(() => undefined));
+      const root = await open(`/stories/ready/${STORY_TEMPLATES[1].id}/read`);
+      expect(root.querySelector('.page-sentence')?.textContent?.trim()).toBe(
+        STORY_TEMPLATES[1].pages[0].text,
+      );
+    });
+
+    it('goes back in the history to the page it was opened from, else replaces itself with it', async () => {
+      await open(url + '?q=стрижка');
+      const page = harness.routeDebugElement!.componentInstance as StoryReaderPage;
+      const back = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => undefined);
+      const router = TestBed.inject(Router);
+      const state = vi.spyOn(TestBed.inject(Location), 'getState');
+      state.mockReturnValue({ fromReadyPage: true });
+      page.session.goBack();
+      expect(back).toHaveBeenCalledOnce();
+      state.mockReturnValue(null);
+      page.session.goBack();
+      await vi.waitFor(() =>
+        expect(router.parseUrl(router.url).queryParams).toEqual({ q: 'стрижка' }),
+      );
+      await vi.waitFor(() => expect(router.url).toMatch(/^\/stories\/ready\/haircut\?/));
+      expect(back).toHaveBeenCalledOnce();
+    });
+
+    it('says so when there is no such story', async () => {
+      const root = await open('/stories/ready/no-such-story/read');
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Історію не знайдено');
+      expect(root.querySelector('a')?.getAttribute('href')).toBe('/stories');
+    });
+
+    it('is closed to a child session', async () => {
+      const session = TestBed.inject(KidSession);
+      session.start();
+      try {
+        await harness.navigateByUrl(url + '?from=kid');
+        expect(TestBed.inject(Router).url).toBe('/kid');
+      } finally {
+        session.end();
+      }
+    });
   });
 });
