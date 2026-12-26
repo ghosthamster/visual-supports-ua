@@ -14,7 +14,8 @@ import { ArasaacClient } from './services/arasaac-client';
 
 describe('pictures that ship with the app', () => {
   const client = new ArasaacClient();
-  const ships = (id: number) => shownAddress(client.imageUrl(id)) === `/pictograms/${id}.png`;
+  const ownAddress = (id: number) => new URL(`/pictograms/${id}.png`, document.baseURI).href;
+  const ships = (id: number) => shownAddress(client.imageUrl(id)) === ownAddress(id);
   const scaleWithout = ({ levels }: (typeof SCALE_TEMPLATES)[number]) =>
     levels
       .filter(
@@ -53,16 +54,16 @@ describe('pictures that ship with the app', () => {
     for (const address of [other, skin, large, '', 'blob:1']) {
       expect(shownAddress(address)).toBe(address);
     }
-    expect(shownAddress(client.imageUrl(2367, { resolution: 300 }))).toBe('/pictograms/2367.png');
+    expect(shownAddress(client.imageUrl(2367, { resolution: 300 }))).toBe(ownAddress(2367));
   });
 
   it('stand in for a chosen skin or hair that did not load, never for an outline', () => {
-    const own = '/pictograms/2367.png';
+    const own = ownAddress(2367);
     expect(pictureInstead(client.imageUrl(2367))).toBe(own);
     expect(pictureInstead(client.imageUrl(2367, { skin: 'black' }))).toBe(own);
     expect(pictureInstead(client.imageUrl(1, { hair: 'red' }))).toBeUndefined();
     const outline = 'https://api.arasaac.org/v1/pictograms/2367?skin=black&color=false';
     expect(pictureInstead(outline)).toBeUndefined();
-    expect(pictureInstead('http://localhost' + own)).toBeUndefined();
+    expect(pictureInstead(own)).toBeUndefined();
   });
 });

@@ -15,9 +15,12 @@ const USUAL_LOOK = /^https:\/\/static\.arasaac\.org\/pictograms\/(\d+)\/\1_(?:30
 /** The skin or hair of the settings. An outline for colouring (`color=false`) is another picture. */
 const CHOSEN_LOOK = /^https:\/\/api\.arasaac\.org\/v1\/pictograms\/(\d+)\?(?!.*\bcolor=)/;
 
+/** A whole address: views compare it with the `src` of an image that failed. */
 function ownCopy(address: string, look: RegExp): string | undefined {
   const id = look.exec(address)?.[1];
-  return id && BUNDLED.has(Number(id)) ? `/pictograms/${id}.png` : undefined;
+  return id && BUNDLED.has(Number(id))
+    ? new URL(`/pictograms/${id}.png`, document.baseURI).href
+    : undefined;
 }
 
 /**

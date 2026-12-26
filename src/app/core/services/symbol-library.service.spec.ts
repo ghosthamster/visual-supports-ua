@@ -299,7 +299,7 @@ describe('SymbolLibraryService', () => {
       imageUrl: pick.imageUrl,
     });
     // This one ships with the app.
-    expect(library.acquireObjectUrl(saved)).toBe('/pictograms/2248.png');
+    expect(library.acquireObjectUrl(saved)).toMatch(/^http.*\/pictograms\/2248\.png$/);
   });
 
   it('returns the 20 most recently used records, including photos', async () => {

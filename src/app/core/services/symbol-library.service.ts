@@ -169,6 +169,17 @@ async function keptInMemory(record: SymbolRecord): Promise<SymbolRecord> {
   }
 }
 
+/** The address once its picture has loaded, or nothing when it does not load. */
+function loadable(url: string): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(url);
+    image.onerror = () => resolve(undefined);
+    image.crossOrigin = 'anonymous';
+    image.src = url;
+  });
+}
+
 /** How often a picture that cannot be read is read from the database again. */
 const REREAD_ATTEMPTS = 3;
 
@@ -653,13 +664,11 @@ export class SymbolLibraryService implements OnDestroy {
     // The event sent below, for the view, is not trusted.
     if (!event.isTrusted || image?.tagName !== 'IMG' || !failed) return;
     const own = pictureInstead(failed);
-    if (own) {
-      event.stopImmediatePropagation();
-      image.src = own;
-      return;
-    }
-    if (!failed.startsWith('blob:')) return;
-    const fresh = this.replacementFor(failed);
+    const fresh = own
+      ? loadable(own)
+      : failed.startsWith('blob:')
+        ? this.replacementFor(failed)
+        : undefined;
     if (!fresh) return;
     event.stopImmediatePropagation();
     void fresh.then((url) => {
