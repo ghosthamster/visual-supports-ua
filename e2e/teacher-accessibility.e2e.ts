@@ -337,3 +337,20 @@ test('the settings name the heading field of each step, and the print page has a
   await page.goto('/board/one/print');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Друк дошки «Ранок»');
 });
+
+test('an address of nothing has a heading on every page of a board and a story', async ({
+  page,
+}) => {
+  for (const [path, heading] of [
+    ['/board/none/edit', 'Не вдалося відкрити дошку'],
+    ['/board/none/show', 'Не вдалося відкрити дошку'],
+    ['/board/none/print', 'Не вдалося відкрити дошку'],
+    ['/stories/none/edit', 'Не вдалося відкрити історію'],
+    ['/stories/none/read', 'Не вдалося відкрити історію'],
+    ['/stories/none/print', 'Не вдалося відкрити історію'],
+    ['/stories/ready/none/read', 'Не вдалося відкрити історію'],
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 }), path).toHaveText(heading);
+  }
+});
