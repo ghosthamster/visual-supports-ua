@@ -1,3 +1,4 @@
+import { leaveToReadyPage } from '../../core/ready-page';
 import { leaveShelterShow } from '../../core/shelter-show-navigation';
 import { Location } from '@angular/common';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
@@ -12,7 +13,7 @@ import {
 } from '../../core/services/story-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { KidSession, kidReturnQuery } from '../kid-home/kid-session';
-import { FROM_READY_PAGE, StoryTemplateService } from './story-template.service';
+import { StoryTemplateService } from './story-template.service';
 import { findStoryTemplate } from './story-templates';
 
 interface Picture {
@@ -102,13 +103,8 @@ export class StorySession {
       return;
     }
     if (this.ready) {
-      const state = this.location.getState() as Record<string, unknown> | null;
-      if (state?.[FROM_READY_PAGE]) this.location.back();
-      else
-        void this.router.navigate(['/stories/ready', this.route.snapshot.paramMap.get('id')], {
-          queryParamsHandling: 'preserve',
-          replaceUrl: true,
-        });
+      const id = this.route.snapshot.paramMap.get('id')!;
+      leaveToReadyPage(this.location, this.router, ['/stories/ready', id]);
       return;
     }
     const story = this.story();

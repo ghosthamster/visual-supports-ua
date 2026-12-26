@@ -1,7 +1,14 @@
 import { inject, Injectable } from '@angular/core';
 import { liveQuery } from 'dexie';
 import { stamped, withoutContentEdit } from '../content-edit';
-import type { Board, BoardItem, BoardType, ScheduleShowMode, SymbolRecord } from '../models';
+import type {
+  AppSettings,
+  Board,
+  BoardItem,
+  BoardType,
+  ScheduleShowMode,
+  SymbolRecord,
+} from '../models';
 import { type PictureSwap, swapPicture } from '../picture-swap';
 import { isCancelled, tidyPlan } from '../plan-change';
 import { parseDays, resetProgress, resizeWeek, usualBoard } from '../week';
@@ -114,6 +121,56 @@ export function swapBoardPicture(board: Board, swap: PictureSwap): Board {
   return swapped;
 }
 
+/** An empty board of this type, with the letters of the settings. */
+export function newBoard(
+  type: BoardType,
+  { fontFamily, letterCase, labelPosition }: AppSettings,
+): Board {
+  const now = Date.now();
+  let board: Board = {
+    id: newId(),
+    type,
+    title: titles[type],
+    items: [],
+    style: {
+      fontFamily,
+      letterCase,
+      labelPosition,
+      symbolSize: 'M',
+      boardColor: '#ffffff',
+      highContrast: false,
+    },
+    createdAt: now,
+    updatedAt: now,
+  };
+  switch (type) {
+    case 'firstThen':
+      board.items = [
+        { ...emptyItem(), heading: 'Спочатку', color: '#dc2626' },
+        { ...emptyItem(), heading: 'Потім', color: '#16a34a' },
+      ];
+      break;
+    case 'week':
+      board = resizeWeek(board, 5);
+      break;
+    case 'schedule':
+      board.items = Array.from({ length: 5 }, emptyItem);
+      board.style.orientation = 'vertical';
+      board.style.showDoneColumn = true;
+      break;
+    case 'token':
+      board = resizeTokens(board, 5);
+      board.style.tokenShape = 'star';
+      board.reward = emptyItem();
+      break;
+    case 'choice':
+      board.items = Array.from({ length: 3 }, emptyItem);
+      board.header = 'Я хочу…';
+      break;
+  }
+  return board;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BoardRepository {
   private readonly db = inject(APP_DB);
@@ -129,49 +186,7 @@ export class BoardRepository {
     /** Fills the new board before it is stored, so a half-made board is never saved. */
     customize?: (board: Board) => Board,
   ): Promise<Board> {
-    const { fontFamily, letterCase, labelPosition } = await this.settings.load();
-    const now = Date.now();
-    let board: Board = {
-      id: newId(),
-      type,
-      title: titles[type],
-      items: [],
-      style: {
-        fontFamily,
-        letterCase,
-        labelPosition,
-        symbolSize: 'M',
-        boardColor: '#ffffff',
-        highContrast: false,
-      },
-      createdAt: now,
-      updatedAt: now,
-    };
-    switch (type) {
-      case 'firstThen':
-        board.items = [
-          { ...emptyItem(), heading: 'Спочатку', color: '#dc2626' },
-          { ...emptyItem(), heading: 'Потім', color: '#16a34a' },
-        ];
-        break;
-      case 'week':
-        board = resizeWeek(board, 5);
-        break;
-      case 'schedule':
-        board.items = Array.from({ length: 5 }, emptyItem);
-        board.style.orientation = 'vertical';
-        board.style.showDoneColumn = true;
-        break;
-      case 'token':
-        board = resizeTokens(board, 5);
-        board.style.tokenShape = 'star';
-        board.reward = emptyItem();
-        break;
-      case 'choice':
-        board.items = Array.from({ length: 3 }, emptyItem);
-        board.header = 'Я хочу…';
-        break;
-    }
+    let board = newBoard(type, await this.settings.load());
     const { boards, childProfiles, symbols } = this.db;
     await this.db.transaction('rw', boards, childProfiles, symbols, async () => {
       if (childProfileId) {
@@ -295,7 +310,7 @@ export class BoardRepository {
    * another tab since the editor loaded is dropped inside the same transaction instead of being
    * stored, and recordings the board no longer uses are deleted (their copies go to `drafts`).
    */
-  private update(
+  protected update(
     id: string,
     patch: (stored: Board) => Board,
     {

@@ -1,3 +1,4 @@
+import { LEAVE_SHOW } from '../../core/ready-page';
 import { leaveShelterShow } from '../../core/shelter-show-navigation';
 import { Location } from '@angular/common';
 import {
@@ -65,6 +66,7 @@ type FetchedPicture = readonly [id: string, record: SymbolRecord | undefined];
 export class BoardSession {
   private readonly repository = inject(BoardRepository);
   private readonly reloadOnConflict = inject(RELOAD_ON_CONFLICT, { optional: true });
+  private readonly leaveShow = inject(LEAVE_SHOW, { optional: true });
   private readonly library = inject(SymbolLibraryService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly pictures = signal(new Map<string, Picture | null>());
@@ -109,6 +111,7 @@ export class BoardSession {
       leaveShelterShow(this.location, this.router);
       return;
     }
+    if (this.leaveShow) return this.leaveShow();
     if (this.canGoBack) this.location.back();
     else void this.router.navigate(['/board', this.board()!.id, 'edit'], { replaceUrl: true });
   }

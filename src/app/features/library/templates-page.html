@@ -3,7 +3,8 @@
     <h1>Готові дошки</h1>
     <p class="page-head__sub">
       Виберіть дошку — вона одразу відкриється в редакторі, і її можна змінити. Розклади «крок за
-      кроком» допомагають навчати побутових навичок.
+      кроком» допомагають навчати побутових навичок. Щоб показати дошку дитині без копії, натисніть
+      «Переглянути».
     </p>
   </div>
 </header>
@@ -43,14 +44,22 @@
     <h2 [id]="'group-' + section.group.id">{{ section.group.title }}</h2>
     <div class="templates">
       @for (item of section.tiles; track item.template.id) {
-        <app-template-tile
-          [title]="item.template.title"
-          [badge]="item.badge"
-          [steps]="item.steps"
-          [pictures]="item.pictures"
-          [disabled]="creating()"
-          (pick)="create(item.template)"
-        />
+        <div class="template">
+          <app-template-tile
+            [title]="item.template.title"
+            [badge]="item.badge"
+            [steps]="item.steps"
+            [pictures]="item.pictures"
+            [disabled]="creating()"
+            (pick)="create(item.template)"
+          />
+          <a
+            class="preview-link"
+            [routerLink]="['/templates', item.template.id]"
+            [attr.aria-label]="'Переглянути дошку «' + item.template.title + '»'"
+            >Переглянути</a
+          >
+        </div>
       }
     </div>
   </section>

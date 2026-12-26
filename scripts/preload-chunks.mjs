@@ -22,11 +22,18 @@ export const DEFAULT_STATS_FILE = 'dist/visual-supports-ua/browser-stats.json';
 
 /**
  * Public path → source files of the lazy chunks that page needs (suffix match on the entry point).
- * `*` stands for every path that is not listed, and in `/ready/*` for the id of a ready item.
+ * `*` stands for every path that is not listed, and in `/ready/*` and `/templates/*` for the id of a
+ * ready item.
  */
 export const ROUTE_ENTRIES = {
   '/': ['src/app/features/library/library.ts'],
   '/templates': ['src/app/features/library/templates.routes.ts'],
+  // A ready board is often the first page of a parent who comes from a search or a link.
+  '/templates/*': ['src/app/features/library/templates.routes.ts'],
+  '/templates/*/show': [
+    'src/app/features/library/templates.routes.ts',
+    'src/app/features/library/ready-board-show-page.ts',
+  ],
   '/start': ['src/app/features/start/start-page.ts'],
   '/activities': ['src/app/features/activities/activities.routes.ts'],
   '/stories': [
@@ -117,7 +124,7 @@ export function assertNoEagerDatabase(outputs) {
 export function snippet(plan) {
   return (
     `<script ${MARKER}>(function(){var m=${JSON.stringify(plan)};` +
-    `var p=location.pathname.replace(/\\/+$/,'')||'/';var l=m[p]||m[p.replace(/\\/ready\\/[^/]+/,'/ready/*')]||m['*'];if(!l)return;` +
+    `var p=location.pathname.replace(/\\/+$/,'')||'/';var l=m[p]||m[p.replace(/\\/(ready|templates)\\/[^/]+/,'/$1/*')]||m['*'];if(!l)return;` +
     `for(var i=0;i<l.length;i++){var e=document.createElement('link');e.rel='modulepreload';` +
     `e.href='/'+l[i];document.head.appendChild(e)}})()</script>`
   );

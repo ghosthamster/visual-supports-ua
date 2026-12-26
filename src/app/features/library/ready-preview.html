@@ -7,9 +7,17 @@
       <p class="page-head__sub">{{ summary() }}</p>
     </div>
     <div class="page-head__actions">
+      @if (show(); as path) {
+        <a class="primary" [routerLink]="path" [state]="fromHere">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M4 2 18 10 4 18Z" />
+          </svg>
+          Показати дитині
+        </a>
+      }
       <button
         type="button"
-        class="primary"
+        [class.primary]="!show()"
         [attr.aria-disabled]="creating()"
         aria-describedby="copy-hint"
         (click)="create()"
@@ -19,7 +27,12 @@
     </div>
   </header>
   <p id="copy-hint">
-    У своїй копії можна змінити картинки й підписи, показати її дитині на екрані або надрукувати.
+    @if (show()) {
+      Показати можна одразу, на пристрої нічого не збережеться. У своїй копії можна змінити картинки
+      й підписи або надрукувати її.
+    } @else {
+      У своїй копії можна змінити картинки й підписи, показати її дитині на екрані або надрукувати.
+    }
   </p>
   @if (error()) {
     <p role="alert">{{ error() }}</p>
