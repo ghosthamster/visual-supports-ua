@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { foundLabel, readyFinds } from '../../core/ready-finds';
+import { readyFinds } from '../../core/ready-finds';
 import type { Topic } from './topics';
+
+/** So many topics are named in the link. */
+const NAMED = 3;
 
 /** The ready communication boards that a search among the teacher's own boards could mean. */
 @Component({
@@ -31,12 +34,13 @@ export class ReadyTopicsLink {
   protected readonly only = computed(() =>
     this.topics().length === 1 ? this.topics()[0] : undefined,
   );
-  protected readonly label = computed(() =>
-    foundLabel(
-      this.topics().length,
-      'готову дошку спілкування',
-      'готові дошки спілкування',
-      'готових дошок спілкування',
-    ),
-  );
+  /** With their names, by which they are found there: a number alone would not match that page. */
+  protected readonly label = computed(() => {
+    const names = this.topics()
+      .slice(0, NAMED)
+      .map(({ title }) => `«${title}»`)
+      .join(', ');
+    const more = this.topics().length - NAMED;
+    return `Готові дошки спілкування: ${names}${more > 0 ? ` та ще ${more}` : ''}`;
+  });
 }

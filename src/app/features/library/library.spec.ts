@@ -357,6 +357,13 @@ describe('Library', () => {
     expect(await search('ранок соня')).toEqual([]);
     // Said aloud too: the heading of the empty list is not in a live region.
     expect(root.querySelector('.found')!.textContent).toBe('Серед ваших дошок збігів немає.');
+    // Another child's board has the word: only the filter hides it.
+    enter(root, 'select', 's');
+    expect(await search('ранок')).toEqual([]);
+    expect(root.querySelector('.found')!.textContent).toBe(
+      'За вибраними фільтрами ваших дошок не знайдено.',
+    );
+    enter(root, 'select', '');
     expect(await search('')).toHaveLength(3);
     expect(root.querySelector('.found')!.textContent).toBe('');
   });
@@ -387,7 +394,10 @@ describe('Library', () => {
       ]);
       await found('допоможи', [
         ['Знайдено 1 готову дошку', '/templates'],
-        [expect.stringMatching(/^Знайдено \d+ готов.* спілкування$/), '/talk'],
+        [
+          expect.stringMatching(/^Готові дошки спілкування: «Базові слова», «.+», «.+» та ще \d+$/),
+          '/talk',
+        ],
         [expect.stringMatching(/^Знайдено \d+ готов.* істор/), '/stories?q=допоможи'],
       ]);
       await found('qwertyuiop', []);

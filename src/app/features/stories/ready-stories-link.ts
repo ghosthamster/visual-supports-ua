@@ -3,7 +3,12 @@ import { RouterLink } from '@angular/router';
 import { ListFilterMemory } from '../../core/list-filters';
 import { foundLabel, readyFinds } from '../../core/ready-finds';
 
-const NOTHING = { count: 0, private: false };
+interface Found {
+  query: string;
+  count: number;
+  namesAChild: (childNames: readonly string[]) => boolean;
+}
+const NOTHING: Found = { query: '', count: 0, namesAChild: () => false };
 
 /**
  * «Знайдено N готових історій» under a board search that found nothing. The stories are loaded only
@@ -28,18 +33,19 @@ export class ReadyStoriesLink {
   /** A search that names one of them goes along with the history, never in the address. */
   readonly childNames = input<readonly string[]>([]);
 
-  protected readonly found = readyFinds(this.query, NOTHING, async () => {
+  protected readonly found = readyFinds<Found>(this.query, NOTHING, async () => {
     const { namesAChild, searchReadyStories } = await import('./story-search');
     return (query) => ({
+      query,
       count: searchReadyStories(query).length,
-      private: namesAChild(query, this.childNames()),
+      namesAChild: (names) => namesAChild(query, names),
     });
   });
-  protected readonly address = computed(() =>
-    this.found().private ? {} : { q: this.query().trim() },
-  );
+  // From `found`, not from the field: while a new search loads, the link stays the one that was checked.
+  private readonly private = computed(() => this.found().namesAChild(this.childNames()));
+  protected readonly address = computed(() => (this.private() ? {} : { q: this.found().query }));
   protected readonly state = computed(() =>
-    this.found().private ? this.filters.state({ query: this.query().trim() }) : undefined,
+    this.private() ? this.filters.state({ query: this.found().query }) : undefined,
   );
   protected readonly label = computed(() =>
     foundLabel(this.found().count, 'готову історію', 'готові історії', 'готових історій'),

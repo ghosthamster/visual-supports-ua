@@ -263,8 +263,12 @@ export class Library {
     const count = this.visible()?.length;
     const filtering = this.searching() || !!this.selectedType();
     if (!filtering || count === undefined || this.loadFailed()) return '';
-    // Links to ready boards may follow, so say where nothing was found.
-    return count ? `Знайдено дошок: ${count}` : 'Серед ваших дошок збігів немає.';
+    if (count) return `Знайдено дошок: ${count}`;
+    // Links to ready boards may follow, so say where nothing was found. A board of another child or
+    // kind may match all the same.
+    return this.selected() || this.selectedType()
+      ? 'За вибраними фільтрами ваших дошок не знайдено.'
+      : 'Серед ваших дошок збігів немає.';
   });
 
   /** Boards ticked to be printed together; undefined while the teacher is not choosing. */

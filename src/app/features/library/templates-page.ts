@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { keptFilters } from '../../core/list-filters';
+import { liveQuerySignal } from '../../core/live-query-signal';
 import type { Board } from '../../core/models';
 import { ArasaacClient } from '../../core/services/arasaac-client';
+import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
 import { BoardTemplateService } from './board-template.service';
 import { BOARD_TEMPLATES } from './board-templates.gallery';
@@ -58,6 +60,13 @@ export class TemplatesPage {
     TEMPLATE_GROUPS.find(({ id }) => id === this.filters.kept.type)?.id ?? 'all',
   );
   protected readonly query = signal(this.filters.kept.query ?? '');
+  private readonly profilesQuery = liveQuerySignal(inject(ChildProfileRepository).profiles, {
+    fallback: [],
+  });
+  /** The search may come from the home page, where a child's name is typed too. */
+  protected readonly childNames = computed(() =>
+    (this.profilesQuery.value() ?? []).map(({ displayName }) => displayName),
+  );
   protected readonly creating = signal(false);
   protected readonly error = signal('');
 
