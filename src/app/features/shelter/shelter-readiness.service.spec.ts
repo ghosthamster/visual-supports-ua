@@ -102,7 +102,7 @@ describe('ShelterReadiness', () => {
     const readiness = TestBed.inject(ShelterReadiness);
     fetchImageBlob.mockRejectedValue(new Error('offline'));
     await readiness.prepare();
-    expect(readiness.status()).toEqual({ kind: 'incomplete', count: 1 });
+    expect(readiness.status()).toEqual({ kind: 'incomplete', pictures: 1, voices: 0 });
   });
 
   it('counts the pictures that have no image yet', async () => {
@@ -113,7 +113,8 @@ describe('ShelterReadiness', () => {
     expect(missing).toBeGreaterThan(0);
     expect(readiness.status()).toEqual({
       kind: 'incomplete',
-      count: missing + new Set(dictionary.fileFor.mock.results.map(({ value }) => value)).size,
+      pictures: missing,
+      voices: new Set(dictionary.fileFor.mock.results.map(({ value }) => value)).size,
     });
     expect(fetchImageBlob).not.toHaveBeenCalled();
     expect(fetchClip).not.toHaveBeenCalled();
@@ -179,7 +180,7 @@ describe('ShelterReadiness', () => {
     await readiness.prepare();
     const missing = await withoutImage(await packSymbols());
     expect(missing).toBeGreaterThan(0);
-    expect(readiness.status()).toEqual({ kind: 'incomplete', count: missing });
+    expect(readiness.status()).toEqual({ kind: 'incomplete', pictures: missing, voices: 0 });
     fetchImageBlob.mockImplementation(async () => new Blob(['png'], { type: 'image/png' }));
     await readiness.prepare();
     expect(readiness.status()).toEqual({ kind: 'ready' });
@@ -191,14 +192,14 @@ describe('ShelterReadiness', () => {
     );
     const readiness = TestBed.inject(ShelterReadiness);
     await readiness.prepare();
-    expect(readiness.status()).toEqual({ kind: 'incomplete', count: 1 });
+    expect(readiness.status()).toEqual({ kind: 'incomplete', pictures: 0, voices: 1 });
 
     fetchClip.mockImplementation(async () => mp3());
     await readiness.prepare();
     expect(readiness.status()).toEqual({ kind: 'ready' });
     await db.voiceClips.delete('8.mp3');
     await readiness.check();
-    expect(readiness.status()).toEqual({ kind: 'incomplete', count: 1 });
+    expect(readiness.status()).toEqual({ kind: 'incomplete', pictures: 0, voices: 1 });
   });
 
   it('reports the unresolved texts when the manifest cannot be read', async () => {
@@ -245,7 +246,7 @@ describe('ShelterReadiness', () => {
       const readiness = TestBed.inject(ShelterReadiness);
       await readiness.prepare();
       expect(readiness.status()).toEqual(
-        hasRecording ? { kind: 'ready' } : { kind: 'incomplete', count: 1 },
+        hasRecording ? { kind: 'ready' } : { kind: 'incomplete', pictures: 0, voices: 1 },
       );
       expect(dictionary.fileFor.mock.calls.some(([text]) => text === first.label)).toBe(
         !hasRecording,

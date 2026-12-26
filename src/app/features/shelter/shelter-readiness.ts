@@ -86,8 +86,8 @@ export interface ShelterCheck {
 export type ShelterStatus =
   /** Everything the pack needs is stored. */
   | { readonly kind: 'ready' }
-  /** `count` pictures and voice files are still to be stored. */
-  | { readonly kind: 'incomplete'; readonly count: number }
+  /** So many pictures and voice files are still to be stored. */
+  | { readonly kind: 'incomplete'; readonly pictures: number; readonly voices: number }
   /** Pictures and voice files are stored; `count` phrases have none, so the device voice reads them. */
   | { readonly kind: 'device-voice'; readonly count: number }
   /** The pack is stored; the app itself is still being stored, could not be, or never will be. */
@@ -99,8 +99,9 @@ export function shelterStatus({
   missingVoices,
   unvoiced,
 }: ShelterCheck): ShelterStatus {
-  const count = missingPictures + missingVoices;
-  if (count > 0) return { kind: 'incomplete', count };
+  if (missingPictures || missingVoices) {
+    return { kind: 'incomplete', pictures: missingPictures, voices: missingVoices };
+  }
   if (unvoiced > 0) return { kind: 'device-voice', count: unvoiced };
   return { kind: 'ready' };
 }
@@ -117,12 +118,19 @@ export function shelterStatusWithApp(
   return app && { kind: `app-${app}` };
 }
 
+/** What is really missing: a teacher without a network may go on when all the pictures are there. */
+function missingText(pictures: number, voices: number): string {
+  if (!pictures) return `Картинки є. Бракує записів голосу (${voices}).`;
+  const both = voices ? ` і записів голосу (${voices})` : '';
+  return `Збережено не все: бракує картинок (${pictures})${both}.`;
+}
+
 export function shelterStatusText(status: ShelterStatus): string {
   switch (status.kind) {
     case 'ready':
       return 'Готово до роботи без інтернету';
     case 'incomplete':
-      return `Збережено не все: бракує картинок або голосу (${status.count}). Перевірте інтернет і натисніть «Спробувати ще».`;
+      return `${missingText(status.pictures, status.voices)} Перевірте інтернет і натисніть «Спробувати ще».`;
     case 'device-voice':
       return `Картинки збережено. Деякі фрази читатиме голос пристрою (${status.count}).`;
     case 'app-saving':
