@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { shownAddress } from '../../core/bundled-pictures';
 import { ARASAAC_ATTRIBUTION, type Story, type SymbolRecord } from '../../core/models';
 import { APP_DB } from '../../core/services/app-db';
 import { ArasaacClient, ArasaacTimeoutError } from '../../core/services/arasaac-client';
@@ -35,7 +36,7 @@ export class StoryTemplateService {
       pictures: new Map(
         [...words].map((word) => [
           word,
-          this.client.imageUrl(storyTemplatePinnedId(word)!, { skin, hair }),
+          shownAddress(this.client.imageUrl(storyTemplatePinnedId(word)!, { skin, hair })),
         ]),
       ),
     };

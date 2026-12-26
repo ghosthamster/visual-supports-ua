@@ -9,6 +9,7 @@ import {
   type Signal,
 } from '@angular/core';
 import Dexie, { liveQuery } from 'dexie';
+import { pictureInstead, shownAddress } from '../bundled-pictures';
 import { stampedAside } from '../content-edit';
 import { inMemory } from '../in-memory';
 import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../models';
@@ -166,6 +167,17 @@ async function keptInMemory(record: SymbolRecord): Promise<SymbolRecord> {
     delete kept.imageVersion;
     return kept;
   }
+}
+
+/** The address once its picture has loaded, or nothing when it does not load. */
+function loadable(url: string): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(url);
+    image.onerror = () => resolve(undefined);
+    image.crossOrigin = 'anonymous';
+    image.src = url;
+  });
 }
 
 /** How often a picture that cannot be read is read from the database again. */
@@ -609,7 +621,7 @@ export class SymbolLibraryService implements OnDestroy {
   /** Pair each acquisition of a cached image with releaseObjectUrl(symbol.id). */
   acquireObjectUrl(symbol: SymbolRecord): string {
     const { id, imageBlob: blob, imageVersion } = symbol;
-    if (!blob) return symbol.imageUrl ?? '';
+    if (!blob) return shownAddress(symbol.imageUrl ?? '');
     const cached = this.urls.get(id);
     // IndexedDB creates a fresh Blob on each read, even for the same image.
     if (
@@ -642,14 +654,21 @@ export class SymbolLibraryService implements OnDestroy {
    * image that was about to load the old one then shows as broken. The picture is read again and
    * shown from memory; only such pictures take memory.
    *
+   * A pictogram that did not come from the network gives way to the app's own copy, if it has one.
+   *
    * The view's own error handler hears of the error only when that did not help.
    */
   private readonly repairImage = (event: Event): void => {
     const image = event.target as HTMLImageElement | null;
     const failed = image?.src;
     // The event sent below, for the view, is not trusted.
-    if (!event.isTrusted || image?.tagName !== 'IMG' || !failed?.startsWith('blob:')) return;
-    const fresh = this.replacementFor(failed);
+    if (!event.isTrusted || image?.tagName !== 'IMG' || !failed) return;
+    const own = pictureInstead(failed);
+    const fresh = own
+      ? loadable(own)
+      : failed.startsWith('blob:')
+        ? this.replacementFor(failed)
+        : undefined;
     if (!fresh) return;
     event.stopImmediatePropagation();
     void fresh.then((url) => {

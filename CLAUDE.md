@@ -290,8 +290,11 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     usual plan (`usualBoard`), so the share format stays the same.
   - A plain `<img>` in a show view gets `appHideBroken` (`core/hide-broken-picture.ts`): a picture that
     does not load is hidden, keeps its place and is asked for again when online. The pictures of the
-    calming scales ship with the app (`public/pictograms`, `core/bundled-pictures.ts`, about 200 kB); a
-    changed picture there needs its file.
+    calming scales and of everything for the shelter (the set, its ready board, stories and talk topic) ship
+    with the app (`public/pictograms`, `core/bundled-pictures.ts`, about 415 kB); a changed picture there
+    needs its file. A picture that is not stored is shown from there (`shownAddress`); one with the skin or
+    hair of the settings only when its own address does not load (`repairImage` of `SymbolLibraryService`).
+    A record always keeps the ARASAAC address.
   - A child finds a word on a communication board by its place: in show mode nothing may move the
     grid. The sentence strip (`talk-show.scss`) has a fixed height; a new message or control goes
     inside it. Heights there count from `svh` (`--screen`), never `dvh`: a phone browser's bars come

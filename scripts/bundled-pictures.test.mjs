@@ -16,7 +16,7 @@ test('they are PNG files, and all of them stay small', () => {
   const images = files.map((file) => readFileSync(`public/pictograms/${file}`));
   for (const image of images) assert.equal(image.subarray(1, 4).toString(), 'PNG');
   const bytes = images.reduce((sum, image) => sum + image.length, 0);
-  assert.ok(bytes < 250_000, `${bytes} bytes are downloaded with the app`);
+  assert.ok(bytes < 420_000, `${bytes} bytes are downloaded with the app`);
 });
 
 test('the service worker stores them at once', () => {

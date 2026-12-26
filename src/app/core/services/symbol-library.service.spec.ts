@@ -298,7 +298,8 @@ describe('SymbolLibraryService', () => {
       labelUk: 'водичка',
       imageUrl: pick.imageUrl,
     });
-    expect(library.acquireObjectUrl(saved)).toBe(pick.imageUrl);
+    // This one ships with the app.
+    expect(library.acquireObjectUrl(saved)).toMatch(/^http.*\/pictograms\/2248\.png$/);
   });
 
   it('returns the 20 most recently used records, including photos', async () => {
@@ -348,7 +349,8 @@ describe('SymbolLibraryService', () => {
     const createObjectURL = vi.fn().mockReturnValue('blob:1');
     const revokeObjectURL = vi.fn();
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
-    expect(library.acquireObjectUrl({ ...symbol, imageBlob: undefined })).toBe(pick.imageUrl);
+    const imageUrl = pick.imageUrl.replaceAll('2248', '1');
+    expect(library.acquireObjectUrl({ ...symbol, imageBlob: undefined, imageUrl })).toBe(imageUrl);
     expect(library.acquireObjectUrl((await library.recent())[0])).toBe('blob:1');
     await db.symbols.update(symbol.id, { lastUsedAt: 1 });
     await library.touch(symbol.id);

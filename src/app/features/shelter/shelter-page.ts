@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { announceText } from '../../core/announce';
+import { AppUpdateService } from '../../core/app-update';
 import { liveQuerySignal } from '../../core/live-query-signal';
 import type { Board, Story } from '../../core/models';
 import type { Scale } from '../../core/scale';
@@ -103,6 +104,7 @@ export class ShelterPage {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   protected readonly readiness = inject(ShelterReadiness);
+  protected readonly online = inject(AppUpdateService).online;
 
   private readonly packQuery = liveQuerySignal<ShelterPack>(this.packs.pack, { fallback: {} });
   private readonly boardsQuery = liveQuerySignal<Board[]>(inject(BoardRepository).boards, {
