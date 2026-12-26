@@ -607,6 +607,13 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test('the sheet «Скільки днів до…»', async ({ page }) => {
+      await page.goto('/timer');
+      await page.getByRole('button', { name: 'Скільки днів до…' }).click();
+      await expect(page.locator('app-days-until app-print-sheet')).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test('social story editor, reader, and print', async ({ page }) => {
       await page.goto('/stories');
       await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();

@@ -311,6 +311,9 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     buttons are `app-hold-button` (a finger holds, taps do nothing; the keyboard, a switch and a screen
     reader press twice). A taken piece leaves its empty place. One piece may come back, only the last
     one taken, for a slip. The child screen has no tile for it: a child alone could not move it on.
+  - «Скільки днів до…» (`timer/days-until`, the third choice of `/timer`) is only a sheet of paper: it is no
+    mode of the stored timer settings and keeps nothing. Its words need no case («Потім:» and the word as it
+    is). It loads by itself (`@defer`), because the timer needs no picture picker.
   - A child finds a scale's level by its place: in show mode every level is in view at once on usual
     screens, and nothing may move them (`scale-show.scss`). The place of the chosen level's text has
     the height of the longest one from the start: hidden copies of all texts lie in the same grid cell.

@@ -20,6 +20,7 @@ import { KidSession } from '../kid-home/kid-session';
 import { CountRun } from './count-run';
 import { loadCountRun, saveCountRun, type CountRunState } from './count-session';
 import { CountStrip } from './count-strip';
+import { DaysUntil } from './days-until';
 import { PrintHint } from '../boards/print-hint/print-hint';
 import {
   clampSeconds,
@@ -55,7 +56,7 @@ function parseDurationParam(raw: string | null | undefined): number | null {
 /** «Таймер»: teacher setup, then the full-screen visual timer or the countdown without a clock. */
 @Component({
   selector: 'app-timer-page',
-  imports: [CountRun, CountStrip, PrintHint, ShowBoard, TimerRun],
+  imports: [CountRun, CountStrip, DaysUntil, PrintHint, ShowBoard, TimerRun],
   providers: [ShowSoundService],
   templateUrl: './timer-page.html',
   styleUrl: './timer-page.scss',
@@ -84,7 +85,10 @@ export class TimerPage {
     // A child opens a tile alone, and only an adult can move the countdown on.
     return { ...base, mode: 'clock', durationSec: this.kidDurationSec() ?? base.durationSec };
   });
-  protected readonly counting = computed(() => this.runSettings().mode === 'count');
+  /** The sheet «Скільки днів до…». It is no timer to start, so it is not one of the stored modes. */
+  protected readonly showDays = signal(false);
+  protected readonly days = computed(() => this.showDays() && !this.fromKid());
+  protected readonly counting = computed(() => this.runSettings().mode === 'count' && !this.days());
   protected readonly running = signal(false);
   protected readonly query = signal('');
   /** The timer that was on screen before a reload. */
@@ -171,6 +175,7 @@ export class TimerPage {
   }
 
   protected setMode(mode: TimerMode): void {
+    this.showDays.set(false);
     this.patch({ mode });
   }
 
