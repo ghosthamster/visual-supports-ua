@@ -58,7 +58,7 @@
   <div class="empty">
     <h2>Нічого не знайдено</h2>
     <button type="button" (click)="reset()">Скинути фільтри</button>
-    <app-ready-stories-link [query]="query()" />
+    <app-ready-stories-link [query]="query()" [childNames]="childNames()" />
   </div>
 }
 

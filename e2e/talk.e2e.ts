@@ -294,6 +294,10 @@ for (const theme of ['day', 'night', 'calm', 'contrast']) {
     await page.getByRole('link', { name: 'Спілкування' }).click();
     await expect(page.getByRole('heading', { name: 'Дошки спілкування' })).toBeVisible();
     await expect(page.locator('.topics button')).toHaveCount(TOPICS.length);
+    await expect(page.locator('.topics button').first()).toHaveAccessibleName(
+      'Базові слова Почніть звідси',
+    );
+    await expect(page.getByText('Почніть звідси')).toHaveCount(1);
     await page.evaluate(() => document.fonts.ready);
     for (const width of [320, 640, 781, 900, 1024, 1180, 1220, 1300]) {
       await page.setViewportSize({ width, height: 760 });

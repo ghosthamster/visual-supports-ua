@@ -132,6 +132,22 @@ test('closing the tab right after typing asks first, and staying keeps the edit'
 const show = (page: import('@playwright/test').Page) =>
   page.getByRole('link', { name: 'Показати дитині' });
 
+test('the picker finds a visit to the dentist by the words of a parent', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: /^Картка 1\b/ }).click();
+  const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+  for (const [typed, word] of [
+    ['відкрити рот', 'рот'],
+    ['лікувати зуби', 'стоматологічний огляд'],
+    ['крісло стоматолога', 'стоматологічне крісло'],
+  ]) {
+    await picker.getByRole('searchbox', { name: 'Що шукати' }).fill(typed);
+    await expect(
+      picker.getByRole('list', { name: 'Знайдені символи' }).getByRole('button').first(),
+    ).toHaveAccessibleName(new RegExp(word));
+  }
+});
+
 for (const width of [320, 390]) {
   test(`${width}px: an empty card opens the pictures at once, and the note names the empty ones`, async ({
     page,

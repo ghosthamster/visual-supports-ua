@@ -35,7 +35,10 @@ export async function seedThreeSupports(page: Page): Promise<{
 }> {
   // 1. Create a board from a ready template so it has pictograms.
   await page.goto('/');
-  await page.getByRole('button', { name: /Спочатку → Потім/ }).first().click();
+  await page
+    .getByRole('button', { name: /Спочатку → Потім/ })
+    .first()
+    .click();
   await page.waitForURL(/\/board\/[^/]+\/edit$/);
   const boardId = /\/board\/([^/]+)\/edit$/.exec(page.url())![1];
   const boardTitle = await page.getByLabel('Назва дошки').inputValue();
@@ -43,7 +46,7 @@ export async function seedThreeSupports(page: Page): Promise<{
 
   // 2. Create a social story from a template.
   await page.goto('/stories');
-  await page.getByRole('button', { name: /^Я мию руки/ }).click();
+  await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
   await page.waitForURL(/\/stories\/[^/]+\/edit$/);
   const storyId = /\/stories\/([^/]+)\/edit$/.exec(page.url())![1];
   const storyTitle = await page.getByLabel('Назва історії').inputValue();

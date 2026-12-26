@@ -72,7 +72,12 @@ import { savedFirst } from '../../core/saved-first';
             (click)="create(topic)"
           >
             <app-symbol-image [symbol]="topic.picture" />
-            {{ topic.title }}
+            <span
+              >{{ topic.title }}
+              @if ($first) {
+                <small>Почніть звідси</small>
+              }
+            </span>
           </button>
         }
       </div>

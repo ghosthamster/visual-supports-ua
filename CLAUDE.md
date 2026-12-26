@@ -95,6 +95,10 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     `data-tile` or `id`. So a page needs an `h1`, and an address replaced by hand needs no focus code. It
     takes the focus from nobody, scrolls nothing and ignores filters and `#` links. A field never gets it;
   - a ticked step gets paler by its frame, picture and heading, never by `opacity` on its words.
+- **A ready story is read without a copy** (`/stories/ready/<id>/read`, route data `ready`): the reader is the
+  one of own stories, and `StorySession` fills it from the template (`StoryTemplateService.view`) and never
+  writes. Its canonical address is the page of the story. In the list a tap opens that page and «Створити
+  копію» makes a copy at once; ready boards and scales still make a copy on a tap.
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
   - pages must print exactly at 100% scale;
@@ -307,6 +311,9 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     buttons are `app-hold-button` (a finger holds, taps do nothing; the keyboard, a switch and a screen
     reader press twice). A taken piece leaves its empty place. One piece may come back, only the last
     one taken, for a slip. The child screen has no tile for it: a child alone could not move it on.
+  - «Скільки днів до…» (`timer/days-until`, the third choice of `/timer`) is only a sheet of paper: it is no
+    mode of the stored timer settings and keeps nothing. Its words need no case («Потім:» and the word as it
+    is). It loads by itself (`@defer`), because the timer needs no picture picker.
   - A child finds a scale's level by its place: in show mode every level is in view at once on usual
     screens, and nothing may move them (`scale-show.scss`). The place of the chosen level's text has
     the height of the longest one from the start: hidden copies of all texts lie in the same grid cell.
@@ -370,6 +377,10 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
   (`core/text-match.ts`): every typed word must be there, in any order, with any apostrophe or none; a
   number matches only a whole number. Saved and ready stories add ranking (`story-search.ts`). A search that
   names a child stays out of the address (`namesAChild`).
+- **A home page search without own boards** links to the ready boards, topics and stories it finds, one line
+  for each kind (`app-ready-…-link`). Each loads its data only then, through `readyFinds`
+  (`core/ready-finds.ts`): the home page must not download it. Words of parents go into `keywords`. A search
+  that may name a child goes along as the state of the link (`ListFilterMemory.state`).
 - **The filters of a list** (search, child, kind) stay with the entry of the browser's history through
   `ListFilterMemory` (`core/list-filters.ts`): Back finds the same list, a new visit starts clean. The list
   waits for what its kept filters need (`filterReady`), and then `returnToPlace` (`core/return-to-place.ts`) scrolls back.
@@ -391,7 +402,8 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
 2. `stamp-build.mjs` runs `ng build` itself, injecting the Kyiv build date and commit shown on
    `/about`. It writes no tracked files.
 3. `preload-chunks.mjs` adds per-route `modulepreload` hints for the routes in its `ROUTE_ENTRIES`
-   (add a new section there, or its first visit loads in steps). It follows **static imports only**
+   (add a new section there, or its first visit loads in steps;
+   `/ready/*` stands for any ready item). It follows **static imports only**
    (so lazy chunks stay lazy) and re-hashes `index.html` in `ngsw.json`. If that hash is wrong,
    service-worker updates break; `npm run test:sw` checks it.
 4. `public-pages.mjs` writes one HTML file per section, built-in card set and ready story, board, scale

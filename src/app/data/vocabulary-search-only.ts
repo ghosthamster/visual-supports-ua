@@ -2,8 +2,8 @@ import type { VocabularyEntry } from './vocabulary-uk';
 
 /**
  * Dictionary aliases that only help the search: teachers type them, but they are not good Ukrainian,
- * so no page may show them as a synonym. Regional and colloquial words that dictionaries record stay
- * out of this list and are shown.
+ * or they name what the picture shows and not the word itself. So no page may show them as a synonym.
+ * Regional and colloquial words that dictionaries record stay out of this list and are shown.
  *
  * The file holds words only and imports no dictionary, so a lazy page can use it. Every line must
  * be an alias in the dictionary (`vocabulary-search-only.spec.ts`).
@@ -65,6 +65,12 @@ export const SEARCH_ONLY_ALIASES: ReadonlySet<string> = new Set([
   'інжира',
   'каруселю',
   'шашлика',
+  // What the picture shows too, but no synonym
+  'відкрити рот',
+  'відкривати рот',
+  'відкрий рот',
+  'лікувати зуби',
+  'лікування зубів',
 ]);
 
 /** The aliases of a word that a page may show. */

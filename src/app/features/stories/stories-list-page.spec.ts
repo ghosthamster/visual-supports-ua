@@ -38,7 +38,7 @@ describe('StoriesListPage', () => {
     const fixture = TestBed.createComponent(StoriesListPage);
     fixture.detectChanges();
 
-    const templateBtn = fixture.nativeElement.querySelector('.template-tile') as HTMLButtonElement;
+    const templateBtn = fixture.nativeElement.querySelector('.copy-template') as HTMLButtonElement;
     expect(templateBtn).not.toBeNull();
     templateBtn.click();
     expect(templateService.create).toHaveBeenCalledOnce();
@@ -96,7 +96,7 @@ describe('StoriesListPage', () => {
     const fixture = TestBed.createComponent(StoriesListPage);
     fixture.detectChanges();
 
-    const templateBtn = fixture.nativeElement.querySelector('.template-tile') as HTMLButtonElement;
+    const templateBtn = fixture.nativeElement.querySelector('.copy-template') as HTMLButtonElement;
     templateBtn.click();
     expect(templateService.create).toHaveBeenCalledOnce();
 
@@ -355,7 +355,7 @@ describe('StoriesListPage', () => {
       const page = await open([], '/stories?q=лікар&category=health');
       expect(page.input.value).toBe('лікар');
       expect(page.root.querySelector('.chip.is-active')!.textContent).toContain('Здоров’я');
-      const link = page.root.querySelector<HTMLAnchorElement>('.preview-link')!;
+      const link = page.root.querySelector<HTMLAnchorElement>('.template-tile')!;
       expect(new URL(link.href).searchParams.get('q')).toBe('лікар');
       expect(new URL(link.href).searchParams.get('category')).toBe('health');
       await page.router.navigateByUrl('/stories?category=nope');
@@ -395,7 +395,7 @@ describe('StoriesListPage', () => {
       let done!: (story: Story) => void;
       const service = TestBed.inject(StoryTemplateService);
       vi.spyOn(service, 'create').mockReturnValue(new Promise((resolve) => (done = resolve)));
-      page.root.querySelector<HTMLButtonElement>('.template-tile')!.click();
+      page.root.querySelector<HTMLButtonElement>('.copy-template')!.click();
       await page.type('ліфт');
       const navigate = vi.spyOn(page.router, 'navigate').mockResolvedValue(true);
       done(own('new', 'Нова'));

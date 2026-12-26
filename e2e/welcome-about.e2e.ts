@@ -183,7 +183,7 @@ test.describe('first-visit welcome and /about', () => {
 
     // Story print page hides footer.
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     await expect(page.getByText('✓ Збережено')).toBeVisible();
     await page.getByRole('link', { name: 'Друк' }).click();

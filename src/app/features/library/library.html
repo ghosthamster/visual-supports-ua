@@ -169,6 +169,14 @@
       }
     </div>
     <p class="found" role="status">{{ foundText() }}</p>
+    <!-- Right under the message, so that nothing found among the own boards is no dead end. -->
+    @if (query().trim() && visible()?.length === 0) {
+      <div>
+        <app-ready-boards-link [query]="query()" />
+        <app-ready-topics-link [query]="query()" />
+        <app-ready-stories-link [query]="query()" [childNames]="childNames()" />
+      </div>
+    }
     @if (loadFailed()) {
       <p role="alert">
         Не вдалося відкрити збережені дошки. Можливо, браузер блокує сховище (приватний режим) або
@@ -232,9 +240,6 @@
       }
     } @else {
       <p role="status">Завантажуємо дошки…</p>
-    }
-    @if (query().trim() && visible()?.length === 0) {
-      <app-ready-stories-link [query]="query()" />
     }
     <!-- After the cards, so the keyboard comes to «До друку» from the last ticked one. The live region
          is there before its first message. -->

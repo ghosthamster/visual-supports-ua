@@ -330,4 +330,18 @@ describe('VOCABULARY_UK', () => {
     expect(byUk.get('світлофор')?.aliases).toContain('переходити дорогу');
     expect(byUk.get('ялинка')?.aliases).toContain('новий рік');
   });
+
+  it('finds the pictures of a visit to the dentist by the words of a parent', () => {
+    for (const [typed, id] of Object.entries({
+      'відкрити рот': 2663,
+      'лікувати зуби': 2733,
+      'крісло стоматолога': 35173,
+    })) {
+      const found = VOCABULARY_UK.filter((entry) => allForms(entry).includes(typed));
+      expect(
+        found.map((entry) => entry.arasaacId),
+        typed,
+      ).toEqual([id]);
+    }
+  });
 });
