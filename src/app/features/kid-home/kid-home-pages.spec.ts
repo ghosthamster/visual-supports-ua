@@ -322,11 +322,13 @@ describe('Kid home pages and ?from=kid child modes', { timeout: 2 * WAIT_MS }, (
 
     press('Відкрити дитячий екран');
     const kid = TestBed.inject(KidSession);
-    expect(kid.child()).toBe(profileA.id);
+    // The session starts with the child screen, not with the press.
+    expect(kid.active()).toBe(false);
     await see(
       () => harness.routeNativeElement?.querySelectorAll('.kid-tile').length === 2,
       'the tiles of the child',
     );
+    expect(kid.child()).toBe(profileA.id);
     // The child's screen never says whose it is.
     expect(harness.routeNativeElement?.textContent).not.toContain('Оленка');
   });

@@ -20,8 +20,10 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { AppUpdate, AppUpdateService } from './core/app-update';
+import { isChunkLoadError, PageLoad } from './core/page-load-failure';
 import { ThemePreference, ThemeService } from './core/theme.service';
 import { KidSetupTrip } from './features/kid-home/kid-setup-trip';
+import { isKidRootUrl } from './features/kid-home/kid-lock';
 import { isKidAllowedRoute, KidSession } from './features/kid-home/kid-session';
 
 export type NavIcon =
@@ -142,6 +144,7 @@ export class App {
   private readonly kidSession = inject(KidSession);
   // Keep the update service subscribed even while <app-update> is unmounted in kid mode.
   protected readonly updateService = inject(AppUpdateService);
+  protected readonly pageLoad = inject(PageLoad);
   protected readonly themeService = inject(ThemeService);
   protected readonly kidSetupTrip = inject(KidSetupTrip);
 
@@ -212,12 +215,24 @@ export class App {
     });
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart) {
+        this.pageLoad.started(event.url);
         if (this.moreMenuOpen()) this.closeMoreMenu(false);
         if (this.themeMenuOpen()) this.closeThemeMenu(false);
       } else if (event instanceof NavigationEnd) {
         this.currentUrl.set(event.urlAfterRedirects);
         this.routeReady.set(true);
         this.routeVersion.update((v) => v + 1);
+        this.pageLoad.failed.set(null);
+      } else if (
+        event instanceof NavigationError &&
+        isChunkLoadError(event.error) &&
+        // `KidLock` takes a child back to /kid, without a message. Only when /kid itself fails and
+        // no page of the child is on the screen, it would stay blank.
+        (!this.kidSession.active() ||
+          (isKidRootUrl(event.url) && !isKidAllowedRoute(this.router.routerState.snapshot.root)))
+      ) {
+        // Before the first page there is nothing under the message, nor in a child session.
+        this.pageLoad.report(event.url, this.router.navigated && !this.kidSession.active());
       }
       if (
         event instanceof NavigationEnd ||

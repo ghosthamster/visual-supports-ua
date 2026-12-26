@@ -8,6 +8,23 @@
       Без інтернету
     </span>
   }
+  @if (pageLoad.failed(); as failed) {
+    <!-- An alert: in a child session the live region comes together with the message. -->
+    <div class="update-banner page-failure" role="alert">
+      <span>{{ failed.text }}</span>
+      <button
+        type="button"
+        class="update-button"
+        [attr.aria-disabled]="failed.busy"
+        (click)="pageLoad.retry()"
+      >
+        Спробувати ще раз
+      </button>
+      @if (failed.closable) {
+        <button type="button" class="later-button" (click)="closeFailure()">Закрити</button>
+      }
+    </div>
+  }
   @if (unrecoverable()) {
     <div class="update-banner" role="alert">
       <span>Потрібно перезавантажити застосунок</span>

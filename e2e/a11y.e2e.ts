@@ -1002,3 +1002,20 @@ test('axe, contrast theme: a cleared worksheet and a changed card set', async ({
   await expect(page.getByRole('button', { name: 'Повернути початковий набір' })).toBeVisible();
   await expectNoSeriousViolations(page);
 });
+
+test('axe, every theme: the message about a page that did not load', async ({ page }) => {
+  await page.goto('/about');
+  await page.waitForLoadState('networkidle');
+  await page.route('**/*.js', (route) => route.abort());
+  await page.locator('.main-nav a[href="/talk"]').click();
+  await expect(page.locator('.page-failure')).toBeVisible();
+  for (const theme of ['day', 'night', 'calm', 'contrast']) {
+    // The colours change over a moment; axe would measure one on the way.
+    await page.evaluate(async (name) => {
+      document.documentElement.setAttribute('data-theme', name);
+      await new Promise(requestAnimationFrame);
+      await Promise.allSettled(document.getAnimations().map(({ finished }) => finished));
+    }, theme);
+    await expectNoSeriousViolations(page);
+  }
+});
