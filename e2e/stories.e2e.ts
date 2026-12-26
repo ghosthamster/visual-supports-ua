@@ -139,7 +139,7 @@ test.describe('social stories', () => {
     await expect(page.getByRole('heading', { name: 'Готові шаблони' })).toBeVisible();
 
     // Create from a starter template in one tap.
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     await expect(page.getByLabel('Назва історії')).toHaveValue('Я мию руки');
     await expect(page.getByText('✓ Збережено')).toBeVisible();
@@ -203,7 +203,9 @@ test.describe('social stories', () => {
     page,
   }) => {
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Коли звучить тривога/ }).click();
+    await page
+      .getByRole('button', { name: 'Створити копію історії «Коли звучить тривога»' })
+      .click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     await expect(page.getByText('✓ Збережено')).toBeVisible();
 
@@ -232,7 +234,7 @@ test.describe('social stories', () => {
     page,
   }) => {
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     await expect(page.getByText('✓ Збережено')).toBeVisible();
 
@@ -272,7 +274,7 @@ test.describe('social stories', () => {
     page,
   }) => {
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     await expect(page.getByText('✓ Збережено')).toBeVisible();
 
@@ -355,7 +357,7 @@ test.describe('social stories', () => {
       }) => {
         await page.setViewportSize(viewport);
         await page.goto('/stories');
-        await page.getByRole('button', { name: new RegExp(`^${title}`) }).click();
+        await page.getByRole('button', { name: `Створити копію історії «${title}»` }).click();
         await page.waitForURL(/\/stories\/[^/]+\/edit$/);
         await expect(page.getByText('✓ Збережено')).toBeVisible();
 
@@ -449,7 +451,9 @@ test.describe('social stories', () => {
 
   test('stories list supports duplicate, rename, and delete', async ({ page }) => {
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Коли звучить тривога/ }).click();
+    await page
+      .getByRole('button', { name: 'Створити копію історії «Коли звучить тривога»' })
+      .click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     await expect(page.getByText('✓ Збережено')).toBeVisible();
 
@@ -493,7 +497,7 @@ test.describe('social stories', () => {
 test('a ready story can be read before making a copy of it', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/stories');
-  await page.getByRole('link', { name: 'Переглянути історію «Я йду до перукаря»' }).click();
+  await page.getByRole('link', { name: /^Я йду до перукаря/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Я йду до перукаря' })).toBeVisible();
   const pages = page.getByRole('list', { name: 'Сторінки історії' }).getByRole('listitem');
   await expect(pages).toHaveCount(5);
@@ -516,6 +520,102 @@ test('a ready story can be read before making a copy of it', async ({ page }) =>
 
   await page.goto('/stories/ready/no-such-story');
   await expect(page.getByRole('heading', { name: 'Історію не знайдено' })).toBeVisible();
+});
+
+/** Names and sizes of the tables that reading a ready story must leave empty. */
+const stored = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number[]>((resolve, reject) => {
+        const open = indexedDB.open('visual-supports-ua');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const names = ['stories', 'symbols', 'recordings'];
+          const tx = open.result.transaction(names);
+          const counts = names.map((name) => tx.objectStore(name).count());
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve(counts.map((request) => request.result));
+          };
+        };
+      }),
+  );
+
+test.describe('reading a ready story without a copy', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('from the list to the reader and back: read aloud, reload, nothing stored', async ({
+    page,
+  }) => {
+    // The real list of voice files: the page must have one, not the voice of the device.
+    await page.route('**/audio/manifest.json', (route) => route.continue());
+    const voices: string[] = [];
+    page.on('request', (request) => {
+      if (/\/audio\/uk\/.+\.mp3/.test(request.url())) voices.push(request.url());
+    });
+    await page.goto('/stories?q=перукар');
+    await page.getByRole('link', { name: /^Я йду до перукаря/ }).click();
+    const read = page.getByRole('link', { name: 'Читати', exact: true });
+    await read.click();
+    await expect(page).toHaveURL(/\/stories\/ready\/haircut\/read\?q=/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      /\/stories\/ready\/haircut$/,
+    );
+    const dialog = page.getByRole('dialog', { name: /Я йду до перукаря/ });
+    await expect(dialog.getByRole('heading', { level: 1 })).toBeFocused();
+    await expect(dialog.locator('.picture-card img')).toHaveCount(2);
+    await dialog.getByRole('button', { name: 'Прочитати сторінку 1 вголос' }).click();
+    await expect.poll(() => voices.length).toBe(1);
+
+    await dialog.getByRole('button', { name: 'Далі' }).click();
+    await expect(dialog.locator('.page-counter')).toHaveText(/^\s*2 \//);
+    await page.reload();
+    await expect(dialog.locator('.page-counter')).toHaveText(/^\s*1 \/ 5/);
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+    await expect(dialog.getByRole('heading', { name: 'Історію прочитано!' })).toBeFocused();
+
+    // The way out is one step back, also after the reload, and so is the next one to the list.
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/stories\/ready\/haircut\?q=/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Я йду до перукаря' })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/stories\?q=/);
+    await expect(page.getByRole('searchbox', { name: 'Пошук історій' })).toHaveValue('перукар');
+    await expect(page.locator('app-story-card')).toHaveCount(0);
+    expect(await stored(page)).toEqual([0, 0, 0]);
+  });
+
+  test('«Назад» of the browser leaves the reader, and the focus returns to «Читати»', async ({
+    page,
+  }) => {
+    await page.goto('/stories/ready/haircut');
+    const read = page.getByRole('link', { name: 'Читати', exact: true });
+    await read.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/stories\/ready\/haircut$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(read).toBeFocused();
+  });
+
+  test('opened by its own address, it closes to the page of the story', async ({ page }) => {
+    await page.goto('/stories/ready/haircut/read');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/stories\/ready\/haircut$/);
+  });
+
+  test('without its pictures the text stays, and no broken picture is shown', async ({ page }) => {
+    await page.route('https://static.arasaac.org/**', (route) => route.abort());
+    await page.goto('/stories/ready/haircut/read');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Сьогодні я йду до перукаря.')).toBeVisible();
+    const pictures = dialog.locator('.picture-card img');
+    await expect(pictures).toHaveCount(2);
+    for (const picture of await pictures.all()) await expect(picture).toBeHidden();
+    await expect(dialog.getByRole('button', { name: 'Далі' })).toBeInViewport();
+  });
 });
 
 test.describe('finding a story on a phone', () => {
@@ -552,7 +652,7 @@ test.describe('finding a story on a phone', () => {
       await expect(chip).toHaveAttribute('aria-pressed', 'false');
       await expect(tiles(page)).toHaveCount(count);
     };
-    const preview = page.getByRole('link', { name: 'Переглянути історію «Я йду до лікаря»' });
+    const preview = page.getByRole('link', { name: /^Я йду до лікаря/ });
     await preview.click();
     await expect(page.getByRole('heading', { level: 1, name: 'Я йду до лікаря' })).toBeVisible();
     await expect(canonical).toHaveAttribute('href', /\/stories\/ready\/doctor$/);
@@ -597,7 +697,7 @@ test.describe('finding a story on a phone', () => {
     page,
   }) => {
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я йду до лікаря/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я йду до лікаря»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     await expect(page.getByText('✓ Збережено')).toBeVisible();
     await page.goto('/stories');
@@ -620,7 +720,7 @@ test.describe('finding a story on a phone', () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я йду до лікаря/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я йду до лікаря»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     await expect(page.getByText('✓ Збережено')).toBeVisible();
     await page.goto('/stories');
@@ -730,7 +830,7 @@ for (const width of [320, 390]) {
   }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     const buttons = page.locator('.page-card').first().locator('.slot-btn');
     await expect(buttons).toHaveCount(4);

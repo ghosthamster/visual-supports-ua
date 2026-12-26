@@ -122,7 +122,7 @@ test('story: wait for a stopped clip, play it once, and keep undo audio out of s
   const { spoken, played } = await mockMedia(page);
   const finish = await delayClipStore(page);
   await page.goto('/stories');
-  await page.getByRole('button', { name: /^Я мию руки/ }).click();
+  await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
   await page.getByRole('checkbox', { name: /Читати сторінки/ }).check();
   const first = page.getByRole('group', { name: 'Власний голос: сторінка 1', exact: true });
   await first.getByRole('button', { name: /Записати голос/ }).click();

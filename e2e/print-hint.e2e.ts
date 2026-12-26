@@ -32,7 +32,7 @@ const SCREENS: [string, (page: Page) => Promise<unknown>, string][] = [
     'A4, книжкову орієнтацію',
   ],
   ['scale', (page) => printNew(page, '/scales', /^Мій голос/), 'A4'],
-  ['story', (page) => printNew(page, '/stories', /^Я мию руки/), 'A4'],
+  ['story', (page) => printNew(page, '/stories', /^Створити копію історії «Я мию руки»/), 'A4'],
   ['passport', (page) => printNew(page, '/passports', /паспорт/i), 'A4'],
   ['card set', (page) => page.goto('/sets/emotions'), 'A4'],
   ['who is here', (page) => page.goto('/sets/who-is-here'), 'A4'],

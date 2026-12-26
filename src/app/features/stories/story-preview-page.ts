@@ -7,7 +7,7 @@ import { ArasaacClient } from '../../core/services/arasaac-client';
 import { OWN_COPY } from '../../core/own-copy-focus';
 import { saveErrorMessage } from '../../core/storage-errors';
 import { pageCountLabel } from './story-pages';
-import { StoryTemplateService } from './story-template.service';
+import { FROM_READY_PAGE, StoryTemplateService } from './story-template.service';
 import { findStoryTemplate, STORY_TEMPLATES, storyTemplatePinnedId } from './story-templates';
 
 /** How many other ready stories are offered below the text. */
@@ -49,6 +49,7 @@ export class StoryPreviewPage {
       (_, i) => STORY_TEMPLATES[(at + 1 + i) % STORY_TEMPLATES.length],
     );
   });
+  protected readonly fromHere = { [FROM_READY_PAGE]: true };
   protected readonly attribution = ARASAAC_ATTRIBUTION;
   protected readonly creating = signal(false);
   protected readonly error = signal('');

@@ -444,7 +444,7 @@ test.describe('a new user on a phone', () => {
 
     await start.getByRole('link', { name: 'Вибрати готову історію' }).click();
     await page.waitForURL(/\/stories$/);
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     await expect(page.getByText('✓ Збережено')).toBeVisible();
     expect(await horizontalOverflow(page)).toBe(0);
@@ -474,7 +474,7 @@ test.describe('a new user on a phone', () => {
     await page.waitForURL(/\/import$/);
     await expect(back).toBeVisible();
     await page.goBack();
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     await page.getByRole('link', { name: /Друк/ }).click();
     await page.waitForURL(/\/print$/);

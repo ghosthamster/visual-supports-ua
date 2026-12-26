@@ -44,7 +44,7 @@ async function newBoard(page: Page): Promise<void> {
 
 async function newStory(page: Page): Promise<void> {
   await page.goto('/stories');
-  await page.getByRole('button', { name: /^Я мию руки/ }).click();
+  await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
   await page.waitForURL(/\/stories\/[^/]+\/edit$/);
   await expect(page.getByText('✓ Збережено')).toBeVisible();
 }
