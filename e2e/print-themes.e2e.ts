@@ -106,6 +106,14 @@ const VIEWS: [string, (page: Page) => Promise<unknown>, string][] = [
   ['writing paper', (page) => page.goto('/paper'), 'app-paper-page svg.sheet'],
   ['number shapes', (page) => page.goto('/number-shapes'), 'app-number-shape-page .sheet'],
   ['syllables', (page) => page.goto('/syllables'), 'app-syllables-page'],
+  [
+    'days until an event',
+    async (page) => {
+      await page.goto('/timer');
+      await page.getByRole('button', { name: 'Скільки днів до…' }).click();
+    },
+    'app-days-until .print-sheet',
+  ],
   ['guide', (page) => page.goto('/start'), 'app-start-page'],
 ];
 for (const [name, open, sheet] of VIEWS) {

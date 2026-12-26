@@ -175,7 +175,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   полиць і зон класу».
 - **Classroom & child tools:** visual timer (`/timer`, goes on after a reload; its second mode «Відлік без хвилин» is a 5-4-3-2-1 or 3-2-1
   countdown for when nobody can promise minutes: the adult holds a button to take each square away, then what comes
-  next is shown large; also as strips on A4 paper), child-facing home screen (`/kid`,
+  next is shown large; also as strips on A4 paper; its third choice «Скільки днів до…» is a printed sheet for a child who
+  waits for an event or worries about it: 3–14 boxes to cross off, one each evening, and a large picture of the
+  event, nothing is stored), child-facing home screen (`/kid`,
   «Дитячий екран», where a finished item leads back to the tiles) with guarded exit that the installed app reopens after a relaunch (its tiles go
   into backups, schema 10; a child with a profile may have tiles of their own instead of the common ones,
   schema 14; an empty setup page offers games, the timer and ready boards and stories

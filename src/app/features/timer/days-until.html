@@ -1,0 +1,64 @@
+<div class="controls no-print">
+  <label class="field">
+    Скільки днів?
+    <select #count class="vs-control" (change)="days.set(+count.value)">
+      @for (choice of choices; track choice.days) {
+        <option [value]="choice.days" [selected]="choice.days === days()">{{ choice.text }}</option>
+      }
+    </select>
+    <small>Рахуйте від сьогодні. Сам день події не рахуйте.</small>
+  </label>
+  <div class="field">
+    <button type="button" class="vs-btn vs-btn--secondary" (click)="pick()">
+      {{ event() ? 'Змінити картинку події' : 'Вибрати картинку події' }}
+    </button>
+    <p role="status">
+      @if (event(); as event) {
+        Подія: «{{ event.labelUk }}»
+      }
+    </p>
+  </div>
+  <div class="advice">
+    <h2>Як користуватися</h2>
+    <ul>
+      <li>
+        Щовечора в той самий час закресліть разом один день і скажіть, скільки лишилося. Після
+        першого вечора: {{ afterFirst() }}. Під числом можна написати день тижня.
+      </li>
+      <li>Якщо подію перенесли або скасували, одразу скажіть дитині й разом змініть аркуш.</li>
+      <li>Не беріть аркуш для події, у якій ви не впевнені.</li>
+    </ul>
+  </div>
+  <button type="button" class="vs-btn" aria-describedby="print-hint" (click)="print()">
+    Надрукувати аркуш
+  </button>
+  <app-print-hint />
+</div>
+
+<div class="paper">
+  <app-print-sheet
+    [attribution]="event()?.attribution ?? ''"
+    [showCutMarks]="false"
+    [showVelcroDots]="false"
+    [matchPrintLayout]="true"
+    [isLast]="true"
+  >
+    <h2 class="title">Скільки днів лишилося?</h2>
+    <div class="days" [style.--columns]="columns()">
+      @for (number of numbers(); track number) {
+        <div class="day">{{ number }}<span class="line"></span></div>
+      }
+    </div>
+    <p class="then">Потім:</p>
+    <div class="picture" [class.empty]="!event()">
+      @if (event()) {
+        <img appHideBroken crossorigin="anonymous" [src]="image()" alt="" />
+      }
+    </div>
+    @if (event(); as event) {
+      <p class="caption" [style.font-size.pt]="captionPt()">{{ event.labelUk }}</p>
+    }
+  </app-print-sheet>
+</div>
+
+<app-symbol-picker class="no-print" (picked)="event.set($event)" />
