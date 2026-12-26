@@ -227,7 +227,7 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
 
 ## Vocabulary and card sets
 
-- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **3,428 words and phrases**,
+- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **3,429 words and phrases**,
   each with a pinned ARASAAC pictogram, in 23 categories (routine, hygiene, body, food, clothes,
   home, school, play, animals, nature, transport, emotions, requests, people, places, actions,
   rewards, descriptors, time, sport, music, holidays, toys). A teacher can review all of it,

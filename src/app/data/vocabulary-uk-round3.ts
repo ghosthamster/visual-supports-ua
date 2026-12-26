@@ -6032,6 +6032,13 @@ const ACTIONS: VocabularyEntry[] = [
     category: 'actions',
   },
   {
+    // «підняти руку» shows a pupil at a desk; here only the hand counts.
+    uk: 'знак паузи',
+    en: ['raise a hand', 'put hand up'],
+    arasaacId: 28421,
+    category: 'actions',
+  },
+  {
     uk: 'стоматологічний огляд',
     aliases: ['огляд у стоматолога', 'перевірка зубів', 'лікувати зуби', 'лікування зубів'],
     en: ['dentist', 'dental checkup'],

@@ -84,6 +84,7 @@ export const FEATURED_TEMPLATES: readonly BoardTemplate[] = [
       'йти до школи',
     ].map((w) => step(w)),
     preview: ['прокинутися', 'мити руки', 'сніданок', 'йти до школи'],
+    keywords: ['ранок'],
   },
   {
     id: 'lesson-break',
