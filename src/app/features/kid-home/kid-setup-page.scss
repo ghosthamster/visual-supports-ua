@@ -257,8 +257,14 @@
     grid-column: 1 / -1;
   }
 
-  .item-actions .remove {
+  .item-actions .remove,
+  .timer-picker {
     padding-inline: var(--space-2, 8px);
+  }
+
+  .pick-btn {
+    padding-inline: var(--space-1, 4px);
+    white-space: normal;
   }
 }
 

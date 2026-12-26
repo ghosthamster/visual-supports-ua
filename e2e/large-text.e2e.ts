@@ -185,6 +185,12 @@ test('320 px with 200 % text: a long title hides neither the child in the undo b
   await page.goto('/kid/setup');
   await page.getByRole('button', { name: /^Додати дошку/ }).click();
   await enlarge();
-  await expect.poll(() => brokenWords(page.locator('.item-title, .option-title'))).toEqual([]);
+  const texts = page.locator('.item-title, .option-title, .pick-btn');
+  await expect.poll(() => brokenWords(texts)).toEqual([]);
+  const spilled = () =>
+    page
+      .locator('.pick-btn')
+      .evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth).length);
+  await expect.poll(spilled).toBe(0);
   await expect.poll(() => horizontalOverflow(page)).toBe(0);
 });

@@ -310,8 +310,9 @@ test('a schedule with the «Готово» column has one stop for each step', a
   await styleControls(page)
     .getByRole('switch', { name: /«Готово»/ })
     .click();
-  await expect(page.getByText('✓ Збережено')).toBeVisible();
-  await page.goto('/board/one/show');
+  // The link waits for the edit to be stored. «✓ Збережено» may still be the one from before the click.
+  await page.getByRole('link', { name: /Показати дитині/ }).click();
+  await page.waitForURL(/\/board\/one\/show/);
   const step = page.getByRole('button', { name: /снідати/ });
   await expect(step).toHaveCount(1);
   await expect(page.getByRole('button', { name: /Готово/ })).toHaveCount(0);
