@@ -9,14 +9,16 @@ import {
   CARD_SETS_PRINT_SETTINGS_KEY,
   resolvePresetCards,
 } from './card-sets.data';
+import { CHECK_SCHEDULE } from './check-schedule';
 import { WHO_IS_HERE } from './who-is-here';
 import { CARD_SETS_ROUTES } from './card-sets.routes';
 
 /** The dictionary is large: on a busy machine it takes seconds. Only a failure waits so long. */
 const DICTIONARY = { timeout: 15_000 };
 
-/** The ready sets and «Хто сьогодні в класі». */
-const ALL = CARD_SETS_PRESETS.length + 1;
+/** Printed kits with a page of their own. */
+const KITS: readonly string[] = [WHO_IS_HERE.id, CHECK_SCHEDULE.id];
+const ALL = CARD_SETS_PRESETS.length + KITS.length;
 
 describe('Card sets feature', { timeout: 40_000 }, () => {
   let harness: RouterTestingHarness;
@@ -37,7 +39,7 @@ describe('Card sets feature', { timeout: 40_000 }, () => {
     expect(tiles).toHaveLength(ALL);
 
     for (const tile of tiles) {
-      if (tile.pathname.endsWith(WHO_IS_HERE.id)) continue;
+      if (KITS.includes(tile.pathname.split('/').pop()!)) continue;
       const imgs = Array.from(tile.querySelectorAll<HTMLImageElement>('img'));
       expect(imgs).toHaveLength(4);
       for (const img of imgs) {
@@ -82,6 +84,12 @@ describe('Card sets feature', { timeout: 40_000 }, () => {
     await harness.fixture.whenStable();
     expect(tiles()).toHaveLength(1);
     expect(tiles()[0].getAttribute('href')).toBe('/sets/who-is-here');
+
+    search.value = 'картка переходу';
+    search.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(tiles()).toHaveLength(1);
+    expect(tiles()[0].getAttribute('href')).toBe('/sets/check-schedule');
   });
 
   it('says how many chosen cards would be printed without a picture, until the pictures arrive', async () => {

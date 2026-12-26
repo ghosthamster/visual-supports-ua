@@ -14,6 +14,7 @@ const PAGES = [
   '/sets',
   '/sets/requests',
   '/sets/who-is-here',
+  '/sets/check-schedule',
   '/talk',
   '/talk/ready/canteen',
   '/scales',

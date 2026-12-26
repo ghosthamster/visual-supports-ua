@@ -105,6 +105,11 @@ const VIEWS: [string, (page: Page) => Promise<unknown>, string][] = [
   ],
   ['card set', (page) => page.goto('/sets/emotions'), '.print-sheet img'],
   ['who is here', (page) => page.goto('/sets/who-is-here'), 'app-who-is-here-page .print-sheet'],
+  [
+    'check the schedule',
+    (page) => page.goto('/sets/check-schedule'),
+    'app-check-schedule-page .print-sheet',
+  ],
   ['writing paper', (page) => page.goto('/paper'), 'app-paper-page svg.sheet'],
   ['number shapes', (page) => page.goto('/number-shapes'), 'app-number-shape-page .sheet'],
   ['syllables', (page) => page.goto('/syllables'), 'app-syllables-page'],

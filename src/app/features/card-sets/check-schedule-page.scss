@@ -1,0 +1,47 @@
+/*
+ * The sheet, in mm: 175 × 247 of the 186 × 256 that a sheet has in Firefox, where it is shorter. Every
+ * card is cut out by itself: the gap leaves room for the scissors.
+ */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 55mm);
+  grid-auto-rows: 58mm;
+  justify-content: center;
+  gap: 5mm;
+  color: #000000;
+}
+
+.card {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 2.5mm;
+  border: 0.35mm dashed #000000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5mm;
+  font-size: 17pt;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+
+  img {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    object-fit: contain;
+  }
+
+  /* Each word on a line of its own, on both sizes alike: the cards must look the same. */
+  span {
+    width: min-content;
+  }
+}
+
+.card--pocket {
+  grid-area: 1 / 1 / span 2 / span 2;
+  padding: 5mm;
+  gap: 3mm;
+  font-size: 36pt;
+}

@@ -175,6 +175,8 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   set or switched off in it are remembered on the device; «Повернути початковий набір» resets it.
   «Хто сьогодні в класі» (`/sets/who-is-here`) prints a field with the places «У школі» and «Не в школі»
   and blank cards for 4–12 children, for the morning circle: photos and names go on the paper only.
+  «Перевір розклад» (`/sets/check-schedule`) prints transition cards: 8 small ones to hand to a pupil and a
+  large one with the same picture for the pocket at the schedule; the picture can be the child's own sign.
   For a classroom: «Правила класу», «Прохання на уроці» (desk cards), «Предмети НУШ: 1–4 класи» and «Підписи для
   полиць і зон класу».
 - **Classroom & child tools:** visual timer (`/timer`, goes on after a reload; its second mode «Відлік без хвилин» is a 5-4-3-2-1 or 3-2-1

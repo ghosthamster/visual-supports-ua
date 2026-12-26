@@ -21,22 +21,7 @@
         }
       </select>
     </label>
-    <label>
-      Літери
-      <select class="vs-control" [ngModel]="letterCase()" (ngModelChange)="letterCase.set($event)">
-        <option value="upper">ВЕЛИКІ</option>
-        <option value="lower">малі</option>
-        <option value="asTyped">Як у реченні</option>
-      </select>
-    </label>
-    <label>
-      Шрифт
-      <select class="vs-control" [ngModel]="font()" (ngModelChange)="font.set($event)">
-        @for (option of fonts; track option.value) {
-          <option [value]="option.value">{{ option.labelUk }}</option>
-        }
-      </select>
-    </label>
+    <app-card-lettering [lettering]="lettering" />
     <button type="button" class="vs-btn" aria-describedby="print-hint" (click)="print()">
       Друкувати
     </button>
@@ -64,7 +49,7 @@
 <div
   class="sheets"
   lang="uk"
-  [style.font-family]="fontStack()"
+  [style.font-family]="lettering.fontStack()"
   [style.--columns]="size.columns"
   [style.--card-w.mm]="size.card.width"
   [style.--card-h.mm]="size.card.height"
