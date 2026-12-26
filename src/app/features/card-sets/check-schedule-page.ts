@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HideBrokenPicture } from '../../core/hide-broken-picture';
-import type { SymbolRecord } from '../../core/models';
+import { ARASAAC_ATTRIBUTION, type SymbolRecord } from '../../core/models';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { PrintHint } from '../boards/print-hint/print-hint';
 import { fitPaperToScreen } from '../boards/print-sheet/fit-paper';
@@ -47,6 +47,10 @@ export class CheckSchedulePage {
   /** The teacher's own sign, until the page is left. */
   protected readonly own = signal<SymbolRecord | null>(null);
   protected readonly imageUrl = signal(arasaacImageUrl(CHECK_SCHEDULE_PICTURE));
+  /** The sheet has one picture: under the teacher's own photo the authors of pictograms would be wrong. */
+  protected readonly attribution = computed(() =>
+    this.own()?.source === 'photo' ? '' : ARASAAC_ATTRIBUTION,
+  );
 
   protected readonly print = printWhenReady();
 

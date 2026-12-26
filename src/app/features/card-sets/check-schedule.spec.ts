@@ -35,13 +35,25 @@ describe('«Перевір розклад»', () => {
     );
     expect(button('Повернути малюнок розкладу')).toBeUndefined();
 
-    const own = { id: 'arasaac:1', labelUk: 'потяг', imageUrl: arasaacImageUrl(1) } as SymbolRecord;
-    harness.fixture.debugElement
-      .query(By.directive(SymbolPicker))
-      .componentInstance.picked.emit(own);
+    const own = {
+      id: 'arasaac:1',
+      source: 'arasaac',
+      labelUk: 'потяг',
+      imageUrl: arasaacImageUrl(1),
+    } as SymbolRecord;
+    const picker: SymbolPicker = harness.fixture.debugElement.query(
+      By.directive(SymbolPicker),
+    ).componentInstance;
+    picker.picked.emit(own);
     await harness.fixture.whenStable();
     expect(pictures()).toEqual(Array(9).fill(arasaacImageUrl(1)));
     expect(el.querySelector('p[role=status]')!.textContent).toContain('«потяг»');
+    expect(el.querySelector('.print-attribution')!.textContent).toContain('ARASAAC');
+
+    // Under the teacher's own photo nobody else is named as its author.
+    picker.picked.emit({ ...own, id: 'photo:1', source: 'photo', labelUk: 'мій знак' });
+    await harness.fixture.whenStable();
+    expect(el.querySelector('.print-attribution')).toBeNull();
 
     button('Повернути малюнок розкладу')!.click();
     await harness.fixture.whenStable();
