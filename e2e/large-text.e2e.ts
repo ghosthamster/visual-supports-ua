@@ -1,5 +1,5 @@
 import { seedChildren } from './children-helpers';
-import { expect, horizontalOverflow, test } from './fixtures';
+import { brokenWords, expect, horizontalOverflow, test } from './fixtures';
 
 /** The pages a teacher works on. Those of a child's screen have their own layout tests. */
 const PAGES = [
@@ -114,5 +114,14 @@ test('320 px with 200 % text: the sheet «Скільки днів до…» and 
   await page.getByRole('button', { name: 'Скільки днів до…' }).click();
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
   await expect(page.locator('app-days-until app-print-sheet')).toBeVisible();
+  await expect.poll(() => horizontalOverflow(page)).toBe(0);
+});
+
+test('320 px with 200 % text: the words of the ready stories stay whole', async ({ page }) => {
+  await page.goto('/stories');
+  const tiles = page.locator('.template-tile .copy');
+  await expect(tiles.first()).toBeVisible();
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  await expect.poll(() => brokenWords(tiles)).toEqual([]);
   await expect.poll(() => horizontalOverflow(page)).toBe(0);
 });
