@@ -40,6 +40,19 @@ section {
   gap: var(--space-4, 16px);
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.template {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  min-width: 0;
+}
+.preview-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--touch-target-min);
+  padding-inline: var(--space-2, 8px);
+}
 .empty {
   border-radius: var(--radius);
   background: var(--color-surface-tint);

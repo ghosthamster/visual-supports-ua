@@ -23,6 +23,7 @@ import { buildScaleFromTemplate, findScaleTemplate, SCALE_TEMPLATES } from './sc
       [cards]="cards()"
       othersTitle="Інші готові шкали"
       [others]="others()"
+      [show]="'/scales/ready/' + template()?.id + '/show'"
       [make]="make"
     />
   `,

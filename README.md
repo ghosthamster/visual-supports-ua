@@ -38,7 +38,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   schedules, with buttons to the ready thing each part speaks of. Prints on one A4 sheet. Linked from
   «Більше», the welcome banner and `/about`.
 - **Pages of ready things:** `/templates/<id>`, `/scales/ready/<id>` and `/talk/ready/<id>` show a ready
-  board, scale or topic before «Створити свою копію». They are also what search engines index, like
+  board, scale or topic before «Створити свою копію». «Показати дитині» on the page of a board or scale
+  opens the show mode at once, without a copy: ticks, tokens and choices work and nothing is stored. A tap
+  in the gallery makes a copy; «Переглянути» under it opens the page. They are also what search engines index, like
   the ready stories and card sets.
 - **Several boards in one print job:** with two boards or more, «Надрукувати кілька» on the home page
   turns the cards into checkboxes; the ticks stay when the search or the child changes. «До друку»

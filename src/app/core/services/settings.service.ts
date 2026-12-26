@@ -11,12 +11,28 @@ export const DEFAULT_SETTINGS: AppSettings = {
   attributionText: ARASAAC_ATTRIBUTION,
 };
 
+/** A ready item is shown without the storage, so one that does not answer delays it only so long. */
+const READY_ITEM_WAIT_MS = 1_000;
+
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
   private readonly db = inject(APP_DB);
 
   async load(): Promise<AppSettings> {
     return { ...DEFAULT_SETTINGS, ...(await this.db.settings.get('app')) };
+  }
+
+  /** For showing a ready item without a copy: the default settings when the storage does not work. */
+  async loadForReadyItem(): Promise<AppSettings> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settings = await Promise.race([
+      this.load().catch(() => DEFAULT_SETTINGS),
+      new Promise<AppSettings>((resolve) => {
+        timer = setTimeout(() => resolve(DEFAULT_SETTINGS), READY_ITEM_WAIT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    return settings;
   }
 
   /**

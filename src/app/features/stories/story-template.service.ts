@@ -2,17 +2,11 @@ import { inject, Injectable } from '@angular/core';
 import { ARASAAC_ATTRIBUTION, type Story, type SymbolRecord } from '../../core/models';
 import { APP_DB } from '../../core/services/app-db';
 import { ArasaacClient, ArasaacTimeoutError } from '../../core/services/arasaac-client';
-import { DEFAULT_SETTINGS, SettingsService } from '../../core/services/settings.service';
+import { SettingsService } from '../../core/services/settings.service';
 import { StoryRepository } from '../../core/services/story-repository';
 import { pictogramId, SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
 import { storyTemplatePinnedId, type StoryTemplate } from './story-templates';
-
-/** State of the link to the reader on a ready story's page: Back works also after a reload. */
-export const FROM_READY_PAGE = 'fromReadyPage';
-
-/** Reading a ready story needs no storage, so a storage that does not answer delays it only so long. */
-const SETTINGS_WAIT_MS = 1_000;
 
 @Injectable({ providedIn: 'root' })
 export class StoryTemplateService {
@@ -27,14 +21,7 @@ export class StoryTemplateService {
    * stand for the ids of the pictures, which come by address.
    */
   async view(template: StoryTemplate): Promise<{ story: Story; pictures: Map<string, string> }> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const { fontFamily, letterCase, skin, hair } = await Promise.race([
-      this.settings.load().catch(() => DEFAULT_SETTINGS),
-      new Promise<typeof DEFAULT_SETTINGS>((resolve) => {
-        timer = setTimeout(() => resolve(DEFAULT_SETTINGS), SETTINGS_WAIT_MS);
-      }),
-    ]);
-    clearTimeout(timer);
+    const { fontFamily, letterCase, skin, hair } = await this.settings.loadForReadyItem();
     const words = new Set(template.pages.flatMap((page) => [...page.words]));
     return {
       story: {

@@ -1,3 +1,4 @@
+import { LEAVE_SHOW } from '../../core/ready-page';
 import { leaveShelterShow } from '../../core/shelter-show-navigation';
 import { Location } from '@angular/common';
 import {
@@ -57,6 +58,7 @@ import { ScaleShow } from './scale-show';
 })
 export class ScaleShowPage {
   private readonly repo = inject(ScaleRepository);
+  private readonly leaveShow = inject(LEAVE_SHOW, { optional: true });
   private readonly library = inject(SymbolLibraryService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -150,6 +152,7 @@ export class ScaleShowPage {
       leaveShelterShow(this.location, this.router);
       return;
     }
+    if (this.leaveShow) return this.leaveShow();
     const id = this.scale()?.id;
     if (this.canGoBack) this.location.back();
     else if (id) void this.router.navigate(['/scales', id], { replaceUrl: true });

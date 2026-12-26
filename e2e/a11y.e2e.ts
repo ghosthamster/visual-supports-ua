@@ -75,6 +75,7 @@ for (const theme of THEMES) {
       ['the guide for a start', '/start', 'Візуальний розклад: як почати'],
       ['a ready board', '/templates/lesson-break', 'Спочатку — потім: урок → перерва'],
       ['a ready scale', '/scales/ready/emotions', 'Термометр емоцій'],
+      ['a ready scale, shown without a copy', '/scales/ready/emotions/show', 'Термометр емоцій'],
       ['a ready topic', '/talk/ready/canteen', 'Їдальня'],
       ['themes', '/themes', 'Порівняння тем оформлення'],
       ['timer', '/timer', 'Таймер'],
@@ -91,6 +92,13 @@ for (const theme of THEMES) {
         await expectNoSeriousViolations(page);
       });
     }
+
+    test('a ready board, shown without a copy', async ({ page }) => {
+      await page.goto('/templates/lesson-break/show');
+      await expect(page.getByRole('dialog', { name: /урок → перерва/ })).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectNoSeriousViolations(page);
+    });
 
     for (const title of [
       'Знайди пару',

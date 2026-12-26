@@ -36,6 +36,32 @@ function templateRecord(step: TemplateStep, saved: SymbolRecord): SymbolRecord {
   return record;
 }
 
+/** A new board of the template's type with its title, steps and reward. */
+export function fillBoard(
+  board: Board,
+  template: BoardTemplate,
+  symbolId: (step: TemplateStep) => string,
+): Board {
+  const filled = (s: TemplateStep): Partial<BoardItem> => ({
+    symbolId: symbolId(s),
+    label: s.label ?? resolveVocabularyEntry(s.word)!.uk,
+  });
+  const next: Board = { ...board, title: template.title };
+  switch (template.type) {
+    case 'firstThen':
+      next.items = board.items.map((item, i) => ({ ...item, ...filled(template.steps[i]) }));
+      break;
+    case 'token':
+      next.reward = { ...board.reward!, ...filled(template.reward!) };
+      return template.tokenCount ? resizeTokens(next, template.tokenCount) : next;
+    default:
+      next.items = template.steps.map((s) => ({ symbolId: null, done: false, ...filled(s) }));
+      if (template.type === 'week') next.days = template.dayCounts?.map((count) => ({ count }));
+      if (template.header) next.header = template.header;
+  }
+  return next;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BoardTemplateService {
   private readonly boards = inject(BoardRepository);
@@ -69,26 +95,6 @@ export class BoardTemplateService {
       steps.map(async (s) => records.set(s, await this.saveSymbol(s, { skin, hair }, network))),
     );
 
-    const filled = (s: TemplateStep): Partial<BoardItem> => ({
-      symbolId: records.get(s)!.id,
-      label: s.label ?? resolveVocabularyEntry(s.word)!.uk,
-    });
-    const fill = (board: Board): Board => {
-      const next: Board = { ...board, title: template.title };
-      switch (template.type) {
-        case 'firstThen':
-          next.items = board.items.map((item, i) => ({ ...item, ...filled(template.steps[i]) }));
-          break;
-        case 'token':
-          next.reward = { ...board.reward!, ...filled(template.reward!) };
-          return template.tokenCount ? resizeTokens(next, template.tokenCount) : next;
-        default:
-          next.items = template.steps.map((s) => ({ symbolId: null, done: false, ...filled(s) }));
-          if (template.type === 'week') next.days = template.dayCounts?.map((count) => ({ count }));
-          if (template.header) next.header = template.header;
-      }
-      return next;
-    };
     return () =>
       this.boards.create(
         template.type,
@@ -100,7 +106,7 @@ export class BoardTemplateService {
           // keywords on the earlier record are metadata of a picture that was deleted since.
           ensureSymbols: [...records].map(([step, record]) => templateRecord(step, record)),
         },
-        fill,
+        (board) => fillBoard(board, template, (step) => records.get(step)!.id),
       );
   }
 

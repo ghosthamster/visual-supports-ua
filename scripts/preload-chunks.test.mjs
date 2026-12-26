@@ -68,6 +68,9 @@ test('the snippet only preloads on the matching path', () => {
     '/stories': ['stories.js', 'shared.js'],
     '/stories/ready/*': ['preview.js'],
     '/stories/ready/*/read': ['reader.js'],
+    '/templates': ['gallery.js'],
+    '/templates/*': ['board.js'],
+    '/templates/*/show': ['show.js'],
   });
   for (const [path, expected] of [
     ['/', ['/home.js']],
@@ -75,6 +78,9 @@ test('the snippet only preloads on the matching path', () => {
     ['/stories/123/edit', []],
     ['/stories/ready/haircut', ['/preview.js']],
     ['/stories/ready/haircut/read?q=1', ['/reader.js']],
+    ['/templates/', ['/gallery.js']],
+    ['/templates/wash-hands', ['/board.js']],
+    ['/templates/wash-hands/show', ['/show.js']],
     ['/scales/ready/voice', []],
     ['/about', []],
   ]) {

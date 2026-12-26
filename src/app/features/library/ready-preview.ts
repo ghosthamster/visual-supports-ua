@@ -9,6 +9,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { ARASAAC_ATTRIBUTION } from '../../core/models';
 import { OWN_COPY } from '../../core/own-copy-focus';
+import { FROM_READY_PAGE } from '../../core/ready-page';
 import { saveErrorMessage } from '../../core/storage-errors';
 
 export interface PreviewCard {
@@ -52,10 +53,13 @@ export class ReadyPreview {
   readonly cards = input<readonly PreviewCard[]>([]);
   readonly othersTitle = input.required<string>();
   readonly others = input.required<readonly PreviewLink[]>();
+  /** The address of its show mode without a copy, for the kinds that have one. */
+  readonly show = input<string>();
   /** Stores the copy and returns the address of its editor. */
   readonly make = input.required<() => Promise<string[]>>();
 
   private readonly router = inject(Router);
+  protected readonly fromHere = { [FROM_READY_PAGE]: true };
   protected readonly attribution = ARASAAC_ATTRIBUTION;
   protected readonly creating = signal(false);
   /** Belongs to the item shown: «Інші…» opens another one in this same component. */
