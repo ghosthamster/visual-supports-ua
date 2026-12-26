@@ -338,9 +338,7 @@ test('the settings name the heading field of each step, and the print page has a
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Друк дошки «Ранок»');
 });
 
-test('an address of nothing has a heading on the pages of a board and a story, and in show mode', async ({
-  page,
-}) => {
+test('an address of nothing has a heading on the page of every kind of item', async ({ page }) => {
   for (const [path, heading] of [
     ['/board/none/edit', 'Не вдалося відкрити дошку'],
     ['/board/none/show', 'Не вдалося відкрити дошку'],
@@ -349,8 +347,17 @@ test('an address of nothing has a heading on the pages of a board and a story, a
     ['/stories/none/read', 'Не вдалося відкрити історію'],
     ['/stories/none/print', 'Не вдалося відкрити історію'],
     ['/stories/ready/none/read', 'Не вдалося відкрити історію'],
+    ['/scales/none', 'Не вдалося відкрити шкалу'],
     ['/scales/none/show', 'Не вдалося відкрити шкалу'],
+    ['/scales/none/print', 'Не вдалося відкрити шкалу'],
+    ['/talk/none', 'Не вдалося відкрити дошку спілкування'],
     ['/talk/none/show', 'Не вдалося відкрити дошку спілкування'],
+    ['/keyrings/none', 'Не вдалося відкрити набір'],
+    ['/keyrings/none/show', 'Не вдалося відкрити набір'],
+    ['/keyrings/none/print', 'Не вдалося відкрити набір'],
+    ['/passports/none', 'Не вдалося відкрити паспорт'],
+    ['/passports/none/view', 'Не вдалося відкрити паспорт'],
+    ['/passports/none/print', 'Не вдалося відкрити паспорт'],
   ]) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 }), path).toHaveText(heading);
