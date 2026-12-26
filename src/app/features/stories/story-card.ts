@@ -16,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import type { ChildProfile, Story } from '../../core/models';
 import { rememberRemovalFocus, swallowClicksBriefly } from '../../core/removal-focus';
 import { swallowTapBurst } from '../../core/repeated-tap';
+import { titleWithChild } from '../../core/services/record-utils';
 import { RemovalStatus } from '../../core/services/removal-status';
 import { StoryRepository } from '../../core/services/story-repository';
 import { createStoryTile } from '../kid-home/kid-home-config';
@@ -56,6 +57,10 @@ export class StoryCard {
   readonly profiles = input<readonly ChildProfile[]>([]);
   protected readonly profileName = computed(
     () => this.profiles().find(({ id }) => id === this.story().childProfileId)?.displayName,
+  );
+  /** Copies for several children have one title: links, questions and messages say whose it is. */
+  protected readonly name = computed(() =>
+    titleWithChild(this.story().title, this.story(), this.profiles()),
   );
   readonly now = input.required<number>();
   private readonly status = inject(RemovalStatus);
@@ -116,7 +121,8 @@ export class StoryCard {
   ): Promise<void> {
     if (this.busy()) return;
     this.error.set('');
-    const { id, title: storyTitle } = this.story();
+    const { id } = this.story();
+    const name = this.name();
     const restoreFocus =
       action === 'delete'
         ? rememberRemovalFocus(this.host.nativeElement, 'app-story-card', '#saved-stories')
@@ -138,7 +144,7 @@ export class StoryCard {
           const keepTile = this.kidHome.keepTile(createStoryTile(id).id);
           const undo = keepTile(await this.repo.delete(id));
           deleted = true;
-          this.status.announce(`Історію «${storyTitle}» видалено.`, statusOwner, undo);
+          this.status.announce(`Історію «${name}» видалено.`, statusOwner, undo);
         } else {
           await this.repo.duplicateForEach(id, copiesFor ?? [undefined]);
           this.status.note(

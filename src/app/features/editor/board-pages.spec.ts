@@ -773,7 +773,7 @@ describe('Board routes', () => {
     board.style.printFormat = 'whiteboard';
     await harness.navigateByUrl('/board/a/print');
     await settle();
-    expect(el('option[value=myDay]').textContent!.trim()).toBe('«Мій день» — розповісти батькам');
+    expect(el('option[value=myDay]').textContent!.trim()).toBe('«Мій день» для батьків');
     selectPrintOption(0, 'myDay');
     expect(el('app-board-print-pages, app-observation-sheet')).toBeNull();
     expect(el('app-my-day-sheet h2').textContent).toBe('Мій день');

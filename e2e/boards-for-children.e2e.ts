@@ -20,7 +20,7 @@ for (const width of [390, 1280]) {
         pictures: { p1: 'чистити зуби' },
         boards: [{ id: 'one', title: 'Ранок', child: 'm', symbols: ['p1'] }],
       });
-      await page.getByRole('button', { name: 'Інші дії для «Ранок»' }).click();
+      await page.getByRole('button', { name: 'Інші дії для «Ранок — Максим»' }).click();
       await page.getByRole('button', { name: 'Дублювати' }).click();
       const dialog = page.getByRole('dialog', { name: 'Для кого копія?' });
       await expect(dialog.getByRole('button')).toHaveText([
@@ -71,7 +71,7 @@ test('the copy dialog works from the keyboard and keeps the focus in the list', 
   page,
 }) => {
   await seedChildren(page, { children, boards: [{ id: 'one', title: 'Ранок', child: 'm' }] });
-  const menu = page.getByRole('button', { name: 'Інші дії для «Ранок»' });
+  const menu = page.getByRole('button', { name: 'Інші дії для «Ранок — Максим»' });
   await menu.press('Enter');
   const copy = page.getByRole('button', { name: 'Дублювати' });
   await copy.press('Enter');
@@ -102,7 +102,7 @@ test('one board is copied for several children at once from the keyboard', async
   await page.getByRole('dialog').getByRole('button', { name: 'Видалити' }).click();
   await expect(page.locator('app-board-card')).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Інші дії для «Ранок»' }).press('Enter');
+  await page.getByRole('button', { name: 'Інші дії для «Ранок — Максим»' }).press('Enter');
   await page.getByRole('button', { name: 'Дублювати' }).press('Enter');
   await page.getByRole('button', { name: 'Кільком дітям одразу' }).press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Для кого копія?' });
@@ -116,7 +116,9 @@ test('one board is copied for several children at once from the keyboard', async
     'Створено 2 копії дошки «Ранок»: для профілів «Соня», «Тимко». Дошку «Вечір» видалено.',
   );
   await expect(page.locator('app-board-card h3')).toHaveText(['Ранок', 'Ранок', 'Ранок']);
-  await expect(page.getByRole('button', { name: 'Інші дії для «Ранок»' }).last()).toBeFocused();
+  await expect(
+    page.getByRole('button', { name: 'Інші дії для «Ранок — Максим»' }).last(),
+  ).toBeFocused();
   await offer.getByRole('button').first().click();
   await expect(card(page, 'Вечір')).toHaveCount(1);
 });
@@ -138,7 +140,7 @@ for (const [name, width, height, text] of [
       boards: [{ id: 'one', title: 'Ранок', child: 'c10' }],
     });
     await page.addStyleTag({ content: `html { font-size: ${text}% !important; }` });
-    await page.getByRole('button', { name: 'Інші дії для «Ранок»' }).click();
+    await page.getByRole('button', { name: 'Інші дії для «Ранок — Дитина 01»' }).click();
     await page.getByRole('button', { name: 'Дублювати' }).click();
     await page.getByRole('button', { name: 'Кільком дітям одразу' }).click();
     const dialog = page.getByRole('dialog', { name: 'Для кого копія?' });
@@ -162,7 +164,7 @@ test.describe('a double click', () => {
 
   test('on «Дублювати» only asks for whom, it does not pick a child', async ({ page }) => {
     await seedChildren(page, { children, boards: [{ id: 'one', title: 'Ранок', child: 'm' }] });
-    await page.getByRole('button', { name: 'Інші дії для «Ранок»' }).click();
+    await page.getByRole('button', { name: 'Інші дії для «Ранок — Максим»' }).click();
     const copy = page.getByRole('button', { name: 'Дублювати' });
     // Where the dialog will put the name of a child.
     await copy.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 300));
@@ -249,6 +251,50 @@ test('a story is copied for another child, from the list and the editor', async 
   await page.getByRole('button', { name: 'Соня', exact: true }).click();
   await page.getByRole('searchbox').fill('');
   await expect(found).toHaveCount(3);
+  await expect(page.getByRole('link', { name: /^Читати історію .* — Соня»$/ })).toHaveCount(1);
+});
+
+test('copies with one title are told apart by the names of their controls', async ({ page }) => {
+  await seedChildren(page, {
+    children,
+    boards: [
+      { id: 'one', title: 'Ранок', child: 'm' },
+      { id: 'two', title: 'Ранок', child: 's' },
+      { id: 'three', title: 'Ранок' },
+    ],
+  });
+  for (const action of ['Відкрити дошку', 'Показати дошку', 'Друк дошки']) {
+    for (const [id, name] of [
+      ['one', 'Ранок — Максим'],
+      ['two', 'Ранок — Соня'],
+      ['three', 'Ранок'],
+    ]) {
+      await expect(
+        page.getByRole('link', { name: `${action} «${name}»`, exact: true }),
+      ).toHaveAttribute('href', new RegExp(`^/board/${id}/`));
+    }
+  }
+  await page.getByRole('button', { name: 'Інші дії для «Ранок — Соня»' }).click();
+  await page.getByRole('button', { name: 'Видалити', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Видалити дошку «Ранок — Соня»?' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити' }).click();
+  await expect(page.locator('app-undo-offer')).toContainText('Дошку «Ранок — Соня» видалено.');
+  await page.getByRole('button', { name: 'Повернути дошку' }).click();
+  await expect(page.locator('app-board-card')).toHaveCount(3);
+
+  // The common screen may have the board of each child.
+  await page.goto('/kid/setup');
+  await page.getByRole('button', { name: 'Додати дошку «Ранок — Соня»' }).click();
+  await page.getByRole('button', { name: 'Додати дошку «Ранок — Максим»' }).click();
+  await expect(page.locator('.selected-item .item-meta')).toHaveText([
+    'Розклад · Соня',
+    'Розклад · Максим',
+  ]);
+  await page.getByRole('button', { name: 'Прибрати «Ранок — Соня»' }).click();
+  await expect(page.locator('.selected-item .item-meta')).toHaveText(['Розклад · Максим']);
+  // The child's own screen says no name.
+  await page.getByRole('button', { name: 'Відкрити дитячий екран' }).click();
+  await expect(page.locator('.kid-tile')).toHaveText(['Ранок']);
 });
 
 test.describe('search at 320 px', () => {

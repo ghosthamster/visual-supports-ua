@@ -53,6 +53,9 @@
         <ng-container *ngTemplateOutlet="actions" />
       </div>
     }
+    @if (saveError()) {
+      <p class="save-error no-print" role="alert" appRevealAlert>{{ saveError() }}</p>
+    }
   }
 
   <div class="workspace">
@@ -789,7 +792,7 @@
 }
 
 <ng-template #actions>
-  <div class="actions">
+  <div class="actions" #actionRow>
     @if (session) {
       <a class="vs-btn vs-btn--secondary" routerLink="/activities">До всіх завдань</a>
     }
@@ -863,7 +866,4 @@
     }
   </div>
   <app-print-hint />
-  @if (saveError()) {
-    <p class="save-error" role="alert" appRevealAlert>{{ saveError() }}</p>
-  }
 </ng-template>

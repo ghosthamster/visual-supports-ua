@@ -69,6 +69,7 @@ const GALLERY_TEMPLATES: readonly BoardTemplate[] = [
     title: 'Піти в туалет крок за кроком',
     type: 'schedule',
     group: 'hygiene',
+    keywords: ['привчання до горщика', 'на горщик', 'горшок'],
     steps: steps(
       'піти в туалет',
       'зняти штани',
