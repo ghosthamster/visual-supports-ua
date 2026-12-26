@@ -28,6 +28,8 @@ import { SymbolLibraryService } from '../../core/services/symbol-library.service
 import { ShelterPackService } from '../../core/services/shelter-pack.service';
 import { hasShelterPack, type ShelterPack } from '../../core/shelter-pack';
 import { ReadyStoriesLink } from '../stories/ready-stories-link';
+import { ReadyTopicsLink } from '../talk/ready-topics-link';
+import { ReadyBoardsLink } from './ready-boards-link';
 import { BackupNote } from './backup-note';
 import { BoardCard } from './board-card';
 import { type FoundBoard, findBoards, searchableBoards } from './board-search';
@@ -80,7 +82,9 @@ const chosenSet = (ids: string[] | undefined) => ids && new Set(ids);
     BackupNote,
     BoardCard,
     NgTemplateOutlet,
+    ReadyBoardsLink,
     ReadyStoriesLink,
+    ReadyTopicsLink,
     RevealAlert,
     RouterLink,
     TemplateIllustration,
@@ -170,6 +174,7 @@ export class Library {
   protected readonly names = computed(
     () => new Map(this.profiles().map((p) => [p.id, p.displayName])),
   );
+  protected readonly childNames = computed(() => [...this.names().values()]);
   /** The way back from another page finds the same list; see ListFilterMemory. */
   private readonly keptFilters = this.filterMemory.kept();
   private keepTimer: ReturnType<typeof setTimeout> | undefined;
@@ -258,7 +263,8 @@ export class Library {
     const count = this.visible()?.length;
     const filtering = this.searching() || !!this.selectedType();
     if (!filtering || count === undefined || this.loadFailed()) return '';
-    return `Знайдено дошок: ${count}`;
+    // Links to ready boards may follow, so say where nothing was found.
+    return count ? `Знайдено дошок: ${count}` : 'Серед ваших дошок збігів немає.';
   });
 
   /** Boards ticked to be printed together; undefined while the teacher is not choosing. */

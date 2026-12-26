@@ -6033,7 +6033,7 @@ const ACTIONS: VocabularyEntry[] = [
   },
   {
     uk: 'стоматологічний огляд',
-    aliases: ['огляд у стоматолога', 'перевірка зубів'],
+    aliases: ['огляд у стоматолога', 'перевірка зубів', 'лікувати зуби', 'лікування зубів'],
     en: ['dentist', 'dental checkup'],
     arasaacId: 2733,
     category: 'actions',
@@ -8828,7 +8828,7 @@ const BODY: VocabularyEntry[] = [
   },
   {
     uk: 'стоматологічне крісло',
-    aliases: ['крісло в стоматолога', 'крісло лікаря'],
+    aliases: ['крісло стоматолога', 'крісло в стоматолога', 'крісло лікаря'],
     en: ['dental chair', 'dentist chair', 'dentist'],
     arasaacId: 35173,
     category: 'body',

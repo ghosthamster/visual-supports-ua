@@ -7,10 +7,42 @@ export interface Topic {
   id: string;
   title: string;
   words: string[];
+  /** Other words a teacher may search by; they are shown nowhere. */
+  keywords?: readonly string[];
   preview: number;
 }
 
+/** In the order of /talk; the first one is where to begin. */
 export const TOPICS: Topic[] = [
+  {
+    id: 'core-words',
+    title: 'Базові слова',
+    preview: 6,
+    keywords: [
+      'спілкування',
+      'комунікація',
+      'дитина не говорить',
+      'не розмовляє',
+      'мовчить',
+      'невербальна',
+      'невербальний',
+      'невербальні',
+    ],
+    words: [
+      'я',
+      'хочу',
+      'ще',
+      'не',
+      'допоможи',
+      'стоп',
+      'так',
+      'ні',
+      'готово',
+      'дай',
+      'будь ласка',
+      'дякую',
+    ],
+  },
   {
     id: 'canteen',
     title: 'Їдальня',
@@ -104,25 +136,6 @@ export const TOPICS: Topic[] = [
       'жарко',
       'допоможи',
       'перерва',
-    ],
-  },
-  {
-    id: 'core-words',
-    title: 'Базові слова',
-    preview: 6,
-    words: [
-      'я',
-      'хочу',
-      'ще',
-      'не',
-      'допоможи',
-      'стоп',
-      'так',
-      'ні',
-      'готово',
-      'дай',
-      'будь ласка',
-      'дякую',
     ],
   },
   {

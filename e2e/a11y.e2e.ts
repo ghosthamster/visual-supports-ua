@@ -233,6 +233,12 @@ for (const theme of THEMES) {
       await page.getByRole('searchbox').fill('перукаря');
       await expect(page.getByRole('link', { name: /готову історію/ })).toBeVisible();
       await expectNoSeriousViolations(page);
+      await page.goto('/');
+      await page.getByRole('searchbox').fill('лікаря');
+      for (const name of [/готову дошку/, /готов.* істор/]) {
+        await expect(page.getByRole('link', { name })).toBeVisible();
+      }
+      await expectNoSeriousViolations(page);
     });
 
     test('an interrupted recording', async ({ page }) => {

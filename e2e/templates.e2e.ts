@@ -59,6 +59,35 @@ test.describe('ready boards gallery', () => {
     await expect(page.locator('.template-tile')).toHaveCount(total);
   });
 
+  test('a search on the home page leads to the ready boards and topics', async ({ page }) => {
+    await page.goto('/');
+    const search = page.getByRole('searchbox', { name: 'Пошук дошок' });
+    await search.fill('тиждень');
+    await expect(page.getByText('Серед ваших дошок збігів немає.')).toBeVisible();
+    const boards = page.getByRole('link', { name: 'Знайдено 2 готові дошки' });
+    await boards.press('Enter');
+    // The search goes along with the history, never in the address: it may name a child.
+    await expect(page).toHaveURL(/\/templates$/);
+    await expect(page.getByRole('searchbox', { name: 'Пошук готових дошок' })).toHaveValue(
+      'тиждень',
+    );
+    await expect(page.locator('.template-tile')).toHaveCount(2);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await page.goBack();
+    await expect(search).toHaveValue('тиждень');
+    await expect(boards).toBeFocused();
+
+    for (const query of ['не говорить', 'невербальна', 'мовчить', 'спілкування']) {
+      await search.fill(query);
+      await expect(
+        page.getByRole('link', { name: 'Готова дошка спілкування «Базові слова»' }),
+      ).toBeVisible();
+      await expect(boards).toHaveCount(0);
+    }
+    await page.getByRole('link', { name: /«Базові слова»/ }).click();
+    await expect(page).toHaveURL(/\/talk\/ready\/core-words$/);
+  });
+
   test('step template → show → «По одному кроку» → finish', async ({ page }) => {
     await createFromGallery(page, 'Гігієна', 'Мити руки крок за кроком');
     for (const [i, name] of [
