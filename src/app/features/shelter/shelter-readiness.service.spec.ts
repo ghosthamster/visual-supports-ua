@@ -94,6 +94,17 @@ describe('ShelterReadiness', () => {
     expect(readiness.status()).toEqual({ kind: 'ready' });
   });
 
+  it('misses a picture of a chosen skin, which would wait for a network that hangs', async () => {
+    const [id] = await packSymbols();
+    await db.symbols.update(id, {
+      imageUrl: 'https://api.arasaac.org/v1/pictograms/2248?skin=black&download=false',
+    });
+    const readiness = TestBed.inject(ShelterReadiness);
+    fetchImageBlob.mockRejectedValue(new Error('offline'));
+    await readiness.prepare();
+    expect(readiness.status()).toEqual({ kind: 'incomplete', count: 1 });
+  });
+
   it('counts the pictures that have no image yet', async () => {
     await useOwnPictures();
     const readiness = TestBed.inject(ShelterReadiness);

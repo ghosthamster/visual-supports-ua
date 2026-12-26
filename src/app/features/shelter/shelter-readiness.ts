@@ -122,7 +122,7 @@ export function shelterStatusText(status: ShelterStatus): string {
     case 'ready':
       return 'Готово до роботи без інтернету';
     case 'incomplete':
-      return `Збережено не все: бракує картинок або голосу (${status.count}). Підключіть інтернет і натисніть «Спробувати ще».`;
+      return `Збережено не все: бракує картинок або голосу (${status.count}). Перевірте інтернет і натисніть «Спробувати ще».`;
     case 'device-voice':
       return `Картинки збережено. Деякі фрази читатиме голос пристрою (${status.count}).`;
     case 'app-saving':

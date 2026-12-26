@@ -44,7 +44,7 @@ export class ReadyBoardRepository extends BoardRepository {
     );
     for (const { word } of [...template.steps, ...(template.reward ? [template.reward] : [])]) {
       const arasaacId = pinnedId(word)!;
-      const imageUrl = shownAddress(this.client.imageUrl(arasaacId, settings));
+      const imageUrl = this.client.imageUrl(arasaacId, settings);
       const labelUk = resolveVocabularyEntry(word)!.uk;
       this.pictures.set(word, {
         id: word,
@@ -59,7 +59,7 @@ export class ReadyBoardRepository extends BoardRepository {
       // The next steps need no network then: the connection may be gone by the time they are shown.
       const image = new Image();
       image.crossOrigin = 'anonymous';
-      image.src = imageUrl;
+      image.src = shownAddress(imageUrl);
     }
     return this.board;
   }
@@ -77,15 +77,15 @@ class ReadyBoardPictures implements Pick<
   'get' | 'acquireObjectUrl' | 'releaseObjectUrl'
 > {
   private readonly board = inject(ReadyBoardRepository);
-  /** Never asked for anything: while it lives, it replaces pictures that do not load. */
-  protected readonly library = inject(SymbolLibraryService, { skipSelf: true });
+  /** Knows where to show a picture from, and replaces one that does not load. */
+  private readonly library = inject(SymbolLibraryService, { skipSelf: true });
 
   async get(id: string): Promise<SymbolRecord | undefined> {
     return this.board.pictures.get(id);
   }
 
-  acquireObjectUrl({ imageUrl }: SymbolRecord): string {
-    return imageUrl ?? '';
+  acquireObjectUrl(symbol: SymbolRecord): string {
+    return this.library.acquireObjectUrl(symbol);
   }
 
   releaseObjectUrl(): void {

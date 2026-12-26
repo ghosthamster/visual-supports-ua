@@ -1,5 +1,5 @@
 import { computed, DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
-import { pictureInstead } from '../../core/bundled-pictures';
+import { shownAddress } from '../../core/bundled-pictures';
 import { APP_DB } from '../../core/services/app-db';
 import {
   bytesMatchMimeType,
@@ -188,8 +188,10 @@ export class ShelterReadiness {
 
   private async inspect(items: ShelterItems, download: boolean): Promise<ShelterCheck> {
     const missingPictures = (await this.picturesWithoutImage(items)).filter(
-      // With a full disk nothing is «ready», though the app's own copies would show.
-      ({ imageUrl }) => this.error() || !pictureInstead(imageUrl ?? ''),
+      // With a full disk nothing is «ready», though the app's own copies would show. Nor with a
+      // chosen skin or hair: the usual picture comes only once the network has failed, not while
+      // it hangs.
+      ({ imageUrl = '' }) => this.error() || shownAddress(imageUrl) === imageUrl,
     ).length;
     const recordingIds = recordingIdsOf([
       ...(items.talk?.cells ?? []),

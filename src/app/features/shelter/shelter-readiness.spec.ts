@@ -137,7 +137,7 @@ describe('shelter readiness', () => {
       const status = check({ missingPictures: 2, missingVoices: 3, unvoiced: 1 });
       expect(status).toEqual({ kind: 'incomplete', count: 5 });
       expect(shelterStatusText(status)).toBe(
-        'Збережено не все: бракує картинок або голосу (5). Підключіть інтернет і натисніть «Спробувати ще».',
+        'Збережено не все: бракує картинок або голосу (5). Перевірте інтернет і натисніть «Спробувати ще».',
       );
     });
 
