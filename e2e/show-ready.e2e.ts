@@ -98,9 +98,12 @@ test('«Назад» of the browser leaves show mode, and the focus returns to �
   await page.goto('/templates/lesson-break');
   await showLink(page).click();
   await expect(dialog(page)).toBeVisible();
+  // Pulling the page down would reload it, and the ticks are stored nowhere.
+  await expect(page.locator('html')).toHaveCSS('overscroll-behavior', 'none');
   await page.goBack();
   await expect(page).toHaveURL(/\/templates\/lesson-break$/);
   await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator('html')).toHaveCSS('overscroll-behavior', 'auto');
   await expect(showLink(page)).toBeFocused();
 });
 

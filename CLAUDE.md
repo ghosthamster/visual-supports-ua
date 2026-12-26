@@ -103,6 +103,7 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
   page of own items inside a component that provides an in-memory repository (`ReadyBoardRepository` overrides
   only `get` and `update`), so `BoardSession` does not know of it. A new method that show mode calls must write
   through `update` too. `LEAVE_SHOW` (`core/ready-page.ts`) is the way out: back to the page of the ready item.
+  The ticks are only in memory, so the page switches off pull-to-refresh (`overscroll-behavior`).
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
   - pages must print exactly at 100% scale;

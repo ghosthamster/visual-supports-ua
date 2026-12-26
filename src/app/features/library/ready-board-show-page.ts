@@ -1,5 +1,11 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, Injectable } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  Injectable,
+  ViewEncapsulation,
+} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { stamped } from '../../core/content-edit';
 import { ARASAAC_ATTRIBUTION, type Board, type SymbolRecord } from '../../core/models';
@@ -107,5 +113,12 @@ class ReadyBoardPictures implements Pick<
     },
   ],
   template: `<app-board-show-page />`,
+  encapsulation: ViewEncapsulation.None,
+  // A child who drags the list down at its top would reload the page, and the ticks are nowhere else.
+  styles: `
+    html:has(app-ready-board-show-page) {
+      overscroll-behavior: none;
+    }
+  `,
 })
 export class ReadyBoardShowPage {}
