@@ -1,5 +1,6 @@
 // «Мої завдання»: worksheets saved under a name, each at its own address.
 import type { Page } from '@playwright/test';
+import { seedChildren } from './children-helpers';
 import { expect, horizontalOverflow, test } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -235,3 +236,20 @@ for (const [width, text] of [
     await expect.poll(() => horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
 }
+
+test('a very long word under a picture stays in its box', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const word = 'довгеслово'.repeat(20);
+  await seedChildren(page, { pictures: { 'photo:long': word } });
+  await page.goto('/activities');
+  await button(page, '+ Додати малюнок').click();
+  const picker = page.getByRole('dialog', { name: 'Вибір символу' });
+  await picker.getByRole('tab', { name: 'Мої фото' }).click();
+  await picker.getByRole('button', { name: `Обрати: ${word}` }).click();
+  await picker.getByRole('button', { name: 'Додати', exact: true }).click();
+  await save(page, 'Довге слово');
+  const box = button(page, `Прибрати «${word}»`);
+  await expect(box).toBeVisible();
+  expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect(await horizontalOverflow(page)).toBe(0);
+});
