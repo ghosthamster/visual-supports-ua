@@ -122,14 +122,13 @@ export function assertNoEagerDatabase(outputs) {
 
 /** Pages that need no word index of the dictionary, the largest thing they could download (33 kB). */
 const NO_WORD_INDEX = ['/', '/timer'];
+export const WORD_INDEX = 'src/app/data/vocabulary-pins.generated.ts';
 
 /** Fails when an import brings the word index back to a page that shows only a few fixed words. */
 export function assertNoWordIndex(outputs, plan) {
   for (const path of NO_WORD_INDEX) {
     const chunk = plan[path].find((name) =>
-      Object.keys(outputs[name].inputs ?? {}).some((file) =>
-        file.endsWith('src/app/data/vocabulary-pins.generated.ts'),
-      ),
+      Object.keys(outputs[name].inputs ?? {}).some((file) => file.endsWith(WORD_INDEX)),
     );
     if (chunk)
       throw new Error(

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -12,6 +12,7 @@ import {
   inject,
   ROUTE_ENTRIES,
   run,
+  WORD_INDEX,
 } from './preload-chunks.mjs';
 
 const outputs = {
@@ -65,8 +66,10 @@ test('the build fails when the first download contains the database library', ()
 test('the build fails when the home page or the timer downloads the word index', () => {
   const build = {
     'chunk-a.js': { inputs: {} },
-    'chunk-pins.js': { inputs: { 'src/app/data/vocabulary-pins.generated.ts': {} } },
+    'chunk-pins.js': { inputs: { [WORD_INDEX]: {} } },
   };
+  // After a rename the check would find nothing and always pass.
+  assert.ok(existsSync(WORD_INDEX), `missing source file ${WORD_INDEX}`);
   assertNoWordIndex(build, { '/': ['chunk-a.js'], '/timer': ['chunk-a.js'] });
   assert.throws(
     () => assertNoWordIndex(build, { '/': ['chunk-a.js'], '/timer': ['chunk-pins.js'] }),
@@ -74,8 +77,7 @@ test('the build fails when the home page or the timer downloads the word index',
   );
 });
 
-test('every route entry exists in the source tree', async () => {
-  const { existsSync } = await import('node:fs');
+test('every route entry exists in the source tree', () => {
   for (const entries of Object.values(ROUTE_ENTRIES)) {
     for (const file of entries) assert.ok(existsSync(file), `${file} is missing`);
   }
