@@ -2,6 +2,7 @@
   <p class="no-print" role="status">Готуємо шкалу до друку…</p>
 } @else if (error()) {
   <div class="state-box no-print">
+    <h1>Не вдалося відкрити шкалу</h1>
     <p role="alert">{{ error() }}</p>
     <a class="vs-btn" routerLink="/scales">До шкал</a>
   </div>

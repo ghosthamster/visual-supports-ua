@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { damagedLabels, expect, horizontalOverflow, test } from './fixtures';
+import { brokenWords, damagedLabels, expect, horizontalOverflow, test } from './fixtures';
 import { launchKidScreen } from './kid-helpers';
 import { asFirefox } from './print-boards';
 
@@ -267,6 +267,37 @@ for (const [days, counts] of [
     }
   });
 }
+
+test('a dense week prints a too long label without a sliver of its hidden line, and long words whole', async ({
+  page,
+}) => {
+  const labels = ['ЙДЕМО ЇСТИ ЙОГУРТ '.repeat(6).trim(), 'висококваліфікований спеціаліст', 'вода'];
+  await openWeekPrint(page, (data) => {
+    data.board['days'] = data.board['days'].map(() => ({ count: 8 }));
+    data.board['items'] = Array.from({ length: 56 }, (_, i) => ({
+      ...data.board['items'][0],
+      label: labels[i % 3],
+    }));
+  });
+  await page.emulateMedia({ media: 'print' });
+  expect(await sheetFits(page)).toBe(true);
+  const spans = page.locator('.week-card span');
+  expect(await brokenWords(spans.filter({ hasText: 'спеціаліст' }))).toEqual([]);
+  // The marks over «Й» and «Ї» rise 0.95 em over the baseline (Nunito): the hidden line must be lower.
+  const room = await spans
+    .filter({ hasText: 'ЙОГУРТ' })
+    .first()
+    .evaluate((span) => {
+      const { fontSize, fontFamily, fontWeight, lineHeight } = getComputedStyle(span);
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+      const ink = context.measureText('ЙЇ');
+      const line = parseFloat(lineHeight);
+      const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = ink;
+      return (line - up - down) / 2 + up - ink.actualBoundingBoxAscent;
+    });
+  expect(room).toBeGreaterThanOrEqual(0);
+});
 
 test('high-contrast week prints thick solid black borders', async ({ page }) => {
   await openWeekPrint(page, (data) => {

@@ -61,6 +61,7 @@ export const TOPICS: Topic[] = [
       'готово',
       'дякую',
     ],
+    keywords: ['кушати'],
   },
   {
     id: 'lesson',
@@ -85,7 +86,19 @@ export const TOPICS: Topic[] = [
     id: 'toilet',
     title: 'Туалет і гігієна',
     preview: 8,
-    keywords: ['привчання до горщика', 'на горщик', 'горшок'],
+    keywords: [
+      'привчання до горщика',
+      'на горщик',
+      'горшок',
+      'памперси',
+      'підгузок',
+      'підгузки',
+      'підгузники',
+      'пісяти',
+      'попісяти',
+      'какати',
+      'покакати',
+    ],
     words: [
       'піти в туалет',
       'допоможи',
@@ -138,6 +151,7 @@ export const TOPICS: Topic[] = [
       'допоможи',
       'перерва',
     ],
+    keywords: ['страх', 'боюся', 'боїться'],
   },
   {
     id: 'morning',
@@ -161,6 +175,7 @@ export const TOPICS: Topic[] = [
       'рюкзак',
       'йти до школи',
     ],
+    keywords: ['снідати'],
   },
   {
     id: 'walk',
@@ -184,6 +199,7 @@ export const TOPICS: Topic[] = [
       'парасолька',
       'вода',
     ],
+    keywords: ['гуляти'],
   },
   {
     id: 'shop',
@@ -215,6 +231,7 @@ export const TOPICS: Topic[] = [
       'печиво',
       'мило',
     ],
+    keywords: ['крамниця'],
   },
   {
     id: 'doctor',
@@ -311,6 +328,7 @@ export const TOPICS: Topic[] = [
       'занадто голосно',
       'навушники',
     ],
+    keywords: ['стрижка', 'стригти', 'підстригти'],
   },
   {
     id: 'swimming-pool',
@@ -380,6 +398,7 @@ export const TOPICS: Topic[] = [
       'пасок безпеки',
       'чекати',
     ],
+    keywords: ['маршрутка', 'тролейбус'],
   },
   {
     id: 'playing-with-friends',
@@ -472,6 +491,7 @@ export const TOPICS: Topic[] = [
       'черевики',
       'незручний',
     ],
+    keywords: ['одягатися', 'вдягатися', 'одягання'],
   },
   {
     id: 'bathroom',
@@ -514,6 +534,7 @@ export const TOPICS: Topic[] = [
       "м'яка іграшка",
       'темно',
     ],
+    keywords: ['лягати спати', 'не спить', 'засинати', 'спатки'],
   },
   {
     id: 'kitchen',

@@ -2,6 +2,7 @@
   <p class="no-print" role="status">Готуємо картки до друку…</p>
 } @else if (error()) {
   <div class="state-box no-print">
+    <h1>Не вдалося відкрити набір</h1>
     <p role="alert">{{ error() }}</p>
     <a class="vs-btn" routerLink="/keyrings">До наборів</a>
   </div>

@@ -23,6 +23,9 @@ import { symbolImageUrls } from './keyring-images';
     </div>
 
     @if (error()) {
+      @if (!set()) {
+        <h1>Не вдалося відкрити набір</h1>
+      }
       <p role="alert">{{ error() }}</p>
     } @else if (set(); as current) {
       @if (!current.cards.length) {

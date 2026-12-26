@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { brokenWords, expect, test } from './fixtures';
 import { launchKidScreen } from './kid-helpers';
 
 test.describe('visual timer', () => {
@@ -274,4 +274,29 @@ test('the start button follows the choice of time or squares, before all that is
     print,
     page.getByRole('heading', { name: 'Як користуватися' }),
   );
+});
+
+test('Enter in the picture search or on a colour does not start the timer', async ({ page }) => {
+  await page.goto('/timer');
+  await page.getByLabel('Пошук картинки').fill('обід');
+  await page.keyboard.press('Enter');
+  await page.getByRole('radio', { name: 'Синій' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('list', { name: 'Знайдені картинки' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // The button still does, also by keyboard.
+  await page.getByRole('button', { name: 'Запустити таймер' }).press('Enter');
+  await expect(page.getByRole('dialog', { name: /Таймер/ })).toBeVisible();
+});
+
+test('the names of the colours stay whole at every width', async ({ page }) => {
+  await page.goto('/timer');
+  const names = page.locator('.color-name');
+  await expect(names).toHaveCount(4);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 420, 440, 480, 700, 844, 890, 1024]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect.poll(() => brokenWords(names), { message: String(width) }).toEqual([]);
+  }
 });

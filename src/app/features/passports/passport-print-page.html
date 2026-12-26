@@ -2,6 +2,7 @@
   <p class="no-print" role="status">Готуємо паспорт до друку…</p>
 } @else if (data.error()) {
   <div class="state-box no-print">
+    <h1>Не вдалося відкрити паспорт</h1>
     <p role="alert">{{ data.error() }}</p>
     <a class="vs-btn" routerLink="/passports">До паспортів</a>
   </div>

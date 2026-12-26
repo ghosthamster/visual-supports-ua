@@ -276,10 +276,11 @@ export class ActivitiesPage {
   constructor() {
     const view = this.document.defaultView;
     const media = view?.matchMedia?.(NARROW_SCREEN);
+    const paper = view?.matchMedia?.('print');
     if (media) {
       const resize = () => {
         // A sheet of paper is narrow too: «Друкувати» must stay where it is, and keep the focus.
-        if (view?.matchMedia('print').matches) return;
+        if (paper?.matches) return;
         // The row is drawn anew at its other place: a turned tablet must not lose the focus.
         const row = () => [...(this.actionRow()?.nativeElement.children ?? [])] as HTMLElement[];
         const focused = row().indexOf(this.document.activeElement as HTMLElement);
@@ -291,7 +292,12 @@ export class ActivitiesPage {
       };
       resize();
       media.addEventListener('change', resize);
-      inject(DestroyRef).onDestroy(() => media.removeEventListener('change', resize));
+      // The device may have been turned while the print preview was open.
+      paper?.addEventListener('change', resize);
+      inject(DestroyRef).onDestroy(() => {
+        media.removeEventListener('change', resize);
+        paper?.removeEventListener('change', resize);
+      });
     }
     inject(SettingsService)
       .load()

@@ -124,8 +124,9 @@ test.describe('the shelter pack', () => {
       ['6891', 24], // the siren
       ['12260', 25], // safe with an adult
     ]);
-    await page.route('https://static.arasaac.org/**', (route) => {
-      const id = /pictograms\/(\d+)\//.exec(route.request().url())?.[1] ?? '';
+    // The app shows its own copy (`/pictograms/<id>.png`) of a picture that is not stored yet: both are right.
+    await page.route(/\/pictograms\/\d+[/.]/, (route) => {
+      const id = /pictograms\/(\d+)/.exec(route.request().url())?.[1] ?? '';
       return route.fulfill({
         body: encodePng(widths.get(id) ?? 64, 0, () => [128]),
         contentType: 'image/png',

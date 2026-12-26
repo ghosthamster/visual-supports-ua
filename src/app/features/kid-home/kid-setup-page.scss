@@ -14,7 +14,9 @@
 }
 
 .panel {
+  container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-block);
   padding: var(--space-5, 20px);
 }
@@ -244,6 +246,24 @@
   .timer-controls .pick-btn {
     width: 100%;
     /* Enlarged text does not fit on one line. */
+    white-space: normal;
+  }
+}
+
+/* Large text on a phone: the words get the whole width, under the picture. */
+@container (max-width: 13rem) {
+  .item-info,
+  .option-info {
+    grid-column: 1 / -1;
+  }
+
+  .item-actions .remove,
+  .timer-picker {
+    padding-inline: var(--space-2, 8px);
+  }
+
+  .pick-btn {
+    padding-inline: var(--space-1, 4px);
     white-space: normal;
   }
 }

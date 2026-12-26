@@ -23,7 +23,11 @@ describe('searchTopics', () => {
     expect(ids('лікар')).toEqual(['doctor']);
     expect(ids('суп')).toContain('canteen');
     expect(ids('стоматолог')).toEqual(['doctor']);
-    expect(ids('горщик')).toEqual(['toilet']);
+    for (const query of ['горщик', 'памперс', 'памперси', 'підгузок', 'підгузник']) {
+      expect(ids(query), query).toEqual(['toilet']);
+    }
+    expect(ids('стрижка')).toEqual(['hairdresser']);
+    expect(ids('боїться')).toEqual(['feelings']);
   });
 
   it('finds nothing for other words and for an empty search', () => {

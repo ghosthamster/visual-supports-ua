@@ -39,7 +39,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Я йду до перукаря',
     summary: 'Підготовка до стрижки крок за кроком',
     categories: ['routines', 'outings'],
-    keywords: ['стрижка', 'перукарня', 'волосся', 'постригтися', 'підстригтися'],
+    keywords: ['стрижка', 'перукарня', 'волосся', 'постригтися', 'підстригтися', 'стригти'],
     preview: ['розчесатися', 'ножиці', 'навушники', 'готово'],
     pages: [
       {
@@ -69,7 +69,16 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Коли звучить тривога',
     summary: 'Зрозумілі кроки переходу до укриття',
     categories: ['safety'],
-    keywords: ['сирена', 'укриття', 'бомбосховище', 'страх'],
+    keywords: [
+      'сирена',
+      'укриття',
+      'бомбосховище',
+      'страх',
+      'боюся',
+      'боїться',
+      'обстріл',
+      'вибухи',
+    ],
     preview: ['повітряна тривога', 'навушники', 'укриття', 'книга'],
     pages: [
       {
@@ -277,7 +286,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Ми їдемо автобусом',
     summary: 'Від зупинки до виходу з автобуса',
     categories: ['outings'],
-    keywords: ['маршрутка', 'транспорт'],
+    keywords: ['маршрутка', 'транспорт', 'тролейбус'],
     preview: ['автобусна зупинка', 'автобус', 'сидіти в автобусі', 'вікно'],
     pages: [
       {
@@ -391,7 +400,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Я їм у їдальні',
     summary: 'Черга за обідом, вибір страв і прохання про допомогу',
     categories: ['school'],
-    keywords: ['обід', 'їжа'],
+    keywords: ['обід', 'їжа', 'кушати'],
     preview: ['їдальня', 'стати в чергу', 'обід', 'ложка'],
     pages: [
       {
@@ -429,7 +438,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Я лягаю спати',
     summary: 'Вечірні справи й відпочинок у ліжку',
     categories: ['routines'],
-    keywords: ['сон', 'ніч', 'спальня'],
+    keywords: ['сон', 'ніч', 'спальня', 'спатки', 'не спить'],
     preview: ['піжама', 'чистити зуби', 'подушка', 'сон'],
     pages: [
       {
@@ -471,7 +480,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Перший день у школі',
     summary: 'Знайомство зі школою, класом і розкладом дня',
     categories: ['school'],
-    keywords: ['вересень', 'перший', 'клас'],
+    keywords: ['вересень', 'перший', 'клас', 'нова', 'школа'],
     preview: ['школа', 'клас', 'розклад', 'додому'],
     pages: [
       {
@@ -777,7 +786,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Мені роблять щеплення',
     summary: 'Короткий укол для здоров’я та способи впоратися з хвилюванням',
     categories: ['health'],
-    keywords: ['вакцинація', 'укол', 'лікар'],
+    keywords: ['вакцинація', 'укол', 'лікар', 'прививка'],
     preview: ['медсестра', 'укол', 'подихати', 'пластир'],
     pages: [
       {
@@ -879,7 +888,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Я чищу зуби',
     summary: 'Простий порядок чищення зубів вранці та ввечері',
     categories: ['routines'],
-    keywords: ['щітка', 'паста', 'гігієна', 'чистити', 'почистити'],
+    keywords: ['щітка', 'паста', 'гігієна', 'чистити', 'почистити', 'зубки'],
     preview: ['зубна щітка', 'видавлювати пасту', 'чистити зуби', 'полоскати рот'],
     pages: [
       {
@@ -1015,7 +1024,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Я ділюся іграшками',
     summary: 'Як гратися іграшками разом і домовлятися про чергу',
     categories: ['feelings'],
-    keywords: ['друзі', 'іграшка'],
+    keywords: ['друзі', 'іграшка', 'поділитися'],
     preview: ['конструктор', 'ділитися', 'таймер', 'гратися'],
     pages: [
       {
@@ -1695,7 +1704,7 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Коли я хворію і залишаюся вдома',
     summary: 'Як я відпочиваю вдома і хто допомагає мені одужати',
     categories: ['health', 'home'],
-    keywords: ['хвороба', 'температура', 'застуда'],
+    keywords: ['хвороба', 'температура', 'застуда', 'захворів', 'ліки', 'таблетка', 'нежить'],
     preview: ['градусник', 'ліжко', 'чай', 'ковдра'],
     pages: [
       {
@@ -1831,7 +1840,18 @@ export const STORY_TEMPLATES: readonly StoryTemplate[] = [
     title: 'Коли я злюся',
     summary: 'Що я відчуваю, коли злюся, і що допомагає мені заспокоїтися',
     categories: ['feelings'],
-    keywords: ['злість', 'гнів', 'злий', 'сердитий', 'істерика'],
+    keywords: [
+      'злість',
+      'гнів',
+      'злий',
+      'сердитий',
+      'істерика',
+      'крик',
+      'кричати',
+      'б’ється',
+      'вдарив',
+      'кусається',
+    ],
     preview: ['злитися', 'кулак', 'подихати', 'подушка'],
     pages: [
       {

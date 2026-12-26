@@ -183,7 +183,7 @@ async function checkSetMadeOffline(origin) {
     if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'first.png') });
     await page.getByRole('button', { name: 'Створити набір' }).click();
     // Only the voice files are missing: the pictures ship with the app.
-    await expect(page.getByTestId('readiness')).toContainText('Збережено не все');
+    await expect(page.getByTestId('readiness')).toContainText('Картинки є. Бракує записів голосу');
     if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'hub.png') });
     for (const [name, count] of [
       ['Розклад', 6],
@@ -324,7 +324,9 @@ try {
       }),
   );
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('readiness')).toHaveText(/Збережено не все: .* \([1-9]\d*\)/);
+  await expect(page.getByTestId('readiness')).toHaveText(
+    /^\s*Картинки є\. Бракує записів голосу \([1-9]\d*\)/,
+  );
   assert.deepEqual(errors, []);
   console.log('B reported missing clips even though A had cached copies.');
 } finally {
