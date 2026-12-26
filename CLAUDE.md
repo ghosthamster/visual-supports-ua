@@ -237,6 +237,8 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     older backups and worksheets are refused. Only picture ids count as uses of a picture: the
     `word:` keys are words of the dictionary. A picture kept in a setting (`work.then`) joins `pictureKeys` and
     `mapWorksheetPictures`.
+  - `/activities` up to 800 px wide has the kinds of worksheet before the row of actions (`kindsFirst`), a
+    wider one after it. The page itself changes, not `order` in CSS: the keyboard goes as the eye does.
   - «Моя робота» (`work`) is laid out in mm: `workCell` gives the side of a card and of its place on the strip,
     `e2e/work-system.e2e.ts` checks the fit. Its signs must differ by more than colour.
   - The child screen has one common set of tiles, and a child (profile) may have an own one
