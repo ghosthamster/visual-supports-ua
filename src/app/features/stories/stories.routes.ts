@@ -4,6 +4,12 @@ import { findStoryTemplate, storyTemplatePageTitle } from './story-templates';
 
 const templateOf = (route: ActivatedRouteSnapshot) => findStoryTemplate(route.paramMap.get('id'));
 
+/** The page of the story is the public one; reading it full screen is no page of its own. */
+const canonical = (route: ActivatedRouteSnapshot) => {
+  const template = templateOf(route);
+  return template ? `/stories/ready/${template.id}` : '/stories';
+};
+
 const saveStory: CanDeactivateFn<{ canLeave(): Promise<boolean> }> = (page) => page.canLeave();
 
 export const STORIES_ROUTES: Routes = [
@@ -20,12 +26,14 @@ export const STORIES_ROUTES: Routes = [
       const template = templateOf(route);
       return template ? storyTemplatePageTitle(template) : 'Соціальні історії';
     },
-    resolve: {
-      canonical: (route: ActivatedRouteSnapshot) => {
-        const template = templateOf(route);
-        return template ? `/stories/ready/${template.id}` : '/stories';
-      },
-    },
+    resolve: { canonical },
+  },
+  {
+    // The same reader without a copy: nothing is stored. Not for a child session.
+    path: 'ready/:id/read',
+    loadComponent: () => import('./story-reader-page').then((m) => m.StoryReaderPage),
+    data: { title: 'Читання історії', ready: true },
+    resolve: { canonical },
   },
   {
     path: ':id/edit',

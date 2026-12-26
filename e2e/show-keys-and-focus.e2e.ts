@@ -119,7 +119,7 @@ test('a held key ends no board and does not reset it', async ({ page }) => {
 
 test('a held key turns one page of a story', async ({ page }) => {
   await page.goto('/stories');
-  await page.getByRole('button', { name: /^Я мию руки/ }).click();
+  await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
   await page.waitForURL(/\/stories\/[^/]+\/edit$/);
   await expectFocus(page, /^h1: /);
   await expect(page.getByText('✓ Збережено')).toBeVisible();

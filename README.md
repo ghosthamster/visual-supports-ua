@@ -135,8 +135,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   always; the sentence waits and is there again on the next board that builds sentences.
 - **Social stories (`/stories`, «Соціальні історії»):** step-by-step illustrated stories with
   **56 ready-made templates**, editor, reader with a «Прочитати сторінку» read-aloud button (optional
-  auto-read), and A4 printing. Each ready story has a preview page (`/stories/ready/<id>`), which is
-  also what search engines index. One search on the page covers the teacher's own stories and the
+  auto-read), and A4 printing. A tap on a ready story opens its page (`/stories/ready/<id>`), which is
+  also what search engines index: «Читати» there opens the same reader without a copy and stores
+  nothing. «Створити копію», in the list and on that page, makes an own copy to edit. One search on the page covers the teacher's own stories and the
   ready ones (title, key words and text, in any word form and with any apostrophe), and the ready
   ones have **8 categories**. The search and the category are kept in the address
   (`/stories?q=…&category=…`), so they survive a preview. A board search that finds nothing, on the

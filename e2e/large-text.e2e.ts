@@ -29,6 +29,7 @@ const PAGES = [
   '/activities',
   '/stories',
   '/stories/ready/haircut',
+  '/stories/ready/haircut/read',
   '/symbols',
   '/vocabulary',
   '/timer',

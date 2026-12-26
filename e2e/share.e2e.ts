@@ -348,7 +348,7 @@ test.describe('sharing a social story', () => {
   /** Makes a story from a template and opens its «Поділитися» dialog. */
   async function shareStory(page: Page): Promise<string> {
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     const title = await page.getByLabel('Назва історії').inputValue();
     await expect(page.getByText('✓ Збережено')).toBeVisible();
@@ -638,7 +638,7 @@ for (const editor of [
   { path: '/talk', start: '.topics button', title: 'Назва дошки', link: 'дошку' },
   { path: '/scales', start: '.template-card', title: 'Назва шкали', link: 'шкалу' },
   { path: '/keyrings', start: '.preset-card', title: 'Назва набору', link: 'набір' },
-  { path: '/stories', start: '.template-tile', title: 'Назва історії', link: 'історію' },
+  { path: '/stories', start: '.copy-template', title: 'Назва історії', link: 'історію' },
 ]) {
   test(`the editor in ${editor.path} shares what is on the screen`, async ({ page, browser }) => {
     await page.setViewportSize({ width: 320, height: 640 });
