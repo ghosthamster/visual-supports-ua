@@ -54,7 +54,7 @@ async function builtIns() {
   const { outputFiles } = await build({
     stdin: {
       contents:
-        "export * from './card-sets/card-sets.data'; export * from './card-sets/who-is-here'; export * from './stories/story-templates';" +
+        "export * from './card-sets/card-sets.data'; export * from './card-sets/who-is-here'; export * from './card-sets/check-schedule'; export * from './stories/story-templates';" +
         "export * from './library/board-templates.gallery'; export * from './library/ready-boards';" +
         "export * from './scales/scale-templates'; export * from './talk/topics';" +
         "export * from './start/start-guide';",
@@ -87,6 +87,8 @@ export async function publicPages() {
     CARD_SETS_PRESETS,
     WHO_IS_HERE,
     WHO_IS_HERE_STEPS,
+    CHECK_SCHEDULE,
+    CHECK_SCHEDULE_STEPS,
     cardSetCaptions,
     cardSetPageTitle,
     formatCardCountUk,
@@ -119,6 +121,13 @@ export async function publicPages() {
     title: WHO_IS_HERE.pageTitle,
     description: withMore(WHO_IS_HERE.descriptionUk, 'Без введення імен і фото. Друк на A4.'),
     items: WHO_IS_HERE_STEPS,
+    parent: section('/sets'),
+  });
+  sets.push({
+    path: `/sets/${CHECK_SCHEDULE.id}`,
+    title: CHECK_SCHEDULE.pageTitle,
+    description: withMore(CHECK_SCHEDULE.descriptionUk, 'Друк на A4.'),
+    items: CHECK_SCHEDULE_STEPS,
     parent: section('/sets'),
   });
   const stories = STORY_TEMPLATES.map((template) => ({

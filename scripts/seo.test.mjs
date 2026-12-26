@@ -74,7 +74,7 @@ const LIVE_IDS = {
     sensory-break kitchen cooking cleaning-home bathroom school-supplies shapes-patterns
     positions quantity soups-porridge snacks drinks doctors-health family phrases
     body-feelings pe-moves birthday school-people school-places
-    who-is-here`,
+    who-is-here check-schedule`,
   '/templates/': `
     morning lesson-break tokens snack shelter after-school school-week leisure-week
     wash-hands brush-teeth toilet shower comb-hair wash-face blow-nose dress-winter
