@@ -58,17 +58,17 @@
         <a
           class="secondary"
           [routerLink]="['/board', b.id, 'edit']"
-          [attr.aria-label]="'Відкрити дошку «' + b.title + '»'"
+          [attr.aria-label]="'Відкрити дошку «' + name() + '»'"
           >Відкрити</a
         >
         <a
           [routerLink]="['/board', b.id, 'show']"
-          [attr.aria-label]="'Показати дошку «' + b.title + '»'"
+          [attr.aria-label]="'Показати дошку «' + name() + '»'"
           >Показати</a
         >
         <a
           [routerLink]="['/board', b.id, 'print']"
-          [attr.aria-label]="'Друк дошки «' + b.title + '»'"
+          [attr.aria-label]="'Друк дошки «' + name() + '»'"
           >Друк</a
         >
         <button
@@ -76,7 +76,7 @@
           type="button"
           class="quiet"
           [attr.aria-expanded]="more()"
-          [attr.aria-label]="'Інші дії для «' + b.title + '»'"
+          [attr.aria-label]="'Інші дії для «' + name() + '»'"
           (click)="more.set(!more())"
         >
           •••
@@ -123,7 +123,7 @@
   (cancel)="busy() ? $event.preventDefault() : undefined"
   aria-label="Видалити дошку"
 >
-  <h2>Видалити дошку «{{ b.title }}»?</h2>
+  <h2>Видалити дошку «{{ name() }}»?</h2>
   <p>Повернути її можна буде лише одразу, поки відкрита ця сторінка.</p>
   <div class="row">
     <button [disabled]="busy()" (click)="confirm.close()">Скасувати</button>
