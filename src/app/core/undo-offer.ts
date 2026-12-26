@@ -52,7 +52,10 @@ const FOCUS_GAP_PX = 12;
       [class.idle]="!undo() && !status()"
       (focusin)="onFocusIn($event)"
     >
-      <p #note id="removal-status" class="status-note" role="status">{{ status() }}</p>
+      <p #note id="removal-status" class="status-note" role="status">
+        @let said = parts();
+        <span class="said">{{ said[0] }}</span><span class="whose">{{ said[1] }}</span>
+      </p>
       @if (undo()) {
         <div class="actions">
           <!-- Not disabled while it works: that would take the focus away from a failed try. -->
@@ -102,6 +105,15 @@ export class UndoOffer {
   private readonly restore = viewChild<ElementRef<HTMLElement>>('restore');
   protected readonly status = this.removalStatus.message;
   protected readonly undo = this.removalStatus.undo;
+  /**
+   * «Дошку «Ранок» and « — Соня» видалено.»: on a small screen each part is cut by itself, so a long
+   * title does not hide whose the item was (see `titleWithChild`).
+   */
+  protected readonly parts = computed(() => {
+    const text = this.status();
+    const at = this.undo() && text.endsWith('» видалено.') ? text.lastIndexOf(' — ') : -1;
+    return at < 0 ? [text, ''] : [text.slice(0, at), text.slice(at)];
+  });
   protected readonly undoing = signal(false);
   /** Belongs to the offer beside it, so it goes away with that offer. */
   protected readonly undoError = linkedSignal({ source: this.undo, computation: () => '' });

@@ -12,7 +12,7 @@ import {
   SymbolLabelMap,
 } from '../board-ui.types';
 import { CancelMark } from '../cancel-mark';
-import { fitLabel, type LabelBox, type LabelFit } from '../label-fit';
+import { fitLabel, type LabelBox, type LabelFit, labelLines, widestWordEms } from '../label-fit';
 import { wordsPt } from '../small-paper-label';
 
 /** Words only: kept free over and under the word, for the velcro dot; for «Скасовано» too, more. */
@@ -26,6 +26,18 @@ const CANCELLED_ROOM_MM = 10;
 function labelWidthMm(days: number, highContrast: boolean): number {
   const border = highContrast ? 1.3 : 0.4;
   return (268 - (days - 1)) / days - 2 * (border + 1 + 3.2);
+}
+
+/** As small as a word that stands alone may get (`fitWord`). */
+const LONG_WORD_FLOOR_PT = 6;
+
+/** A label that does not fit: at least no word of it is split, where a smaller size prevents that. */
+function wholeWords(text: string, box: LabelBox, fit: LabelFit): LabelFit {
+  if (fit.fits) return fit;
+  const widthPt = (box.widthMm * 72) / 25.4;
+  const pt = Math.floor((widthPt / widestWordEms(text, box.font)) * 2) / 2;
+  if (pt >= fit.pt || pt < LONG_WORD_FLOOR_PT) return fit;
+  return { ...fit, pt, fits: labelLines(text, box.font, box.widthMm, pt) <= fit.lines };
 }
 
 @Component({
@@ -75,9 +87,12 @@ function labelWidthMm(days: number, highContrast: boolean): number {
                 @if (!alone && caption && style.labelPosition !== 'none') {
                   @let text = format(caption, style.letterCase);
                   @let size = fit(text);
-                  <span [style.font-size.pt]="size.pt" [style.--lines]="size.lines">{{
-                    text
-                  }}</span>
+                  <span
+                    [class.cut]="!size.fits"
+                    [style.font-size.pt]="size.pt"
+                    [style.--lines]="size.lines"
+                    >{{ text }}</span
+                  >
                 }
                 <i class="velcro-dot" aria-hidden="true"></i>
               </div>
@@ -137,11 +152,11 @@ export class WeekPrint {
       maxPt: dense ? 8 : Math.min(13, 60 / rows),
       lines: rows === 3 ? 3 : 2,
     };
-    if (!dense) return fitLabel(text, box);
+    if (!dense) return wholeWords(text, box, fitLabel(text, box));
     // A short row: a third line takes the picture's room, so only a text that would be cut gets it.
     const two = fitLabel(text, { ...box, maxLines: 2 });
     if (two.fits) return two;
     const three = fitLabel(text, box);
-    return three.fits ? three : two;
+    return three.fits ? three : wholeWords(text, box, two);
   }
 }

@@ -135,9 +135,18 @@ describe('shelter readiness', () => {
 
     it('counts pictures and voice files that are still to be stored', () => {
       const status = check({ missingPictures: 2, missingVoices: 3, unvoiced: 1 });
-      expect(status).toEqual({ kind: 'incomplete', count: 5 });
+      expect(status).toEqual({ kind: 'incomplete', pictures: 2, voices: 3 });
       expect(shelterStatusText(status)).toBe(
-        'Збережено не все: бракує картинок або голосу (5). Перевірте інтернет і натисніть «Спробувати ще».',
+        'Збережено не все: бракує картинок (2) і записів голосу (3). Перевірте інтернет і натисніть «Спробувати ще».',
+      );
+    });
+
+    it('names only what is missing', () => {
+      expect(shelterStatusText(check({ missingVoices: 41 }))).toBe(
+        'Картинки є. Бракує записів голосу (41). Перевірте інтернет і натисніть «Спробувати ще».',
+      );
+      expect(shelterStatusText(check({ missingPictures: 2 }))).toBe(
+        'Збережено не все: бракує картинок (2). Перевірте інтернет і натисніть «Спробувати ще».',
       );
     });
 

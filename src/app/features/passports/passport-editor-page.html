@@ -23,6 +23,7 @@
 
 @if (data.error()) {
   <div class="state-box">
+    <h1>Не вдалося відкрити паспорт</h1>
     <p class="error-banner" role="alert">{{ data.error() }}</p>
     <a class="vs-btn" routerLink="/passports">До паспортів</a>
   </div>
