@@ -1258,6 +1258,11 @@ test('on a phone the kind of worksheet comes before the actions; a wide screen h
   await expect(print).toBeFocused();
 
   // A saved worksheet has no choice of the kind: its actions stay on top.
+  // Turned while the print preview is open: the row moves when the preview is closed.
+  await page.emulateMedia({ media: 'print' });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.emulateMedia({ media: 'screen' });
+  await expectOrder(kinds, print);
   await page.setViewportSize({ width: 390, height: 844 });
   await expectOrder(kinds, print);
   await page.getByRole('button', { name: 'Зберегти завдання' }).click();
