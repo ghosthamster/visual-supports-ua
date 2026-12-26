@@ -8,8 +8,10 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 import { filter } from 'rxjs';
+import { PageLoad } from './page-load-failure';
 
 /** Reloads the page; an injection token so tests can replace it (jsdom cannot reload). */
 export const RELOAD_PAGE = new InjectionToken<() => void>('RELOAD_PAGE', {
@@ -122,8 +124,9 @@ export class AppUpdateService {
 
 /**
  * Shows an "offline" chip while the browser has no network, a small banner when the service
- * worker has downloaded a new app version (dismissable), and a reload prompt when the worker
- * reports an unrecoverable state. Both sit at the bottom edge and are hidden in print.
+ * worker has downloaded a new app version (dismissable), a reload prompt when the worker reports an
+ * unrecoverable state, and a message when the code of a page could not be loaded. All sit at the
+ * bottom edge and are hidden in print.
  */
 @Component({
   selector: 'app-update',
@@ -135,11 +138,23 @@ export class AppUpdateService {
 })
 export class AppUpdate {
   private readonly service = inject(AppUpdateService);
+  protected readonly pageLoad = inject(PageLoad);
+  protected readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
   protected readonly online = this.service.online;
   protected readonly updateReady = this.service.updateReady;
   protected readonly updating = this.service.updating;
   protected readonly unrecoverable = this.service.unrecoverable;
+
+  /** The pressed button goes away: the page that stayed gets the focus. */
+  protected closeFailure(): void {
+    this.pageLoad.failed.set(null);
+    const heading = this.document.querySelector<HTMLElement>('main h1');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
 
   protected dismissUpdate(): void {
     this.service.dismissUpdate();

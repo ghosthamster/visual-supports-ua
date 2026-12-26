@@ -8,6 +8,23 @@
       Без інтернету
     </span>
   }
+  @if (pageLoad.failed(); as failed) {
+    <div class="update-banner page-failure">
+      <span>{{ failed.text }}</span>
+      <button
+        type="button"
+        class="update-button"
+        [attr.aria-disabled]="failed.busy"
+        (click)="pageLoad.retry()"
+      >
+        Спробувати ще раз
+      </button>
+      <!-- Before the first page there is nothing under the message. -->
+      @if (router.navigated) {
+        <button type="button" class="later-button" (click)="closeFailure()">Закрити</button>
+      }
+    </div>
+  }
   @if (unrecoverable()) {
     <div class="update-banner" role="alert">
       <span>Потрібно перезавантажити застосунок</span>

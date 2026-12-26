@@ -20,6 +20,7 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { AppUpdate, AppUpdateService } from './core/app-update';
+import { isChunkLoadError, PageLoad } from './core/page-load-failure';
 import { ThemePreference, ThemeService } from './core/theme.service';
 import { KidSetupTrip } from './features/kid-home/kid-setup-trip';
 import { isKidAllowedRoute, KidSession } from './features/kid-home/kid-session';
@@ -142,6 +143,7 @@ export class App {
   private readonly kidSession = inject(KidSession);
   // Keep the update service subscribed even while <app-update> is unmounted in kid mode.
   protected readonly updateService = inject(AppUpdateService);
+  private readonly pageLoad = inject(PageLoad);
   protected readonly themeService = inject(ThemeService);
   protected readonly kidSetupTrip = inject(KidSetupTrip);
 
@@ -218,6 +220,14 @@ export class App {
         this.currentUrl.set(event.urlAfterRedirects);
         this.routeReady.set(true);
         this.routeVersion.update((v) => v + 1);
+        this.pageLoad.failed.set(null);
+      } else if (
+        event instanceof NavigationError &&
+        isChunkLoadError(event.error) &&
+        // The child's screen gets no message for adults: `KidLock` goes back to /kid.
+        !this.kidSession.active()
+      ) {
+        this.pageLoad.report(event.url);
       }
       if (
         event instanceof NavigationEnd ||

@@ -368,6 +368,10 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
   and reports a failure after 2.5 s of silence, and shows a message when `failed()` is true.
 - **«Works offline» promises** need the app's own files, not only the data: ask `OfflineAppService`.
   Its cache names come from Angular's `ngsw-worker.js`; `npm run test:sw` fails if they change.
+- **A page whose code does not load** (`core/page-load-failure.ts`, shown by `<app-update>`): the shell says it
+  and offers a retry, first by the router, then by loading the address in full, only on a press and only when
+  the server answers. Never reload by yourself. It covers routes only: an `import()` or `@defer` inside a page
+  needs its own message.
 - **A recorder or editor inside a dialog with its own «Зберегти»** must not say «збережено» before
   that button is pressed (`storedMessage` of `app-voice-recorder`).
 - **ARASAAC requests** go through `ArasaacClient`, which gives up after 9 s
@@ -434,7 +438,7 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
    and the build has about 147 hashed files, so only the 94 largest get one. Lazy sections should share one chunk per section, not one chunk
    per page.
 
-Bundle budgets are set in `angular.json`: initial is about 377 kB, warning at 390 kB. The database
+Bundle budgets are set in `angular.json`: initial is just under 390 kB, where the warning starts. The database
 library (about 110 kB) is not part of it: eager code (`app.config.ts`, `app.ts` and what they
 import) must not import `db.ts`, `app-db.ts` or a repository, else `preload-chunks.mjs` fails the
 build. Start-up work that needs the database goes into `core/services/start-up-storage.ts`, which
