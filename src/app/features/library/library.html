@@ -47,11 +47,7 @@
   <div class="pending" role="status" aria-label="Завантажуємо дошки"></div>
 } @else {
   @if (showWelcome()) {
-    <app-welcome-hero
-      (createBoard)="scrollToSection('create')"
-      (useTemplate)="scrollToSection('ready')"
-      (dismiss)="dismissWelcome()"
-    />
+    <app-welcome-hero (createBoard)="scrollToCreate()" (dismiss)="dismissWelcome()" />
   }
 
   <!-- A teacher who already has boards sees them first; a new teacher starts with the templates. -->

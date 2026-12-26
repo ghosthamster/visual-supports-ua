@@ -627,7 +627,9 @@ describe('Library', () => {
       expect(hero?.classList.contains('no-print')).toBe(true);
       expect(hero?.querySelector('app-template-illustration')).toBeNull();
       expect(hero?.textContent).toContain('Створити дошку');
-      expect(hero?.textContent).toContain('Взяти готовий шаблон');
+      expect(hero?.querySelector('a[href="/templates"]')?.textContent).toContain(
+        'Взяти готовий шаблон',
+      );
       expect(hero?.querySelector('a[href="/sets"]')?.textContent).toContain('Надрукувати картки');
       expect(hero?.textContent).toContain(
         'Усе зберігається лише у вашому браузері — без реєстрації',
