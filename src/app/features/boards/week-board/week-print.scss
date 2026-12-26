@@ -103,6 +103,10 @@ span {
   -webkit-line-clamp: var(--lines);
   line-clamp: var(--lines);
 }
+/* After «…» comes a hidden line: a mark over its «Й» or «Ї» must not show under the last one. */
+.cut {
+  line-height: 1.3;
+}
 /* Words only. */
 .word {
   /* Room over and under for «Ї» and «у», which are higher than the line. */
