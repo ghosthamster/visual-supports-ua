@@ -84,6 +84,20 @@
       -webkit-line-clamp: 2;
     }
 
+    /* A long title does not hide whose the item was: that part has the second line. */
+    > .status-note:has(.whose:not(:empty)) {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: 0.25em;
+
+      > span {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
     .actions {
       gap: 8px;
     }

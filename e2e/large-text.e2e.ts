@@ -156,3 +156,35 @@ test('a resized window fits the sheets again without an error of the observer', 
     expect(errors, url).toEqual([]);
   }
 });
+
+test('320 px with 200 % text: a long title hides neither the child in the undo bar nor itself on the child screen', async ({
+  page,
+}) => {
+  const title = 'Дуже довга назва дошки про ранкові справи вдома перед школою';
+  await seedChildren(page, {
+    children: { m: 'Максим' },
+    boards: [{ id: 'one', title, child: 'm', words: ['а'] }],
+  });
+  const enlarge = () => page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  await enlarge();
+  await page.getByRole('button', { name: /^Інші дії/ }).click();
+  await page.getByRole('button', { name: 'Видалити', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Видалити/ })
+    .click();
+  const note = page.locator('.has-undo .status-note');
+  await expect(note).toHaveText(`Дошку «${title} — Максим» видалено.`);
+  const whose = note.locator('.whose');
+  expect(await whose.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  const [bar, part] = [(await note.boundingBox())!, (await whose.boundingBox())!];
+  expect(part.y + part.height).toBeLessThanOrEqual(bar.y + bar.height + 1);
+
+  await page.getByRole('button', { name: /^Повернути/ }).click();
+  await expect(page.getByText('Дошку повернуто.')).toBeVisible();
+  await page.goto('/kid/setup');
+  await page.getByRole('button', { name: /^Додати дошку/ }).click();
+  await enlarge();
+  await expect.poll(() => brokenWords(page.locator('.item-title, .option-title'))).toEqual([]);
+  await expect.poll(() => horizontalOverflow(page)).toBe(0);
+});
