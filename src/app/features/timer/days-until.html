@@ -18,6 +18,10 @@
       }
     </p>
   </div>
+  <button type="button" class="vs-btn" aria-describedby="print-hint" (click)="print()">
+    Надрукувати аркуш
+  </button>
+  <app-print-hint />
   <div class="advice">
     <h2>Як користуватися</h2>
     <ul>
@@ -30,10 +34,6 @@
       <li>Не беріть аркуш для події, у якій ви не впевнені.</li>
     </ul>
   </div>
-  <button type="button" class="vs-btn" aria-describedby="print-hint" (click)="print()">
-    Надрукувати аркуш
-  </button>
-  <app-print-hint />
 </div>
 
 <div class="paper">

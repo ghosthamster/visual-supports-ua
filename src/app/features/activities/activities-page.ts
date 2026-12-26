@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -76,10 +77,14 @@ import { minimum, usablePictures, WORK_NOTES, worksheets } from './worksheets';
 /** How many missing pictures the message names; the rest are counted. */
 const NAMED_PICTURES = 6;
 
+/** One column, as in the styles: the row of actions would fill the first screen of a phone. */
+const NARROW_SCREEN = '(max-width: 800px)';
+
 @Component({
   selector: 'app-activities-page',
   imports: [
     FormsModule,
+    NgTemplateOutlet,
     RouterLink,
     ActivitySheets,
     PrintHint,
@@ -112,6 +117,9 @@ export class ActivitiesPage {
   /** «Завдання збережено»: read first after the page of the new worksheet has opened. */
   private readonly savedNote = viewChild<ElementRef<HTMLElement>>('savedNote');
   protected readonly justSaved = !!this.session?.justSaved;
+  private readonly narrow = signal(false);
+  /** On a narrow screen the choice of the worksheet comes before what can be done with it. */
+  protected readonly kindsFirst = computed(() => this.narrow() && !this.session);
   protected readonly saving = signal(false);
   protected readonly saveError = signal('');
   private readonly sheets = viewChild(ActivitySheets);
@@ -265,6 +273,17 @@ export class ActivitiesPage {
   );
 
   constructor() {
+    const view = this.document.defaultView;
+    const media = view?.matchMedia?.(NARROW_SCREEN);
+    if (media) {
+      const resize = () => {
+        // A sheet of paper is narrow too: «Друкувати» must stay where it is, and keep the focus.
+        if (!view?.matchMedia('print').matches) this.narrow.set(media.matches);
+      };
+      resize();
+      media.addEventListener('change', resize);
+      inject(DestroyRef).onDestroy(() => media.removeEventListener('change', resize));
+    }
     inject(SettingsService)
       .load()
       .then((settings) => this.settings.set(settings))

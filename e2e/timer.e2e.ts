@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { launchKidScreen } from './kid-helpers';
 
@@ -210,4 +211,67 @@ test.describe('visual timer', () => {
       expect(toolbarBox!.y + toolbarBox!.height).toBeLessThanOrEqual(viewport.height);
     });
   }
+});
+
+test('the start button follows the choice of time or squares, before all that is optional', async ({
+  page,
+}) => {
+  const viewport = { width: 390, height: 844 };
+  await page.setViewportSize(viewport);
+  await page.goto('/timer');
+  /** What the keyboard and a screen reader meet, in the order of the page, from top to bottom. */
+  const order = async (...parts: Locator[]) => {
+    const tops: number[] = [];
+    for (const part of parts) tops.push((await part.boundingBox())!.y);
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+    const [first, ...rest] = await Promise.all(parts.map((part) => part.elementHandle()));
+    let before = first!;
+    for (const next of rest) {
+      expect(
+        await before.evaluate(
+          (a, b) => !!(a.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING),
+          next,
+        ),
+      ).toBe(true);
+      before = next!;
+    }
+  };
+  /** In the first screen and a half of the page, opened at its top. */
+  const nearTop = async (button: Locator) => {
+    const box = (await button.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height * 1.5);
+    expect(await button.evaluate((el) => getComputedStyle(el).position)).toBe('static');
+  };
+
+  const start = page.getByRole('button', { name: 'Запустити таймер' });
+  await nearTop(start);
+  await expect(start).toHaveAccessibleDescription(/Нижче — за бажанням/);
+  await order(
+    page.getByText('Тривалість:'),
+    start,
+    page.getByRole('radio', { name: 'Синій' }),
+    page.getByRole('searchbox', { name: 'Пошук картинки' }),
+    page.getByLabel('М’який звук наприкінці'),
+  );
+
+  await page.getByRole('button', { name: 'Відлік без хвилин' }).click();
+  const count = page.getByRole('button', { name: 'Почати відлік' });
+  await nearTop(count);
+  await order(
+    page.getByRole('group', { name: 'Скільки квадратиків?' }),
+    count,
+    page.getByRole('heading', { name: 'Як показувати' }),
+    page.getByRole('radio', { name: 'Синій' }),
+    page.getByRole('button', { name: 'Надрукувати смужки' }),
+  );
+
+  await page.getByRole('button', { name: 'Скільки днів до…' }).click();
+  const print = page.getByRole('button', { name: 'Надрукувати аркуш' });
+  await expect(print).toBeVisible();
+  await nearTop(print);
+  await order(
+    page.getByRole('button', { name: 'Вибрати картинку події' }),
+    print,
+    page.getByRole('heading', { name: 'Як користуватися' }),
+  );
 });

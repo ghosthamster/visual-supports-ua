@@ -191,6 +191,13 @@
   gap: var(--space-3, 12px);
 }
 
+/* Inside a sentence. */
+.text-link {
+  display: inline;
+  padding: 0;
+  text-decoration: underline;
+}
+
 .inline-link {
   min-height: var(--touch-target-min, 56px);
   justify-content: flex-start;

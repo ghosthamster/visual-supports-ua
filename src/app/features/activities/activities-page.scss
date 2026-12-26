@@ -20,6 +20,10 @@
   justify-content: space-between;
 }
 
+.toolbar--below {
+  margin-bottom: var(--space-5);
+}
+
 h1,
 h2,
 p {
@@ -87,7 +91,7 @@ section,
 }
 
 .save-error {
-  margin-block: var(--space-4);
+  flex: 1 1 100%;
   color: var(--color-danger);
   font-weight: var(--weight-bold);
 }

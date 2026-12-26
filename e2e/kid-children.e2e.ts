@@ -186,3 +186,29 @@ for (const theme of ['day', 'night', 'contrast'] as const) {
     await expectAccessible(page);
   });
 }
+
+test('without profiles the setup says how each child can have own tiles, and leads there', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/kid/setup');
+  const line = page.getByText('На пристрої кілька дітей?');
+  await line.getByRole('link', { name: '«Налаштуваннях»' }).click();
+  await page.waitForURL('**/settings#profiles');
+  const heading = page.locator('#profiles');
+  await expect(heading).toBeFocused();
+  // Between the header and the bottom navigation, which lie over the page.
+  const header = (await page.locator('header.app-header').boundingBox())!;
+  const nav = (await page.getByRole('navigation', { name: 'Основна навігація' }).boundingBox())!;
+  const box = (await heading.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(nav.y + 1);
+
+  await page.getByRole('button', { name: 'Додати профіль' }).click();
+  await page.getByLabel('Ім’я або псевдонім').fill('Соня');
+  await page.getByRole('button', { name: 'Зберегти', exact: true }).click();
+  await expect(page.getByText('Соня', { exact: true })).toBeVisible();
+  await page.goto('/kid/setup');
+  await expect(page.getByLabel('Для кого екран')).toBeVisible();
+  await expect(line).toHaveCount(0);
+});
