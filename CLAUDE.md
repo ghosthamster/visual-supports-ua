@@ -377,6 +377,10 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
   (`core/text-match.ts`): every typed word must be there, in any order, with any apostrophe or none; a
   number matches only a whole number. Saved and ready stories add ranking (`story-search.ts`). A search that
   names a child stays out of the address (`namesAChild`).
+- **A home page search without own boards** links to the ready boards, topics and stories it finds, one line
+  for each kind (`app-ready-…-link`). Each loads its data only then, through `readyFinds`
+  (`core/ready-finds.ts`): the home page must not download it. Words of parents go into `keywords`. A search
+  that may name a child goes along as the state of the link (`ListFilterMemory.state`).
 - **The filters of a list** (search, child, kind) stay with the entry of the browser's history through
   `ListFilterMemory` (`core/list-filters.ts`): Back finds the same list, a new visit starts clean. The list
   waits for what its kept filters need (`filterReady`), and then `returnToPlace` (`core/return-to-place.ts`) scrolls back.

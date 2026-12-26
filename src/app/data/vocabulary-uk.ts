@@ -1974,7 +1974,7 @@ const BASE_VOCABULARY: VocabularyEntry[] = [
   },
   {
     uk: 'рот',
-    aliases: ['рота', 'ротик'],
+    aliases: ['рота', 'ротик', 'відкрити рот', 'відкривати рот', 'відкрий рот'],
     en: ['mouth'],
     arasaacId: 2663,
     category: 'body',

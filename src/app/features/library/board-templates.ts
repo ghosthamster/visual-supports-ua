@@ -84,6 +84,7 @@ export const FEATURED_TEMPLATES: readonly BoardTemplate[] = [
       'йти до школи',
     ].map((w) => step(w)),
     preview: ['прокинутися', 'мити руки', 'сніданок', 'йти до школи'],
+    keywords: ['ранок'],
   },
   {
     id: 'lesson-break',
@@ -146,7 +147,7 @@ export const FEATURED_TEMPLATES: readonly BoardTemplate[] = [
  * board-templates.gallery.ts, which only the gallery loads; board-templates.spec.ts keeps the
  * two in step.
  */
-export const TEMPLATE_COUNT = 62;
+export const TEMPLATE_COUNT = 63;
 
 export const BOARD_TYPE_BADGE: Record<BoardType, string> = {
   firstThen: 'Спочатку / Потім',

@@ -1,5 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
+import { ChildProfileRepository } from '../../core/services/child-profile-repository';
 import { BoardTemplateService } from './board-template.service';
 import { TEMPLATE_GROUPS } from './board-templates';
 import { BOARD_TEMPLATES } from './board-templates.gallery';
@@ -26,7 +28,14 @@ describe('TemplatesPage', () => {
     service.create.mockReset();
     service.create.mockResolvedValue({ id: 'new-board' });
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: BoardTemplateService, useValue: service }],
+      providers: [
+        provideRouter([]),
+        { provide: BoardTemplateService, useValue: service },
+        {
+          provide: ChildProfileRepository,
+          useValue: { profiles: of([{ id: 'p', displayName: 'Логопед' }]) },
+        },
+      ],
     });
     fixture = TestBed.createComponent(TemplatesPage);
     fixture.detectChanges();
@@ -41,6 +50,21 @@ describe('TemplatesPage', () => {
     expect(root.querySelector('.found')!.textContent).toContain(
       `Показано дошок: ${BOARD_TEMPLATES.length} із ${BOARD_TEMPLATES.length}`,
     );
+  });
+
+  it('keeps a child’s name out of the address of the ready stories', async () => {
+    const stories = async (query: string) => {
+      type(query);
+      return vi.waitFor(async () => {
+        await fixture.whenStable();
+        const link = root.querySelector('app-ready-stories-link a');
+        expect(link).not.toBeNull();
+        return link!.getAttribute('href');
+      });
+    };
+    expect(decodeURIComponent((await stories('логопед'))!)).toBe('/stories');
+    type('');
+    expect(decodeURIComponent((await stories('мовлення'))!)).toBe('/stories?q=мовлення');
   });
 
   it('draws dictionary pictures with crossorigin and shows the type and step count', () => {

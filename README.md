@@ -23,8 +23,9 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
 - **Visual boards (`/`, `/templates`):** first-then («Спочатку → Потім»), daily schedules
   («Розклад дня», with check-off and step-by-step «По одному кроку» show modes), 5- or 7-day
   weekly schedules («Тиждень»), token boards («Жетони»), and choice boards («Вибір»). The
-  «Готові дошки» gallery (`/templates`) provides **62 ready-made board templates** in 9 groups
-  (6 featured on `/`). A teacher or parent can record their own voice for a card (not on token
+  «Готові дошки» gallery (`/templates`) provides **63 ready-made board templates** in 9 groups
+  (6 featured on `/`). A search on the home page that finds no own board links to the ready boards,
+  communication topics and stories that match. A teacher or parent can record their own voice for a card (not on token
   boards): the child hears it on a tap in show mode, and a schedule's steps also in the game «Що
   спочатку?». When the plan changes («Змінити план» in a card of a schedule or a week), a step can be
   cancelled or replaced: the old one stays in its place, crossed out with «Скасовано», the new one
@@ -126,7 +127,7 @@ Pictograms: Sergio Palao, ARASAAC (CC BY-NC-SA 4.0), Government of Aragon.
   Stored in the `keyringSets` table (Dexie v7) and included in backups (schema 9, written only
   when keyring sets exist; schema 8 when only passports exist).
 - **Communication boards (`/talk`, «Дошки спілкування»):** symbol grids with **25 ready-made
-  topics**, sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
+  topics** («Базові слова» first, «Почніть звідси»), sentence building, Ukrainian read-aloud, teacher voice recordings, and A4 printing.
   In the child's view the words never change place while a sentence grows, and an erased sentence
   can be brought back («Повернути») until the next word.
   With two or more boards, «Інші дошки» in the corner of the child's view leads to the others and
@@ -229,7 +230,7 @@ order, with automatic Ukrainian voice ranking and voice/speed settings in `/sett
 
 ## Vocabulary and card sets
 
-- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **3,428 words and phrases**,
+- `src/app/data/vocabulary-uk.ts` is the bundled Ukrainian dictionary: **3,429 words and phrases**,
   each with a pinned ARASAAC pictogram, in 23 categories (routine, hygiene, body, food, clothes,
   home, school, play, animals, nature, transport, emotions, requests, people, places, actions,
   rewards, descriptors, time, sport, music, holidays, toys). A teacher can review all of it,

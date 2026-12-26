@@ -356,9 +356,62 @@ describe('Library', () => {
     expect(root.textContent).toContain('На картках: чистити зуби');
     expect(await search('ранок соня')).toEqual([]);
     // Said aloud too: the heading of the empty list is not in a live region.
-    expect(root.querySelector('.found')!.textContent).toBe('Знайдено дошок: 0');
+    expect(root.querySelector('.found')!.textContent).toBe('Серед ваших дошок збігів немає.');
+    // Another child's board has the word: only the filter hides it.
+    enter(root, 'select', 's');
+    expect(await search('ранок')).toEqual([]);
+    expect(root.querySelector('.found')!.textContent).toBe(
+      'За вибраними фільтрами ваших дошок не знайдено.',
+    );
+    enter(root, 'select', '');
     expect(await search('')).toHaveLength(3);
     expect(root.querySelector('.found')!.textContent).toBe('');
+  });
+
+  describe('a search that finds no own board', () => {
+    const links = () =>
+      [...root.querySelectorAll<HTMLAnchorElement>('[class=saved] p[role=status] a')].map((a) => [
+        a.textContent!.trim(),
+        decodeURIComponent(a.getAttribute('href')!),
+      ]);
+    const found = async (query: string, expected: string[][]) => {
+      enter(root, 'input[type=search]', query);
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        expect(links(), query).toEqual(expected);
+      });
+    };
+
+    it('leads to the ready boards, topics and stories, one line for each kind', async () => {
+      await found('шкільний тиждень', [['Знайдено 1 готову дошку', '/templates']]);
+      await found('не говорить', [
+        ['Готова дошка спілкування «Базові слова»', '/talk/ready/core-words'],
+        [expect.stringMatching(/^Знайдено \d+ готов.* істор/), '/stories?q=не говорить'],
+      ]);
+      await found('стоматолога', [
+        ['Знайдено 1 готову дошку', '/templates'],
+        ['Знайдено 1 готову історію', '/stories?q=стоматолога'],
+      ]);
+      await found('допоможи', [
+        ['Знайдено 1 готову дошку', '/templates'],
+        [
+          expect.stringMatching(/^Готові дошки спілкування: «Базові слова», «.+», «.+» та ще \d+$/),
+          '/talk',
+        ],
+        [expect.stringMatching(/^Знайдено \d+ готов.* істор/), '/stories?q=допоможи'],
+      ]);
+      await found('qwertyuiop', []);
+      await found('ранок', []);
+    });
+
+    it('opens the gallery with the search, which is not in the address', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      await found('шкільний тиждень', [['Знайдено 1 готову дошку', '/templates']]);
+      root.querySelector<HTMLAnchorElement>('app-ready-boards-link a')!.click();
+      expect(navigate.mock.lastCall![1]).toMatchObject({
+        state: { listFilters: { query: 'шкільний тиждень' } },
+      });
+    });
   });
 
   it('ticks several boards to print, keeps them under another search and forgets a deleted one', async () => {
