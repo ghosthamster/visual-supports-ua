@@ -56,7 +56,8 @@
     <p role="alert">Не вдалося відкрити аркуш. Перевірте з’єднання й оновіть сторінку.</p>
   }
 } @else if (!fromKid()) {
-  <form class="setup" [class.no-print]="counting()" (submit)="$event.preventDefault(); start()">
+  <form class="setup" [class.no-print]="counting()" (submit)="$event.preventDefault()">
+    <!-- Only the button starts it: Enter in the search or on a colour must not, a child may be looking. -->
     @if (counting()) {
       <fieldset class="group">
         <legend>Скільки квадратиків?</legend>
@@ -138,7 +139,13 @@
     }
 
     <!-- Right after the one choice that matters; all that follows is optional. -->
-    <button type="submit" class="start vs-btn" aria-describedby="start-note" #startButton>
+    <button
+      type="button"
+      class="start vs-btn"
+      aria-describedby="start-note"
+      (click)="start()"
+      #startButton
+    >
       {{ counting() ? 'Почати відлік' : 'Запустити таймер' }}
     </button>
     <p id="start-note" class="note">

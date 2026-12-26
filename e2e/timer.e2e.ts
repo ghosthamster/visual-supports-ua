@@ -275,3 +275,17 @@ test('the start button follows the choice of time or squares, before all that is
     page.getByRole('heading', { name: 'Як користуватися' }),
   );
 });
+
+test('Enter in the picture search or on a colour does not start the timer', async ({ page }) => {
+  await page.goto('/timer');
+  await page.getByLabel('Пошук картинки').fill('обід');
+  await page.keyboard.press('Enter');
+  await page.getByRole('radio', { name: 'Синій' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('list', { name: 'Знайдені картинки' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // The button still does, also by keyboard.
+  await page.getByRole('button', { name: 'Запустити таймер' }).press('Enter');
+  await expect(page.getByRole('dialog', { name: /Таймер/ })).toBeVisible();
+});
