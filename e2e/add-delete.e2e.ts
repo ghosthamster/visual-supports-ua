@@ -696,7 +696,7 @@ for (const section of SECTIONS) {
 // A ready template is a second way to add. The same double click must still make one item.
 const TEMPLATE_BUTTON: Record<Section['kind'], (page: Page) => Locator> = {
   board: (page) => page.locator('app-template-tile').first().getByRole('button'),
-  story: (page) => page.getByRole('button', { name: /^Я мию руки/ }),
+  story: (page) => page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }),
   talk: (page) => page.getByRole('button', { name: 'Урок' }),
   scale: (page) => page.getByRole('button', { name: /^Мій голос/ }),
   passport: (page) => page.locator('.template-card').first(),
@@ -722,7 +722,7 @@ for (const section of SECTIONS) {
 test.describe('rapid clicks inside editors', () => {
   test('[E-7] story: a double click on «Видалити сторінку» removes one page', async ({ page }) => {
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     const pages = page.locator('section.pages-list article.page-card');
     // Count only once the editor has rendered its pages, or the count is of a blank page.
@@ -741,7 +741,7 @@ test.describe('rapid clicks inside editors', () => {
     page,
   }) => {
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/[^/]+\/edit$/);
     const pages = page.locator('section.pages-list article.page-card');
     await expect(pages.first()).toBeVisible();
@@ -1548,7 +1548,7 @@ test.describe('voice clips', () => {
     page,
   }) => {
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/([^/]+)\/edit$/);
     await recordStoryPage(page, 1);
     await recordStoryPage(page, 2);
@@ -1598,7 +1598,7 @@ test.describe('voice clips', () => {
     page,
   }) => {
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/([^/]+)\/edit$/);
     await recordStoryPage(page, 1);
     await expect(page.getByText('✓ Збережено')).toBeVisible();
@@ -1636,7 +1636,7 @@ test.describe('voice clips', () => {
 
   test('story: editing a copy never takes the voice away from the original', async ({ page }) => {
     await page.goto('/stories');
-    await page.getByRole('button', { name: /^Я мию руки/ }).click();
+    await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
     await page.waitForURL(/\/stories\/([^/]+)\/edit$/);
     await recordStoryPage(page, 1);
     await recordStoryPage(page, 2);

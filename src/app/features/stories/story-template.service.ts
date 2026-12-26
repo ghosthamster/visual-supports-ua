@@ -2,11 +2,17 @@ import { inject, Injectable } from '@angular/core';
 import { ARASAAC_ATTRIBUTION, type Story, type SymbolRecord } from '../../core/models';
 import { APP_DB } from '../../core/services/app-db';
 import { ArasaacClient, ArasaacTimeoutError } from '../../core/services/arasaac-client';
-import { SettingsService } from '../../core/services/settings.service';
+import { DEFAULT_SETTINGS, SettingsService } from '../../core/services/settings.service';
 import { StoryRepository } from '../../core/services/story-repository';
 import { pictogramId, SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { resolveVocabularyEntry } from '../card-sets/card-sets.data';
 import { storyTemplatePinnedId, type StoryTemplate } from './story-templates';
+
+/** State of the link to the reader on a ready story's page: Back works also after a reload. */
+export const FROM_READY_PAGE = 'fromReadyPage';
+
+/** Reading a ready story needs no storage, so a storage that does not answer delays it only so long. */
+const SETTINGS_WAIT_MS = 1_000;
 
 @Injectable({ providedIn: 'root' })
 export class StoryTemplateService {
@@ -15,6 +21,38 @@ export class StoryTemplateService {
   private readonly client = inject(ArasaacClient);
   private readonly settings = inject(SettingsService);
   private readonly db = inject(APP_DB);
+
+  /**
+   * The story as a copy of it would look, for reading it without one: nothing is stored. The words
+   * stand for the ids of the pictures, which come by address.
+   */
+  async view(template: StoryTemplate): Promise<{ story: Story; pictures: Map<string, string> }> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const { fontFamily, letterCase, skin, hair } = await Promise.race([
+      this.settings.load().catch(() => DEFAULT_SETTINGS),
+      new Promise<typeof DEFAULT_SETTINGS>((resolve) => {
+        timer = setTimeout(() => resolve(DEFAULT_SETTINGS), SETTINGS_WAIT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    const words = new Set(template.pages.flatMap((page) => [...page.words]));
+    return {
+      story: {
+        id: template.id,
+        title: template.title,
+        pages: template.pages.map(({ words, text }) => ({ symbolIds: [...words], text })),
+        style: { fontSize: 'L', letterCase, fontFamily },
+        createdAt: 0,
+        updatedAt: 0,
+      },
+      pictures: new Map(
+        [...words].map((word) => [
+          word,
+          this.client.imageUrl(storyTemplatePinnedId(word)!, { skin, hair }),
+        ]),
+      ),
+    };
+  }
 
   /** Creates a story from a starter template and saves all referenced symbols locally. */
   async create(template: StoryTemplate, options: { childProfileId?: string } = {}): Promise<Story> {

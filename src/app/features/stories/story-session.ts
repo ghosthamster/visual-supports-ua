@@ -12,6 +12,8 @@ import {
 } from '../../core/services/story-repository';
 import { SymbolLibraryService } from '../../core/services/symbol-library.service';
 import { KidSession, kidReturnQuery } from '../kid-home/kid-session';
+import { FROM_READY_PAGE, StoryTemplateService } from './story-template.service';
+import { findStoryTemplate } from './story-templates';
 
 interface Picture {
   url: string;
@@ -29,6 +31,9 @@ export class StorySession {
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly kidSession = inject(KidSession);
+  private readonly templates = inject(StoryTemplateService);
+  /** A ready story, read without a copy: nothing here is stored. */
+  private readonly ready = this.route.snapshot.data['ready'] === true;
   private readonly fromKidParam = signal(this.route.snapshot.queryParamMap.get('from') === 'kid');
   /** Opened from the «Укриття» hub: leaving goes back there, whatever the history holds. */
   private readonly fromShelter = signal(
@@ -75,7 +80,7 @@ export class StorySession {
     });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id');
-      if (id) void this.load(id);
+      if (id) void (this.ready ? this.loadReady(id) : this.load(id));
     });
     this.destroyRef.onDestroy(() => {
       this.generation++;
@@ -94,6 +99,16 @@ export class StorySession {
     }
     if (this.fromShelter()) {
       leaveShelterShow(this.location, this.router);
+      return;
+    }
+    if (this.ready) {
+      const state = this.location.getState() as Record<string, unknown> | null;
+      if (state?.[FROM_READY_PAGE]) this.location.back();
+      else
+        void this.router.navigate(['/stories/ready', this.route.snapshot.paramMap.get('id')], {
+          queryParamsHandling: 'preserve',
+          replaceUrl: true,
+        });
       return;
     }
     const story = this.story();
@@ -248,6 +263,30 @@ export class StorySession {
     this.story.set(undefined);
     this.releaseUnused(new Set());
     this.error.set('Цю історію видалено.');
+  }
+
+  private async loadReady(id: string): Promise<void> {
+    const generation = ++this.generation;
+    this.revision.update((value) => value + 1);
+    this.story.set(undefined);
+    this.error.set('');
+    const template = findStoryTemplate(id);
+    if (!template) {
+      this.error.set('Історію не знайдено. Можливо, адресу скопійовано не повністю.');
+      return;
+    }
+    const { story, pictures } = await this.templates.view(template);
+    if (generation !== this.generation) return;
+    this.pictures.set(
+      new Map([...pictures].map(([word, url]) => [word, { url, label: word, cached: false }])),
+    );
+    this.story.set(story);
+    // The next pages need no network then: the connection may be gone by the time they are read.
+    for (const url of pictures.values()) {
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.src = url;
+    }
   }
 
   private async load(id: string, stored?: Story): Promise<void> {

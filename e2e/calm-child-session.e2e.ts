@@ -147,7 +147,7 @@ for (const viewport of [
       page,
     }) => {
       await page.goto('/stories');
-      await page.getByRole('button', { name: /^Я мию руки/ }).click();
+      await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
       await page.waitForURL(/\/edit$/);
       await expect(page.getByText('✓ Збережено')).toBeVisible();
       await openTile(page, /^Додати історію/, /Я мию руки/);

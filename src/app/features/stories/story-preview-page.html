@@ -8,9 +8,19 @@
       <p class="page-head__sub">{{ story.summary }}. Готова соціальна історія, {{ badge() }}.</p>
     </div>
     <div class="page-head__actions">
+      <a
+        class="primary"
+        [routerLink]="['/stories/ready', story.id, 'read']"
+        [state]="fromHere"
+        queryParamsHandling="preserve"
+      >
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path d="M4 2 18 10 4 18Z" />
+        </svg>
+        Читати
+      </a>
       <button
         type="button"
-        class="primary"
         [attr.aria-disabled]="creating()"
         aria-describedby="copy-hint"
         (click)="create()"
@@ -20,7 +30,8 @@
     </div>
   </header>
   <p id="copy-hint" class="hint">
-    У своїй копії можна змінити текст і картинки, прочитати історію вголос або надрукувати її.
+    Читати можна одразу, на пристрої нічого не збережеться. У своїй копії можна змінити текст і
+    картинки, записати свій голос або надрукувати історію.
   </p>
   @if (error()) {
     <p role="alert">{{ error() }}</p>

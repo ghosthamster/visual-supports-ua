@@ -130,6 +130,10 @@ describe('Kid home pages and ?from=kid child modes', { timeout: 2 * WAIT_MS }, (
       waitFor(() => (harness.detectChanges(), check()), label);
     await settle(() => root.querySelector('#start-heading'), 'the start panel');
     expect(root.querySelector('#picker-heading')).toBeNull();
+    // A tap on a ready story only opens it: without a copy nothing would wait here.
+    expect(root.textContent).toContain(
+      'Щоб готова історія збереглася, натисніть «Створити копію».',
+    );
 
     // A game needs no preparation. Adding it does not take the rest of the way back.
     const games = [...root.querySelectorAll('button')].find((b) =>

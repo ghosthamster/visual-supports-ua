@@ -56,7 +56,7 @@ test('a ready story is copied although its pictures do not arrive', async ({ pag
   await page.goto('/stories');
   // The copy fetches its pictures; the list's own previews are plain images.
   const requested = page.waitForRequest((request) => request.resourceType() === 'fetch');
-  await page.getByRole('button', { name: /^Я мию руки/ }).click();
+  await page.getByRole('button', { name: 'Створити копію історії «Я мию руки»' }).click();
   await requested;
   // One wait covers all the pictures of the story.
   await page.clock.fastForward(9_000);

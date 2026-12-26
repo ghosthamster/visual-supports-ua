@@ -96,7 +96,11 @@ const VIEWS: [string, (page: Page) => Promise<unknown>, string][] = [
     '.paper-cell',
   ],
   ['scale', (page) => printNew(page, '/scales', /^Мій голос/), '.poster-level'],
-  ['story', (page) => printNew(page, '/stories', /^Я мию руки/), '.print-sheet img'],
+  [
+    'story',
+    (page) => printNew(page, '/stories', /^Створити копію історії «Я мию руки»/),
+    '.print-sheet img',
+  ],
   ['passport', (page) => printNew(page, '/passports', /паспорт/i), '.print-sheet .p-title'],
   [
     'keyring cards',

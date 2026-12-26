@@ -95,6 +95,10 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
     `data-tile` or `id`. So a page needs an `h1`, and an address replaced by hand needs no focus code. It
     takes the focus from nobody, scrolls nothing and ignores filters and `#` links. A field never gets it;
   - a ticked step gets paler by its frame, picture and heading, never by `opacity` on its words.
+- **A ready story is read without a copy** (`/stories/ready/<id>/read`, route data `ready`): the reader is the
+  one of own stories, and `StorySession` fills it from the template (`StoryTemplateService.view`) and never
+  writes. Its canonical address is the page of the story. In the list a tap opens that page and «Створити
+  копію» makes a copy at once; ready boards and scales still make a copy on a tap.
 - **Print:**
   - sizes in mm through `@page` CSS and SVG/mm units;
   - pages must print exactly at 100% scale;
@@ -394,7 +398,8 @@ npm run e2e:firefox             # what can differ in Firefox (CI: 2 shards); her
 2. `stamp-build.mjs` runs `ng build` itself, injecting the Kyiv build date and commit shown on
    `/about`. It writes no tracked files.
 3. `preload-chunks.mjs` adds per-route `modulepreload` hints for the routes in its `ROUTE_ENTRIES`
-   (add a new section there, or its first visit loads in steps). It follows **static imports only**
+   (add a new section there, or its first visit loads in steps;
+   `/ready/*` stands for any ready item). It follows **static imports only**
    (so lazy chunks stay lazy) and re-hashes `index.html` in `ngsw.json`. If that hash is wrong,
    service-worker updates break; `npm run test:sw` checks it.
 4. `public-pages.mjs` writes one HTML file per section, built-in card set and ready story, board, scale
