@@ -61,6 +61,14 @@ describe('DaysUntil', () => {
     expect(root.querySelector<HTMLElement>('.days')!.style.getPropertyValue('--columns')).toBe('7');
   });
 
+  it('says what to tell the child after the first evening and after the last one', () => {
+    const advice = root.querySelector('.advice')!.textContent!.replace(/\s+/g, ' ');
+    expect(advice).toContain('Після першого вечора: 6 днів.');
+    expect(advice).toContain('Коли закреслите останній день, скажіть: «Уже завтра».');
+    // A box of a full week is too narrow for the whole name of the day.
+    expect(advice).toContain('коротко написати день тижня: «пн»');
+  });
+
   it('prints the word as it is, with the authors only of a pictogram', async () => {
     expect(root.querySelector('.picture img')).toBeNull();
     expect(root.querySelector('footer')).toBeNull();
