@@ -289,3 +289,10 @@ https://visualhelp.party
   CSP header, the `csp-headers.mjs` build step and the CI invocation of `test:csp` together.
 - Repo secrets: `CLOUDFLARE_API_TOKEN` ("Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`.
 - Manual deploy: `npm run build && npx wrangler deploy` (Node 22.19+).
+
+## License
+
+The original source code is available under the [MIT License](LICENSE).
+Media assets and third-party materials are outside its scope. The
+[pictograms](public/pictograms/LICENSE.txt) are licensed under CC BY-NC-SA 4.0.
+The MIT license alone does not authorize commercial use of the bundled pictograms.
