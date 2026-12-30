@@ -16,7 +16,7 @@ commands, layout, conventions, traps, and the rules the owner set.
 - **Live at https://visualhelp.party.** It is served as Cloudflare Workers static assets. Every
   merge to `main` deploys automatically once CI is green.
 - **The repo is public.** Never commit secrets, API keys, personal data, or the owner's or
-  children's details. There is no LICENSE yet; that is the owner's decision.
+  children's details. See [LICENSE](LICENSE) for the scope of the source code license.
 
 ## Commands (Node 22: `nvm use 22`)
 
@@ -517,7 +517,7 @@ pages, sequence captions, preset labels, prompts.
 
 ## Open questions for the owner
 
-- Licence, final hosting and final name.
+- Final hosting and final name.
 - Number shapes: the default colours were sampled from the owner's photo and still need their
   check. Whether the plate shapes or colours are protected designs is a legal question, not a
   technical one.
